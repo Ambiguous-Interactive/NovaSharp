@@ -14,7 +14,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-SOLUTION="${ANALYZER_REPORT_SOLUTION:-${REPO_ROOT}/src/NovaSharp.sln}"
+SOLUTION="${REPO_ROOT}/src/NovaSharp.sln"
 CONFIGURATION="${ANALYZER_REPORT_CONFIGURATION:-Release}"
 OUTPUT_DIR="${ANALYZER_REPORT_OUTPUT_DIR:-${REPO_ROOT}/artifacts}"
 
@@ -24,12 +24,12 @@ Usage: ./scripts/quality/analyzer-report.sh [options]
 
 Options:
   --configuration <name>  Build configuration (default: Release)
-  --solution <path>       Solution or project to build (default: src/NovaSharp.sln)
   --output-dir <path>     Artifact directory (default: artifacts)
   -h, --help              Show this help
 
 Run `dotnet restore` first; the build deliberately uses --no-restore so restore
-time does not pollute the measurement.
+time does not pollute the measurement. The script always builds the full
+solution because the manifest covers every project in it.
 EOF
 }
 
@@ -41,14 +41,6 @@ while (($# > 0)); do
                 exit 2
             fi
             CONFIGURATION="$2"
-            shift 2
-            ;;
-        --solution)
-            if (($# < 2)); then
-                echo "error: --solution requires a value." >&2
-                exit 2
-            fi
-            SOLUTION="$2"
             shift 2
             ;;
         --output-dir)

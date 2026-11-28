@@ -77,11 +77,28 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
         errors.append("report.projects is empty; no compilation was observed.")
         projects = []
 
-    project_names = {
-        project.get("name")
-        for project in projects
-        if isinstance(project, dict) and isinstance(project.get("name"), str)
-    }
+    project_compilations: list[tuple[str, str, set[str]]] = []
+    for project in projects:
+        if not isinstance(project, dict) or not isinstance(project.get("name"), str):
+            continue
+        project_analyzers = project.get("analyzers")
+        if not isinstance(project_analyzers, list):
+            errors.append(
+                f"report project {project['name']!r} analyzers must be a list."
+            )
+            project_analyzers = []
+        project_compilations.append(
+            (
+                project["name"],
+                project.get("targetFramework") or "",
+                {
+                    entry.get("name")
+                    for entry in project_analyzers
+                    if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+                },
+            )
+        )
+
     loaded = {
         analyzer.get("name"): analyzer
         for analyzer in analyzers
@@ -128,9 +145,12 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
             continue
 
         required = entry.get("requiredProjects", ALL_PROJECTS)
-        observed = set(analyzer.get("projects") or [])
         if required == ALL_PROJECTS:
-            missing = sorted(project_names - observed)
+            missing = [
+                f"{name} ({target_framework})" if target_framework else name
+                for name, target_framework, names in project_compilations
+                if assembly not in names
+            ]
             if missing:
                 errors.append(
                     f"expected analyzer {assembly!r} did not run for: {', '.join(missing)}."
@@ -144,11 +164,23 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
                     f"manifest entry {assembly!r} requiredProjects contains "
                     f"non-string values: {invalid!r}."
                 )
-            missing = sorted(
-                project
-                for project in required
-                if isinstance(project, str) and project not in observed
-            )
+            missing = []
+            for required_project in required:
+                if not isinstance(required_project, str):
+                    continue
+                matches = [
+                    (name, target_framework, names)
+                    for name, target_framework, names in project_compilations
+                    if name == required_project
+                ]
+                if not matches:
+                    missing.append(required_project)
+                    continue
+                missing.extend(
+                    f"{name} ({target_framework})" if target_framework else name
+                    for name, target_framework, names in matches
+                    if assembly not in names
+                )
             if missing:
                 errors.append(
                     f"expected analyzer {assembly!r} did not run for: {', '.join(missing)}."

@@ -63,6 +63,10 @@ def _new_section(
 def parse_log(text: str) -> dict:
     contexts: dict[str, dict] = {}
     sections: list[dict] = []
+    # Every compilation request is recorded, including projects that emit no
+    # analyzer table, so manifest coverage can catch a project that stopped
+    # running analyzers entirely.
+    projects: dict[tuple[str, str], dict] = {}
     # MSBuild interleaves diagnostic lines from parallel compilations, so a
     # table is never assumed to be contiguous. Rows are routed by TaskId.
     active_sections: dict[str, dict] = {}
@@ -70,10 +74,21 @@ def parse_log(text: str) -> dict:
     for line in text.splitlines():
         request = REQUEST_PATTERN.search(line)
         if request is not None:
+            project = request.group("project")
+            target_framework = request.group("target_framework")
             contexts[request.group("task_id")] = {
-                "project": request.group("project"),
-                "targetFramework": request.group("target_framework"),
+                "project": project,
+                "targetFramework": target_framework,
             }
+            projects.setdefault(
+                (project, target_framework),
+                {
+                    "name": project,
+                    "targetFramework": target_framework,
+                    "analyzerMs": 0.0,
+                    "analyzers": {},
+                },
+            )
             continue
 
         analyzer_total = TOTAL_ANALYZER_PATTERN.search(line)
@@ -133,7 +148,6 @@ def parse_log(text: str) -> dict:
 
     analyzer_totals: dict[str, dict] = {}
     generator_totals: dict[str, dict] = {}
-    projects: dict[tuple[str, str], dict] = {}
     unknown_sections: list[dict] = []
 
     for section in sections:

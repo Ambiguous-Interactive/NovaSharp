@@ -25,10 +25,19 @@
     {
       "buildMs": 288267,
       "totalAnalyzerMs": 77726
+    },
+    {
+      "buildMs": 167103,
+      "totalAnalyzerMs": 163047
+    },
+    {
+      "buildMs": 96664,
+      "totalAnalyzerMs": 94872,
+      "environment": "GitHub Actions ubuntu-latest, .NET SDK 10.0.100"
     }
   ],
   "budget": {
-    "maxTotalAnalyzerMs": 176000,
-    "rationale": "Start at 2x the slowest of three full-solution measurements; tighten after two weeks of CI data."
+    "maxTotalAnalyzerMs": 190000,
+    "rationale": "Start at 2x the slowest representative measurement: 94872ms on the first GitHub Actions run and 87906ms locally."
   }
 }

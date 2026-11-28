@@ -35,9 +35,9 @@ provisional budget.
 - Added `docs/quality/analyzer-baseline.json` with the measured baseline and a
   provisional 2x analyzer-time budget.
 - Added `scripts/quality/test_analyzer_manifest.py` positive controls for a
-  missing report, empty analyzer table, missing expected analyzer, missing
-  project coverage, stale not-loaded expectations, failed builds, and budget
-  breaches.
+  missing report, empty analyzer table, missing expected analyzer, per-project
+  and per-target-framework coverage, stale not-loaded expectations, failed
+  builds, and budget breaches.
 - Added the `analyzer-report` Ubuntu job to `.github/workflows/tests.yml` with
   artifact upload.
 - Started `docs/quality/analyzer-policy.md` with the error-only severity,
@@ -45,22 +45,36 @@ provisional budget.
 - Added `scripts/quality/README.md` and updated the script/documentation indexes.
 - Removed completed #243 from the `PLAN.md` Wave 1 list.
 
+## Review fixes
+
+- Record every compilation request in `report.projects`, so a project that
+  stops emitting analyzer tables is visible instead of silently absent.
+- Enforce expected analyzers per project and target framework rather than by an
+  aggregated project name.
+- Remove the advertised project-only build mode; the script always builds the
+  full solution so the manifest can cover every project.
+
 ## Verification
 
 - `dotnet restore src/NovaSharp.sln --locked-mode` passed with .NET SDK
   10.0.404 (installed locally because the devcontainer only shipped 9.0).
 - `./scripts/quality/analyzer-report.sh` passed end to end: 12 analyzer
-  assemblies, 77.7s analyzer time, 288.3s build, 13 projects, no unattributed
-  sections. Four full-solution runs measured 60.4s, 69.2s, 77.7s, and 87.9s of
-  analyzer time; the budget uses the slowest run.
+  assemblies, 163.0s analyzer time, 167.1s build, 13 projects, no unattributed
+  sections. Six full-solution measurements (five local, one CI) ranged from
+  60.4s to 163.0s of analyzer time; the first GitHub Actions artifact measured
+  94.9s in a 96.7s build. The budget is 190000ms, twice the slowest
+  representative (CI) measurement.
 - A deliberately contended run reached 273.9s of analyzer wall time and failed
   the budget as designed; the policy documents that runner contention must be
   confirmed with an idle rerun before changing the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 12 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 15 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report, and fail-closed controls for a missing
-  analyzer and a 999999ms budget breach both exited 1 with actionable messages.
+  analyzer, a 999999ms budget breach, a missing report, and missing per-target
+  coverage all exited 1 with actionable messages.
+- The first pull request CI run was fully green, including `analyzer-report`
+  (artifact `analyzer-report.json`: 94872ms analyzer, 96664ms build).
 - `python3 scripts/lint/check-plan-hygiene.py` passed.
 - Shell syntax, executable-bit, Python-invocation, Markdown formatting/link,
   Liquid, spelling, tooling-consistency, and YAML lint checks passed.

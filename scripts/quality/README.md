@@ -17,7 +17,8 @@ The script builds `src/NovaSharp.sln` in Release with
 and enforces `docs/quality/analyzer-manifest.json` plus the time budget in
 `docs/quality/analyzer-baseline.json`.
 
-Options: `--configuration <name>`, `--solution <path>`, `--output-dir <path>`.
+Options: `--configuration <name>`, `--output-dir <path>`. The script always
+builds the full solution because the manifest covers every project in it.
 
 The report contains `buildMs`, `totalAnalyzerMs`, analyzer share, per-project
 totals, aggregated analyzer and source-generator assemblies, and any analyzer
@@ -31,9 +32,10 @@ python3 scripts/quality/test_analyzer_manifest.py
 ```
 
 The checker fails when the report is absent or malformed, no analyzers ran, an
-expected analyzer assembly or required project is missing, a documented
-not-loaded analyzer unexpectedly loads, or analyzer time exceeds the budget.
-Update the manifest when analyzer references change; update the baseline only
-with a deliberate budget decision recorded in the pull request.
+expected analyzer assembly is missing from any required project or compiled
+target framework, a documented not-loaded analyzer unexpectedly loads, or
+analyzer time exceeds the budget. Update the manifest when analyzer references
+change; update the baseline only with a deliberate budget decision recorded in
+the pull request.
 
 Policy and ownership: [`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).

@@ -12,12 +12,27 @@ import analyzer_report
 import check_analyzer_manifest
 
 
+def make_compilation(
+    name: str,
+    analyzer_names: list[str],
+    target_framework: str = "net8.0",
+) -> dict:
+    return {
+        "name": name,
+        "targetFramework": target_framework,
+        "analyzerMs": 0.0,
+        "analyzers": [
+            {"name": analyzer_name, "totalMs": 0.0}
+            for analyzer_name in analyzer_names
+        ],
+    }
+
+
 def make_report(
     analyzers: list[dict] | None = None,
-    projects: list[str] | None = None,
+    projects: list[dict] | None = None,
     total_analyzer_ms: float = 2000.0,
 ) -> dict:
-    projects = projects if projects is not None else ["Alpha", "Beta"]
     analyzers = (
         analyzers
         if analyzers is not None
@@ -27,11 +42,18 @@ def make_report(
                 "version": "10.0.0.0",
                 "totalMs": total_analyzer_ms,
                 "sharePercent": 100.0,
-                "projectCount": len(projects),
-                "projects": list(projects),
+                "projectCount": 2,
+                "projects": ["Alpha", "Beta"],
             }
         ]
     )
+    analyzer_names = [
+        analyzer["name"] for analyzer in analyzers if isinstance(analyzer, dict)
+    ]
+    if projects is None:
+        projects = [
+            make_compilation(name, analyzer_names) for name in ("Alpha", "Beta")
+        ]
     return {
         "schemaVersion": 1,
         "totalAnalyzerMs": total_analyzer_ms,
@@ -39,7 +61,7 @@ def make_report(
         "buildExitCode": 0,
         "loadedAnalyzerCount": len(analyzers),
         "analyzers": analyzers,
-        "projects": [{"name": name, "targetFramework": "net8.0"} for name in projects],
+        "projects": projects,
     }
 
 
@@ -84,6 +106,8 @@ class AnalyzerReportParserTests(unittest.TestCase):
                      Total generator execution time: 0.250 seconds. (TaskId:2)
                      Time (s)    %   Generator (TaskId:2)
                      0.250  100   Some.Generator, Version=1.0.0.0, Culture=neutral, PublicKeyToken=ghi (TaskId:2)
+                     Begin writing request for Gamma (netstandard2.1) (TaskId:3)
+                     End writing request for Gamma (netstandard2.1) (TaskId:3)
 """
         report = analyzer_report.build_report(
             text, build_ms=4000, build_exit_code=0, generated_at="2026-01-01T00:00:00+00:00"
@@ -92,7 +116,7 @@ class AnalyzerReportParserTests(unittest.TestCase):
         self.assertEqual(2000.0, report["totalAnalyzerMs"])
         self.assertEqual(250.0, report["totalGeneratorMs"])
         self.assertEqual(3, report["loadedAnalyzerCount"])
-        self.assertEqual(2, report["projectCount"])
+        self.assertEqual(3, report["projectCount"])
         self.assertEqual(50.0, report["analyzerSharePercent"])
         self.assertEqual(
             ["Microsoft.CodeAnalysis.NetAnalyzers", "TUnit.Analyzers", "Example.Analyzers"],
@@ -111,6 +135,11 @@ class AnalyzerReportParserTests(unittest.TestCase):
             ["Microsoft.CodeAnalysis.NetAnalyzers"],
             [entry["name"] for entry in alpha["analyzers"]],
         )
+        gamma = next(
+            project for project in report["projects"] if project["name"] == "Gamma"
+        )
+        self.assertEqual(0.0, gamma["analyzerMs"])
+        self.assertEqual([], gamma["analyzers"])
         self.assertEqual([], report["unknownSections"])
 
     def test_reports_analyzer_table_without_compilation_request(self) -> None:
@@ -149,17 +178,51 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
     def test_rejects_analyzer_missing_a_project(self) -> None:
         errors = check_analyzer_manifest.check_report(
             make_report(
-                analyzers=[
-                    {
-                        "name": "Microsoft.CodeAnalysis.NetAnalyzers",
-                        "projects": ["Alpha"],
-                    }
+                projects=[
+                    make_compilation("Alpha", ["Microsoft.CodeAnalysis.NetAnalyzers"]),
+                    make_compilation("Beta", []),
                 ]
             ),
             make_manifest(),
             make_baseline(),
         )
-        self.assertTrue(any("did not run for: Beta" in error for error in errors))
+        self.assertTrue(
+            any("did not run for: Beta (net8.0)" in error for error in errors)
+        )
+
+    def test_rejects_project_with_no_analyzer_table(self) -> None:
+        compilation = make_compilation("Gamma", [])
+        compilation["analyzerMs"] = 0.0
+        errors = check_analyzer_manifest.check_report(
+            make_report(projects=[make_compilation("Alpha", ["Microsoft.CodeAnalysis.NetAnalyzers"]), compilation]),
+            make_manifest(),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("did not run for: Gamma (net8.0)" in error for error in errors)
+        )
+
+    def test_rejects_analyzer_missing_one_target_framework(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(
+                projects=[
+                    make_compilation(
+                        "Alpha",
+                        ["Microsoft.CodeAnalysis.NetAnalyzers"],
+                        "net8.0",
+                    ),
+                    make_compilation("Alpha", [], "netstandard2.0"),
+                ]
+            ),
+            make_manifest(),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any(
+                "did not run for: Alpha (netstandard2.0)" in error
+                for error in errors
+            )
+        )
 
     def test_rejects_unlisted_required_project(self) -> None:
         errors = check_analyzer_manifest.check_report(
