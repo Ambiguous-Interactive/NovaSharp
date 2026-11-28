@@ -24,8 +24,9 @@ Options: `--configuration <name>`, `--output-dir <path>`. The script always
 builds the full solution because the manifest covers every project in it.
 
 The report contains `buildMs`, `totalAnalyzerMs`, analyzer share, per-project
-totals, aggregated analyzer and source-generator assemblies, and any analyzer
-tables that could not be associated with a compilation request.
+totals, aggregated analyzer and source-generator assemblies, any analyzer
+tables that could not be associated with a compilation request, and any table
+or row that could not be associated with a recognized total line.
 
 ## Manifest checker
 

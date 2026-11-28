@@ -104,6 +104,14 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
             f"{len(unknown_sections)} analyzer table(s) could not be attributed to a "
             f"compilation request (TaskIds: {', '.join(task_ids) or 'unknown'})."
         )
+    unattributed_tables = report.get("unattributedTables")
+    if not isinstance(unattributed_tables, list):
+        errors.append("report.unattributedTables must be a list.")
+    elif unattributed_tables:
+        errors.append(
+            f"{len(unattributed_tables)} analyzer/generator table(s) or row(s) were "
+            "not associated with a recognized total line."
+        )
 
     project_compilations: list[tuple[str, str, set[str]]] = []
     for project in projects:

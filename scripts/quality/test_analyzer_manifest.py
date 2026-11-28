@@ -63,6 +63,7 @@ def make_report(
         "analyzers": analyzers,
         "projects": projects,
         "unknownSections": [],
+        "unattributedTables": [],
     }
 
 
@@ -159,6 +160,20 @@ class AnalyzerReportParserTests(unittest.TestCase):
 
         self.assertEqual(1, report["loadedAnalyzerCount"])
         self.assertEqual(1, len(report["unknownSections"]))
+        self.assertEqual([], report["unattributedTables"])
+
+    def test_records_analyzer_header_without_total(self) -> None:
+        text = """
+                     Time (s)    %   Analyzer (TaskId:9)
+                     1.000  100   Example.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:9)
+"""
+        report = analyzer_report.build_report(text, build_ms=2000, build_exit_code=0)
+
+        self.assertEqual(0, report["loadedAnalyzerCount"])
+        self.assertEqual(
+            ["analyzer", "rows"],
+            [entry["kind"] for entry in report["unattributedTables"]],
+        )
 
     def test_routes_interleaved_rows_and_reused_task_ids(self) -> None:
         text = """
@@ -271,6 +286,16 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
         )
         self.assertTrue(
             any("could not be attributed" in error for error in errors)
+        )
+
+    def test_rejects_unattributed_table_rows(self) -> None:
+        report = make_report()
+        report["unattributedTables"] = [{"kind": "rows", "taskId": 9, "count": 1}]
+        errors = check_analyzer_manifest.check_report(
+            report, make_manifest(), make_baseline()
+        )
+        self.assertTrue(
+            any("not associated with a recognized total" in error for error in errors)
         )
 
     def test_rejects_non_object_report(self) -> None:

@@ -76,6 +76,8 @@ def parse_log(text: str) -> dict:
     # single-node measurement build keeps TaskIds unique while a table is
     # active, and the completion marker clears the context before reuse.
     active_sections: dict[str, dict] = {}
+    unattributed_tables: list[dict] = []
+    unattributed_rows: dict[str, int] = {}
 
     for line in text.splitlines():
         request = COMPILATION_REQUEST_PATTERN.search(line)
@@ -125,24 +127,32 @@ def parse_log(text: str) -> dict:
 
         analyzer_header = ANALYZER_HEADER_PATTERN.search(line)
         if analyzer_header is not None:
-            section = active_sections.get(analyzer_header.group("task_id"))
+            task_id = analyzer_header.group("task_id")
+            section = active_sections.get(task_id)
             if section is not None and section["kind"] == "analyzer":
                 section["rows"] = []
+            else:
+                unattributed_tables.append({"kind": "analyzer", "taskId": task_id})
             continue
 
         generator_header = GENERATOR_HEADER_PATTERN.search(line)
         if generator_header is not None:
-            section = active_sections.get(generator_header.group("task_id"))
+            task_id = generator_header.group("task_id")
+            section = active_sections.get(task_id)
             if section is not None and section["kind"] == "generator":
                 section["rows"] = []
+            else:
+                unattributed_tables.append({"kind": "generator", "taskId": task_id})
             continue
 
         row = ROW_PATTERN.match(line)
         if row is None:
             continue
 
-        section = active_sections.get(row.group("task_id"))
+        task_id = row.group("task_id")
+        section = active_sections.get(task_id)
         if section is None or section["rows"] is None:
+            unattributed_rows[task_id] = unattributed_rows.get(task_id, 0) + 1
             continue
 
         section["rows"].append(
@@ -264,6 +274,14 @@ def parse_log(text: str) -> dict:
             }
         )
 
+    for task_id, count in sorted(
+        unattributed_rows.items(),
+        key=lambda item: int(item[0]) if item[0].isdigit() else 0,
+    ):
+        unattributed_tables.append(
+            {"kind": "rows", "taskId": task_id, "count": count}
+        )
+
     return {
         "schemaVersion": SCHEMA_VERSION,
         "totalAnalyzerMs": total_analyzer_ms,
@@ -285,6 +303,7 @@ def parse_log(text: str) -> dict:
             if item["taskId"].isdigit()
             else 0,
         ),
+        "unattributedTables": unattributed_tables,
     }
 
 
