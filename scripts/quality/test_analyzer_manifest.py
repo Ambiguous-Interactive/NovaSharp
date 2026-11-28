@@ -279,6 +279,16 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
         )
         self.assertEqual(["report must be a JSON object."], errors)
 
+    def test_rejects_non_string_target_framework(self) -> None:
+        report = make_report()
+        report["projects"][0]["targetFramework"] = []
+        errors = check_analyzer_manifest.check_report(
+            report, make_manifest(), make_baseline()
+        )
+        self.assertTrue(
+            any("targetFramework must be a string" in error for error in errors)
+        )
+
     def test_rejects_missing_expected_analyzer(self) -> None:
         errors = check_analyzer_manifest.check_report(
             make_report(analyzers=[{"name": "Other.Analyzers", "projects": ["Alpha"]}]),

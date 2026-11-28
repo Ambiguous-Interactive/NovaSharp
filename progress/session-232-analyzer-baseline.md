@@ -78,7 +78,7 @@ provisional budget.
   and exceeded an earlier provisional budget as designed; the policy documents
   that runner contention must be confirmed with an idle rerun before changing
   the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 24 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 25 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report. Fail-closed controls for a missing

@@ -102,6 +102,12 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
     for project in projects:
         if not isinstance(project, dict) or not isinstance(project.get("name"), str):
             continue
+        target_framework = project.get("targetFramework")
+        if not isinstance(target_framework, str):
+            errors.append(
+                f"report project {project['name']!r} targetFramework must be a string."
+            )
+            target_framework = ""
         project_analyzers = project.get("analyzers")
         if not isinstance(project_analyzers, list):
             errors.append(
@@ -111,7 +117,7 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
         project_compilations.append(
             (
                 project["name"],
-                project.get("targetFramework") or "",
+                target_framework,
                 {
                     entry.get("name")
                     for entry in project_analyzers
