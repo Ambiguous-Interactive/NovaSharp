@@ -57,6 +57,9 @@ provisional budget.
 - Fail closed on analyzer tables that cannot be attributed to a compilation
   request, on non-object report JSON, and on a missing expected project/target
   framework.
+- Record each compilation request separately so repeated project/target builds
+  cannot hide one compilation without analyzers, and clear the task context on
+  the compiler-server completion marker before a TaskId can be reused.
 - Build the report with `-m:1` so Csc TaskIds stay unique while tables are
   emitted, and test interleaved rows and sequential TaskId reuse.
 - Add a failure-only diagnostic-log artifact for CI RCA.
@@ -74,7 +77,7 @@ provisional budget.
   and failed the provisional 190000ms budget as designed; the policy documents
   that runner contention must be confirmed with an idle rerun before changing
   the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 19 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 22 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report, and fail-closed controls for a missing

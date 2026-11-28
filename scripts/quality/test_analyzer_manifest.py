@@ -99,14 +99,13 @@ def make_baseline(max_total_analyzer_ms: float = 4000.0) -> dict:
 class AnalyzerReportParserTests(unittest.TestCase):
     def test_parses_projects_analyzers_and_generators(self) -> None:
         text = """
-                     Begin writing request for Alpha (net8.0) (TaskId:1)
-                     End writing request for Alpha (net8.0) (TaskId:1)
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
                      Total analyzer execution time: 1.500 seconds. (TaskId:1)
                      Time (s)    %   Analyzer (TaskId:1)
                      1.000   67   Microsoft.CodeAnalysis.NetAnalyzers, Version=10.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
                      0.400   27      Some.Rule (CA1062) (TaskId:1)
-                     Begin writing request for Beta (netstandard2.0) (TaskId:2)
-                     End writing request for Beta (netstandard2.0) (TaskId:2)
+                     CompilerServer: server - server processed compilation - Alpha (net8.0) (TaskId:1)
+                     Compilation request Beta (netstandard2.0), PathToTool=/tmp/csc (TaskId:2)
                      Total analyzer execution time: 0.500 seconds. (TaskId:2)
                      Time (s)    %   Analyzer (TaskId:2)
                      0.500  100   TUnit.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=def (TaskId:2)
@@ -114,8 +113,8 @@ class AnalyzerReportParserTests(unittest.TestCase):
                      Total generator execution time: 0.250 seconds. (TaskId:2)
                      Time (s)    %   Generator (TaskId:2)
                      0.250  100   Some.Generator, Version=1.0.0.0, Culture=neutral, PublicKeyToken=ghi (TaskId:2)
-                     Begin writing request for Gamma (netstandard2.1) (TaskId:3)
-                     End writing request for Gamma (netstandard2.1) (TaskId:3)
+                     CompilerServer: server - server processed compilation - Beta (netstandard2.0) (TaskId:2)
+                     Compilation request Gamma (netstandard2.1), PathToTool=/tmp/csc (TaskId:3)
 """
         report = analyzer_report.build_report(
             text, build_ms=4000, build_exit_code=0, generated_at="2026-01-01T00:00:00+00:00"
@@ -163,19 +162,21 @@ class AnalyzerReportParserTests(unittest.TestCase):
 
     def test_routes_interleaved_rows_and_reused_task_ids(self) -> None:
         text = """
-                     Begin writing request for Alpha (net8.0) (TaskId:1)
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
                      Total analyzer execution time: 1.000 seconds. (TaskId:1)
                      Time (s)    %   Analyzer (TaskId:1)
                      0.600   60   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
-                     Begin writing request for Beta (net8.0) (TaskId:2)
+                     Compilation request Beta (net8.0), PathToTool=/tmp/csc (TaskId:2)
                      Total analyzer execution time: 2.000 seconds. (TaskId:2)
                      Time (s)    %   Analyzer (TaskId:2)
                      0.400   20   Beta.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:2)
                      0.300   30   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
-                     Begin writing request for Alpha (netstandard2.0) (TaskId:1)
+                     CompilerServer: server - server processed compilation - Alpha (net8.0) (TaskId:1)
+                     Compilation request Alpha (netstandard2.0), PathToTool=/tmp/csc (TaskId:1)
                      Total analyzer execution time: 3.000 seconds. (TaskId:1)
                      Time (s)    %   Analyzer (TaskId:1)
                      3.000  100   Reused.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     CompilerServer: server - server processed compilation - Alpha (netstandard2.0) (TaskId:1)
 """
         report = analyzer_report.build_report(text, build_ms=9000, build_exit_code=0)
 
@@ -200,6 +201,53 @@ class AnalyzerReportParserTests(unittest.TestCase):
             ],
         )
         self.assertEqual(6000.0, report["totalAnalyzerMs"])
+
+    def test_keeps_repeated_compilations_separate(self) -> None:
+        text = """
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
+                     Total analyzer execution time: 1.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     1.000  100   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     CompilerServer: server - server processed compilation - Alpha (net8.0) (TaskId:1)
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
+"""
+        report = analyzer_report.build_report(text, build_ms=3000, build_exit_code=0)
+
+        alpha_entries = [
+            project for project in report["projects"] if project["name"] == "Alpha"
+        ]
+        self.assertEqual(2, len(alpha_entries))
+        self.assertEqual([0, 1], sorted(entry["compilationId"] for entry in alpha_entries))
+        self.assertEqual(
+            [["Alpha.Analyzers"], []],
+            [
+                [analyzer["name"] for analyzer in entry["analyzers"]]
+                for entry in alpha_entries
+            ],
+        )
+
+    def test_clears_context_after_compilation_completes(self) -> None:
+        text = """
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
+                     Total analyzer execution time: 1.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     1.000  100   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     CompilerServer: server - server processed compilation - Alpha (net8.0) (TaskId:1)
+                     Total analyzer execution time: 2.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     2.000  100   Stale.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+"""
+        report = analyzer_report.build_report(text, build_ms=3000, build_exit_code=0)
+
+        self.assertEqual(1, len(report["unknownSections"]))
+        unknown = next(
+            project
+            for project in report["projects"]
+            if project["name"].startswith("<unknown")
+        )
+        self.assertEqual(
+            ["Stale.Analyzers"], [entry["name"] for entry in unknown["analyzers"]]
+        )
 
 
 class AnalyzerManifestCheckTests(unittest.TestCase):
@@ -304,6 +352,27 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
         )
         self.assertTrue(
             any("Gamma' is missing from the report" in error for error in errors)
+        )
+
+    def test_rejects_repeated_compilation_without_analyzers(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(
+                projects=[
+                    make_compilation(
+                        "Alpha", ["Microsoft.CodeAnalysis.NetAnalyzers"]
+                    ),
+                    make_compilation("Alpha", []),
+                ]
+            ),
+            make_manifest(
+                expected_compilations=[
+                    {"project": "Alpha", "targetFrameworks": ["net8.0"]}
+                ]
+            ),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("did not run for: Alpha (net8.0)" in error for error in errors)
         )
 
     def test_rejects_unlisted_required_project(self) -> None:

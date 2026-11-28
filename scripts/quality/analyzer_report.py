@@ -12,9 +12,14 @@ from pathlib import Path
 
 SCHEMA_VERSION = 1
 
-REQUEST_PATTERN = re.compile(
-    r"(?:Begin|End) writing request for (?P<project>\S+) "
-    r"\((?P<target_framework>[^)]+)\) \(TaskId:(?P<task_id>\d+)\)"
+COMPILATION_REQUEST_PATTERN = re.compile(
+    r"Compilation request (?P<project>.+?) \((?P<target_framework>[^)]+)\), "
+    r"PathToTool=.*\(TaskId:(?P<task_id>\d+)\)\s*$"
+)
+COMPILATION_COMPLETE_PATTERN = re.compile(
+    r"CompilerServer: server - server processed compilation - "
+    r"(?P<project>.+?) \((?P<target_framework>[^)]+)\) "
+    r"\(TaskId:(?P<task_id>\d+)\)\s*$"
 )
 TOTAL_ANALYZER_PATTERN = re.compile(
     r"Total analyzer execution time: (?P<seconds>\d+(?:\.\d+)?) seconds\."
@@ -49,13 +54,12 @@ def _split_assembly(entry: str) -> tuple[str, str]:
 def _new_section(
     kind: str, task_id: str, seconds: float, contexts: dict[str, dict]
 ) -> dict:
-    context = contexts.get(task_id, {})
+    context = contexts.get(task_id)
     return {
         "kind": kind,
         "taskId": task_id,
         "seconds": seconds,
-        "project": context.get("project", f"<unknown TaskId {task_id}>"),
-        "targetFramework": context.get("targetFramework", ""),
+        "compilationId": context["compilationId"] if context else None,
         "rows": None,
     }
 
@@ -63,33 +67,36 @@ def _new_section(
 def parse_log(text: str) -> dict:
     contexts: dict[str, dict] = {}
     sections: list[dict] = []
-    # Every compilation request is recorded, including projects that emit no
-    # analyzer table, so manifest coverage can catch a project that stopped
-    # running analyzers entirely.
-    projects: dict[tuple[str, str], dict] = {}
-    # MSBuild interleaves diagnostic lines from parallel compilations. TaskIds
-    # are unique among concurrently running Csc tasks and only reused after a
-    # task completes, so rows are routed by TaskId rather than assumed contiguous.
+    # Every compilation request is recorded as its own entry, including
+    # repeated project/target builds and projects that emit no analyzer table.
+    projects: list[dict] = []
+    projects_by_id: dict[int, dict] = {}
+    unknown_projects: dict[str, dict] = {}
+    # MSBuild interleaves diagnostic lines from parallel compilations. The
+    # single-node measurement build keeps TaskIds unique while a table is
+    # active, and the completion marker clears the context before reuse.
     active_sections: dict[str, dict] = {}
 
     for line in text.splitlines():
-        request = REQUEST_PATTERN.search(line)
+        request = COMPILATION_REQUEST_PATTERN.search(line)
         if request is not None:
-            project = request.group("project")
-            target_framework = request.group("target_framework")
-            contexts[request.group("task_id")] = {
-                "project": project,
-                "targetFramework": target_framework,
+            project_entry = {
+                "name": request.group("project"),
+                "targetFramework": request.group("target_framework"),
+                "analyzerMs": 0.0,
+                "analyzers": {},
+                "compilationId": len(projects),
             }
-            projects.setdefault(
-                (project, target_framework),
-                {
-                    "name": project,
-                    "targetFramework": target_framework,
-                    "analyzerMs": 0.0,
-                    "analyzers": {},
-                },
-            )
+            projects.append(project_entry)
+            projects_by_id[project_entry["compilationId"]] = project_entry
+            contexts[request.group("task_id")] = project_entry
+            continue
+
+        complete = COMPILATION_COMPLETE_PATTERN.search(line)
+        if complete is not None:
+            task_id = complete.group("task_id")
+            contexts.pop(task_id, None)
+            active_sections.pop(task_id, None)
             continue
 
         analyzer_total = TOTAL_ANALYZER_PATTERN.search(line)
@@ -149,31 +156,36 @@ def parse_log(text: str) -> dict:
 
     analyzer_totals: dict[str, dict] = {}
     generator_totals: dict[str, dict] = {}
-    unknown_sections: list[dict] = []
+    unknown_sections_by_task: dict[str, dict] = {}
 
     for section in sections:
-        project = section["project"]
-        target_framework = section["targetFramework"]
-        project_key = (project, target_framework)
-        project_entry = projects.setdefault(
-            project_key,
-            {
-                "name": project,
-                "targetFramework": target_framework,
-                "analyzerMs": 0.0,
-                "analyzers": {},
-            },
-        )
-        if section["kind"] == "analyzer":
-            project_entry["analyzerMs"] += section["seconds"] * 1000
-        if project.startswith("<unknown"):
-            unknown_sections.append(
-                {
-                    "taskId": section["taskId"],
-                    "targetFramework": target_framework,
-                    "analyzerMs": round(section["seconds"] * 1000, 3),
+        compilation_id = section["compilationId"]
+        if compilation_id is None:
+            task_id = section["taskId"]
+            project_entry = unknown_projects.get(task_id)
+            if project_entry is None:
+                project_entry = {
+                    "name": f"<unknown TaskId {task_id}>",
+                    "targetFramework": "",
+                    "analyzerMs": 0.0,
+                    "analyzers": {},
+                    "compilationId": None,
                 }
+                unknown_projects[task_id] = project_entry
+                projects.append(project_entry)
+            unknown_section = unknown_sections_by_task.setdefault(
+                task_id,
+                {"taskId": task_id, "targetFramework": "", "analyzerMs": 0.0},
             )
+        else:
+            project_entry = projects_by_id[compilation_id]
+            unknown_section = None
+
+        if section["kind"] == "analyzer":
+            analyzer_ms = section["seconds"] * 1000
+            project_entry["analyzerMs"] += analyzer_ms
+            if unknown_section is not None:
+                unknown_section["analyzerMs"] += analyzer_ms
 
         for row in section["rows"] or []:
             if ASSEMBLY_VERSION_PATTERN.search(row["name"]) is None:
@@ -189,7 +201,7 @@ def parse_log(text: str) -> dict:
             if not entry["version"]:
                 entry["version"] = version
             entry["totalMs"] += row["seconds"] * 1000
-            entry["projects"].add(project)
+            entry["projects"].add(project_entry["name"])
 
             if section["kind"] == "analyzer":
                 project_analyzers = project_entry["analyzers"]
@@ -235,11 +247,12 @@ def parse_log(text: str) -> dict:
     generator_entries = finalize(generator_totals, total_generator_ms)
 
     finalized_projects = []
-    for project_entry in projects.values():
+    for project_entry in projects:
         finalized_projects.append(
             {
                 "name": project_entry["name"],
                 "targetFramework": project_entry["targetFramework"],
+                "compilationId": project_entry["compilationId"],
                 "analyzerMs": round(project_entry["analyzerMs"], 3),
                 "analyzers": [
                     {"name": name, "totalMs": round(total_ms, 3)}
@@ -259,9 +272,19 @@ def parse_log(text: str) -> dict:
         "analyzers": analyzer_entries,
         "generators": generator_entries,
         "projects": sorted(
-            finalized_projects, key=lambda item: (item["name"], item["targetFramework"])
+            finalized_projects,
+            key=lambda item: (
+                item["name"],
+                item["targetFramework"],
+                -1 if item["compilationId"] is None else item["compilationId"],
+            ),
         ),
-        "unknownSections": unknown_sections,
+        "unknownSections": sorted(
+            unknown_sections_by_task.values(),
+            key=lambda item: int(item["taskId"])
+            if item["taskId"].isdigit()
+            else 0,
+        ),
     }
 
 
