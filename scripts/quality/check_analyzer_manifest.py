@@ -35,12 +35,15 @@ def _require_number(value: object, label: str, errors: list[str]) -> float | Non
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         errors.append(f"{label} must be a number, got {value!r}.")
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        errors.append(f"{label} is too large to represent, got {value!r}.")
+        return None
     if not math.isfinite(number):
         errors.append(f"{label} must be finite, got {value!r}.")
         return None
     return number
-
 
 def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
     """Return every actionable mismatch between a report, manifest, and budget."""

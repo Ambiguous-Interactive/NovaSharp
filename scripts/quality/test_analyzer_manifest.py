@@ -478,6 +478,16 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
             any("totalAnalyzerMs must be finite" in error for error in errors)
         )
 
+    def test_rejects_oversized_analyzer_time(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(total_analyzer_ms=10**400),
+            make_manifest(),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("too large to represent" in error for error in errors)
+        )
+
     def test_rejects_negative_budget(self) -> None:
         errors = check_analyzer_manifest.check_report(
             make_report(),
