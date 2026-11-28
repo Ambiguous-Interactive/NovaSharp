@@ -10,7 +10,7 @@ state, make it the highest-priority plan item, and keep `PLAN.md` inside its
 
 The reported issue number `#255` did not exist in
 `Ambiguous-Interactive/NovaSharp`. The matching issue is
-[#225 — "chore: Adopt as many static analyzers as posible"](https://github.com/Ambiguous-Interactive/NovaSharp/issues/225),
+[#225 — adopt as many static analyzers as possible](https://github.com/Ambiguous-Interactive/NovaSharp/issues/225),
 including its comment about DoxReloaded's callgrind/perf tech. The user confirmed
 #225 as the target.
 
@@ -41,7 +41,7 @@ SOTA takeaways:
   false positives), while callgrind instruction counts varied about 0.13% on the
   same workloads.
 - Meziantou is the best immediate third-party analyzer value; Sonar is expensive
-  and SSAL-licensed; ErrorProne.NET is stale; Roslynator needs curation.
+  and SSAL-licensed; Error Prone .NET is stale; Roslynator needs curation.
 - Differential fuzzing (RepairFuzz), property-based testing (CsCheck), and
   mutation testing (Stryker MTP, TUnit support in preview) fill the remaining
   correctness gaps.
