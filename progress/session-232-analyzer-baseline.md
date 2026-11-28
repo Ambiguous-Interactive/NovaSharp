@@ -70,23 +70,23 @@ provisional budget.
   10.0.404 (installed locally because the devcontainer only shipped 9.0).
 - `./scripts/quality/analyzer-report.sh` passed end to end with the final
   single-node build: 12 analyzer assemblies, 141.7s analyzer time, 216.6s
-  build, 13 projects, no unattributed sections. Earlier parallel-build runs
-  measured 60.4s-163.0s of analyzer time; those samples are not comparable with
-  the single-node methodology and are not used for the budget.
+  build, 13 projects, no unattributed sections.
+- The first single-node GitHub Actions artifact measured 131.3s analyzer time
+  in a 133.8s build. The committed 263000ms budget is twice that representative
+  measurement.
 - A deliberately contended parallel run reached 273.9s of analyzer wall time
-  and failed the provisional 190000ms budget as designed; the policy documents
+  and exceeded an earlier provisional budget as designed; the policy documents
   that runner contention must be confirmed with an idle rerun before changing
   the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 22 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 23 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
-  passed against the measured report, and fail-closed controls for a missing
+  passed against the measured report. Fail-closed controls for a missing
   analyzer, a 999999ms budget breach, a missing report, a missing expected
-  compilation/target framework, and an unattributed analyzer table all exited 1
-  with actionable messages.
-- The first two pull request CI runs were fully green, including
-  `analyzer-report`; their artifacts used the earlier parallel build. The
-  single-node CI measurement refreshes the baseline before merge.
+  compilation/target framework, repeated compilation without analyzers, and an
+  unattributed analyzer table all exited 1 with actionable messages.
+- All pull request CI runs were green, including `analyzer-report`; the final
+  run produced the single-node artifact used for the baseline.
 - `python3 scripts/lint/check-plan-hygiene.py` passed.
 - Shell syntax, executable-bit, Python-invocation, Markdown formatting/link,
   Liquid, spelling, tooling-consistency, and YAML lint checks passed.

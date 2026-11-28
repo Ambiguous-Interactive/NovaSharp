@@ -375,6 +375,20 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
             any("did not run for: Alpha (net8.0)" in error for error in errors)
         )
 
+    def test_rejects_empty_expected_target_frameworks(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(),
+            make_manifest(
+                expected_compilations=[
+                    {"project": "Alpha", "targetFrameworks": []}
+                ]
+            ),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("targetFrameworks must be a list" in error for error in errors)
+        )
+
     def test_rejects_unlisted_required_project(self) -> None:
         errors = check_analyzer_manifest.check_report(
             make_report(),

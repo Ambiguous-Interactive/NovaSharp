@@ -135,9 +135,13 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
             )
             continue
         target_frameworks = entry.get("targetFrameworks")
-        if not isinstance(target_frameworks, list) or not all(
-            isinstance(target_framework, str) and target_framework
-            for target_framework in target_frameworks
+        if (
+            not isinstance(target_frameworks, list)
+            or not target_frameworks
+            or not all(
+                isinstance(target_framework, str) and target_framework
+                for target_framework in target_frameworks
+            )
         ):
             errors.append(
                 f"manifest entry {entry['project']!r} targetFrameworks must be a "
