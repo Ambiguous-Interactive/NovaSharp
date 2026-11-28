@@ -62,6 +62,7 @@ def make_report(
         "loadedAnalyzerCount": len(analyzers),
         "analyzers": analyzers,
         "projects": projects,
+        "unknownSections": [],
     }
 
 
@@ -153,6 +154,46 @@ class AnalyzerReportParserTests(unittest.TestCase):
         self.assertEqual(1, report["loadedAnalyzerCount"])
         self.assertEqual(1, len(report["unknownSections"]))
 
+    def test_routes_interleaved_rows_and_reused_task_ids(self) -> None:
+        text = """
+                     Begin writing request for Alpha (net8.0) (TaskId:1)
+                     Total analyzer execution time: 1.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     0.600   60   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     Begin writing request for Beta (net8.0) (TaskId:2)
+                     Total analyzer execution time: 2.000 seconds. (TaskId:2)
+                     Time (s)    %   Analyzer (TaskId:2)
+                     0.400   20   Beta.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:2)
+                     0.300   30   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     Begin writing request for Alpha (netstandard2.0) (TaskId:1)
+                     Total analyzer execution time: 3.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     3.000  100   Reused.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+"""
+        report = analyzer_report.build_report(text, build_ms=9000, build_exit_code=0)
+
+        projects = {
+            (project["name"], project["targetFramework"]): project
+            for project in report["projects"]
+        }
+        self.assertEqual({"net8.0", "netstandard2.0"}, {tfm for _, tfm in projects})
+        self.assertEqual(
+            ["Alpha.Analyzers"],
+            [entry["name"] for entry in projects[("Alpha", "net8.0")]["analyzers"]],
+        )
+        self.assertEqual(
+            ["Beta.Analyzers"],
+            [entry["name"] for entry in projects[("Beta", "net8.0")]["analyzers"]],
+        )
+        self.assertEqual(
+            ["Reused.Analyzers"],
+            [
+                entry["name"]
+                for entry in projects[("Alpha", "netstandard2.0")]["analyzers"]
+            ],
+        )
+        self.assertEqual(6000.0, report["totalAnalyzerMs"])
+
 
 class AnalyzerManifestCheckTests(unittest.TestCase):
     def test_accepts_matching_report(self) -> None:
@@ -166,6 +207,22 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
             make_report(analyzers=[]), make_manifest(), make_baseline()
         )
         self.assertTrue(any("analyzers is empty" in error for error in errors))
+
+    def test_rejects_unattributed_analyzer_table(self) -> None:
+        report = make_report()
+        report["unknownSections"] = [{"taskId": 9}]
+        errors = check_analyzer_manifest.check_report(
+            report, make_manifest(), make_baseline()
+        )
+        self.assertTrue(
+            any("could not be attributed" in error for error in errors)
+        )
+
+    def test_rejects_non_object_report(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            [], make_manifest(), make_baseline()
+        )
+        self.assertEqual(["report must be a JSON object."], errors)
 
     def test_rejects_missing_expected_analyzer(self) -> None:
         errors = check_analyzer_manifest.check_report(

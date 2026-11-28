@@ -39,6 +39,14 @@ def _require_number(value: object, label: str, errors: list[str]) -> float | Non
 
 def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
     """Return every actionable mismatch between a report, manifest, and budget."""
+    for value, label in (
+        (report, "report"),
+        (manifest, "manifest"),
+        (baseline, "baseline"),
+    ):
+        if not isinstance(value, dict):
+            return [f"{label} must be a JSON object."]
+
     errors: list[str] = []
 
     if report.get("schemaVersion") != SCHEMA_VERSION:
@@ -76,6 +84,19 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
     if not isinstance(projects, list) or not projects:
         errors.append("report.projects is empty; no compilation was observed.")
         projects = []
+    unknown_sections = report.get("unknownSections")
+    if not isinstance(unknown_sections, list):
+        errors.append("report.unknownSections must be a list.")
+    elif unknown_sections:
+        task_ids = [
+            str(section.get("taskId", "?"))
+            for section in unknown_sections
+            if isinstance(section, dict)
+        ]
+        errors.append(
+            f"{len(unknown_sections)} analyzer table(s) could not be attributed to a "
+            f"compilation request (TaskIds: {', '.join(task_ids) or 'unknown'})."
+        )
 
     project_compilations: list[tuple[str, str, set[str]]] = []
     for project in projects:

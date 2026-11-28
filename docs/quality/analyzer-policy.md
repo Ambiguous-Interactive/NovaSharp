@@ -43,17 +43,19 @@ The measurement that backs this policy is produced by
 
 ## Time budget
 
-- `docs/quality/analyzer-baseline.json` carries the committed budget. The initial
-  representative full-solution measurements set `maxTotalAnalyzerMs` to twice
-  the slowest measured analyzer time; tighten it after two weeks of CI data.
+- `docs/quality/analyzer-baseline.json` carries the committed budget. The first
+  representative CI measurement sets `maxTotalAnalyzerMs` to twice its measured
+  analyzer time; local samples remain in the file as observations, including
+  contended runs. Tighten the budget after two weeks of CI data.
 - CI runs the report on every pull request and on `main`, enforces the manifest
   and budget, and uploads `artifacts/analyzer-report.json`.
-- A budget breach is a build failure on the pull request that introduced it.
-  Reduce analyzer cost, narrow the rule set, or deliberately update the baseline
-  in a dedicated change with the new measurement in the description. Because
-  analyzer timings use elapsed wall time, a severely contended host can inflate
-  them; confirm an unexpected breach with an idle rerun before changing the
-  budget, and record the observation if the runner was at fault.
+- A budget breach fails the pull request that triggered the run, which is
+  normally the change that increased cost. Reduce analyzer cost, narrow the rule
+  set, or deliberately update the baseline in a dedicated change with the new
+  measurement in the description. Because analyzer timings use elapsed wall
+  time, a severely contended host can inflate them; confirm an unexpected breach
+  with an idle rerun before changing the budget, and record the observation if
+  the runner was at fault.
 - Analyzer time is summed across parallel compilation tasks, so the reported
   share can exceed 100% of wall-clock build time. Treat it as a cost trend, not a
   wall-clock percentage.

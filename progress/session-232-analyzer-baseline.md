@@ -39,7 +39,7 @@ provisional budget.
   and per-target-framework coverage, stale not-loaded expectations, failed
   builds, and budget breaches.
 - Added the `analyzer-report` Ubuntu job to `.github/workflows/tests.yml` with
-  artifact upload.
+  JSON artifact upload and a failure-only diagnostic log artifact.
 - Started `docs/quality/analyzer-policy.md` with the error-only severity,
   adoption lifecycle, suppression, budget, and ownership policy.
 - Added `scripts/quality/README.md` and updated the script/documentation indexes.
@@ -53,6 +53,10 @@ provisional budget.
   aggregated project name.
 - Remove the advertised project-only build mode; the script always builds the
   full solution so the manifest can cover every project.
+- Fail closed on analyzer tables that cannot be attributed to a compilation
+  request and on non-object report JSON.
+- Test interleaved rows and sequential TaskId reuse, and add a failure-only
+  diagnostic-log artifact for CI RCA.
 
 ## Verification
 
@@ -62,12 +66,12 @@ provisional budget.
   assemblies, 163.0s analyzer time, 167.1s build, 13 projects, no unattributed
   sections. Six full-solution measurements (five local, one CI) ranged from
   60.4s to 163.0s of analyzer time; the first GitHub Actions artifact measured
-  94.9s in a 96.7s build. The budget is 190000ms, twice the slowest
-  representative (CI) measurement.
+  94.9s in a 96.7s build. The budget is 190000ms, twice that first
+  representative CI measurement; local samples record the variance.
 - A deliberately contended run reached 273.9s of analyzer wall time and failed
   the budget as designed; the policy documents that runner contention must be
   confirmed with an idle rerun before changing the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 15 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 18 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report, and fail-closed controls for a missing

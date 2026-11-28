@@ -173,6 +173,14 @@ jobs:
           name: analyzer-report
           path: artifacts/analyzer-report.json
           if-no-files-found: warn
+      - name: Upload analyzer diagnostic log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: analyzer-report-log
+          path: artifacts/analyzer-report.log
+          if-no-files-found: warn
+          retention-days: 3
 
   dotnet-tests:
     needs: lint

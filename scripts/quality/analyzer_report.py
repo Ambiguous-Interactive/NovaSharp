@@ -67,8 +67,9 @@ def parse_log(text: str) -> dict:
     # analyzer table, so manifest coverage can catch a project that stopped
     # running analyzers entirely.
     projects: dict[tuple[str, str], dict] = {}
-    # MSBuild interleaves diagnostic lines from parallel compilations, so a
-    # table is never assumed to be contiguous. Rows are routed by TaskId.
+    # MSBuild interleaves diagnostic lines from parallel compilations. TaskIds
+    # are unique among concurrently running Csc tasks and only reused after a
+    # task completes, so rows are routed by TaskId rather than assumed contiguous.
     active_sections: dict[str, dict] = {}
 
     for line in text.splitlines():
