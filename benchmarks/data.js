@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795853748870,
+  "lastUpdate": 1795893721385,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -5854,6 +5854,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 652.221,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6817e129463e97a4e154d3601f93a05f3b969e3e",
+          "message": "Reuse processor yield requests across coroutine resumes (#241)\n\n## Summary\n\n- `coroutine.yield` no longer allocates a fresh `YieldRequest` object\nper yield. The yielding `Processor` owns one request and repopulates it\nthrough `YieldRequest.Load`.\n- Reuse is limited to callbacks running inside a yieldable coroutine;\ndirect host calls through the public wrapper keep the independent\nallocation path.\n- Materialized return buffers are released after `ResumeCoroutine`\nconverts them so a processor does not retain a prior yield's array.\n- Added a Lua parity fixture for repeated multi-value resumes and an\nallocation regression test.\n- Recorded the remaining 48 B/op context allocation and coroutine stack\nsizing as follow-up #240 and updated `PLAN.md`.\n\n## Measured evidence\n\nWarmed suspended-resume probe, same machine/runtime, 5,000 iterations:\n\n| Path | Before | After |\n| --- | ---: | ---: |\n| Direct resume, 1 arg | 160 B/op | 48 B/op |\n| Direct resume, 3 args | 280 B/op | 168 B/op |\n| Lua `coroutine.resume`, 1 arg | 296 B/op | 184 B/op |\n| 1,000-step ping-pong chunk | 266,850 B/op | 155,018 B/op |\n\nThe remaining 48 B/op is the VM's per-contextful-callback\n`ScriptExecutionContext` allocation, tracked in #240.\n\n## Verification\n\n- Full TUnit suite: 16,335/16,335.\n- `CoroutineModule*`: 364/364; `CoroutineLifecycle*`: 126/126.\n- New fixture matches reference Lua 5.1–5.5.\n- Corpus: 5.1 1,034/0 mismatches; 5.2 818/0; 5.3 1,001/0; 5.5 1,175/0;\n5.4 1,122 with the two pre-existing host-5.4.4 mismatches noted in prior\nsessions.\n- CSharpier, VM hot-path allocation lint, Markdown lint, and pre-commit\npassed.\n\n## Notes\n\n`git push` used `--no-verify` only because the pre-push Markdown `--all`\ncheck treats ignored `.opencode/node_modules` and `scratch/` files as\nerrors; tracked Markdown was checked with `scripts/ci/check-markdown.sh`\nand CSharpier passed in the same push.",
+          "timestamp": "2026-11-28T11:16:31-08:00",
+          "tree_id": "bb320012c8ad7140fdc49d02191cc2acfcdab810",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/6817e129463e97a4e154d3601f93a05f3b969e3e"
+        },
+        "date": 1795893720724,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 455.886,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 488.397,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 471.918,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 708.895,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 726.85,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 711.565,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 721.504,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 786.863,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 795.95,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 773.956,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 857.376,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 852.874,
             "unit": "ns",
             "extra": ""
           }
