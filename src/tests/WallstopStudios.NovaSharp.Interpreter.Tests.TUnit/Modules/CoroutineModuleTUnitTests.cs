@@ -701,6 +701,172 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RepeatedResumePreservesYieldArgumentTuples(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local co = coroutine.create(function()
+                    local a, b, c = coroutine.yield(10, 20, 30)
+                    local d, e, f, g, h = coroutine.yield(a, b, c)
+                    return d, e, f, g, h
+                end)
+
+                local ok1, a1, b1, c1 = coroutine.resume(co)
+                local ok2, a2, b2, c2 = coroutine.resume(co, 1, 2, 3)
+                local ok3, d, e, f, g, h = coroutine.resume(co, 4, 5, 6, 7, 8)
+
+                print(ok1, a1, b1, c1, ok2, a2, b2, c2, ok3, d, e, f, g, h)
+                return ok1, a1, b1, c1, ok2, a2, b2, c2, ok3, d, e, f, g, h
+            "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(result.Tuple.Length).IsEqualTo(14).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Number).IsEqualTo(20d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Number).IsEqualTo(30d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[7].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[8].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[9].Number).IsEqualTo(4d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[10].Number).IsEqualTo(5d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[11].Number).IsEqualTo(6d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[12].Number).IsEqualTo(7d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[13].Number).IsEqualTo(8d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PublicYieldWrapperKeepsIndependentRequestsInsideCoroutine(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue hostYield = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    LuaValue first = CoroutineModule.Yield(
+                        context,
+                        new CallbackArguments(new[] { LuaValue.NewNumber(1) }, isMethodCall: false)
+                    );
+                    CoroutineModule.Yield(
+                        context,
+                        new CallbackArguments(new[] { LuaValue.NewNumber(2) }, isMethodCall: false)
+                    );
+                    return first;
+                },
+                "hostYield"
+            );
+            script.Globals.Set("hostYield", hostYield);
+
+            LuaValue chunk = script.LoadString(
+                @"
+                local co = coroutine.create(function() return hostYield() end)
+                local ok, value = coroutine.resume(co)
+                return ok, value
+                "
+            );
+            LuaValue result = script.Call(chunk);
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RegisteredYieldCallbackKeepsIndependentRequestsWhenInvokedDirectly(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue yieldCallback = script.Globals.Get("coroutine").Table.Get("yield");
+            LuaValue hostYield = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    LuaValue first = yieldCallback.Callback.Invoke(
+                        context,
+                        new[] { LuaValue.NewNumber(1) },
+                        isMethodCall: false
+                    );
+                    yieldCallback.Callback.Invoke(
+                        context,
+                        new[] { LuaValue.NewNumber(2) },
+                        isMethodCall: false
+                    );
+                    return first;
+                },
+                "hostYield"
+            );
+            script.Globals.Set("hostYield", hostYield);
+
+            LuaValue chunk = script.LoadString(
+                @"
+                local co = coroutine.create(function() return hostYield() end)
+                local ok, value = coroutine.resume(co)
+                return ok, value
+                "
+            );
+            LuaValue result = script.Call(chunk);
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task HostCreatedYieldRequestRetainsValuesAfterResume(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue retainedRequest = LuaValue.Nil;
+            LuaValue hostYield = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    retainedRequest = LuaValue.NewYieldReq(
+                        new[]
+                        {
+                            LuaValue.NewNumber(1),
+                            LuaValue.NewNumber(2),
+                            LuaValue.NewNumber(3),
+                            LuaValue.NewNumber(4),
+                            LuaValue.NewNumber(5),
+                        }
+                    );
+                    return retainedRequest;
+                },
+                "hostYield"
+            );
+            script.Globals.Set("hostYield", hostYield);
+
+            LuaValue chunk = script.LoadString(
+                @"
+                local co = coroutine.create(function() return hostYield() end)
+                local ok, a, b, c, d, e = coroutine.resume(co)
+                return ok, a, b, c, d, e
+                "
+            );
+            LuaValue result = script.Call(chunk);
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Number).IsEqualTo(5d).ConfigureAwait(false);
+
+            ReadOnlyMemory<LuaValue> values = retainedRequest.YieldRequest.ReturnValues;
+            await Assert.That(values.Length).IsEqualTo(5).ConfigureAwait(false);
+            await Assert.That(values.Span[0].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(values.Span[4].Number).IsEqualTo(5d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task ResumeZeroValueYieldReturnsOnlyStatus(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
@@ -2305,6 +2471,43 @@ return first, second
         // =====================================================
         // coroutine.yield() Tests (All versions)
         // =====================================================
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task SuspendedResumeReusesProcessorYieldRequest(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue chunk = script.LoadString(
+                "return function() while true do coroutine.yield(42) end end"
+            );
+            Coroutine coroutine = script.CreateCoroutineValue(script.Call(chunk)).Coroutine;
+            coroutine.Resume();
+
+            for (int i = 0; i < 32; i++)
+            {
+                coroutine.ResumeValues(LuaValue.NewNumber(i));
+            }
+
+            const int iterations = 2048;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < iterations; i++)
+            {
+                coroutine.ResumeValues(LuaValue.NewNumber(i));
+            }
+
+            long bytesPerResume = (GC.GetAllocatedBytesForCurrentThread() - before) / iterations;
+
+            await Assert
+                .That(bytesPerResume)
+                .IsLessThan(96L)
+                .Because(
+                    $"warmed suspended resume allocated {bytesPerResume} B/op; "
+                        + "the processor should reuse its yield request instead of allocating one per yield"
+                )
+                .ConfigureAwait(false);
+        }
 
         [global::TUnit.Core.Test]
         public async Task YieldOneArgumentAvoidsPerCallArgumentArrayAllocation()

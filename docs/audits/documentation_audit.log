@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 213 undocumented public/internal type declarations.
+Found 214 undocumented public/internal type declarations.
 
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
@@ -128,6 +128,8 @@ Found 213 undocumented public/internal type declarations.
   - line 101: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 79: missing XML docs for `SetErrorValue()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/ScriptExecutionContext.cs
+  - line 339: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 43: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 47: missing XML docs for `IsHiddenFromDebugger`
@@ -144,10 +146,10 @@ Found 213 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 654: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
-  - line 202: missing XML docs for `EnterProtectedClrCall()`
-  - line 207: missing XML docs for `LeaveProtectedClrCall()`
-  - line 789: missing XML docs for `class CoroutineSelfCloseException`
-  - line 791: missing XML docs for `CloseError`
+  - line 219: missing XML docs for `EnterProtectedClrCall()`
+  - line 224: missing XML docs for `LeaveProtectedClrCall()`
+  - line 812: missing XML docs for `class CoroutineSelfCloseException`
+  - line 814: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 56: missing XML docs for `Options`
   - line 57: missing XML docs for `Limit`
