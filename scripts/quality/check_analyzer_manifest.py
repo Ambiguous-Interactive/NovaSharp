@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -34,7 +35,11 @@ def _require_number(value: object, label: str, errors: list[str]) -> float | Non
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         errors.append(f"{label} must be a number, got {value!r}.")
         return None
-    return float(value)
+    number = float(value)
+    if not math.isfinite(number):
+        errors.append(f"{label} must be finite, got {value!r}.")
+        return None
+    return number
 
 
 def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
@@ -68,6 +73,8 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
     total_analyzer_ms = _require_number(
         report.get("totalAnalyzerMs"), "report.totalAnalyzerMs", errors
     )
+    if total_analyzer_ms is not None and total_analyzer_ms < 0:
+        errors.append("report.totalAnalyzerMs must be non-negative.")
     build_ms = _require_number(report.get("buildMs"), "report.buildMs", errors)
     if build_ms is not None and build_ms <= 0:
         errors.append("report.buildMs must be positive.")
@@ -291,6 +298,8 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
             "baseline.budget.maxTotalAnalyzerMs",
             errors,
         )
+        if max_total is not None and max_total < 0:
+            errors.append("baseline.budget.maxTotalAnalyzerMs must be non-negative.")
         if (
             max_total is not None
             and total_analyzer_ms is not None

@@ -63,6 +63,8 @@ provisional budget.
 - Build the report with `-m:1` so Csc TaskIds stay unique while tables are
   emitted, and test interleaved rows and sequential TaskId reuse.
 - Add a failure-only diagnostic-log artifact for CI RCA.
+- Reject non-finite or negative analyzer times and budgets, and measure build
+  duration with a monotonic clock.
 
 ## Verification
 
@@ -78,7 +80,7 @@ provisional budget.
   and exceeded an earlier provisional budget as designed; the policy documents
   that runner contention must be confirmed with an idle rerun before changing
   the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 25 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 28 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report. Fail-closed controls for a missing

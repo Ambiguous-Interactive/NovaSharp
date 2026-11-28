@@ -80,7 +80,7 @@ fi
 
 mkdir -p "$OUTPUT_DIR"
 
-start_ms="$(python3 -c 'import time; print(int(time.time() * 1000))')"
+start_ms="$(python3 -c 'import time; print(time.monotonic_ns() // 1000000)')"
 # Single-node build keeps Csc TaskIds unique while a table is active, so rows
 # can be attributed deterministically in the diagnostic log.
 set +e
@@ -94,7 +94,7 @@ dotnet build "$SOLUTION" \
     >"$LOG_FILE" 2>&1
 build_status=$?
 set -e
-end_ms="$(python3 -c 'import time; print(int(time.time() * 1000))')"
+end_ms="$(python3 -c 'import time; print(time.monotonic_ns() // 1000000)')"
 build_ms=$((end_ms - start_ms))
 
 python3 "${REPO_ROOT}/scripts/quality/analyzer_report.py" \

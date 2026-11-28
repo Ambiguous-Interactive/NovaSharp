@@ -433,6 +433,39 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
         )
         self.assertTrue(any("exceeds the" in error for error in errors))
 
+    def test_rejects_negative_analyzer_time(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(total_analyzer_ms=-1),
+            make_manifest(),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("totalAnalyzerMs must be non-negative" in error for error in errors)
+        )
+
+    def test_rejects_non_finite_analyzer_time(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(total_analyzer_ms=float("nan")),
+            make_manifest(),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("totalAnalyzerMs must be finite" in error for error in errors)
+        )
+
+    def test_rejects_negative_budget(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(),
+            make_manifest(),
+            make_baseline(max_total_analyzer_ms=-1),
+        )
+        self.assertTrue(
+            any(
+                "maxTotalAnalyzerMs must be non-negative" in error
+                for error in errors
+            )
+        )
+
     def test_rejects_report_from_failed_build(self) -> None:
         report = make_report()
         report["buildExitCode"] = 1
