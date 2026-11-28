@@ -43,12 +43,13 @@ The measurement that backs this policy is produced by
 
 ## Time budget
 
-- `docs/quality/analyzer-baseline.json` carries the committed budget. The first
-  representative CI measurement sets `maxTotalAnalyzerMs` to twice its measured
-  analyzer time; local samples remain in the file as observations, including
-  contended runs. Tighten the budget after two weeks of CI data.
+- `docs/quality/analyzer-baseline.json` carries the committed budget. The budget
+  starts at twice the first representative single-node measurement and is
+  refreshed from the first CI run; tighten it after two weeks of CI data.
 - CI runs the report on every pull request and on `main`, enforces the manifest
-  and budget, and uploads `artifacts/analyzer-report.json`.
+  and budget, and uploads `artifacts/analyzer-report.json`. The report build is
+  single-node (`-m:1`) so analyzer tables and task identifiers stay attributable;
+  it is a measurement build, not the normal parallel developer build.
 - A budget breach fails the pull request that triggered the run, which is
   normally the change that increased cost. Reduce analyzer cost, narrow the rule
   set, or deliberately update the baseline in a dedicated change with the new

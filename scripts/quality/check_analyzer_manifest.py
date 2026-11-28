@@ -120,6 +120,48 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
             )
         )
 
+    observed_by_project: dict[str, set[str]] = {}
+    for name, target_framework, _ in project_compilations:
+        observed_by_project.setdefault(name, set()).add(target_framework)
+
+    expected_compilations = manifest.get("expectedCompilations")
+    if not isinstance(expected_compilations, list) or not expected_compilations:
+        errors.append("manifest.expectedCompilations must be a non-empty list.")
+        expected_compilations = []
+    for index, entry in enumerate(expected_compilations):
+        if not isinstance(entry, dict) or not isinstance(entry.get("project"), str):
+            errors.append(
+                f"manifest.expectedCompilations[{index}] must name a project."
+            )
+            continue
+        target_frameworks = entry.get("targetFrameworks")
+        if not isinstance(target_frameworks, list) or not all(
+            isinstance(target_framework, str) and target_framework
+            for target_framework in target_frameworks
+        ):
+            errors.append(
+                f"manifest entry {entry['project']!r} targetFrameworks must be a "
+                "list of non-empty strings."
+            )
+            continue
+        project = entry["project"]
+        observed = observed_by_project.get(project)
+        if not observed:
+            errors.append(
+                f"expected compilation {project!r} is missing from the report."
+            )
+            continue
+        missing = sorted(
+            target_framework
+            for target_framework in target_frameworks
+            if target_framework not in observed
+        )
+        if missing:
+            errors.append(
+                f"expected compilation {project!r} is missing target framework(s): "
+                f"{', '.join(missing)}."
+            )
+
     loaded = {
         analyzer.get("name"): analyzer
         for analyzer in analyzers

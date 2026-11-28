@@ -81,11 +81,14 @@ fi
 mkdir -p "$OUTPUT_DIR"
 
 start_ms="$(python3 -c 'import time; print(int(time.time() * 1000))')"
+# Single-node build keeps Csc TaskIds unique while a table is active, so rows
+# can be attributed deterministically in the diagnostic log.
 set +e
 dotnet build "$SOLUTION" \
     -c "$CONFIGURATION" \
     --no-restore \
     --no-incremental \
+    -m:1 \
     -p:ReportAnalyzer=true \
     -v:diag \
     >"$LOG_FILE" 2>&1

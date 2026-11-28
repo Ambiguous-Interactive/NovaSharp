@@ -2,6 +2,81 @@
   "schemaVersion": 1,
   "description": "Analyzer assemblies NovaSharp expects to load during a Release solution build. Update this file with the report when references change.",
   "notes": "Source generator execution is captured in report.generators for visibility but is not gated by this manifest yet.",
+  "expectedCompilations": [
+    {
+      "project": "WallstopStudios.NovaSharp.B0Samples",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Benchmarks",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Cli",
+      "targetFrameworks": [
+        "net8.0",
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Comparison",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Hardwire",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interop.Generator",
+      "targetFrameworks": [
+        "netstandard2.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interpreter",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interpreter.Tests.TUnit",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.RemoteDebugger",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.VsCodeDebugger",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    }
+  ],
   "expectedAnalyzers": [
     {
       "assembly": "Microsoft.CodeAnalysis.NetAnalyzers",

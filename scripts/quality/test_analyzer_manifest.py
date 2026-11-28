@@ -69,9 +69,16 @@ def make_report(
 def make_manifest(
     expectation: str = "loaded",
     required_projects: object = "all",
+    expected_compilations: list[dict] | None = None,
 ) -> dict:
+    if expected_compilations is None:
+        expected_compilations = [
+            {"project": "Alpha", "targetFrameworks": ["net8.0"]},
+            {"project": "Beta", "targetFrameworks": ["net8.0"]},
+        ]
     return {
         "schemaVersion": 1,
+        "expectedCompilations": expected_compilations,
         "expectedAnalyzers": [
             {
                 "assembly": "Microsoft.CodeAnalysis.NetAnalyzers",
@@ -279,6 +286,24 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
                 "did not run for: Alpha (netstandard2.0)" in error
                 for error in errors
             )
+        )
+
+    def test_rejects_missing_expected_compilation(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(),
+            make_manifest(
+                expected_compilations=[
+                    {"project": "Alpha", "targetFrameworks": ["net8.0", "netstandard2.0"]},
+                    {"project": "Gamma", "targetFrameworks": ["net8.0"]},
+                ]
+            ),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any("Alpha' is missing target framework(s): netstandard2.0" in error for error in errors)
+        )
+        self.assertTrue(
+            any("Gamma' is missing from the report" in error for error in errors)
         )
 
     def test_rejects_unlisted_required_project(self) -> None:

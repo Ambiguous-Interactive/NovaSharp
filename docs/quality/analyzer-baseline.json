@@ -1,44 +1,23 @@
 {
   "schemaVersion": 1,
   "capturedAt": "2026-11-28",
-  "environment": "GitHub Actions ubuntu-latest (.NET SDK 10.0.100) and local Linux x64 devcontainer (.NET SDK 10.0.404); Release; src/NovaSharp.sln; --no-incremental",
+  "environment": "Local Linux x64 devcontainer, .NET SDK 10.0.404, Release, src/NovaSharp.sln, --no-incremental, -m:1",
   "baseline": {
-    "buildMs": 96664,
-    "totalAnalyzerMs": 94872,
-    "analyzerSharePercent": 98.1,
+    "buildMs": 216585,
+    "totalAnalyzerMs": 141745,
+    "analyzerSharePercent": 65.4,
     "loadedAnalyzerCount": 12,
     "projectCount": 13
   },
   "samples": [
     {
-      "buildMs": 63000,
-      "totalAnalyzerMs": 87906
-    },
-    {
-      "buildMs": 192660,
-      "totalAnalyzerMs": 69169
-    },
-    {
-      "buildMs": 151450,
-      "totalAnalyzerMs": 60446
-    },
-    {
-      "buildMs": 288267,
-      "totalAnalyzerMs": 77726
-    },
-    {
-      "buildMs": 167103,
-      "totalAnalyzerMs": 163047,
-      "environment": "local devcontainer under concurrent load"
-    },
-    {
-      "buildMs": 96664,
-      "totalAnalyzerMs": 94872,
-      "environment": "GitHub Actions ubuntu-latest, .NET SDK 10.0.100"
+      "buildMs": 216585,
+      "totalAnalyzerMs": 141745,
+      "environment": "single-node local measurement"
     }
   ],
   "budget": {
     "maxTotalAnalyzerMs": 190000,
-    "rationale": "Start at 2x the first representative CI measurement (94872ms); local samples record observed variance, including a contended 163.0s run."
+    "rationale": "Provisional pending the first single-node CI measurement; refresh the sample and set 2x that measurement before tightening in #259."
   }
 }
