@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-28",
+  "environment": "Linux x64 devcontainer, .NET SDK 10.0.404, Release, src/NovaSharp.sln, --no-incremental",
+  "baseline": {
+    "buildMs": 63000,
+    "totalAnalyzerMs": 87906,
+    "analyzerSharePercent": 139.5,
+    "loadedAnalyzerCount": 12,
+    "projectCount": 13
+  },
+  "samples": [
+    {
+      "buildMs": 63000,
+      "totalAnalyzerMs": 87906
+    },
+    {
+      "buildMs": 192660,
+      "totalAnalyzerMs": 69169
+    },
+    {
+      "buildMs": 151450,
+      "totalAnalyzerMs": 60446
+    },
+    {
+      "buildMs": 288267,
+      "totalAnalyzerMs": 77726
+    }
+  ],
+  "budget": {
+    "maxTotalAnalyzerMs": 176000,
+    "rationale": "Start at 2x the slowest of three full-solution measurements; tighten after two weeks of CI data."
+  }
+}

@@ -1,0 +1,74 @@
+# Session 232 — Analyzer baseline, manifest, and time budget
+
+## Objective
+
+Start the quality-platform Wave 1 by completing
+[#243](https://github.com/Ambiguous-Interactive/NovaSharp/issues/243): make
+analyzer loading and cost visible, enforce an analyzer manifest, and commit a
+provisional budget.
+
+## Carry-forward audit
+
+- `fix/quality-plan-spelling` was already merged as #258; local `main` matched
+  `github/main` at `fe1ccf24`.
+- `main` CI checks were green at `fe1ccf24` (46 checks: success, skipped, or
+  neutral).
+- No open pull requests were present.
+- The issue inventory returned 70 open issues on one page (fewer than 100), so
+  pagination was exhausted. The gameplay-facing parity backlog remains tracked
+  by #124, #125, #138, #169, #175, #176, #192, #199, #201, #207, #208, #212,
+  #217, and #229; the plan's current priority is the quality-platform Wave 1.
+
+## Changes
+
+- Added `scripts/quality/analyzer-report.sh` and
+  `scripts/quality/analyzer_report.py` to build with
+  `-p:ReportAnalyzer=true -v:diag --no-incremental`, write
+  `artifacts/analyzer-report.log`, and parse a deterministic report with
+  `buildMs`, `totalAnalyzerMs`, per-analyzer, per-project, and source-generator
+  data. Parallel MSBuild output is routed by `TaskId` so interleaved tables are
+  attributed correctly.
+- Added `scripts/quality/check_analyzer_manifest.py` and
+  `docs/quality/analyzer-manifest.json` covering SDK, test, benchmark, and
+  interop analyzer expectations, including the interop generator documented as
+  not loaded by the repository build.
+- Added `docs/quality/analyzer-baseline.json` with the measured baseline and a
+  provisional 2x analyzer-time budget.
+- Added `scripts/quality/test_analyzer_manifest.py` positive controls for a
+  missing report, empty analyzer table, missing expected analyzer, missing
+  project coverage, stale not-loaded expectations, failed builds, and budget
+  breaches.
+- Added the `analyzer-report` Ubuntu job to `.github/workflows/tests.yml` with
+  artifact upload.
+- Started `docs/quality/analyzer-policy.md` with the error-only severity,
+  adoption lifecycle, suppression, budget, and ownership policy.
+- Added `scripts/quality/README.md` and updated the script/documentation indexes.
+- Removed completed #243 from the `PLAN.md` Wave 1 list.
+
+## Verification
+
+- `dotnet restore src/NovaSharp.sln --locked-mode` passed with .NET SDK
+  10.0.404 (installed locally because the devcontainer only shipped 9.0).
+- `./scripts/quality/analyzer-report.sh` passed end to end: 12 analyzer
+  assemblies, 77.7s analyzer time, 288.3s build, 13 projects, no unattributed
+  sections. Four full-solution runs measured 60.4s, 69.2s, 77.7s, and 87.9s of
+  analyzer time; the budget uses the slowest run.
+- A deliberately contended run reached 273.9s of analyzer wall time and failed
+  the budget as designed; the policy documents that runner contention must be
+  confirmed with an idle rerun before changing the budget.
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 12 positive
+  controls.
+- `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
+  passed against the measured report, and fail-closed controls for a missing
+  analyzer and a 999999ms budget breach both exited 1 with actionable messages.
+- `python3 scripts/lint/check-plan-hygiene.py` passed.
+- Shell syntax, executable-bit, Python-invocation, Markdown formatting/link,
+  Liquid, spelling, tooling-consistency, and YAML lint checks passed.
+- Full test/build/format gates are recorded in the pull request.
+
+## Follow-ups
+
+- Continue Wave 1 with
+  [#244](https://github.com/Ambiguous-Interactive/NovaSharp/issues/244).
+- [#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259) tracks
+  tightening the provisional analyzer budget from two weeks of CI measurements.

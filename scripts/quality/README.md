@@ -1,0 +1,39 @@
+# Quality measurement scripts
+
+These scripts measure compiler and analyzer work that the normal build hides.
+They are intentionally separate from the fast build/test scripts so pull request
+feedback stays quick; CI runs them in the `analyzer-report` job.
+
+## Analyzer report
+
+```bash
+dotnet restore src/NovaSharp.sln --locked-mode
+./scripts/quality/analyzer-report.sh
+```
+
+The script builds `src/NovaSharp.sln` in Release with
+`-p:ReportAnalyzer=true -v:diag --no-incremental`, writes the diagnostic log to
+`artifacts/analyzer-report.log`, parses it into `artifacts/analyzer-report.json`,
+and enforces `docs/quality/analyzer-manifest.json` plus the time budget in
+`docs/quality/analyzer-baseline.json`.
+
+Options: `--configuration <name>`, `--solution <path>`, `--output-dir <path>`.
+
+The report contains `buildMs`, `totalAnalyzerMs`, analyzer share, per-project
+totals, aggregated analyzer and source-generator assemblies, and any analyzer
+tables that could not be associated with a compilation request.
+
+## Manifest checker
+
+```bash
+python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json
+python3 scripts/quality/test_analyzer_manifest.py
+```
+
+The checker fails when the report is absent or malformed, no analyzers ran, an
+expected analyzer assembly or required project is missing, a documented
+not-loaded analyzer unexpectedly loads, or analyzer time exceeds the budget.
+Update the manifest when analyzer references change; update the baseline only
+with a deliberate budget decision recorded in the pull request.
+
+Policy and ownership: [`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).
