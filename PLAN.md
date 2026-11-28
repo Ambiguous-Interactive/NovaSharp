@@ -9,25 +9,27 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 
 ## Now
 
+1. Execute the quality-platform Wave 1 in
+   [#242](https://github.com/Ambiguous-Interactive/NovaSharp/issues/242):
+   analyzer foundation ([#243](https://github.com/Ambiguous-Interactive/NovaSharp/issues/243), [#244](https://github.com/Ambiguous-Interactive/NovaSharp/issues/244), [#245](https://github.com/Ambiguous-Interactive/NovaSharp/issues/245),
+   [#246](https://github.com/Ambiguous-Interactive/NovaSharp/issues/246), [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247)), deterministic perf ([#248](https://github.com/Ambiguous-Interactive/NovaSharp/issues/248),
+   [#249](https://github.com/Ambiguous-Interactive/NovaSharp/issues/249)), and deep verification ([#250](https://github.com/Ambiguous-Interactive/NovaSharp/issues/250), [#251](https://github.com/Ambiguous-Interactive/NovaSharp/issues/251),
+   [#252](https://github.com/Ambiguous-Interactive/NovaSharp/issues/252), [#253](https://github.com/Ambiguous-Interactive/NovaSharp/issues/253), [#254](https://github.com/Ambiguous-Interactive/NovaSharp/issues/254), [#255](https://github.com/Ambiguous-Interactive/NovaSharp/issues/255)).
+   Exit when every adopted rule is `error` with a positive control, analyzer
+   time is budgeted, instruction-count deltas reproduce, and the deep lane is
+   green for two weeks.
 1. Advance Phase A5 call paths in
-   [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108):
-   - Migrate each remaining legacy CoreLib registration in its own scoped change:
-     Load, Utf8, OsSystem, StringPack, MetaTable, ErrorHandling, OsTime, Json,
-     and Dynamic.
-   - Add the return-buffer writer and confine tuple arrays to escaped varargs or
-     multi-return values.
-   - Keep ordinary hot call, return, and yield paths free of exception-driven
-     control flow.
-   - Remove the per-contextful-callback `ScriptExecutionContext` allocation
-     and evaluate smaller lazy coroutine stacks in
-     [#240](https://github.com/Ambiguous-Interactive/NovaSharp/issues/240),
-     while continuing to drive coroutine create/resume toward near-zero
-     allocation.
-   - Profile a compact hot/cold frame split before renewing the rejected full
-     [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
-   - Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
-     after warmup, `new Script()` retains less than 100 KiB, and coroutine
-     create/resume is near-zero allocation.
+   [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
+   Complete the remaining CoreLib registrations, add the return-buffer writer,
+   keep hot call/return/yield paths free of exception-driven control flow,
+   remove the per-contextful-callback `ScriptExecutionContext` allocation, and
+   drive coroutine create/resume toward near-zero allocation in
+   [#240](https://github.com/Ambiguous-Interactive/NovaSharp/issues/240).
+   Profile a compact hot/cold frame split before renewing the rejected full
+   [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
+   Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
+   after warmup, `new Script()` retains less than 100 KiB, and coroutine
+   create/resume is near-zero allocation.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).
@@ -68,6 +70,10 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 
 ## Later or gated
 
+1. If NovaSharp ships analyzers to Unity consumers, execute
+   [#256](https://github.com/Ambiguous-Interactive/NovaSharp/issues/256) with
+   `netstandard2.0`/Unity Roslyn constraints, consumer-safe severities, and
+   shipped-DLL verification.
 1. Run the [paired agent guidance pilot](tools/LlmSkillIndexer/pilot.md) once authenticated, isolated sessions are available for all three frontends. Require held-out task correctness before adopting further skill consolidations.
 1. B3/B4: async/coroutine hosting, capability-based mod isolation, deterministic
    providers, hot reload, supply-chain controls, and a Unity mod-host sample;
