@@ -390,7 +390,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _lastCloseFailed = false;
                         YieldRequest request = retVal.YieldRequest;
                         LuaValue tuple = request.ToTuple();
-                        request.ReleaseReturnValuesBuffer();
+                        if (ReferenceEquals(request, _yieldRequest))
+                        {
+                            request.ReleaseConsumedValues();
+                        }
                         return tuple;
                     }
                 }

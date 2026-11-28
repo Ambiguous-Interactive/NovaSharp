@@ -318,7 +318,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
-            return Yield(executionContext, new CallbackArgumentsView(args));
+            return YieldWithArguments(new CallbackArgumentsView(args));
         }
 
         [NovaSharpModuleMethod(Name = "yield")]

@@ -13,10 +13,14 @@ repopulated per yield.
 - `YieldRequest.Load` repopulates inline argument slots (0–4 values) and clears the
   previous materialized buffer. Larger yields still allocate their argument array.
 - `Processor.CreateYieldRequest` lazily owns the reusable request and is used only
-  when the callback runs inside a yieldable coroutine. Direct host calls through the
-  public `CoroutineModule.Yield` wrapper keep the independent allocation path.
-- `ResumeCoroutine` releases the materialized buffer after converting the yield
-  result, so a processor does not retain a prior yield's array.
+  when the Lua module callback runs inside a yieldable coroutine. The public
+  `CoroutineModule.Yield` wrapper always uses the independent allocation path, so a
+  host callback cannot overwrite a request it is still holding.
+- `ResumeCoroutine` clears consumed values only when the request is the processor's
+  own instance. Host-created requests keep their materialized arrays and inline
+  arguments available for later inspection.
+- Clearing a processed request also drops the cached inline arguments, so a
+  completed coroutine does not keep the last yielded object alive.
 - No public signature changed; `YieldRequest` remains the same type with internal
   population helpers.
 
@@ -40,6 +44,10 @@ allocation; the yield request object itself no longer allocates after warmup.
 
 Regression test `SuspendedResumeReusesProcessorYieldRequest` fails on the old path
 (160 B/op, threshold 96 B) and passes with the reused request (48 B/op).
+`PublicYieldWrapperKeepsIndependentRequestsInsideCoroutine` guards that a second
+public-wrapper call cannot overwrite the first returned request.
+`HostCreatedYieldRequestRetainsValuesAfterResume` guards that a host-owned
+five-value request keeps its `ReturnValues` after the coroutine consumes it.
 
 The new Lua fixture `RepeatedResumePreservesYieldArgumentTuples` exercises three
 resumes with 3-, 3-, and 5-value yields and prints the preserved tuples. It matches
@@ -48,8 +56,8 @@ leak values from an earlier yield.
 
 ## Verification
 
-- Full TUnit suite: 16,335/16,335 passed.
-- `CoroutineModule*` tests: 364/364; `CoroutineLifecycle*` tests: 126/126.
+- Full TUnit suite: 16,345/16,345 passed.
+- `CoroutineModule*` tests: 374/374; `CoroutineLifecycle*` tests: 126/126.
 - Lua corpus: 5.1 1,034 matches / 0 mismatches; 5.2 818 / 0; 5.3 1,001 / 0;
   5.5 1,175 / 0; 5.4 1,122 / 2 pre-existing host-5.4.4 mismatches
   (`OperationsUseVersionedIndexingAndLength`,

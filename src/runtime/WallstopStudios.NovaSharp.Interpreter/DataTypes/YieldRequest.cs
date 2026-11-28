@@ -67,11 +67,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Drops any materialized return-value buffer retained from the previous yield.
+        /// Clears the values retained by a processor-owned request after its result was converted.
         /// </summary>
-        internal void ReleaseReturnValuesBuffer()
+        /// <remarks>
+        /// The returned tuple owns any materialized array; only this request's references are
+        /// cleared. Host-created requests are never released here.
+        /// </remarks>
+        internal void ReleaseConsumedValues()
         {
             _returnValues = null;
+            _arg0 = default;
+            _arg1 = default;
+            _arg2 = default;
+            _arg3 = default;
+            _count = 0;
+            Forced = false;
         }
 
         /// <summary>
