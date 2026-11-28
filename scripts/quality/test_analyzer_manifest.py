@@ -241,6 +241,24 @@ class AnalyzerReportParserTests(unittest.TestCase):
             ],
         )
 
+    def test_records_all_analyzer_versions(self) -> None:
+        text = """
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
+                     Total analyzer execution time: 1.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     1.000  100   Example.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     CompilerServer: server - server processed compilation - Alpha (net8.0) (TaskId:1)
+                     Compilation request Beta (net8.0), PathToTool=/tmp/csc (TaskId:2)
+                     Total analyzer execution time: 1.000 seconds. (TaskId:2)
+                     Time (s)    %   Analyzer (TaskId:2)
+                     1.000  100   Example.Analyzers, Version=2.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:2)
+"""
+        report = analyzer_report.build_report(text, build_ms=3000, build_exit_code=0)
+
+        analyzer = report["analyzers"][0]
+        self.assertEqual(["1.0.0.0", "2.0.0.0"], analyzer["versions"])
+        self.assertEqual("", analyzer["version"])
+
     def test_clears_context_after_compilation_completes(self) -> None:
         text = """
                      Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)

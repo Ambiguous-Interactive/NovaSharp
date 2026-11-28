@@ -206,10 +206,16 @@ def parse_log(text: str) -> dict:
             )
             entry = aggregate.setdefault(
                 name,
-                {"name": name, "version": version, "totalMs": 0.0, "projects": set()},
+                {
+                    "name": name,
+                    "version": "",
+                    "versions": set(),
+                    "totalMs": 0.0,
+                    "projects": set(),
+                },
             )
-            if not entry["version"]:
-                entry["version"] = version
+            if version:
+                entry["versions"].add(version)
             entry["totalMs"] += row["seconds"] * 1000
             entry["projects"].add(project_entry["name"])
 
@@ -241,10 +247,12 @@ def parse_log(text: str) -> dict:
     def finalize(entries: dict[str, dict], total_ms: float) -> list[dict]:
         finalized = []
         for entry in entries.values():
+            versions = sorted(entry["versions"])
             finalized.append(
                 {
                     "name": entry["name"],
-                    "version": entry["version"],
+                    "version": versions[0] if len(versions) == 1 else "",
+                    "versions": versions,
                     "totalMs": round(entry["totalMs"], 3),
                     "sharePercent": _relative_percent(entry["totalMs"], total_ms),
                     "projectCount": len(entry["projects"]),
