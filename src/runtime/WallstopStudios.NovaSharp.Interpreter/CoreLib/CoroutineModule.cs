@@ -332,7 +332,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 nameof(executionContext)
             );
 
-            if (executionContext.IsYieldable())
+            if (!executionContext.IsDirectCallbackInvocation && executionContext.IsYieldable())
             {
                 return executionContext.ActiveProcessor.CreateYieldRequest(args);
             }

@@ -18,6 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     {
         private readonly Processor _processor;
         private readonly CallbackFunction _callback;
+        private bool _isDirectCallbackInvocation;
 
         private readonly struct FixedCallArguments
         {
@@ -303,6 +304,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             _processor = p;
             _callback = callBackFunction;
             CallingLocation = sourceRef;
+        }
+
+        /// <summary>
+        /// Gets whether a host callback is invoking another callback directly through
+        /// <see cref="CallbackFunction.Invoke(ScriptExecutionContext, IList{LuaValue}, bool)"/>
+        /// rather than through the VM's dispatch.
+        /// </summary>
+        internal bool IsDirectCallbackInvocation => _isDirectCallbackInvocation;
+
+        /// <summary>
+        /// Marks direct callback invocation for the lifetime of the returned scope.
+        /// </summary>
+        internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
+        {
+            return new DirectCallbackInvocationScope(this, _isDirectCallbackInvocation);
+        }
+
+        /// <summary>
+        /// Restores the direct-callback flag when the scope exits.
+        /// </summary>
+        internal readonly struct DirectCallbackInvocationScope : IDisposable
+        {
+            private readonly ScriptExecutionContext _context;
+            private readonly bool _previous;
+
+            internal DirectCallbackInvocationScope(ScriptExecutionContext context, bool previous)
+            {
+                _context = context;
+                _previous = previous;
+                _context._isDirectCallbackInvocation = true;
+            }
+
+            public void Dispose()
+            {
+                _context._isDirectCallbackInvocation = _previous;
+            }
         }
 
         /// <summary>

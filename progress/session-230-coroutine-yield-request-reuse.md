@@ -13,9 +13,11 @@ repopulated per yield.
 - `YieldRequest.Load` repopulates inline argument slots (0–4 values) and clears the
   previous materialized buffer. Larger yields still allocate their argument array.
 - `Processor.CreateYieldRequest` lazily owns the reusable request and is used only
-  when the Lua module callback runs inside a yieldable coroutine. The public
-  `CoroutineModule.Yield` wrapper always uses the independent allocation path, so a
-  host callback cannot overwrite a request it is still holding.
+  when the VM dispatches the Lua module callback inside a yieldable coroutine. The
+  public `CoroutineModule.Yield` wrapper always uses the independent allocation path.
+- `CallbackFunction.Invoke` marks direct host callback invocations on the execution
+  context, so a host callback that invokes the registered `coroutine.yield` callback
+  directly receives independent requests and cannot overwrite one it still holds.
 - `ResumeCoroutine` clears consumed values only when the request is the processor's
   own instance. Host-created requests keep their materialized arrays and inline
   arguments available for later inspection.
@@ -56,8 +58,8 @@ leak values from an earlier yield.
 
 ## Verification
 
-- Full TUnit suite: 16,345/16,345 passed.
-- `CoroutineModule*` tests: 374/374; `CoroutineLifecycle*` tests: 126/126.
+- Full TUnit suite: 16,350/16,350 passed.
+- `CoroutineModule*` tests: 379/379; `CoroutineLifecycle*` tests: 126/126.
 - Lua corpus: 5.1 1,034 matches / 0 mismatches; 5.2 818 / 0; 5.3 1,001 / 0;
   5.5 1,175 / 0; 5.4 1,122 / 2 pre-existing host-5.4.4 mismatches
   (`OperationsUseVersionedIndexingAndLength`,

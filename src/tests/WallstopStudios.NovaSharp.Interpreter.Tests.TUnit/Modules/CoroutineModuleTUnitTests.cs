@@ -781,6 +781,46 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RegisteredYieldCallbackKeepsIndependentRequestsWhenInvokedDirectly(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue yieldCallback = script.Globals.Get("coroutine").Table.Get("yield");
+            LuaValue hostYield = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    LuaValue first = yieldCallback.Callback.Invoke(
+                        context,
+                        new[] { LuaValue.NewNumber(1) },
+                        isMethodCall: false
+                    );
+                    yieldCallback.Callback.Invoke(
+                        context,
+                        new[] { LuaValue.NewNumber(2) },
+                        isMethodCall: false
+                    );
+                    return first;
+                },
+                "hostYield"
+            );
+            script.Globals.Set("hostYield", hostYield);
+
+            LuaValue chunk = script.LoadString(
+                @"
+                local co = coroutine.create(function() return hostYield() end)
+                local ok, value = coroutine.resume(co)
+                return ok, value
+                "
+            );
+            LuaValue result = script.Call(chunk);
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task HostCreatedYieldRequestRetainsValuesAfterResume(
             LuaCompatibilityVersion version
         )

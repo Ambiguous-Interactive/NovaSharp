@@ -271,15 +271,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 isMethodCall
             );
 
-            if (HasArgumentViewCallback)
+            using (executionContext.EnterDirectCallbackInvocation())
             {
-                return InvokeArgumentViewCallback(
-                    executionContext,
-                    new CallbackArgumentsView(args, isMethodCall)
-                );
-            }
+                if (HasArgumentViewCallback)
+                {
+                    return InvokeArgumentViewCallback(
+                        executionContext,
+                        new CallbackArgumentsView(args, isMethodCall)
+                    );
+                }
 
-            return ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+                return ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+            }
         }
 
         /// <summary>
