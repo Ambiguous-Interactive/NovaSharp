@@ -21,6 +21,7 @@ COMPILATION_COMPLETE_PATTERN = re.compile(
     r"(?P<project>.+?) \((?P<target_framework>[^)]+)\) "
     r"\(TaskId:(?P<task_id>\d+)\)\s*$"
 )
+CSC_TASK_PATTERN = re.compile(r'^\s*Task "Csc" \(TaskId:(?P<task_id>\d+)\)\s*$')
 TOTAL_ANALYZER_PATTERN = re.compile(
     r"Total analyzer execution time: (?P<seconds>\d+(?:\.\d+)?) seconds\."
     r" \(TaskId:(?P<task_id>\d+)\)"
@@ -78,10 +79,20 @@ def parse_log(text: str) -> dict:
     active_sections: dict[str, dict] = {}
     unattributed_tables: list[dict] = []
     unattributed_rows: dict[str, int] = {}
+    csc_task_counts: dict[str, int] = {}
+    request_counts: dict[str, int] = {}
 
     for line in text.splitlines():
+        csc_task = CSC_TASK_PATTERN.match(line)
+        if csc_task is not None:
+            task_id = csc_task.group("task_id")
+            csc_task_counts[task_id] = csc_task_counts.get(task_id, 0) + 1
+            continue
+
         request = COMPILATION_REQUEST_PATTERN.search(line)
         if request is not None:
+            task_id = request.group("task_id")
+            request_counts[task_id] = request_counts.get(task_id, 0) + 1
             project_entry = {
                 "name": request.group("project"),
                 "targetFramework": request.group("target_framework"),
@@ -91,7 +102,8 @@ def parse_log(text: str) -> dict:
             }
             projects.append(project_entry)
             projects_by_id[project_entry["compilationId"]] = project_entry
-            contexts[request.group("task_id")] = project_entry
+            contexts[task_id] = project_entry
+            active_sections.pop(task_id, None)
             continue
 
         complete = COMPILATION_COMPLETE_PATTERN.search(line)
@@ -281,6 +293,16 @@ def parse_log(text: str) -> dict:
                 ],
             }
         )
+
+    for task_id, count in sorted(
+        csc_task_counts.items(),
+        key=lambda item: int(item[0]) if item[0].isdigit() else 0,
+    ):
+        extra = count - request_counts.get(task_id, 0)
+        if extra > 0:
+            unattributed_tables.append(
+                {"kind": "csc-task", "taskId": task_id, "count": extra}
+            )
 
     for task_id, count in sorted(
         unattributed_rows.items(),

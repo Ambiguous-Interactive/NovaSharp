@@ -58,8 +58,9 @@ provisional budget.
   request, on non-object report JSON, and on any mismatch between the expected
   and observed project/target-framework matrix.
 - Record each compilation request separately so repeated project/target builds
-  cannot hide one compilation without analyzers, and clear the task context on
-  the compiler-server completion marker before a TaskId can be reused.
+  cannot hide one compilation without analyzers. Clear the task context on the
+  compiler-server completion marker and the active table on any new request, and
+  fail when a Csc task has no recognized compilation request.
 - Build the report with `-m:1` so Csc TaskIds stay unique while tables are
   emitted, and test interleaved rows and sequential TaskId reuse.
 - Add a failure-only diagnostic-log artifact for CI RCA.
@@ -82,7 +83,7 @@ provisional budget.
   and exceeded an earlier provisional budget as designed; the policy documents
   that runner contention must be confirmed with an idle rerun before changing
   the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 32 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 34 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report. Fail-closed controls for a missing

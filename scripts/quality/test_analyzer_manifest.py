@@ -259,6 +259,39 @@ class AnalyzerReportParserTests(unittest.TestCase):
         self.assertEqual(["1.0.0.0", "2.0.0.0"], analyzer["versions"])
         self.assertEqual("", analyzer["version"])
 
+    def test_records_csc_task_without_compilation_request(self) -> None:
+        text = """Task "Csc" (TaskId:9)
+"""
+        report = analyzer_report.build_report(text, build_ms=1000, build_exit_code=0)
+
+        self.assertEqual(
+            [{"kind": "csc-task", "taskId": "9", "count": 1}],
+            report["unattributedTables"],
+        )
+
+    def test_clears_previous_table_when_task_id_is_reused(self) -> None:
+        text = """
+                     Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
+                     Total analyzer execution time: 1.000 seconds. (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     1.000  100   Alpha.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+                     Compilation request Beta (net8.0), PathToTool=/tmp/csc (TaskId:1)
+                     Time (s)    %   Analyzer (TaskId:1)
+                     2.000  100   Beta.Analyzers, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc (TaskId:1)
+"""
+        report = analyzer_report.build_report(text, build_ms=3000, build_exit_code=0)
+
+        beta = next(
+            project for project in report["projects"] if project["name"] == "Beta"
+        )
+        self.assertEqual([], beta["analyzers"])
+        self.assertTrue(
+            any(
+                entry["kind"] in ("analyzer", "rows")
+                for entry in report["unattributedTables"]
+            )
+        )
+
     def test_clears_context_after_compilation_completes(self) -> None:
         text = """
                      Compilation request Alpha (net8.0), PathToTool=/tmp/csc (TaskId:1)
