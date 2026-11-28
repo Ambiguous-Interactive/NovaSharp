@@ -14,6 +14,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </content>
     internal sealed partial class Processor
     {
+        private YieldRequest _yieldRequest;
+
+        /// <summary>
+        /// Populates the processor-owned yield request and returns it as a Lua value.
+        /// </summary>
+        /// <remarks>
+        /// A coroutine has at most one outstanding yield request: the VM consumes it before any
+        /// further execution can yield again. Reusing the instance keeps steady-state resume
+        /// allocation-free for yields carrying up to four values. Requests created through the
+        /// public <c>LuaValue</c> factories stay independent for direct host calls.
+        /// </remarks>
+        internal LuaValue CreateYieldRequest(CallbackArgumentsView args)
+        {
+            _yieldRequest ??= new YieldRequest();
+            return _yieldRequest.Load(args);
+        }
+
         /// <summary>
         /// Creates a new coroutine bound to the specified closure.
         /// </summary>
@@ -371,7 +388,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _state = CoroutineState.Suspended;
                         _lastCloseError = LuaValue.Nil;
                         _lastCloseFailed = false;
-                        return retVal.YieldRequest.ToTuple();
+                        YieldRequest request = retVal.YieldRequest;
+                        LuaValue tuple = request.ToTuple();
+                        request.ReleaseReturnValuesBuffer();
+                        return tuple;
                     }
                 }
                 else

@@ -946,6 +946,19 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Wraps an already-populated yield request so the owning processor can reuse the instance.
+        /// </summary>
+        internal static LuaValue NewYieldRequest(YieldRequest request)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            return new LuaValue(DataType.YieldRequest, request);
+        }
+
+        /// <summary>
         /// Creates a new request for a yield of the current coroutine with no return values.
         /// </summary>
         /// <returns>A yield request <see cref="LuaValue"/>.</returns>

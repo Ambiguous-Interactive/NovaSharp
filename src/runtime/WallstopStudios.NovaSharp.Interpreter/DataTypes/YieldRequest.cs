@@ -42,6 +42,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         internal ReadOnlySpan<LuaValue> ReturnValuesSpan => GetReturnValuesBuffer();
 
         /// <summary>
+        /// Repopulates this request from a running coroutine's callback arguments so a processor
+        /// can reuse one instance across yields.
+        /// </summary>
+        /// <param name="args">Arguments passed to <c>coroutine.yield</c>.</param>
+        /// <returns>The request wrapped as a Lua value.</returns>
+        internal LuaValue Load(CallbackArgumentsView args)
+        {
+            _returnValues = null;
+            Forced = false;
+            _count = args.Count;
+            _arg0 = args.Count > 0 ? args[0] : default;
+            _arg1 = args.Count > 1 ? args[1] : default;
+            _arg2 = args.Count > 2 ? args[2] : default;
+            _arg3 = args.Count > 3 ? args[3] : default;
+
+            if (args.Count > 4)
+            {
+                _returnValues = args.GetArray();
+                _count = _returnValues.Length;
+            }
+
+            return LuaValue.NewYieldRequest(this);
+        }
+
+        /// <summary>
+        /// Drops any materialized return-value buffer retained from the previous yield.
+        /// </summary>
+        internal void ReleaseReturnValuesBuffer()
+        {
+            _returnValues = null;
+        }
+
+        /// <summary>
         /// Creates a yield request storing one return value without allocating a return array.
         /// </summary>
         /// <param name="arg">The yielded return value.</param>

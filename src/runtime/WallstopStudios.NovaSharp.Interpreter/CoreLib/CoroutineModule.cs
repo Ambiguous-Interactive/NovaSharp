@@ -318,12 +318,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
-            return Yield(new CallbackArgumentsView(args));
+            return Yield(executionContext, new CallbackArgumentsView(args));
         }
 
         [NovaSharpModuleMethod(Name = "yield")]
-        private static LuaValue Yield(CallbackArgumentsView args)
+        private static LuaValue Yield(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
         {
+            executionContext = ModuleArgumentValidation.RequireExecutionContext(
+                executionContext,
+                nameof(executionContext)
+            );
+
+            if (executionContext.IsYieldable())
+            {
+                return executionContext.ActiveProcessor.CreateYieldRequest(args);
+            }
+
             return YieldWithArguments(args);
         }
 

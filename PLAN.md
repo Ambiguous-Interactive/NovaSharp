@@ -18,6 +18,11 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
      multi-return values.
    - Keep ordinary hot call, return, and yield paths free of exception-driven
      control flow.
+   - Remove the per-contextful-callback `ScriptExecutionContext` allocation
+     and evaluate smaller lazy coroutine stacks in
+     [#240](https://github.com/Ambiguous-Interactive/NovaSharp/issues/240),
+     while continuing to drive coroutine create/resume toward near-zero
+     allocation.
    - Profile a compact hot/cold frame split before renewing the rejected full
      [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    - Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
