@@ -55,8 +55,8 @@ provisional budget.
 - Remove the advertised project-only build mode; the script always builds the
   full solution so the manifest can cover every project.
 - Fail closed on analyzer tables that cannot be attributed to a compilation
-  request, on non-object report JSON, and on a missing expected project/target
-  framework.
+  request, on non-object report JSON, and on any mismatch between the expected
+  and observed project/target-framework matrix.
 - Record each compilation request separately so repeated project/target builds
   cannot hide one compilation without analyzers, and clear the task context on
   the compiler-server completion marker before a TaskId can be reused.
@@ -78,7 +78,7 @@ provisional budget.
   and exceeded an earlier provisional budget as designed; the policy documents
   that runner contention must be confirmed with an idle rerun before changing
   the budget.
-- `python3 scripts/quality/test_analyzer_manifest.py` passed all 23 positive
+- `python3 scripts/quality/test_analyzer_manifest.py` passed all 24 positive
   controls.
 - `python3 scripts/quality/check_analyzer_manifest.py artifacts/analyzer-report.json`
   passed against the measured report. Fail-closed controls for a missing

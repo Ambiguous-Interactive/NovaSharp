@@ -125,6 +125,7 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
         observed_by_project.setdefault(name, set()).add(target_framework)
 
     expected_compilations = manifest.get("expectedCompilations")
+    expected_pairs: set[tuple[str, str]] = set()
     if not isinstance(expected_compilations, list) or not expected_compilations:
         errors.append("manifest.expectedCompilations must be a non-empty list.")
         expected_compilations = []
@@ -149,6 +150,10 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
             )
             continue
         project = entry["project"]
+        expected_pairs.update(
+            (project, target_framework)
+            for target_framework in target_frameworks
+        )
         observed = observed_by_project.get(project)
         if not observed:
             errors.append(
@@ -165,6 +170,20 @@ def check_report(report: dict, manifest: dict, baseline: dict) -> list[str]:
                 f"expected compilation {project!r} is missing target framework(s): "
                 f"{', '.join(missing)}."
             )
+
+    observed_pairs = {
+        (name, target_framework)
+        for name, target_framework, _ in project_compilations
+    }
+    unexpected = sorted(observed_pairs - expected_pairs)
+    if unexpected:
+        pairs = ", ".join(
+            f"{name} ({target_framework})" for name, target_framework in unexpected
+        )
+        errors.append(
+            "report contains compilation(s) not listed in "
+            f"manifest.expectedCompilations: {pairs}."
+        )
 
     loaded = {
         analyzer.get("name"): analyzer

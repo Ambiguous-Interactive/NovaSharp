@@ -389,6 +389,24 @@ class AnalyzerManifestCheckTests(unittest.TestCase):
             any("targetFrameworks must be a list" in error for error in errors)
         )
 
+    def test_rejects_unexpected_compilation(self) -> None:
+        errors = check_analyzer_manifest.check_report(
+            make_report(),
+            make_manifest(
+                expected_compilations=[
+                    {"project": "Alpha", "targetFrameworks": ["net8.0"]}
+                ]
+            ),
+            make_baseline(),
+        )
+        self.assertTrue(
+            any(
+                "not listed in manifest.expectedCompilations: Beta (net8.0)"
+                in error
+                for error in errors
+            )
+        )
+
     def test_rejects_unlisted_required_project(self) -> None:
         errors = check_analyzer_manifest.check_report(
             make_report(),
