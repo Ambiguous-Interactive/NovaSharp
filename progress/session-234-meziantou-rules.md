@@ -94,6 +94,10 @@ which the session policy prohibits.
   including the new wrapper regression tests.
 - `RemoteDebuggerTUnitTests` (27 tests): both error-filter timeout cases pass,
   including preservation of a pending client pause request.
+- No Lua fixture covers the debugger timeout filter: `error_rx` is a host-only
+  debugger command with no Lua-visible surface, so the C# regression is the
+  complete coverage for that path. The Lua corpus was regenerated-checked and
+  is unchanged because no Lua behavior changed.
 - `./scripts/quality/analyzer-report.sh`: 15 analyzer assemblies, 47.2s analyzer
   time in a 174.3s single-node build; the manifest check passed. Meziantou itself
   measured 1.8s on the cold run; the warm total stayed well inside the 263s

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import json
+import fnmatch
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -50,6 +51,26 @@ MEZIANTOU_RULES = (
     "MA0082",
     "MA0150",
 )
+
+
+def effective_diagnostic_severity(editorconfig: str, rule: str, path: str) -> str:
+    """Resolve the last matching EditorConfig severity for a repository path."""
+    severity = "default"
+    matches = True
+    for raw_line in editorconfig.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(("#", ";")):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            pattern = line[1:-1]
+            if "/" in pattern:
+                matches = fnmatch.fnmatchcase(path, pattern)
+            else:
+                matches = fnmatch.fnmatchcase(path.rsplit("/", 1)[-1], pattern)
+            continue
+        if matches and line.startswith(f"dotnet_diagnostic.{rule}.severity"):
+            severity = line.split("=", 1)[1].strip()
+    return severity
 
 
 def run_dotnet(arguments: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -387,6 +408,12 @@ class MeziantouAnalyzerTests(unittest.TestCase):
                     f"dotnet_diagnostic.{rule}.severity = error",
                     line,
                     f"{rule} must remain error in every section",
+                )
+            for path in ("src/runtime/interpreter/Sample.cs", "src/tests/unit/Sample.cs"):
+                self.assertEqual(
+                    "error",
+                    effective_diagnostic_severity(editorconfig, rule, path),
+                    f"{rule} is not error for {path}",
                 )
 
         build_props = ET.parse(REPO_ROOT / "Directory.Build.props").getroot()
