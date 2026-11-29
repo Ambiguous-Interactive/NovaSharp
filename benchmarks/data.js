@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795942246106,
+  "lastUpdate": 1795978963008,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6334,6 +6334,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 643.763,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8cd09ee0992070ab5b9350d076a7f210cd674ef8",
+          "message": "quality: add hot-path allocation gates (#265)\n\n## Summary\n\nCompletes #249 with deterministic allocation gates for the Phase A5 hot\npaths.\n\n- Adds `AllocationBaselineTUnitTests`, a `NotInParallel` TUnit suite\nthat covers every Lua 5.1–5.5 profile and measures:\n  - `ExecIncr` (compiled numeric `for` loop)\n  - one-result compiled call\n  - coroutine create and resume\n  - integer-key table get/set\n  - a CLR callback invoked from Lua\n- Each measurement warms the path, runs `GC.Collect` /\n`WaitForPendingFinalizers` / `GC.Collect`, then records\n`GC.GetAllocatedBytesForCurrentThread` over a fixed iteration count. The\nassertion compares **total** allocated bytes against budget ×\niterations, so an intermittent allocation cannot round down to zero;\nper-operation bytes are reporting-only. Failures list every scenario's\ntotal, per-operation value, and budget.\n- Adds `AllocationGateFlagsDeliberateAllocations`, which measures a\ndeliberate `new byte[1024]` per operation and a single 40-byte\nallocation across 512 operations; both must be reported as violations\neven though the second rounds to 0 B/op.\n- Adds a Lua fixture covering the pure-Lua scenarios and documents the\nmethod, baselines, and update procedure in\n`docs/quality/allocation-gates.md`.\n- Removes completed #249 from the quality-platform Wave 1 list in\n`PLAN.md`.\n\n## Baselines\n\nMeasured on .NET 8.0.x, Linux x64, identical across Lua 5.1–5.5:\n\n| Scenario          | Budget (B/op) |\n| ----------------- | ------------: |\n| `ExecIncr`        |             0 |\n| `OneResultCall`   |             0 |\n| `CoroutineCreate` |        17,600 |\n| `CoroutineResume` |            48 |\n| `TableGetSet`     |             0 |\n| `InteropCallback` |           384 |\n\nCoroutine creation measured 17,397–17,399 B/op; its budget keeps a\n200-byte guard band for allocation-accounting variance and still fails\non a 256-byte regression.\n\n## Review fixes\n\n- OpenAI review and CodeRabbit both flagged that division before\ncomparison could hide an intermittent allocation. Fixed in `4e198f3f`:\ncompare total allocated bytes against `budgetBytesPerOperation *\nmeasuredIterations`, keep division only for reporting, and extend the\nnegative control with a single 40-byte allocation over 512 operations.\n- CodeRabbit flagged the documented quick command would not rebuild the\ntest project. Fixed to `./scripts/test/quick.sh --full -c\nAllocationBaseline`.\n\n## Verification\n\n- `./scripts/test/quick.sh --full -c AllocationBaseline`: 6 passed, 0\nfailed (five Lua profiles plus the negative control).\n- Injected `new byte[16]` into the `ExecIncr` path: focused suite failed\nwith `ExecIncr: 40 B/op, 20480 B total (budget 0 B/op, 0 B total)\nVIOLATION`; removing it restored green.\n- Negative control: a single 40-byte allocation across 512 operations\nreports `0 B/op` but is still flagged via the total-bytes comparison.\n- `./scripts/test/quick.sh`: 16,363 passed, 0 failed.\n- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.\n- `bash ./scripts/dev/pre-commit.sh`: passed, including\nnaming/docs/spelling audits and Markdown link checks.\n- Fixture prints `PASS` under reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5\nand under NovaSharp 5.4 batch execution.\n- `python3 tools/test_lua_fixture_metadata.py`: 6 passed.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py`: 2,117\nextracted snippets, no changes to existing corpus files.\n\nCloses #249.",
+          "timestamp": "2026-11-29T10:57:11-08:00",
+          "tree_id": "7b4905844a8717406d5cb130e517f64ba2e9fe7f",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/8cd09ee0992070ab5b9350d076a7f210cd674ef8"
+        },
+        "date": 1795978962658,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 390.187,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 425.569,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 426.428,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 662.639,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 660.276,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 655.972,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 684.079,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 738.218,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 706.706,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 711.841,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 761.787,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 771.747,
             "unit": "ns",
             "extra": ""
           }
