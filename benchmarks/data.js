@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795978963008,
+  "lastUpdate": 1795989386741,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6430,6 +6430,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 771.747,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b01b190b3d8dff82db3ee75a40e2fc4a67faddb3",
+          "message": "fix: reuse call-frame local scopes and settle allocation windows (#267)\n\n## Context\n\n`main` went red after #265: macOS arm64 `dotnet-tests` reported a\nsporadic 792-byte allocation in\n`HotPathsStayWithinDocumentedAllocationBudgets`, including zero-budget\npaths. This PR RCA's and fixes the runtime allocation instead of\ntolerating it.\n\n## Root cause\n\n`ExecBeginFn` rented the function-local `ValueSlot[]` from\n`ArrayPool<ValueSlot>.Shared` on every Lua call. `Rent(1..6)` returns a\n16-element array, and `ValueSlot[16]` is exactly **792 bytes**. A\nshared-pool miss therefore allocated the observed object; macOS pool\ncontention made the miss sporadic across paths.\n\nReproduced deterministically on Linux by draining the shared pool:\n\n```text\nbefore fix: drained=792 recovered=0\nafter fix:  drained=0   recovered=0\n```\n\n## Fix\n\n- Pooled `CallStackItem` instances now retain and reuse their small\n`LocalScope` array. `ExecBeginFn` reuses a sufficient retained scope\n(clearing it) and only rents from the shared pool on first use or when a\nlarger frame is needed; scopes above 16 slots return to the shared pool.\n- `CallStackItemPool` statistics and critical/idle trim now account for\nretained scope bytes, and `PoolTrimResult` reports them.\n- The allocation gate compares total bytes against `budget × iterations`\nwith no rounding and accepts one exact window; there is no retry that\ncould hide an intermittent allocation.\n- Added regression coverage:\n- `LuaCallsReuseItemLocalScopesWithoutRenting` resets a per-thread\nscope-rental counter after warmup and asserts 512 Lua calls perform zero\nrentals. This is deterministic and independent of shared-pool state.\n- `CallFrameScopeReuse.lua` covers recursive calls, closures, and locals\nagainst reference Lua 5.1–5.5.\n- Negative controls cover a deliberate `new byte[1024]` and a single\n40-byte allocation that rounds to 0 B/op.\n\n## Verification\n\n- Drain probe: `drained=792 recovered=0` before; `drained=0 recovered=0`\nafter.\n- `./scripts/test/quick.sh --full -c AllocationBaseline`: 7 passed.\n- `./scripts/test/quick.sh --full -c\nPrecompiledRecursiveCallAllocation`: 10 passed.\n- `./scripts/test/quick.sh -c MemoryPoolLifecycle`: 25 passed.\n- `./scripts/test/quick.sh`: 16,364 passed, 0 failed.\n- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.\n- `CallFrameScopeReuse.lua` and\n`HotPathsStayWithinDocumentedAllocationBudgets.lua` print `PASS` under\nreference Lua 5.1–5.5.\n- `python3 tools/test_lua_fixture_metadata.py`: 6 passed.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py`: 2,117\nextracted snippets, no changes to existing corpus files.\n- `bash ./scripts/dev/pre-commit.sh`: passed, including VM hot-path\nallocation lint, naming/docs/spelling audits, and Markdown link checks.\n\nRefs #265, #249.",
+          "timestamp": "2026-11-29T13:51:24-08:00",
+          "tree_id": "3cb854c21e4fc5587a1afbf1e320dea1bcaffca4",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/b01b190b3d8dff82db3ee75a40e2fc4a67faddb3"
+        },
+        "date": 1795989386123,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 376.636,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 410.674,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 402.68,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 504.275,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 562.787,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 540.556,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 541.462,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 589.816,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 597.261,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 568.302,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 649.636,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 623.645,
             "unit": "ns",
             "extra": ""
           }
