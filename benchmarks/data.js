@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795911401099,
+  "lastUpdate": 1795924177547,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6142,6 +6142,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 763.601,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2076d6e3723b90f12aee834e72b6941d93241e6b",
+          "message": "quality: adopt build-time API and package safety gates (#262)\n\nCloses #244. Parent epic: #242.\n\n## Summary\n\n- Enable Central Package Management in `Directory.Packages.props`,\nremove every per-project `PackageReference` version, and regenerate all\nlock files. SourceLink moves to `10.0.404`, removing the vulnerable\n`Microsoft.Build.Tasks.Git` 8.0.0 transitive dependency.\n- Enable `NuGetAudit` with `NuGetAuditMode=all` and\n`NuGetAuditLevel=low`. Advisories remain warnings during pull-request\nrestore; the weekly `NuGet audit` workflow and\n`scripts/quality/nuget-audit.sh` are the blocking gate.\n- Add `Microsoft.CodeAnalysis.BannedApiAnalyzers` with per-project\n`BannedSymbols.txt` files for nondeterministic time/random use, enum\n`ToString()` calls in runtime hot paths, and test temp-file ownership.\nAll hits are fixed or narrowly suppressed with rationale.\n- Add `Microsoft.CodeAnalysis.PublicApiAnalyzers` to the interpreter and\ncommit the complete 2,648-symbol `PublicAPI.Shipped.txt` plus an empty\n`PublicAPI.Unshipped.txt`. The existing facade-only reflection contract\nmoves to `NovaSharpFacade.PublicAPI.txt`.\n- Add positive controls in `scripts/quality/test_build_gates.py` and\n`scripts/quality/test_nuget_audit.py`, wire them into the\n`analyzer-report` job, and add the scheduled\n`.github/workflows/nuget-audit.yml` workflow.\n- Document the gates in `docs/quality/build-gates.md`, update the\nanalyzer manifest/baseline and indexes, and remove completed #244 from\n`PLAN.md`.\n\n## Validation\n\n- `dotnet restore src/NovaSharp.sln --locked-mode`: passed with SDK\n10.0.100 and 10.0.404.\n- `dotnet build src/NovaSharp.sln -c Release --no-restore`: 0 warnings,\n0 errors on both SDK 10.0.404 and 10.0.100.\n- `./scripts/build/quick.sh --all`: passed.\n- `./scripts/test/quick.sh`: 16,350 passed, 0 failed, 0 skipped.\n- `./scripts/quality/analyzer-report.sh`: 14 analyzers, 44.7s analyzer\ntime in a 171.8s build; manifest and 263s budget passed.\n- `python3 scripts/quality/test_analyzer_manifest.py`: 34 passed.\n- `python3 scripts/quality/test_build_gates.py`: 6 passed, including\ngate-wiring checks, banned-API fail/pass controls, and public-API\nadd/remove controls.\n- `python3 scripts/quality/test_nuget_audit.py`: 7 passed, including the\nvulnerable `Newtonsoft.Json` 12.0.1 fixture.\n- Real-project probes: a temporary `DateTime.Now` failed with `RS0030`;\na temporary public type failed with `RS0016`; both returned to green\nwhen removed.\n- A temporary in-repo vulnerable package restored with only `NU1903`\n(exit 0), while `nuget-audit.sh` failed on the same fixture.\n- `bash ./scripts/dev/pre-commit.sh`, CSharpier, Markdown, spelling,\nPLAN hygiene, yamllint, and actionlint passed.\n- `dotnet pack` for the interpreter package succeeded.\n- Main was green at `1df5d16a` with 30 completed checks; no open PRs\nwere present; the 70-issue inventory was exhausted on one page.\n\n## Follow-ups\n\n- #261 tracks adopting or explicitly rejecting\nRS0026/RS0027/RS0036/RS0041 (optional-parameter shape and nullable API\ncompleteness).\n- #259 tracks tightening the analyzer budget after two weeks of CI data.",
+          "timestamp": "2026-11-28T19:44:10-08:00",
+          "tree_id": "aa83e7e1a986ce2d951d5358ead2728301ebb848",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/2076d6e3723b90f12aee834e72b6941d93241e6b"
+        },
+        "date": 1795924177051,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 390.174,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 434.019,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 430.806,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 616.47,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 662.505,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 673.896,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 662.122,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 716.601,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 725.456,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 709.427,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 789.187,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 790.551,
             "unit": "ns",
             "extra": ""
           }
