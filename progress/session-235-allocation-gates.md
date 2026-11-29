@@ -27,13 +27,18 @@ deliberate-allocation negative control, and pull-request coverage.
   callback invoked from Lua across all Lua 5.1–5.5 profiles.
 - Every measurement warms the path, forces `GC.Collect`,
   `GC.WaitForPendingFinalizers`, and `GC.Collect`, then records
-  `GC.GetAllocatedBytesForCurrentThread` over a fixed iteration count. Budgets
-  are fixed byte counts, not percentages; the report lists every scenario's
-  measured bytes and budget when any gate fails.
-- Added `AllocationGateFlagsDeliberateAllocation` as the negative control: it
-  measures a deliberate `new byte[1024]` and asserts the same evaluator reports
-  a violation. A temporary `new byte[16]` injected into the `ExecIncr` path
-  measured 40 B/op and failed the focused suite before the probe was removed.
+  `GC.GetAllocatedBytesForCurrentThread` over a fixed iteration count. The
+  assertion compares total allocated bytes with the budget multiplied by the
+  iteration count, so an intermittent allocation cannot round down to zero;
+  per-operation bytes are reported for diagnostics only. Budgets are fixed byte
+  counts, not percentages, and the report lists every scenario's measured bytes
+  and budget when any gate fails.
+- Added `AllocationGateFlagsDeliberateAllocations` as the negative control: it
+  measures a deliberate `new byte[1024]` per operation and a single 40-byte
+  allocation spread across 512 operations, proving both the budget evaluator and
+  the total-bytes comparison detect allocations. A temporary `new byte[16]`
+  injected into the `ExecIncr` path failed the focused suite before the probe was
+  removed.
 - Added `LuaFixtures/AllocationBaselineTUnitTests` covering the pure-Lua
   scenarios against reference Lua 5.1–5.5.
 - Documented the method, baselines, and update procedure in
@@ -59,8 +64,10 @@ Coroutine creation measured 17,397–17,399 B/op across runs.
 - `./scripts/test/quick.sh --full -c AllocationBaseline`: 6 passed, including
   all five Lua profiles and the negative control.
 - The injected `new byte[16]` probe failed the same suite with
-  `ExecIncr: 40 B/op (budget 0) VIOLATION`; reverting it returned the suite to
-  green.
+  `ExecIncr: 40 B/op, 20480 B total (budget 0 B/op, 0 B total) VIOLATION`;
+  reverting it returned the suite to green. The negative control also proves a
+  single 40-byte allocation across 512 operations is flagged even though its
+  per-operation value rounds to 0.
 - The fixture prints `PASS` under reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5 and
   under NovaSharp 5.4 batch execution.
 - `python3 tools/test_lua_fixture_metadata.py`: 6 passed.

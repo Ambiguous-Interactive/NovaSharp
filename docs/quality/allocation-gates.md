@@ -8,7 +8,7 @@ exact path that regressed.
 ## Running the gates
 
 ```bash
-./scripts/test/quick.sh -c AllocationBaseline
+./scripts/test/quick.sh --full -c AllocationBaseline
 ```
 
 The full TUnit suite in the `Tests` workflow also runs them on Linux, Windows,
@@ -20,14 +20,16 @@ initialization from another test cannot be charged to the measuring thread.
 Each scenario runs the operation enough times to populate lazy caches and
 one-time pools, then performs `GC.Collect`, `GC.WaitForPendingFinalizers`, and
 `GC.Collect` before recording `GC.GetAllocatedBytesForCurrentThread`. The
-reported value is total allocated bytes divided by the measured iterations, and
-the assertion compares it with a fixed byte budget; there are no timing
-assertions and no percentage thresholds.
+assertion compares the total allocated bytes with the budget multiplied by the
+measured iteration count, so a single small allocation during the measurement
+cannot round down to zero. Per-operation bytes are derived for reporting only;
+there are no timing assertions and no percentage thresholds.
 
-`AllocationGateFlagsDeliberateAllocation` is the negative control. It measures a
-deliberate `new byte[1024]` per operation and asserts the same budget evaluator
-reports a violation, so the gate itself cannot silently stop detecting
-allocations.
+`AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
+a deliberate `new byte[1024]` per operation and then a single 40-byte
+allocation spread across 512 operations. The second case rounds to 0 B/op but
+must still be reported as a violation, so the total-bytes comparison itself is
+covered.
 
 ## Baselines
 

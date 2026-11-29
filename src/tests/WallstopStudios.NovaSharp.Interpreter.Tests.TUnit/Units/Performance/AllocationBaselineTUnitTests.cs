@@ -192,27 +192,64 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         }
 
         [global::TUnit.Core.Test]
-        public async Task AllocationGateFlagsDeliberateAllocation()
+        public async Task AllocationGateFlagsDeliberateAllocations()
         {
-            long allocatedPerOperation = MeasureBytesPerOperation(
+            const int deliberateIterations = 32;
+            long deliberateTotal = MeasureAllocatedBytes(
                 () => GC.KeepAlive(new byte[1024]),
                 8,
-                32
+                deliberateIterations
             );
             StringBuilder report = new();
-            int violations = Evaluate(
+            int deliberateViolations = Evaluate(
                 report,
                 "DeliberateAllocation",
-                allocatedPerOperation,
-                budgetBytesPerOperation: 0
+                deliberateTotal,
+                budgetBytesPerOperation: 0,
+                deliberateIterations
             );
 
             await Assert
-                .That(allocatedPerOperation)
-                .IsGreaterThanOrEqualTo(1024)
+                .That(deliberateTotal)
+                .IsGreaterThanOrEqualTo(1024L * deliberateIterations)
                 .ConfigureAwait(false);
             await Assert
-                .That(violations)
+                .That(deliberateViolations)
+                .IsEqualTo(1)
+                .Because(report.ToString())
+                .ConfigureAwait(false);
+
+            // One 40-byte allocation across 512 measured operations rounds down to 0 B/op.
+            // The gate must compare the total so this cannot hide below a zero budget.
+            const int intermittentIterations = 512;
+            int allocationsRemaining = 1;
+            Action intermittentAllocation = () =>
+            {
+                if (allocationsRemaining > 0)
+                {
+                    allocationsRemaining--;
+                    GC.KeepAlive(new byte[40]);
+                }
+            };
+            long intermittentTotal = MeasureAllocatedBytes(
+                intermittentAllocation,
+                warmupIterations: 0,
+                intermittentIterations
+            );
+            int intermittentViolations = Evaluate(
+                report,
+                "IntermittentAllocation",
+                intermittentTotal,
+                budgetBytesPerOperation: 0,
+                intermittentIterations
+            );
+
+            await Assert
+                .That(intermittentTotal / intermittentIterations)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That(intermittentViolations)
                 .IsEqualTo(1)
                 .Because(report.ToString())
                 .ConfigureAwait(false);
@@ -244,32 +281,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             int measuredIterations
         )
         {
-            long allocatedPerOperation = MeasureBytesPerOperation(
+            long totalAllocatedBytes = MeasureAllocatedBytes(
                 operation,
                 warmupIterations,
                 measuredIterations
             );
 
-            return Evaluate(report, scenario, allocatedPerOperation, budgetBytesPerOperation);
+            return Evaluate(
+                report,
+                scenario,
+                totalAllocatedBytes,
+                budgetBytesPerOperation,
+                measuredIterations
+            );
         }
 
         private static int Evaluate(
             StringBuilder report,
             string scenario,
-            long allocatedPerOperation,
-            long budgetBytesPerOperation
+            long totalAllocatedBytes,
+            long budgetBytesPerOperation,
+            int measuredIterations
         )
         {
-            bool violated = allocatedPerOperation > budgetBytesPerOperation;
+            long budgetBytesTotal = budgetBytesPerOperation * measuredIterations;
+            bool violated = totalAllocatedBytes > budgetBytesTotal;
             report.Append(
                 CultureInfo.InvariantCulture,
-                $"{scenario}: {allocatedPerOperation} B/op (budget {budgetBytesPerOperation}){(violated ? " VIOLATION" : string.Empty)}; "
+                $"{scenario}: {totalAllocatedBytes / measuredIterations} B/op, {totalAllocatedBytes} B total (budget {budgetBytesPerOperation} B/op, {budgetBytesTotal} B total){(violated ? " VIOLATION" : string.Empty)}; "
             );
 
             return violated ? 1 : 0;
         }
 
-        private static long MeasureBytesPerOperation(
+        private static long MeasureAllocatedBytes(
             Action operation,
             int warmupIterations,
             int measuredIterations
@@ -290,7 +335,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 operation();
             }
 
-            return (GC.GetAllocatedBytesForCurrentThread() - before) / measuredIterations;
+            return GC.GetAllocatedBytesForCurrentThread() - before;
         }
     }
 }
