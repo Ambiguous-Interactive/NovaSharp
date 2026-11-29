@@ -1,0 +1,52 @@
+# Hot-path allocation gates
+
+These gates turn the Phase A5 allocation claims into deterministic unit tests. A
+benchmark can average away a small allocation, and a PR without a BDN run can
+introduce one silently; these tests run on every pull request and fail on the
+exact path that regressed.
+
+## Running the gates
+
+```bash
+./scripts/test/quick.sh -c AllocationBaseline
+```
+
+The full TUnit suite in the `Tests` workflow also runs them on Linux, Windows,
+and macOS. The tests are marked `NotInParallel` so shared pool or JIT
+initialization from another test cannot be charged to the measuring thread.
+
+## Method
+
+Each scenario runs the operation enough times to populate lazy caches and
+one-time pools, then performs `GC.Collect`, `GC.WaitForPendingFinalizers`, and
+`GC.Collect` before recording `GC.GetAllocatedBytesForCurrentThread`. The
+reported value is total allocated bytes divided by the measured iterations, and
+the assertion compares it with a fixed byte budget; there are no timing
+assertions and no percentage thresholds.
+
+`AllocationGateFlagsDeliberateAllocation` is the negative control. It measures a
+deliberate `new byte[1024]` per operation and asserts the same budget evaluator
+reports a violation, so the gate itself cannot silently stop detecting
+allocations.
+
+## Baselines
+
+Measured 2026-11-29 on .NET 8.0.x, Linux x64, with identical values across Lua
+5.1 through 5.5. Coroutine creation measured 17,397–17,399 B/op across runs;
+its budget keeps a 200-byte guard band for allocation-accounting variance and
+still fails on a 256-byte regression.
+
+| Scenario          | Operation                                      | Budget (B/op) | Notes                                                      |
+| ----------------- | ---------------------------------------------- | ------------: | ---------------------------------------------------------- |
+| `ExecIncr`        | Compiled numeric `for` loop, 256 increments    |             0 | `ExecIncr` and the loop control path stay allocation free. |
+| `OneResultCall`   | Compiled function returning one number         |             0 | The Phase A5 one-result call budget.                       |
+| `CoroutineCreate` | Create a suspended coroutine                   |        17,600 | Processor and initial stack sizing; targeted by #240.      |
+| `CoroutineResume` | Resume a coroutine paused at `coroutine.yield` |            48 | The processor reuses its yield request; targeted by #240.  |
+| `TableGetSet`     | 64 integer-key reads and writes                |             0 | Table access stays inside the VM value stack.              |
+| `InteropCallback` | CLR `Func<double, double, double>` from Lua    |           384 | Contextful callback invocation; targeted by #240.          |
+
+The budgets are upper bounds. When a deliberate optimization lowers a baseline,
+update the constant in `AllocationBaselineTUnitTests` and this table in the same
+pull request; do not leave slack for a path that is expected to remain
+allocation free. If a platform-specific runtime detail moves a baseline, record
+the observed value and the platform in the pull request before updating it.
