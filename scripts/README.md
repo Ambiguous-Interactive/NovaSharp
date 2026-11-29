@@ -20,7 +20,7 @@ For fast iterative development, use the quick build and test scripts:
 ## Folder Index
 
 - `coverage/` — Coverlet + ReportGenerator wrappers (`coverage.ps1` / `coverage.sh`) that build the solution, run the interpreter tests, and publish Markdown/HTML/JSON summaries into `artifacts/coverage` + `docs/coverage/latest`.
-- `quality/` — Analyzer timing report and manifest/budget enforcement (`analyzer-report.sh`, `check_analyzer_manifest.py`) used by the `analyzer-report` CI job.
+- `quality/` — Analyzer timing and build-time safety gates: analyzer report and manifest/budget enforcement (`analyzer-report.sh`, `check_analyzer_manifest.py`), NuGet vulnerability audit (`nuget-audit.sh`), and positive controls for central package management, banned APIs, and public APIs (`test_build_gates.py`). Used by the `analyzer-report` and weekly `NuGet audit` CI jobs.
 - `benchmarks/` — Helpers for running the runtime + same-run comparison BenchmarkDotNet suites (`run-benchmarks.ps1` / `run-benchmarks.sh`), emitting the Phase A0 scoreboard (`run-phase-a0-scoreboard.ps1` / `run-phase-a0-scoreboard.sh`), adding reference `lua` CLI wall-time context (`run-lua-cli-context.py`), keeping `docs/Performance.md` up to date, and rendering `artifacts/benchmark-deltas.md` with external runtime and optional self-baseline deltas. CI integration via `.github/workflows/benchmarks.yml` stores historical benchmark data and posts the aggregate delta comment on benchmark PRs.
 - `build/` — Cross-platform build helpers including `quick.sh` for fast development builds and `build.ps1` / `build.sh` for CI.
 - `test/` — Filtered interpreter tests and the [Docker-backed devcontainer startup check](test/README.md).

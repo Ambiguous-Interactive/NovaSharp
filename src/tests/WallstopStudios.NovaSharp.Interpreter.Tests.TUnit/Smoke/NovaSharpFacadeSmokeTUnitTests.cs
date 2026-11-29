@@ -592,7 +592,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         [Test]
         public async Task PublicFacadeExportsExpectedCoreSurface()
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "PublicAPI.Shipped.txt");
+            string path = Path.Combine(AppContext.BaseDirectory, "NovaSharpFacade.PublicAPI.txt");
             string expected = NormalizeLineEndings(
                 await File.ReadAllTextAsync(path).ConfigureAwait(false)
             );

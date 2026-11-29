@@ -4,6 +4,10 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes
     using System.IO;
     using System.Text;
 
+    // These scopes are the supported wrappers around the process temp directory;
+    // every other test must create temp files through them.
+#pragma warning disable RS0030
+
     /// <summary>
     /// Provides a temporary directory that is automatically deleted when disposed.
     /// </summary>

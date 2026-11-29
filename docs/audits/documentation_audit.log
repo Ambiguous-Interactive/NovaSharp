@@ -127,7 +127,7 @@ Found 214 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
   - line 101: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
-  - line 79: missing XML docs for `SetErrorValue()`
+  - line 80: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/ScriptExecutionContext.cs
   - line 339: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
@@ -193,9 +193,9 @@ Found 214 undocumented public/internal type declarations.
   - line 748: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
   - line 2585: missing XML docs for `IsIteratorMetamethodDispatcher()`
   - line 2588: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5092: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5100: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5227: missing XML docs for `Dispose()`
+  - line 5094: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5102: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5229: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

@@ -40,6 +40,7 @@ readarray -t allowlist <<'EOF'
 :(exclude)AGENTS.md
 :(exclude)src/tooling/WallstopStudios.NovaSharp.Comparison
 :(exclude)src/tooling/WallstopStudios.NovaSharp.Comparison/**
+:(exclude)Directory.Packages.props
 :(exclude)PLAN.md
 :(exclude).devcontainer/devcontainer.json
 :(exclude).llm/skills/documentation-and-changelog/SKILL.md

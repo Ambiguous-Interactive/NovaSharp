@@ -13,11 +13,11 @@
         <OutputType>Exe</OutputType>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
-        <PackageReference Include="KeraLua" Version="1.4.7" />
-        <PackageReference Include="LuaCSharp" Version="0.5.5" />
-        <PackageReference Include="MoonSharp" Version="2.0.0" />
-        <PackageReference Include="NLua" Version="1.7.6" />
+        <PackageReference Include="BenchmarkDotNet" />
+        <PackageReference Include="KeraLua" />
+        <PackageReference Include="LuaCSharp" />
+        <PackageReference Include="MoonSharp" />
+        <PackageReference Include="NLua" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="$(RuntimeRoot)WallstopStudios.NovaSharp.Interpreter/WallstopStudios.NovaSharp.Interpreter.csproj" />

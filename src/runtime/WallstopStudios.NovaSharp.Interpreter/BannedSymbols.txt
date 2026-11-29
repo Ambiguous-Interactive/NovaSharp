@@ -1,0 +1,6 @@
+P:System.DateTime.Now;Use ILuaTimeProvider so Lua-visible time is deterministic and testable.
+P:System.DateTime.UtcNow;Use ILuaTimeProvider so Lua-visible time is deterministic and testable.
+T:System.Random;Use ILuaRandomProvider so Lua random streams are reproducible across hosts.
+M:System.Enum.ToString;Use a cached name table (for example TokenTypeStrings or OpCodeStrings) or another allocation-free helper.
+M:System.Enum.ToString(System.String);Use a cached name table (for example TokenTypeStrings or OpCodeStrings) or another allocation-free helper.
+M:System.Enum.ToString(System.String,System.IFormatProvider);Use a cached name table (for example TokenTypeStrings or OpCodeStrings) or another allocation-free helper.

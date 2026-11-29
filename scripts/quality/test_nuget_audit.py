@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Positive controls for the NuGet audit gate."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import check_nuget_audit
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+AUDIT_SCRIPT = SCRIPT_DIR / "nuget-audit.sh"
+
+
+def vulnerable_report(transitive: bool = False) -> dict:
+    package = {
+        "id": "Newtonsoft.Json",
+        "resolvedVersion": "12.0.1",
+        "vulnerabilities": [
+            {
+                "severity": "High",
+                "advisoryurl": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+            }
+        ],
+    }
+    framework = {
+        "framework": "net8.0",
+        "topLevelPackages": [] if transitive else [package],
+        "transitivePackages": [package] if transitive else [],
+    }
+    return {
+        "version": 1,
+        "projects": [{"path": "/repo/sample.csproj", "frameworks": [framework]}],
+    }
+
+
+class NuGetAuditParserTests(unittest.TestCase):
+    def test_clean_report_passes(self) -> None:
+        report = {
+            "version": 1,
+            "projects": [{"path": "/repo/sample.csproj"}],
+        }
+        self.assertEqual([], check_nuget_audit.collect_vulnerabilities(report))
+
+    def test_direct_vulnerability_is_reported(self) -> None:
+        errors = check_nuget_audit.collect_vulnerabilities(vulnerable_report())
+        self.assertEqual(1, len(errors))
+        self.assertIn("Newtonsoft.Json 12.0.1", errors[0])
+        self.assertIn("High severity", errors[0])
+        self.assertIn("GHSA-5crp-9r3c-p9vr", errors[0])
+
+    def test_transitive_vulnerability_is_reported(self) -> None:
+        errors = check_nuget_audit.collect_vulnerabilities(
+            vulnerable_report(transitive=True)
+        )
+        self.assertEqual(1, len(errors))
+        self.assertIn("sample.csproj (net8.0)", errors[0])
+
+    def test_missing_projects_fails_closed(self) -> None:
+        errors = check_nuget_audit.collect_vulnerabilities({"version": 1})
+        self.assertEqual(["report.projects must be a non-empty list."], errors)
+
+    def test_malformed_frameworks_fails_closed(self) -> None:
+        report = {"projects": [{"path": "a.csproj", "frameworks": "net8.0"}]}
+        self.assertEqual(
+            ["a.csproj: frameworks must be a list."],
+            check_nuget_audit.collect_vulnerabilities(report),
+        )
+
+    def test_invalid_json_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            path.write_text("{", encoding="utf-8")
+            with self.assertRaises(SystemExit) as raised:
+                check_nuget_audit.load_report(path)
+            self.assertIn("not valid JSON", str(raised.exception))
+
+
+@unittest.skipUnless(shutil.which("dotnet"), "dotnet is required for the audit control")
+class NuGetAuditIntegrationTests(unittest.TestCase):
+    def test_known_vulnerable_fixture_fails(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="novasharp-nuget-audit-") as directory:
+            root = Path(directory)
+            project = root / "vulnerable.csproj"
+            project.write_text(
+                """<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="12.0.1" />
+  </ItemGroup>
+</Project>
+""",
+                encoding="utf-8",
+            )
+            restore = subprocess.run(
+                ["dotnet", "restore", str(project), "--nologo", "--verbosity", "quiet"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(0, restore.returncode, restore.stderr)
+
+            output = root / "audit.json"
+            audit = subprocess.run(
+                [str(AUDIT_SCRIPT), str(project), str(output)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(1, audit.returncode, audit.stdout + audit.stderr)
+            self.assertIn("Newtonsoft.Json 12.0.1", audit.stderr)
+            self.assertIn("GHSA-5crp-9r3c-p9vr", audit.stderr)
+            self.assertTrue(json.loads(output.read_text(encoding="utf-8"))["projects"])
+
+
+if __name__ == "__main__":
+    unittest.main()

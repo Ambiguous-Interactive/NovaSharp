@@ -303,7 +303,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 return Names[index];
             }
+#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().
             return opCode.ToString();
+#pragma warning restore RS0030
         }
 
         /// <summary>
@@ -318,7 +320,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 return UpperNames[index];
             }
+#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().
             return opCode.ToString().ToUpperInvariant();
+#pragma warning restore RS0030
         }
     }
 }

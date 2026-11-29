@@ -7,6 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     using global::NovaSharp;
     using Interop.BasicDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
 #if !(PCL || ((!UNITY_EDITOR) && (ENABLE_DOTNET)) || NETFX_CORE)
@@ -827,7 +828,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
             }
 
             return CoroutineStateNameCache.GetOrAdd(state, static s =>
-                InvariantString.ToLowerInvariantIfNeeded(s.ToString())
+                InvariantString.ToLowerInvariantIfNeeded(EnumStringCache<CoroutineState>.GetName(s))
             );
         }
 

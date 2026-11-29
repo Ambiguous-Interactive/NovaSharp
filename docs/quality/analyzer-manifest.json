@@ -156,6 +156,22 @@
       "reason": "BenchmarkDotNet rules guard the same-run external comparison harness."
     },
     {
+      "assembly": "Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers",
+      "expectation": "loaded",
+      "requiredProjects": "all",
+      "role": "safety",
+      "reason": "Banned-symbol rules guard deterministic time/random use and test temp-file ownership in every compilation."
+    },
+    {
+      "assembly": "Microsoft.CodeAnalysis.PublicApiAnalyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interpreter"
+      ],
+      "role": "safety",
+      "reason": "The shipped public API file makes every public facade and interpreter API addition or removal explicit."
+    },
+    {
       "assembly": "WallstopStudios.NovaSharp.Interop.Generator",
       "expectation": "not-loaded",
       "role": "interop",

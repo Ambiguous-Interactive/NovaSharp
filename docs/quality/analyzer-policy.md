@@ -32,6 +32,15 @@ The measurement that backs this policy is produced by
    analyzer controls are tracked in
    [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247).
 
+## Build-time safety packs
+
+`Microsoft.CodeAnalysis.BannedApiAnalyzers` and
+`Microsoft.CodeAnalysis.PublicApiAnalyzers` are adopted under this policy and
+enforced at `error`. Their symbol files, project scope, severity decisions, and
+positive controls are documented in [build-time safety gates](build-gates.md).
+Nullable-completeness and optional-parameter shape rules are not adopted yet and
+are tracked in [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261).
+
 ## Suppression
 
 - Suppress at the narrowest possible scope: one line or one symbol first, one

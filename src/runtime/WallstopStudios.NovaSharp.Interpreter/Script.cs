@@ -5009,7 +5009,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             }
             else
             {
-                throw new ArgumentException("Specified type not supported : " + type.ToString());
+                throw new ArgumentException(
+                    "Specified type not supported : " + EnumStringCache<DataType>.GetName(type)
+                );
             }
         }
 

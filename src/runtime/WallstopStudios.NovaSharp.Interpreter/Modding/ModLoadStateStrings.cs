@@ -31,7 +31,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             {
                 return Names[index];
             }
+#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().
             return state.ToString();
+#pragma warning restore RS0030
         }
     }
 }

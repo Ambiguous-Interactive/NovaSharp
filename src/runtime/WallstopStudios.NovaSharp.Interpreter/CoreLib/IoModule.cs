@@ -103,7 +103,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
             Table r = s.Registry;
 
-            LuaValue ff = r.Get("853BEAAF298648839E2C99D005E1DF94_STD_" + file.ToString());
+            LuaValue ff = r.Get(
+                "853BEAAF298648839E2C99D005E1DF94_STD_"
+                    + EnumStringCache<StandardFileType>.GetName(file)
+            );
             return ff;
         }
 
@@ -131,7 +134,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set("853BEAAF298648839E2C99D005E1DF94_STD_" + file.ToString(), handle);
+            r.Set(
+                "853BEAAF298648839E2C99D005E1DF94_STD_"
+                    + EnumStringCache<StandardFileType>.GetName(file),
+                handle
+            );
         }
 
         private static FileUserDataBase GetDefaultFile(
@@ -145,7 +152,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             Table r = executionContext.Script.Registry;
 
-            LuaValue ff = r.Get("853BEAAF298648839E2C99D005E1DF94_" + file.ToString());
+            LuaValue ff = r.Get(
+                "853BEAAF298648839E2C99D005E1DF94_"
+                    + EnumStringCache<StandardFileType>.GetName(file)
+            );
 
             if (ff.IsNil)
             {
@@ -153,7 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             return ff.CheckUserDataType<FileUserDataBase>(
-                "getdefaultfile(" + file.ToString() + ")"
+                "getdefaultfile(" + EnumStringCache<StandardFileType>.GetName(file) + ")"
             );
         }
 
@@ -191,7 +201,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set("853BEAAF298648839E2C99D005E1DF94_" + file.ToString(), handle);
+            r.Set(
+                "853BEAAF298648839E2C99D005E1DF94_"
+                    + EnumStringCache<StandardFileType>.GetName(file),
+                handle
+            );
         }
 
         /// <summary>

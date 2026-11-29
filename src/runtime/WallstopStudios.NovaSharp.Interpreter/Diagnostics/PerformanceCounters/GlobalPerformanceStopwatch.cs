@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics.PerformanceCounters
 {
     using System;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure;
 
     /// <summary>
@@ -72,7 +73,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics.PerformanceCounters
             {
                 Type = PerformanceCounterType.TimeMilliseconds,
                 Global = true,
-                Name = _counter.ToString(),
+                Name = EnumStringCache<PerformanceCounter>.GetName(_counter),
                 Instances = _count,
                 Counter = _elapsedMilliseconds,
             };

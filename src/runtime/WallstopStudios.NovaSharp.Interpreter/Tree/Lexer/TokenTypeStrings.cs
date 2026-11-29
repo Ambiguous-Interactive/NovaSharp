@@ -93,7 +93,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Lexer
             {
                 return Names[index];
             }
+#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().
             return type.ToString();
+#pragma warning restore RS0030
         }
     }
 }

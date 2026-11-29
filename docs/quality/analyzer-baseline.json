@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "capturedAt": "2026-11-28",
+  "capturedAt": "2026-11-29",
   "environment": "GitHub Actions ubuntu-latest (.NET SDK 10.0.100) and local Linux x64 devcontainer (.NET SDK 10.0.404); Release; src/NovaSharp.sln; --no-incremental; -m:1",
   "baseline": {
     "buildMs": 133811,
@@ -19,6 +19,11 @@
       "buildMs": 133811,
       "totalAnalyzerMs": 131307,
       "environment": "GitHub Actions ubuntu-latest, .NET SDK 10.0.100, single-node"
+    },
+    {
+      "buildMs": 171779,
+      "totalAnalyzerMs": 44717,
+      "environment": "single-node local measurement after adding BannedApiAnalyzers and PublicApiAnalyzers"
     }
   ],
   "budget": {

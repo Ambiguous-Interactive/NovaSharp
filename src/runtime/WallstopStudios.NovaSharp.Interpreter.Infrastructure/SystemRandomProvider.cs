@@ -4,6 +4,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
     using System.Diagnostics.CodeAnalysis;
     using System.Security.Cryptography;
 
+    // This type is the adapter that intentionally isolates System.Random behind
+    // ILuaRandomProvider; every other runtime path must use the provider abstraction.
+#pragma warning disable RS0030
+
     /// <summary>
     /// Random provider that wraps <see cref="System.Random"/> for basic random number generation.
     /// This is a legacy provider that does NOT match Lua 5.4's xoshiro256** algorithm.

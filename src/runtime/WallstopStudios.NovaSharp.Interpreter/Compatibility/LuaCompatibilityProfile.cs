@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
 {
     using System;
     using System.ComponentModel;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
     /// <summary>
     /// Describes language/library behaviors that change across Lua compatibility versions.
@@ -166,7 +167,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
                 LuaCompatibilityVersion.Lua54 => "Lua 5.4",
                 LuaCompatibilityVersion.Lua55 => "Lua 5.5",
                 LuaCompatibilityVersion.Latest => "Lua Latest",
-                _ => version.ToString(),
+                _ => EnumStringCache<LuaCompatibilityVersion>.GetName(version),
             };
         }
     }

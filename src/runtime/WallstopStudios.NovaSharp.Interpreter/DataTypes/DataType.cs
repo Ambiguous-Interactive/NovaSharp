@@ -184,7 +184,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             return UnknownTypeCache.GetOrAdd(type, static t =>
-                InvariantString.ToLowerInvariantIfNeeded(t.ToString())
+                InvariantString.ToLowerInvariantIfNeeded(EnumStringCache<DataType>.GetName(t))
             );
         }
 
