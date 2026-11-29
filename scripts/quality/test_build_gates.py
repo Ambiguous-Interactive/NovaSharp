@@ -6,6 +6,7 @@ from __future__ import annotations
 import subprocess
 import json
 import fnmatch
+import shutil
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -409,7 +410,11 @@ class MeziantouAnalyzerTests(unittest.TestCase):
                     line,
                     f"{rule} must remain error in every section",
                 )
-            for path in ("src/runtime/interpreter/Sample.cs", "src/tests/unit/Sample.cs"):
+            for path in (
+                "src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaValue.cs",
+                "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/MathModuleTUnitTests.cs",
+            ):
+                self.assertTrue((REPO_ROOT / path).is_file(), path)
                 self.assertEqual(
                     "error",
                     effective_diagnostic_severity(editorconfig, rule, path),
@@ -435,8 +440,9 @@ class MeziantouAnalyzerTests(unittest.TestCase):
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NuGetAudit>false</NuGetAudit>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -449,11 +455,7 @@ class MeziantouAnalyzerTests(unittest.TestCase):
                 encoding="utf-8",
             )
             editorconfig = root / ".editorconfig"
-            editorconfig.write_text(
-                "root = true\n\n[*.cs]\n"
-                + "".join(f"dotnet_diagnostic.{rule}.severity = error\n" for rule in MEZIANTOU_RULES),
-                encoding="utf-8",
-            )
+            shutil.copyfile(REPO_ROOT / ".editorconfig", editorconfig)
             (root / "Probe.cs").write_text(
                 """using System;
 using System.Collections.Generic;
@@ -507,7 +509,7 @@ internal static class Probe
             for rule in MEZIANTOU_RULES:
                 self.assertIn(rule, output, f"{rule} did not fire\n{output}")
 
-            editorconfig.unlink()
+            editorconfig.write_text("root = true\n", encoding="utf-8")
             passed = run_dotnet(
                 ["build", "Probe.csproj", "--nologo", "-v:quiet", "-t:Rebuild"], root
             )
