@@ -4,6 +4,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.PatternMatching;
 
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using global::NovaSharp;
@@ -441,7 +442,10 @@ public sealed class CharacterClassParityTUnitTests
         for (int i = 0; i <= 127; i++)
         {
             LuaValue result = script.DoString(
-                $"return string.match(string.char({i}), '{pattern}')"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"return string.match(string.char({i}), '{pattern}')"
+                )
             );
             if (result.Type != DataType.Nil)
             {

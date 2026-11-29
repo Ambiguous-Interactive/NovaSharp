@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Globalization;
     using System.Numerics;
     using System.Reflection;
     using System.Threading.Tasks;
@@ -523,7 +524,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"LeftRotate(0x{value:X8}, {offset}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"LeftRotate(0x{value:X8}, {offset}) [{description}] should be 0x{expected:X8}"
+                    )
                 );
         }
 
@@ -553,7 +557,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"RightRotate(0x{value:X8}, {offset}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"RightRotate(0x{value:X8}, {offset}) [{description}] should be 0x{expected:X8}"
+                    )
                 );
         }
 
@@ -619,7 +626,10 @@ print(""bit32 callback view parity"")
                 .That(notResult)
                 .IsEqualTo(expectedNotResult)
                 .Because(
-                    $"Bnot({input}) [{description}] should be 0x{expectedNotResult:X8}, input should convert to 0x{expectedInput:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Bnot({input}) [{description}] should be 0x{expectedNotResult:X8}, input should convert to 0x{expectedInput:X8}"
+                    )
                 );
         }
 
@@ -643,7 +653,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"LeftShift(0x{value:X8}, {shift}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"LeftShift(0x{value:X8}, {shift}) [{description}] should be 0x{expected:X8}"
+                    )
                 );
         }
 
@@ -667,7 +680,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"RightShift(0x{value:X8}, {shift}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"RightShift(0x{value:X8}, {shift}) [{description}] should be 0x{expected:X8}"
+                    )
                 );
         }
 
@@ -727,7 +743,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"Extract(0x{value:X8}, {field}, {width}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Extract(0x{value:X8}, {field}, {width}) [{description}] should be 0x{expected:X8}"
+                    )
                 );
         }
 
@@ -766,7 +785,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"Extract(0x{value:X8}, {field}, {width}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Extract(0x{value:X8}, {field}, {width}) [{description}] should be 0x{expected:X8}"
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -859,7 +881,10 @@ print(""bit32 callback view parity"")
                 .That(Convert.ToUInt32(result.Number))
                 .IsEqualTo(expected)
                 .Because(
-                    $"Replace(0x{value:X8}, 0x{insert:X8}, {field}, {width}) [{description}] should be 0x{expected:X8}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Replace(0x{value:X8}, 0x{insert:X8}, {field}, {width}) [{description}] should be 0x{expected:X8}"
+                    )
                 )
                 .ConfigureAwait(false);
         }

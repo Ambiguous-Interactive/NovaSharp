@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -720,19 +721,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(extraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"No-argument context calls allocated {noArgumentAllocated} bytes; five fixed-argument context calls allocated {fixedArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"No-argument context calls allocated {noArgumentAllocated} bytes; five fixed-argument context calls allocated {fixedArgumentAllocated} bytes."
+                    )
                 );
             await Assert
                 .That(sixArgumentExtraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"No-argument context calls allocated {noArgumentAllocated} bytes; six fixed-argument context calls allocated {sixArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"No-argument context calls allocated {noArgumentAllocated} bytes; six fixed-argument context calls allocated {sixArgumentAllocated} bytes."
+                    )
                 );
             await Assert
                 .That(spanProbeExtraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"No-argument context calls allocated {noArgumentAllocated} bytes; seven fixed-argument span-probe context calls allocated {spanProbeAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"No-argument context calls allocated {noArgumentAllocated} bytes; seven fixed-argument span-probe context calls allocated {spanProbeAllocated} bytes."
+                    )
                 );
         }
 
@@ -994,13 +1004,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(fiveExtraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"Four-user-argument callable-table calls allocated {fourArgumentAllocated} bytes; five-user-argument calls allocated {fiveArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Four-user-argument callable-table calls allocated {fourArgumentAllocated} bytes; five-user-argument calls allocated {fiveArgumentAllocated} bytes."
+                    )
                 );
             await Assert
                 .That(sixExtraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"Five-user-argument callable-table calls allocated {fiveArgumentAllocated} bytes; six-user-argument calls allocated {sixArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Five-user-argument callable-table calls allocated {fiveArgumentAllocated} bytes; six-user-argument calls allocated {sixArgumentAllocated} bytes."
+                    )
                 );
         }
 
@@ -1340,7 +1356,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(extraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"Four-user-argument context chained calls allocated {fourArgumentAllocated} bytes; five-user-argument context chained calls allocated {fiveArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Four-user-argument context chained calls allocated {fourArgumentAllocated} bytes; five-user-argument context chained calls allocated {fiveArgumentAllocated} bytes."
+                    )
                 );
         }
 
@@ -1485,7 +1504,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(extraBytesPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"Five-user-argument context chained calls allocated {fiveArgumentAllocated} bytes; six-user-argument context chained calls allocated {sixArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Five-user-argument context chained calls allocated {fiveArgumentAllocated} bytes; six-user-argument context chained calls allocated {sixArgumentAllocated} bytes."
+                    )
                 );
         }
 

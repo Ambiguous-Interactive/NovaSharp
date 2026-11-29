@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -268,7 +269,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             // For Lua 5.2+: _ENV is only captured if globals are referenced, so 'captured' is at index 1.
             int capturedIndex = version == LuaCompatibilityVersion.Lua51 ? 2 : 1;
             LuaValue tuple = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local function make()
                     local captured = 7
                     local function inner()
@@ -279,6 +282,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 local fn = make()
                 return debug.getupvalue(fn, {capturedIndex})
                 "
+                )
             );
 
             await Assert.That(tuple.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
@@ -295,7 +299,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             // For Lua 5.2+: _ENV is only captured if globals are referenced, so 'captured' is at index 1.
             int capturedIndex = version == LuaCompatibilityVersion.Lua51 ? 2 : 1;
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local function make()
                     local captured = 1
                     local function inner()
@@ -307,6 +313,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 debug.setupvalue(fn, {capturedIndex}, 42)
                 return fn()
                 "
+                )
             );
 
             await Assert.That(result.Number).IsEqualTo(42d).ConfigureAwait(false);
@@ -321,7 +328,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             // For Lua 5.2+: _ENV is only captured if globals are referenced, so 'value' is at index 1.
             int valueIndex = version == LuaCompatibilityVersion.Lua51 ? 2 : 1;
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local function counter(start)
                     local value = start
                     return function(delta)
@@ -348,6 +357,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                     secondValue = secondValue
                 }}
                 "
+                )
             );
 
             await Assert.That(result.Type).IsEqualTo(DataType.Table).ConfigureAwait(false);
@@ -368,7 +378,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             // For Lua 5.2+: _ENV is only captured if globals are referenced, so 'captured' is at index 1.
             int capturedIndex = version == LuaCompatibilityVersion.Lua51 ? 2 : 1;
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local function make()
                     local captured = 1
                     return function()
@@ -381,6 +393,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 local second = debug.upvalueid(fn, {capturedIndex})
                 return type(first), first == second
                 "
+                )
             );
 
             LuaValue[] tuple = result.Tuple ?? Array.Empty<LuaValue>();

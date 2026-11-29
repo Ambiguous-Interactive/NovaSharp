@@ -2,6 +2,8 @@
     <PropertyGroup>
         <!-- Analyzer settings -->
         <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <!-- Meziantou.Analyzer is curated rule by rule in .editorconfig. -->
+        <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
         <AnalysisLevel Condition="'$(AnalysisLevel)' == ''">latest-all</AnalysisLevel>
         <AnalysisMode>AllEnabledByDefault</AnalysisMode>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>

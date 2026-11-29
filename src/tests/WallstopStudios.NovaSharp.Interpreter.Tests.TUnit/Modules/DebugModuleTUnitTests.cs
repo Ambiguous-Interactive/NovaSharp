@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -3076,7 +3077,8 @@ return debug.getmetatable(target).marker, info.what
             // Data-driven test: debug.traceback with various level values
             Script script = CreateScriptWithVersion(version);
 
-            string luaCode =
+            string luaCode = string.Create(
+                CultureInfo.InvariantCulture,
                 $@"
                 local function level3()
                     return debug.traceback('marker', {level})
@@ -3088,26 +3090,42 @@ return debug.getmetatable(target).marker, info.what
                     return level2()
                 end
                 return level1()
-            ";
+            "
+            );
 
             LuaValue result = script.DoString(luaCode);
 
             await Assert
                 .That(result.Type)
                 .IsEqualTo(DataType.String)
-                .Because($"debug.traceback should return a string at level {level} ({description})")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"debug.traceback should return a string at level {level} ({description})"
+                    )
+                )
                 .ConfigureAwait(false);
 
             await Assert
                 .That(result.String)
                 .Contains("marker")
-                .Because($"Traceback should include the message 'marker' at level {level}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Traceback should include the message 'marker' at level {level}"
+                    )
+                )
                 .ConfigureAwait(false);
 
             await Assert
                 .That(result.String)
                 .Contains("traceback")
-                .Because($"Traceback should include 'traceback' header at level {level}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Traceback should include 'traceback' header at level {level}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -3166,7 +3184,8 @@ return debug.getmetatable(target).marker, info.what
             // Data-driven test: debug.getlocal with various index values
             Script script = CreateScriptWithVersion(version);
 
-            string luaCode =
+            string luaCode = string.Create(
+                CultureInfo.InvariantCulture,
                 $@"
                 local function sample(arg1, arg2, arg3)
                     local loc1 = 'local1'
@@ -3175,7 +3194,8 @@ return debug.getmetatable(target).marker, info.what
                     return name, value
                 end
                 return sample('a', 'b', 'c')
-            ";
+            "
+            );
 
             LuaValue result = script.DoString(luaCode);
 
@@ -3188,7 +3208,10 @@ return debug.getmetatable(target).marker, info.what
                     .That(tuple[0].IsNil)
                     .IsTrue()
                     .Because(
-                        $"debug.getlocal with index {index} should return nil name ({description})"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"debug.getlocal with index {index} should return nil name ({description})"
+                        )
                     )
                     .ConfigureAwait(false);
             }
@@ -3198,14 +3221,22 @@ return debug.getmetatable(target).marker, info.what
                     .That(tuple.Length)
                     .IsEqualTo(2)
                     .Because(
-                        $"debug.getlocal with valid index {index} should return (name, value) tuple ({description})"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"debug.getlocal with valid index {index} should return (name, value) tuple ({description})"
+                        )
                     )
                     .ConfigureAwait(false);
 
                 await Assert
                     .That(tuple[0].Type)
                     .IsEqualTo(DataType.String)
-                    .Because($"Local name at index {index} should be a string ({description})")
+                    .Because(
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Local name at index {index} should be a string ({description})"
+                        )
+                    )
                     .ConfigureAwait(false);
             }
         }

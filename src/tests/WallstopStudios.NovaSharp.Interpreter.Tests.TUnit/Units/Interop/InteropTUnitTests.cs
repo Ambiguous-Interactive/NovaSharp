@@ -35,7 +35,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public async Task ConverterFromObjectMarshalsDictionariesToLuaTables()
         {
             Script script = new();
-            Dictionary<string, int> dictionary = new() { ["a"] = 1, ["b"] = 2 };
+            Dictionary<string, int> dictionary = new(StringComparer.Ordinal)
+            {
+                ["a"] = 1,
+                ["b"] = 2,
+            };
 
             LuaValue dyn = LuaValue.FromObject(script, dictionary);
 
@@ -72,7 +76,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
             Script script = new(version);
             LuaValue payload = LuaValue.FromObject(
                 script,
-                new Dictionary<string, string> { ["name"] = "nova", ["role"] = "tester" }
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["name"] = "nova",
+                    ["role"] = "tester",
+                }
             );
             script.Globals["payload"] = payload;
             script.Globals["echo"] =

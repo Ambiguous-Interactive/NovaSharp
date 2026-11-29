@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Net;
@@ -38,11 +39,23 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
 
             await Assert
                 .That(body)
-                .Contains($"Debugger?port={options.RpcPortBase}")
+                .Contains(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Debugger?port={options.RpcPortBase}"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(service.HttpUrlStringLocalHost)
-                .IsEqualTo(new Uri($"http://127.0.0.1:{options.HttpPort.Value}/"))
+                .IsEqualTo(
+                    new Uri(
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"http://127.0.0.1:{options.HttpPort.Value}/"
+                        )
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -64,7 +77,12 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
             await Assert.That(body).Contains("JumpScript").ConfigureAwait(false);
             await Assert
                 .That(body)
-                .Contains($"Debugger?port={options.RpcPortBase}")
+                .Contains(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Debugger?port={options.RpcPortBase}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -84,8 +102,14 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
             service.Attach(second, "SecondScript");
 
             string body = GetHttpBody(options.HttpPort.Value, "/");
-            string firstLink = $"Debugger?port={options.RpcPortBase}";
-            string secondLink = $"Debugger?port={options.RpcPortBase + 1}";
+            string firstLink = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Debugger?port={options.RpcPortBase}"
+            );
+            string secondLink = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Debugger?port={options.RpcPortBase + 1}"
+            );
 
             await Assert.That(body).Contains("FirstScript").ConfigureAwait(false);
             await Assert.That(body).Contains("SecondScript").ConfigureAwait(false);
@@ -138,7 +162,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
 
             string debuggerResponse = SendHttpRequest(
                 options.HttpPort.Value,
-                $"/Debugger?port={options.RpcPortBase}"
+                string.Create(CultureInfo.InvariantCulture, $"/Debugger?port={options.RpcPortBase}")
             );
 
             await Assert.That(debuggerResponse).Contains("200 OK").ConfigureAwait(false);
@@ -330,7 +354,10 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
             if (!success || response == null)
             {
                 throw new InvalidOperationException(
-                    $"Failed to connect to HTTP debug host on port {port}.",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Failed to connect to HTTP debug host on port {port}."
+                    ),
                     lastException
                 );
             }

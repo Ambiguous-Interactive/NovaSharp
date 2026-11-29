@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Cli.Commands
         /// <summary>
         /// Backing store mapping command names to their handlers.
         /// </summary>
-        private static readonly Dictionary<string, ICommand> Registry = new();
+        private static readonly Dictionary<string, ICommand> Registry = new(StringComparer.Ordinal);
 
         /// <summary>
         /// Scans the current assembly for <see cref="ICommand"/> implementations and populates the registry.
@@ -86,7 +86,9 @@ namespace WallstopStudios.NovaSharp.Cli.Commands
             yield return Registry["help"];
 
             foreach (
-                ICommand cmd in Registry.Values.Where(c => !(c is HelpCommand)).OrderBy(c => c.Name)
+                ICommand cmd in Registry
+                    .Values.Where(c => !(c is HelpCommand))
+                    .OrderBy(c => c.Name, StringComparer.Ordinal)
             )
             {
                 yield return cmd;

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task AddCreatesListForNewKeyAndAppendsForExistingKey()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
 
             bool firstInsert = dictionary.Add("alpha", 1);
             bool secondInsert = dictionary.Add("alpha", 2);
@@ -30,7 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task FindReturnsEmptySequenceWhenKeyMissing()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
 
             IEnumerable<int> result = dictionary.Find("missing");
 
@@ -40,7 +40,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task ContainsKeyReflectsInsertedKeys()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
             dictionary.Add("alpha", 1);
 
             await Assert.That(dictionary.ContainsKey("alpha")).IsTrue().ConfigureAwait(false);
@@ -50,7 +50,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task RemoveValueDeletesSingleValueAndRemovesKeyWhenListEmpty()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
             dictionary.Add("alpha", 1);
             dictionary.Add("alpha", 2);
 
@@ -65,7 +65,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task RemoveDeletesAllValuesForKey()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
             dictionary.Add("alpha", 1);
 
             dictionary.Remove("alpha");
@@ -76,7 +76,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task ClearRemovesAllKeysAndValues()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
             dictionary.Add("alpha", 1);
             dictionary.Add("beta", 2);
 
@@ -100,7 +100,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task RemoveValueReturnsFalseWhenValueMissing()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
             dictionary.Add("alpha", 1);
 
             bool removed = dictionary.RemoveValue("alpha", 999);
@@ -112,7 +112,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         [global::TUnit.Core.Test]
         public async Task RemoveValueReturnsFalseWhenKeyMissing()
         {
-            MultiDictionary<string, int> dictionary = new();
+            MultiDictionary<string, int> dictionary = new(StringComparer.Ordinal);
 
             bool removed = dictionary.RemoveValue("alpha", 1);
 

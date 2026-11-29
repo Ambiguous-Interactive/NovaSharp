@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -87,7 +88,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .That(allocated / (double)callsPerProbe)
                 .IsLessThan(200.0)
                 .Because(
-                    $"next should not allocate legacy CallbackArguments wrappers; measured {allocated} B"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"next should not allocate legacy CallbackArguments wrappers; measured {allocated} B"
+                    )
                 )
                 .ConfigureAwait(false);
         }

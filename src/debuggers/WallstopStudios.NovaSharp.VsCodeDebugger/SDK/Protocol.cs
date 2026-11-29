@@ -202,7 +202,11 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
 
         protected const int BufferSize = 4096;
         protected const string TwoCrLf = "\r\n\r\n";
-        protected static readonly Regex ContentLengthMatcher = new(@"Content-Length: (\d+)");
+        protected static readonly Regex ContentLengthMatcher = new(
+            @"Content-Length: (\d+)",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)
+        );
 
         protected static readonly Encoding Encoding = Encoding.UTF8;
 

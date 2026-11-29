@@ -184,7 +184,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.SerializationTests.J
         public async Task ObjectToJsonPreservesIntegerTypes()
         {
             // Arrange: A dictionary with various integer types
-            Dictionary<string, object> dict = new()
+            Dictionary<string, object> dict = new(System.StringComparer.Ordinal)
             {
                 { "int", 42 },
                 { "long", 9007199254740993L },
@@ -206,7 +206,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.SerializationTests.J
         public async Task ObjectToJsonPreservesFloatTypes()
         {
             // Arrange: A dictionary with floating-point types
-            Dictionary<string, object> dict = new() { { "double", 3.14159 }, { "float", 2.5f } };
+            Dictionary<string, object> dict = new(System.StringComparer.Ordinal)
+            {
+                { "double", 3.14159 },
+                { "float", 2.5f },
+            };
 
             // Act: Serialize to JSON
             string json = JsonTableConverter.ObjectToJson(dict);

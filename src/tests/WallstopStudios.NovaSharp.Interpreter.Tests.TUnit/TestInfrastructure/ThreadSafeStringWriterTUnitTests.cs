@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
@@ -62,7 +63,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
 
             for (int t = 0; t < threadCount; t++)
             {
-                string marker = $"[THREAD{t}]";
+                string marker = string.Create(CultureInfo.InvariantCulture, $"[THREAD{t}]");
                 tasks.Add(
                     Task.Run(() =>
                     {
@@ -81,7 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
             // Verify each thread's marker appears the correct number of times
             for (int t = 0; t < threadCount; t++)
             {
-                string marker = $"[THREAD{t}]";
+                string marker = string.Create(CultureInfo.InvariantCulture, $"[THREAD{t}]");
                 int count = CountOccurrences(result, marker);
                 await Assert.That(count).IsEqualTo(iterationsPerThread).ConfigureAwait(false);
             }
@@ -98,7 +99,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
 
             for (int t = 0; t < threadCount; t++)
             {
-                string marker = $"THREAD{t}";
+                string marker = string.Create(CultureInfo.InvariantCulture, $"THREAD{t}");
                 tasks.Add(
                     Task.Run(() =>
                     {
@@ -117,7 +118,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
             // Verify each thread's marker appears the correct number of times
             for (int t = 0; t < threadCount; t++)
             {
-                string marker = $"THREAD{t}";
+                string marker = string.Create(CultureInfo.InvariantCulture, $"THREAD{t}");
                 int count = CountOccurrences(result, marker);
                 await Assert.That(count).IsEqualTo(iterationsPerThread).ConfigureAwait(false);
             }
@@ -137,7 +138,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
             // Writer tasks
             for (int t = 0; t < writerThreads; t++)
             {
-                string marker = $"[W{t}]";
+                string marker = string.Create(CultureInfo.InvariantCulture, $"[W{t}]");
                 tasks.Add(
                     Task.Run(() =>
                     {
@@ -190,7 +191,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
             string result = writer.ToString();
             for (int t = 0; t < writerThreads; t++)
             {
-                string marker = $"[W{t}]";
+                string marker = string.Create(CultureInfo.InvariantCulture, $"[W{t}]");
                 int count = CountOccurrences(result, marker);
                 await Assert.That(count).IsEqualTo(iterationsPerWriter).ConfigureAwait(false);
             }

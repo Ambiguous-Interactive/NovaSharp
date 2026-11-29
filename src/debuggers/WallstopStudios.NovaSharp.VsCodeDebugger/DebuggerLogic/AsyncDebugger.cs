@@ -77,7 +77,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.DebuggerLogic
             }
 
             _sourceFinder = sourceFinder;
-            ErrorRegex = new Regex(@"\A.*\Z");
+            ErrorRegex = new Regex(@"\A.*\Z", RegexOptions.None, TimeSpan.FromSeconds(1));
             Script = script;
             _watchItems = new List<WatchItem>[(int)WatchType.MaxValue];
             Name = name;
@@ -332,7 +332,17 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.DebuggerLogic
             }
 
             Client.OnException(ex);
-            PauseRequested = ErrorRegex.IsMatch(ex.Message);
+            try
+            {
+                PauseRequested = ErrorRegex.IsMatch(ex.Message);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // A filter that cannot decide within its timeout must not replace
+                // the VM's normal script-error path. Leave any pause already
+                // requested by the client intact; the filter is simply unmatched.
+            }
+
             return PauseRequested;
         }
 

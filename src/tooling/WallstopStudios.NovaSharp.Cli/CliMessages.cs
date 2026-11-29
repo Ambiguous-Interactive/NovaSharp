@@ -1,5 +1,7 @@
 namespace WallstopStudios.NovaSharp.Cli
 {
+    using System;
+
     /// <summary>
     /// Provides the CLI strings shown by the NovaSharp interpreter shell and helper commands.
     /// </summary>
@@ -203,7 +205,7 @@ namespace WallstopStudios.NovaSharp.Cli
         /// <param name="warnings">Number of warnings recorded during generation.</param>
         /// <returns>Summary text describing the result counts.</returns>
         internal static string HardwireGenerationSummary(int errors, int warnings) =>
-            $"done: {errors} errors, {warnings} warnings.";
+            FormattableString.Invariant($"done: {errors} errors, {warnings} warnings.");
 
         /// <summary>
         /// Formats the internal error string generated when the hardwire process fails unexpectedly.

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -1625,7 +1626,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(noContextAllocated)
                 .IsLessThan(contextAllocated)
                 .Because(
-                    $"Contextful callback-view calls allocated {contextAllocated} bytes; no-context callback-view calls allocated {noContextAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Contextful callback-view calls allocated {contextAllocated} bytes; no-context callback-view calls allocated {noContextAllocated} bytes."
+                    )
                 )
                 .ConfigureAwait(false);
 
@@ -1651,7 +1655,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(numericLoopsAllocatedPerCall)
                 .IsLessThan(1L)
                 .Because(
-                    $"Warmed NumericLoops allocated {numericLoopsAllocated} bytes across 2 executions ({numericLoopsAllocatedPerCall} bytes/execution). Registered contextless math callbacks must retain stack-only argument views."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Warmed NumericLoops allocated {numericLoopsAllocated} bytes across 2 executions ({numericLoopsAllocatedPerCall} bytes/execution). Registered contextless math callbacks must retain stack-only argument views."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -2052,7 +2059,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(extraBytesPerCall)
                 .IsLessThan(16)
                 .Because(
-                    $"Four-user-argument chained calls allocated {fourArgumentAllocated} bytes; five-user-argument chained calls allocated {fiveArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Four-user-argument chained calls allocated {fourArgumentAllocated} bytes; five-user-argument chained calls allocated {fiveArgumentAllocated} bytes."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -2197,7 +2207,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(extraBytesPerCall)
                 .IsLessThan(16)
                 .Because(
-                    $"Five-user-argument chained calls allocated {fiveArgumentAllocated} bytes; six-user-argument chained calls allocated {sixArgumentAllocated} bytes."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Five-user-argument chained calls allocated {fiveArgumentAllocated} bytes; six-user-argument chained calls allocated {sixArgumentAllocated} bytes."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -2888,7 +2901,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 registry =>
                 {
                     registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) => LuaValue.NewString("custom-int:" + value)
+                        (_, value) =>
+                            LuaValue.NewString(FormattableString.Invariant($"custom-int:{value}"))
                     );
                     registry.SetClrToScriptCustomConversion<string>(
                         (_, value) => LuaValue.NewString("custom-string:" + value)

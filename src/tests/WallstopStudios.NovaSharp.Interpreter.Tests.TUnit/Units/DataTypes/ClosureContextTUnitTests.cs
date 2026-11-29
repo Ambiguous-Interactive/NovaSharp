@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             ClosureContext context = new(symbols, values);
 
             await Assert
-                .That(context.Symbols.SequenceEqual(ExpectedSymbols))
+                .That(context.Symbols.SequenceEqual(ExpectedSymbols, StringComparer.Ordinal))
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert.That(context.Count).IsEqualTo(2).ConfigureAwait(false);
@@ -49,7 +49,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             ClosureContext context = new();
 
             await Assert
-                .That(context.Symbols.SequenceEqual(Array.Empty<string>()))
+                .That(context.Symbols.SequenceEqual(Array.Empty<string>(), StringComparer.Ordinal))
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert.That(context.Count).IsEqualTo(0).ConfigureAwait(false);

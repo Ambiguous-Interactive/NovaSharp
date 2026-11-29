@@ -212,7 +212,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.DebuggerLogic
 
                 try
                 {
-                    Regex rx = new(regex);
+                    Regex rx = new(regex, RegexOptions.None, TimeSpan.FromSeconds(1));
                     _debug.ErrorRegex = rx;
                     SendText("Current error regex : {0}", _debug.ErrorRegex.ToString());
                 }

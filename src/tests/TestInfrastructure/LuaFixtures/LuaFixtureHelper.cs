@@ -276,7 +276,8 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures
     {
         private static readonly Regex HeaderPattern = new(
             @"^--\s*@(?<key>[\w-]+):\s*(?<value>.*)$",
-            RegexOptions.Compiled | RegexOptions.Multiline
+            RegexOptions.Compiled | RegexOptions.Multiline,
+            TimeSpan.FromSeconds(1)
         );
 
         private LuaFixtureMetadata()

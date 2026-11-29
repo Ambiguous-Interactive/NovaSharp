@@ -219,7 +219,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
             using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
                 registry =>
                     registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) => LuaValue.NewString("custom:" + value)
+                        (_, value) =>
+                            LuaValue.NewString(FormattableString.Invariant($"custom:{value}"))
                     )
             );
             Script script = new();
@@ -411,7 +412,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
             using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
             List<int> list = new() { 1, 2 };
-            Dictionary<string, int> dictionary = new() { ["key"] = 3 };
+            Dictionary<string, int> dictionary = new(StringComparer.Ordinal) { ["key"] = 3 };
 
             LuaValue listValue = ClrToScriptConversions.ObjectToDynValue(script, list);
             await Assert.That(listValue.Table.Get(1).Number).IsEqualTo(1d).ConfigureAwait(false);

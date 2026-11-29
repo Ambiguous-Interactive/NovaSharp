@@ -63,7 +63,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
         /// </summary>
         private void FillMemberList()
         {
-            HashSet<string> membersToIgnore = new();
+            HashSet<string> membersToIgnore = new(StringComparer.Ordinal);
             object[] customAttributes = Framework.Do.GetCustomAttributes(
                 Type,
                 typeof(NovaSharpHideMemberAttribute),

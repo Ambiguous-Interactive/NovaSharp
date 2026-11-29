@@ -91,7 +91,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
                 .That(wrapper.GetHashCode())
                 .IsEqualTo(inner.GetHashCode())
                 .ConfigureAwait(false);
+            // The test verifies the default object.ToString fallback, which is the
+            // exact call MA0150 discourages.
+#pragma warning disable MA0150 // Intentional: verifies the default object.ToString fallback.
             await Assert.That(wrapper.ToString()).IsEqualTo(inner.ToString()).ConfigureAwait(false);
+#pragma warning restore MA0150
         }
 
         private sealed class TrackingStream : MemoryStream

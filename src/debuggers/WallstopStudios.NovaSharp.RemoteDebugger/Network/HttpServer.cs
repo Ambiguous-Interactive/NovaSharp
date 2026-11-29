@@ -18,8 +18,8 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
     public class HttpServer : IDisposable
     {
         private readonly Utf8TcpServer _server;
-        private readonly Dictionary<string, List<string>> _httpData = new();
-        private readonly Dictionary<string, HttpResource> _resources = new();
+        private readonly Dictionary<string, List<string>> _httpData = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, HttpResource> _resources = new(StringComparer.Ordinal);
         private readonly object _lock = new();
         private bool _disposed;
 
@@ -277,7 +277,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
                 string[] tuples = macroparts[1]
                     .Split(AmpersandSeparator, StringSplitOptions.RemoveEmptyEntries);
 
-                Dictionary<string, string> args = new();
+                Dictionary<string, string> args = new(StringComparer.Ordinal);
                 foreach (string t in tuples)
                 {
                     ParseArgument(t, args);
@@ -314,7 +314,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
                 {
                     if (args == null)
                     {
-                        args = new Dictionary<string, string>();
+                        args = new Dictionary<string, string>(StringComparer.Ordinal);
                     }
 
                     args.Add("?", uri);

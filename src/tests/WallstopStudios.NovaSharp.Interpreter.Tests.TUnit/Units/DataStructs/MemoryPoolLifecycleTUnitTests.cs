@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
@@ -49,7 +50,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
                 .That(allocated)
                 .IsEqualTo(0)
                 .Because(
-                    $"Warmed GenericPool.Get/Dispose cycles allocated {allocated} bytes across 1024 iterations."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Warmed GenericPool.Get/Dispose cycles allocated {allocated} bytes across 1024 iterations."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -384,7 +388,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
                 .That(allocated)
                 .IsEqualTo(0)
                 .Because(
-                    $"Warmed manual ListPool/HashSetPool rent-return cycles allocated {allocated} bytes across {allocationIterations} iterations."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Warmed manual ListPool/HashSetPool rent-return cycles allocated {allocated} bytes across {allocationIterations} iterations."
+                    )
                 )
                 .ConfigureAwait(false);
         }

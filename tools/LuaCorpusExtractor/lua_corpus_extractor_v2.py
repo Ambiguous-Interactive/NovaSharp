@@ -57,9 +57,12 @@ CURATED_KEYS = ("@lua-versions", "@novasharp-only", "@expects-error")
 # Keys this tool owns and always refreshes from the test source.
 REFRESHED_KEYS = ("@source", "@test")
 
-# Pattern to match DoString calls with various string literal forms
+# Pattern to match DoString calls with various string literal forms.
+# Accepts invariant-format wrappers so the corpus stays extractable after
+# culture-sensitive interpolation is fixed with string.Create/FormattableString.
 DOSTRING_CALL_PATTERN = re.compile(
     r'\.DoString\s*\(\s*'
+    r'(?P<wrapper>(?:string\.Create|FormattableString\.Invariant)\s*\(\s*(?:CultureInfo\.InvariantCulture\s*,\s*)?)?'
     r'(?:'
     r'@"(?P<verbatim>(?:[^"]|"")*)"|'  # Verbatim string @"..."
     r'"(?P<regular>(?:[^"\\]|\\.)*)"|'  # Regular string "..."
@@ -67,21 +70,25 @@ DOSTRING_CALL_PATTERN = re.compile(
     r'\$@"(?P<interp_verbatim>(?:[^"]|"")*)"|'  # Interpolated verbatim $@"..."
     r'\$"(?P<interp>(?:[^"\\]|\\.)*)"|'  # Interpolated $"..."
     r'(?P<variable>\w+)'  # Variable reference
-    r')',
+    r')'
+    r'(?(wrapper)\s*\)(?=\s*[,)]))',  # Wrapper must close the first argument.
     re.DOTALL
 )
 
 # Pattern to find variable assignments like: string code = @"...";
-# Supports verbatim, regular, and raw string literals
+# Supports verbatim, regular, and raw string literals, including the invariant
+# wrappers used when the interpolated string contains culture-sensitive values.
 VAR_ASSIGNMENT_PATTERN = re.compile(
     r'(?:string|var)\s+(?P<varname>\w+)\s*=\s*'
+    r'(?P<wrapper>(?:string\.Create|FormattableString\.Invariant)\s*\(\s*(?:CultureInfo\.InvariantCulture\s*,\s*)?)?'
     r'(?:'
     r'@"(?P<verbatim>(?:[^"]|"")*)"|'  # Verbatim string @"..."
     r'"(?P<regular>(?:[^"\\]|\\.)*)"|'  # Regular string "..."
     r'"""(?P<raw>.*?)"""|'  # Raw string literal """..."""
     r'\$@"(?P<interp_verbatim>(?:[^"]|"")*)"|'  # Interpolated verbatim $@"..."
     r'\$"(?P<interp>(?:[^"\\]|\\.)*)"'  # Interpolated $"..."
-    r')\s*;',
+    r')'
+    r'(?(wrapper)\s*\))\s*;',
     re.DOTALL
 )
 

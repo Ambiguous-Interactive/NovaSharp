@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Positive controls for Central Package Management, banned APIs, and public APIs."""
+"""Positive controls for Central Package Management, banned APIs, public APIs, and curated analyzers."""
 
 from __future__ import annotations
 
 import subprocess
 import json
+import os
+import re
+import shutil
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -25,7 +28,9 @@ TEST_BANNED_SYMBOLS = REPO_ROOT / "src" / "tests" / "TestInfrastructure" / "Bann
 def central_version(package: str) -> str:
     root = ET.parse(CENTRAL_PACKAGES).getroot()
     for element in root.iter():
-        if element.tag.endswith("PackageVersion") and element.get("Include") == package:
+        if element.tag.endswith(("PackageVersion", "GlobalPackageReference")) and element.get(
+            "Include"
+        ) == package:
             version = element.get("Version")
             if version:
                 return version
@@ -34,6 +39,174 @@ def central_version(package: str) -> str:
 
 BANNED_API_VERSION = central_version("Microsoft.CodeAnalysis.BannedApiAnalyzers")
 PUBLIC_API_VERSION = central_version("Microsoft.CodeAnalysis.PublicApiAnalyzers")
+MEZIANTOU_VERSION = central_version("Meziantou.Analyzer")
+MEZIANTOU_RULES = (
+    "MA0002",
+    "MA0009",
+    "MA0011",
+    "MA0024",
+    "MA0065",
+    "MA0066",
+    "MA0074",
+    "MA0075",
+    "MA0076",
+    "MA0082",
+    "MA0150",
+)
+
+
+def expand_editorconfig_braces(pattern: str) -> list[str]:
+    """Expand nested EditorConfig `{a,b}` alternatives into concrete patterns."""
+    start = pattern.find("{")
+    if start < 0:
+        return [pattern]
+    depth = 0
+    end = -1
+    for index in range(start, len(pattern)):
+        if pattern[index] == "{":
+            depth += 1
+        elif pattern[index] == "}":
+            depth -= 1
+            if depth == 0:
+                end = index
+                break
+    if end < 0:
+        return [pattern]
+
+    alternatives: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for character in pattern[start + 1 : end]:
+        if character == "{":
+            depth += 1
+            current.append(character)
+        elif character == "}":
+            depth -= 1
+            current.append(character)
+        elif character == "," and depth == 0:
+            alternatives.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+    alternatives.append("".join(current))
+
+    expanded: list[str] = []
+    for alternative in alternatives:
+        expanded.extend(
+            expand_editorconfig_braces(pattern[:start] + alternative + pattern[end + 1 :])
+        )
+    return expanded
+
+
+def translate_editorconfig_glob(pattern: str) -> str:
+    """Translate one EditorConfig glob without letting single `*` cross `/`."""
+    output: list[str] = []
+    index = 0
+    while index < len(pattern):
+        character = pattern[index]
+        if character == "*":
+            if index + 1 < len(pattern) and pattern[index + 1] == "*":
+                if index + 2 < len(pattern) and pattern[index + 2] == "/":
+                    output.append("(?:.*/)?")
+                    index += 3
+                else:
+                    output.append(".*")
+                    index += 2
+            else:
+                output.append("[^/]*")
+                index += 1
+        elif character == "?":
+            output.append("[^/]")
+            index += 1
+        elif character == "[":
+            end = index + 1
+            if end < len(pattern) and pattern[end] in ("!", "^"):
+                end += 1
+            if end < len(pattern) and pattern[end] == "]":
+                end += 1
+            while end < len(pattern) and pattern[end] != "]":
+                end += 1
+            if end >= len(pattern):
+                output.append(r"\[")
+                index += 1
+            else:
+                character_class = pattern[index + 1 : end]
+                if character_class.startswith("!"):
+                    character_class = "^" + character_class[1:]
+                output.append(f"[{character_class}]")
+                index = end + 1
+        else:
+            output.append(re.escape(character))
+            index += 1
+    return "".join(output)
+
+
+def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
+    alternatives = expand_editorconfig_braces(pattern)
+    return re.compile(
+        "^(?:" + "|".join(translate_editorconfig_glob(item) for item in alternatives) + ")$"
+    )
+
+
+def apply_editorconfig(editorconfig: str, rule: str, path: str, severity: str) -> str:
+    """Apply one EditorConfig file's sections to the current severity."""
+    matches = True
+    for raw_line in editorconfig.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(("#", ";")):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            pattern = line[1:-1]
+            root_anchored = pattern.startswith("/")
+            if root_anchored:
+                pattern = pattern[1:]
+            if root_anchored or "/" in pattern:
+                matches = bool(editorconfig_glob_to_regex(pattern).match(path))
+            else:
+                matches = bool(
+                    editorconfig_glob_to_regex(pattern).match(path.rsplit("/", 1)[-1])
+                )
+            continue
+        if matches:
+            severity_match = re.match(
+                rf"dotnet_diagnostic\.{re.escape(rule)}\.severity\s*=\s*(\w+)",
+                line,
+                re.IGNORECASE,
+            )
+            if severity_match:
+                severity = severity_match.group(1).lower()
+    return severity
+
+
+def effective_diagnostic_severity(
+    rule: str, path: str, root: Path = REPO_ROOT
+) -> str:
+    """Resolve the effective severity across every nested .editorconfig file."""
+    root = Path(root)
+    current = root
+    directories = [root]
+    for part in Path(path).parent.parts:
+        if part in ("", "."):
+            continue
+        current = current / part
+        directories.append(current)
+
+    configs: list[tuple[str, Path]] = []
+    for directory in directories:
+        config = directory / ".editorconfig"
+        if not config.is_file():
+            continue
+        text = config.read_text(encoding="utf-8")
+        if re.search(r"^\s*root\s*=\s*true\s*$", text, re.IGNORECASE | re.MULTILINE):
+            configs = []
+        configs.append((text, directory))
+
+    target = root / path
+    severity = "default"
+    for text, directory in configs:
+        relative_path = os.path.relpath(target, directory).replace(os.sep, "/")
+        severity = apply_editorconfig(text, rule, relative_path, severity)
+    return severity
 
 
 def run_dotnet(arguments: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -354,6 +527,226 @@ class PublicApiTests(unittest.TestCase):
             removed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
             self.assertNotEqual(0, removed.returncode)
             self.assertIn("RS0017", removed.stdout + removed.stderr)
+
+
+class MeziantouAnalyzerTests(unittest.TestCase):
+    def test_curated_rules_are_enabled_at_error(self) -> None:
+        for rule in MEZIANTOU_RULES:
+            for path in (
+                "src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaValue.cs",
+                "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/MathModuleTUnitTests.cs",
+            ):
+                self.assertTrue((REPO_ROOT / path).is_file(), path)
+                self.assertEqual(
+                    "error",
+                    effective_diagnostic_severity(rule, path),
+                    f"{rule} is not error for {path}",
+                )
+
+        build_props = ET.parse(REPO_ROOT / "Directory.Build.props").getroot()
+        mode = next(
+            element
+            for element in build_props.iter()
+            if element.tag.endswith("MeziantouAnalysisMode")
+        )
+        self.assertEqual("None", (mode.text or "").strip())
+
+    def test_editorconfig_globs_keep_single_star_inside_one_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[src/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "default",
+                effective_diagnostic_severity("MA0009", "src/unit/Sample.cs", root),
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[src/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "error",
+                effective_diagnostic_severity("MA0009", "src/unit/Sample.cs", root),
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "Sample.cs", root)
+            )
+            self.assertEqual(
+                "default", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[{src,lib}/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "lib/Sample.cs", root)
+            )
+            self.assertEqual(
+                "default",
+                effective_diagnostic_severity("MA0009", "tests/Sample.cs", root),
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[src/{runtime,{tooling,samples}}/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            for path in (
+                "src/runtime/Sample.cs",
+                "src/tooling/Sample.cs",
+                "src/samples/Sample.cs",
+            ):
+                self.assertEqual(
+                    "error", effective_diagnostic_severity("MA0009", path, root)
+                )
+            self.assertEqual(
+                "default",
+                effective_diagnostic_severity("MA0009", "src/other/Sample.cs", root),
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[*.cs]\nDOTNET_DIAGNOSTIC.MA0009.SEVERITY = none\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "none", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+
+    def test_nested_editorconfig_overrides_are_resolved(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "root = true\n[*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            nested = root / "src" / "nested"
+            nested.mkdir(parents=True)
+            (nested / ".editorconfig").write_text(
+                "[deep/*.cs]\ndotnet_diagnostic.MA0009.severity = none\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "error",
+                effective_diagnostic_severity("MA0009", "src/nested/Sample.cs", root),
+            )
+            self.assertEqual(
+                "none",
+                effective_diagnostic_severity("MA0009", "src/nested/deep/Sample.cs", root),
+            )
+
+    def test_each_curated_rule_fires_and_clearing_the_scope_disables_it(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="novasharp-meziantou-") as directory:
+            root = Path(directory)
+            (root / "Probe.csproj").write_text(
+                f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer" Version="{MEZIANTOU_VERSION}" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
+""",
+                encoding="utf-8",
+            )
+            editorconfig = root / ".editorconfig"
+            shutil.copyfile(REPO_ROOT / ".editorconfig", editorconfig)
+            (root / "Probe.cs").write_text(
+                """using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+internal static class Probe
+{
+    private struct DefaultKey
+    {
+        public int Value;
+    }
+
+    private sealed class Plain
+    {
+    }
+
+    internal static void Run(double value)
+    {
+        Dictionary<string, int> names = new();
+        Regex regex = new("a");
+        int parsed = int.Parse("1");
+        bool equal = EqualityComparer<string>.Default.Equals("a", "b");
+        DefaultKey key = new DefaultKey { Value = 1 };
+        bool keysEqual = key.Equals(default(DefaultKey));
+        HashSet<DefaultKey> keys = new();
+        bool starts = "a".StartsWith("b");
+        string concatenated = "value:" + value;
+        string interpolated = $"value:{value}";
+        bool nan = value == double.NaN;
+        string text = new Plain().ToString();
+        _ = names;
+        _ = regex;
+        _ = parsed;
+        _ = equal;
+        _ = keysEqual;
+        _ = keys;
+        _ = starts;
+        _ = concatenated;
+        _ = interpolated;
+        _ = nan;
+        _ = text;
+    }
+}
+""",
+                encoding="utf-8",
+            )
+
+            failed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+            output = failed.stdout + failed.stderr
+            self.assertNotEqual(0, failed.returncode, output)
+            for rule in MEZIANTOU_RULES:
+                self.assertIn(rule, output, f"{rule} did not fire\n{output}")
+
+            editorconfig.write_text("root = true\n", encoding="utf-8")
+            passed = run_dotnet(
+                ["build", "Probe.csproj", "--nologo", "-v:quiet", "-t:Rebuild"], root
+            )
+            self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
 
 if __name__ == "__main__":

@@ -339,7 +339,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Utilities.OneOf
         private static void ThrowInvalidState(int expectedIndex)
         {
             throw new InvalidOperationException(
-                "Cannot access T" + expectedIndex + " when value is of a different type."
+                FormattableString.Invariant(
+                    $"Cannot access T{expectedIndex} when value is of a different type."
+                )
             );
         }
     }

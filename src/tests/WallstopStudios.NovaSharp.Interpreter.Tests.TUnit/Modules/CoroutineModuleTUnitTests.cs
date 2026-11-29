@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Reflection;
     using System.Reflection.Emit;
     using System.Runtime.InteropServices;
@@ -2226,21 +2227,28 @@ return first, second
                     {
                         LuaValue result = script.Call(resumeFunc, coroutineValue);
                         Interlocked.Increment(ref successCount);
-                        outcomes[taskIndex] = $"success thread={threadId} type={result.Type}";
+                        outcomes[taskIndex] = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"success thread={threadId} type={result.Type}"
+                        );
                         Interlocked.Increment(ref completedAttempts);
                     }
                     catch (InvalidOperationException ex)
                     {
                         Interlocked.Increment(ref failureCount);
                         Interlocked.CompareExchange(ref caughtException, ex, null);
-                        outcomes[taskIndex] =
-                            $"invalid-operation thread={threadId} message={ex.Message}";
+                        outcomes[taskIndex] = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"invalid-operation thread={threadId} message={ex.Message}"
+                        );
                         Interlocked.Increment(ref completedAttempts);
                     }
                     catch (Exception ex)
                     {
-                        outcomes[taskIndex] =
-                            $"unexpected {ex.GetType().Name} thread={threadId} message={ex.Message}";
+                        outcomes[taskIndex] = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"unexpected {ex.GetType().Name} thread={threadId} message={ex.Message}"
+                        );
                         Interlocked.Increment(ref completedAttempts);
                         throw;
                     }
@@ -2503,7 +2511,10 @@ return first, second
                 .That(bytesPerResume)
                 .IsLessThan(96L)
                 .Because(
-                    $"warmed suspended resume allocated {bytesPerResume} B/op; "
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"warmed suspended resume allocated {bytesPerResume} B/op; "
+                    )
                         + "the processor should reuse its yield request instead of allocating one per yield"
                 )
                 .ConfigureAwait(false);

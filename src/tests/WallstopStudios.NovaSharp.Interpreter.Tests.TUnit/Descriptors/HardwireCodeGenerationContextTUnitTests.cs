@@ -71,15 +71,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             context.Minor("Note {0}", 3);
 
             await Assert
-                .That(logger.Errors.SequenceEqual(ExpectedErrors))
+                .That(logger.Errors.SequenceEqual(ExpectedErrors, StringComparer.Ordinal))
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert
-                .That(logger.Warnings.SequenceEqual(ExpectedWarnings))
+                .That(logger.Warnings.SequenceEqual(ExpectedWarnings, StringComparer.Ordinal))
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert
-                .That(logger.MinorMessages.SequenceEqual(ExpectedMinorMessages))
+                .That(
+                    logger.MinorMessages.SequenceEqual(
+                        ExpectedMinorMessages,
+                        StringComparer.Ordinal
+                    )
+                )
                 .IsTrue()
                 .ConfigureAwait(false);
         }
@@ -98,7 +103,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             bool contains = ns
                 .Comments.Cast<CodeCommentStatement>()
                 .Select(c => c.Comment.Text)
-                .Contains(expected);
+                .Contains(expected, StringComparer.Ordinal);
             await Assert.That(contains).IsTrue().ConfigureAwait(false);
         }
 

@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -220,7 +221,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 .That(allocatedPerCall)
                 .IsLessThan(maxAllocatedBytesPerCall)
                 .Because(
-                    $"Rank-one array setter dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Rank-one array setter dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -259,7 +263,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 .That(allocatedPerCall)
                 .IsLessThan(maxAllocatedBytesPerCall)
                 .Because(
-                    $"Rank-one array getter dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Rank-one array getter dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    )
                 )
                 .ConfigureAwait(false);
         }

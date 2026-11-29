@@ -232,6 +232,56 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
         }
 
         [global::TUnit.Core.Test]
+        public async Task ErrorRegexTimeoutIsTreatedAsUnmatched()
+        {
+            Script script = BuildScript("return 0", "error-timeout.lua");
+            using RemoteDebuggerHarness harness = new(script, freeRunAfterAttach: false);
+            DebugServer server = harness.Server;
+            using RemoteDebuggerTestClient client = harness.CreateClient();
+
+            client.SendCommand("<Command cmd=\"handshake\" arg=\"\" />");
+            client.Drain(DefaultTimeout);
+
+            client.SendCommand("<Command cmd=\"error_rx\" arg=\"^(a+)+$\" />");
+            client.ReadUntil(
+                payloads => payloads.Any(m => ContainsOrdinal(m, "<error_rx")),
+                DefaultTimeout
+            );
+
+            bool shouldPause = server.SignalRuntimeException(
+                new ScriptRuntimeException(new string('a', 40) + "!")
+            );
+
+            await Assert.That(shouldPause).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ErrorRegexTimeoutPreservesPendingPauseRequest()
+        {
+            Script script = BuildScript("return 0", "error-timeout-pause.lua");
+            using RemoteDebuggerHarness harness = new(script, freeRunAfterAttach: false);
+            DebugServer server = harness.Server;
+            using RemoteDebuggerTestClient client = harness.CreateClient();
+
+            client.SendCommand("<Command cmd=\"handshake\" arg=\"\" />");
+            client.Drain(DefaultTimeout);
+
+            client.SendCommand("<Command cmd=\"error_rx\" arg=\"^(a+)+$\" />");
+            client.ReadUntil(
+                payloads => payloads.Any(m => ContainsOrdinal(m, "<error_rx")),
+                DefaultTimeout
+            );
+            client.SendCommand("<Command cmd=\"pause\" arg=\"\" />");
+            client.Drain(DefaultTimeout);
+
+            bool shouldPause = server.SignalRuntimeException(
+                new ScriptRuntimeException(new string('a', 40) + "!")
+            );
+
+            await Assert.That(shouldPause).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task HostBusyTransitionsBackToReadyAfterProcessingAction()
         {
             Script script = BuildScript("return 0", "tunit-host-busy.lua");

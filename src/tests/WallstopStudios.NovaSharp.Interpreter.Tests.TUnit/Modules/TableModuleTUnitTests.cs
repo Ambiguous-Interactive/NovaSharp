@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -862,10 +863,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             Script script = CreateScript(version);
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local t = {{'a', 'b', 'c', 'd'}}
                 return table.concat(t, '-', {startIndex}, {endIndex})
                 "
+                )
             );
 
             await Assert
@@ -945,11 +949,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             Script script = CreateScript(version);
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local t = {{'a', 'b', 'c'}}
                 table.insert(t, {position}, '{value}')
                 return table.concat(t, '-')
                 "
+                )
             );
 
             await Assert
@@ -978,11 +985,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             Script script = CreateScript(version);
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local t = {{'a', 'b', 'c', 'd'}}
                 local removed = table.remove(t, {position})
                 return removed, table.concat(t, '-')
                 "
+                )
             );
 
             await Assert

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -340,7 +341,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(allocatedPerLoad)
                 .IsLessThan(256)
                 .Because(
-                    $"cached {(useFriendlyName ? "named" : "unnamed")} LoadString allocated {allocatedPerLoad} bytes/load across {iterations} iterations ({allocated} total bytes)"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"cached {(useFriendlyName ? "named" : "unnamed")} LoadString allocated {allocatedPerLoad} bytes/load across {iterations} iterations ({allocated} total bytes)"
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -643,7 +647,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             // Load more scripts than the cache limit
             for (int i = 0; i < 20; i++)
             {
-                script.LoadString($"return {i}");
+                script.LoadString(string.Create(CultureInfo.InvariantCulture, $"return {i}"));
             }
 
             await Assert.That(script.CompilationCacheCount).IsEqualTo(5).ConfigureAwait(false);

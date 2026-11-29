@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -878,7 +879,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 registry =>
                 {
                     registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) => LuaValue.NewString("custom:" + value)
+                        (_, value) =>
+                            LuaValue.NewString(FormattableString.Invariant($"custom:{value}"))
                     );
                     registry.SetClrToScriptCustomConversion<string>(
                         (_, value) => LuaValue.NewString("custom-string:" + value)
@@ -1427,7 +1429,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                     .That(exception.Message)
                     .Contains("different scripts")
                     .Because(
-                        $"fixed LuaValue arity {arity} should reject foreign argument index {foreignIndex}"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"fixed LuaValue arity {arity} should reject foreign argument index {foreignIndex}"
+                        )
                     )
                     .ConfigureAwait(false);
             }
@@ -1465,14 +1470,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                     .That(fixedException.Message)
                     .Contains("different scripts")
                     .Because(
-                        $"fixed object arity {arity} should reject foreign argument index {foreignIndex}"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"fixed object arity {arity} should reject foreign argument index {foreignIndex}"
+                        )
                     )
                     .ConfigureAwait(false);
                 await Assert
                     .That(spanException.Message)
                     .Contains("different scripts")
                     .Because(
-                        $"object span arity {arity} should reject foreign argument index {foreignIndex}"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"object span arity {arity} should reject foreign argument index {foreignIndex}"
+                        )
                     )
                     .ConfigureAwait(false);
             }

@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Globalization;
     using System.IO;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -230,7 +231,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             Script script = CreateScriptWithVersion(version);
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local fragment_count = {fragmentCount}
                 local emitted = 0
                 local reader = function()
@@ -252,6 +255,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 end
                 return chunk()
                 "
+                )
             );
 
             await Assert.That(result.Number).IsEqualTo((double)fragmentCount);

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Reflection;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -339,15 +340,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 int expectedProduct = i * 2;
 
                 LuaValue result = script.DoString(
-                    $@"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $@"
                     local nil_val, out1, out2 = obj.VoidWithOut({i}, {i * 2})
                     return tostring(nil_val) .. '|' .. out1 .. '|' .. out2
                 "
+                    )
                 );
 
                 await Assert
                     .That(result.String)
-                    .IsEqualTo($"nil|{expectedSum}|{expectedProduct}")
+                    .IsEqualTo(
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"nil|{expectedSum}|{expectedProduct}"
+                        )
+                    )
                     .ConfigureAwait(false);
             }
         }
@@ -363,8 +372,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
             // Call multiple times to test array pool reuse
             for (int i = 1; i <= 10; i++)
             {
-                string input = $"Test{i}";
-                string refValue = $"Suffix{i}";
+                string input = string.Create(CultureInfo.InvariantCulture, $"Test{i}");
+                string refValue = string.Create(CultureInfo.InvariantCulture, $"Suffix{i}");
                 string expectedUpper = input.ToUpperInvariant();
                 string expectedConcat = input + refValue;
                 string expectedLower = InvariantString.ToLowerInvariantIfNeeded(input);
@@ -626,7 +635,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
             public bool TryParseInt(string input, out int result)
             {
                 _callCount++;
-                return int.TryParse(input, out result);
+                return int.TryParse(
+                    input,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out result
+                );
             }
         }
     }

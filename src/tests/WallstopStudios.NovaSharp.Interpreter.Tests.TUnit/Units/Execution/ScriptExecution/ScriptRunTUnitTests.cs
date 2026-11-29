@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ScriptExecution
 {
     using System;
+    using System.Globalization;
     using System.IO;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -62,7 +63,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 
             // Diagnostic context for troubleshooting CI failures
             string diagnostics =
-                $"FilePath={tempFile}, Exists={fileExists}, Length={fileLength}, "
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"FilePath={tempFile}, Exists={fileExists}, Length={fileLength}, "
+                )
                 + $"Contents='{actualFileContents}', DefaultLoader={defaultLoaderType}, "
                 + $"ActualScriptLoader={actualScriptLoaderType}";
 

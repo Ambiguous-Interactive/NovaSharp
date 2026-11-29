@@ -624,5 +624,48 @@ class SourcePathTests(unittest.TestCase):
                 self.assertNotIn("\\", snippet.source_file)
 
 
+class InvariantWrapperPatternTests(unittest.TestCase):
+    def test_string_create_wrapped_dostring_is_extracted(self) -> None:
+        content = (
+            'script.DoString(string.Create(CultureInfo.InvariantCulture, $"return {value}"));'
+        )
+        match = extractor.DOSTRING_CALL_PATTERN.search(content)
+
+        self.assertIsNotNone(match)
+        self.assertEqual("return {value}", match.group("interp"))
+
+    def test_formattable_string_wrapped_dostring_is_extracted(self) -> None:
+        content = 'script.DoString(FormattableString.Invariant($"return {value}"));'
+        match = extractor.DOSTRING_CALL_PATTERN.search(content)
+
+        self.assertIsNotNone(match)
+        self.assertEqual("return {value}", match.group("interp"))
+
+    def test_string_create_wrapped_assignment_is_extracted(self) -> None:
+        content = (
+            'string luaCode = string.Create(CultureInfo.InvariantCulture, $"return {value}");'
+        )
+        match = extractor.VAR_ASSIGNMENT_PATTERN.search(content)
+
+        self.assertIsNotNone(match)
+        self.assertEqual("luaCode", match.group("varname"))
+        self.assertEqual("return {value}", match.group("interp"))
+
+    def test_string_create_concatenation_prefix_is_not_extracted(self) -> None:
+        content = (
+            'script.DoString(string.Create(CultureInfo.InvariantCulture, $"return 1") + ", 2");'
+        )
+        match = extractor.DOSTRING_CALL_PATTERN.search(content)
+
+        self.assertTrue(match is None or match.group("interp") is None)
+
+    def test_unwrapped_dostring_still_matches(self) -> None:
+        content = 'script.DoString(@"return 1");'
+        match = extractor.DOSTRING_CALL_PATTERN.search(content)
+
+        self.assertIsNotNone(match)
+        self.assertEqual("return 1", match.group("verbatim"))
+
+
 if __name__ == "__main__":
     unittest.main()

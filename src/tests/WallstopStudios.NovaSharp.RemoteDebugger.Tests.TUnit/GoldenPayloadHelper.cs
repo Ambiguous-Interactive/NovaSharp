@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Reflection;
     using System.Text.Json;
@@ -154,7 +155,10 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
                         if (!actual.TryGetInt64(out long actualLong) || expectedLong != actualLong)
                         {
                             differences.Add(
-                                $"{path}: Expected number {expectedLong} but got {actual.GetRawText()}"
+                                string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"{path}: Expected number {expectedLong} but got {actual.GetRawText()}"
+                                )
                             );
                         }
                     }
@@ -166,7 +170,10 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
                         )
                         {
                             differences.Add(
-                                $"{path}: Expected number {expectedDouble} but got {actual.GetRawText()}"
+                                string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"{path}: Expected number {expectedDouble} but got {actual.GetRawText()}"
+                                )
                             );
                         }
                     }
@@ -257,7 +264,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
                 CompareJsonRecursive(
                     expectedItems[i],
                     actualItems[i],
-                    $"{path}[{i}]",
+                    string.Create(CultureInfo.InvariantCulture, $"{path}[{i}]"),
                     differences,
                     ignoredProperties
                 );

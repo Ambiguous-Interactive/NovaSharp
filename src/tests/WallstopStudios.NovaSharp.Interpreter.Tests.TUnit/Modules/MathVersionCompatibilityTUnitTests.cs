@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -153,7 +154,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert
                 .That(result.Number)
                 .IsEqualTo(expected)
-                .Because($"math.tointeger({input}) should return {expected} in {version}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.tointeger({input}) should return {expected} in {version}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 

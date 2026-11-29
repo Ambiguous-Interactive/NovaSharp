@@ -3,10 +3,10 @@
   "capturedAt": "2026-11-29",
   "environment": "GitHub Actions ubuntu-latest (.NET SDK 10.0.100) and local Linux x64 devcontainer (.NET SDK 10.0.404); Release; src/NovaSharp.sln; --no-incremental; -m:1",
   "baseline": {
-    "buildMs": 155566,
-    "totalAnalyzerMs": 38569,
-    "analyzerSharePercent": 24.8,
-    "loadedAnalyzerCount": 14,
+    "buildMs": 174310,
+    "totalAnalyzerMs": 47169,
+    "analyzerSharePercent": 27.1,
+    "loadedAnalyzerCount": 15,
     "projectCount": 14
   },
   "samples": [
@@ -24,6 +24,16 @@
       "buildMs": 155566,
       "totalAnalyzerMs": 38569,
       "environment": "single-node local measurement after adding build gates and LuaBatchRunner to the solution"
+    },
+    {
+      "buildMs": 312205,
+      "totalAnalyzerMs": 58027,
+      "environment": "single-node local measurement after adopting the curated Meziantou rules (15 analyzers); cold run after the package addition"
+    },
+    {
+      "buildMs": 174310,
+      "totalAnalyzerMs": 47169,
+      "environment": "single-node local warm measurement after fixing every curated Meziantou violation (15 analyzers)"
     }
   ],
   "budget": {

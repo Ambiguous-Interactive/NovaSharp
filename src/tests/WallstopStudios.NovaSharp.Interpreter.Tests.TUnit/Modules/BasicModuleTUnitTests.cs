@@ -1750,7 +1750,7 @@ return reader()
                 typeof(int)
             );
 
-            Dictionary<string, string> viewMethodNames = new()
+            Dictionary<string, string> viewMethodNames = new(StringComparer.Ordinal)
             {
                 ["type"] = nameof(BasicModule.Type),
                 ["assert"] = nameof(BasicModule.Assert),
