@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795924177547,
+  "lastUpdate": 1795942246106,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6238,6 +6238,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 790.551,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "945406ac134813cd87e6ca26db158727cbfcb916",
+          "message": "quality: adopt curated Meziantou rules at error (#264)\n\nCloses #245.\n\n## Summary\n\nAdopt a curated set of `Meziantou.Analyzer` rules at `error` and fix\nevery existing hit. The pack is globally referenced but\n`MeziantouAnalysisMode=None` keeps every rule off until `.editorconfig`\nenables it, so there is no wholesale analyzer switch and no warning\nbaseline.\n\nAdopted rules:\n\n- Culture/formatting: `MA0002`, `MA0011`, `MA0024`, `MA0074`, `MA0075`,\n`MA0076`\n- Equality/struct/NaN: `MA0065`, `MA0066`, `MA0082`, `MA0150`\n- Regex/security: `MA0009`\n\n## Changes\n\n- Fixed string-keyed collections and LINQ operators with\n`StringComparer.Ordinal`, numeric parsing with\n`CultureInfo.InvariantCulture`, and culture-sensitive\ninterpolation/concatenation with invariant formatting in production,\ntooling, debugger, sample, and test code.\n- Added bounded regex match timeouts to debugger error filters,\nbenchmark tooling, and test regexes. Debugger filters treat a timeout as\nunmatched and preserve a pending client pause, so the original script\nerror follows the VM's normal unwind path. The LuaPort format parser\nkeeps its original deterministic behavior because Lua format strings are\nnot .NET regex input; its two `MA0009` suppressions are narrow and\ndocumented.\n- Added the only other suppression, a narrow `MA0150` pragma in\n`UndisposableStreamTUnitTests` that verifies the default\n`object.ToString` fallback on purpose.\n- Extended `scripts/quality/test_build_gates.py` with a probe containing\none violation per adopted rule. It asserts every rule fires, resolves\nthe effective `.editorconfig` severity for representative production and\ntest C# paths, and asserts a clean rebuild after the rule scope is\nremoved.\n- Extended the Lua corpus extractor to unwrap\n`string.Create(CultureInfo.InvariantCulture, ...)` and\n`FormattableString.Invariant(...)` around `DoString` arguments and\nvariable assignments, with regression tests, so invariant fixes cannot\nhide fixtures from the comparison harness.\n- Added Meziantou to the analyzer manifest, recorded the measured cost\nin `analyzer-baseline.json`, and documented the curated set,\nsuppressions, and positive control in `docs/quality/analyzer-policy.md`.\n- Removed completed #245 from `PLAN.md` and added\n`progress/session-234-meziantou-rules.md` with per-rule\nhit/false-positive counts and the 30-hit rationale.\n\n## Verification\n\n- `dotnet restore src/NovaSharp.sln --locked-mode` passed.\n- `dotnet build src/NovaSharp.sln -c Release --no-restore` passed with 0\nwarnings and 0 errors; all adopted rules are `error`.\n- `./scripts/build/quick.sh` passed.\n- `./scripts/test/quick.sh`: 16,357 passed, 0 failed.\n- `python3 scripts/quality/test_build_gates.py`: 9 passed, including the\ncurated-rule probe and effective-scope check.\n- `python3 scripts/quality/test_analyzer_manifest.py`: 34 passed.\n- `python3 tools/test_lua_fixture_metadata.py`: 6 passed.\n- `python3 tools/LuaCorpusExtractor/test_lua_corpus_extractor_v2.py`: 36\npassed.\n- `RemoteDebuggerTUnitTests`: 27 passed, including both error-filter\ntimeout cases.\n- `./scripts/quality/analyzer-report.sh`: 15 analyzer assemblies, 47.2s\nanalyzer time in a 174.3s single-node build; manifest and 263s budget\npassed. Meziantou measured 1.45s of that total.\n- `dotnet tool run csharpier format .`, Markdown formatting, link\nchecks, and `scripts/dev/pre-commit.sh` passed.\n\nNo Lua-visible behavior changed: the comparer and invariant-formatting\nedits preserve the previous invariant-run behavior, and the debugger\ntimeouts are host-only. The Lua corpus is unchanged and the differential\nsuite remains green.",
+          "timestamp": "2026-11-29T00:45:09-08:00",
+          "tree_id": "f006a9bbc9188edae50c8890448dc0fd0ce53092",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/945406ac134813cd87e6ca26db158727cbfcb916"
+        },
+        "date": 1795942245455,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 330.928,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 373.824,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 369.486,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 511.369,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 544.003,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 529.719,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 552.762,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 598.024,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 596.283,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 580.368,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 636.008,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 643.763,
             "unit": "ns",
             "extra": ""
           }
