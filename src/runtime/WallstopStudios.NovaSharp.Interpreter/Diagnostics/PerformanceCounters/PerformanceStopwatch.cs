@@ -60,10 +60,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics.PerformanceCounters
             {
                 Type = PerformanceCounterType.TimeMilliseconds,
                 Global = false,
-                Name = EnumStringCache<PerformanceCounter>.GetName(_counter),
+                Name = GetCounterName(_counter),
                 Instances = _count,
                 Counter = _elapsedMilliseconds,
             };
+        }
+
+        private static string GetCounterName(PerformanceCounter counter)
+        {
+            if (Enum.IsDefined(typeof(PerformanceCounter), counter))
+            {
+                return EnumStringCache<PerformanceCounter>.GetName(counter);
+            }
+
+#pragma warning disable RS0030 // Invalid PerformanceCounter values intentionally fall back to ToString().
+            return counter.ToString();
+#pragma warning restore RS0030
         }
     }
 }

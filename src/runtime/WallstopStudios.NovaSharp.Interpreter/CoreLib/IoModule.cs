@@ -100,6 +100,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static string GetStandardFileName(StandardFileType file)
         {
+            if (Enum.IsDefined(typeof(StandardFileType), file))
+            {
+                return EnumStringCache<StandardFileType>.GetName(file);
+            }
+
             // Public callers can pass invalid enum values; do not retain them in a cache.
 #pragma warning disable RS0030 // Undefined StandardFileType values intentionally fall back to ToString().
             return file.ToString();

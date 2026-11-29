@@ -91,6 +91,11 @@ tracking, with a positive control for each gate.
 - Refreshed the analyzer baseline block to the current 14-analyzer measurement.
 - Added lock-schema, NU1008, source-infrastructure wiring, and no-audit-source
   controls.
+- Disabled NuGet audit in the synthetic probe projects so a feed outage or a new
+  advisory cannot fail an unrelated pull-request probe build.
+- Kept cached enum names only for defined `PerformanceCounter` and
+  `StandardFileType` values; invalid values use direct `ToString()` without
+  retention.
 
 ## Verification
 
