@@ -2139,6 +2139,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 localScope = SystemArrayPool<ValueSlot>.Rent(i.NumVal);
+                CallStackItemPool.RecordLocalScopeRentalForTests();
             }
             else
             {

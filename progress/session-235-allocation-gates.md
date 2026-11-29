@@ -32,12 +32,9 @@ deliberate-allocation negative control, and pull-request coverage.
   snapshot, and the interop window uses 128 measured operations to stay below a
   gen0 collection. The assertion compares total allocated bytes with the budget
   multiplied by the iteration count, so an intermittent allocation cannot round
-  down to zero; per-operation bytes are reported for diagnostics only. Each
-  scenario retries up to three windows so a sporadic macOS arm64 runtime
-  bookkeeping allocation cannot fail an otherwise allocation-free path; a
-  recurring allocation still appears in every window and fails. Budgets are
-  fixed byte counts, not percentages, and the report lists every scenario's
-  measured bytes and budget when any gate fails.
+  down to zero; per-operation bytes are reported for diagnostics only. Budgets
+  are fixed byte counts, not percentages, and the report lists every scenario's
+  measured bytes and budget when a gate fails.
 - Added `AllocationGateFlagsDeliberateAllocations` as the negative control: it
   measures a deliberate `new byte[1024]` per operation and a single 40-byte
   allocation spread across 512 operations, proving both the budget evaluator and
@@ -45,14 +42,14 @@ deliberate-allocation negative control, and pull-request coverage.
   injected into the `ExecIncr` path failed the focused suite before the probe was
   removed.
 - Added `LuaFixtures/AllocationBaselineTUnitTests` covering the pure-Lua
-  scenarios against reference Lua 5.1–5.5.
+  scenarios and recursive local-scope reuse against reference Lua 5.1–5.5.
 - RCA of the macOS 792-byte window allocation: `ExecBeginFn` rented the
   function-local `ValueSlot[]` from `ArrayPool<ValueSlot>.Shared`, and a missed
   rental allocated a 16-slot array — exactly 792 bytes. Pooled
   `CallStackItem`s now retain and reuse their small `LocalScope` array, larger
   scopes return to the shared pool, and the pool statistics/trim include the
-  retained scope bytes. A drained-shared-pool regression proves a Lua call still
-  allocates 0 bytes.
+  retained scope bytes. A deterministic per-thread rental-counter regression
+  proves 512 warmed Lua calls perform zero scope rentals.
 - Documented the method, baselines, and update procedure in
   `docs/quality/allocation-gates.md` and linked it from the docs index.
 - Removed completed #249 from the quality-platform Wave 1 list in `PLAN.md`.
@@ -73,11 +70,10 @@ Coroutine creation measured 17,397–17,399 B/op across runs.
 
 ## Verification
 
-- `./scripts/test/quick.sh --full -c AllocationBaseline`: 8 passed, including
-  all five Lua profiles, the negative controls, and the drained-shared-pool
-  regression.
+- `./scripts/test/quick.sh --full -c AllocationBaseline`: 7 passed, including
+  all five Lua profiles, the negative control, and the scope-rental regression.
 - Before the runtime fix, the drain probe reported `drained=792 recovered=0`;
-  after the per-thread local-scope cache the same path reports
+  after per-item scope retention the same path reports
   `drained=0 recovered=0`.
 - `./scripts/test/quick.sh -c MemoryPoolLifecycle`: 25 passed.
 - The injected `new byte[16]` probe failed the same suite with
@@ -85,13 +81,14 @@ Coroutine creation measured 17,397–17,399 B/op across runs.
   reverting it returned the suite to green. The negative control also proves a
   single 40-byte allocation across 512 operations is flagged even though its
   per-operation value rounds to 0.
-- The fixture prints `PASS` under reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5 and
-  under NovaSharp 5.4 batch execution.
+- Both fixtures print `PASS` under reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5,
+  including `CallFrameScopeReuse.lua`, and under NovaSharp 5.4 batch execution.
 - `python3 tools/test_lua_fixture_metadata.py`: 6 passed.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` completed with
   2,117 extracted snippets and no changes to existing corpus files.
-- Full quick tests, solution build, formatting, and pre-commit gates are
-  recorded in the pull request.
+- `./scripts/test/quick.sh`: 16,364 passed, 0 failed.
+- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
+- Formatting and pre-commit gates are recorded in the pull request.
 
 ## Post-merge macOS RCA
 
@@ -107,7 +104,7 @@ contention.
 The fix lets each pooled `CallStackItem` retain and reuse its small `LocalScope`
 array: `ExecBeginFn` reuses a sufficient array, `CallStackItem.Reset` clears it,
 critical trim drops it with the item, and statistics include its bytes. Sizes
-above 16 slots still use the shared pool. A regression test drains the shared
-pool and asserts a Lua call allocates 0 B. The three-window retry remains as a
-safety net for any other platform bookkeeping.
+above 16 slots still use the shared pool. A deterministic test resets the
+per-thread scope-rental counter after warmup and asserts 512 Lua calls perform
+zero rentals.
 

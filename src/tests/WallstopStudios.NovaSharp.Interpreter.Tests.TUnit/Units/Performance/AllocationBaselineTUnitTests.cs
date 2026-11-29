@@ -1,7 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
 {
     using System;
-    using System.Buffers;
     using System.Globalization;
     using System.Text;
     using System.Threading.Tasks;
@@ -10,9 +9,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
-    using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -34,7 +32,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const int WarmupIterations = 32;
         private const int PostCollectionWarmupIterations = 8;
         private const int MeasuredIterations = 512;
-        private const int MeasurementAttempts = 3;
         private const int CoroutineCreateWarmupIterations = 32;
         private const int CoroutineCreateMeasuredIterations = 64;
         private const int InteropWarmupIterations = 32;
@@ -209,7 +206,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         }
 
         [global::TUnit.Core.Test]
-        public async Task LuaCallReusesThreadLocalScopeWhenSharedArrayPoolIsEmpty()
+        public async Task LuaCallsReuseItemLocalScopesWithoutRenting()
         {
             Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
             LuaValue function = script.LoadFunction(
@@ -223,44 +220,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 callable.ExecuteNumber(argument);
             }
 
-            ValueSlot[][] held = new ValueSlot[16][];
-            for (int i = 0; i < held.Length; i++)
+            CallStackItemPool.ResetLocalScopeRentalCountForTests();
+            for (int i = 0; i < 512; i++)
             {
-                held[i] = ArrayPool<ValueSlot>.Shared.Rent(1);
+                double result = callable.ExecuteNumber(argument);
+                if (result != 42d)
+                {
+                    throw new InvalidOperationException(
+                        "Scope-reuse probe returned an unexpected value."
+                    );
+                }
             }
 
-            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
-            {
-                for (int i = 0; i < held.Length; i++)
-                {
-                    if (held[i] != null)
-                    {
-                        ArrayPool<ValueSlot>.Shared.Return(held[i], clearArray: true);
-                    }
-                }
-            });
-
-            long allocated = MeasureAllocatedBytes(
-                () =>
-                {
-                    double result = callable.ExecuteNumber(argument);
-                    if (result != 42d)
-                    {
-                        throw new InvalidOperationException(
-                            "Scope-cache allocation probe returned an unexpected value."
-                        );
-                    }
-                },
-                warmupIterations: 0,
-                measuredIterations: 1,
-                postCollectionWarmupIterations: 0
-            );
-
+            long rentals = CallStackItemPool.LocalScopeRentalCountForTests;
             await Assert
-                .That(allocated)
+                .That(rentals)
                 .IsEqualTo(0)
                 .Because(
-                    "Lua calls must reuse the LocalScope array retained on the pooled CallStackItem instead of renting a 16-slot array from the drained shared pool."
+                    "Warmed Lua calls must reuse the LocalScope array retained on the pooled CallStackItem instead of renting one per call."
                 )
                 .ConfigureAwait(false);
         }
@@ -330,32 +307,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 .ConfigureAwait(false);
         }
 
-        [global::TUnit.Core.Test]
-        public async Task RecurringAllocationFailsEveryMeasurementAttempt()
-        {
-            StringBuilder report = new();
-            int violations = MeasureAndEvaluate(
-                report,
-                "RecurringAllocation",
-                budgetBytesPerOperation: 0,
-                () => GC.KeepAlive(new byte[16]),
-                warmupIterations: 8,
-                measuredIterations: 32
-            );
-
-            await Assert.That(violations).IsEqualTo(1).ConfigureAwait(false);
-            await Assert
-                .That(report.ToString())
-                .Contains(
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"no clean attempt in {MeasurementAttempts}"
-                    )
-                )
-                .Because(report.ToString())
-                .ConfigureAwait(false);
-        }
-
         private static int MeasureAndEvaluate(
             StringBuilder report,
             string scenario,
@@ -382,43 +333,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             int measuredIterations
         )
         {
-            long budgetBytesTotal = budgetBytesPerOperation * measuredIterations;
-            long bestTotalAllocatedBytes = long.MaxValue;
-            for (int attempt = 1; attempt <= MeasurementAttempts; attempt++)
-            {
-                long totalAllocatedBytes = MeasureAllocatedBytes(
-                    operation,
-                    warmupIterations,
-                    measuredIterations
-                );
-                if (totalAllocatedBytes <= budgetBytesTotal)
-                {
-                    string cleanScenario =
-                        attempt == 1
-                            ? scenario
-                            : string.Create(
-                                CultureInfo.InvariantCulture,
-                                $"{scenario} (clean attempt {attempt}/{MeasurementAttempts})"
-                            );
-                    return Evaluate(
-                        report,
-                        cleanScenario,
-                        totalAllocatedBytes,
-                        budgetBytesPerOperation,
-                        measuredIterations
-                    );
-                }
-
-                bestTotalAllocatedBytes = Math.Min(bestTotalAllocatedBytes, totalAllocatedBytes);
-            }
+            long totalAllocatedBytes = MeasureAllocatedBytes(
+                operation,
+                warmupIterations,
+                measuredIterations
+            );
 
             return Evaluate(
                 report,
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{scenario} (no clean attempt in {MeasurementAttempts})"
-                ),
-                bestTotalAllocatedBytes,
+                scenario,
+                totalAllocatedBytes,
                 budgetBytesPerOperation,
                 measuredIterations
             );
