@@ -651,6 +651,14 @@ class InvariantWrapperPatternTests(unittest.TestCase):
         self.assertEqual("luaCode", match.group("varname"))
         self.assertEqual("return {value}", match.group("interp"))
 
+    def test_string_create_concatenation_prefix_is_not_extracted(self) -> None:
+        content = (
+            'script.DoString(string.Create(CultureInfo.InvariantCulture, $"return 1") + ", 2");'
+        )
+        match = extractor.DOSTRING_CALL_PATTERN.search(content)
+
+        self.assertTrue(match is None or match.group("interp") is None)
+
     def test_unwrapped_dostring_still_matches(self) -> None:
         content = 'script.DoString(@"return 1");'
         match = extractor.DOSTRING_CALL_PATTERN.search(content)

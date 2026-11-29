@@ -42,14 +42,15 @@ adopt the high-value Meziantou culture, equality, regex, and `ToString` rules at
 - Extended `scripts/quality/test_build_gates.py` with a curated-analyzer probe
   that builds one file containing a violation for each adopted rule under the
   repository's own `.editorconfig`. It asserts every rule fires, resolves the
-  effective severity for real runtime and test source paths with
-  EditorConfig-compatible glob semantics, and asserts a clean rebuild after the
-  rule scope is removed.
+  effective severity for real runtime and test source paths across nested
+  `.editorconfig` files with EditorConfig-compatible glob semantics, and asserts
+  a clean rebuild after the rule scope is removed.
 - Extended the Lua corpus extractor to unwrap
   `string.Create(CultureInfo.InvariantCulture, ...)` and
-  `FormattableString.Invariant(...)` around `DoString` arguments and variable
-  assignments, so invariant fixes do not hide fixtures from the comparison
-  harness. Added regex regression tests for both wrappers.
+  `FormattableString.Invariant(...)` only when the wrapper closes the first
+  `DoString` argument, so a wrapped prefix of a concatenated expression is not
+  extracted as the executed script. Added regex regression tests for both
+  wrappers and for the concatenation case.
 - Added Meziantou to the analyzer manifest and documented the curated set,
   scope decision, and positive control in the analyzer policy.
 
@@ -87,14 +88,14 @@ which the session policy prohibits.
   curated rules at `error`.
 - `./scripts/build/quick.sh` passed.
 - `./scripts/test/quick.sh`: 16,357 passed, 0 failed.
-- `python3 scripts/quality/test_build_gates.py`: 9 passed, including the
-  curated-rule probe that asserts every adopted Meziantou rule fires and that
-  removing the rule scope produces a clean rebuild.
+- `python3 scripts/quality/test_build_gates.py`: 11 passed, including the
+  curated-rule probe, nested EditorConfig resolution, and EditorConfig glob
+  semantics.
 - `python3 scripts/quality/test_analyzer_manifest.py`: 34 passed.
 - `python3 tools/test_lua_fixture_metadata.py`: 6 passed; the corpus extractor
   found every existing fixture after the invariant-wrapped string fixes.
-- `python3 tools/LuaCorpusExtractor/test_lua_corpus_extractor_v2.py`: 36 passed,
-  including the new wrapper regression tests.
+- `python3 tools/LuaCorpusExtractor/test_lua_corpus_extractor_v2.py`: 37 passed,
+  including the wrapper and concatenation regression tests.
 - `RemoteDebuggerTUnitTests` (27 tests): both error-filter timeout cases pass,
   including preservation of a pending client pause request.
 - No Lua fixture covers the debugger timeout filter: `error_rx` is a host-only

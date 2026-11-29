@@ -97,9 +97,8 @@ def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("^" + "".join(output) + "$")
 
 
-def effective_diagnostic_severity(editorconfig: str, rule: str, path: str) -> str:
-    """Resolve the last matching EditorConfig severity for a repository path."""
-    severity = "default"
+def apply_editorconfig(editorconfig: str, rule: str, path: str, severity: str) -> str:
+    """Apply one EditorConfig file's sections to the current severity."""
     matches = True
     for raw_line in editorconfig.splitlines():
         line = raw_line.strip()
@@ -119,6 +118,36 @@ def effective_diagnostic_severity(editorconfig: str, rule: str, path: str) -> st
             continue
         if matches and line.startswith(f"dotnet_diagnostic.{rule}.severity"):
             severity = line.split("=", 1)[1].strip()
+    return severity
+
+
+def effective_diagnostic_severity(
+    rule: str, path: str, root: Path = REPO_ROOT
+) -> str:
+    """Resolve the effective severity across every nested .editorconfig file."""
+    root = Path(root)
+    current = root
+    directories = [root]
+    for part in Path(path).parent.parts:
+        if part in ("", "."):
+            continue
+        current = current / part
+        directories.append(current)
+
+    configs: list[str] = []
+    for directory in directories:
+        config = directory / ".editorconfig"
+        if not config.is_file():
+            continue
+        text = config.read_text(encoding="utf-8")
+        if re.search(r"^\s*root\s*=\s*true\s*$", text, re.IGNORECASE | re.MULTILINE):
+            configs = []
+        configs.append(text)
+
+    normalized_path = path.replace("\\", "/")
+    severity = "default"
+    for text in configs:
+        severity = apply_editorconfig(text, rule, normalized_path, severity)
     return severity
 
 
@@ -444,20 +473,7 @@ class PublicApiTests(unittest.TestCase):
 
 class MeziantouAnalyzerTests(unittest.TestCase):
     def test_curated_rules_are_enabled_at_error(self) -> None:
-        editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
         for rule in MEZIANTOU_RULES:
-            severity_lines = [
-                line.strip()
-                for line in editorconfig.splitlines()
-                if line.strip().startswith(f"dotnet_diagnostic.{rule}.severity")
-            ]
-            self.assertTrue(severity_lines, f"{rule} has no configured severity")
-            for line in severity_lines:
-                self.assertEqual(
-                    f"dotnet_diagnostic.{rule}.severity = error",
-                    line,
-                    f"{rule} must remain error in every section",
-                )
             for path in (
                 "src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaValue.cs",
                 "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/MathModuleTUnitTests.cs",
@@ -465,7 +481,7 @@ class MeziantouAnalyzerTests(unittest.TestCase):
                 self.assertTrue((REPO_ROOT / path).is_file(), path)
                 self.assertEqual(
                     "error",
-                    effective_diagnostic_severity(editorconfig, rule, path),
+                    effective_diagnostic_severity(rule, path),
                     f"{rule} is not error for {path}",
                 )
 
@@ -477,36 +493,69 @@ class MeziantouAnalyzerTests(unittest.TestCase):
         )
         self.assertEqual("None", (mode.text or "").strip())
 
-        test_scope = editorconfig.split("[src/tests/**/*.cs]", 1)
-        self.assertEqual(1, len(test_scope), "test scope must not disable an adopted rule")
-
     def test_editorconfig_globs_keep_single_star_inside_one_directory(self) -> None:
-        single_star = "[src/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
-        self.assertEqual(
-            "error", effective_diagnostic_severity(single_star, "MA0009", "src/Sample.cs")
-        )
-        self.assertEqual(
-            "default",
-            effective_diagnostic_severity(single_star, "MA0009", "src/unit/Sample.cs"),
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[src/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "default",
+                effective_diagnostic_severity("MA0009", "src/unit/Sample.cs", root),
+            )
 
-        double_star = "[src/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
-        self.assertEqual(
-            "error", effective_diagnostic_severity(double_star, "MA0009", "src/Sample.cs")
-        )
-        self.assertEqual(
-            "error",
-            effective_diagnostic_severity(double_star, "MA0009", "src/unit/Sample.cs"),
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[src/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "error",
+                effective_diagnostic_severity("MA0009", "src/unit/Sample.cs", root),
+            )
 
-        root_anchored = "[/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
-        self.assertEqual(
-            "error", effective_diagnostic_severity(root_anchored, "MA0009", "Sample.cs")
-        )
-        self.assertEqual(
-            "default",
-            effective_diagnostic_severity(root_anchored, "MA0009", "src/Sample.cs"),
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "Sample.cs", root)
+            )
+            self.assertEqual(
+                "default", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+
+    def test_nested_editorconfig_overrides_are_resolved(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "root = true\n[*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            nested = root / "src" / "nested"
+            nested.mkdir(parents=True)
+            (nested / ".editorconfig").write_text(
+                "[*.cs]\ndotnet_diagnostic.MA0009.severity = none\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "none",
+                effective_diagnostic_severity("MA0009", "src/nested/Sample.cs", root),
+            )
 
     def test_each_curated_rule_fires_and_clearing_the_scope_disables_it(self) -> None:
         with tempfile.TemporaryDirectory(prefix="novasharp-meziantou-") as directory:

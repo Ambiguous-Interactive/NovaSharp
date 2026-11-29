@@ -62,7 +62,7 @@ REFRESHED_KEYS = ("@source", "@test")
 # culture-sensitive interpolation is fixed with string.Create/FormattableString.
 DOSTRING_CALL_PATTERN = re.compile(
     r'\.DoString\s*\(\s*'
-    r'(?:(?:string\.Create|FormattableString\.Invariant)\s*\(\s*(?:CultureInfo\.InvariantCulture\s*,\s*)?)?'
+    r'(?P<wrapper>(?:string\.Create|FormattableString\.Invariant)\s*\(\s*(?:CultureInfo\.InvariantCulture\s*,\s*)?)?'
     r'(?:'
     r'@"(?P<verbatim>(?:[^"]|"")*)"|'  # Verbatim string @"..."
     r'"(?P<regular>(?:[^"\\]|\\.)*)"|'  # Regular string "..."
@@ -70,7 +70,8 @@ DOSTRING_CALL_PATTERN = re.compile(
     r'\$@"(?P<interp_verbatim>(?:[^"]|"")*)"|'  # Interpolated verbatim $@"..."
     r'\$"(?P<interp>(?:[^"\\]|\\.)*)"|'  # Interpolated $"..."
     r'(?P<variable>\w+)'  # Variable reference
-    r')',
+    r')'
+    r'(?(wrapper)\s*\)(?=\s*[,)]))',  # Wrapper must close the first argument.
     re.DOTALL
 )
 
@@ -79,14 +80,15 @@ DOSTRING_CALL_PATTERN = re.compile(
 # wrappers used when the interpolated string contains culture-sensitive values.
 VAR_ASSIGNMENT_PATTERN = re.compile(
     r'(?:string|var)\s+(?P<varname>\w+)\s*=\s*'
-    r'(?:(?:string\.Create|FormattableString\.Invariant)\s*\(\s*(?:CultureInfo\.InvariantCulture\s*,\s*)?)?'
+    r'(?P<wrapper>(?:string\.Create|FormattableString\.Invariant)\s*\(\s*(?:CultureInfo\.InvariantCulture\s*,\s*)?)?'
     r'(?:'
     r'@"(?P<verbatim>(?:[^"]|"")*)"|'  # Verbatim string @"..."
     r'"(?P<regular>(?:[^"\\]|\\.)*)"|'  # Regular string "..."
     r'"""(?P<raw>.*?)"""|'  # Raw string literal """..."""
     r'\$@"(?P<interp_verbatim>(?:[^"]|"")*)"|'  # Interpolated verbatim $@"..."
     r'\$"(?P<interp>(?:[^"\\]|\\.)*)"'  # Interpolated $"..."
-    r')\s*\)?\s*;',
+    r')'
+    r'(?(wrapper)\s*\))\s*;',
     re.DOTALL
 )
 
