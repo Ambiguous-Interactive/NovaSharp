@@ -31,9 +31,12 @@ def collect_vulnerabilities(
     errors: list[str] = []
 
     parameters = report.get("parameters")
-    if not isinstance(parameters, str) or "--vulnerable" not in parameters:
+    if not isinstance(parameters, str) or any(
+        flag not in parameters for flag in ("--vulnerable", "--include-transitive")
+    ):
         errors.append(
-            "report.parameters must come from `dotnet list package --vulnerable`."
+            "report.parameters must come from `dotnet list package --vulnerable "
+            "--include-transitive`."
         )
 
     problems = report.get("problems")

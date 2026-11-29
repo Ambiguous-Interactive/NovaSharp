@@ -1,1 +1,2 @@
 M:System.IO.Path.GetTempPath;Use TempFileScope or TempDirectoryScope so tests clean up their temporary files.
+M:System.IO.Path.GetTempFileName;Use TempFileScope or TempDirectoryScope so tests clean up their temporary files.

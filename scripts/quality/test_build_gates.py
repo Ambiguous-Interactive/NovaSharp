@@ -233,10 +233,9 @@ class BannedApiTests(unittest.TestCase):
             "M:System.Enum.ToString",
         ):
             self.assertIn(symbol, symbols)
-        self.assertIn(
-            "M:System.IO.Path.GetTempPath",
-            TEST_BANNED_SYMBOLS.read_text(encoding="utf-8"),
-        )
+        test_symbols = TEST_BANNED_SYMBOLS.read_text(encoding="utf-8")
+        self.assertIn("M:System.IO.Path.GetTempPath", test_symbols)
+        self.assertIn("M:System.IO.Path.GetTempFileName", test_symbols)
 
     def test_banned_call_fails_and_justified_suppression_passes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="novasharp-banned-api-") as directory:

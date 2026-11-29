@@ -88,6 +88,18 @@ class NuGetAuditParserTests(unittest.TestCase):
         self.assertEqual(1, len(errors))
         self.assertIn("required audit source", errors[0])
 
+    def test_direct_only_report_fails_closed(self) -> None:
+        errors = check_nuget_audit.collect_vulnerabilities(
+            {
+                "version": 1,
+                "parameters": "--vulnerable",
+                "sources": [check_nuget_audit.DEFAULT_AUDIT_SOURCE],
+                "projects": [{"path": "/repo/sample.csproj"}],
+            }
+        )
+        self.assertEqual(1, len(errors))
+        self.assertIn("--include-transitive", errors[0])
+
     def test_problems_fail_closed(self) -> None:
         errors = check_nuget_audit.collect_vulnerabilities(
             {

@@ -96,6 +96,8 @@ tracking, with a positive control for each gate.
 - Kept cached enum names only for defined `PerformanceCounter` and
   `StandardFileType` values; invalid values use direct `ToString()` without
   retention.
+- Required `--include-transitive` in the audit report parameters and banned
+  `Path.GetTempFileName` in test projects.
 
 ## Verification
 
@@ -123,8 +125,8 @@ tracking, with a positive control for each gate.
 - A temporary `DateTime.Now` probe added to the interpreter failed the real
   build with `RS0030`; a temporary public type failed with `RS0016`; removing
   each probe returned the build to green.
-- `python3 scripts/quality/test_nuget_audit.py`: 10 passed locally; the
-  pull-request lane runs the 9 offline parser/script controls and the scheduled
+- `python3 scripts/quality/test_nuget_audit.py`: 11 passed locally; the
+  pull-request lane runs the 10 offline parser/script controls and the scheduled
   lane adds the vulnerable `Newtonsoft.Json` 12.0.1 fixture.
 - `./scripts/test/quick.sh --no-build -c NovaSharpFacadeSmokeTUnitTests`: 55
   passed, including the facade baseline check from its new file.

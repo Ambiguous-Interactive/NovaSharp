@@ -57,7 +57,8 @@ Policy:
 
 Banned symbols are scoped by project so a rule can be precise instead of
 global. The runtime interpreter bans nondeterministic `DateTime`/`DateTimeOffset`
-and random sources and enum `ToString()` calls in hot paths. The infrastructure provider and test
+and random sources and enum `ToString()` calls in hot paths; test projects ban
+direct temp-path and temp-file creation. The infrastructure provider and test
 temp-file scopes own the only justified file-level suppressions.
 
 - Add a `BannedSymbols.txt` to the project and list it in `AdditionalFiles`.
