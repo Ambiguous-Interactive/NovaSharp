@@ -376,12 +376,18 @@ class MeziantouAnalyzerTests(unittest.TestCase):
     def test_curated_rules_are_enabled_at_error(self) -> None:
         editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
         for rule in MEZIANTOU_RULES:
-            self.assertIn(f"dotnet_diagnostic.{rule}.severity = error", editorconfig, rule)
-            self.assertNotIn(
-                f"dotnet_diagnostic.{rule}.severity = none",
-                editorconfig,
-                f"{rule} must not be disabled by a later scoped section",
-            )
+            severity_lines = [
+                line.strip()
+                for line in editorconfig.splitlines()
+                if line.strip().startswith(f"dotnet_diagnostic.{rule}.severity")
+            ]
+            self.assertTrue(severity_lines, f"{rule} has no configured severity")
+            for line in severity_lines:
+                self.assertEqual(
+                    f"dotnet_diagnostic.{rule}.severity = error",
+                    line,
+                    f"{rule} must remain error in every section",
+                )
 
         build_props = ET.parse(REPO_ROOT / "Directory.Build.props").getroot()
         mode = next(

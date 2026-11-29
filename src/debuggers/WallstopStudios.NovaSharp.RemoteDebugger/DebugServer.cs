@@ -640,8 +640,8 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
             catch (RegexMatchTimeoutException)
             {
                 // A filter that cannot decide within its timeout must not replace
-                // the VM's normal script-error path; treat it as unmatched.
-                _requestPause = false;
+                // the VM's normal script-error path. Leave any pause already
+                // requested by the client intact; the filter is simply unmatched.
             }
 
             return IsPauseRequested();

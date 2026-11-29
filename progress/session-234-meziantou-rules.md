@@ -31,8 +31,9 @@ adopt the high-value Meziantou culture, equality, regex, and `ToString` rules at
   collections and LINQ operators, invariant numeric parsing and formatting,
   invariant interpolation in test Lua-source and assertion text, regex match
   timeouts in the debugger and tooling regexes, and invariant OneOf diagnostics.
-  Both debugger error filters treat a timeout as unmatched so the original
-  script error follows the VM's normal unwind path. The LuaPort format parser
+  Both debugger error filters treat a timeout as unmatched and preserve any
+  pause already requested by the client, so the original script error follows
+  the VM's normal unwind path. The LuaPort format parser
   keeps its original behavior because Lua format strings are not .NET regex
   input; those two MA0009 suppressions are narrow and documented. The only other
   suppression is the narrowly scoped MA0150 pragma in
@@ -91,7 +92,8 @@ which the session policy prohibits.
   found every existing fixture after the invariant-wrapped string fixes.
 - `python3 tools/LuaCorpusExtractor/test_lua_corpus_extractor_v2.py`: 36 passed,
   including the new wrapper regression tests.
-- `RemoteDebuggerTUnitTests.ErrorRegexTimeoutIsTreatedAsUnmatched`: 1 passed.
+- `RemoteDebuggerTUnitTests` (27 tests): both error-filter timeout cases pass,
+  including preservation of a pending client pause request.
 - `./scripts/quality/analyzer-report.sh`: 15 analyzer assemblies, 47.2s analyzer
   time in a 174.3s single-node build; the manifest check passed. Meziantou itself
   measured 1.8s on the cold run; the warm total stayed well inside the 263s
