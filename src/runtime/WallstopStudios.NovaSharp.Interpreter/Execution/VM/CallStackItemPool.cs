@@ -30,7 +30,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal static class CallStackItemPool
     {
         private const int MaxPoolSize = 64;
+        internal const int MaxRetainedLocalScopeSize = 16;
         private const int EstimatedItemBytes = 128;
+        private const int EstimatedValueSlotBytes = 48;
+        private const int LocalScopeHeaderBytes = 24;
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
 
         [ThreadStatic]
@@ -132,6 +135,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolEntry entry = cache._pool.Pop();
                     RemoveRetainedItem();
+                    RemoveRetainedLocalScope(entry.Item);
                     return entry.Item;
                 }
             }
@@ -159,6 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     cache._pool.Push(new PoolEntry(item, SharedPoolRegistry.Clock.GetTimestamp()));
                     AddRetainedItem();
+                    AddRetainedLocalScope(item);
                     return;
                 }
             }
@@ -166,9 +171,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Interlocked.Increment(ref DroppedCount);
         }
 
+        private static long EstimateLocalScopeBytes(int length)
+        {
+            return LocalScopeHeaderBytes + ((long)length * EstimatedValueSlotBytes);
+        }
+
+        private static void AddRetainedLocalScope(CallStackItem item)
+        {
+            if (
+                item.LocalScope == null
+                || item.LocalScope.Length == 0
+                || item.LocalScope.Length > MaxRetainedLocalScopeSize
+            )
+            {
+                return;
+            }
+
+            long bytes = Interlocked.Add(
+                ref RetainedBytes,
+                EstimateLocalScopeBytes(item.LocalScope.Length)
+            );
+            UpdatePeak(ref PeakRetainedBytes, bytes);
+        }
+
+        private static void RemoveRetainedLocalScope(CallStackItem item)
+        {
+            if (
+                item.LocalScope == null
+                || item.LocalScope.Length == 0
+                || item.LocalScope.Length > MaxRetainedLocalScopeSize
+            )
+            {
+                return;
+            }
+
+            Interlocked.Add(ref RetainedBytes, -EstimateLocalScopeBytes(item.LocalScope.Length));
+        }
+
         internal static PoolStatistics GetStatistics()
         {
             int retainedCount = 0;
+            long retainedBytes = 0L;
             CallStackCache[] caches = SnapshotCaches();
             for (int i = 0; i < caches.Length; i++)
             {
@@ -177,10 +220,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 lock (cache._syncRoot)
                 {
                     retainedCount += cache._pool.Count;
+                    foreach (PoolEntry entry in cache._pool)
+                    {
+                        CallStackItem item = entry.Item;
+                        if (
+                            item.LocalScope != null
+                            && item.LocalScope.Length > 0
+                            && item.LocalScope.Length <= MaxRetainedLocalScopeSize
+                        )
+                        {
+                            retainedBytes += EstimateLocalScopeBytes(item.LocalScope.Length);
+                        }
+                    }
                 }
             }
 
-            long retainedBytes = (long)retainedCount * EstimatedItemBytes;
+            retainedBytes += (long)retainedCount * EstimatedItemBytes;
             return new PoolStatistics(
                 nameof(CallStackItemPool),
                 retainedCount,
@@ -231,7 +286,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     while (cache._pool.Count > 0)
                     {
-                        cache._pool.Pop();
+                        PoolEntry entry = cache._pool.Pop();
+                        RemoveRetainedLocalScope(entry.Item);
                         trimmedCount++;
                         RemoveRetainedItem();
                         Interlocked.Increment(ref DroppedCount);
@@ -251,6 +307,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     bool trim = now - entry.ReturnedAt >= idleTimeoutTicks;
                     if (trim)
                     {
+                        RemoveRetainedLocalScope(entry.Item);
                         trimmedCount++;
                         RemoveRetainedItem();
                         Interlocked.Increment(ref DroppedCount);

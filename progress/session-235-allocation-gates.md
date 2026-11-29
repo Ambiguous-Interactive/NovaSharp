@@ -46,6 +46,13 @@ deliberate-allocation negative control, and pull-request coverage.
   removed.
 - Added `LuaFixtures/AllocationBaselineTUnitTests` covering the pure-Lua
   scenarios against reference Lua 5.1–5.5.
+- RCA of the macOS 792-byte window allocation: `ExecBeginFn` rented the
+  function-local `ValueSlot[]` from `ArrayPool<ValueSlot>.Shared`, and a missed
+  rental allocated a 16-slot array — exactly 792 bytes. Pooled
+  `CallStackItem`s now retain and reuse their small `LocalScope` array, larger
+  scopes return to the shared pool, and the pool statistics/trim include the
+  retained scope bytes. A drained-shared-pool regression proves a Lua call still
+  allocates 0 bytes.
 - Documented the method, baselines, and update procedure in
   `docs/quality/allocation-gates.md` and linked it from the docs index.
 - Removed completed #249 from the quality-platform Wave 1 list in `PLAN.md`.
@@ -66,8 +73,13 @@ Coroutine creation measured 17,397–17,399 B/op across runs.
 
 ## Verification
 
-- `./scripts/test/quick.sh --full -c AllocationBaseline`: 6 passed, including
-  all five Lua profiles and the negative control.
+- `./scripts/test/quick.sh --full -c AllocationBaseline`: 8 passed, including
+  all five Lua profiles, the negative controls, and the drained-shared-pool
+  regression.
+- Before the runtime fix, the drain probe reported `drained=792 recovered=0`;
+  after the per-thread local-scope cache the same path reports
+  `drained=0 recovered=0`.
+- `./scripts/test/quick.sh -c MemoryPoolLifecycle`: 25 passed.
 - The injected `new byte[16]` probe failed the same suite with
   `ExecIncr: 40 B/op, 20480 B total (budget 0 B/op, 0 B total) VIOLATION`;
   reverting it returned the suite to green. The negative control also proves a
@@ -85,10 +97,17 @@ Coroutine creation measured 17,397–17,399 B/op across runs.
 
 `#265` merged as `8cd09ee0`, but the first `main` test run failed macOS arm64
 `dotnet-tests` in `HotPathsStayWithinDocumentedAllocationBudgets(Lua53)`:
-`OneResultCall` reported 792 B total (1 B/op) against a zero budget. The same
-fixed 792-byte event appeared in the earlier pull-request run in different
-scenarios, so it is runtime bookkeeping rather than a path allocation. The gate
-now retries up to three measurement windows and requires one exact clean window;
-the failure report names the best total and whether any clean attempt occurred.
-The fix is tracked by the follow-up pull request from `fix/allocation-gate-noise`.
+`OneResultCall` reported 792 B total (1 B/op) against a zero budget. A local
+drain experiment reproduced the exact value on Linux
+(`drained=792 recovered=0`): `ArrayPool<ValueSlot>.Shared.Rent(1..6)` returns a
+16-slot array, `ValueSlot[16]` is 792 bytes, and a shared-pool miss in
+`ExecBeginFn` allocated it. The pool miss was sporadic under macOS pool
+contention.
+
+The fix lets each pooled `CallStackItem` retain and reuse its small `LocalScope`
+array: `ExecBeginFn` reuses a sufficient array, `CallStackItem.Reset` clears it,
+critical trim drops it with the item, and statistics include its bytes. Sizes
+above 16 slots still use the shared pool. A regression test drains the shared
+pool and asserts a Lua call allocates 0 B. The three-window retry remains as a
+safety net for any other platform bookkeeping.
 

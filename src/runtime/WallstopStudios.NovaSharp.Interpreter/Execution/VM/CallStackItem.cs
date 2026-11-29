@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
+    using System;
     using System.Collections.Generic;
     using global::NovaSharp;
     using Debugging;
@@ -150,8 +151,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             DiscardResult = false;
             if (LocalScope != null)
             {
-                SystemArrayPool<ValueSlot>.Return(LocalScope, clearArray: true);
-                LocalScope = null;
+                if (LocalScope.Length > CallStackItemPool.MaxRetainedLocalScopeSize)
+                {
+                    SystemArrayPool<ValueSlot>.Return(LocalScope, clearArray: true);
+                    LocalScope = null;
+                }
+                else
+                {
+                    Array.Clear(LocalScope, 0, LocalScope.Length);
+                }
             }
             ClosureScope = null;
             Flags = default;

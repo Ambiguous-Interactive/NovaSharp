@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
 {
     using System;
+    using System.Buffers;
     using System.Globalization;
     using System.Text;
     using System.Threading.Tasks;
@@ -9,7 +10,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -202,6 +205,63 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 .That(violations)
                 .IsEqualTo(0)
                 .Because(report.ToString())
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LuaCallReusesThreadLocalScopeWhenSharedArrayPoolIsEmpty()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            LuaValue function = script.LoadFunction(
+                "function(x) local value = x + 1 return value end",
+                funcFriendlyName: "scope_cache_probe"
+            );
+            CompiledScript callable = script.PrepareCallable(function);
+            LuaValue argument = LuaValue.NewNumber(41);
+            for (int i = 0; i < 64; i++)
+            {
+                callable.ExecuteNumber(argument);
+            }
+
+            ValueSlot[][] held = new ValueSlot[16][];
+            for (int i = 0; i < held.Length; i++)
+            {
+                held[i] = ArrayPool<ValueSlot>.Shared.Rent(1);
+            }
+
+            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+            {
+                for (int i = 0; i < held.Length; i++)
+                {
+                    if (held[i] != null)
+                    {
+                        ArrayPool<ValueSlot>.Shared.Return(held[i], clearArray: true);
+                    }
+                }
+            });
+
+            long allocated = MeasureAllocatedBytes(
+                () =>
+                {
+                    double result = callable.ExecuteNumber(argument);
+                    if (result != 42d)
+                    {
+                        throw new InvalidOperationException(
+                            "Scope-cache allocation probe returned an unexpected value."
+                        );
+                    }
+                },
+                warmupIterations: 0,
+                measuredIterations: 1,
+                postCollectionWarmupIterations: 0
+            );
+
+            await Assert
+                .That(allocated)
+                .IsEqualTo(0)
+                .Because(
+                    "Lua calls must reuse the LocalScope array retained on the pooled CallStackItem instead of renting a 16-slot array from the drained shared pool."
+                )
                 .ConfigureAwait(false);
         }
 
