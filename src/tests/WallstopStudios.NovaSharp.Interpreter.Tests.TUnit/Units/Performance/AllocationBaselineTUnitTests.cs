@@ -58,8 +58,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 """,
                 funcFriendlyName: "allocation_exec_incr"
             );
-            LuaValue oneResultFunction = script.LoadFunction(
+            LuaValue oneResultInnerFunction = script.LoadFunction(
                 "function(x) return x + 1 end",
+                funcFriendlyName: "allocation_one_result_inner"
+            );
+            script.Globals["allocation_one_result_inner"] = oneResultInnerFunction;
+            LuaValue oneResultFunction = script.LoadFunction(
+                "function(x) return allocation_one_result_inner(x) end",
                 funcFriendlyName: "allocation_one_result"
             );
             LuaValue tableGetSetFunction = script.LoadFunction(

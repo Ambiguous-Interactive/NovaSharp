@@ -12,8 +12,12 @@ end
 
 assert(exec_incr(256) == 32896)
 
-local function one_result(x)
+local function one_result_inner(x)
     return x + 1
+end
+
+local function one_result(x)
+    return one_result_inner(x)
 end
 
 assert(one_result(41) == 42)
