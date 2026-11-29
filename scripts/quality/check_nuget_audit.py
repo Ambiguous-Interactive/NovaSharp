@@ -98,12 +98,11 @@ def collect_vulnerabilities(
                         continue
                     package_id = package.get("id")
                     resolved = package.get("resolvedVersion", "unknown")
-                    vulnerabilities = package.get("vulnerabilities", [])
-                    if vulnerabilities is None:
-                        continue
-                    if not isinstance(vulnerabilities, list):
+                    vulnerabilities = package.get("vulnerabilities")
+                    if not isinstance(vulnerabilities, list) or not vulnerabilities:
                         errors.append(
-                            f"{path} ({name}): {package_id} vulnerabilities must be a list."
+                            f"{path} ({name}): {package_id} {resolved} is listed in a "
+                            "vulnerability report without vulnerability details."
                         )
                         continue
                     for vulnerability in vulnerabilities:
