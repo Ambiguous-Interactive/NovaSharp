@@ -182,7 +182,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
             }
 
             // Fallback path: cache unknown values (flags, invalid casts, etc.)
+            // This cache is the one supported place that materializes an unknown enum value's
+            // name; every other runtime path reads from it.
+#pragma warning disable RS0030
             return UnknownCache.GetOrAdd(value, static v => v.ToString());
+#pragma warning restore RS0030
         }
 
         /// <summary>

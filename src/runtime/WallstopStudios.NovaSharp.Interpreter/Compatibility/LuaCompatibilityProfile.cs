@@ -166,7 +166,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
                 LuaCompatibilityVersion.Lua54 => "Lua 5.4",
                 LuaCompatibilityVersion.Lua55 => "Lua 5.5",
                 LuaCompatibilityVersion.Latest => "Lua Latest",
+                // This cold fallback must not retain arbitrary invalid versions forever.
+#pragma warning disable RS0030 // Undefined LuaCompatibilityVersion values intentionally fall back to ToString().
                 _ => version.ToString(),
+#pragma warning restore RS0030
             };
         }
     }

@@ -827,8 +827,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
             }
 
             return CoroutineStateNameCache.GetOrAdd(state, static s =>
-                InvariantString.ToLowerInvariantIfNeeded(s.ToString())
-            );
+            {
+#pragma warning disable RS0030 // Undefined CoroutineState values intentionally fall back to ToString().
+                return InvariantString.ToLowerInvariantIfNeeded(s.ToString());
+#pragma warning restore RS0030
+            });
         }
 
         /// <summary>

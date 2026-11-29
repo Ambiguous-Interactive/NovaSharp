@@ -1,0 +1,45 @@
+name: NuGet audit
+
+on:
+  schedule:
+    # New advisories are not caused by pull requests. Run weekly so a
+    # vulnerability never turns an unrelated change red.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: 'src/**/packages.lock.json'
+      - name: Restore dependencies
+        run: dotnet restore src/NovaSharp.sln --locked-mode
+      - name: Test NuGet audit gate
+        run: python3 scripts/quality/test_nuget_audit.py
+      - name: Audit direct and transitive packages
+        run: ./scripts/quality/nuget-audit.sh
+        shell: bash
+      - name: Upload audit report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-audit
+          path: artifacts/nuget-audit.json
+          if-no-files-found: warn
+          retention-days: 7

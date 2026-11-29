@@ -17,6 +17,9 @@ The measurement that backs this policy is produced by
 - No long-lived warning baseline and no "enable later" switches. If a rule is too
   large for one pull request, land a cleanup pull request first, then enable the
   rule as `error` immediately afterward.
+- A rule that is intentionally not adopted is set to `none` and, when API shape
+  or a future cutover could change that decision, tracked in a dedicated issue.
+  That is an explicit scope decision, not a warning baseline.
 
 ## Lifecycle
 
@@ -31,6 +34,16 @@ The measurement that backs this policy is produced by
    analyzer manifest check and its tests are the first such control; custom
    analyzer controls are tracked in
    [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247).
+
+## Build-time safety packs
+
+`Microsoft.CodeAnalysis.BannedApiAnalyzers` and
+`Microsoft.CodeAnalysis.PublicApiAnalyzers` are adopted under this policy and
+enforced at `error`. Their symbol files, project scope, severity decisions, and
+positive controls are documented in [build-time safety gates](build-gates.md).
+Optional-parameter shape rules are not adopted yet and nullable tracking can be
+revisited once the public projects enable nullable reference types; tracking is
+in [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261).
 
 ## Suppression
 

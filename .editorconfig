@@ -23,6 +23,20 @@ dotnet_style_namespace_match_folder = true:warning
 dotnet_diagnostic.IDE0130.severity = warning
 dotnet_diagnostic.CA1852.severity = error
 dotnet_diagnostic.CA2007.severity = error
+# Build-time API and package safety gates (quality platform #244).
+dotnet_diagnostic.RS0016.severity = error
+dotnet_diagnostic.RS0017.severity = error
+dotnet_diagnostic.RS0022.severity = error
+dotnet_diagnostic.RS0024.severity = error
+dotnet_diagnostic.RS0025.severity = error
+# Optional-parameter overload shape is not a compatibility constraint in this
+# pre-adoption code base; API shape is reviewed directly. Nullable-reference
+# tracking has no effect while the public projects keep Nullable disabled.
+dotnet_diagnostic.RS0026.severity = none
+dotnet_diagnostic.RS0027.severity = none
+dotnet_diagnostic.RS0030.severity = error
+dotnet_diagnostic.RS0031.severity = error
+dotnet_diagnostic.RS0032.severity = error
 dotnet_diagnostic.CS8632.severity = error
 dotnet_diagnostic.CS8669.severity = error
 dotnet_diagnostic.IDE0055.severity = none

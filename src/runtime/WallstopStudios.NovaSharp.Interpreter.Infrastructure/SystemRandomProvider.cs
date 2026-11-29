@@ -23,6 +23,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
         "CA5394:Do not use insecure randomness",
         Justification = "Lua math.random is intentionally non-cryptographic per §6.7."
     )]
+    [SuppressMessage(
+        "ApiDesign",
+        "RS0030:Do not use banned APIs",
+        Justification = "This type is the adapter that intentionally isolates System.Random behind ILuaRandomProvider."
+    )]
     public sealed class SystemRandomProvider : IRandomProvider
     {
         private Random _random;

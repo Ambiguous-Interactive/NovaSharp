@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2116,
+  "total_snippets": 2117,
   "novasharp_only": 511,
-  "comparable": 1605,
+  "comparable": 1606,
   "by_version": {
-    "5.1": 1037,
-    "5.2": 749,
-    "5.3": 996,
-    "5.4": 1111,
-    "5.5": 1160
+    "5.1": 1038,
+    "5.2": 750,
+    "5.3": 997,
+    "5.4": 1112,
+    "5.5": 1161
   },
   "snippets": [
     {
@@ -23547,6 +23547,20 @@
       "path": "CoroutineModuleTUnitTests/RepeatedResumePreservesYieldArgumentTuples.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:708",
       "test": "CoroutineModuleTUnitTests.RepeatedResumePreservesYieldArgumentTuples",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/StdHandlesRemainDistinct.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:54",
+      "test": "IoStdHandleUserDataTUnitTests.StdHandlesRemainDistinct",
       "lua_versions": [
         "5.1",
         "5.2",

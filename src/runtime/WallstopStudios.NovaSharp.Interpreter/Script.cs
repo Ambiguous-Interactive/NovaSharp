@@ -5009,7 +5009,11 @@ namespace WallstopStudios.NovaSharp.Interpreter
             }
             else
             {
+                // This cold error path must not cache arbitrary invalid enum values for the
+                // lifetime of the process; the analyzer ban is intentionally suppressed here.
+#pragma warning disable RS0030 // Undefined DataType values intentionally fall back to ToString().
                 throw new ArgumentException("Specified type not supported : " + type.ToString());
+#pragma warning restore RS0030
             }
         }
 

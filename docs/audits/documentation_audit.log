@@ -119,7 +119,7 @@ Found 214 undocumented public/internal type declarations.
   - line 208: missing XML docs for `ResumeValues()`
   - line 456: missing XML docs for `ResumeValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
-  - line 129: missing XML docs for `GetSharedMetatableType()`
+  - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/UserData.cs
   - line 682: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
@@ -193,9 +193,9 @@ Found 214 undocumented public/internal type declarations.
   - line 748: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
   - line 2585: missing XML docs for `IsIteratorMetamethodDispatcher()`
   - line 2588: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5092: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5100: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5227: missing XML docs for `Dispose()`
+  - line 5096: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5104: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5231: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

@@ -578,6 +578,7 @@ check_branding() {
       scripts/branding/ensure-novasharp-branding.sh) continue ;;
       scripts/dev/pre-commit.sh|scripts/dev/README.md) continue ;;  # Branding check documentation
       src/tooling/WallstopStudios.NovaSharp.Comparison*) continue ;;
+      Directory.Packages.props) continue ;;  # central version for the legacy comparison package
       .devcontainer/devcontainer.json) continue ;;  # cSpell dictionary includes MoonSharp
       .llm/skills/documentation-and-changelog/SKILL.md) continue ;;  # Changelog example includes MoonSharp
     esac

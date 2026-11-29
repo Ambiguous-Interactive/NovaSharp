@@ -1,0 +1,5 @@
+P:System.DateTime.Now;Use ILuaTimeProvider so Lua-visible time is deterministic and testable.
+P:System.DateTime.UtcNow;Use ILuaTimeProvider so Lua-visible time is deterministic and testable.
+T:System.Random;Use ILuaRandomProvider so Lua random streams are reproducible across hosts.
+P:System.DateTimeOffset.Now;Use ILuaTimeProvider so Lua-visible time is deterministic and testable.
+P:System.DateTimeOffset.UtcNow;Use ILuaTimeProvider so Lua-visible time is deterministic and testable.

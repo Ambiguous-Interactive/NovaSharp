@@ -2031,7 +2031,11 @@ namespace NovaSharp
             LuaKind actual
         )
         {
-            return NewFacadeKindException(methodName, expected.ToString(), actual);
+            return NewFacadeKindException(
+                methodName,
+                EnumStringCache<LuaKind>.GetName(expected),
+                actual
+            );
         }
 
         private static InvalidOperationException NewFacadeKindException(

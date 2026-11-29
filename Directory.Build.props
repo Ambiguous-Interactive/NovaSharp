@@ -46,6 +46,16 @@
         <!-- Opt into NuGet lock files so setup-dotnet cache keys stay deterministic -->
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
 
+        <!-- Audit direct and transitive packages on every restore. Advisories are
+             warnings so a new advisory does not fail an unrelated pull request;
+             scripts/quality/nuget-audit.sh is the blocking scheduled gate. -->
+        <NuGetAudit>true</NuGetAudit>
+        <NuGetAuditMode>all</NuGetAuditMode>
+        <NuGetAuditLevel>low</NuGetAuditLevel>
+        <!-- Keep advisories visible without making an unrelated pull request red;
+             the scheduled nuget-audit lane is the blocking gate. -->
+        <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+
         <!-- Build performance optimizations -->
         <!-- Use shared compilation server for all projects (warm Roslyn process) -->
         <UseSharedCompilation>true</UseSharedCompilation>
@@ -84,12 +94,14 @@
         <IncludeSymbols>false</IncludeSymbols>
     </PropertyGroup>
 
+    <!-- Build-time API safety gates. Projects opt in to a banned-symbol file by
+         adding it to AdditionalFiles; the analyzer itself is available everywhere. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="All" />
+    </ItemGroup>
+
     <!-- SourceLink package for GitHub -->
     <ItemGroup Condition="'$(IsPackable)' != 'false'">
-        <PackageReference
-            Include="Microsoft.SourceLink.GitHub"
-            Version="8.0.0"
-            PrivateAssets="All"
-        />
+        <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="All" />
     </ItemGroup>
 </Project>
