@@ -19,11 +19,13 @@ initialization from another test cannot be charged to the measuring thread.
 
 Each scenario runs the operation enough times to populate lazy caches and
 one-time pools, then performs `GC.Collect`, `GC.WaitForPendingFinalizers`, and
-`GC.Collect` before recording `GC.GetAllocatedBytesForCurrentThread`. The
-assertion compares the total allocated bytes with the budget multiplied by the
-measured iteration count, so a single small allocation during the measurement
-cannot round down to zero. Per-operation bytes are derived for reporting only;
-there are no timing assertions and no percentage thresholds.
+`GC.Collect`. A short post-collection warmup then settles weak pools and tiered
+compilation before the snapshot, so runtime bookkeeping is not charged to the
+hot path. The interop window uses 128 measured operations to stay below a gen0
+collection. The assertion compares the total allocated bytes with the budget
+multiplied by the measured iteration count, so a single small allocation during
+the measurement cannot round down to zero. Per-operation bytes are derived for
+reporting only; there are no timing assertions and no percentage thresholds.
 
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte

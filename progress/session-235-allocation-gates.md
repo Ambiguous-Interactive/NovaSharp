@@ -27,12 +27,14 @@ deliberate-allocation negative control, and pull-request coverage.
   and a CLR callback invoked from Lua across all Lua 5.1–5.5 profiles.
 - Every measurement warms the path, forces `GC.Collect`,
   `GC.WaitForPendingFinalizers`, and `GC.Collect`, then records
-  `GC.GetAllocatedBytesForCurrentThread` over a fixed iteration count. The
-  assertion compares total allocated bytes with the budget multiplied by the
-  iteration count, so an intermittent allocation cannot round down to zero;
-  per-operation bytes are reported for diagnostics only. Budgets are fixed byte
-  counts, not percentages, and the report lists every scenario's measured bytes
-  and budget when any gate fails.
+  `GC.GetAllocatedBytesForCurrentThread` over a fixed iteration count. A short
+  post-collection warmup settles weak pools and tiered compilation before the
+  snapshot, and the interop window uses 128 measured operations to stay below a
+  gen0 collection. The assertion compares total allocated bytes with the budget
+  multiplied by the iteration count, so an intermittent allocation cannot round
+  down to zero; per-operation bytes are reported for diagnostics only. Budgets
+  are fixed byte counts, not percentages, and the report lists every scenario's
+  measured bytes and budget when any gate fails.
 - Added `AllocationGateFlagsDeliberateAllocations` as the negative control: it
   measures a deliberate `new byte[1024]` per operation and a single 40-byte
   allocation spread across 512 operations, proving both the budget evaluator and

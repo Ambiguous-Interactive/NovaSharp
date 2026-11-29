@@ -26,9 +26,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     public sealed class AllocationBaselineTUnitTests
     {
         private const int WarmupIterations = 32;
+        private const int PostCollectionWarmupIterations = 8;
         private const int MeasuredIterations = 512;
-        private const int CoroutineCreateWarmupIterations = 8;
+        private const int CoroutineCreateWarmupIterations = 32;
         private const int CoroutineCreateMeasuredIterations = 64;
+        private const int InteropWarmupIterations = 32;
+        private const int InteropMeasuredIterations = 128;
         private const int ExecIncrIterations = 256;
         private const int TableEntries = 64;
 
@@ -186,7 +189,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                             "Interop callback allocation probe returned an unexpected value."
                         );
                     }
-                }
+                },
+                InteropWarmupIterations,
+                InteropMeasuredIterations
             );
 
             await Assert
@@ -239,7 +244,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             long intermittentTotal = MeasureAllocatedBytes(
                 intermittentAllocation,
                 warmupIterations: 0,
-                intermittentIterations
+                intermittentIterations,
+                postCollectionWarmupIterations: 0
             );
             int intermittentViolations = Evaluate(
                 report,
@@ -322,7 +328,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private static long MeasureAllocatedBytes(
             Action operation,
             int warmupIterations,
-            int measuredIterations
+            int measuredIterations,
+            int postCollectionWarmupIterations = PostCollectionWarmupIterations
         )
         {
             for (int i = 0; i < warmupIterations; i++)
@@ -333,6 +340,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
+
+            // The blocking collection clears weak pools and can leave tiered compilation
+            // pending. Settle both before the measurement window so runtime bookkeeping
+            // is not charged to the hot path being gated.
+            for (int i = 0; i < postCollectionWarmupIterations; i++)
+            {
+                operation();
+            }
 
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < measuredIterations; i++)
