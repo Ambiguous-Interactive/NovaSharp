@@ -4,13 +4,19 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes
     using System.IO;
     using System.Text;
 
-    // These scopes are the supported wrappers around the process temp directory;
-    // every other test must create temp files through them.
-#pragma warning disable RS0030
-
     /// <summary>
     /// Provides a temporary directory that is automatically deleted when disposed.
     /// </summary>
+    internal static class TempPathProvider
+    {
+        internal static string GetProcessTempPath()
+        {
+#pragma warning disable RS0030 // These scopes own the process temp directory; every other test uses them.
+            return Path.GetTempPath();
+#pragma warning restore RS0030
+        }
+    }
+
     internal sealed class TempDirectoryScope : IDisposable
     {
         private readonly bool _deleteOnDispose;
@@ -43,7 +49,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes
         )
         {
             string baseDirectory = string.IsNullOrEmpty(parentDirectory)
-                ? Path.GetTempPath()
+                ? TempPathProvider.GetProcessTempPath()
                 : parentDirectory;
             string prefix = string.IsNullOrEmpty(namePrefix) ? "NovaSharpTests_" : namePrefix;
             string directoryName = prefix + Guid.NewGuid().ToString("N");
@@ -129,7 +135,9 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes
             bool deleteOnDispose = true
         )
         {
-            string baseDirectory = string.IsNullOrEmpty(directory) ? Path.GetTempPath() : directory;
+            string baseDirectory = string.IsNullOrEmpty(directory)
+                ? TempPathProvider.GetProcessTempPath()
+                : directory;
             string prefix = string.IsNullOrEmpty(namePrefix) ? "NovaSharpTests_" : namePrefix;
             string fileExtension = NormalizeExtension(extension);
             string fileName = prefix + Guid.NewGuid().ToString("N") + fileExtension;

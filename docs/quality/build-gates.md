@@ -31,14 +31,20 @@ A missing central version fails restore with `NU1010`; a version on the
 
 `Directory.Build.props` enables `NuGetAudit`, audits the full graph
 (`NuGetAuditMode=all`), and reports low severity and above. Audit warnings stay
-warnings during pull-request restore, so a newly published advisory does not
-turn an unrelated change red. The blocking gate is the weekly `NuGet audit`
-workflow and `scripts/quality/nuget-audit.sh`:
+warnings during pull-request restore (`NU1900`-`NU1904` are exempt from
+warnings-as-errors), so a newly published advisory or a temporary vulnerability
+feed outage does not turn an unrelated change red. The blocking gate is the
+weekly `NuGet audit` workflow and `scripts/quality/nuget-audit.sh`:
 
 ```bash
 dotnet restore src/NovaSharp.sln --locked-mode
 ./scripts/quality/nuget-audit.sh
 ```
+
+The audit pins `https://api.nuget.org/v3/index.json` as its vulnerability source
+and fails closed when the report is missing that source, contains `problems`, or
+does not come from `dotnet list package --vulnerable`. This prevents a feed with
+no vulnerability resource from looking like a clean audit.
 
 Policy:
 
@@ -50,8 +56,8 @@ Policy:
 ## Banned APIs
 
 Banned symbols are scoped by project so a rule can be precise instead of
-global. The runtime interpreter bans nondeterministic time and random sources
-and enum `ToString()` calls in hot paths. The infrastructure provider and test
+global. The runtime interpreter bans nondeterministic `DateTime`/`DateTimeOffset`
+and random sources and enum `ToString()` calls in hot paths. The infrastructure provider and test
 temp-file scopes own the only justified file-level suppressions.
 
 - Add a `BannedSymbols.txt` to the project and list it in `AdditionalFiles`.
@@ -73,9 +79,10 @@ The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
 - Remove deleted lines with the `*REMOVED*` prefix in `PublicAPI.Unshipped.txt`
   when maintaining a release, or update the shipped baseline in the same change
   because NovaSharp is pre-adoption.
-- The file starts with `#nullable enable` because parts of the assembly enable
-  nullable annotations. Optional-parameter and nullable-completeness rules
-  (`RS0026`, `RS0027`, `RS0036`, `RS0041`) are not adopted yet; tracking is in
+- The public projects keep `Nullable` disabled, so the `?` entries in the
+  shipped file are value-type `Nullable<T>` signatures, not nullable-reference
+  annotations. Optional-parameter shape rules (`RS0026`, `RS0027`) are not
+  adopted yet; nullable tracking can be revisited in
   [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261).
 
 The positive control builds a probe with an empty API baseline and asserts
@@ -84,8 +91,10 @@ asserts RS0017.
 
 ## CI
 
-- Pull requests run the positive controls in the `analyzer-report` job.
-- The weekly `NuGet audit` workflow runs the audit positive control and the
-  blocking audit. It is intentionally separate from pull-request CI.
+- Pull requests run the offline positive controls in the `analyzer-report` job;
+  the network-dependent audit fixture is skipped there.
+- The weekly `NuGet audit` workflow runs the full audit positive control and the
+  blocking audit for the whole solution, including `LuaBatchRunner`. It is
+  intentionally separate from pull-request CI.
 - Analyzer time is measured after every gate change. The current baseline and
   budget are in [`analyzer-baseline.json`](analyzer-baseline.json).

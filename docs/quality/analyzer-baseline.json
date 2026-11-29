@@ -3,11 +3,11 @@
   "capturedAt": "2026-11-29",
   "environment": "GitHub Actions ubuntu-latest (.NET SDK 10.0.100) and local Linux x64 devcontainer (.NET SDK 10.0.404); Release; src/NovaSharp.sln; --no-incremental; -m:1",
   "baseline": {
-    "buildMs": 133811,
-    "totalAnalyzerMs": 131307,
-    "analyzerSharePercent": 98.1,
-    "loadedAnalyzerCount": 12,
-    "projectCount": 13
+    "buildMs": 155566,
+    "totalAnalyzerMs": 38569,
+    "analyzerSharePercent": 24.8,
+    "loadedAnalyzerCount": 14,
+    "projectCount": 14
   },
   "samples": [
     {
@@ -21,9 +21,9 @@
       "environment": "GitHub Actions ubuntu-latest, .NET SDK 10.0.100, single-node"
     },
     {
-      "buildMs": 171779,
-      "totalAnalyzerMs": 44717,
-      "environment": "single-node local measurement after adding BannedApiAnalyzers and PublicApiAnalyzers"
+      "buildMs": 155566,
+      "totalAnalyzerMs": 38569,
+      "environment": "single-node local measurement after adding build gates and LuaBatchRunner to the solution"
     }
   ],
   "budget": {

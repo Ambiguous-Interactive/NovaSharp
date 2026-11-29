@@ -24,7 +24,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <AdditionalFiles Include="BannedSymbols.txt" />
+        <AdditionalFiles Include="$(TestsRoot)TestInfrastructure/BannedSymbols.txt" />
     </ItemGroup>
 
     <ItemGroup>

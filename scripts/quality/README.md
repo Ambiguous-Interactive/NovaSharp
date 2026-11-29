@@ -56,11 +56,15 @@ python3 scripts/quality/test_nuget_audit.py
 ```
 
 The audit reads the restored package graph with
-`dotnet list package --vulnerable --include-transitive --format json` and fails
-on any advisory at low severity or above. Pull-request restore keeps advisories
-visible as warnings; the weekly `NuGet audit` workflow runs the blocking check.
-The positive control restores a known vulnerable `Newtonsoft.Json` fixture and
-asserts that the audit fails with the advisory URL.
+`dotnet list package --vulnerable --include-transitive --format json`, pins
+`https://api.nuget.org/v3/index.json` as the vulnerability source, and fails on
+any advisory at low severity or above. It also fails closed when the report is
+missing the required source, contains `problems`, is not a vulnerability report,
+or the restore has no assets. Pull-request restore keeps advisories visible as
+warnings; the weekly `NuGet audit` workflow runs the blocking check. The
+positive control restores a known vulnerable `Newtonsoft.Json` fixture and
+asserts that the audit fails with the advisory URL. Set
+`NOVASHARP_SKIP_NETWORK_TESTS=1` to run only the offline parser controls.
 
 ## Build gate controls
 

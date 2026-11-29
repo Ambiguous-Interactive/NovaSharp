@@ -98,14 +98,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
         }
 
+        private static string GetStandardFileName(StandardFileType file)
+        {
+            // Public callers can pass invalid enum values; do not retain them in a cache.
+#pragma warning disable RS0030 // Undefined StandardFileType values intentionally fall back to ToString().
+            return file.ToString();
+#pragma warning restore RS0030
+        }
+
         private static LuaValue GetStandardFile(Script s, StandardFileType file)
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
             Table r = s.Registry;
 
             LuaValue ff = r.Get(
-                "853BEAAF298648839E2C99D005E1DF94_STD_"
-                    + EnumStringCache<StandardFileType>.GetName(file)
+                "853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file)
             );
             return ff;
         }
@@ -134,11 +141,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set(
-                "853BEAAF298648839E2C99D005E1DF94_STD_"
-                    + EnumStringCache<StandardFileType>.GetName(file),
-                handle
-            );
+            r.Set("853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file), handle);
         }
 
         private static FileUserDataBase GetDefaultFile(
@@ -152,10 +155,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             Table r = executionContext.Script.Registry;
 
-            LuaValue ff = r.Get(
-                "853BEAAF298648839E2C99D005E1DF94_"
-                    + EnumStringCache<StandardFileType>.GetName(file)
-            );
+            LuaValue ff = r.Get("853BEAAF298648839E2C99D005E1DF94_" + GetStandardFileName(file));
 
             if (ff.IsNil)
             {
@@ -163,7 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             return ff.CheckUserDataType<FileUserDataBase>(
-                "getdefaultfile(" + EnumStringCache<StandardFileType>.GetName(file) + ")"
+                "getdefaultfile(" + GetStandardFileName(file) + ")"
             );
         }
 
@@ -201,11 +201,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set(
-                "853BEAAF298648839E2C99D005E1DF94_"
-                    + EnumStringCache<StandardFileType>.GetName(file),
-                handle
-            );
+            r.Set("853BEAAF298648839E2C99D005E1DF94_" + GetStandardFileName(file), handle);
         }
 
         /// <summary>

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import subprocess
+import json
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -18,15 +19,21 @@ BANNED_SYMBOLS = (
     / "WallstopStudios.NovaSharp.Interpreter"
     / "BannedSymbols.txt"
 )
-TEST_BANNED_SYMBOLS = (
-    REPO_ROOT
-    / "src"
-    / "tests"
-    / "WallstopStudios.NovaSharp.Interpreter.Tests.TUnit"
-    / "BannedSymbols.txt"
-)
-BANNED_API_VERSION = "5.6.0"
-PUBLIC_API_VERSION = "5.6.0"
+TEST_BANNED_SYMBOLS = REPO_ROOT / "src" / "tests" / "TestInfrastructure" / "BannedSymbols.txt"
+
+
+def central_version(package: str) -> str:
+    root = ET.parse(CENTRAL_PACKAGES).getroot()
+    for element in root.iter():
+        if element.tag.endswith("PackageVersion") and element.get("Include") == package:
+            version = element.get("Version")
+            if version:
+                return version
+    raise AssertionError(f"{package} is missing from {CENTRAL_PACKAGES}")
+
+
+BANNED_API_VERSION = central_version("Microsoft.CodeAnalysis.BannedApiAnalyzers")
+PUBLIC_API_VERSION = central_version("Microsoft.CodeAnalysis.PublicApiAnalyzers")
 
 
 def run_dotnet(arguments: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -122,6 +129,29 @@ class CentralPackageManagementTests(unittest.TestCase):
             passed = run_dotnet(["restore", "Probe.csproj", "--nologo"], root)
             self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
+            (root / "Probe.csproj").write_text(
+                f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="{BANNED_API_VERSION}" />
+  </ItemGroup>
+</Project>
+""",
+                encoding="utf-8",
+            )
+            version_on_reference = run_dotnet(["restore", "Probe.csproj", "--nologo"], root)
+            self.assertNotEqual(0, version_on_reference.returncode)
+            self.assertIn("NU1008", version_on_reference.stdout + version_on_reference.stderr)
+
+    def test_tracked_lock_files_are_current_schema(self) -> None:
+        lock_files = list((REPO_ROOT / "src").rglob("packages.lock.json"))
+        self.assertTrue(lock_files)
+        for path in lock_files:
+            version = json.loads(path.read_text(encoding="utf-8")).get("version")
+            self.assertEqual(2, version, f"{path} must be a version 2 lock file")
+
 
 class GateWiringTests(unittest.TestCase):
     def test_repository_projects_opt_into_each_gate(self) -> None:
@@ -156,6 +186,34 @@ class GateWiringTests(unittest.TestCase):
             additional_files,
         )
 
+        remote_tests = ET.parse(
+            REPO_ROOT
+            / "src"
+            / "tests"
+            / "WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit"
+            / "WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit.csproj"
+        ).getroot()
+        remote_additional_files = {
+            Path(element.get("Include", "")).name
+            for element in remote_tests.iter()
+            if element.tag.endswith("AdditionalFiles")
+        }
+        self.assertIn("BannedSymbols.txt", remote_additional_files)
+
+        infrastructure = ET.parse(
+            REPO_ROOT
+            / "src"
+            / "runtime"
+            / "WallstopStudios.NovaSharp.Interpreter.Infrastructure"
+            / "WallstopStudios.NovaSharp.Interpreter.Infrastructure.csproj"
+        ).getroot()
+        infrastructure_additional_files = {
+            Path(element.get("Include", "")).name
+            for element in infrastructure.iter()
+            if element.tag.endswith("AdditionalFiles")
+        }
+        self.assertIn("BannedSymbols.txt", infrastructure_additional_files)
+
         editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
         for rule in ("RS0016", "RS0017", "RS0030"):
             self.assertIn(f"dotnet_diagnostic.{rule}.severity = error", editorconfig)
@@ -167,6 +225,8 @@ class BannedApiTests(unittest.TestCase):
         for symbol in (
             "P:System.DateTime.Now",
             "P:System.DateTime.UtcNow",
+            "P:System.DateTimeOffset.Now",
+            "P:System.DateTimeOffset.UtcNow",
             "T:System.Random",
             "M:System.Enum.ToString",
         ):
@@ -194,19 +254,29 @@ class BannedApiTests(unittest.TestCase):
                 encoding="utf-8",
             )
             source = root / "Probe.cs"
-            source.write_text(
-                """using System;
+            cases = (
+                ("DateTime.Now", "internal static DateTime Now() => DateTime.Now;"),
+                (
+                    "DateTimeOffset.UtcNow",
+                    "internal static DateTimeOffset Now() => DateTimeOffset.UtcNow;",
+                ),
+                ("Random", "internal static int Next() => new Random().Next();"),
+                ("Enum.ToString", "internal static string Name() => ((DayOfWeek)0).ToString();"),
+            )
+            for symbol, body in cases:
+                source.write_text(
+                    f"""using System;
 
 internal static class Probe
-{
-    internal static DateTime Now() => DateTime.Now;
-}
+{{
+    {body}
+}}
 """,
-                encoding="utf-8",
-            )
-            failed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
-            self.assertNotEqual(0, failed.returncode)
-            self.assertIn("RS0030", failed.stdout + failed.stderr)
+                    encoding="utf-8",
+                )
+                failed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+                self.assertNotEqual(0, failed.returncode, symbol)
+                self.assertIn("RS0030", failed.stdout + failed.stderr, symbol)
 
             source.write_text(
                 """using System;

@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 GROUPS = ("topLevelPackages", "transitivePackages")
+DEFAULT_AUDIT_SOURCE = "https://api.nuget.org/v3/index.json"
 
 
 def load_report(path: Path) -> dict:
@@ -23,12 +24,41 @@ def load_report(path: Path) -> dict:
     return report
 
 
-def collect_vulnerabilities(report: dict) -> list[str]:
-    """Return one actionable line per reported vulnerability."""
+def collect_vulnerabilities(
+    report: dict, required_source: str = DEFAULT_AUDIT_SOURCE
+) -> list[str]:
+    """Return one actionable line per report problem or vulnerability."""
     errors: list[str] = []
+
+    parameters = report.get("parameters")
+    if not isinstance(parameters, str) or "--vulnerable" not in parameters:
+        errors.append(
+            "report.parameters must come from `dotnet list package --vulnerable`."
+        )
+
+    problems = report.get("problems")
+    if problems is not None:
+        if not isinstance(problems, list):
+            errors.append("report.problems must be a list.")
+        elif problems:
+            errors.append(
+                "dotnet list package reported problems: " + "; ".join(map(str, problems))
+            )
+
+    sources = report.get("sources")
+    if not isinstance(sources, list) or not all(
+        isinstance(source, str) for source in sources
+    ):
+        errors.append("report.sources must be a list of NuGet source URLs.")
+    elif required_source not in sources:
+        errors.append(
+            f"report.sources does not include the required audit source {required_source}; "
+            "vulnerability data may be unavailable."
+        )
+
     projects = report.get("projects")
     if not isinstance(projects, list) or not projects:
-        return ["report.projects must be a non-empty list."]
+        return errors + ["report.projects must be a non-empty list."]
 
     for project in projects:
         if not isinstance(project, dict):
@@ -91,9 +121,14 @@ def collect_vulnerabilities(report: dict) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, help="JSON from dotnet list package --vulnerable.")
+    parser.add_argument(
+        "--source",
+        default=DEFAULT_AUDIT_SOURCE,
+        help="NuGet source that must appear in the report's vulnerability sources.",
+    )
     args = parser.parse_args(argv)
 
-    errors = collect_vulnerabilities(load_report(args.report))
+    errors = collect_vulnerabilities(load_report(args.report), args.source)
     if errors:
         print("NuGet audit failed:", file=sys.stderr)
         for error in errors:

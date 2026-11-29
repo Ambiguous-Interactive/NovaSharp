@@ -29,13 +29,11 @@ dotnet_diagnostic.RS0017.severity = error
 dotnet_diagnostic.RS0022.severity = error
 dotnet_diagnostic.RS0024.severity = error
 dotnet_diagnostic.RS0025.severity = error
-# Optional-parameter overload shape and nullable-reference annotations are not
-# compatibility constraints in this pre-adoption code base; API shape is
-# reviewed directly and nullable tracking can be adopted in a dedicated cutover.
+# Optional-parameter overload shape is not a compatibility constraint in this
+# pre-adoption code base; API shape is reviewed directly. Nullable-reference
+# tracking has no effect while the public projects keep Nullable disabled.
 dotnet_diagnostic.RS0026.severity = none
 dotnet_diagnostic.RS0027.severity = none
-dotnet_diagnostic.RS0036.severity = none
-dotnet_diagnostic.RS0041.severity = none
 dotnet_diagnostic.RS0030.severity = error
 dotnet_diagnostic.RS0031.severity = error
 dotnet_diagnostic.RS0032.severity = error

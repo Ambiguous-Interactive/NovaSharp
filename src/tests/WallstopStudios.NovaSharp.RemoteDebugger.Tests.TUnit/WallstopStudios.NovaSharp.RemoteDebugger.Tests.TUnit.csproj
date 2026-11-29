@@ -10,6 +10,10 @@
         <UseMicrosoftTestingPlatform>true</UseMicrosoftTestingPlatform>
     </PropertyGroup>
     <ItemGroup>
+        <AdditionalFiles Include="$(TestsRoot)TestInfrastructure/BannedSymbols.txt" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="TUnit" />
         <PackageReference Include="TUnit.Assertions" />
         <ProjectReference Include="$(DebuggersRoot)WallstopStudios.NovaSharp.VsCodeDebugger/WallstopStudios.NovaSharp.VsCodeDebugger.csproj" />

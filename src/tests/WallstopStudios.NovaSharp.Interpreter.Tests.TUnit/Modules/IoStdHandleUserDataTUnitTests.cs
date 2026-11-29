@@ -51,6 +51,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task StdHandlesRemainDistinct(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                "return io.stdin ~= io.stdout, io.stdout ~= io.stderr, io.stdin ~= io.stderr"
+            );
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task StdOutIsFileUserDataHandle(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);

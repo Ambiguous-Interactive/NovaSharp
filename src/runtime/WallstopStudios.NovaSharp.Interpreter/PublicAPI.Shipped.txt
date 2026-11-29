@@ -1,4 +1,3 @@
-#nullable enable
 NovaSharp.ILuaRandomProvider
 NovaSharp.ILuaRandomProvider.NextDouble() -> double
 NovaSharp.ILuaRandomProvider.NextInt64() -> long

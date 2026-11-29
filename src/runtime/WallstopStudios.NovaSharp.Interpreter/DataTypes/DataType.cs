@@ -1,6 +1,5 @@
 namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
-    using System.Collections.Concurrent;
     using System.Diagnostics.CodeAnalysis;
     using System.Runtime.CompilerServices;
     using Cysharp.Text;
@@ -93,7 +92,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     {
         internal const DataType MaxMetaTypes = DataType.Table;
         internal const DataType MaxConvertibleTypes = DataType.ClrFunction;
-        private static readonly ConcurrentDictionary<DataType, string> UnknownTypeCache = new();
         private static readonly System.Collections.Generic.Dictionary<
             DataType,
             string
@@ -183,9 +181,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return known;
             }
 
-            return UnknownTypeCache.GetOrAdd(type, static t =>
-                InvariantString.ToLowerInvariantIfNeeded(EnumStringCache<DataType>.GetName(t))
-            );
+            // This cold fallback must not retain arbitrary invalid enum values forever.
+#pragma warning disable RS0030 // Undefined DataType values intentionally fall back to ToString().
+            return InvariantString.ToLowerInvariantIfNeeded(type.ToString());
+#pragma warning restore RS0030
         }
 
         /// <summary>

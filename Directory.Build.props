@@ -54,7 +54,7 @@
         <NuGetAuditLevel>low</NuGetAuditLevel>
         <!-- Keep advisories visible without making an unrelated pull request red;
              the scheduled nuget-audit lane is the blocking gate. -->
-        <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+        <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
 
         <!-- Build performance optimizations -->
         <!-- Use shared compilation server for all projects (warm Roslyn process) -->

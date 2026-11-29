@@ -167,6 +167,8 @@ jobs:
         run: python3 scripts/quality/test_build_gates.py
       - name: Verify NuGet audit gate
         run: python3 scripts/quality/test_nuget_audit.py
+        env:
+          NOVASHARP_SKIP_NETWORK_TESTS: "1"
       - name: Measure and enforce analyzer time
         run: ./scripts/quality/analyzer-report.sh
         shell: bash
