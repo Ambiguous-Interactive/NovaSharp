@@ -42,8 +42,9 @@ adopt the high-value Meziantou culture, equality, regex, and `ToString` rules at
 - Extended `scripts/quality/test_build_gates.py` with a curated-analyzer probe
   that builds one file containing a violation for each adopted rule under the
   repository's own `.editorconfig`. It asserts every rule fires, resolves the
-  effective severity for real runtime and test source paths, and asserts a clean
-  rebuild after the rule scope is removed.
+  effective severity for real runtime and test source paths with
+  EditorConfig-compatible glob semantics, and asserts a clean rebuild after the
+  rule scope is removed.
 - Extended the Lua corpus extractor to unwrap
   `string.Create(CultureInfo.InvariantCulture, ...)` and
   `FormattableString.Invariant(...)` around `DoString` arguments and variable

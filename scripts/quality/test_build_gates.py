@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import json
-import fnmatch
+import re
 import shutil
 import tempfile
 import unittest
@@ -54,6 +54,48 @@ MEZIANTOU_RULES = (
 )
 
 
+def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
+    """Translate an EditorConfig glob without letting single `*` cross `/`."""
+    output: list[str] = []
+    index = 0
+    while index < len(pattern):
+        character = pattern[index]
+        if character == "*":
+            if index + 1 < len(pattern) and pattern[index + 1] == "*":
+                output.append(".*")
+                index += 2
+                if index < len(pattern) and pattern[index] == "/":
+                    output.append("/")
+                    index += 1
+            else:
+                output.append("[^/]*")
+                index += 1
+        elif character == "?":
+            output.append("[^/]")
+            index += 1
+        elif character == "[":
+            end = index + 1
+            if end < len(pattern) and pattern[end] in ("!", "^"):
+                end += 1
+            if end < len(pattern) and pattern[end] == "]":
+                end += 1
+            while end < len(pattern) and pattern[end] != "]":
+                end += 1
+            if end >= len(pattern):
+                output.append(r"\[")
+                index += 1
+            else:
+                character_class = pattern[index + 1 : end]
+                if character_class.startswith("!"):
+                    character_class = "^" + character_class[1:]
+                output.append(f"[{character_class}]")
+                index = end + 1
+        else:
+            output.append(re.escape(character))
+            index += 1
+    return re.compile("^" + "".join(output) + "$")
+
+
 def effective_diagnostic_severity(editorconfig: str, rule: str, path: str) -> str:
     """Resolve the last matching EditorConfig severity for a repository path."""
     severity = "default"
@@ -64,10 +106,14 @@ def effective_diagnostic_severity(editorconfig: str, rule: str, path: str) -> st
             continue
         if line.startswith("[") and line.endswith("]"):
             pattern = line[1:-1]
+            if pattern.startswith("/"):
+                pattern = pattern[1:]
             if "/" in pattern:
-                matches = fnmatch.fnmatchcase(path, pattern)
+                matches = bool(editorconfig_glob_to_regex(pattern).match(path))
             else:
-                matches = fnmatch.fnmatchcase(path.rsplit("/", 1)[-1], pattern)
+                matches = bool(
+                    editorconfig_glob_to_regex(pattern).match(path.rsplit("/", 1)[-1])
+                )
             continue
         if matches and line.startswith(f"dotnet_diagnostic.{rule}.severity"):
             severity = line.split("=", 1)[1].strip()
@@ -431,6 +477,22 @@ class MeziantouAnalyzerTests(unittest.TestCase):
 
         test_scope = editorconfig.split("[src/tests/**/*.cs]", 1)
         self.assertEqual(1, len(test_scope), "test scope must not disable an adopted rule")
+
+    def test_editorconfig_globs_keep_single_star_inside_one_directory(self) -> None:
+        single_star = "[src/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
+        self.assertEqual(
+            "error", effective_diagnostic_severity(single_star, "MA0009", "src/Sample.cs")
+        )
+        self.assertEqual(
+            "default",
+            effective_diagnostic_severity(single_star, "MA0009", "src/unit/Sample.cs"),
+        )
+
+        double_star = "[src/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
+        self.assertEqual(
+            "error",
+            effective_diagnostic_severity(double_star, "MA0009", "src/unit/Sample.cs"),
+        )
 
     def test_each_curated_rule_fires_and_clearing_the_scope_disables_it(self) -> None:
         with tempfile.TemporaryDirectory(prefix="novasharp-meziantou-") as directory:
