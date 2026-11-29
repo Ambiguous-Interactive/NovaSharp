@@ -1,7 +1,7 @@
 // Disable warnings about XML documentation
 namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 {
-#pragma warning disable 1591
+#pragma warning disable CS1591 // File mirrors upstream KopiLua without translated XML documentation.
 #pragma warning disable IDE1006 // Mirrors upstream KopiLua naming (snake_case kept intentionally).
 
     // NOTE: This file mirrors the upstream KopiLua string library so we can diff and port fixes
