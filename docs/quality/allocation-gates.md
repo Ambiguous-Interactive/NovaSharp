@@ -27,6 +27,13 @@ multiplied by the measured iteration count, so a single small allocation during
 the measurement cannot round down to zero. Per-operation bytes are derived for
 reporting only; there are no timing assertions and no percentage thresholds.
 
+macOS arm64 sporadically charges a fixed ~792-byte runtime-bookkeeping
+allocation to a measurement window even after the settling warmup. A scenario is
+therefore measured up to three times: the first window within the exact byte
+budget passes, and a failure reports the best of the three totals. A recurring
+allocation appears in every window and still fails; the negative control proves
+the total-bytes comparison itself.
+
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte
 allocation spread across 512 operations. The second case rounds to 0 B/op but

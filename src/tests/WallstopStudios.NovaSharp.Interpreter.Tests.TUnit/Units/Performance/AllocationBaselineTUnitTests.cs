@@ -17,9 +17,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     /// </summary>
     /// <remarks>
     /// Baselines are per operation after a full warmup and a blocking collection, so a new
-    /// allocation in any path fails the gate instead of showing up only in a BDN run. The
-    /// budgets are documented in <c>docs/quality/allocation-gates.md</c>; update both when a
-    /// deliberate optimization changes a baseline.
+    /// allocation in any path fails the gate instead of showing up only in a BDN run. Each
+    /// gate accepts the first clean window out of three so a sporadic platform runtime
+    /// bookkeeping allocation cannot fail an allocation-free path; a recurring allocation
+    /// fails every window. The budgets are documented in
+    /// <c>docs/quality/allocation-gates.md</c>; update both when a deliberate optimization
+    /// changes a baseline.
     /// </remarks>
     // Shared pool or JIT initialization from parallel tests can be charged to the measuring thread.
     [global::TUnit.Core.NotInParallel]
@@ -28,6 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const int WarmupIterations = 32;
         private const int PostCollectionWarmupIterations = 8;
         private const int MeasuredIterations = 512;
+        private const int MeasurementAttempts = 3;
         private const int CoroutineCreateWarmupIterations = 32;
         private const int CoroutineCreateMeasuredIterations = 64;
         private const int InteropWarmupIterations = 32;
@@ -266,6 +270,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        public async Task RecurringAllocationFailsEveryMeasurementAttempt()
+        {
+            StringBuilder report = new();
+            int violations = MeasureAndEvaluate(
+                report,
+                "RecurringAllocation",
+                budgetBytesPerOperation: 0,
+                () => GC.KeepAlive(new byte[16]),
+                warmupIterations: 8,
+                measuredIterations: 32
+            );
+
+            await Assert.That(violations).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(report.ToString())
+                .Contains(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"no clean attempt in {MeasurementAttempts}"
+                    )
+                )
+                .Because(report.ToString())
+                .ConfigureAwait(false);
+        }
+
         private static int MeasureAndEvaluate(
             StringBuilder report,
             string scenario,
@@ -292,16 +322,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             int measuredIterations
         )
         {
-            long totalAllocatedBytes = MeasureAllocatedBytes(
-                operation,
-                warmupIterations,
-                measuredIterations
-            );
+            long budgetBytesTotal = budgetBytesPerOperation * measuredIterations;
+            long bestTotalAllocatedBytes = long.MaxValue;
+            for (int attempt = 1; attempt <= MeasurementAttempts; attempt++)
+            {
+                long totalAllocatedBytes = MeasureAllocatedBytes(
+                    operation,
+                    warmupIterations,
+                    measuredIterations
+                );
+                if (totalAllocatedBytes <= budgetBytesTotal)
+                {
+                    string cleanScenario =
+                        attempt == 1
+                            ? scenario
+                            : string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"{scenario} (clean attempt {attempt}/{MeasurementAttempts})"
+                            );
+                    return Evaluate(
+                        report,
+                        cleanScenario,
+                        totalAllocatedBytes,
+                        budgetBytesPerOperation,
+                        measuredIterations
+                    );
+                }
+
+                bestTotalAllocatedBytes = Math.Min(bestTotalAllocatedBytes, totalAllocatedBytes);
+            }
 
             return Evaluate(
                 report,
-                scenario,
-                totalAllocatedBytes,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{scenario} (no clean attempt in {MeasurementAttempts})"
+                ),
+                bestTotalAllocatedBytes,
                 budgetBytesPerOperation,
                 measuredIterations
             );
