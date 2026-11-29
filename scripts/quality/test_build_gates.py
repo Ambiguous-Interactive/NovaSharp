@@ -62,11 +62,12 @@ def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
         character = pattern[index]
         if character == "*":
             if index + 1 < len(pattern) and pattern[index + 1] == "*":
-                output.append(".*")
-                index += 2
-                if index < len(pattern) and pattern[index] == "/":
-                    output.append("/")
-                    index += 1
+                if index + 2 < len(pattern) and pattern[index + 2] == "/":
+                    output.append("(?:.*/)?")
+                    index += 3
+                else:
+                    output.append(".*")
+                    index += 2
             else:
                 output.append("[^/]*")
                 index += 1
@@ -106,9 +107,10 @@ def effective_diagnostic_severity(editorconfig: str, rule: str, path: str) -> st
             continue
         if line.startswith("[") and line.endswith("]"):
             pattern = line[1:-1]
-            if pattern.startswith("/"):
+            root_anchored = pattern.startswith("/")
+            if root_anchored:
                 pattern = pattern[1:]
-            if "/" in pattern:
+            if root_anchored or "/" in pattern:
                 matches = bool(editorconfig_glob_to_regex(pattern).match(path))
             else:
                 matches = bool(
@@ -490,8 +492,20 @@ class MeziantouAnalyzerTests(unittest.TestCase):
 
         double_star = "[src/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
         self.assertEqual(
+            "error", effective_diagnostic_severity(double_star, "MA0009", "src/Sample.cs")
+        )
+        self.assertEqual(
             "error",
             effective_diagnostic_severity(double_star, "MA0009", "src/unit/Sample.cs"),
+        )
+
+        root_anchored = "[/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n"
+        self.assertEqual(
+            "error", effective_diagnostic_severity(root_anchored, "MA0009", "Sample.cs")
+        )
+        self.assertEqual(
+            "default",
+            effective_diagnostic_severity(root_anchored, "MA0009", "src/Sample.cs"),
         )
 
     def test_each_curated_rule_fires_and_clearing_the_scope_disables_it(self) -> None:
