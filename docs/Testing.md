@@ -174,7 +174,7 @@ Track only selected goals in `PLAN.md`; keep the complete testing gaps and shipp
 
 - Record every analyzer command you run when filling out `.github/pull_request_template.md`. Reviewers expect to see the solution build plus any scoped project builds/tests for the areas you touched.
 
-- Because the solution-wide warning gate is now on, suppressions must remain surgical. Any new `[SuppressMessage]` or ruleset tweak requires a nearby or analyzer-policy record of the rule, justification, and follow-up owner before merging.
+- Because the solution-wide warning gate is now on, suppressions must remain surgical. Every `#pragma warning disable` needs its rule IDs and a trailing justification comment, and every `[SuppressMessage]` needs a rule ID and a literal `Justification`. `python3 scripts/lint/check-suppressions.py` and the [analyzer policy](quality/analyzer-policy.md) enforce the record before merging.
 
 ### Debugger Analyzer Guardrails
 

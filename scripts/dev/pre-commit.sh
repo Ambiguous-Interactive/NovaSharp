@@ -650,6 +650,19 @@ check_vm_hotpath_allocations() {
   fi
 }
 
+check_suppressions() {
+  suppression_output="$(git diff --cached --name-only --diff-filter=ACM -- 'src/*.cs' || printf '')"
+  if [ -z "$suppression_output" ]; then
+    return
+  fi
+
+  log "[pre-commit] Checking suppression justifications..."
+  if ! run_python scripts/lint/check-suppressions.py; then
+    printf '%s\n' "[pre-commit] ERROR: Every suppression needs a rule ID and a justification. See message above." >&2
+    exit 1
+  fi
+}
+
 check_yaml_lint() {
   yaml_output="$(git diff --cached --name-only --diff-filter=ACM -- '*.yml' '*.yaml' || printf '')"
   if [ -z "$yaml_output" ]; then
@@ -836,6 +849,7 @@ check_shell_python_invocation
 check_tooling_consistency
 check_plan_hygiene
 check_vm_hotpath_allocations
+check_suppressions
 check_yaml_lint
 check_github_actions_lint
 check_test_lint

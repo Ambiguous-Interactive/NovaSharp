@@ -27,13 +27,15 @@ The measurement that backs this policy is produced by
    `artifacts/analyzer-report.json` for analyzer time, project coverage, and the
    analyzer share of the build.
 1. **Clean up.** Fix every hit, or suppress only what the rule cannot reasonably
-   evaluate. Do not suppress a rule file- or project-wide.
+   evaluate. Do not suppress a rule project-wide; the file-scoped exceptions are
+   listed under [Suppression](#suppression).
 1. **Enable.** Add the rule at `error` and commit the updated manifest when a new
    analyzer assembly becomes required.
 1. **Positive control.** Add a test that fails when the rule stops firing. The
-   analyzer manifest check, the build gates, and the curated Meziantou probe are
-   the first such controls; custom analyzer controls are tracked in
-   [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247).
+   analyzer manifest check, the build gates, the curated Meziantou probe, and the
+   interop generator's `NS0001`-`NS0007` tests are such controls. Controls for the
+   custom general-purpose analyzer package land with
+   [#246](https://github.com/Ambiguous-Interactive/NovaSharp/issues/246).
 
 ## Build-time safety packs
 
@@ -86,11 +88,27 @@ measured cost.
 ## Suppression
 
 - Suppress at the narrowest possible scope: one line or one symbol first, one
-  file only when the file is generated or a documented legacy port.
+  file only when the file is generated, a documented legacy port, or a dedicated
+  interop fixture whose subject is the suppressed construct.
 - Every suppression must name the rule and explain why the code is correct.
+  The `src/` tree is audited by
+  `python3 scripts/lint/check-suppressions.py`, which fails when:
+  - a `#pragma warning disable` names no warning or analyzer rule ID;
+  - a pragma has no same-line justification comment (`//` or `/* */`) of at
+    least 12 characters;
+  - a `[SuppressMessage]` has no rule ID in its `CheckId` argument; or
+  - a suppression attribute has no literal `Justification` of at least 12
+    characters.
+    The audit ignores comment, string, character, and raw-string text; handles
+    qualified names, target-prefixed attributes, and comma-combined attribute
+    lists; skips `bin/` and `obj/`; and prints counts per rule (use `--json` for a
+    machine-readable report). CI runs the audit and its positive controls
+    (`python3 scripts/lint/test_check_suppressions.py`) in the lint job, and the
+    pre-commit hook runs the audit when C# source is staged. The test suite
+    includes a repository-wide control, so a new unjustified suppression fails
+    both the audit and its tests.
 - `#pragma warning disable` and `SuppressMessage` require review like production
-  code. The suppression audit is tracked in
-  [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247).
+  code.
 
 ## Time budget
 

@@ -88,6 +88,23 @@ python scripts/lint/test_plan_hygiene.py
 python scripts/lint/check-plan-hygiene.py
 ```
 
+### check-suppressions.py
+
+Audits every C# suppression in `src/`. A `#pragma warning disable` must name its
+rule IDs and carry a same-line `//` or `/* */` justification comment of at least
+12 characters; a
+`[SuppressMessage]` must carry a rule ID in `CheckId` and a literal
+`Justification` of the same minimum length. The scan ignores comments and string
+literals, handles qualified and comma-combined attributes, and skips `bin/` and
+`obj/`. It prints counts per analyzer rule; `--json` emits a machine-readable
+report. The policy is in
+[`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).
+
+```bash
+python scripts/lint/test_check_suppressions.py
+python scripts/lint/check-suppressions.py
+```
+
 ### check-tooling-consistency.py
 
 Validates that development setup entrypoints agree on the same .NET SDK, local

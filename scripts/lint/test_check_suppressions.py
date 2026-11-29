@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Focused tests for check-suppressions.py."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPT_PATH = Path(__file__).with_name("check-suppressions.py")
+SPEC = importlib.util.spec_from_file_location("check_suppressions", SCRIPT_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError(f"Could not load {SCRIPT_PATH}")
+MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+
+
+def suppression_source(*lines: str) -> str:
+    return "\n".join(lines) + "\n"
+
+
+class SuppressionAuditTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def write(self, name: str, content: str) -> Path:
+        path = self.root / "src" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_accepts_justified_pragma_and_attribute(self) -> None:
+        self.write(
+            "Justified.cs",
+            suppression_source(
+                "#pragma warning disable RS0030 // Enum names intentionally fall back to ToString().",
+                "[assembly: SuppressMessage(",
+                '    "Naming",',
+                '    "CA1711:Identifiers should not have incorrect suffix",',
+                '    Justification = "The public enum suffix is part of the shipped host API.")]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(2, len(report.suppressions))
+        self.assertEqual({"RS0030": 1, "CA1711": 1}, report.rule_counts())
+
+    def test_accepts_concatenated_and_qualified_justifications(self) -> None:
+        self.write(
+            "Qualified.cs",
+            suppression_source(
+                "[System.Diagnostics.CodeAnalysis.SuppressMessage(",
+                '    "Design",',
+                '    "CA1034:Nested types should not be visible",',
+                '    Justification = "The nested type is required by the '
+                + 'parser contract."',
+                "    + \" The shape mirrors upstream Lua.\")]",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+
+    def test_accepts_raw_string_and_named_check_id(self) -> None:
+        self.write(
+            "Raw.cs",
+            suppression_source(
+                "\ufeff[assembly: global::System.Diagnostics.CodeAnalysis.SuppressMessage(",
+                '    "Design",',
+                '    CheckId = "CA1024",',
+                '    Justification = """A raw string is still a literal justification.""")]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_rejects_unjustified_pragma(self) -> None:
+        self.write(
+            "Missing.cs",
+            suppression_source(
+                "class Sample",
+                "{",
+                "#pragma warning disable RS0030",
+                "}",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        violation = report.violations[0]
+        self.assertEqual("src/Missing.cs", violation.suppression.path)
+        self.assertEqual(3, violation.suppression.line)
+        self.assertIn("RS0030", violation.message)
+        self.assertIn("trailing // justification", violation.message)
+
+    def test_rejects_pragma_without_rule_ids(self) -> None:
+        self.write(
+            "NoIds.cs",
+            suppression_source(
+                "#pragma warning disable // Suppressing everything is not allowed.",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("must name the warning", report.violations[0].message)
+
+    def test_rejects_short_justification(self) -> None:
+        self.write(
+            "Short.cs",
+            suppression_source("#pragma warning disable RS0030 // because"),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn(repr("because"), report.violations[0].message)
+
+    def test_rejects_attribute_without_justification(self) -> None:
+        self.write(
+            "Attribute.cs",
+            suppression_source(
+                '[SuppressMessage("Design", "CA1024:Use properties where appropriate")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("[SuppressMessage(CA1024)]", report.violations[0].message)
+
+    def test_rejects_attribute_without_rule_id(self) -> None:
+        self.write(
+            "NoCheckId.cs",
+            suppression_source(
+                '[SuppressMessage("Design", Justification = "A long enough reason exists.")]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("CheckId", report.violations[0].message)
+
+    def test_rejects_non_literal_justification(self) -> None:
+        self.write(
+            "NonLiteral.cs",
+            suppression_source(
+                '[SuppressMessage("Design", "CA1024", Justification = nameof(NonLiteral))]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("literal Justification", report.violations[0].message)
+
+    def test_ignores_suppression_shapes_in_comments_and_literals(self) -> None:
+        self.write(
+            "Ignored.cs",
+            suppression_source(
+                "// #pragma warning disable RS0030",
+                "/* [SuppressMessage(\"Design\", \"CA1024\")] */",
+                'class Sample { string text = "#pragma warning disable RS0030"; }',
+                'class Other { string raw = """',
+                "[SuppressMessage(\"Design\", \"CA1024\")]",
+                '"""; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual([], report.suppressions)
+
+    def test_detects_suppressions_in_combined_attribute_lists(self) -> None:
+        self.write(
+            "Combined.cs",
+            suppression_source(
+                '[Obsolete, SuppressMessage("Design", "CA1024:Use properties where appropriate")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual("attribute", report.suppressions[0].kind)
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_detects_multiline_attribute_lists(self) -> None:
+        self.write(
+            "Multiline.cs",
+            suppression_source(
+                "[",
+                '    SuppressMessage("Design", "CA1024:Use properties where appropriate")',
+                "]",
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual("attribute", report.suppressions[0].kind)
+
+    def test_detects_parameter_attribute_suppressions(self) -> None:
+        self.write(
+            "Parameter.cs",
+            suppression_source(
+                "class Sample",
+                "{",
+                "    void M([SuppressMessage(\"Design\", \"CA1024\")] int value) { }",
+                "}",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_block_comment_justification_with_url(self) -> None:
+        self.write(
+            "Block.cs",
+            suppression_source(
+                "#pragma warning disable RS0030 /* See https://example.com/rules/rs0030 for the rationale. */",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertIn(
+            "https://example.com/rules/rs0030",
+            report.suppressions[0].justification,
+        )
+
+    def test_ignores_suppression_shapes_in_interpolated_verbatim_strings(self) -> None:
+        self.write(
+            "Verbatim.cs",
+            suppression_source(
+                'class Sample { string text = @$"a ""#pragma warning disable RS0030"" b"; }',
+                'class Other { string raw = $"""',
+                '[SuppressMessage("Design", "CA1024")]',
+                '"""; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual([], report.suppressions)
+
+    def test_interpolation_holes_do_not_hide_later_suppressions(self) -> None:
+        self.write(
+            "Interpolation.cs",
+            suppression_source(
+                'class Sample { string text = $"value {Format("/*", 1)}"; }',
+                "#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(1, len(report.suppressions))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_ignores_suppression_shapes_inside_interpolation_holes(self) -> None:
+        self.write(
+            "InterpolationDecoy.cs",
+            suppression_source(
+                'class Sample { string text = $"{Format("[SuppressMessage(\\"Design\\", \\"CA1024\\")]")}"; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual([], report.suppressions)
+
+    def test_ignores_pragma_restore(self) -> None:
+        self.write(
+            "Restore.cs",
+            suppression_source(
+                "#pragma warning restore RS0030",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.suppressions)
+
+    def test_counts_each_rule_in_multi_id_pragma(self) -> None:
+        self.write(
+            "Multi.cs",
+            suppression_source(
+                "#pragma warning disable CA1000, RS0030 // Both rules are required by this shim.",
+                '[SuppressMessage("Performance", "CA1819:Properties should not return arrays", Justification = "The array is shared by design.")]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(
+            {"CA1000": 1, "CA1819": 1, "RS0030": 1}, report.rule_counts()
+        )
+
+    def test_skips_build_output_directories(self) -> None:
+        self.write("obj/Generated.cs", "#pragma warning disable RS0030\n")
+        self.write("bin/Generated.cs", "#pragma warning disable RS0030\n")
+        self.write("Real.cs", "class Sample { }\n")
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, report.scanned_files)
+        self.assertEqual([], report.suppressions)
+
+    def test_missing_source_directory_fails(self) -> None:
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("source directory is missing", report.violations[0].message)
+
+    def test_unreadable_source_fails(self) -> None:
+        path = self.write("Unreadable.cs", "class Sample { }\n")
+        with mock.patch.object(
+            Path, "read_text", side_effect=OSError("permission denied")
+        ):
+            report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("could not read C# source", report.violations[0].message)
+        self.assertEqual(path.as_posix(), (self.root / report.violations[0].suppression.path).as_posix())
+
+    def test_json_report_lists_rule_counts_and_violations(self) -> None:
+        self.write(
+            "Report.cs",
+            suppression_source(
+                "#pragma warning disable RS0030 // Enum names intentionally fall back to ToString().",
+                "#pragma warning disable CA1000",
+            ),
+        )
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), "--root", str(self.root), "--json"],
+            check=False,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "GITHUB_ACTIONS": "true"},
+        )
+        self.assertEqual(1, result.returncode)
+        report = json.loads(result.stdout)
+        self.assertNotIn("::error", result.stdout)
+        self.assertIn("src/Report.cs:2:", result.stderr)
+        self.assertEqual(MODULE.SCHEMA_VERSION, report["schemaVersion"])
+        self.assertEqual(1, report["scannedFiles"])
+        self.assertEqual(2, report["suppressionCount"])
+        self.assertEqual({"CA1000": 1, "RS0030": 1}, report["ruleCounts"])
+        self.assertEqual(1, len(report["violations"]))
+        self.assertEqual("src/Report.cs", report["violations"][0]["path"])
+
+    def test_cli_passes_a_justified_tree(self) -> None:
+        self.write(
+            "Good.cs",
+            suppression_source(
+                "#pragma warning disable RS0030 // Enum names intentionally fall back to ToString().",
+            ),
+        )
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), "--root", str(self.root)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("found 1 suppressions", result.stdout)
+
+    def test_repository_tree_has_no_unjustified_suppressions(self) -> None:
+        report = MODULE.scan_tree(MODULE.REPO_ROOT)
+        self.assertEqual([], report.violations)
+
+
+if __name__ == "__main__":
+    unittest.main()

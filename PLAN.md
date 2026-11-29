@@ -11,7 +11,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 
 1. Execute the quality-platform Wave 1 in
    [#242](https://github.com/Ambiguous-Interactive/NovaSharp/issues/242):
-   analyzer foundation ([#246](https://github.com/Ambiguous-Interactive/NovaSharp/issues/246), [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247)), deterministic perf ([#248](https://github.com/Ambiguous-Interactive/NovaSharp/issues/248)), and deep verification ([#250](https://github.com/Ambiguous-Interactive/NovaSharp/issues/250), [#251](https://github.com/Ambiguous-Interactive/NovaSharp/issues/251),
+   analyzer foundation ([#246](https://github.com/Ambiguous-Interactive/NovaSharp/issues/246)), deterministic perf ([#248](https://github.com/Ambiguous-Interactive/NovaSharp/issues/248)), and deep verification ([#250](https://github.com/Ambiguous-Interactive/NovaSharp/issues/250), [#251](https://github.com/Ambiguous-Interactive/NovaSharp/issues/251),
    [#252](https://github.com/Ambiguous-Interactive/NovaSharp/issues/252), [#253](https://github.com/Ambiguous-Interactive/NovaSharp/issues/253), [#254](https://github.com/Ambiguous-Interactive/NovaSharp/issues/254), [#255](https://github.com/Ambiguous-Interactive/NovaSharp/issues/255)).
    Exit when every adopted rule is `error` with a positive control, analyzer
    time is budgeted, instruction-count deltas reproduce, and the deep lane is

@@ -1,0 +1,74 @@
+# Session 236 — Suppression justification audit
+
+## Objective
+
+Complete [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247):
+give the analyzer policy an enforced suppression audit with positive controls,
+and finish the analyzer foundation's remaining policy gap.
+
+## Carry-forward audit
+
+- Local `main` matched `github/main` at `b01b190b`.
+- `main` CI was green at `b01b190b` (Tests, Benchmarks, CSharpier, and pages
+  builds completed successfully).
+- No open pull requests were present.
+- The open-issue inventory returned 70 entries on the first API page and 0 on
+  the second page, so pagination was exhausted and all open issues were read.
+  The gameplay-facing parity backlog remains #124, #125, #138, #169, #175,
+  #176, #192, #199, #201, #207, #208, #212, #217, and #229. `PLAN.md` keeps the
+  quality-platform Wave 1 as the current priority, so this session closed the
+  analyzer-policy gap in #247.
+
+## Changes
+
+- Added `scripts/lint/check-suppressions.py`, which scans every checked-in C#
+  file under `src/` and fails when:
+  - a `#pragma warning disable` names no rule ID;
+  - a pragma lacks a same-line `//` or `/* */` justification of at least 12
+    characters;
+  - a `[SuppressMessage]` lacks a rule ID in `CheckId`; or
+  - a suppression attribute lacks a literal `Justification` of at least 12
+    characters.
+- The scanner masks comments, regular strings, verbatim strings, character
+  literals, and raw strings before looking for suppressions, so documentation
+  and test data cannot create false positives. It understands qualified
+  attribute names (`System.Diagnostics.CodeAnalysis.SuppressMessage`,
+  `global::...`), target-prefixed attributes (`assembly:`, `return:`), and
+  comma-combined attribute lists. It reports suppression counts per analyzer
+  rule, supports `--json`, emits GitHub annotations, and fails closed when the
+  source directory is missing or a file cannot be read.
+- Added `scripts/lint/test_check_suppressions.py` with 25 controls: justified and
+  unjustified pragmas and attributes, missing rule IDs, short and non-literal
+  justifications, block-comment justifications with URLs, concatenated and raw
+  string justifications, combined and multiline attribute lists, parameter
+  attributes, comment/string/raw-string/interpolation decoys, `bin/` and `obj/`
+  skipping, unreadable files, CLI exit codes and JSON, and a repository-wide
+  positive control. Interpolation holes are scanned structurally, so nested
+  strings, characters, comments, and braces cannot truncate the literal or hide
+  a later suppression.
+- Fixed the 11 un-justified pragmas the audit found by adding precise same-line
+  justifications: the `IsExternalInit` namespace polyfill, the two LuaPort
+  `CS1591` files (also switched from numeric `1591` to `CS1591`), the enum-name
+  fallback in `EnumStringCache`, the three rectangular-array interop fixtures,
+  the two console capture scopes, and the two intentional null comparisons in
+  `CharPtrTUnitTests`.
+- Wired the audit into the lint job (`tests.yml`), the pre-commit hook (when C#
+  source is staged), and the script documentation. Because the existing interop
+  analyzer tests already cover every `NS0001`-`NS0007` rule, #247 has no
+  remaining acceptance gap; future custom-analyzer controls belong to #246.
+- Removed #247 from the quality-platform Wave 1 list in `PLAN.md`.
+
+## Verification
+
+- `python3 scripts/lint/check-suppressions.py`: 839 files scanned, 268
+  suppressions, 0 violations. Rule counts are reported per analyzer ID.
+- `python3 scripts/lint/test_check_suppressions.py`: 25 passed.
+- End-to-end positive control: a scratch file with an unjustified
+  `#pragma warning disable RS0030` exited 1 with an actionable file/line
+  message; adding the justification made the same tree exit 0.
+- `./scripts/build/quick.sh --all`: succeeded with 0 warnings and 0 errors.
+- `./scripts/test/quick.sh`: full suite result recorded in the pull request.
+- `bash ./scripts/dev/pre-commit.sh`: result recorded in the pull request.
+- No Lua runtime or interop behavior changed (comments and pragmas only), so
+  reference-Lua fixture comparison and corpus regeneration are N/A for this
+  slice.
