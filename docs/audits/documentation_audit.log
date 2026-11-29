@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 214 undocumented public/internal type declarations.
+Found 216 undocumented public/internal type declarations.
 
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
@@ -131,18 +131,20 @@ Found 214 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/ScriptExecutionContext.cs
   - line 339: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
-  - line 43: missing XML docs for `IsIteratorMetamethodDispatcher`
-  - line 47: missing XML docs for `IsHiddenFromDebugger`
-  - line 66: missing XML docs for `HasErrorHandlerBeforeUnwind`
-  - line 68: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
-  - line 70: missing XML docs for `SetErrorHandlerBeforeUnwind()`
+  - line 44: missing XML docs for `IsIteratorMetamethodDispatcher`
+  - line 48: missing XML docs for `IsHiddenFromDebugger`
+  - line 67: missing XML docs for `HasErrorHandlerBeforeUnwind`
+  - line 69: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
+  - line 71: missing XML docs for `SetErrorHandlerBeforeUnwind()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItemPool.cs
-  - line 61: missing XML docs for `Item`
-  - line 63: missing XML docs for `ReturnedAt`
-  - line 80: missing XML docs for `GetStatistics()`
-  - line 85: missing XML docs for `Trim()`
-  - line 169: missing XML docs for `GetStatistics()`
-  - line 194: missing XML docs for `Trim()`
+  - line 50: missing XML docs for `ResetLocalScopeRentalCountForTests()`
+  - line 55: missing XML docs for `RecordLocalScopeRentalForTests()`
+  - line 82: missing XML docs for `Item`
+  - line 84: missing XML docs for `ReturnedAt`
+  - line 101: missing XML docs for `GetStatistics()`
+  - line 106: missing XML docs for `Trim()`
+  - line 232: missing XML docs for `GetStatistics()`
+  - line 262: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 654: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
@@ -165,8 +167,8 @@ Found 214 undocumented public/internal type declarations.
   - line 123: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 132: missing XML docs for `Dispose()`
   - line 141: missing XML docs for `ChargeSandboxInstruction()`
-  - line 2342: missing XML docs for `Count`
-  - line 3598: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 2358: missing XML docs for `Count`
+  - line 3614: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`

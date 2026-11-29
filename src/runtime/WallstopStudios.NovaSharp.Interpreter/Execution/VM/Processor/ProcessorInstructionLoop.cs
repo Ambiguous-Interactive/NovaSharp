@@ -2130,7 +2130,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallStackItem cur = _executionStack.Peek();
 
             cur.DebugSymbols = i.SymbolList;
-            cur.LocalScope = SystemArrayPool<ValueSlot>.Rent(i.NumVal);
+            ValueSlot[] localScope = cur.LocalScope;
+            if (localScope == null || localScope.Length < i.NumVal)
+            {
+                if (localScope != null)
+                {
+                    SystemArrayPool<ValueSlot>.Return(localScope, clearArray: true);
+                }
+
+                localScope = SystemArrayPool<ValueSlot>.Rent(i.NumVal);
+                CallStackItemPool.RecordLocalScopeRentalForTests();
+            }
+            else
+            {
+                Array.Clear(localScope, 0, localScope.Length);
+            }
+
+            cur.LocalScope = localScope;
 
             ClearBlockData(i, instructionPtr);
 

@@ -27,6 +27,14 @@ multiplied by the measured iteration count, so a single small allocation during
 the measurement cannot round down to zero. Per-operation bytes are derived for
 reporting only; there are no timing assertions and no percentage thresholds.
 
+The fixed 792-byte event was traced to a miss in `ArrayPool<ValueSlot>.Shared`
+for the 16-slot local-scope array rented by `ExecBeginFn`: a miss allocates a
+`ValueSlot[16]`, which is exactly 792 bytes. Each pooled `CallStackItem` now
+retains and reuses its small `LocalScope` array; larger scopes return to the
+shared pool. The suite includes a deterministic regression that resets a
+per-thread scope-rental counter after warmup and asserts 512 Lua calls perform
+zero scope rentals.
+
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte
 allocation spread across 512 operations. The second case rounds to 0 B/op but

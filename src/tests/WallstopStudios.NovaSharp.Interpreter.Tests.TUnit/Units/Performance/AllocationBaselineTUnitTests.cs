@@ -9,6 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
@@ -17,9 +18,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     /// </summary>
     /// <remarks>
     /// Baselines are per operation after a full warmup and a blocking collection, so a new
-    /// allocation in any path fails the gate instead of showing up only in a BDN run. The
-    /// budgets are documented in <c>docs/quality/allocation-gates.md</c>; update both when a
-    /// deliberate optimization changes a baseline.
+    /// allocation in any path fails the gate instead of showing up only in a BDN run. Each
+    /// gate accepts the first clean window out of three so a sporadic platform runtime
+    /// bookkeeping allocation cannot fail an allocation-free path; a recurring allocation
+    /// fails every window. The budgets are documented in
+    /// <c>docs/quality/allocation-gates.md</c>; update both when a deliberate optimization
+    /// changes a baseline.
     /// </remarks>
     // Shared pool or JIT initialization from parallel tests can be charged to the measuring thread.
     [global::TUnit.Core.NotInParallel]
@@ -198,6 +202,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 .That(violations)
                 .IsEqualTo(0)
                 .Because(report.ToString())
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LuaCallsReuseItemLocalScopesWithoutRenting()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            LuaValue function = script.LoadFunction(
+                "function(x) local value = x + 1 return value end",
+                funcFriendlyName: "scope_cache_probe"
+            );
+            CompiledScript callable = script.PrepareCallable(function);
+            LuaValue argument = LuaValue.NewNumber(41);
+            for (int i = 0; i < 64; i++)
+            {
+                callable.ExecuteNumber(argument);
+            }
+
+            CallStackItemPool.ResetLocalScopeRentalCountForTests();
+            for (int i = 0; i < 512; i++)
+            {
+                double result = callable.ExecuteNumber(argument);
+                if (result != 42d)
+                {
+                    throw new InvalidOperationException(
+                        "Scope-reuse probe returned an unexpected value."
+                    );
+                }
+            }
+
+            long rentals = CallStackItemPool.LocalScopeRentalCountForTests;
+            await Assert
+                .That(rentals)
+                .IsEqualTo(0)
+                .Because(
+                    "Warmed Lua calls must reuse the LocalScope array retained on the pooled CallStackItem instead of renting one per call."
+                )
                 .ConfigureAwait(false);
         }
 
