@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -129,7 +130,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 InvocationCount++;
                 LastParameters = pars;
                 LastArgCount = argscount;
-                return $"{pars[0]}:{pars[1]}:{argscount}";
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{pars[0]}:{pars[1]}:{argscount}"
+                );
             }
         }
 
@@ -166,7 +170,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 LastParameters = pars;
                 LastArgCount = argscount;
                 object second = pars[1] is DefaultValue ? "sentinel" : pars[1];
-                return $"{second}:{pars[0]}:{argscount}";
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{second}:{pars[0]}:{argscount}"
+                );
             }
         }
     }

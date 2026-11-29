@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using global::TUnit.Core.Interfaces;
@@ -125,7 +126,15 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
             string configured = Environment.GetEnvironmentVariable(
                 "NS_USERDATA_ISOLATION_MAX_PARALLEL"
             );
-            if (int.TryParse(configured, out int parsed) && parsed > 0)
+            if (
+                int.TryParse(
+                    configured,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int parsed
+                )
+                && parsed > 0
+            )
             {
                 return parsed;
             }

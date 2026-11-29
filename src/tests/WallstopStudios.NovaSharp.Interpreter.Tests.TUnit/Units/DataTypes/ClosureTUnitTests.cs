@@ -342,7 +342,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 registry =>
                 {
                     registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) => LuaValue.NewString("custom-int:" + value)
+                        (_, value) =>
+                            LuaValue.NewString(FormattableString.Invariant($"custom-int:{value}"))
                     );
                     registry.SetClrToScriptCustomConversion<string>(
                         (_, value) => LuaValue.NewString("custom-string:" + value)

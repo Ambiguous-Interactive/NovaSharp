@@ -318,7 +318,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             using ScriptContext context = CreateScriptContext(stub);
             Script script = context.Script;
             LuaValue result = script.DoString("return os.date('%H:%M:%S')");
-            bool matches = Regex.IsMatch(result.String, @"^\d\d:\d\d:\d\d$");
+            bool matches = Regex.IsMatch(
+                result.String,
+                @"^\d\d:\d\d:\d\d$",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1)
+            );
 
             await Assert.That(matches).IsTrue();
         }

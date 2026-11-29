@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Net;
@@ -224,7 +225,11 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
             fixture.QueueRequest("launch", new { noDebug = false });
             fixture.QueueRequest(
                 "evaluate",
-                new { expression = $"!switch {secondId}", context = "repl" }
+                new
+                {
+                    expression = string.Create(CultureInfo.InvariantCulture, $"!switch {secondId}"),
+                    context = "repl",
+                }
             );
 
             DebugAdapterTranscript transcript = fixture.Execute();
@@ -594,6 +599,8 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
                     line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)
                     && int.TryParse(
                         line.Substring("Content-Length:".Length).Trim(),
+                        NumberStyles.Integer,
+                        CultureInfo.InvariantCulture,
                         out int contentLength
                     )
                 )

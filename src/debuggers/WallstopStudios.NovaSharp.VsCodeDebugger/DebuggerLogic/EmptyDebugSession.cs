@@ -152,7 +152,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.DebuggerLogic
 
         private void ExecuteRepl(string cmd)
         {
-            if (int.TryParse(cmd, out int id))
+            if (int.TryParse(cmd, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
             {
                 _server.CurrentId = id;
 

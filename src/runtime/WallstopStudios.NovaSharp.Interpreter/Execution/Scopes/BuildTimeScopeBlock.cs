@@ -33,7 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// </summary>
         internal RuntimeScopeBlock ScopeBlock { get; private set; }
 
-        private readonly Dictionary<string, SymbolRef> _definedNames = new();
+        private readonly Dictionary<string, SymbolRef> _definedNames = new(StringComparer.Ordinal);
         private readonly List<SymbolRef> _localsInOrder = new();
         private readonly List<SymbolRef> _toBeClosed = new();
 
@@ -239,7 +239,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// </remarks>
         internal void DefineLabel(LabelStatement label, LuaCompatibilityVersion version)
         {
-            _localLabels ??= new Dictionary<string, LabelStatement>();
+            _localLabels ??= new Dictionary<string, LabelStatement>(StringComparer.Ordinal);
 
             // Check for duplicate in the current block (always an error)
             if (_localLabels.TryGetValue(label.Label, out LabelStatement existing))

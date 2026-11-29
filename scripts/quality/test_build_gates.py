@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Positive controls for Central Package Management, banned APIs, and public APIs."""
+"""Positive controls for Central Package Management, banned APIs, public APIs, and curated analyzers."""
 
 from __future__ import annotations
 
@@ -25,7 +25,9 @@ TEST_BANNED_SYMBOLS = REPO_ROOT / "src" / "tests" / "TestInfrastructure" / "Bann
 def central_version(package: str) -> str:
     root = ET.parse(CENTRAL_PACKAGES).getroot()
     for element in root.iter():
-        if element.tag.endswith("PackageVersion") and element.get("Include") == package:
+        if element.tag.endswith(("PackageVersion", "GlobalPackageReference")) and element.get(
+            "Include"
+        ) == package:
             version = element.get("Version")
             if version:
                 return version
@@ -34,6 +36,20 @@ def central_version(package: str) -> str:
 
 BANNED_API_VERSION = central_version("Microsoft.CodeAnalysis.BannedApiAnalyzers")
 PUBLIC_API_VERSION = central_version("Microsoft.CodeAnalysis.PublicApiAnalyzers")
+MEZIANTOU_VERSION = central_version("Meziantou.Analyzer")
+MEZIANTOU_RULES = (
+    "MA0002",
+    "MA0009",
+    "MA0011",
+    "MA0024",
+    "MA0065",
+    "MA0066",
+    "MA0074",
+    "MA0075",
+    "MA0076",
+    "MA0082",
+    "MA0150",
+)
 
 
 def run_dotnet(arguments: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -354,6 +370,110 @@ class PublicApiTests(unittest.TestCase):
             removed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
             self.assertNotEqual(0, removed.returncode)
             self.assertIn("RS0017", removed.stdout + removed.stderr)
+
+
+class MeziantouAnalyzerTests(unittest.TestCase):
+    def test_curated_rules_are_enabled_at_error(self) -> None:
+        editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
+        for rule in MEZIANTOU_RULES:
+            self.assertIn(f"dotnet_diagnostic.{rule}.severity = error", editorconfig, rule)
+
+        build_props = ET.parse(REPO_ROOT / "Directory.Build.props").getroot()
+        mode = next(
+            element
+            for element in build_props.iter()
+            if element.tag.endswith("MeziantouAnalysisMode")
+        )
+        self.assertEqual("None", (mode.text or "").strip())
+
+        test_scope = editorconfig.split("[src/tests/**/*.cs]", 1)
+        self.assertEqual(1, len(test_scope), "test scope must not disable an adopted rule")
+
+    def test_each_curated_rule_fires_and_clearing_the_scope_disables_it(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="novasharp-meziantou-") as directory:
+            root = Path(directory)
+            (root / "Probe.csproj").write_text(
+                f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer" Version="{MEZIANTOU_VERSION}" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
+""",
+                encoding="utf-8",
+            )
+            editorconfig = root / ".editorconfig"
+            editorconfig.write_text(
+                "root = true\n\n[*.cs]\n"
+                + "".join(f"dotnet_diagnostic.{rule}.severity = error\n" for rule in MEZIANTOU_RULES),
+                encoding="utf-8",
+            )
+            (root / "Probe.cs").write_text(
+                """using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+internal static class Probe
+{
+    private struct DefaultKey
+    {
+        public int Value;
+    }
+
+    private sealed class Plain
+    {
+    }
+
+    internal static void Run(double value)
+    {
+        Dictionary<string, int> names = new();
+        Regex regex = new("a");
+        int parsed = int.Parse("1");
+        bool equal = EqualityComparer<string>.Default.Equals("a", "b");
+        DefaultKey key = new DefaultKey { Value = 1 };
+        bool keysEqual = key.Equals(default(DefaultKey));
+        HashSet<DefaultKey> keys = new();
+        bool starts = "a".StartsWith("b");
+        string concatenated = "value:" + value;
+        string interpolated = $"value:{value}";
+        bool nan = value == double.NaN;
+        string text = new Plain().ToString();
+        _ = names;
+        _ = regex;
+        _ = parsed;
+        _ = equal;
+        _ = keysEqual;
+        _ = keys;
+        _ = starts;
+        _ = concatenated;
+        _ = interpolated;
+        _ = nan;
+        _ = text;
+    }
+}
+""",
+                encoding="utf-8",
+            )
+
+            failed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+            output = failed.stdout + failed.stderr
+            self.assertNotEqual(0, failed.returncode, output)
+            for rule in MEZIANTOU_RULES:
+                self.assertIn(rule, output, f"{rule} did not fire\n{output}")
+
+            editorconfig.unlink()
+            passed = run_dotnet(
+                ["build", "Probe.csproj", "--nologo", "-v:quiet", "-t:Rebuild"], root
+            )
+            self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
 
 if __name__ == "__main__":

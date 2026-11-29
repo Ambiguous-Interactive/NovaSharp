@@ -37,7 +37,11 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// </summary>
     internal sealed class Utilities
     {
-        private static readonly Regex Variable = new(@"\{(\w+)\}");
+        private static readonly Regex Variable = new(
+            @"\{(\w+)\}",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)
+        );
 
         /*
          * Resolve hostname, dotted-quad notation for IPv4, or colon-hexadecimal notation for IPv6 to IPAddress.

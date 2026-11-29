@@ -77,7 +77,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.DebuggerLogic
             }
 
             _sourceFinder = sourceFinder;
-            ErrorRegex = new Regex(@"\A.*\Z");
+            ErrorRegex = new Regex(@"\A.*\Z", RegexOptions.None, TimeSpan.FromSeconds(1));
             Script = script;
             _watchItems = new List<WatchItem>[(int)WatchType.MaxValue];
             Name = name;

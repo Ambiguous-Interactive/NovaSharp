@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using System;
     using System.Collections;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Reflection;
     using System.Threading.Tasks;
@@ -316,9 +317,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             IEnumerable<KeyValuePair<string, IMemberDescriptor>> metaMembers =
                 descriptor.MetaMembers;
 
-            await Assert.That(memberNames.Contains("Value")).IsTrue();
+            await Assert.That(memberNames.Contains("Value", StringComparer.Ordinal)).IsTrue();
             await Assert.That(members.Any(kv => kv.Key == "dyn")).IsTrue();
-            await Assert.That(metaNames.Contains("__meta")).IsTrue();
+            await Assert.That(metaNames.Contains("__meta", StringComparer.Ordinal)).IsTrue();
             await Assert
                 .That(metaMembers.Any(kv => kv.Key == "__meta" && kv.Value == member))
                 .IsTrue();
@@ -382,7 +383,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                             (_, args) =>
                             {
                                 invoked = true;
-                                return LuaValue.NewString($"idx:{args[0].Number}:{args[1].Number}");
+                                return LuaValue.NewString(
+                                    string.Create(
+                                        CultureInfo.InvariantCulture,
+                                        $"idx:{args[0].Number}:{args[1].Number}"
+                                    )
+                                );
                             }
                         )
                 )
@@ -581,7 +587,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 .That(allocatedPerCall)
                 .IsLessThan(16L)
                 .Because(
-                    $"Non-tuple {(isSetter ? "setter" : "getter")} indexer callback-view dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Non-tuple {(isSetter ? "setter" : "getter")} indexer callback-view dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -718,7 +727,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 .That(allocatedPerCall)
                 .IsLessThan(maxAllocatedBytesPerCall)
                 .Because(
-                    $"Registered overloaded {(isSetter ? "setter" : "getter")} indexer dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Registered overloaded {(isSetter ? "setter" : "getter")} indexer dispatch allocated {allocated} bytes across {iterations} iterations ({allocatedPerCall} bytes/call)."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -1489,7 +1501,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     {
         public static string DescribeExt(this DispatchHost host)
         {
-            return $"ext:{host.Value}";
+            return string.Create(CultureInfo.InvariantCulture, $"ext:{host.Value}");
         }
     }
 }

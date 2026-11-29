@@ -234,7 +234,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
             Id = id;
             if (name == null || name.Length == 0)
             {
-                Name = $"Thread #{id}";
+                Name = FormattableString.Invariant($"Thread #{id}");
             }
             else
             {

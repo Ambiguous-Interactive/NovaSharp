@@ -10,10 +10,14 @@ namespace WallstopStudios.NovaSharp.B0Samples
             double elapsed = PerFrameCallSample.Run(frameCount: 120, deltaTime: 1.0 / 60.0);
             SandboxedHostResult sandbox = SandboxedHostSample.Run();
 
-            Console.WriteLine($"hello: {hello.PrintedLine}; answer={hello.Answer}");
-            Console.WriteLine($"per-frame: elapsed={elapsed:0.000}");
             Console.WriteLine(
-                $"sandbox: host={sandbox.HostName}; io={sandbox.IoKind}; load={sandbox.LoadKind}"
+                FormattableString.Invariant($"hello: {hello.PrintedLine}; answer={hello.Answer}")
+            );
+            Console.WriteLine(FormattableString.Invariant($"per-frame: elapsed={elapsed:0.000}"));
+            Console.WriteLine(
+                FormattableString.Invariant(
+                    $"sandbox: host={sandbox.HostName}; io={sandbox.IoKind}; load={sandbox.LoadKind}"
+                )
             );
 
             if (hello.Answer != 42 || hello.PrintedLine.Length == 0)

@@ -35,7 +35,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
 
             _resourceAssembly = resourceAssembly;
             _namespace = _resourceAssembly.FullName.Split(',').First();
-            _resourceNames = new HashSet<string>(_resourceAssembly.GetManifestResourceNames());
+            _resourceNames = new HashSet<string>(
+                _resourceAssembly.GetManifestResourceNames(),
+                StringComparer.Ordinal
+            );
         }
 
         private string FileNameToResource(string file)

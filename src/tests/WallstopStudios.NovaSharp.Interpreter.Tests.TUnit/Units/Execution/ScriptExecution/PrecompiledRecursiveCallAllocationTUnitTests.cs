@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ScriptExecution
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -46,7 +47,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(allocatedPerCall)
                 .IsLessThan(Fibonacci20CallPrologueBudgetBytesPerCall)
                 .Because(
-                    $"Precompiled fib(20) allocated {allocated} bytes across {AllocationSmokeIterations} iterations ({allocatedPerCall} bytes/call). Keep uncaptured VM locals inline after warmup."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Precompiled fib(20) allocated {allocated} bytes across {AllocationSmokeIterations} iterations ({allocatedPerCall} bytes/call). Keep uncaptured VM locals inline after warmup."
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -80,7 +84,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(allocatedPerCall)
                 .IsLessThan(NonTailCurrentRedBudgetBytesPerCall)
                 .Because(
-                    $"Precompiled non-tail recursion allocated {allocated} bytes across {AllocationSmokeIterations} iterations ({allocatedPerCall} bytes/call). Ratchet this toward the A5 0 B steady-state target after stack-window calls land."
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Precompiled non-tail recursion allocated {allocated} bytes across {AllocationSmokeIterations} iterations ({allocatedPerCall} bytes/call). Ratchet this toward the A5 0 B steady-state target after stack-window calls land."
+                    )
                 )
                 .ConfigureAwait(false);
         }

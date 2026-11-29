@@ -138,7 +138,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         {
             Script script = new();
             List<int> list = new() { 1, 2 };
-            Dictionary<string, int> dictionary = new() { ["key"] = 3 };
+            Dictionary<string, int> dictionary = new(StringComparer.Ordinal) { ["key"] = 3 };
 
             LuaValue listValue = ClrToScriptConversions.ObjectToDynValue(script, list);
             await Assert.That(listValue.Table.Get(1).Number).IsEqualTo(1);

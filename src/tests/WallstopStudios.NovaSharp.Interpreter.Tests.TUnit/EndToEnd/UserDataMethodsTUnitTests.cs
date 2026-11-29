@@ -49,7 +49,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
             public string ConcatNums(int p1, int p2)
             {
-                string result = $"{p1}%{p2}";
+                string result = string.Create(CultureInfo.InvariantCulture, $"{p1}%{p2}");
                 _lastConcatResult = result;
                 return result;
             }
@@ -139,13 +139,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 }
 
                 p7.Append('|');
-                foreach (object o in p8.Keys.OrderBy(x => x.ToString()))
+                foreach (object o in p8.Keys.OrderBy(x => x.ToString(), StringComparer.Ordinal))
                 {
                     p7.Append(o);
                 }
 
                 p7.Append('|');
-                foreach (object o in p8.Values.OrderBy(x => x.ToString()))
+                foreach (object o in p8.Values.OrderBy(x => x.ToString(), StringComparer.Ordinal))
                 {
                     p7.Append(o);
                 }
@@ -242,7 +242,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
             public string ConcatNums(int p1, int p2)
             {
-                string result = $"{p1}%{p2}";
+                string result = string.Create(CultureInfo.InvariantCulture, $"{p1}%{p2}");
                 _lastConcatResult = result;
                 return result;
             }
@@ -332,13 +332,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 }
 
                 p7.Append('|');
-                foreach (object o in p8.Keys.OrderBy(x => x.ToString().ToUpperInvariant()))
+                foreach (
+                    object o in p8.Keys.OrderBy(
+                        x => x.ToString().ToUpperInvariant(),
+                        StringComparer.Ordinal
+                    )
+                )
                 {
                     p7.Append(o);
                 }
 
                 p7.Append('|');
-                foreach (object o in p8.Values.OrderBy(x => x.ToString().ToUpperInvariant()))
+                foreach (
+                    object o in p8.Values.OrderBy(
+                        x => x.ToString().ToUpperInvariant(),
+                        StringComparer.Ordinal
+                    )
+                )
                 {
                     p7.Append(o);
                 }

@@ -24,7 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
         private const string LoaderInitializationErrorFormat =
             "Error initializing UnityScriptLoader : {0}";
 
-        private readonly Dictionary<string, string> _resources = new();
+        private readonly Dictionary<string, string> _resources = new(StringComparer.Ordinal);
 
         /// <summary>
         /// The default path where scripts are meant to be stored (if not changed)

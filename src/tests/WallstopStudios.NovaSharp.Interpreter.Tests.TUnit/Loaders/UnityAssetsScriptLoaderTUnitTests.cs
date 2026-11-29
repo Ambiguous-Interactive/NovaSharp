@@ -65,7 +65,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         public async Task LoadFileThrowsHelpfulMessageWhenMissing()
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
-            UnityAssetsScriptLoader loader = new(new Dictionary<string, string>());
+            UnityAssetsScriptLoader loader = new(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
 
             FileNotFoundException ex = Assert.Throws<FileNotFoundException>(() =>
                 loader.LoadFile("missing.lua", null)
@@ -79,7 +81,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
             UnityAssetsScriptLoader loader = new(
-                new Dictionary<string, string> { ["secondary.lua"] = "" }
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["secondary.lua"] = "" }
             );
 
             await Assert.That(loader.ScriptFileExists("secondary.lua")).IsTrue();
@@ -90,7 +92,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         [global::TUnit.Core.Test]
         public async Task GetLoadedScriptsReturnsSnapshotOfKeys()
         {
-            Dictionary<string, string> resources = new() { ["alpha.lua"] = "", ["beta.lua"] = "" };
+            Dictionary<string, string> resources = new(StringComparer.Ordinal)
+            {
+                ["alpha.lua"] = "",
+                ["beta.lua"] = "",
+            };
 
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
             UnityAssetsScriptLoader loader = new(resources);
@@ -103,7 +109,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         [global::TUnit.Core.Test]
         public async Task DefaultConstructorLoadsScriptsViaReflection()
         {
-            Dictionary<string, string> resources = new()
+            Dictionary<string, string> resources = new(StringComparer.Ordinal)
             {
                 ["from_unity.lua"] = "print('unity')",
                 ["extra.lua"] = "-- stub",
@@ -126,7 +132,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         [global::TUnit.Core.Test]
         public async Task DefaultConstructorUsesDefaultPath()
         {
-            Dictionary<string, string> resources = new() { ["alpha.lua"] = "return 1" };
+            Dictionary<string, string> resources = new(StringComparer.Ordinal)
+            {
+                ["alpha.lua"] = "return 1",
+            };
 
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
             UnityEngineReflectionHarness.EnsureUnityAssemblies(resources);
@@ -144,7 +153,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         public async Task ReflectionConstructorHandlesFailuresGracefully()
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
-            UnityEngineReflectionHarness.EnsureUnityAssemblies(new Dictionary<string, string>());
+            UnityEngineReflectionHarness.EnsureUnityAssemblies(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
             UnityEngineReflectionHarness.SetThrowOnLoad(true);
             UnityAssetsScriptLoader loader = new("Broken/Path");
             await Assert.That(loader.ScriptFileExists("missing.lua")).IsFalse();
@@ -158,7 +169,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
             {
                 using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
                 UnityEngineReflectionHarness.EnsureUnityAssemblies(
-                    new Dictionary<string, string>()
+                    new Dictionary<string, string>(StringComparer.Ordinal)
                 );
                 string diagnostic = string.Format(
                     CultureInfo.InvariantCulture,
@@ -181,7 +192,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         public async Task ReflectionConstructorUnwrapsTargetInvocationExceptions()
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
-            UnityEngineReflectionHarness.EnsureUnityAssemblies(new Dictionary<string, string>());
+            UnityEngineReflectionHarness.EnsureUnityAssemblies(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
             UnityEngineReflectionHarness.SetThrowOnLoad(() =>
                 new TargetInvocationException(new SecurityException("denied"))
             );
@@ -197,7 +210,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         public async Task ReflectionConstructorPropagatesNonRecoverableExceptions()
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
-            UnityEngineReflectionHarness.EnsureUnityAssemblies(new Dictionary<string, string>());
+            UnityEngineReflectionHarness.EnsureUnityAssemblies(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
             UnityEngineReflectionHarness.SetThrowOnLoad(() =>
                 new UnityHarnessFatalException("fatal")
             );
@@ -212,7 +227,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         public async Task LoadFileThrowsArgumentNullWhenNameMissing()
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
-            UnityAssetsScriptLoader loader = new(new Dictionary<string, string>());
+            UnityAssetsScriptLoader loader = new(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
 
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
             {
@@ -227,7 +244,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         public async Task ScriptFileExistsThrowsArgumentNullWhenNameMissing()
         {
             using IDisposable harnessScope = UnityEngineReflectionHarness.Reset();
-            UnityAssetsScriptLoader loader = new(new Dictionary<string, string>());
+            UnityAssetsScriptLoader loader = new(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
 
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
             {

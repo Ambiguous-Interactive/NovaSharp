@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -490,7 +491,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             {
                 LastInvocationArgs = pars;
                 LastArgsCount = argscount;
-                return $"{obj}:{pars[0]}:{pars[1]}:{argscount}";
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{obj}:{pars[0]}:{pars[1]}:{argscount}"
+                );
             }
         }
 

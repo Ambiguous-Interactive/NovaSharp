@@ -384,7 +384,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             return Regex.Replace(
                 input,
                 @"(\\)(\d{3}|[^\d])?",
-                new MatchEvaluator(ReplaceMetaCharsMatch)
+                new MatchEvaluator(ReplaceMetaCharsMatch),
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1)
             );
         }
 
@@ -435,7 +437,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         }
 
         internal static Regex FormatRegex = new(
-            @"\%(\d*\$)?([\'\#0\-\+ ]*)(\d*)(?:\.(\d*))?([hl])?([dioxXucsfeEgGpn%])"
+            @"\%(\d*\$)?([\'\#0\-\+ ]*)(\d*)(?:\.(\d*))?([hl])?([dioxXucsfeEgGpn%])",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)
         );
 
         public static string StringFormat(string format, object parameter)

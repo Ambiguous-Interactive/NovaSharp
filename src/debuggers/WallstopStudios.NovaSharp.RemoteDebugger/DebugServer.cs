@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
     public class DebugServer : IDebugger, IDisposable
     {
         private readonly List<DynamicExpression> _watches = new();
-        private readonly HashSet<string> _watchesChanging = new();
+        private readonly HashSet<string> _watchesChanging = new(StringComparer.Ordinal);
         private readonly IDebuggerTransport _server;
         private readonly Script _script;
         private readonly string _appName;
@@ -37,7 +37,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
         private bool _requestPause;
         private readonly string[] _cachedWatches = new string[(int)WatchType.MaxValue];
         private bool _freeRunAfterAttach;
-        private Regex _errorRegEx = new(@"\A.*\Z");
+        private Regex _errorRegEx = new(@"\A.*\Z", RegexOptions.None, TimeSpan.FromSeconds(1));
         private bool _disposed;
         private static readonly Dictionary<WatchType, string> WatchElementNames = new Dictionary<
             WatchType,
@@ -341,7 +341,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
                     {
                         lock (_lock)
                         {
-                            HashSet<string> existing = new();
+                            HashSet<string> existing = new(StringComparer.Ordinal);
 
                             // remove all not present anymore
                             _watches.RemoveAll(de => !_watchesChanging.Contains(de.ExpressionCode));
@@ -480,7 +480,11 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
                         _requestPause = true;
                         break;
                     case "error_rx":
-                        _errorRegEx = new Regex(arg.Trim());
+                        _errorRegEx = new Regex(
+                            arg.Trim(),
+                            RegexOptions.None,
+                            TimeSpan.FromSeconds(1)
+                        );
                         SendOption("error_rx", _errorRegEx.ToString());
                         break;
                     case "addwatch":

@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO
     /// </summary>
     public class BinDumpBinaryWriter : BinaryWriter
     {
-        private readonly Dictionary<string, int> _stringMap = new();
+        private readonly Dictionary<string, int> _stringMap = new(System.StringComparer.Ordinal);
 
         /// <summary>
         /// Initializes a writer that uses the default encoding.

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -163,7 +164,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
                             if (!args[0].CastToBool())
                             {
-                                failedTests.Add($"assert #{assertIndex}");
+                                failedTests.Add(
+                                    string.Create(
+                                        CultureInfo.InvariantCulture,
+                                        $"assert #{assertIndex}"
+                                    )
+                                );
                             }
 
                             return LuaValue.Nil;

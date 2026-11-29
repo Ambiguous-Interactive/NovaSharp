@@ -336,7 +336,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             // The model holds every key the table should report, including keys whose value is nil,
             // because writing nil creates an entry the table still counts and can traverse.
-            Dictionary<string, LuaValue> model = new();
+            Dictionary<string, LuaValue> model = new(StringComparer.Ordinal);
 
             // A local xorshift keeps the sequence reproducible without System.Random, which the
             // analyzers reject even for test data.
@@ -450,7 +450,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
                 await Assert.That(table.Count).IsEqualTo(model.Count).ConfigureAwait(false);
 
-                Dictionary<string, LuaValue> traversed = new();
+                Dictionary<string, LuaValue> traversed = new(StringComparer.Ordinal);
                 foreach (TablePair pair in table.GetPairsEnumerator())
                 {
                     string name =

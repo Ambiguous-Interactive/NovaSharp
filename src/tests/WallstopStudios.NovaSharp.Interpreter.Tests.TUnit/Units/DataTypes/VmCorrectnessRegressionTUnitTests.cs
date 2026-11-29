@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -136,7 +137,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new(version, CoreModulePresets.Complete);
             int xIndex = version == LuaCompatibilityVersion.Lua51 ? 2 : 1;
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local x = 10
                 local function f()
                     return x
@@ -144,6 +147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 debug.setupvalue(f, {xIndex}, 99)
                 return f()
                 "
+                )
             );
 
             await Assert.That(result.Number).IsEqualTo(99d).ConfigureAwait(false);

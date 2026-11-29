@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
 {
     using System;
     using System.Diagnostics.CodeAnalysis;
+    using System.Globalization;
     using System.Linq;
     using System.Reflection;
     using System.Threading.Tasks;
@@ -563,8 +564,13 @@ end";
                     LuaValue argValue = args.Table.Get(i);
                     await Assert
                         .That(argValue.String)
-                        .IsEqualTo($"a{i}")
-                        .Because($"Unexpected argument {i} for {@case.EventName}")
+                        .IsEqualTo(string.Create(CultureInfo.InvariantCulture, $"a{i}"))
+                        .Because(
+                            string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"Unexpected argument {i} for {@case.EventName}"
+                            )
+                        )
                         .ConfigureAwait(false);
                 }
 

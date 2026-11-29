@@ -11,7 +11,9 @@ namespace WallstopStudios.NovaSharp.Hardwire
     /// </summary>
     public static class HardwireGeneratorRegistry
     {
-        private static readonly Dictionary<string, IHardwireGenerator> Generators = new();
+        private static readonly Dictionary<string, IHardwireGenerator> Generators = new(
+            StringComparer.Ordinal
+        );
         private static readonly object SyncRoot = new();
 
         /// <summary>

@@ -255,7 +255,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Generators
 
         private static string GenerateRefParamVariable(int refparIdx)
         {
-            return $"refp_{refparIdx}";
+            return FormattableString.Invariant($"refp_{refparIdx}");
         }
 
         private static CodeStatementCollection GenerateCall(

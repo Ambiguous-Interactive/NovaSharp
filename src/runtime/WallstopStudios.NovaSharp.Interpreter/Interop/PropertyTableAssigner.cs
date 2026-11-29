@@ -98,7 +98,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     public class PropertyTableAssigner : IPropertyTableAssigner
     {
         private readonly Type _type;
-        private readonly Dictionary<string, PropertyInfo> _propertyMap = new();
+        private readonly Dictionary<string, PropertyInfo> _propertyMap = new(
+            StringComparer.Ordinal
+        );
         private readonly Dictionary<Type, IPropertyTableAssigner> _subAssigners = new();
 
         /// <summary>

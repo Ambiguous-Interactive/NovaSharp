@@ -103,7 +103,10 @@ namespace WallstopStudios.NovaSharp.Hardwire.Utils
                 LuaValue entry = t.Get(i);
                 if (entry.Type != DataType.Table)
                 {
-                    throw new ArgumentException($"Entry at index {i} is not a table.", nameof(t));
+                    throw new ArgumentException(
+                        FormattableString.Invariant($"Entry at index {i} is not a table."),
+                        nameof(t)
+                    );
                 }
 
                 list.Add(new HardwireParameterDescriptor(entry.Table));

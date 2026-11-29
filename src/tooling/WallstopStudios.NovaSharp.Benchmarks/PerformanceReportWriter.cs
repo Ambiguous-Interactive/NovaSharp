@@ -146,7 +146,9 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                         : string.Empty;
 
                     Version osVersion = Environment.OSVersion.Version;
-                    string kernelVersion = $"{osVersion.Major}.{osVersion.Minor}.{osVersion.Build}";
+                    string kernelVersion = FormattableString.Invariant(
+                        $"{osVersion.Major}.{osVersion.Minor}.{osVersion.Build}"
+                    );
                     string familyLabel = osVersion.Build >= 22000 ? "Windows 11" : "Windows 10";
                     string editionLabel = DeriveEditionLabel(productName, editionId);
 
@@ -199,10 +201,13 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             Version fallbackVersion = Environment.OSVersion.Version;
             bool isWindows11 = fallbackVersion.Build >= 22000;
             string familyName = isWindows11 ? "Windows 11" : "Windows 10";
-            string buildInfo =
-                $"{fallbackVersion.Major}.{fallbackVersion.Minor}.{fallbackVersion.Build}";
+            string buildInfo = FormattableString.Invariant(
+                $"{fallbackVersion.Major}.{fallbackVersion.Minor}.{fallbackVersion.Build}"
+            );
 
-            return $"{familyName} (build {fallbackVersion.Build}, {buildInfo})";
+            return FormattableString.Invariant(
+                $"{familyName} (build {fallbackVersion.Build}, {buildInfo})"
+            );
         }
 
         private static string LocatePerformanceDocument()
@@ -707,7 +712,13 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         private static string NormalizeSummaryName(string value)
         {
             string normalized = NormalizeCell(value);
-            normalized = Regex.Replace(normalized, "-\\d{8}-\\d{6}$", string.Empty);
+            normalized = Regex.Replace(
+                normalized,
+                "-\\d{8}-\\d{6}$",
+                string.Empty,
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1)
+            );
 
             if (normalized.StartsWith("WallstopStudios.", StringComparison.Ordinal))
             {
@@ -747,7 +758,13 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                 .Trim();
 
             decoded = decoded.Trim('\'', '"', '`');
-            decoded = Regex.Replace(decoded, "\\s+", " ");
+            decoded = Regex.Replace(
+                decoded,
+                "\\s+",
+                " ",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1)
+            );
 
             return decoded;
         }
@@ -857,7 +874,8 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             Match match = Regex.Match(
                 normalized,
                 @"^([-+]?[0-9,]*\.?[0-9]*)\s*([a-zA-Zµμ]+)$",
-                RegexOptions.CultureInvariant
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1)
             );
 
             if (!match.Success)
@@ -899,7 +917,8 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             Match match = Regex.Match(
                 normalized,
                 @"^([-+]?[0-9,]*\.?[0-9]*)\s*([A-Za-z]+)?$",
-                RegexOptions.CultureInvariant
+                RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(1)
             );
 
             if (!match.Success)
@@ -1061,13 +1080,15 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                     productName,
                     @"^\s*Windows\s+\d+\s*",
                     string.Empty,
-                    RegexOptions.IgnoreCase
+                    RegexOptions.IgnoreCase,
+                    TimeSpan.FromSeconds(1)
                 );
                 trimmed = Regex.Replace(
                     trimmed,
                     @"^\s*Windows\s*",
                     string.Empty,
-                    RegexOptions.IgnoreCase
+                    RegexOptions.IgnoreCase,
+                    TimeSpan.FromSeconds(1)
                 );
 
                 edition = trimmed.Trim();
@@ -1096,7 +1117,8 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                         editionId,
                         "(?<=[A-Za-z])(?=[A-Z])",
                         " ",
-                        RegexOptions.Compiled
+                        RegexOptions.Compiled,
+                        TimeSpan.FromSeconds(1)
                     ),
                 };
             }

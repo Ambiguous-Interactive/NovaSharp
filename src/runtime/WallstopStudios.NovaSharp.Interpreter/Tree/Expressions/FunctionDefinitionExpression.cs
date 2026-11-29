@@ -226,7 +226,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
             ScriptLoadingContext lcontext
         )
         {
-            HashSet<string> names = new();
+            HashSet<string> names = new(System.StringComparer.Ordinal);
 
             SymbolRef[] ret = new SymbolRef[paramnames.Count];
 

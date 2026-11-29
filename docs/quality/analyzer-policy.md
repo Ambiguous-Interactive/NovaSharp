@@ -27,12 +27,12 @@ The measurement that backs this policy is produced by
    `artifacts/analyzer-report.json` for analyzer time, project coverage, and the
    analyzer share of the build.
 1. **Clean up.** Fix every hit, or suppress only what the rule cannot reasonably
-   evaluate. Do not add a file- or project-wide suppression.
+   evaluate. Do not suppress a rule file- or project-wide.
 1. **Enable.** Add the rule at `error` and commit the updated manifest when a new
    analyzer assembly becomes required.
 1. **Positive control.** Add a test that fails when the rule stops firing. The
-   analyzer manifest check and its tests are the first such control; custom
-   analyzer controls are tracked in
+   analyzer manifest check, the build gates, and the curated Meziantou probe are
+   the first such controls; custom analyzer controls are tracked in
    [#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247).
 
 ## Build-time safety packs
@@ -44,6 +44,41 @@ positive controls are documented in [build-time safety gates](build-gates.md).
 Optional-parameter shape rules are not adopted yet and nullable tracking can be
 revisited once the public projects enable nullable reference types; tracking is
 in [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261).
+
+## Curated third-party packs
+
+`Meziantou.Analyzer` is adopted under this policy. The package is a global package
+reference, but `MeziantouAnalysisMode=None` turns every rule off by default; the
+curated rules below are enabled at `error` in `.editorconfig`. This keeps the
+pack to the rules whose failures map to Lua-visible behavior or to this
+repository's correctness invariants, and it avoids a warning baseline for the
+remaining rules.
+
+| Rule   | Why it is adopted                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------- |
+| MA0002 | String-keyed collections must state their comparer; Lua string keys are ordinal.                         |
+| MA0009 | Regular expressions need a match timeout so debugger and tooling input cannot cause a denial of service. |
+| MA0011 | Numeric parsing must be invariant; culture-sensitive parsing changes Lua numeric behavior.               |
+| MA0024 | `Comparer<string>.Default` is culture-sensitive; explicit comparers keep ordering deterministic.         |
+| MA0065 | Default `ValueType` equality in hot structs is expensive and hides equality bugs.                        |
+| MA0066 | Hash-table keys that fall back to default `ValueType` equality have the same cost and correctness risk.  |
+| MA0074 | Culture-sensitive string methods must select an explicit comparison.                                     |
+| MA0075 | Implicit culture-sensitive concatenation can change user-visible text.                                   |
+| MA0076 | Implicit culture-sensitive interpolation can change user-visible text.                                   |
+| MA0082 | Comparing against `NaN` is always false and diverges from Lua numeric semantics.                         |
+| MA0150 | Calling `ToString()` on a type with no override yields a type name instead of content.                   |
+
+`MA0150` has one documented narrow suppression in
+`UndisposableStreamTUnitTests`, which verifies the default object `ToString`
+fallback on purpose. Test interpolations are fixed with invariant formatting like
+production code; assertion and Lua-source text must not depend on the runner's
+culture.
+
+`python3 scripts/quality/test_build_gates.py` builds a probe with all adopted
+rules and asserts every rule fires, then removes the rule scope and asserts the
+build is clean. That is the positive control for the whole curated set. The
+analyzer manifest covers the pack, and `analyzer-baseline.json` records its
+measured cost.
 
 ## Suppression
 

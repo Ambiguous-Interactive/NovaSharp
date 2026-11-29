@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
 {
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -64,14 +65,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                 .That(success)
                 .IsEqualTo(expectedSuccess)
                 .Because(
-                    $"TryGetInteger({input}) [{description}] success should be {expectedSuccess}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"TryGetInteger({input}) [{description}] success should be {expectedSuccess}"
+                    )
                 );
 
             await Assert
                 .That(result)
                 .IsEqualTo(expectedValue)
                 .Because(
-                    $"TryGetInteger({input}) [{description}] result should be {expectedValue}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"TryGetInteger({input}) [{description}] result should be {expectedValue}"
+                    )
                 );
         }
 
@@ -96,13 +103,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
             await Assert
                 .That(success)
                 .IsFalse()
-                .Because($"TryGetInteger({input}) [{description}] should reject fractional value");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"TryGetInteger({input}) [{description}] should reject fractional value"
+                    )
+                );
 
             await Assert
                 .That(result)
                 .IsEqualTo(0L)
                 .Because(
-                    $"TryGetInteger({input}) [{description}] should return 0 for rejected value"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"TryGetInteger({input}) [{description}] should return 0 for rejected value"
+                    )
                 );
         }
 
@@ -129,7 +144,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                 .That(success)
                 .IsEqualTo(expectedSuccess)
                 .Because(
-                    $"TryGetInteger({value}) [{description}] success should be {expectedSuccess}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"TryGetInteger({value}) [{description}] success should be {expectedSuccess}"
+                    )
                 );
 
             if (expectedSuccess)
@@ -138,7 +156,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                 await Assert
                     .That(result)
                     .IsEqualTo((long)input)
-                    .Because($"TryGetInteger result should match (long)(double){value}");
+                    .Because(
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"TryGetInteger result should match (long)(double){value}"
+                        )
+                    );
             }
         }
 
@@ -196,12 +219,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
             await Assert
                 .That(success)
                 .IsTrue()
-                .Because($"LuaValue integer {value} [{description}] should be convertible");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"LuaValue integer {value} [{description}] should be convertible"
+                    )
+                );
 
             await Assert
                 .That(result)
                 .IsEqualTo(value)
-                .Because($"LuaValue integer {value} [{description}] should preserve exact value");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"LuaValue integer {value} [{description}] should preserve exact value"
+                    )
+                );
         }
 
         /// <summary>
@@ -226,7 +259,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                 .That(success)
                 .IsEqualTo(expectedSuccess)
                 .Because(
-                    $"LuaValue float {value} [{description}] success should be {expectedSuccess}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"LuaValue float {value} [{description}] success should be {expectedSuccess}"
+                    )
                 );
         }
 
@@ -289,7 +325,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                     .That(result.LuaNumber.AsInteger)
                     .IsEqualTo(expectedValue)
                     .Because(
-                        $"math.tointeger({expression}) [{description}] should equal {expectedValue}"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"math.tointeger({expression}) [{description}] should equal {expectedValue}"
+                        )
                     );
             }
             else
@@ -338,7 +377,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                     .That(result.LuaNumber.AsInteger)
                     .IsEqualTo(expectedValue)
                     .Because(
-                        $"math.tointeger({expression}) [{description}] should equal {expectedValue}"
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"math.tointeger({expression}) [{description}] should equal {expectedValue}"
+                        )
                     );
             }
             else
@@ -536,7 +578,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
             await Assert
                 .That(result.LuaNumber.AsInteger)
                 .IsEqualTo(expected)
-                .Because($"{expression} [{description}] should equal {expected}");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{expression} [{description}] should equal {expected}"
+                    )
+                );
         }
 
         /// <summary>
@@ -629,7 +676,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
             await Assert
                 .That(result.LuaNumber.AsInteger)
                 .IsEqualTo(expected)
-                .Because($"{expression} [{description}] should equal {expected}");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{expression} [{description}] should equal {expected}"
+                    )
+                );
         }
 
         #endregion
@@ -657,7 +709,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
             await Assert
                 .That(result)
                 .IsEqualTo(expected)
-                .Because($"ShiftLeft({value}, {shift}) [{description}] should equal {expected}");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"ShiftLeft({value}, {shift}) [{description}] should equal {expected}"
+                    )
+                );
         }
 
         /// <summary>
@@ -682,7 +739,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
             await Assert
                 .That(result)
                 .IsEqualTo(expected)
-                .Because($"ShiftRight({value}, {shift}) [{description}] should equal {expected}");
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"ShiftRight({value}, {shift}) [{description}] should equal {expected}"
+                    )
+                );
         }
 
         #endregion

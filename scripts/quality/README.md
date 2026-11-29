@@ -74,6 +74,8 @@ python3 scripts/quality/test_build_gates.py
 
 The controls verify that package versions are central, a missing central
 version fails restore, a banned `DateTime.Now` call fails while a documented
-suppression passes, and a public API addition or removal fails until the API
-file is updated. See [`docs/quality/build-gates.md`](../../docs/quality/build-gates.md)
-for the gate policy.
+suppression passes, a public API addition or removal fails until the API file is
+updated, and every curated Meziantou rule fires before the rule scope is
+removed. See [`docs/quality/build-gates.md`](../../docs/quality/build-gates.md)
+and the curated pack section of the
+[analyzer policy](../../docs/quality/analyzer-policy.md) for the policy.

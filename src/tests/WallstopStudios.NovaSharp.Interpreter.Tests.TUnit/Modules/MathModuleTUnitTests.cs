@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -2144,11 +2145,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             Script script = new Script(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local int_part, frac_part = math.modf({input})
                 local is_neg_zero = (frac_part == 0 and 1/frac_part == -math.huge)
                 return int_part, frac_part, is_neg_zero
             "
+                )
             );
 
             // Lua 5.3+ changed behavior: fractional part is always positive zero
@@ -2157,23 +2161,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert
                 .That(result.Tuple.Length)
                 .IsEqualTo(3)
-                .Because($"math.modf({input}) should return 3 values")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) should return 3 values"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[0].Number)
                 .IsEqualTo(expectedIntPart)
-                .Because($"math.modf({input}) integer part should be {expectedIntPart}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) integer part should be {expectedIntPart}"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[1].Number)
                 .IsEqualTo(0d)
-                .Because($"math.modf({input}) fractional part should be zero")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) fractional part should be zero"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[2].Boolean)
                 .IsEqualTo(expectedIsNegativeZero)
                 .Because(
-                    $"math.modf({input}) ({description}) fractional part should be {(expectedIsNegativeZero ? "-0" : "+0")} in {version}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) ({description}) fractional part should be {(expectedIsNegativeZero ? "-0" : "+0")} in {version}"
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -2200,33 +2222,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             Script script = new Script(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
-                $@"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $@"
                 local int_part, frac_part = math.modf({input})
                 local is_pos_zero = (frac_part == 0 and 1/frac_part == math.huge)
                 return int_part, frac_part, is_pos_zero
             "
+                )
             );
 
             await Assert
                 .That(result.Tuple.Length)
                 .IsEqualTo(3)
-                .Because($"math.modf({input}) should return 3 values")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) should return 3 values"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[0].Number)
                 .IsEqualTo(expectedIntPart)
-                .Because($"math.modf({input}) integer part should be {expectedIntPart}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) integer part should be {expectedIntPart}"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[1].Number)
                 .IsEqualTo(0d)
-                .Because($"math.modf({input}) fractional part should be zero")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) fractional part should be zero"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[2].Boolean)
                 .IsEqualTo(expectedIsPositiveZero)
                 .Because(
-                    $"math.modf({input}) ({description}) fractional part should be positive zero in {version}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({input}) ({description}) fractional part should be positive zero in {version}"
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -2272,7 +2315,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert
                 .That(result.Tuple[0].Number)
                 .IsEqualTo(expectedIntPart)
-                .Because($"math.modf({luaInput}) integer part should be {expectedIntPart}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({luaInput}) integer part should be {expectedIntPart}"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[2].Boolean)
@@ -2358,7 +2406,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .That(result.Tuple[0].Number)
                 .IsEqualTo(expectedIntPart)
                 .Because(
-                    $"math.modf({luaInput}) ({description}) integer part should be {expectedIntPart}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({luaInput}) ({description}) integer part should be {expectedIntPart}"
+                    )
                 )
                 .ConfigureAwait(false);
             await Assert
@@ -2366,7 +2417,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .IsEqualTo(expectedFracPart)
                 .Within(1e-15)
                 .Because(
-                    $"math.modf({luaInput}) ({description}) fractional part should be {expectedFracPart}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.modf({luaInput}) ({description}) fractional part should be {expectedFracPart}"
+                    )
                 )
                 .ConfigureAwait(false);
 
@@ -2438,12 +2492,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         )
         {
             Script script = CreateScript(version);
-            LuaValue result = script.DoString($"return math.floor({input})");
+            LuaValue result = script.DoString(
+                string.Create(CultureInfo.InvariantCulture, $"return math.floor({input})")
+            );
 
             await Assert
                 .That(result.Number)
                 .IsEqualTo(expected)
-                .Because($"math.floor({input}): {description} in {version}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.floor({input}): {description} in {version}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -2468,12 +2529,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         )
         {
             Script script = CreateScript(version);
-            LuaValue result = script.DoString($"return math.ceil({input})");
+            LuaValue result = script.DoString(
+                string.Create(CultureInfo.InvariantCulture, $"return math.ceil({input})")
+            );
 
             await Assert
                 .That(result.Number)
                 .IsEqualTo(expected)
-                .Because($"math.ceil({input}): {description} in {version}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.ceil({input}): {description} in {version}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -2549,13 +2617,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         )
         {
             Script script = CreateScript(version);
-            LuaValue result = script.DoString($"return math.fmod({dividend}, {divisor})");
+            LuaValue result = script.DoString(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"return math.fmod({dividend}, {divisor})"
+                )
+            );
 
             await Assert
                 .That(result.Number)
                 .IsEqualTo(expected)
                 .Within(1e-12)
-                .Because($"math.fmod({dividend}, {divisor}): {description} in {version}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"math.fmod({dividend}, {divisor}): {description} in {version}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 

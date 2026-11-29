@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -289,13 +290,20 @@ return iterator, upper, substring, formatted
             Script script = new Script(version, CoreModulePresets.Complete);
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                script.DoString($"return string.char({value})")
+                script.DoString(
+                    string.Create(CultureInfo.InvariantCulture, $"return string.char({value})")
+                )
             );
 
             await Assert
                 .That(exception.Message)
                 .Contains("value out of range")
-                .Because($"string.char should error for {description} ({value})")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"string.char should error for {description} ({value})"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -314,7 +322,9 @@ return iterator, upper, substring, formatted
         )
         {
             Script script = new Script(version, CoreModulePresets.Complete);
-            LuaValue result = script.DoString($"return string.char({value})");
+            LuaValue result = script.DoString(
+                string.Create(CultureInfo.InvariantCulture, $"return string.char({value})")
+            );
 
             await Assert
                 .That(result.String)
@@ -2195,7 +2205,10 @@ return iterator, upper, substring, formatted
                 .That(result.String[0])
                 .IsEqualTo(expectedChar)
                 .Because(
-                    $"Expression '{luaExpression}' ({description}) should produce '{expectedChar}' (char code {(int)expectedChar}) in {version}"
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Expression '{luaExpression}' ({description}) should produce '{expectedChar}' (char code {(int)expectedChar}) in {version}"
+                    )
                 )
                 .ConfigureAwait(false);
         }
@@ -2857,12 +2870,22 @@ return iterator, upper, substring, formatted
             await Assert
                 .That(result.Tuple[0].Number)
                 .IsEqualTo((double)expectedStart)
-                .Because($"{description}: start index should be {expectedStart}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{description}: start index should be {expectedStart}"
+                    )
+                )
                 .ConfigureAwait(false);
             await Assert
                 .That(result.Tuple[1].Number)
                 .IsEqualTo((double)expectedEnd)
-                .Because($"{description}: end index should be {expectedEnd}")
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{description}: end index should be {expectedEnd}"
+                    )
+                )
                 .ConfigureAwait(false);
         }
 
@@ -3008,7 +3031,10 @@ return iterator, upper, substring, formatted
         {
             Script script = new Script(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
-                $"return string.format('%q', string.char({charCode}))"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"return string.format('%q', string.char({charCode}))"
+                )
             );
 
             await Assert
@@ -3112,7 +3138,12 @@ return iterator, upper, substring, formatted
         )
         {
             Script script = new Script(version, CoreModulePresets.Complete);
-            LuaValue result = script.DoString($"return string.format('{format}', {value})");
+            LuaValue result = script.DoString(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"return string.format('{format}', {value})"
+                )
+            );
 
             await Assert
                 .That(result.String)

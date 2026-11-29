@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 {
+    using System;
     using System.Text.RegularExpressions;
     using System.Threading.Tasks;
     using global::TUnit.Assertions;
@@ -13,7 +14,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         // Pattern matches Lua-compatible format: "Sample: 0x[lowercase hex]"
         private static readonly Regex RefPattern = new(
             @"^Sample: 0x[a-f0-9]+$",
-            RegexOptions.Compiled
+            RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1)
         );
 
         private sealed class SampleRefObject : RefIdObject { }

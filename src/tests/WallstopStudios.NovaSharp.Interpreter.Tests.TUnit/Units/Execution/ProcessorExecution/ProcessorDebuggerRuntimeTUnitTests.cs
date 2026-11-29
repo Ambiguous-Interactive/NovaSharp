@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -43,7 +44,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             await Assert.That(threads.Count).IsEqualTo(1);
             await Assert.That(threads[0].Address).IsEqualTo(coroutine.ReferenceId);
-            await Assert.That(threads[0].Name).IsEqualTo($"coroutine #{coroutine.ReferenceId}");
+            await Assert
+                .That(threads[0].Name)
+                .IsEqualTo(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"coroutine #{coroutine.ReferenceId}"
+                    )
+                );
         }
 
         [global::TUnit.Core.Test]

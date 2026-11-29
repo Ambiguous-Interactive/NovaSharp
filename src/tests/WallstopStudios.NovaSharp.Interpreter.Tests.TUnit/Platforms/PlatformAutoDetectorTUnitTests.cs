@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Reflection;
     using System.Reflection.Emit;
@@ -419,7 +420,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
             }
 
             Console.WriteLine(
-                $"Async flow isolation test: {readsSawFalse} reads saw false (expected), {readsSawTrue} saw true (unexpected)"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Async flow isolation test: {readsSawFalse} reads saw false (expected), {readsSawTrue} saw true (unexpected)"
+                )
             );
 
             // With AsyncLocal isolation, concurrent reads should ALWAYS see the global cache (false),
@@ -502,7 +506,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
             }
 
             Console.WriteLine(
-                $"Script creation: {scriptCreationsSucceeded} succeeded, {scriptCreationsFailed} failed"
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Script creation: {scriptCreationsSucceeded} succeeded, {scriptCreationsFailed} failed"
+                )
             );
 
             // With proper AsyncLocal isolation, all Script creations should succeed.

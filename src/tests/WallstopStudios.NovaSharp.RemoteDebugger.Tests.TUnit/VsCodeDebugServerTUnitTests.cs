@@ -62,7 +62,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit
 
             Dictionary<string, int> attached = server
                 .GetAttachedDebuggersByIdAndName()
-                .ToDictionary(pair => pair.Value, pair => pair.Key);
+                .ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
 
             int secondId = attached["SecondScript"];
             int firstId = attached["FirstScript"];

@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -757,7 +758,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             script.Globals.Set("s", LuaValue.NewString(input));
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                script.DoString($"return utf8.offset(s, {n}, {pos})")
+                script.DoString(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"return utf8.offset(s, {n}, {pos})"
+                    )
+                )
             );
 
             await Assert.That(exception.Message).Contains(expectedError).ConfigureAwait(false);
@@ -792,7 +798,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             Script script = CreateScript(version);
             script.Globals.Set("s", LuaValue.NewString(input));
 
-            LuaValue result = script.DoString($"return utf8.offset(s, {n}, {pos})");
+            LuaValue result = script.DoString(
+                string.Create(CultureInfo.InvariantCulture, $"return utf8.offset(s, {n}, {pos})")
+            );
 
             await Assert.That(result.Number).IsEqualTo(expectedResult).ConfigureAwait(false);
         }
