@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-28",
+  "environment": "GitHub Actions ubuntu-latest (.NET SDK 10.0.100) and local Linux x64 devcontainer (.NET SDK 10.0.404); Release; src/NovaSharp.sln; --no-incremental; -m:1",
+  "baseline": {
+    "buildMs": 133811,
+    "totalAnalyzerMs": 131307,
+    "analyzerSharePercent": 98.1,
+    "loadedAnalyzerCount": 12,
+    "projectCount": 13
+  },
+  "samples": [
+    {
+      "buildMs": 216585,
+      "totalAnalyzerMs": 141745,
+      "environment": "single-node local measurement"
+    },
+    {
+      "buildMs": 133811,
+      "totalAnalyzerMs": 131307,
+      "environment": "GitHub Actions ubuntu-latest, .NET SDK 10.0.100, single-node"
+    }
+  ],
+  "budget": {
+    "maxTotalAnalyzerMs": 263000,
+    "rationale": "2x the first representative single-node CI measurement (131307ms); tighten after two weeks of CI data in #259."
+  }
+}

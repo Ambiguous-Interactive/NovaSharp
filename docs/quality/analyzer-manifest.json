@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "description": "Analyzer assemblies NovaSharp expects to load during a Release solution build. Update this file with the report when references change.",
+  "notes": "Source generator execution is captured in report.generators for visibility but is not gated by this manifest yet.",
+  "expectedCompilations": [
+    {
+      "project": "WallstopStudios.NovaSharp.B0Samples",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Benchmarks",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Cli",
+      "targetFrameworks": [
+        "net8.0",
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Comparison",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Hardwire",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interop.Generator",
+      "targetFrameworks": [
+        "netstandard2.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interpreter",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.Interpreter.Tests.TUnit",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.RemoteDebugger",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit",
+      "targetFrameworks": [
+        "net8.0"
+      ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.VsCodeDebugger",
+      "targetFrameworks": [
+        "netstandard2.1"
+      ]
+    }
+  ],
+  "expectedAnalyzers": [
+    {
+      "assembly": "Microsoft.CodeAnalysis.NetAnalyzers",
+      "expectation": "loaded",
+      "requiredProjects": "all",
+      "role": "sdk",
+      "reason": "SDK CA rules from AnalysisLevel=latest-all; must run on every compilation."
+    },
+    {
+      "assembly": "Microsoft.CodeAnalysis.CSharp.NetAnalyzers",
+      "expectation": "loaded",
+      "requiredProjects": "all",
+      "role": "sdk",
+      "reason": "C#-specific SDK CA rules from AnalysisLevel=latest-all."
+    },
+    {
+      "assembly": "Microsoft.CodeAnalysis.CSharp.CodeStyle",
+      "expectation": "loaded",
+      "requiredProjects": "all",
+      "role": "sdk",
+      "reason": "IDE C# style rules enforced by EnforceCodeStyleInBuild."
+    },
+    {
+      "assembly": "Microsoft.CodeAnalysis.CodeStyle",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interpreter"
+      ],
+      "role": "sdk",
+      "reason": "Language-neutral IDE style rules enforced by EnforceCodeStyleInBuild."
+    },
+    {
+      "assembly": "Microsoft.CodeAnalysis.Analyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interop.Generator"
+      ],
+      "role": "sdk",
+      "reason": "Roslyn analyzer-authoring rules guard the interop generator project."
+    },
+    {
+      "assembly": "Microsoft.CodeAnalysis.CSharp.Analyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interop.Generator"
+      ],
+      "role": "sdk",
+      "reason": "C# analyzer-authoring rules guard the interop generator project."
+    },
+    {
+      "assembly": "TUnit.Analyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interpreter.Tests.TUnit",
+        "WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit"
+      ],
+      "role": "test",
+      "reason": "TUnit test-shape and correctness rules must load in every TUnit test project."
+    },
+    {
+      "assembly": "TUnit.Assertions.Analyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interpreter.Tests.TUnit",
+        "WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit"
+      ],
+      "role": "test",
+      "reason": "Assertion-usage rules must load in every TUnit test project."
+    },
+    {
+      "assembly": "BenchmarkDotNet.Analyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Comparison"
+      ],
+      "role": "benchmark",
+      "reason": "BenchmarkDotNet rules guard the same-run external comparison harness."
+    },
+    {
+      "assembly": "WallstopStudios.NovaSharp.Interop.Generator",
+      "expectation": "not-loaded",
+      "role": "interop",
+      "reason": "The test project references the generator as a library; LuaInteropAnalyzerTUnitTests and LuaInteropGeneratorTUnitTests exercise its analyzer and generator contracts directly. Packaged consumers load it from analyzers/dotnet/cs."
+    }
+  ]
+}

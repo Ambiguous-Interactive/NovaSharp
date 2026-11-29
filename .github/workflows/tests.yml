@@ -141,6 +141,47 @@ jobs:
         run: ./scripts/ci/check-vm-hotpath-allocations.sh
         shell: bash
 
+  analyzer-report:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: 'src/**/packages.lock.json'
+      - name: Restore dependencies
+        run: dotnet restore src/NovaSharp.sln --locked-mode
+      - name: Verify analyzer manifest checker
+        run: python3 scripts/quality/test_analyzer_manifest.py
+      - name: Measure and enforce analyzer time
+        run: ./scripts/quality/analyzer-report.sh
+        shell: bash
+      - name: Upload analyzer report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: analyzer-report
+          path: artifacts/analyzer-report.json
+          if-no-files-found: warn
+      - name: Upload analyzer diagnostic log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: analyzer-report-log
+          path: artifacts/analyzer-report.log
+          if-no-files-found: warn
+          retention-days: 3
+
   dotnet-tests:
     needs: lint
     timeout-minutes: 35
