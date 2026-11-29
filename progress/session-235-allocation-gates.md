@@ -22,7 +22,7 @@ deliberate-allocation negative control, and pull-request coverage.
 ## Changes
 
 - Added `AllocationBaselineTUnitTests`, a `NotInParallel` TUnit suite that
-  measures one compiled numeric for loop (`ExecIncr`), a Lua-to-Lua call that
+  measures one compiled numeric for loop (`ExecIncr`), a non-tail Lua-to-Lua call that
   returns one result, coroutine create and resume, integer-key table get/set,
   and a CLR callback invoked from Lua across all Lua 5.1–5.5 profiles.
 - Every measurement warms the path, forces `GC.Collect`,

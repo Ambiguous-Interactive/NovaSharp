@@ -67,7 +67,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             );
             script.Globals["allocation_one_result_inner"] = oneResultInnerFunction;
             LuaValue oneResultFunction = script.LoadFunction(
-                "function(x) return allocation_one_result_inner(x) end",
+                "function(x) local value = allocation_one_result_inner(x) return value end",
                 funcFriendlyName: "allocation_one_result"
             );
             LuaValue tableGetSetFunction = script.LoadFunction(

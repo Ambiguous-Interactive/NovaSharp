@@ -43,7 +43,7 @@ still fails on a 256-byte regression.
 | Scenario          | Operation                                      | Budget (B/op) | Notes                                                      |
 | ----------------- | ---------------------------------------------- | ------------: | ---------------------------------------------------------- |
 | `ExecIncr`        | Compiled numeric `for` loop, 256 increments    |             0 | `ExecIncr` and the loop control path stay allocation free. |
-| `OneResultCall`   | Lua-to-Lua call returning one number           |             0 | The Phase A5 one-result call budget.                       |
+| `OneResultCall`   | Non-tail Lua-to-Lua call returning one number  |             0 | The Phase A5 one-result call budget.                       |
 | `CoroutineCreate` | Create a suspended coroutine                   |        17,600 | Processor and initial stack sizing; targeted by #240.      |
 | `CoroutineResume` | Resume a coroutine paused at `coroutine.yield` |            48 | The processor reuses its yield request; targeted by #240.  |
 | `TableGetSet`     | 64 integer-key reads and writes                |             0 | Table access stays inside the VM value stack.              |

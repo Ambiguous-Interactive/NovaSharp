@@ -17,7 +17,8 @@ local function one_result_inner(x)
 end
 
 local function one_result(x)
-    return one_result_inner(x)
+    local value = one_result_inner(x)
+    return value
 end
 
 assert(one_result(41) == 42)
