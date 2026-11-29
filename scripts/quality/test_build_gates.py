@@ -56,16 +56,45 @@ MEZIANTOU_RULES = (
 
 
 def expand_editorconfig_braces(pattern: str) -> list[str]:
-    """Expand EditorConfig `{a,b}` alternatives into concrete patterns."""
+    """Expand nested EditorConfig `{a,b}` alternatives into concrete patterns."""
     start = pattern.find("{")
     if start < 0:
         return [pattern]
-    end = pattern.find("}", start + 1)
+    depth = 0
+    end = -1
+    for index in range(start, len(pattern)):
+        if pattern[index] == "{":
+            depth += 1
+        elif pattern[index] == "}":
+            depth -= 1
+            if depth == 0:
+                end = index
+                break
     if end < 0:
         return [pattern]
+
+    alternatives: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for character in pattern[start + 1 : end]:
+        if character == "{":
+            depth += 1
+            current.append(character)
+        elif character == "}":
+            depth -= 1
+            current.append(character)
+        elif character == "," and depth == 0:
+            alternatives.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+    alternatives.append("".join(current))
+
     expanded: list[str] = []
-    for alternative in pattern[start + 1 : end].split(","):
-        expanded.extend(expand_editorconfig_braces(pattern[:start] + alternative + pattern[end + 1 :]))
+    for alternative in alternatives:
+        expanded.extend(
+            expand_editorconfig_braces(pattern[:start] + alternative + pattern[end + 1 :])
+        )
     return expanded
 
 
@@ -138,8 +167,14 @@ def apply_editorconfig(editorconfig: str, rule: str, path: str, severity: str) -
                     editorconfig_glob_to_regex(pattern).match(path.rsplit("/", 1)[-1])
                 )
             continue
-        if matches and line.startswith(f"dotnet_diagnostic.{rule}.severity"):
-            severity = line.split("=", 1)[1].strip()
+        if matches:
+            severity_match = re.match(
+                rf"dotnet_diagnostic\.{re.escape(rule)}\.severity\s*=\s*(\w+)",
+                line,
+                re.IGNORECASE,
+            )
+            if severity_match:
+                severity = severity_match.group(1).lower()
     return severity
 
 
@@ -573,6 +608,35 @@ class MeziantouAnalyzerTests(unittest.TestCase):
             self.assertEqual(
                 "default",
                 effective_diagnostic_severity("MA0009", "tests/Sample.cs", root),
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[src/{runtime,{tooling,samples}}/**/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            for path in (
+                "src/runtime/Sample.cs",
+                "src/tooling/Sample.cs",
+                "src/samples/Sample.cs",
+            ):
+                self.assertEqual(
+                    "error", effective_diagnostic_severity("MA0009", path, root)
+                )
+            self.assertEqual(
+                "default",
+                effective_diagnostic_severity("MA0009", "src/other/Sample.cs", root),
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[*.cs]\nDOTNET_DIAGNOSTIC.MA0009.SEVERITY = none\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "none", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
             )
 
     def test_nested_editorconfig_overrides_are_resolved(self) -> None:
