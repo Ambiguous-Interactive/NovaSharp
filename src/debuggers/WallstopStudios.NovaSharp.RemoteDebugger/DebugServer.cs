@@ -633,7 +633,17 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
             }
 
             SendMessage($"Error: {ex.DecoratedMessage}");
-            _requestPause = _errorRegEx.IsMatch(ex.Message);
+            try
+            {
+                _requestPause = _errorRegEx.IsMatch(ex.Message);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // A filter that cannot decide within its timeout must not replace
+                // the VM's normal script-error path; treat it as unmatched.
+                _requestPause = false;
+            }
+
             return IsPauseRequested();
         }
 

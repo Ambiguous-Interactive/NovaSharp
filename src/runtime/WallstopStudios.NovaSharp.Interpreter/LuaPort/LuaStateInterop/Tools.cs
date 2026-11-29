@@ -381,13 +381,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         /// <returns>A string with all string meta chars are replaced</returns>
         public static string ReplaceMetaChars(string input)
         {
+            // Lua format strings are not .NET regex input. A wall-clock timeout
+            // would replace deterministic formatting with an exception, so keep
+            // the original internal-parser behavior.
+#pragma warning disable MA0009 // Internal Lua format parser; timeout would change Lua behavior.
             return Regex.Replace(
                 input,
                 @"(\\)(\d{3}|[^\d])?",
-                new MatchEvaluator(ReplaceMetaCharsMatch),
-                RegexOptions.None,
-                TimeSpan.FromSeconds(1)
+                new MatchEvaluator(ReplaceMetaCharsMatch)
             );
+#pragma warning restore MA0009
         }
 
         private static string ReplaceMetaCharsMatch(Match m)
@@ -436,11 +439,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             destination.Write(StringFormat(format, parameters));
         }
 
+        // Lua format strings are not .NET regex input. A wall-clock timeout would
+        // replace deterministic formatting with an exception, so keep the
+        // original internal-parser behavior.
+#pragma warning disable MA0009 // Internal Lua format parser; timeout would change Lua behavior.
         internal static Regex FormatRegex = new(
-            @"\%(\d*\$)?([\'\#0\-\+ ]*)(\d*)(?:\.(\d*))?([hl])?([dioxXucsfeEgGpn%])",
-            RegexOptions.None,
-            TimeSpan.FromSeconds(1)
+            @"\%(\d*\$)?([\'\#0\-\+ ]*)(\d*)(?:\.(\d*))?([hl])?([dioxXucsfeEgGpn%])"
         );
+#pragma warning restore MA0009
 
         public static string StringFormat(string format, object parameter)
         {

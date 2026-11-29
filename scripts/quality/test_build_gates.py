@@ -377,6 +377,11 @@ class MeziantouAnalyzerTests(unittest.TestCase):
         editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
         for rule in MEZIANTOU_RULES:
             self.assertIn(f"dotnet_diagnostic.{rule}.severity = error", editorconfig, rule)
+            self.assertNotIn(
+                f"dotnet_diagnostic.{rule}.severity = none",
+                editorconfig,
+                f"{rule} must not be disabled by a later scoped section",
+            )
 
         build_props = ET.parse(REPO_ROOT / "Directory.Build.props").getroot()
         mode = next(

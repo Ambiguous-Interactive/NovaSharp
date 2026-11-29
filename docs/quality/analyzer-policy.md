@@ -70,9 +70,12 @@ remaining rules.
 
 `MA0150` has one documented narrow suppression in
 `UndisposableStreamTUnitTests`, which verifies the default object `ToString`
-fallback on purpose. Test interpolations are fixed with invariant formatting like
-production code; assertion and Lua-source text must not depend on the runner's
-culture.
+fallback on purpose. `MA0009` has two narrow suppressions in the LuaPort format
+parser: Lua format strings are not .NET regex input, and a wall-clock timeout
+would replace deterministic formatting with an exception. Test interpolations
+are fixed with invariant formatting like production code; assertion and
+Lua-source text must not depend on the runner's culture. Debugger error-filter
+regexes keep the timeout and treat a match timeout as an unmatched filter.
 
 `python3 scripts/quality/test_build_gates.py` builds a probe with all adopted
 rules and asserts every rule fires, then removes the rule scope and asserts the

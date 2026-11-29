@@ -332,7 +332,17 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.DebuggerLogic
             }
 
             Client.OnException(ex);
-            PauseRequested = ErrorRegex.IsMatch(ex.Message);
+            try
+            {
+                PauseRequested = ErrorRegex.IsMatch(ex.Message);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // A filter that cannot decide within its timeout must not replace
+                // the VM's normal script-error path; treat it as unmatched.
+                PauseRequested = false;
+            }
+
             return PauseRequested;
         }
 
