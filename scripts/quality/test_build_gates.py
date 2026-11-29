@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -54,8 +55,22 @@ MEZIANTOU_RULES = (
 )
 
 
-def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
-    """Translate an EditorConfig glob without letting single `*` cross `/`."""
+def expand_editorconfig_braces(pattern: str) -> list[str]:
+    """Expand EditorConfig `{a,b}` alternatives into concrete patterns."""
+    start = pattern.find("{")
+    if start < 0:
+        return [pattern]
+    end = pattern.find("}", start + 1)
+    if end < 0:
+        return [pattern]
+    expanded: list[str] = []
+    for alternative in pattern[start + 1 : end].split(","):
+        expanded.extend(expand_editorconfig_braces(pattern[:start] + alternative + pattern[end + 1 :]))
+    return expanded
+
+
+def translate_editorconfig_glob(pattern: str) -> str:
+    """Translate one EditorConfig glob without letting single `*` cross `/`."""
     output: list[str] = []
     index = 0
     while index < len(pattern):
@@ -94,7 +109,14 @@ def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
         else:
             output.append(re.escape(character))
             index += 1
-    return re.compile("^" + "".join(output) + "$")
+    return "".join(output)
+
+
+def editorconfig_glob_to_regex(pattern: str) -> re.Pattern[str]:
+    alternatives = expand_editorconfig_braces(pattern)
+    return re.compile(
+        "^(?:" + "|".join(translate_editorconfig_glob(item) for item in alternatives) + ")$"
+    )
 
 
 def apply_editorconfig(editorconfig: str, rule: str, path: str, severity: str) -> str:
@@ -134,7 +156,7 @@ def effective_diagnostic_severity(
         current = current / part
         directories.append(current)
 
-    configs: list[str] = []
+    configs: list[tuple[str, Path]] = []
     for directory in directories:
         config = directory / ".editorconfig"
         if not config.is_file():
@@ -142,12 +164,13 @@ def effective_diagnostic_severity(
         text = config.read_text(encoding="utf-8")
         if re.search(r"^\s*root\s*=\s*true\s*$", text, re.IGNORECASE | re.MULTILINE):
             configs = []
-        configs.append(text)
+        configs.append((text, directory))
 
-    normalized_path = path.replace("\\", "/")
+    target = root / path
     severity = "default"
-    for text in configs:
-        severity = apply_editorconfig(text, rule, normalized_path, severity)
+    for text, directory in configs:
+        relative_path = os.path.relpath(target, directory).replace(os.sep, "/")
+        severity = apply_editorconfig(text, rule, relative_path, severity)
     return severity
 
 
@@ -535,6 +558,23 @@ class MeziantouAnalyzerTests(unittest.TestCase):
                 "default", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
             )
 
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".editorconfig").write_text(
+                "[{src,lib}/*.cs]\ndotnet_diagnostic.MA0009.severity = error\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
+            )
+            self.assertEqual(
+                "error", effective_diagnostic_severity("MA0009", "lib/Sample.cs", root)
+            )
+            self.assertEqual(
+                "default",
+                effective_diagnostic_severity("MA0009", "tests/Sample.cs", root),
+            )
+
     def test_nested_editorconfig_overrides_are_resolved(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -545,7 +585,7 @@ class MeziantouAnalyzerTests(unittest.TestCase):
             nested = root / "src" / "nested"
             nested.mkdir(parents=True)
             (nested / ".editorconfig").write_text(
-                "[*.cs]\ndotnet_diagnostic.MA0009.severity = none\n",
+                "[deep/*.cs]\ndotnet_diagnostic.MA0009.severity = none\n",
                 encoding="utf-8",
             )
 
@@ -553,8 +593,12 @@ class MeziantouAnalyzerTests(unittest.TestCase):
                 "error", effective_diagnostic_severity("MA0009", "src/Sample.cs", root)
             )
             self.assertEqual(
-                "none",
+                "error",
                 effective_diagnostic_severity("MA0009", "src/nested/Sample.cs", root),
+            )
+            self.assertEqual(
+                "none",
+                effective_diagnostic_severity("MA0009", "src/nested/deep/Sample.cs", root),
             )
 
     def test_each_curated_rule_fires_and_clearing_the_scope_disables_it(self) -> None:

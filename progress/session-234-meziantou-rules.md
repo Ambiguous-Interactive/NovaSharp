@@ -43,8 +43,9 @@ adopt the high-value Meziantou culture, equality, regex, and `ToString` rules at
   that builds one file containing a violation for each adopted rule under the
   repository's own `.editorconfig`. It asserts every rule fires, resolves the
   effective severity for real runtime and test source paths across nested
-  `.editorconfig` files with EditorConfig-compatible glob semantics, and asserts
-  a clean rebuild after the rule scope is removed.
+  `.editorconfig` files with EditorConfig-compatible glob semantics (including
+  brace alternatives and nested-relative sections), and asserts a clean rebuild
+  after the rule scope is removed.
 - Extended the Lua corpus extractor to unwrap
   `string.Create(CultureInfo.InvariantCulture, ...)` and
   `FormattableString.Invariant(...)` only when the wrapper closes the first
