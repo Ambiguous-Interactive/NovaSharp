@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795899108559,
+  "lastUpdate": 1795911401099,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6046,6 +6046,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 839.321,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1df5d16ab2ea5dc94e1b0785936d88b729da7da7",
+          "message": "quality: add analyzer baseline, manifest, and time budget (#260)\n\n## Summary\n\nCompletes #243, the analyzer measurement slice of the quality platform\nepic #242. The build now records which analyzers load, what they cost,\nand whether expected analyzer assemblies silently stop flowing to a\nproject.\n\nCloses #243. Budget tightening after two weeks of CI data is tracked in\n#259.\n\n## Changes\n\n- Add `scripts/quality/analyzer-report.sh` and\n`scripts/quality/analyzer_report.py`:\n  build the full solution with\n  `-p:ReportAnalyzer=true -v:diag --no-incremental -m:1`, capture\n`artifacts/analyzer-report.log`, and parse\n`artifacts/analyzer-report.json`\nwith `buildMs`, `totalAnalyzerMs`, analyzer share, every compilation\nrequest,\n  per-project totals, and aggregated analyzer/source-generator data. The\nsingle-node build keeps Csc task identifiers unique while a table is\nemitted,\nso rows are attributed deterministically; the parser still routes\ninterleaved\n  rows by `TaskId` and fails closed on unattributed tables.\n- Add `scripts/quality/check_analyzer_manifest.py` and\n`docs/quality/analyzer-manifest.json`: enforce the expected\nproject/target\ncompilation matrix, SDK, test, benchmark, and interop analyzer\nexpectations\nper project and per target framework, projects that emit no analyzer\ntable,\n  stale not-loaded entries, successful builds, and the time budget.\n- Add `docs/quality/analyzer-baseline.json` with the single-node local\nmeasurement and a provisional 190000 ms budget, refreshed from the first\n  single-node CI artifact before merge.\n- Add `scripts/quality/test_analyzer_manifest.py` with 19 positive\ncontrols for\nparser attribution (including interleaved rows and TaskId reuse),\nmissing\n  reports, empty tables, missing analyzers/projects, missing expected\nproject/target compilations, per-target-framework gaps, stale not-loaded\n  entries, failed builds, and budget breaches.\n- Add the Ubuntu `analyzer-report` CI job with JSON artifact upload and\na\n  failure-only diagnostic log artifact.\n- Start `docs/quality/analyzer-policy.md` (error-only severity, adoption\nlifecycle, suppression, budget/contention policy, single-node\nmeasurement\n  rationale, ownership).\n- Add `scripts/quality/README.md`, update the script/documentation\nindexes, and\n  remove completed #243 from the `PLAN.md` Wave 1 list.\n\nNo production code or analyzer severity changes.\n\n## Review fixes\n\n- Every compilation request is recorded in `report.projects`, so a\nproject that\n  disables or loses analyzers cannot silently disappear from coverage.\n- Expected analyzer coverage is checked against each\nproject/target-framework\n  entry, not an aggregated project name.\n- The manifest now carries the expected project/target compilation\nmatrix, so a\ndisappearing target framework fails even when the project still compiles\nfor\n  another framework.\n- Removed the project-only build mode; the script always builds the full\n  solution because the manifest covers all projects.\n- Fail the checker on analyzer tables that cannot be attributed to a\ncompilation request, and return an actionable error for non-object JSON\n  instead of crashing.\n- Build the report with `-m:1` so concurrent Csc tasks cannot collide on\n  `TaskId`; test interleaved rows and sequential TaskId reuse.\n- Add a failure-only diagnostic-log artifact for CI RCA.\n\n## Baseline data\n\n| Build (ms) | Analyzer (ms) | Share |\n| ---: | ---: | ---: |\n| 216585 | 141745 | 65% (single-node local) |\n\nMeasured in Release on the full solution with `--no-incremental -m:1`.\nThe\nreport observed 12 analyzer assemblies across 13\nproject/target-framework\ncompilations with no unattributed analyzer sections. Analyzer time is\nsummed\nacross parallel analyzer execution inside Roslyn, so the share is a cost\ntrend,\nnot a wall-clock percentage.\n\n## Validation\n\n- `./scripts/quality/analyzer-report.sh`: 12 analyzers, 141.7s analyzer,\n  216.6s build, manifest and budget checks passed.\n- `python3 scripts/quality/test_analyzer_manifest.py`: 19 tests passed.\n- Fail-closed controls: missing report exits 1; missing\n`TUnit.Analyzers` entry\nexits 1; a 999999 ms report fails the budget; a project with no analyzer\ntable,\n  a missing target framework, and an unattributed analyzer table are all\n  reported.\n- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.\n- `./scripts/test/quick.sh`: 16350 passed, 0 failed, 0 skipped.\n- Markdown format/link, Liquid, spelling, PLAN hygiene, shell\nexecutable,\n  Python invocation, tooling consistency, and YAML lint checks passed.\n- `bash ./scripts/dev/pre-commit.sh` passed.\n- Two earlier PR CI runs were fully green before the single-node/review\nfixes;\n  the final run validates this head.\n\n## Review notes\n\n- Runner contention can inflate analyzer wall time; the policy requires\nan idle\nrerun before changing the budget. A deliberately contended parallel run\n  exceeded the budget and failed closed as intended.\n- Source generator timing is recorded in `report.generators` but\ndeliberately\n  not gated by the analyzer manifest yet; #259 can add it if useful.\n\n## Follow-ups\n\n- #259: tighten the analyzer budget from two weeks of CI measurements.\n- Continue Wave 1 with #244.",
+          "timestamp": "2026-11-28T16:11:17-08:00",
+          "tree_id": "6b1a1bbe5a44dce4153284708f668bc4071a59d3",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/1df5d16ab2ea5dc94e1b0785936d88b729da7da7"
+        },
+        "date": 1795911400738,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 393.599,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 429.682,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 425.936,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 596.194,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 662.687,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 659.581,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 657.221,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 715.641,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 713.536,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 687.662,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 781.698,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 763.601,
             "unit": "ns",
             "extra": ""
           }
