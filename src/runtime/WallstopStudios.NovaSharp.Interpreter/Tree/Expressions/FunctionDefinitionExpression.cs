@@ -356,8 +356,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
             using (bc.EnterSource(_begin))
             {
                 SymbolRef[] symbs = _closure
-                //.Select((s, idx) => s.CloneLocalAndSetFrame(_ClosureFrames[idx]))
-                .ToArray();
+                    //.Select((s, idx) => s.CloneLocalAndSetFrame(_ClosureFrames[idx]))
+                    .ToArray();
 
                 _closureInstruction = bc.EmitClosure(symbs, bc.GetJumpPointForNextInstruction());
                 int ops = postEmitter.Emit(bc);
