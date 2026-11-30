@@ -43,16 +43,16 @@ ATTRIBUTE_SECTION_PATTERN = re.compile(
 )
 USING_ALIAS_PATTERN = re.compile(
     r"\busing\s+(?P<alias>@?\w+)\s*=\s*(?:global::)?"
-    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;"
+    r"(?:\w+(?:::|\.))*SuppressMessage(?:Attribute)?\s*;"
 )
 GLOBAL_USING_ALIAS_PATTERN = re.compile(
     r"\bglobal\s+using\s+(?P<alias>@?\w+)\s*=\s*(?:global::)?"
-    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;"
+    r"(?:\w+(?:::|\.))*SuppressMessage(?:Attribute)?\s*;"
 )
 SUPPRESSION_ATTRIBUTE_NAMES = frozenset(
     {"SuppressMessage", "SuppressMessageAttribute"}
 )
-ATTRIBUTE_LIST_START_PREDECESSORS = "{};](,=:?><"
+ATTRIBUTE_LIST_START_PREDECESSORS = "{};](,=:?>[<"
 ATTRIBUTE_LIST_START_KEYWORDS = frozenset({"return", "throw", "yield", "case", "else"})
 BYTE_ORDER_MARK = "\ufeff"
 
@@ -176,6 +176,7 @@ def _skip_interpolation_hole(
 ) -> int:
     """Return the index after a raw-string interpolation hole closes."""
     depth = 0
+    ternary_depth = 0
     while index < len(text):
         character = text[index]
         if character == '"':
@@ -222,6 +223,23 @@ def _skip_interpolation_hole(
             _blank(buffer, index, end)
             index = end
             continue
+        if depth == 0 and character == "?":
+            if index + 1 < len(text) and text[index + 1] in ".[?":
+                index += 2
+                continue
+            ternary_depth += 1
+            index += 1
+            continue
+        if depth == 0 and character == ":":
+            if ternary_depth > 0:
+                ternary_depth -= 1
+            else:
+                end = text.find("}" * close_count, index + 1)
+                if end < 0:
+                    _blank(buffer, index, len(text))
+                    return len(text)
+                _blank(buffer, index, end)
+                return end + close_count
         if character == "{":
             depth += 1
         elif character == "}":
@@ -292,6 +310,41 @@ def _mask_character(text: str, buffer: list[str], start: int) -> int:
     return index
 
 
+INACTIVE_IF_PATTERN = re.compile(
+    r"#\s*if\s+\(?\s*false\s*\)?\s*(?://.*|/\*.*\*/)?\s*"
+)
+
+
+def _mask_inactive_if_false(
+    text: str, buffer: list[str], index: int
+) -> int:
+    """Mask a literal ``#if false`` branch and stop at ``#else``/``#elif``/``#endif``."""
+    line_start = text.rfind("\n", 0, index) + 1
+    line_end = text.find("\n", index)
+    line_end = len(text) if line_end < 0 else line_end
+    depth = 1
+    cursor = line_end + 1 if line_end < len(text) else len(text)
+    while cursor < len(text):
+        next_end = text.find("\n", cursor)
+        next_end = len(text) if next_end < 0 else next_end
+        line = text[cursor:next_end].lstrip()
+        if line.startswith("#"):
+            directive = line[1:].lstrip()
+            if re.match(r"if\b", directive):
+                depth += 1
+            elif re.match(r"endif\b", directive):
+                depth -= 1
+                if depth == 0:
+                    _blank(buffer, line_start, next_end)
+                    return next_end
+            elif depth == 1 and re.match(r"(?:else|elif)\b", directive):
+                _blank(buffer, line_start, cursor)
+                return cursor
+        cursor = next_end + 1 if next_end < len(text) else len(text)
+    _blank(buffer, line_start, len(text))
+    return len(text)
+
+
 def mask_non_code(text: str) -> str:
     """Return ``text`` with comments and literals replaced by spaces.
 
@@ -301,6 +354,14 @@ def mask_non_code(text: str) -> str:
     index = 0
     while index < len(text):
         character = text[index]
+        if character == "#":
+            line_start = text.rfind("\n", 0, index) + 1
+            if not text[line_start:index].strip():
+                line_end = text.find("\n", index)
+                line_end = len(text) if line_end < 0 else line_end
+                if INACTIVE_IF_PATTERN.fullmatch(text[index:line_end]):
+                    index = _mask_inactive_if_false(text, buffer, index)
+                    continue
         if character == "/" and index + 1 < len(text) and text[index + 1] == "/":
             end = text.find("\n", index)
             end = len(text) if end < 0 else end
@@ -653,13 +714,31 @@ def _global_suppression_aliases(masked: str) -> set[str]:
     }
 
 
+def _is_collection_expression(
+    masked: str, list_start: int, list_end: int
+) -> bool:
+    """Distinguish an expression collection from a declaration attribute list."""
+    section = masked[list_start + 1 : list_end]
+    if re.match(
+        r"\s*(?:assembly|module|return|field|method|param|property|type|event)\s*:",
+        section,
+    ):
+        return False
+    after = list_end + 1
+    while after < len(masked) and masked[after].isspace():
+        after += 1
+    if after >= len(masked):
+        return False
+    return masked[after] in ";,)]}"
+
+
 def _scan_attributes(
     path: str, original: str, masked: str, names: frozenset[str]
 ) -> list[Suppression]:
     suppressions: list[Suppression] = []
     for list_start in _attribute_list_starts(masked):
         list_end = _matching_bracket(masked, list_start)
-        if list_end < 0:
+        if list_end < 0 or _is_collection_expression(masked, list_start, list_end):
             continue
         for section_start, section_end in _top_level_ranges(
             masked, list_start + 1, list_end
@@ -733,6 +812,41 @@ def _validate(suppression: Suppression) -> Violation | None:
     return None
 
 
+def _read_source(path: Path) -> str:
+    """Decode a C# source file from its BOM-detected encoding."""
+    raw = path.read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw[3:].decode("utf-8")
+    if raw.startswith(b"\xff\xfe"):
+        return raw[2:].decode("utf-16-le")
+    if raw.startswith(b"\xfe\xff"):
+        return raw[2:].decode("utf-16-be")
+    return raw.decode("utf-8")
+
+
+def _iter_cs_files(source_root: Path, report: Report):
+    """Yield C# files, recording directories that cannot be traversed."""
+    traversal_errors: list[Violation] = []
+
+    def onerror(error: OSError) -> None:
+        filename = os.fsdecode(error.filename) if error.filename else source_root.as_posix()
+        traversal_errors.append(
+            Violation(
+                Suppression(filename, 1, "scan", (), None),
+                f"could not traverse source directory: {error}",
+            )
+        )
+
+    for directory, dirnames, filenames in os.walk(source_root, onerror=onerror):
+        dirnames[:] = sorted(
+            name for name in dirnames if name not in SKIPPED_DIRECTORY_NAMES
+        )
+        for filename in sorted(filenames):
+            if filename.endswith(".cs"):
+                yield Path(directory) / filename
+    report.violations.extend(traversal_errors)
+
+
 def scan_tree(root: Path) -> Report:
     report = Report()
     source_root = root / SOURCE_DIRECTORY
@@ -770,14 +884,19 @@ def scan_tree(root: Path) -> Report:
         project_cache[directory] = source_root
         return source_root
 
-    for candidate in sorted(source_root.rglob("*.cs")):
-        relative_to_source = candidate.relative_to(source_root)
-        if any(part in SKIPPED_DIRECTORY_NAMES for part in relative_to_source.parts):
-            continue
+    for candidate in _iter_cs_files(source_root, report):
         relative = candidate.relative_to(root).as_posix()
         report.scanned_files += 1
         try:
-            text = candidate.read_text(encoding="utf-8", errors="replace")
+            text = _read_source(candidate)
+        except UnicodeError as error:
+            report.violations.append(
+                Violation(
+                    Suppression(relative, 1, "scan", (), None),
+                    f"could not decode C# source: {error}",
+                )
+            )
+            continue
         except OSError as error:
             report.violations.append(
                 Violation(
@@ -786,8 +905,6 @@ def scan_tree(root: Path) -> Report:
                 )
             )
             continue
-        if text.startswith(BYTE_ORDER_MARK):
-            text = " " + text[1:]
 
         masked = mask_non_code(text)
         project = compilation_root(candidate.parent)

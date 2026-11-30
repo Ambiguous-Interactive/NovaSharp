@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import codecs
 import importlib.util
 import json
 import os
@@ -463,6 +464,98 @@ class SuppressionAuditTests(unittest.TestCase):
         )
         self.assertEqual(0, result.returncode, result.stderr)
 
+    def test_detects_namespace_alias_chain_suppressions(self) -> None:
+        self.write(
+            "NamespaceAliasChain.cs",
+            suppression_source(
+                "using CA = System.Diagnostics.CodeAnalysis;",
+                "using SM = CA.SuppressMessageAttribute;",
+                '[SM("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_ignores_collection_expressions_of_non_attribute_calls(self) -> None:
+        self.write(
+            "CollectionExpression.cs",
+            suppression_source(
+                "using System;",
+                'class Sample { int[] F() => [SuppressMessage("Design", "CA1024")]; int SuppressMessage(string a, string b) => 1; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual([], report.suppressions)
+
+    def test_interpolation_format_text_does_not_hide_later_suppressions(self) -> None:
+        self.write(
+            "FormatText.cs",
+            suppression_source(
+                'class Sample { string text = $"{42:/*}"; }',
+                "#pragma warning disable RS0030",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_decodes_utf16_source(self) -> None:
+        path = self.root / "src" / "Utf16.cs"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(
+            codecs.BOM_UTF16_LE
+            + "#pragma warning disable RS0030\n".encode("utf-16-le")
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_fails_on_undecodable_source(self) -> None:
+        path = self.root / "src" / "Invalid.cs"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"\xff\xff#pragma warning disable RS0030\n")
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertIn("could not decode C# source", report.violations[0].message)
+
+    def test_records_unreadable_directories(self) -> None:
+        self.write("Good.cs", "class Sample { }\n")
+
+        def failing_walk(root, onerror=None):
+            onerror(
+                OSError(13, "Permission denied", str(Path(root) / "blocked"))
+            )
+            return
+            yield
+
+        with mock.patch.object(MODULE.os, "walk", failing_walk):
+            report = MODULE.scan_tree(self.root)
+        self.assertTrue(
+            any(
+                "could not traverse source directory" in violation.message
+                for violation in report.violations
+            )
+        )
+
+    def test_ignores_inactive_if_false_regions(self) -> None:
+        self.write(
+            "Inactive.cs",
+            suppression_source(
+                "#if false",
+                '[SuppressMessage("Design", "CA1024")]',
+                'var text = "unterminated;',
+                "/* unterminated comment",
+                "#endif",
+                "#pragma warning disable RS0030",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
             "Missing.cs",
@@ -684,7 +777,7 @@ class SuppressionAuditTests(unittest.TestCase):
     def test_unreadable_source_fails(self) -> None:
         self.write("Unreadable.cs", "class Sample { }\n")
         with mock.patch.object(
-            Path, "read_text", side_effect=OSError("permission denied")
+            MODULE, "_read_source", side_effect=OSError("permission denied")
         ):
             report = MODULE.scan_tree(self.root)
         self.assertEqual(1, len(report.violations))
