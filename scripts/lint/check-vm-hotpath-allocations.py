@@ -52,11 +52,14 @@ QUALIFIED_LIST_LUAVALUE = (
     rf"(?:(?:global::)?System\.Collections\.Generic\.)?List\s*<\s*{QUALIFIED_LUAVALUE}\s*>"
 )
 LUAVALUE_MEMBER_PATTERN = re.compile(rf"\b{QUALIFIED_LUAVALUE}\.")
+MULTILINE_ARRAY_ALLOCATION_START_PATTERN = re.compile(
+    rf"^(?:\{{|new\s+{QUALIFIED_LUAVALUE}\s*\[|new\s*\[|\[)"
+)
 MULTILINE_ARRAY_ASSIGNMENT_PATTERN = re.compile(
     rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*$"
 )
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
-    rf"(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>|\bdefault\s*\(|\bnull\b)"
+    rf"(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>|\bdefault\b|\bnull\b)"
 )
 TARGET_TYPED_NEW_EXPRESSION_PATTERN = re.compile(
     r"^\s*(?:(?:context|executionContext)\s*:\s*)?new\s*\("
@@ -72,7 +75,8 @@ RULES = [
             rf"\b(?:"
             rf"new\s+{QUALIFIED_LIST_LUAVALUE}\s*\(|"
             rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*new\s*\(|"
-            rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*\[)"
+            rf"(?:List|IList|ICollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[|"
+            rf"(?:IEnumerable|IReadOnlyList|IReadOnlyCollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[[^\]])"
         ),
         "new List<LuaValue> in a VM opcode/call path allocates a collection.",
     ),
@@ -417,6 +421,7 @@ def matching_rules(
 
     if (
         pending_multiline_array_assignment
+        and MULTILINE_ARRAY_ALLOCATION_START_PATTERN.search(code.strip())
         and not ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN.search(code)
         and not re.fullmatch(r"\[\s*\]\s*;?", code.strip())
     ):
@@ -522,6 +527,14 @@ def run_self_tests() -> None:
         ),
         ("List<LuaValue> values = [LuaValue.Nil];", None, {"new-list-luavalue"}),
         ("List<LuaValue> values = [];", None, {"new-list-luavalue"}),
+        ("IList<LuaValue> values = [value];", None, {"new-list-luavalue"}),
+        ("ICollection<LuaValue> values = [];", None, {"new-list-luavalue"}),
+        ("IEnumerable<LuaValue> values = [];", None, set()),
+        ("IEnumerable<LuaValue> values = [value];", None, {"new-list-luavalue"}),
+        ("existingValues;", None, set(), False, False, False, True),
+        ("default;", None, set(), False, False, False, True),
+        ("[value];", None, {"new-luavalue-array"}, False, False, False, True),
+        ("[ ];", None, set(), False, False, False, True),
         ("LuaValue.Nil,", None, {"new-luavalue-array"}, False, False, True),
         ("return new[] { LuaValue.Nil };", "LuaValue[]", {"new-luavalue-array"}),
         ("private static LuaValue Make() => new(DataType.Nil, null);", "LuaValue", set()),
