@@ -36,17 +36,18 @@ PRAGMA_PATTERN = re.compile(
     r"^[ \t]*#[ \t]*pragma[ \t]+warning[ \t]+disable[ \t]*(?P<ids>[^\r\n]*)",
     re.MULTILINE,
 )
+IDENTIFIER_PATTERN = r"(?:\w|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})+"
 ATTRIBUTE_SECTION_PATTERN = re.compile(
     r"\s*(?:(?:assembly|module|return|field|method|param|property|type|event)"
     r"\s*:\s*)?"
-    r"(?P<name>@?\w+(?:(?:::|\.)@?\w+)*)\s*\("
+    rf"(?P<name>@?{IDENTIFIER_PATTERN}(?:(?:::|\.)@?{IDENTIFIER_PATTERN})*)\s*\("
 )
 USING_ALIAS_PATTERN = re.compile(
-    r"\busing\s+(?P<alias>@?\w+)\s*=\s*(?:global::)?"
+    rf"\busing\s+(?P<alias>@?{IDENTIFIER_PATTERN})\s*=\s*(?:global::)?"
     r"(?:\w+(?:::|\.))*SuppressMessage(?:Attribute)?\s*;"
 )
 GLOBAL_USING_ALIAS_PATTERN = re.compile(
-    r"\bglobal\s+using\s+(?P<alias>@?\w+)\s*=\s*(?:global::)?"
+    rf"\bglobal\s+using\s+(?P<alias>@?{IDENTIFIER_PATTERN})\s*=\s*(?:global::)?"
     r"(?:\w+(?:::|\.))*SuppressMessage(?:Attribute)?\s*;"
 )
 SUPPRESSION_ATTRIBUTE_NAMES = frozenset(
@@ -702,13 +703,26 @@ def _scan_pragmas(path: str, original: str, masked: str) -> list[Suppression]:
     return suppressions
 
 
+INVALID_RULE_VALUES = frozenset(
+    {
+        "null",
+        "default",
+        "string.Empty",
+        "String.Empty",
+        "System.String.Empty",
+        "global::System.String.Empty",
+    }
+)
+
+
 def _rule_identifier(masked: str, original: str) -> str:
     check_id = _string_expression(masked, original)
     if check_id is not None:
         return check_id.split(":", 1)[0].strip()
-    if masked.strip():
-        return "<constant>"
-    return ""
+    stripped = masked.strip().rstrip("!")
+    if not stripped or stripped in INVALID_RULE_VALUES:
+        return ""
+    return "<constant>"
 
 
 def _attribute_rules(
@@ -807,9 +821,21 @@ def _attribute_list_starts(masked: str) -> list[int]:
     return starts
 
 
+def _decode_identifier(identifier: str) -> str:
+    identifier = identifier.replace("@", "")
+
+    def replace(match: re.Match[str]) -> str:
+        code_point = int(match.group(1) or match.group(2), 16)
+        return chr(code_point) if code_point <= 0x10FFFF else match.group(0)
+
+    return re.sub(
+        r"\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})", replace, identifier
+    )
+
+
 def _suppression_attribute_names(masked: str) -> frozenset[str]:
     aliases = {
-        match.group("alias").lstrip("@")
+        _decode_identifier(match.group("alias"))
         for match in USING_ALIAS_PATTERN.finditer(masked)
     }
     return SUPPRESSION_ATTRIBUTE_NAMES | aliases
@@ -817,7 +843,7 @@ def _suppression_attribute_names(masked: str) -> frozenset[str]:
 
 def _global_suppression_aliases(masked: str) -> set[str]:
     return {
-        match.group("alias").lstrip("@")
+        _decode_identifier(match.group("alias"))
         for match in GLOBAL_USING_ALIAS_PATTERN.finditer(masked)
     }
 
@@ -856,7 +882,9 @@ def _scan_attributes(
             )
             if match is None:
                 continue
-            name = re.split(r"::|\.", match.group("name").replace("@", ""))[-1]
+            name = re.split(
+                r"::|\.", _decode_identifier(match.group("name"))
+            )[-1]
             if name not in names:
                 continue
             opening = match.end() - 1
@@ -924,12 +952,14 @@ def _read_source(path: Path) -> str:
     """Decode a C# source file from its BOM-detected encoding."""
     raw = path.read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
-        return raw[3:].decode("utf-8")
-    if raw.startswith(b"\xff\xfe"):
-        return raw[2:].decode("utf-16-le")
-    if raw.startswith(b"\xfe\xff"):
-        return raw[2:].decode("utf-16-be")
-    return raw.decode("utf-8")
+        text = raw[3:].decode("utf-8")
+    elif raw.startswith(b"\xff\xfe"):
+        text = raw[2:].decode("utf-16-le")
+    elif raw.startswith(b"\xfe\xff"):
+        text = raw[2:].decode("utf-16-be")
+    else:
+        text = raw.decode("utf-8")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _iter_cs_files(source_root: Path, report: Report):

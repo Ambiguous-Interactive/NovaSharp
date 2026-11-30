@@ -37,19 +37,20 @@ and finish the analyzer foundation's remaining policy gap.
   comma-combined attribute lists. It reports suppression counts per analyzer
   rule, supports `--json`, emits GitHub annotations, and fails closed when the
   source directory is missing or a file cannot be read.
-- Added `scripts/lint/test_check_suppressions.py` with 65 controls: justified and
-  unjustified pragmas and attributes, missing rule IDs, constant rule ID
+- Added `scripts/lint/test_check_suppressions.py` with 68 controls: justified and
+  unjustified pragmas and attributes, missing, null, empty, and constant rule ID
   expressions, short and non-literal justifications, block-comment
   justifications with URLs, concatenated, verbatim, raw, and multiline raw
   string justifications, decoded escape and raw indentation lengths, combined,
-  multiline, aliased, local/global aliased, escaped, namespace-alias-chained,
-  colon-form, lambda, and generic type-parameter attribute lists, parameter
-  attributes, comment/string/raw-string/interpolation decoys, suppressions
-  inside interpolation holes with `global::` and named-argument colons,
-  interpolation format text, inactive `#if false`/`#elif false`/`#if true`
-  branches and region text, collection expressions, UTF-16 and invalid source
-  encodings, `bin/` and `obj/` skipping (including a checkout below a directory
-  named `obj`), project-scoped global aliases, index-snapshot `--staged` mode
+  multiline, aliased, local/global aliased, escaped, Unicode-escaped,
+  namespace-alias-chained, colon-form, lambda, and generic type-parameter
+  attribute lists, parameter attributes,
+  comment/string/raw-string/interpolation decoys, suppressions inside
+  interpolation holes with `global::` and named-argument colons, interpolation
+  format text, inactive `#if false`/`#elif false`/`#if true` branches and region
+  text, collection expressions, UTF-16, CR-only, and invalid source encodings,
+  `bin/` and `obj/` skipping (including a checkout below a directory named
+  `obj`), project-scoped global aliases, index-snapshot `--staged` mode
   (including unchanged committed files), unreadable files and directories, CLI
   exit codes and JSON, and a repository-wide positive control. Interpolation
   holes are scanned structurally, including raw-string holes, so nested strings,
@@ -108,7 +109,10 @@ CodeRabbit and the OpenAI review flagged gaps that are now covered by tests:
 - preprocessor directive text such as `#region Don't remove this` is not parsed
   as a character literal;
 - constant `CheckId` expressions are accepted as named rules and reported as
-  `<constant>`;
+  `<constant>`; `null`, `default`, empty literals, and `string.Empty` are
+  rejected;
+- Unicode-escaped attribute and alias identifiers are decoded before matching;
+- CR-only source newlines are normalized while preserving line numbers;
 - pre-commit triggers include renamed C# files;
 - interpolation format text (`$"{42:/*}"`) is literal, while `global::` alias
   qualifiers and named-argument colons are not format separators;
@@ -148,7 +152,7 @@ focused local batch run of the fixture reports `PASS` with rc 0.
 
 - `python3 scripts/lint/check-suppressions.py`: 839 files scanned, 268
   suppressions, 0 violations. Rule counts are reported per analyzer ID.
-- `python3 scripts/lint/test_check_suppressions.py`: 65 passed.
+- `python3 scripts/lint/test_check_suppressions.py`: 68 passed.
 - End-to-end positive control: a scratch file with an unjustified
   `#pragma warning disable RS0030` exited 1 with an actionable file/line
   message; adding the justification made the same tree exit 0.

@@ -670,6 +670,39 @@ class SuppressionAuditTests(unittest.TestCase):
         self.assertEqual([], report.violations)
         self.assertEqual(("<constant>",), report.suppressions[0].rules)
 
+    def test_rejects_null_and_empty_constant_rule_ids(self) -> None:
+        for index, value in enumerate(("null", '""', "string.Empty")):
+            self.write(
+                f"InvalidRule{index}.cs",
+                suppression_source(
+                    f'[SuppressMessage("Design", {value}, Justification = "The method preserves the public API.")]',
+                    "class Sample { }",
+                ),
+            )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(3, len(report.violations))
+
+    def test_decodes_unicode_escapes_in_attribute_identifiers(self) -> None:
+        self.write(
+            "UnicodeIdentifier.cs",
+            suppression_source(
+                'using \\u0053M = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;',
+                '[\\u0053M("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_recognizes_cr_only_line_endings(self) -> None:
+        path = self.root / "src" / "CrOnly.cs"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"class Sample\r{\r#pragma warning disable RS0030\r}\r")
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(3, report.violations[0].suppression.line)
+
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
             "Missing.cs",
