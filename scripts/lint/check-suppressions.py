@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,7 +38,7 @@ PRAGMA_PATTERN = re.compile(
 ATTRIBUTE_SECTION_PATTERN = re.compile(
     r"\s*(?:(?:assembly|module|return|field|method|param|property|type|event)"
     r"\s*:\s*)?"
-    r"(?P<name>(?:(?:\w+::)?(?:\w+)\.)*\w+)\s*\("
+    r"(?P<name>\w+(?:(?:::|\.)\w+)*)\s*\("
 )
 USING_ALIAS_PATTERN = re.compile(
     r"^[ \t]*(?:global\s+)?using\s+(?P<alias>\w+)\s*=\s*(?:global::)?"
@@ -126,103 +127,59 @@ def _blank(buffer: list[str], start: int, end: int) -> None:
             buffer[index] = " "
 
 
+def _copy_masked_code(
+    text: str, buffer: list[str], start: int, end: int
+) -> None:
+    """Mask a code region while leaving its non-literal syntax visible."""
+    if end <= start:
+        return
+    buffer[start:end] = list(mask_non_code(text[start:end]))
+
+
 def _mask_string(
     text: str, buffer: list[str], start: int, verbatim: bool, interpolated: bool
 ) -> int:
     """Mask a regular, verbatim, or interpolated string whose quote is at ``start``.
 
-    Interpolation holes are scanned structurally so nested strings, characters,
-    comments, and braces cannot terminate the outer literal early.
+    Literal text is blanked. Interpolation holes are masked as code so nested
+    strings and comments cannot terminate the outer literal, while suppressions
+    on expressions inside the hole stay visible to the attribute scanner.
     """
     index = start + 1
-    depth = 0
+    literal_start = index
     while index < len(text):
         character = text[index]
-        if depth == 0:
-            if character == "\\" and not verbatim:
+        if character == "\\" and not verbatim:
+            index += 2
+            continue
+        if character == '"':
+            if verbatim and index + 1 < len(text) and text[index + 1] == '"':
                 index += 2
                 continue
-            if character == '"':
-                if (
-                    verbatim
-                    and index + 1 < len(text)
-                    and text[index + 1] == '"'
-                ):
-                    index += 2
-                    continue
-                index += 1
-                break
-            if interpolated and character == "{":
-                if index + 1 < len(text) and text[index + 1] == "{":
-                    index += 2
-                    continue
-                depth = 1
-                index += 1
+            _blank(buffer, literal_start, index + 1)
+            buffer[start] = '"'
+            buffer[index] = '"'
+            return index + 1
+        if interpolated and character == "{":
+            if index + 1 < len(text) and text[index + 1] == "{":
+                index += 2
                 continue
-            if interpolated and character == "}":
-                if index + 1 < len(text) and text[index + 1] == "}":
-                    index += 2
-                    continue
-            index += 1
+            _blank(buffer, literal_start, index)
+            hole_start = index + 1
+            hole_end = _skip_interpolation_hole(text, buffer, hole_start, 1)
+            _copy_masked_code(text, buffer, hole_start, hole_end - 1)
+            literal_start = hole_end
+            index = hole_end
             continue
-
-        if character == '"':
-            if text.startswith('"""', index):
-                index = _mask_raw_string(text, buffer, index, 0)
-            else:
-                index = _mask_string(
-                    text, buffer, index, verbatim=False, interpolated=False
-                )
-            continue
-        if character in "$@":
-            run_end = index
-            while run_end < len(text) and text[run_end] in "$@":
-                run_end += 1
-            if run_end < len(text) and text[run_end] == '"':
-                prefix = text[index:run_end]
-                if text.startswith('"""', run_end):
-                    index = _mask_raw_string(
-                        text, buffer, run_end, prefix.count("$")
-                    )
-                else:
-                    index = _mask_string(
-                        text,
-                        buffer,
-                        run_end,
-                        verbatim="@" in prefix,
-                        interpolated="$" in prefix,
-                    )
+        if interpolated and character == "}":
+            if index + 1 < len(text) and text[index + 1] == "}":
+                index += 2
                 continue
-            index = run_end
-            continue
-        if character == "'":
-            index = _mask_character(text, buffer, index)
-            continue
-        if character == "/" and index + 1 < len(text) and text[index + 1] == "/":
-            end = text.find("\n", index)
-            end = len(text) if end < 0 else end
-            _blank(buffer, index, end)
-            index = end
-            continue
-        if character == "/" and index + 1 < len(text) and text[index + 1] == "*":
-            end = text.find("*/", index + 2)
-            end = len(text) if end < 0 else end + 2
-            _blank(buffer, index, end)
-            index = end
-            continue
-        if character == "{":
-            depth += 1
-        elif character == "}":
-            depth -= 1
         index += 1
 
-    end = min(index, len(text))
-    _blank(buffer, start, end)
-    # Keep the delimiters so string-expression parsing can still see literals.
+    _blank(buffer, literal_start, len(text))
     buffer[start] = '"'
-    if end > start and text[end - 1] == '"':
-        buffer[end - 1] = '"'
-    return index
+    return len(text)
 
 
 def _skip_interpolation_hole(
@@ -297,26 +254,40 @@ def _mask_raw_string(
     if dollar_count == 0:
         closing = text.find(delimiter, start + quote_count)
         end = len(text) if closing < 0 else closing + quote_count
-    else:
-        index = start + quote_count
-        end = len(text)
-        while index < len(text):
-            if text.startswith(delimiter, index):
-                end = index + quote_count
-                break
-            if text.startswith("{" * dollar_count, index):
-                index = _skip_interpolation_hole(
-                    text, buffer, index + dollar_count, dollar_count
-                )
-                continue
-            index += 1
-    _blank(buffer, start, end)
+        _blank(buffer, start, end)
+        for offset in range(quote_count):
+            buffer[start + offset] = '"'
+        if closing >= 0:
+            for offset in range(quote_count):
+                buffer[end - quote_count + offset] = '"'
+        return end
+
+    index = start + quote_count
+    literal_start = index
+    while index < len(text):
+        if text.startswith(delimiter, index):
+            end = index + quote_count
+            _blank(buffer, literal_start, end)
+            for offset in range(quote_count):
+                buffer[start + offset] = '"'
+                buffer[end - quote_count + offset] = '"'
+            return end
+        if text.startswith("{" * dollar_count, index):
+            _blank(buffer, literal_start, index)
+            hole_start = index + dollar_count
+            hole_end = _skip_interpolation_hole(
+                text, buffer, hole_start, dollar_count
+            )
+            _copy_masked_code(text, buffer, hole_start, hole_end - dollar_count)
+            literal_start = hole_end
+            index = hole_end
+            continue
+        index += 1
+
+    _blank(buffer, literal_start, len(text))
     for offset in range(quote_count):
         buffer[start + offset] = '"'
-    if end >= start + quote_count and text[end - quote_count : end] == delimiter:
-        for offset in range(quote_count):
-            buffer[end - quote_count + offset] = '"'
-    return end
+    return len(text)
 
 
 def _mask_character(text: str, buffer: list[str], start: int) -> int:
@@ -705,7 +676,7 @@ def _scan_attributes(
             )
             if match is None:
                 continue
-            name = match.group("name").rsplit(".", 1)[-1]
+            name = re.split(r"::|\.", match.group("name"))[-1]
             if name not in names:
                 continue
             opening = match.end() - 1
@@ -769,7 +740,7 @@ def _validate(suppression: Suppression) -> Violation | None:
     return None
 
 
-def scan_tree(root: Path) -> Report:
+def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
     report = Report()
     source_root = root / SOURCE_DIRECTORY
     if not source_root.is_dir():
@@ -786,34 +757,61 @@ def scan_tree(root: Path) -> Report:
             )
         )
         return report
+    if restrict_paths is not None and not restrict_paths:
+        return report
 
-    cached_files: list[tuple[str, str, str]] = []
-    global_names: set[str] = set(SUPPRESSION_ATTRIBUTE_NAMES)
+    cached_files: list[tuple[str, str, str, Path]] = []
+    project_cache: dict[Path, Path] = {}
+    global_names_by_project: dict[Path, set[str]] = {}
+
+    def compilation_root(directory: Path) -> Path:
+        cached = project_cache.get(directory)
+        if cached is not None:
+            return cached
+        current = directory
+        while True:
+            if next(current.glob("*.csproj"), None) is not None:
+                project_cache[directory] = current
+                return current
+            if current == source_root:
+                break
+            current = current.parent
+        project_cache[directory] = source_root
+        return source_root
+
     for candidate in sorted(source_root.rglob("*.cs")):
         relative_to_source = candidate.relative_to(source_root)
         if any(part in SKIPPED_DIRECTORY_NAMES for part in relative_to_source.parts):
             continue
         relative = candidate.relative_to(root).as_posix()
-        report.scanned_files += 1
+        audited = restrict_paths is None or relative in restrict_paths
+        if audited:
+            report.scanned_files += 1
         try:
             text = candidate.read_text(encoding="utf-8", errors="replace")
         except OSError as error:
-            report.violations.append(
-                Violation(
-                    Suppression(relative, 1, "scan", (), None),
-                    f"could not read C# source: {error}",
+            if audited:
+                report.violations.append(
+                    Violation(
+                        Suppression(relative, 1, "scan", (), None),
+                        f"could not read C# source: {error}",
+                    )
                 )
-            )
             continue
         if text.startswith(BYTE_ORDER_MARK):
             text = " " + text[1:]
 
         masked = mask_non_code(text)
-        cached_files.append((relative, text, masked))
-        global_names.update(_global_suppression_aliases(masked))
+        project = compilation_root(candidate.parent)
+        global_names_by_project.setdefault(project, set()).update(
+            _global_suppression_aliases(masked)
+        )
+        if audited:
+            cached_files.append((relative, text, masked, project))
 
-    for relative, text, masked in cached_files:
-        attribute_names = _suppression_attribute_names(masked) | global_names
+    for relative, text, masked, project in cached_files:
+        project_names = global_names_by_project.get(project, set())
+        attribute_names = _suppression_attribute_names(masked) | project_names
         suppressions = _scan_pragmas(relative, text, masked)
         suppressions.extend(
             _scan_attributes(relative, text, masked, attribute_names)
@@ -824,6 +822,37 @@ def scan_tree(root: Path) -> Report:
             if violation is not None:
                 report.violations.append(violation)
     return report
+
+
+def _staged_cs_paths(root: Path) -> set[str] | None:
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "diff",
+                "--cached",
+                "--name-only",
+                "--diff-filter=ACM",
+                "--",
+                "src/*.cs",
+            ],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as error:
+        print(f"error: could not inspect the Git index: {error}", file=sys.stderr)
+        return None
+    if result.returncode != 0:
+        print(
+            f"error: git diff --cached failed: {result.stderr.strip()}",
+            file=sys.stderr,
+        )
+        return None
+    return {
+        Path(line).as_posix() for line in result.stdout.splitlines() if line.strip()
+    }
 
 
 def _print_human_report(report: Report) -> None:
@@ -852,9 +881,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print the machine-readable report instead of the human summary.",
     )
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="Audit only C# files staged in Git; global aliases are still read from the tree.",
+    )
     arguments = parser.parse_args(argv)
 
-    report = scan_tree(arguments.root.resolve())
+    restrict_paths: set[str] | None = None
+    if arguments.staged:
+        restrict_paths = _staged_cs_paths(arguments.root.resolve())
+        if restrict_paths is None:
+            return 2
+
+    report = scan_tree(arguments.root.resolve(), restrict_paths)
     if arguments.json:
         print(json.dumps(report.to_json(), indent=2))
     else:

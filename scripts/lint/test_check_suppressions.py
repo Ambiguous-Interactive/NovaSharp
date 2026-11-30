@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -292,6 +293,136 @@ class SuppressionAuditTests(unittest.TestCase):
         )
         report = MODULE.scan_tree(self.root)
         self.assertEqual(1, len(report.violations))
+
+    def test_detects_suppressions_inside_interpolation_holes(self) -> None:
+        self.write(
+            "HoleAttribute.cs",
+            suppression_source(
+                "using System;",
+                'class Sample { string text = $"{(Func<int>)([SuppressMessage("Design", "CA1024")] () => 1)}"; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_justified_suppressions_inside_interpolation_holes(self) -> None:
+        self.write(
+            "HoleAttributeGood.cs",
+            suppression_source(
+                "using System;",
+                'class Sample { string text = $"{(Func<int>)([SuppressMessage("Design", "CA1024", Justification = "The lambda preserves the public API.")] () => 1)}"; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+
+    def test_detects_namespace_alias_qualified_suppressions(self) -> None:
+        self.write(
+            "NamespaceAlias.cs",
+            suppression_source(
+                "using CA = System.Diagnostics.CodeAnalysis;",
+                '[CA::SuppressMessage("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_justified_namespace_alias_suppressions(self) -> None:
+        self.write(
+            "NamespaceAliasGood.cs",
+            suppression_source(
+                "using CA = System.Diagnostics.CodeAnalysis;",
+                '[CA::SuppressMessage("Design", "CA1024", Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+
+    def test_global_alias_does_not_leak_across_projects(self) -> None:
+        self.write("ProjA/ProjA.csproj", "<Project />\n")
+        self.write(
+            "ProjA/GlobalUsings.cs",
+            suppression_source(
+                "global using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;",
+            ),
+        )
+        self.write("ProjB/ProjB.csproj", "<Project />\n")
+        self.write(
+            "ProjB/UsesUnrelated.cs",
+            suppression_source(
+                '[SM("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual([], report.suppressions)
+
+    def test_global_alias_applies_within_its_project(self) -> None:
+        self.write("ProjA/ProjA.csproj", "<Project />\n")
+        self.write(
+            "ProjA/GlobalUsings.cs",
+            suppression_source(
+                "global using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;",
+            ),
+        )
+        self.write(
+            "ProjA/UsesAlias.cs",
+            suppression_source(
+                '[SM("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_restricted_scan_ignores_unstaged_files(self) -> None:
+        self.write("Good.cs", "class Sample { }\n")
+        self.write("Bad.cs", "#pragma warning disable RS0030\n")
+        report = MODULE.scan_tree(self.root, {"src/Good.cs"})
+        self.assertEqual([], report.violations)
+        self.assertEqual(1, report.scanned_files)
+
+    @unittest.skipUnless(shutil.which("git"), "git is required for staged-mode test")
+    def test_staged_mode_audits_only_staged_files(self) -> None:
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "tests@example.com"],
+            cwd=self.root,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "NovaSharp Tests"],
+            cwd=self.root,
+            check=True,
+        )
+        self.write("Good.cs", "class Sample { }\n")
+        self.write("Bad.cs", "#pragma warning disable RS0030\n")
+        subprocess.run(
+            ["git", "add", "src/Good.cs"], cwd=self.root, check=True
+        )
+        command = [
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--root",
+            str(self.root),
+            "--staged",
+        ]
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        subprocess.run(["git", "add", "src/Bad.cs"], cwd=self.root, check=True)
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True
+        )
+        self.assertEqual(1, result.returncode)
+        self.assertIn("src/Bad.cs:1:", result.stderr)
 
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(

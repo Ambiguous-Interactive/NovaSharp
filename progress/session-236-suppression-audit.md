@@ -37,18 +37,20 @@ and finish the analyzer foundation's remaining policy gap.
   comma-combined attribute lists. It reports suppression counts per analyzer
   rule, supports `--json`, emits GitHub annotations, and fails closed when the
   source directory is missing or a file cannot be read.
-- Added `scripts/lint/test_check_suppressions.py` with 41 controls: justified and
+- Added `scripts/lint/test_check_suppressions.py` with 49 controls: justified and
   unjustified pragmas and attributes, missing rule IDs, short and non-literal
   justifications, block-comment justifications with URLs, concatenated, verbatim,
   raw, and multiline raw string justifications, decoded escape and raw
   indentation lengths, combined, multiline, aliased, local/global aliased,
-  colon-form, lambda, and generic type-parameter attribute lists, parameter
-  attributes, comment/string/raw-string/interpolation decoys, `bin/` and `obj/`
-  skipping (including a checkout below a directory named `obj`), unreadable
-  files, CLI exit codes and JSON, and a repository-wide positive control.
-  Interpolation holes are scanned structurally, including raw-string holes, so
-  nested strings, comments, characters, braces, and delimiter-like text cannot
-  truncate the literal or hide a later suppression.
+  namespace-alias-qualified, colon-form, lambda, and generic type-parameter
+  attribute lists, parameter attributes, comment/string/raw-string/interpolation
+  decoys, suppressions inside interpolation holes, `bin/` and `obj/` skipping
+  (including a checkout below a directory named `obj`), project-scoped global
+  aliases, staged-only mode, unreadable files, CLI exit codes and JSON, and a
+  repository-wide positive control. Interpolation holes are scanned structurally,
+  including raw-string holes, so nested strings, comments, characters, braces,
+  and delimiter-like text cannot truncate the literal or hide a later
+  suppression, while suppressions on hole expressions remain visible.
 - Fixed the 11 un-justified pragmas the audit found by adding precise same-line
   justifications: the `IsExternalInit` namespace polyfill, the two LuaPort
   `CS1591` files (also switched from numeric `1591` to `CS1591`), the enum-name
@@ -88,7 +90,12 @@ CodeRabbit and the OpenAI review flagged gaps that are now covered by tests:
 - `bin`/`obj` exclusions applied only below `src/`, so a checkout beneath a
   directory named `obj` still scans source;
 - nested raw/normal strings, comments, and delimiter-like text inside
-  interpolation holes, including `$"""` raw-string holes;
+  interpolation holes, including `$"""` raw-string holes, while suppressions on
+  hole expressions stay visible;
+- namespace-alias-qualified attributes (`CA::SuppressMessage`);
+- global aliases scoped to their owning project rather than all of `src/`;
+- pre-commit staged-only auditing so unrelated unstaged files do not block a
+  clean commit;
 - multiline raw-string indentation removed before measuring the justification;
 - CI annotations leaking into `--json` stdout (the observed lint failure).
 
@@ -100,7 +107,7 @@ before `check_suppressions` runs; the hook now documents that invariant.
 
 - `python3 scripts/lint/check-suppressions.py`: 839 files scanned, 268
   suppressions, 0 violations. Rule counts are reported per analyzer ID.
-- `python3 scripts/lint/test_check_suppressions.py`: 41 passed.
+- `python3 scripts/lint/test_check_suppressions.py`: 49 passed.
 - End-to-end positive control: a scratch file with an unjustified
   `#pragma warning disable RS0030` exited 1 with an actionable file/line
   message; adding the justification made the same tree exit 0.
