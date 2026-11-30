@@ -1625,7 +1625,8 @@ warn('disabled-again')
             Table value = new(script) { MetaTable = metatable };
             script.Globals.Set("value", LuaValue.FromTable(value));
 
-            script.DoString("print(value)");
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
 
             await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
         }
