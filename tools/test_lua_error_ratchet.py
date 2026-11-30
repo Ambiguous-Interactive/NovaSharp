@@ -10,9 +10,11 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import lua_error_ratchet as ratchet_module
 from lua_error_ratchet import (
     BothErrorEntry,
     check_both_error_ratchet,
@@ -83,6 +85,78 @@ class TestCheckBothErrorRatchet(unittest.TestCase):
 
         self.assertFalse(result.passed)
         self.assertEqual(len(result.changed_entries), 1)
+
+    def test_empty_reference_error_does_not_change_signature(self) -> None:
+        fixture = "VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua"
+        baseline = [make_entry(fixture, lua_version="5.5")]
+        current = [make_entry(fixture, lua_version="5.5", lua_error="")]
+
+        with mock.patch.object(
+            ratchet_module.platform, "system", return_value="Windows"
+        ):
+            result = check_both_error_ratchet(baseline, current)
+
+        self.assertTrue(result.passed)
+        self.assertEqual(1, result.unchanged_count)
+
+    def test_empty_reference_error_outside_allowlist_is_a_change(self) -> None:
+        baseline = [make_entry("Parser/BadSyntax.lua")]
+        current = [make_entry("Parser/BadSyntax.lua", lua_error="")]
+
+        result = check_both_error_ratchet(baseline, current)
+
+        self.assertFalse(result.passed)
+        self.assertEqual(1, len(result.changed_entries))
+
+    def test_empty_reference_error_is_scoped_to_windows(self) -> None:
+        fixture = "VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua"
+        baseline = [make_entry(fixture, lua_version="5.5")]
+        current = [make_entry(fixture, lua_version="5.5", lua_error="")]
+
+        with mock.patch.object(
+            ratchet_module.platform, "system", return_value="Linux"
+        ):
+            result = check_both_error_ratchet(baseline, current)
+
+        self.assertFalse(result.passed)
+        self.assertEqual(1, len(result.changed_entries))
+
+    def test_empty_reference_error_is_scoped_to_lua_55(self) -> None:
+        fixture = "VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua"
+        baseline = [make_entry(fixture, lua_version="5.4")]
+        current = [make_entry(fixture, lua_version="5.4", lua_error="")]
+
+        with mock.patch.object(
+            ratchet_module.platform, "system", return_value="Windows"
+        ):
+            result = check_both_error_ratchet(baseline, current)
+
+        self.assertFalse(result.passed)
+        self.assertEqual(1, len(result.changed_entries))
+
+    def test_missing_reference_excerpt_is_not_treated_as_empty(self) -> None:
+        fixture = "VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua"
+        payload = make_entry(fixture, lua_version="5.5").to_json()
+        payload.pop("lua_error_excerpt")
+        baseline = load_baseline({"schema": 1, "entries": [payload]})
+        current = [make_entry(fixture, lua_version="5.5", lua_error="")]
+
+        with mock.patch.object(
+            ratchet_module.platform, "system", return_value="Windows"
+        ):
+            result = check_both_error_ratchet(baseline, current)
+
+        self.assertFalse(result.passed)
+        self.assertEqual(1, len(result.changed_entries))
+
+    def test_empty_nova_error_is_a_change(self) -> None:
+        baseline = [make_entry("Vm/InfiniteRecursion.lua")]
+        current = [make_entry("Vm/InfiniteRecursion.lua", nova_error="")]
+
+        result = check_both_error_ratchet(baseline, current)
+
+        self.assertFalse(result.passed)
+        self.assertEqual(1, len(result.changed_entries))
 
     def test_platform_exit_code_difference_does_not_change_entry(self) -> None:
         baseline = [

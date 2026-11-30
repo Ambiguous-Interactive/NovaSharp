@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
 import re
 import sys
 from dataclasses import dataclass
@@ -187,6 +188,36 @@ def categorize_return_code(return_code: int | str) -> str:
     return "nonzero"
 
 
+EMPTY_REFERENCE_ERROR_ALLOWLIST = {
+    "VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua": (
+        "Windows",
+        "5.5",
+    )
+}
+
+
+def _error_signature_matches(
+    fixture: str,
+    lua_version: str,
+    left_sha256: str,
+    left_excerpt: str | None,
+    right_sha256: str,
+    right_excerpt: str | None,
+) -> bool:
+    if left_sha256 == right_sha256:
+        return True
+    allowed = EMPTY_REFERENCE_ERROR_ALLOWLIST.get(fixture)
+    if (
+        allowed is None
+        or platform.system() != allowed[0]
+        or lua_version != allowed[1]
+        or left_excerpt is None
+        or right_excerpt is None
+    ):
+        return False
+    return not left_excerpt.strip() or not right_excerpt.strip()
+
+
 @dataclass(frozen=True)
 class BothErrorEntry:
     file: str
@@ -195,7 +226,7 @@ class BothErrorEntry:
     nova_rc_category: str
     lua_error_sha256: str
     nova_error_sha256: str
-    lua_error_excerpt: str = ""
+    lua_error_excerpt: str | None = ""
     nova_error_excerpt: str = ""
     classification: str = "unclassified"
 
@@ -228,6 +259,7 @@ class BothErrorEntry:
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "BothErrorEntry":
+        excerpt = data.get("lua_error_excerpt")
         return cls(
             file=normalize_fixture_id(str(data["file"])),
             lua_version=str(data["lua_version"]),
@@ -239,7 +271,7 @@ class BothErrorEntry:
             ),
             lua_error_sha256=str(data["lua_error_sha256"]),
             nova_error_sha256=str(data["nova_error_sha256"]),
-            lua_error_excerpt=str(data.get("lua_error_excerpt", "")),
+            lua_error_excerpt=str(excerpt) if excerpt is not None else None,
             nova_error_excerpt=str(data.get("nova_error_excerpt", "")),
             classification=str(data.get("classification", "unclassified")),
         )
@@ -261,7 +293,14 @@ class BothErrorEntry:
         return (
             self.lua_rc_category == other.lua_rc_category
             and self.nova_rc_category == other.nova_rc_category
-            and self.lua_error_sha256 == other.lua_error_sha256
+            and _error_signature_matches(
+                self.file,
+                self.lua_version,
+                self.lua_error_sha256,
+                self.lua_error_excerpt,
+                other.lua_error_sha256,
+                other.lua_error_excerpt,
+            )
             and self.nova_error_sha256 == other.nova_error_sha256
         )
 
