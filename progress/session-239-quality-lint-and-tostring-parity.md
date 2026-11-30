@@ -103,8 +103,10 @@ distinguishes pass-through from numeric coercion.
   replacement-function error. Overrides returning multiple values use the
   first result, matching Lua's single-result print contract. Nested tail-call
   requests are completed iteratively before a continuation runs, with nested
-  failures caught by the nearest enclosing protected frame and long chains
-  bounded by heap state rather than CLR recursion. `print` captures global
+  failures caught by the nearest enclosing protected frame (including failures
+  raised by inner error handlers) and long chains bounded by heap state rather
+  than CLR recursion. Frames are retained only when they carry a continuation
+  or error handler. `print` captures global
   `tostring` once before its argument loop, matching reference Lua when a
   `__tostring` metamethod replaces the global mid-call.
 - The Lua 5.2 `(null)` conversion now preserves precision behavior:
@@ -117,10 +119,10 @@ distinguishes pass-through from numeric coercion.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,435 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,440 passed, 0 failed.
 - Focused runs: `ToStringMetamethod` 34/34, `FormatPercentS` 24/24,
   `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 5/5,
-  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3, `PrintCompletesNestedTostringTailCall` 5/5, `PrintCompletesLongTostringTailChain` 5/5, `PrintKeepsNestedTailFailure` 3/3, `PrintReadsGlobalTostringOnce` 5/5.
+  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3, `PrintCompletesNestedTostringTailCall` 5/5, `PrintCompletesLongTostringTailChain` 5/5, `PrintKeepsNestedTailFailure` 3/3, `PrintReadsGlobalTostringOnce` 5/5, `PrintUnwindsFailingTailHandler` 5/5.
 - New fixtures compared against reference Lua 5.1–5.5 with
   `run-lua-fixtures-fast.sh` and `compare-lua-outputs.py`: 100% match on every
   version (3/3, 5/5, 4/4, 4/4, 4/4).

@@ -1728,6 +1728,54 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// A failing inner tail error handler unwinds into the next enclosing handler.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintUnwindsFailingTailHandlerToEnclosingFrame(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            LuaValue throwing = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("target failure")
+            );
+            LuaValue innerHandler = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("handler failure")
+            );
+            LuaValue middle = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData
+                        {
+                            Function = throwing,
+                            ErrorHandler = innerHandler.Callback,
+                        }
+                    )
+            );
+            LuaValue outerHandler = LuaValue.NewCallback((_, _) => LuaValue.NewString("OUTER"));
+            LuaValue tostring = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData { Function = middle, ErrorHandler = outerHandler.Callback }
+                    )
+            );
+
+            Table metatable = new(script);
+            metatable.Set("__tostring", tostring);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("OUTER").ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>
