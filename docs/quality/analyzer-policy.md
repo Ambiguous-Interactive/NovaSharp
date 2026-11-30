@@ -102,9 +102,10 @@ measured cost.
     The audit ignores literal text in comments, strings, characters,
     interpolated strings, interpolation format specifiers, and raw strings;
     ignores preprocessor directive text, inactive literal `#if false`/`#elif false`/`#if true` branches (unknown conditions scan every branch), and collection expressions; audits code inside interpolation
-    holes; handles escaped/verbatim and Unicode-escaped, qualified,
-    namespace-alias-qualified and chained, local, or global aliased attribute
-    names; accepts non-null literal or constant-expression rule IDs; handles
+    holes; handles escaped/verbatim and Unicode-escaped identifiers and alias
+    targets, qualified, namespace-alias-qualified and chained, local, or global
+    aliased attribute names; accepts non-empty literal or constant-expression
+    rule IDs and resolves same-file string constants; handles
     target-prefixed, comma-combined, colon-form, lambda, and generic
     type-parameter attribute lists; compares decoded regular, verbatim, and
     multiline raw string values; decodes UTF-8/UTF-16 BOM-detected source,

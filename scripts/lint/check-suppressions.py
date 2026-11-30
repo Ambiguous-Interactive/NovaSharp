@@ -43,12 +43,12 @@ ATTRIBUTE_SECTION_PATTERN = re.compile(
     rf"(?P<name>@?{IDENTIFIER_PATTERN}(?:(?:::|\.)@?{IDENTIFIER_PATTERN})*)\s*\("
 )
 USING_ALIAS_PATTERN = re.compile(
-    rf"\busing\s+(?P<alias>@?{IDENTIFIER_PATTERN})\s*=\s*(?:global::)?"
-    r"(?:\w+(?:::|\.))*SuppressMessage(?:Attribute)?\s*;"
+    rf"\busing\s+(?P<alias>@?{IDENTIFIER_PATTERN})\s*=\s*"
+    rf"(?P<target>(?:global::)?(?:{IDENTIFIER_PATTERN}(?:::|\.))*{IDENTIFIER_PATTERN})\s*;"
 )
 GLOBAL_USING_ALIAS_PATTERN = re.compile(
-    rf"\bglobal\s+using\s+(?P<alias>@?{IDENTIFIER_PATTERN})\s*=\s*(?:global::)?"
-    r"(?:\w+(?:::|\.))*SuppressMessage(?:Attribute)?\s*;"
+    rf"\bglobal\s+using\s+(?P<alias>@?{IDENTIFIER_PATTERN})\s*=\s*"
+    rf"(?P<target>(?:global::)?(?:{IDENTIFIER_PATTERN}(?:::|\.))*{IDENTIFIER_PATTERN})\s*;"
 )
 SUPPRESSION_ATTRIBUTE_NAMES = frozenset(
     {"SuppressMessage", "SuppressMessageAttribute"}
@@ -364,6 +364,24 @@ def _preprocessor_value(expression: str) -> bool | None:
         return None
 
 
+def _next_branch_directive(text: str, index: int) -> int:
+    """Return the next #elif/#else/#endif line start, or EOF."""
+    cursor = text.find("\n", index)
+    while cursor >= 0:
+        line_start = cursor + 1
+        line_end = text.find("\n", line_start)
+        line_end = len(text) if line_end < 0 else line_end
+        line = text[line_start:line_end].lstrip()
+        if line.startswith("#"):
+            directive = line[1:].lstrip()
+            if re.match(r"(?:elif|else|endif)\b", directive):
+                return line_start
+        cursor = line_end
+        if cursor >= len(text):
+            break
+    return len(text)
+
+
 def mask_non_code(text: str) -> str:
     """Return ``text`` with comments, literals, and inactive branches blanked.
 
@@ -470,7 +488,11 @@ def mask_non_code(text: str) -> str:
             continue
         if character == "/" and index + 1 < len(text) and text[index + 1] == "*":
             end = text.find("*/", index + 2)
-            end = len(text) if end < 0 else end + 2
+            boundary = _next_branch_directive(text, index)
+            if end < 0 or boundary < end:
+                end = boundary
+            else:
+                end += 2
             _blank(buffer, index, end)
             index = end
             continue
@@ -715,18 +737,39 @@ INVALID_RULE_VALUES = frozenset(
 )
 
 
-def _rule_identifier(masked: str, original: str) -> str:
+CONST_STRING_PATTERN = re.compile(
+    r"\bconst\s+string\s+(?P<name>\w+)\s*=\s*"
+    r"(?P<literal>\"(?:[^\"\\]|\\.)*\")\s*;"
+)
+
+
+def _collect_string_constants(text: str) -> dict[str, str]:
+    return {
+        match.group("name"): _decode_regular_string(
+            match.group("literal")[1:-1]
+        )
+        for match in CONST_STRING_PATTERN.finditer(text)
+    }
+
+
+def _rule_identifier(
+    masked: str, original: str, const_values: dict[str, str]
+) -> str:
     check_id = _string_expression(masked, original)
     if check_id is not None:
         return check_id.split(":", 1)[0].strip()
     stripped = masked.strip().rstrip("!")
     if not stripped or stripped in INVALID_RULE_VALUES:
         return ""
+    name = re.split(r"::|\.", stripped)[-1]
+    if name in const_values:
+        value = const_values[name]
+        return value.split(":", 1)[0].strip() if value else ""
     return "<constant>"
 
 
 def _attribute_rules(
-    masked_body: str, original_body: str
+    masked_body: str, original_body: str, const_values: dict[str, str]
 ) -> tuple[tuple[str, ...], str | None]:
     rules: list[str] = []
     justification: str | None = None
@@ -742,7 +785,9 @@ def _attribute_rules(
             value_masked = masked_argument[equals + 1 :]
             value_original = original_argument[equals + 1 :]
             if name == "CheckId":
-                rule = _rule_identifier(value_masked, value_original)
+                rule = _rule_identifier(
+                    value_masked, value_original, const_values
+                )
                 if rule:
                     rules = [rule]
             elif name == "Justification":
@@ -755,7 +800,9 @@ def _attribute_rules(
             value_masked = masked_argument[colon + 1 :]
             value_original = original_argument[colon + 1 :]
             if lowered == "checkid":
-                rule = _rule_identifier(value_masked, value_original)
+                rule = _rule_identifier(
+                    value_masked, value_original, const_values
+                )
                 if rule:
                     rules = [rule]
                 positional_index = max(positional_index, 2)
@@ -765,7 +812,7 @@ def _attribute_rules(
                 justification = _string_expression(value_masked, value_original)
             continue
         if positional_index == 1:
-            rule = _rule_identifier(masked_argument, original_argument)
+            rule = _rule_identifier(masked_argument, original_argument, const_values)
             if rule:
                 rules = [rule]
         positional_index += 1
@@ -833,18 +880,27 @@ def _decode_identifier(identifier: str) -> str:
     )
 
 
+def _alias_for_suppression(match: re.Match[str]) -> str | None:
+    target = _decode_identifier(match.group("target"))
+    if re.split(r"::|\.", target)[-1] not in SUPPRESSION_ATTRIBUTE_NAMES:
+        return None
+    return _decode_identifier(match.group("alias"))
+
+
 def _suppression_attribute_names(masked: str) -> frozenset[str]:
     aliases = {
-        _decode_identifier(match.group("alias"))
+        alias
         for match in USING_ALIAS_PATTERN.finditer(masked)
+        if (alias := _alias_for_suppression(match)) is not None
     }
     return SUPPRESSION_ATTRIBUTE_NAMES | aliases
 
 
 def _global_suppression_aliases(masked: str) -> set[str]:
     return {
-        _decode_identifier(match.group("alias"))
+        alias
         for match in GLOBAL_USING_ALIAS_PATTERN.finditer(masked)
+        if (alias := _alias_for_suppression(match)) is not None
     }
 
 
@@ -867,7 +923,11 @@ def _is_collection_expression(
 
 
 def _scan_attributes(
-    path: str, original: str, masked: str, names: frozenset[str]
+    path: str,
+    original: str,
+    masked: str,
+    names: frozenset[str],
+    const_values: dict[str, str],
 ) -> list[Suppression]:
     suppressions: list[Suppression] = []
     for list_start in _attribute_list_starts(masked):
@@ -901,7 +961,9 @@ def _scan_attributes(
                 )
                 continue
             rules, justification = _attribute_rules(
-                masked[opening + 1 : closing], original[opening + 1 : closing]
+                masked[opening + 1 : closing],
+                original[opening + 1 : closing],
+                const_values,
             )
             suppressions.append(
                 Suppression(
@@ -1062,9 +1124,12 @@ def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
     for relative, text, masked, project in cached_files:
         project_names = global_names_by_project.get(project, set())
         attribute_names = _suppression_attribute_names(masked) | project_names
+        const_values = _collect_string_constants(text)
         suppressions = _scan_pragmas(relative, text, masked)
         suppressions.extend(
-            _scan_attributes(relative, text, masked, attribute_names)
+            _scan_attributes(
+                relative, text, masked, attribute_names, const_values
+            )
         )
         report.suppressions.extend(suppressions)
         for suppression in suppressions:

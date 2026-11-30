@@ -703,6 +703,59 @@ class SuppressionAuditTests(unittest.TestCase):
         self.assertEqual(1, len(report.violations))
         self.assertEqual(3, report.violations[0].suppression.line)
 
+    def test_detects_escaped_alias_targets(self) -> None:
+        self.write(
+            "EscapedAliasTarget.cs",
+            suppression_source(
+                "using SM = System.Diagnostics.CodeAnalysis.Suppress\\u004dessageAttribute;",
+                '[SM("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_unknown_branch_comment_does_not_hide_active_pragma(self) -> None:
+        self.write(
+            "UnknownBranch.cs",
+            suppression_source(
+                "#if WINDOWS",
+                "/* unclosed inactive comment",
+                "#else",
+                "#pragma warning disable RS0030",
+                "#endif",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_rejects_empty_constant_rule_values(self) -> None:
+        self.write(
+            "EmptyConstant.cs",
+            suppression_source(
+                'const string Rule = "";',
+                '[SuppressMessage("Design", Rule, Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+
+    def test_resolves_nonempty_constant_rule_values(self) -> None:
+        self.write(
+            "ResolvedConstant.cs",
+            suppression_source(
+                'const string Rule = "CA1024";',
+                '[SuppressMessage("Design", Rule, Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
             "Missing.cs",

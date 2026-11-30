@@ -37,26 +37,26 @@ and finish the analyzer foundation's remaining policy gap.
   comma-combined attribute lists. It reports suppression counts per analyzer
   rule, supports `--json`, emits GitHub annotations, and fails closed when the
   source directory is missing or a file cannot be read.
-- Added `scripts/lint/test_check_suppressions.py` with 68 controls: justified and
-  unjustified pragmas and attributes, missing, null, empty, and constant rule ID
-  expressions, short and non-literal justifications, block-comment
-  justifications with URLs, concatenated, verbatim, raw, and multiline raw
-  string justifications, decoded escape and raw indentation lengths, combined,
-  multiline, aliased, local/global aliased, escaped, Unicode-escaped,
-  namespace-alias-chained, colon-form, lambda, and generic type-parameter
-  attribute lists, parameter attributes,
+- Added `scripts/lint/test_check_suppressions.py` with 72 controls: justified and
+  unjustified pragmas and attributes, missing, null, empty, constant, and
+  resolved constant rule ID expressions, short and non-literal justifications,
+  block-comment justifications with URLs, concatenated, verbatim, raw, and
+  multiline raw string justifications, decoded escape and raw indentation
+  lengths, combined, multiline, aliased, local/global aliased, escaped,
+  Unicode-escaped, escaped alias targets, namespace-alias-chained, colon-form,
+  lambda, and generic type-parameter attribute lists, parameter attributes,
   comment/string/raw-string/interpolation decoys, suppressions inside
   interpolation holes with `global::` and named-argument colons, interpolation
-  format text, inactive `#if false`/`#elif false`/`#if true` branches and region
-  text, collection expressions, UTF-16, CR-only, and invalid source encodings,
-  `bin/` and `obj/` skipping (including a checkout below a directory named
-  `obj`), project-scoped global aliases, index-snapshot `--staged` mode
-  (including unchanged committed files), unreadable files and directories, CLI
-  exit codes and JSON, and a repository-wide positive control. Interpolation
-  holes are scanned structurally, including raw-string holes, so nested strings,
-  comments, characters, braces, and delimiter-like text cannot truncate the
-  literal or hide a later suppression, while suppressions on hole expressions
-  remain visible.
+  format text, inactive `#if false`/`#elif false`/`#if true` and unknown
+  branches plus region text, collection expressions, UTF-16, CR-only, and
+  invalid source encodings, `bin/` and `obj/` skipping (including a checkout
+  below a directory named `obj`), project-scoped global aliases, index-snapshot
+  `--staged` mode (including unchanged committed files), unreadable files and
+  directories, CLI exit codes and JSON, and a repository-wide positive control.
+  Interpolation holes are scanned structurally, including raw-string holes, so
+  nested strings, comments, characters, braces, and delimiter-like text cannot
+  truncate the literal or hide a later suppression, while suppressions on hole
+  expressions remain visible.
 - Fixed the 11 un-justified pragmas the audit found by adding precise same-line
   justifications: the `IsExternalInit` namespace polyfill, the two LuaPort
   `CS1591` files (also switched from numeric `1591` to `CS1591`), the enum-name
@@ -109,9 +109,13 @@ CodeRabbit and the OpenAI review flagged gaps that are now covered by tests:
 - preprocessor directive text such as `#region Don't remove this` is not parsed
   as a character literal;
 - constant `CheckId` expressions are accepted as named rules and reported as
-  `<constant>`; `null`, `default`, empty literals, and `string.Empty` are
+  `<constant>`; same-file string constants are resolved, while `null`,
+  `default`, empty literals, `string.Empty`, and empty constant values are
   rejected;
-- Unicode-escaped attribute and alias identifiers are decoded before matching;
+- Unicode-escaped attribute identifiers, aliases, and alias targets are decoded
+  before matching;
+- block comments in unknown conditional branches cannot cross `#elif`/`#else`/
+  `#endif` boundaries;
 - CR-only source newlines are normalized while preserving line numbers;
 - pre-commit triggers include renamed C# files;
 - interpolation format text (`$"{42:/*}"`) is literal, while `global::` alias
@@ -152,7 +156,7 @@ focused local batch run of the fixture reports `PASS` with rc 0.
 
 - `python3 scripts/lint/check-suppressions.py`: 839 files scanned, 268
   suppressions, 0 violations. Rule counts are reported per analyzer ID.
-- `python3 scripts/lint/test_check_suppressions.py`: 68 passed.
+- `python3 scripts/lint/test_check_suppressions.py`: 72 passed.
 - End-to-end positive control: a scratch file with an unjustified
   `#pragma warning disable RS0030` exited 1 with an actionable file/line
   message; adding the justification made the same tree exit 0.
