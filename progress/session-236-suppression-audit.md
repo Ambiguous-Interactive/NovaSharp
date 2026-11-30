@@ -107,6 +107,22 @@ The pre-commit staged-content finding does not apply because
 `format_all_csharp_files` restages every staged C# file from the working tree
 before `check_suppressions` runs; the hook now documents that invariant.
 
+## CI RCA — Windows Lua 5.4 batch timeout
+
+The `72666161` `lua-comparison (windows-latest, 5.4)` job failed with one
+unexpected mismatch. The uploaded artifact showed
+`AllocationBaselineTUnitTests/CallFrameScopeReuse.lua` printing `PASS` and
+producing Lua rc 0, but Nova rc 4 with
+`Script execution timed out after 5 seconds`. The fixture is the first file
+alphabetically, and the batch runner started the per-fixture wall clock before
+`Script` construction, so cold assembly load and JIT work were charged to the
+first fixture. The stopwatch now starts immediately before `script.DoFile`, so
+the wall-clock limit measures execution (including parsing) rather than
+interpreter construction. A one-time interpreter warmup also pays assembly
+loading and first-use JIT before any fixture clock starts. The sandbox
+instruction callback and `os.execute` limits still start with execution. A
+focused local batch run of the fixture reports `PASS` with rc 0.
+
 ## Verification
 
 - `python3 scripts/lint/check-suppressions.py`: 839 files scanned, 268
@@ -116,7 +132,9 @@ before `check_suppressions` runs; the hook now documents that invariant.
   `#pragma warning disable RS0030` exited 1 with an actionable file/line
   message; adding the justification made the same tree exit 0.
 - `./scripts/build/quick.sh --all`: succeeded with 0 warnings and 0 errors.
-- `./scripts/test/quick.sh`: full suite result recorded in the pull request.
+- `dotnet src/tooling/.../LuaBatchRunner.dll ... CallFrameScopeReuse.lua --lua-version 5.4`:
+  `PASS`, rc 0 after the wall-clock boundary fix.
+- `./scripts/test/quick.sh`: 16,364 passed, 0 failed.
 - `bash ./scripts/dev/pre-commit.sh`: result recorded in the pull request.
 - No Lua runtime or interop behavior changed (comments and pragmas only), so
   reference-Lua fixture comparison and corpus regeneration are N/A for this
