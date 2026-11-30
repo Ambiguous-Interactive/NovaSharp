@@ -1582,6 +1582,29 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// print uses the first result when a tostring override returns a tuple.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintUsesFirstOverrideTostringResultInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            script.DoString(
+                @"
+                tostring = function() return 42, 43 end
+                print(1)
+            "
+            );
+
+            await Assert.That(output).IsEqualTo("42").ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>

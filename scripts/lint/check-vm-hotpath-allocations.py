@@ -506,9 +506,11 @@ def update_pending_multiline_array_assignment(current_pending: bool, code: str) 
     return MULTILINE_ARRAY_ASSIGNMENT_PATTERN.search(code) is not None
 
 
-def scan_collection_expression(code: str, depth: int) -> tuple[int, str]:
-    """Tracks one collection-expression fragment and returns its depth and content.
+def scan_collection_expression(code: str, depth: int) -> tuple[int, str, int]:
+    """Tracks one collection-expression fragment.
 
+    Returns the remaining depth, the content before the closing bracket, and the
+    index just after that bracket (or the end of the line when still open).
     Content stops at the bracket that closes the tracked expression, so trailing
     braces or statements after an empty collection are not mistaken for elements.
     """
@@ -518,9 +520,42 @@ def scan_collection_expression(code: str, depth: int) -> tuple[int, str]:
         elif char == "]":
             depth -= 1
             if depth == 0:
-                return 0, code[:index]
+                return 0, code[:index], index + 1
 
-    return depth, code
+    return depth, code, len(code)
+
+
+def find_collection_start(
+    code: str,
+    search_from: int,
+    current_return_type: str | None,
+    member_declaration: bool,
+    return_marker: bool,
+    pending_multiline_array_assignment: bool,
+) -> int | None:
+    """Finds the next collection expression start at or after search_from."""
+    candidates: list[int] = []
+    match = MULTILINE_DECLARATION_COLLECTION_START_PATTERN.search(code, search_from)
+    if match is not None:
+        candidates.append(match.end())
+
+    if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
+        match = RETURN_COLLECTION_START_PATTERN.search(code, search_from)
+        if match is not None:
+            candidates.append(match.end())
+        if member_declaration:
+            match = MEMBER_ARROW_COLLECTION_START_PATTERN.search(code, search_from)
+            if match is not None:
+                candidates.append(match.end())
+
+    if search_from == 0:
+        stripped_start = code.lstrip()
+        if stripped_start.startswith("[") and (
+            return_marker or pending_multiline_array_assignment
+        ):
+            candidates.append(len(code) - len(stripped_start) + 1)
+
+    return min(candidates) if candidates else None
 
 
 def run_self_tests() -> None:
@@ -845,6 +880,24 @@ def run_self_tests() -> None:
             ["new-luavalue-array"],
         ),
         (
+            "second_collection_expression_after_closed_empty_expression",
+            [
+                "LuaValue[] first = []; LuaValue[] second = [",
+                "    LuaValue.Nil,",
+                "];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "second_collection_expression_after_closed_expression_on_same_line",
+            [
+                "LuaValue[] first = [LuaValue.Nil]; LuaValue[] second = [",
+                "    LuaValue.Nil,",
+                "];",
+            ],
+            ["new-luavalue-array", "new-luavalue-array"],
+        ),
+        (
             "lambda_collection_expression_inside_luavalue_method",
             [
                 "private static LuaValue[] Make()",
@@ -1080,8 +1133,9 @@ def analyze_lines(
 
         deferred_collection_start = None
         force_array_rule = False
+        search_from = 0
         if pending_collection_expression_depth > 0:
-            depth, content = scan_collection_expression(
+            depth, content, end_index = scan_collection_expression(
                 code, pending_collection_expression_depth
             )
             if (
@@ -1093,35 +1147,37 @@ def analyze_lines(
             pending_collection_expression_depth = depth
             if pending_collection_expression_depth == 0:
                 reported_collection_expression = False
-        else:
-            collection_start = None
-            start_match = MULTILINE_DECLARATION_COLLECTION_START_PATTERN.search(code)
-            if start_match is not None:
-                collection_start = start_match.end()
-            elif current_return_type is not None and type_matches(
-                current_return_type, "LuaValue[]"
-            ):
-                start_match = RETURN_COLLECTION_START_PATTERN.search(code)
-                if start_match is None and member_declaration:
-                    start_match = MEMBER_ARROW_COLLECTION_START_PATTERN.search(code)
-                if start_match is not None:
-                    collection_start = start_match.end()
-                elif return_marker and code.lstrip().startswith("["):
-                    collection_start = code.index("[") + 1
+                search_from = end_index
+            else:
+                search_from = -1
 
-            if collection_start is None and pending_multiline_array_assignment:
-                stripped_start = code.lstrip()
-                if stripped_start.startswith("["):
-                    collection_start = len(code) - len(stripped_start) + 1
+        while search_from >= 0:
+            collection_start = find_collection_start(
+                code,
+                search_from,
+                current_return_type,
+                member_declaration,
+                return_marker,
+                pending_multiline_array_assignment,
+            )
+            if collection_start is None:
+                break
 
-            if collection_start is not None:
-                depth, content = scan_collection_expression(code[collection_start:], 1)
-                if depth > 0:
-                    deferred_collection_start = collection_start
-                    pending_collection_expression_depth = depth
-                if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(content):
-                    force_array_rule = True
-                    reported_collection_expression = depth > 0
+            depth, content, end_index = scan_collection_expression(
+                code[collection_start:], 1
+            )
+            if depth > 0:
+                deferred_collection_start = collection_start
+                pending_collection_expression_depth = depth
+            if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(content):
+                force_array_rule = True
+                reported_collection_expression = depth > 0
+            elif depth > 0:
+                reported_collection_expression = False
+
+            if depth > 0:
+                break
+            search_from = collection_start + end_index
 
         context = normalize_context(stripped_lines, line_index)
         for rule in matching_rules(

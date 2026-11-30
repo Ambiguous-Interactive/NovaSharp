@@ -91,7 +91,7 @@ distinguishes pass-through from numeric coercion.
   result because `CallGlobalTostring` never completed the built-in `tostring`
   tail call. `CompleteTostringTailCall` now runs the metamethod and its
   continuation, with coverage for the side effect and printed output.
-- The source lint now recognizes expression-bodied properties, keeps a
+- The source lint scans every collection expression on a line, recognizes expression-bodied properties, keeps a
   `return`/`=>` marker across line breaks (including a member arrow on the line
   after its signature), ignores collection expressions in nested lambdas, and
   stops content checks at the bracket that closes the tracked expression so
@@ -100,7 +100,8 @@ distinguishes pass-through from numeric coercion.
   same line still fails the lint.
 - Protected `tostring` overrides (for example `tostring = pcall`) now flow
   through the captured tail error handler instead of raising an internal
-  replacement-function error.
+  replacement-function error. Overrides returning multiple values use the
+  first result, matching Lua's single-result print contract.
 - The Lua 5.2 `(null)` conversion now preserves precision behavior:
   `string.format('%.2s', value)` is empty and `%.10s`/`%s` are `(null)`.
 - The overridden-global `tostring` path is covered without a corpus fixture via
@@ -109,10 +110,10 @@ distinguishes pass-through from numeric coercion.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,414 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,417 passed, 0 failed.
 - Focused runs: `ToStringMetamethod` 34/34, `FormatPercentS` 24/24,
   `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 5/5,
-  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3.
+  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3.
 - New fixtures compared against reference Lua 5.1–5.5 with
   `run-lua-fixtures-fast.sh` and `compare-lua-outputs.py`: 100% match on every
   version (3/3, 5/5, 4/4, 4/4, 4/4).

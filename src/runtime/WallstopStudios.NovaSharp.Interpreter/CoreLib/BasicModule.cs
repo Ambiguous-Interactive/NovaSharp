@@ -981,6 +981,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     executionContext,
                     script.CallLibraryValues(tostringFunc, value)
                 );
+                result = result.ToScalar();
 
                 if (result.Type == DataType.String)
                 {
