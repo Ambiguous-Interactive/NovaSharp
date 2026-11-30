@@ -68,9 +68,15 @@ Implementation changes:
 
 - `CallbackArguments.AsStringUsingMetaCore` now returns `(null)` for Lua 5.2
   non-string/non-number metamethod results and raises the PUC 5.3+ text
-  `'__tostring' must return a string` for later profiles.
+  `'__tostring' must return a string` for later profiles. The 5.2 null
+  conversion is surfaced to `string.format`, which applies the reference
+  precision rule: precision below `"(null)".Length` produces an empty string.
 - `BasicModule.ToStringContinuation` converts numeric results for Lua 5.2+ and
   keeps the existing pass-through for Lua 5.1.
+- `BasicModule.CallGlobalTostring` completes the `TailCallRequest` from the
+  built-in `tostring` (including the continuation that validates the
+  metamethod result) before validating it. This also fixes the pre-existing
+  Lua 5.1–5.3 `print` failure for a valid `__tostring` metamethod.
 - `BasicModule.CallGlobalTostring` accepts numeric `tostring` results (matching
   `lua_tolstring`) and raises the version-appropriate error text.
 
@@ -79,15 +85,31 @@ wrong against the oracle; it is now
 `ToStringMetamethodConvertsNumberReturnInLua53Plus`, and the 5.1/5.2 test now
 distinguishes pass-through from numeric coercion.
 
+## Review follow-ups applied
+
+- CodeRabbit found that `print` in Lua 5.1–5.3 rejected a valid `__tostring`
+  result because `CallGlobalTostring` never completed the built-in `tostring`
+  tail call. `CompleteTostringTailCall` now runs the metamethod and its
+  continuation, with coverage for the side effect and printed output.
+- The source lint now recognizes expression-bodied properties, keeps a
+  `return`/`=>` marker across line breaks, and stops content checks at the
+  bracket that closes the tracked expression so `return []; }` is not a false
+  positive.
+- The Lua 5.2 `(null)` conversion now preserves precision behavior:
+  `string.format('%.2s', value)` is empty and `%.10s`/`%s` are `(null)`.
+- The overridden-global `tostring` path is covered without a corpus fixture via
+  `LoadString`/`Call` so the reference comparison stays meaningful.
+
 ## Verification
 
-- `./scripts/build/quick.sh` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,402 passed, 0 failed.
+- `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
+- `./scripts/test/quick.sh --full` — 16,411 passed, 0 failed.
 - Focused runs: `ToStringMetamethod` 34/34, `FormatPercentS` 24/24,
-  `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 2/2.
+  `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 5/5,
+  `PrintCompletesTostringMetamethod` 5/5.
 - New fixtures compared against reference Lua 5.1–5.5 with
   `run-lua-fixtures-fast.sh` and `compare-lua-outputs.py`: 100% match on every
-  version (2/2, 3/3, 3/3, 3/3, 3/3).
+  version (3/3, 5/5, 4/4, 4/4, 4/4).
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` regenerated the
   corpus and manifest.
 - `python3 tools/test_lua_fixture_metadata.py` — 6/6 passed.

@@ -65,7 +65,7 @@ MULTILINE_RETURN_COLLECTION_START_PATTERN = re.compile(r"(?:\breturn|=>)\s*\[")
 RETURN_COLLECTION_EXPRESSION_PATTERN = re.compile(
     r"(?:\breturn|=>)\s*\[\s*(?!\s*\])[^\]]*\]"
 )
-COLLECTION_EXPRESSION_CONTENT_PATTERN = re.compile(r"[^\s\[\];,]")
+COLLECTION_EXPRESSION_CONTENT_PATTERN = re.compile(r"[^\s;,]")
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
     rf"^\s*(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s*\(\s*\)|\bdefault\b|\bnull\b)\s*;?\s*$"
 )
@@ -248,6 +248,13 @@ METHOD_PATTERN = re.compile(
     r"(?:(?:static|readonly|unsafe|sealed|override|virtual|async|extern|partial|new)\s+)*"
     r"(?P<return_type>[\w<>\[\],.?:]+(?:\s+[\w<>\[\],.?:]+)*)\s+"
     r"(?P<name>\w+)\s*\("
+)
+
+PROPERTY_PATTERN = re.compile(
+    r"^\s*(?:(?:public|private|internal|protected)\s+)+"
+    r"(?:(?:static|readonly|unsafe|sealed|override|virtual|abstract|new|required)\s+)*"
+    r"(?P<return_type>[\w<>\[\],.?:]+(?:\s+[\w<>\[\],.?:]+)*)\s+"
+    r"(?P<name>\w+)\s*(?:=>|\{)"
 )
 
 
@@ -478,6 +485,23 @@ def update_pending_multiline_array_assignment(current_pending: bool, code: str) 
         return False
 
     return MULTILINE_ARRAY_ASSIGNMENT_PATTERN.search(code) is not None
+
+
+def scan_collection_expression(code: str, depth: int) -> tuple[int, str]:
+    """Tracks one collection-expression fragment and returns its depth and content.
+
+    Content stops at the bracket that closes the tracked expression, so trailing
+    braces or statements after an empty collection are not mistaken for elements.
+    """
+    for index, char in enumerate(code):
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth == 0:
+                return 0, code[:index]
+
+    return depth, code
 
 
 def run_self_tests() -> None:
@@ -738,6 +762,68 @@ def run_self_tests() -> None:
             [],
         ),
         (
+            "empty_collection_followed_by_block",
+            [
+                "private static LuaValue[] Empty()",
+                "{",
+                "    return [];",
+                "}",
+            ],
+            [],
+        ),
+        (
+            "split_return_marker_collection_expression",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    return",
+                "        [LuaValue.Nil];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "split_return_marker_empty_collection_expression",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    return",
+                "        [];",
+                "}",
+            ],
+            [],
+        ),
+        (
+            "split_arrow_marker_collection_expression",
+            [
+                "private static LuaValue[] Make() =>",
+                "    [value];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "expression_bodied_luavalue_property",
+            [
+                "private static LuaValue[] Values => [LuaValue.Nil];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "empty_expression_bodied_luavalue_property",
+            [
+                "private static LuaValue[] Values => [];",
+            ],
+            [],
+        ),
+        (
+            "expression_bodied_int_property_after_luavalue_method",
+            [
+                "private static LuaValue[] Make() => [];",
+                "private static int[] Counts => [0];",
+            ],
+            [],
+        ),
+        (
             "multiline_implicit_luavalue_array",
             [
                 "var values = new[]",
@@ -888,6 +974,7 @@ def analyze_lines(
     pending_multiline_array_assignment = False
     pending_collection_expression_depth = 0
     reported_collection_expression = False
+    pending_return_collection_marker = False
     stripped_lines: list[str] = []
     inside_block_comment = False
     raw_string_quote_count = 0
@@ -914,45 +1001,58 @@ def analyze_lines(
         if method_match:
             current_symbol = method_match.group("name")
             current_return_type = method_match.group("return_type")
+        else:
+            property_match = PROPERTY_PATTERN.match(code)
+            if property_match:
+                current_symbol = property_match.group("name")
+                current_return_type = property_match.group("return_type")
 
         if not code.strip():
             continue
 
+        return_marker = pending_return_collection_marker
+        pending_return_collection_marker = False
+
         defer_array_rule = False
         force_array_rule = False
         if pending_collection_expression_depth > 0:
+            depth, content = scan_collection_expression(
+                code, pending_collection_expression_depth
+            )
             if (
                 not reported_collection_expression
-                and COLLECTION_EXPRESSION_CONTENT_PATTERN.search(code)
+                and COLLECTION_EXPRESSION_CONTENT_PATTERN.search(content)
             ):
                 force_array_rule = True
                 reported_collection_expression = True
-            pending_collection_expression_depth += code.count("[") - code.count("]")
-            if pending_collection_expression_depth <= 0:
-                pending_collection_expression_depth = 0
+            pending_collection_expression_depth = depth
+            if pending_collection_expression_depth == 0:
                 reported_collection_expression = False
         else:
+            collection_start = None
             start_match = MULTILINE_DECLARATION_COLLECTION_START_PATTERN.search(code)
-            if start_match is None and current_return_type is not None:
-                if type_matches(current_return_type, "LuaValue[]"):
-                    start_match = MULTILINE_RETURN_COLLECTION_START_PATTERN.search(code)
-
             if start_match is not None:
-                tail = code[start_match.end() :]
-                depth = 1 + tail.count("[") - tail.count("]")
+                collection_start = start_match.end()
+            elif current_return_type is not None and type_matches(
+                current_return_type, "LuaValue[]"
+            ):
+                start_match = MULTILINE_RETURN_COLLECTION_START_PATTERN.search(code)
+                if start_match is not None:
+                    collection_start = start_match.end()
+                elif return_marker and code.lstrip().startswith("["):
+                    collection_start = code.index("[") + 1
+
+            if collection_start is None and pending_multiline_array_assignment:
+                stripped_start = code.lstrip()
+                if stripped_start.startswith("["):
+                    collection_start = len(code) - len(stripped_start) + 1
+
+            if collection_start is not None:
+                depth, content = scan_collection_expression(code[collection_start:], 1)
                 if depth > 0:
                     defer_array_rule = True
                     pending_collection_expression_depth = depth
-                if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(tail):
-                    force_array_rule = True
-                    reported_collection_expression = depth > 0
-            elif pending_multiline_array_assignment and code.lstrip().startswith("["):
-                tail = code.lstrip()[1:]
-                depth = 1 + tail.count("[") - tail.count("]")
-                if depth > 0:
-                    defer_array_rule = True
-                    pending_collection_expression_depth = depth
-                if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(tail):
+                if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(content):
                     force_array_rule = True
                     reported_collection_expression = depth > 0
 
@@ -993,6 +1093,7 @@ def analyze_lines(
             pending_multiline_array_assignment,
             code,
         )
+        pending_return_collection_marker = code.rstrip().endswith(("return", "=>"))
 
     return findings, allowed_findings
 
