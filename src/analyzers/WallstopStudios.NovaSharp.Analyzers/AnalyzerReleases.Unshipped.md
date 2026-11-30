@@ -5,4 +5,4 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-NS1001 | NovaSharp.Performance | Error | HotPathAllocationAnalyzer, [Documentation](https://github.com/Ambiguous-Interactive/NovaSharp/blob/main/docs/quality/analyzer-policy.md#ns1001-hot-path-allocations)
+NS1001 | NovaSharp.Performance | Error | HotPathAllocationAnalyzer; see docs/quality/analyzer-policy.md#ns1001-hot-path-allocations
