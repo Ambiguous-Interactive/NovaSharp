@@ -1025,17 +1025,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             while (result.Type == DataType.TailCallRequest)
             {
                 TailCallData tail = result.TailCallData;
-                if (tail.ErrorHandler != null || tail.HasErrorHandlerBeforeUnwind)
+                LuaValue tailResult;
+                try
                 {
-                    throw new ScriptRuntimeException(
-                        "the tostring replacement passed to print cannot be called directly. wrap in a script function instead."
+                    tailResult = executionContext.Script.CallLibraryValues(
+                        tail.Function,
+                        tail.ArgsSpan
                     );
                 }
+                catch (ScriptRuntimeException ex)
+                {
+                    if (tail.ErrorHandler == null)
+                    {
+                        throw;
+                    }
 
-                LuaValue tailResult = executionContext.Script.CallLibraryValues(
-                    tail.Function,
-                    tail.ArgsSpan
-                );
+                    if (tail.HasErrorHandlerBeforeUnwind)
+                    {
+                        executionContext.PerformMessageDecorationBeforeUnwind(
+                            tail.ErrorHandlerBeforeUnwindValue,
+                            ex
+                        );
+                    }
+
+                    result = tail.ErrorHandler.Invoke(
+                        executionContext,
+                        new LuaValue[]
+                        {
+                            ex.GetCaughtErrorObject(executionContext.Script.CompatibilityVersion),
+                        }
+                    );
+                    continue;
+                }
 
                 result =
                     tail.Continuation == null

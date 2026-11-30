@@ -1554,6 +1554,34 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// A protected global tostring override keeps print's requirement message in Lua
+        /// 5.1-5.3 instead of surfacing an internal tail-call error.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintRejectsProtectedTostringOverrideInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue chunk = script.LoadString(
+                @"
+                tostring = pcall
+                print(1)
+            "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>

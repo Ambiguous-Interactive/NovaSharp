@@ -61,9 +61,13 @@ MULTILINE_ARRAY_ASSIGNMENT_PATTERN = re.compile(
 MULTILINE_DECLARATION_COLLECTION_START_PATTERN = re.compile(
     rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\["
 )
-MULTILINE_RETURN_COLLECTION_START_PATTERN = re.compile(r"(?:\breturn|=>)\s*\[")
+RETURN_COLLECTION_START_PATTERN = re.compile(r"\breturn\s*\[")
+MEMBER_ARROW_COLLECTION_START_PATTERN = re.compile(r"=>\s*\[")
 RETURN_COLLECTION_EXPRESSION_PATTERN = re.compile(
-    r"(?:\breturn|=>)\s*\[\s*(?!\s*\])[^\]]*\]"
+    r"\breturn\s*\[\s*(?!\s*\])[^\]]*\]"
+)
+MEMBER_ARROW_COLLECTION_EXPRESSION_PATTERN = re.compile(
+    r"=>\s*\[\s*(?!\s*\])[^\]]*\]"
 )
 COLLECTION_EXPRESSION_CONTENT_PATTERN = re.compile(r"[^\s;,]")
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
@@ -410,6 +414,9 @@ def matching_rules(
     force_array_rule: bool = False,
 ) -> list[Rule]:
     rules_by_id = {rule.rule_id: rule for rule in RULES if rule.pattern.search(code)}
+    is_member_declaration = (
+        METHOD_PATTERN.match(code) is not None or PROPERTY_PATTERN.match(code) is not None
+    )
 
     if defer_array_rule:
         # A multi-line collection expression is tracked by analyze_lines; reporting it
@@ -428,8 +435,11 @@ def matching_rules(
         if type_matches(current_return_type, "LuaValue[]"):
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
-    if RETURN_COLLECTION_EXPRESSION_PATTERN.search(code) and current_return_type is not None:
-        if type_matches(current_return_type, "LuaValue[]"):
+    if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
+        if RETURN_COLLECTION_EXPRESSION_PATTERN.search(code) or (
+            is_member_declaration
+            and MEMBER_ARROW_COLLECTION_EXPRESSION_PATTERN.search(code)
+        ):
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     if pending_callback_invoke_context and TARGET_TYPED_NEW_EXPRESSION_PATTERN.match(code):
@@ -802,6 +812,17 @@ def run_self_tests() -> None:
             ["new-luavalue-array"],
         ),
         (
+            "lambda_collection_expression_inside_luavalue_method",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    Func<int, int[]> ints = x => [x];",
+                "    return [];",
+                "}",
+            ],
+            [],
+        ),
+        (
             "expression_bodied_luavalue_property",
             [
                 "private static LuaValue[] Values => [LuaValue.Nil];",
@@ -997,15 +1018,18 @@ def analyze_lines(
     for line_index, line in enumerate(lines):
         line_number = line_index + 1
         code = stripped_lines[line_index]
+        member_declaration = False
         method_match = METHOD_PATTERN.match(code)
         if method_match:
             current_symbol = method_match.group("name")
             current_return_type = method_match.group("return_type")
+            member_declaration = True
         else:
             property_match = PROPERTY_PATTERN.match(code)
             if property_match:
                 current_symbol = property_match.group("name")
                 current_return_type = property_match.group("return_type")
+                member_declaration = True
 
         if not code.strip():
             continue
@@ -1036,7 +1060,9 @@ def analyze_lines(
             elif current_return_type is not None and type_matches(
                 current_return_type, "LuaValue[]"
             ):
-                start_match = MULTILINE_RETURN_COLLECTION_START_PATTERN.search(code)
+                start_match = RETURN_COLLECTION_START_PATTERN.search(code)
+                if start_match is None and member_declaration:
+                    start_match = MEMBER_ARROW_COLLECTION_START_PATTERN.search(code)
                 if start_match is not None:
                     collection_start = start_match.end()
                 elif return_marker and code.lstrip().startswith("["):
@@ -1093,7 +1119,9 @@ def analyze_lines(
             pending_multiline_array_assignment,
             code,
         )
-        pending_return_collection_marker = code.rstrip().endswith(("return", "=>"))
+        pending_return_collection_marker = code.rstrip().endswith("return") or (
+            member_declaration and code.rstrip().endswith("=>")
+        )
 
     return findings, allowed_findings
 
