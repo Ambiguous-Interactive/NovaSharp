@@ -49,8 +49,9 @@ hot-path allocation lint.
   and `#pragma` suppressions.
 - Retained `scripts/lint/check-vm-hotpath-allocations.py` as a deliberate
   secondary source-level guard for inactive preprocessor branches that a normal
-  build does not compile. `NS1001` is the primary semantic gate; the lint no
-  longer needs to be the only allowlist.
+  build does not compile. It now also detects brace array initializers and
+  array/list collection expressions in those branches. `NS1001` is the primary
+  semantic gate; the lint no longer needs to be the only allowlist.
 - Added `HotPathAllocationBehaviorTUnitTests`, a Lua 5.1–5.5 behavioral
   regression that exercises tuple expansion, callable metamethods, coroutine
   continuation, and protected error handlers on the suppressed paths, and

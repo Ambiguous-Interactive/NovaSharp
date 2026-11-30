@@ -65,7 +65,8 @@ RULES = [
         re.compile(
             rf"\b(?:"
             rf"new\s+{QUALIFIED_LIST_LUAVALUE}\s*\(|"
-            rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*new\s*\()"
+            rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*new\s*\(|"
+            rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*\[)"
         ),
         "new List<LuaValue> in a VM opcode/call path allocates a collection.",
     ),
@@ -74,6 +75,9 @@ RULES = [
         re.compile(
             rf"\b(?:new\s+{QUALIFIED_LUAVALUE}\s*\[|"
             rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*new\s*\[\s*\]|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\{{|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\[[^\]\n]*\b{QUALIFIED_LUAVALUE}\.|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*$|"
             rf"new\s*\[\s*\]\s*\{{[^;\n]*\b{QUALIFIED_LUAVALUE}\.)"
         ),
         "new LuaValue[] in a VM opcode/call path allocates an argument or return buffer.",
@@ -118,6 +122,20 @@ ALLOWLIST = [
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs",
         "ToTuple",
         re.compile(r"new\s+LuaValue\s*\[\s*_count\s*\]"),
+        "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.",
+    ),
+    AllowedMatch(
+        "new-luavalue-array",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs",
+        "ToTuple",
+        re.compile(r"fixedValues\s*=\s*\{"),
+        "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.",
+    ),
+    AllowedMatch(
+        "new-luavalue-array",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs",
+        "ToTuple",
+        re.compile(r"fixedSevenValues\s*=\s*\{"),
         "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.",
     ),
     AllowedMatch(
@@ -467,6 +485,13 @@ def run_self_tests() -> None:
             True,
         ),
         ("LuaValue[] values = new[] { LuaValue.Nil };", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = { LuaValue.Nil };", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = { };", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = [LuaValue.Nil];", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = [];", None, set()),
+        ("LuaValue[] values =", None, {"new-luavalue-array"}),
+        ("List<LuaValue> values = [LuaValue.Nil];", None, {"new-list-luavalue"}),
+        ("List<LuaValue> values = [];", None, {"new-list-luavalue"}),
         ("LuaValue.Nil,", None, {"new-luavalue-array"}, False, False, True),
         ("return new[] { LuaValue.Nil };", "LuaValue[]", {"new-luavalue-array"}),
         ("private static LuaValue Make() => new(DataType.Nil, null);", "LuaValue", set()),

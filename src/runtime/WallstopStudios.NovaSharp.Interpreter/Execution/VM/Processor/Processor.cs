@@ -291,6 +291,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 #pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] fixedValues =
                         {
+#pragma warning restore NS1001
                             this[0],
                             this[1],
                             this[2],
@@ -298,12 +299,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             this[4],
                             this[5],
                         };
-#pragma warning restore NS1001
                         return LuaValue.NewTuple(fixedValues);
                     case 7:
 #pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] fixedSevenValues =
                         {
+#pragma warning restore NS1001
                             this[0],
                             this[1],
                             this[2],
@@ -312,7 +313,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             this[5],
                             this[6],
                         };
-#pragma warning restore NS1001
                         return LuaValue.NewTuple(fixedSevenValues);
                     default:
 #pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.

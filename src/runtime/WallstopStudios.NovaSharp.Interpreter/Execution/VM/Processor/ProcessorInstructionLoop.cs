@@ -1120,11 +1120,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
 #pragma warning disable NS1001 // Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it.
                         ScriptExecutionContext context = new(
+#pragma warning restore NS1001
                             this,
                             callback,
                             GetCurrentSourceRef(instructionPtr - 1)
                         );
-#pragma warning restore NS1001
 
                         if (callback.HasArgumentViewCallback)
                         {

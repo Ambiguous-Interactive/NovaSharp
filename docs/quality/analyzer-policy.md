@@ -69,8 +69,10 @@ code.
 
 The source-level `scripts/lint/check-vm-hotpath-allocations.py` check remains as
 a secondary guard for allocation patterns in inactive preprocessor branches,
-such as Unity-only blocks, that a normal interpreter build does not compile.
-`NS1001` is the primary semantic gate for compiled code.
+such as Unity-only blocks, that a normal interpreter build does not compile. It
+covers the `new` forms plus brace array initializers and array/list collection
+expressions in those branches. `NS1001` is the primary semantic gate for
+compiled code.
 
 `HotPathAllocationAnalyzerTUnitTests` is the positive control for every tracked
 allocation kind, collection expressions, empty `params` expansion, the
