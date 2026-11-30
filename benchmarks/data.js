@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796014400882,
+  "lastUpdate": 1796027755181,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6718,6 +6718,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 694.807,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0ccf2fdf5d816ed1d6ccc8945ea050b957d9bcb9",
+          "message": "quality: add NS1001 hot-path allocation analyzer (#246) (#272)\n\nCloses #246.\n\n## Summary\n\n- Adds `src/analyzers/WallstopStudios.NovaSharp.Analyzers`, an\ninternal-only `netstandard2.0` analyzer package with `NS1001`, release\ntracking, and `EnforceExtendedAnalyzerRules`.\n- `NS1001` uses `IOperation` to report `LuaValue` array creation\n(explicit, implicit, collection expressions, target-typed initializers),\n`List<LuaValue>` and heap-backed collection-interface construction\n(including collection expressions), and `ScriptExecutionContext`\nconstruction in `DataTypes/CallbackFunction.cs`,\n`Execution/ScriptExecutionContext.cs`, and `Execution/VM/`.\n- Allocation-free forms are excluded: empty implicit `params` arrays,\nempty array collection expressions, and empty read-only interface\ncollection expressions lower to `Array.Empty<T>()`. Empty\n`List`/`IList`/`ICollection` expressions allocate and are reported. It\ndiscovers two real `LuaValue` array initializers in `Processor.ToTuple`\nthat the regex lint missed.\n- Current A5 debt is suppressed at the allocation line with 17 `#pragma\nwarning disable NS1001` regions, each carrying the original reason. No\nmethod-wide or block-wide suppression can hide a new allocation.\n- Retains `scripts/lint/check-vm-hotpath-allocations.py` as a secondary\nsource-level guard for inactive preprocessor branches (for example\nUnity-only blocks) that a normal interpreter build does not compile.\n`NS1001` is the primary semantic gate.\n- Adds 24 `HotPathAllocationAnalyzerTUnitTests` controls (allocation\nkinds, array/interface collection expressions, empty and non-empty\n`params` expansion, file scopes, cold paths, suppression forms) and\n`HotPathAllocationBehaviorTUnitTests`, a Lua 5.1–5.5 behavior regression\nfor tuple expansion, callable metamethods, coroutine continuation, and\nprotected error handlers. The corpus fixture was regenerated and\nverified against reference Lua 5.1–5.5.\n- Documents the rule in `docs/quality/analyzer-policy.md`, registers the\nanalyzer and compilation in `docs/quality/analyzer-manifest.json`, adds\nthe measurement to `docs/quality/analyzer-baseline.json`, and sets\n`NS1001` to `error` in `.editorconfig`.\n- Teaches the namespace audit and markdown formatter about the new\n`src/analyzers` root (Roslyn release-tracking files use a strict table\ndialect).\n- Removes completed #246 from the quality-platform Wave 1 list in\n`PLAN.md`.\n\n## Verification\n\n- `dotnet build .../WallstopStudios.NovaSharp.Interpreter.csproj -c\nRelease -t:Rebuild`: succeeded with zero `NS1001` diagnostics.\n- `./scripts/test/quick.sh -c HotPathAllocation --no-build`: 29 passed\n(24 analyzer controls and 5 Lua-profile behavior cases).\n- `./scripts/tests/run-lua-fixtures-fast.sh` for the new fixture against\nreference Lua 5.1–5.5: one pass for Lua and one for NovaSharp on every\nversion.\n- `python3 tools/test_lua_fixture_metadata.py`: 6 passed.\n- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.\n- `./scripts/test/quick.sh`: 16393 passed, 0 failed.\n- `./scripts/quality/analyzer-report.sh`: 16 analyzers, 75163 ms of\n259759 ms cold single-node build (28.9%); `check_analyzer_manifest.py`\npasses. CI’s analyzer-report job also passed.\n- `dotnet tool run csharpier check .`: 859 files checked.\n- Suppression audit (72 tests), spelling, naming, documentation, PLAN\nhygiene, markdown format, corpus metadata, and pre-commit/pre-push hooks\npassed.\n\nFollow-up analyzer rules are tracked in #271.\n\n## Test project placement\n\n`HotPathAllocationAnalyzerTUnitTests` lives in the existing\n`WallstopStudios.NovaSharp.Interpreter.Tests.TUnit` project, which is in\n`src/NovaSharp.sln` and runs in every CI test lane (Linux, macOS,\nWindows, and the coverage job). The repository’s existing analyzer tests\n(`LuaInteropAnalyzerTUnitTests`) use `CompilationWithAnalyzers` here,\nand `Microsoft.CodeAnalysis.Testing` has no TUnit adapter. A separate\nharness would duplicate the test host and require new CI wiring without\nadding behavior coverage. This satisfies #246’s acceptance criterion\nthat the analyzer project and test project are in the solution.\n\n## Review feedback\n\n- Collection expressions and heap-backed collection interfaces are now\nanalyzed; empty array and read-only interface collection expressions are\nexcluded because they lower to `Array.Empty<T>()`, while empty\n`List`/`IList`/`ICollection` expressions are reported. Non-empty\n`Span`/`ReadOnlySpan` collection expressions are reported because\n`netstandard2.1` lowers them to a heap array.\n- The analyzer test harness fails on AD0001 analyzer exceptions, so\nnegative controls cannot pass through an analyzer crash.\n- Empty `params` expansion is exempted narrowly; empty brace\ninitializers are still reported.\n- Every current allocation site uses a line-scoped pragma; the\ncontinuation block now has separate context and array regions, and the\ncontext pragma covers only the constructor token line.\n- The behavior fixture covers the suppressed paths against reference Lua\n5.1–5.5.\n- The secondary source guard now catches brace array initializers and\narray/list collection expressions in inactive preprocessor branches, so\nUnity-only code is covered too.\n- Remaining inactive-branch-only source-lint edge cases (split empty\ncollection expressions and return/arrow collection expressions) are\nminor and tracked in #273; the semantic `NS1001` gate is unaffected.",
+          "timestamp": "2026-11-30T00:30:39-08:00",
+          "tree_id": "39845e8273816afcc1b33abaa16cab6faa0cedd8",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/0ccf2fdf5d816ed1d6ccc8945ea050b957d9bcb9"
+        },
+        "date": 1796027754762,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 365.68,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 389.865,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 393.783,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 502.061,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 556.084,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 543.18,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 530.496,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 590.359,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 590.602,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 572.13,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 651.922,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 634.894,
             "unit": "ns",
             "extra": ""
           }
