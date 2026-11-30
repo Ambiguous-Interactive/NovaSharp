@@ -187,7 +187,13 @@ def categorize_return_code(return_code: int | str) -> str:
     return "nonzero"
 
 
+EMPTY_REFERENCE_ERROR_ALLOWLIST = frozenset(
+    {"VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua"}
+)
+
+
 def _error_signature_matches(
+    fixture: str,
     left_sha256: str,
     left_excerpt: str,
     right_sha256: str,
@@ -195,8 +201,11 @@ def _error_signature_matches(
 ) -> bool:
     if left_sha256 == right_sha256:
         return True
-    # A process that crashes without stderr has no message to compare; its
-    # exit category (checked separately) remains part of the signature.
+    # Windows Lua can abort this deliberate stack-overflow fixture without
+    # stderr. Only that known crash may be compared by exit category; all other
+    # reference failures keep exact message parity.
+    if fixture not in EMPTY_REFERENCE_ERROR_ALLOWLIST:
+        return False
     return not left_excerpt.strip() or not right_excerpt.strip()
 
 
@@ -275,8 +284,11 @@ class BothErrorEntry:
             self.lua_rc_category == other.lua_rc_category
             and self.nova_rc_category == other.nova_rc_category
             and _error_signature_matches(
-                self.lua_error_sha256, self.lua_error_excerpt,
-                other.lua_error_sha256, other.lua_error_excerpt,
+                self.file,
+                self.lua_error_sha256,
+                self.lua_error_excerpt,
+                other.lua_error_sha256,
+                other.lua_error_excerpt,
             )
             and self.nova_error_sha256 == other.nova_error_sha256
         )
