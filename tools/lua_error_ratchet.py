@@ -187,6 +187,19 @@ def categorize_return_code(return_code: int | str) -> str:
     return "nonzero"
 
 
+def _error_signature_matches(
+    left_sha256: str,
+    left_excerpt: str,
+    right_sha256: str,
+    right_excerpt: str,
+) -> bool:
+    if left_sha256 == right_sha256:
+        return True
+    # A process that crashes without stderr has no message to compare; its
+    # exit category (checked separately) remains part of the signature.
+    return not left_excerpt.strip() or not right_excerpt.strip()
+
+
 @dataclass(frozen=True)
 class BothErrorEntry:
     file: str
@@ -261,8 +274,14 @@ class BothErrorEntry:
         return (
             self.lua_rc_category == other.lua_rc_category
             and self.nova_rc_category == other.nova_rc_category
-            and self.lua_error_sha256 == other.lua_error_sha256
-            and self.nova_error_sha256 == other.nova_error_sha256
+            and _error_signature_matches(
+                self.lua_error_sha256, self.lua_error_excerpt,
+                other.lua_error_sha256, other.lua_error_excerpt,
+            )
+            and _error_signature_matches(
+                self.nova_error_sha256, self.nova_error_excerpt,
+                other.nova_error_sha256, other.nova_error_excerpt,
+            )
         )
 
 

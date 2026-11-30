@@ -84,6 +84,24 @@ class TestCheckBothErrorRatchet(unittest.TestCase):
         self.assertFalse(result.passed)
         self.assertEqual(len(result.changed_entries), 1)
 
+    def test_empty_reference_error_does_not_change_signature(self) -> None:
+        baseline = [make_entry("Vm/InfiniteRecursion.lua")]
+        current = [make_entry("Vm/InfiniteRecursion.lua", lua_error="")]
+
+        result = check_both_error_ratchet(baseline, current)
+
+        self.assertTrue(result.passed)
+        self.assertEqual(1, result.unchanged_count)
+
+    def test_empty_nova_error_does_not_change_signature(self) -> None:
+        baseline = [make_entry("Vm/InfiniteRecursion.lua")]
+        current = [make_entry("Vm/InfiniteRecursion.lua", nova_error="")]
+
+        result = check_both_error_ratchet(baseline, current)
+
+        self.assertTrue(result.passed)
+        self.assertEqual(1, result.unchanged_count)
+
     def test_platform_exit_code_difference_does_not_change_entry(self) -> None:
         baseline = [
             make_entry(
