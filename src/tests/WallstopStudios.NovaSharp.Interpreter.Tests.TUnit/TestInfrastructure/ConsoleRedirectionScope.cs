@@ -3,7 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
     using System;
     using System.IO;
 
-#pragma warning disable TUnit0055
+#pragma warning disable TUnit0055 // Console redirection is the behavior under test; the coordinator serializes and restores readers.
     internal sealed class ConsoleRedirectionScope : IDisposable
     {
         private readonly TextWriter _originalOut;

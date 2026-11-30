@@ -169,7 +169,7 @@
       "name": "ci-workflow",
       "description": "Run and troubleshoot NovaSharp pre-commit and CI closure gates. Use before completing code changes or when modifying GitHub Actions, formatting, validation, build, test, coverage, or benchmark workflows.",
       "file_path": ".llm/skills/ci-workflow/SKILL.md",
-      "line_count": 103,
+      "line_count": 104,
       "category": "workflow",
       "related": [
         "tunit-test-writing",

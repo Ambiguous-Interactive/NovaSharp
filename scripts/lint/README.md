@@ -88,6 +88,34 @@ python scripts/lint/test_plan_hygiene.py
 python scripts/lint/check-plan-hygiene.py
 ```
 
+### check-suppressions.py
+
+Audits every C# suppression in `src/`. A `#pragma warning disable` must name its
+rule IDs and carry a same-line `//` or `/* */` justification comment of at least
+12 characters; a `[SuppressMessage]` must carry a rule ID in `CheckId` and a
+literal `Justification` of the same minimum length. The scan ignores comments and
+string literals, audits code inside interpolation holes, treats interpolation
+format text, preprocessor directive text, inactive literal `#if false`/`#elif false`/`#if true` branches (unknown conditions scan all branches), and collection expressions as non-code, handles escaped,
+Unicode-escaped identifiers and alias targets, qualified,
+namespace-alias-qualified/chained, local, or global aliases, accepts non-empty
+literal or constant-expression rule IDs and resolves same-file string
+constants, handles
+comma-combined, colon-form, lambda, or generic type-parameter attribute lists,
+compares decoded literal values, decodes BOM-detected UTF-8 or UTF-16 source,
+normalizes CR/CRLF newlines, scopes global aliases to their project, and reports
+unreadable directories while skipping `bin/` and `obj/` inside the source tree.
+It prints counts per analyzer rule; `--json`
+emits a machine-readable report and `--staged` audits only staged paths from a
+materialized Git index snapshot, with alias declarations read from that same
+snapshot. The policy is in
+[`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).
+
+```bash
+python scripts/lint/test_check_suppressions.py
+python scripts/lint/check-suppressions.py
+python scripts/lint/check-suppressions.py --staged
+```
+
 ### check-tooling-consistency.py
 
 Validates that development setup entrypoints agree on the same .NET SDK, local

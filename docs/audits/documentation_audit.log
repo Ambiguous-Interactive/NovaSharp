@@ -251,12 +251,12 @@ Found 216 undocumented public/internal type declarations.
   - line 211: missing XML docs for `ExitFast()`
   - line 251: missing XML docs for `class Program`
   - line 392: missing XML docs for `Main()`
-  - line 1057: missing XML docs for `CanRead`
-  - line 1059: missing XML docs for `CanSeek`
-  - line 1061: missing XML docs for `CanWrite`
-  - line 1063: missing XML docs for `Length`
-  - line 1071: missing XML docs for `Flush()`
-  - line 1073: missing XML docs for `Write()`
-  - line 1078: missing XML docs for `Read()`
-  - line 1083: missing XML docs for `Seek()`
-  - line 1088: missing XML docs for `SetLength()`
+  - line 1071: missing XML docs for `CanRead`
+  - line 1073: missing XML docs for `CanSeek`
+  - line 1075: missing XML docs for `CanWrite`
+  - line 1077: missing XML docs for `Length`
+  - line 1085: missing XML docs for `Flush()`
+  - line 1087: missing XML docs for `Write()`
+  - line 1092: missing XML docs for `Read()`
+  - line 1097: missing XML docs for `Seek()`
+  - line 1102: missing XML docs for `SetLength()`

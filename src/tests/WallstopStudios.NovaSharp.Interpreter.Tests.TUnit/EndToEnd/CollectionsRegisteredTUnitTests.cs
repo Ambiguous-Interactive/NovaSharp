@@ -1,4 +1,4 @@
-#pragma warning disable CA1814
+#pragma warning disable CA1814 // Rectangular CLR arrays are the interop shape exercised by these tests.
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 {
     using System;

@@ -578,6 +578,7 @@ namespace WallstopStudios.NovaSharp.LuaBatchRunner
             int timeoutCount = 0;
             int processed = 0;
 
+            WarmUpInterpreter();
             DateTime startTime = DateTime.UtcNow;
 
             try
@@ -634,7 +635,10 @@ namespace WallstopStudios.NovaSharp.LuaBatchRunner
                         effectiveVersion = fileVersion ?? LuaCompatibilityVersion.Lua51;
                     }
 
-                    Stopwatch fixtureStopwatch = Stopwatch.StartNew();
+                    // Wall-clock limits measure script execution, not interpreter
+                    // construction or assembly load. Construction can dominate the
+                    // first fixture on cold runners.
+                    Stopwatch fixtureStopwatch = new Stopwatch();
                     currentFixtureStopwatch = fixtureStopwatch;
 
                     try
@@ -692,6 +696,7 @@ namespace WallstopStudios.NovaSharp.LuaBatchRunner
                                         new TextWriterStream(stderrWriter)
                                     );
 #pragma warning restore CA2000
+                                    fixtureStopwatch.Start();
                                     script.DoFile(luaFile);
                                     ThrowIfFixtureWallClockExceeded(maxWallClock, fixtureStopwatch);
                                 }
@@ -918,6 +923,15 @@ namespace WallstopStudios.NovaSharp.LuaBatchRunner
 
             timeoutException = null;
             return false;
+        }
+
+        private static void WarmUpInterpreter()
+        {
+            // Pay assembly loading and first-use JIT before any per-fixture wall
+            // clock starts, so cold runners do not report a timeout for a fixture
+            // that completed normally.
+            Script warmup = new Script(CoreModulePresets.Complete);
+            warmup.DoString("local total = 0 for i = 1, 100 do total = total + i end return total");
         }
 
         private static SandboxOptions CreateSandboxOptions(

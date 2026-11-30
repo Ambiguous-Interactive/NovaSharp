@@ -1,4 +1,4 @@
-#pragma warning disable IDE0130
+#pragma warning disable IDE0130 // Polyfill must declare the System.Runtime.CompilerServices namespace.
 namespace System.Runtime.CompilerServices
 {
     /// <summary>

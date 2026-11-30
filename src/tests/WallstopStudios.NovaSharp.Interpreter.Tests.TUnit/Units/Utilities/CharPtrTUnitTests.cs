@@ -103,7 +103,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
             await Assert.That(first.Equals(different)).IsFalse().ConfigureAwait(false);
         }
 
-#pragma warning disable CA1508
+#pragma warning disable CA1508 // Null comparisons are the behavior under test; the analyzer cannot model CharPtr operators.
         [global::TUnit.Core.Test]
         public async Task EqualityHandlesNullPointers()
         {
@@ -538,7 +538,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
             await Assert.That(result).IsEqualTo(0).ConfigureAwait(false);
         }
 
-#pragma warning disable CA1508
+#pragma warning disable CA1508 // The null-operand comparison is the behavior under test for this equality contract.
         [global::TUnit.Core.Test]
         public async Task EqualsWithNullObjectReturnsFalse()
         {

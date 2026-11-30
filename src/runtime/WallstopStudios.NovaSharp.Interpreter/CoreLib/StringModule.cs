@@ -1,7 +1,7 @@
-// Disable warnings about XML documentation
+// This LuaPort-derived module keeps upstream member shapes and Lua-manual documentation.
 namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
-#pragma warning disable 1591
+#pragma warning disable CS1591 // LuaPort-derived members document Lua behavior in docs/lua-spec rather than XML docs.
 
     using System;
     using System.IO;
