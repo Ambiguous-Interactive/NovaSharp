@@ -2,8 +2,10 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 216 undocumented public/internal type declarations.
+Found 217 undocumented public/internal type declarations.
 
+- src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
+  - line 32: missing XML docs for `Initialize()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`
@@ -146,7 +148,7 @@ Found 216 undocumented public/internal type declarations.
   - line 232: missing XML docs for `GetStatistics()`
   - line 262: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 654: missing XML docs for `CallLibraryFunction()`
+  - line 662: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 219: missing XML docs for `EnterProtectedClrCall()`
   - line 224: missing XML docs for `LeaveProtectedClrCall()`
@@ -167,8 +169,8 @@ Found 216 undocumented public/internal type declarations.
   - line 123: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 132: missing XML docs for `Dispose()`
   - line 141: missing XML docs for `ChargeSandboxInstruction()`
-  - line 2358: missing XML docs for `Count`
-  - line 3614: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 2369: missing XML docs for `Count`
+  - line 3631: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`

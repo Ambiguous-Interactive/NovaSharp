@@ -33,9 +33,52 @@ The measurement that backs this policy is produced by
    analyzer assembly becomes required.
 1. **Positive control.** Add a test that fails when the rule stops firing. The
    analyzer manifest check, the build gates, the curated Meziantou probe, and the
-   interop generator's `NS0001`-`NS0007` tests are such controls. Controls for the
-   custom general-purpose analyzer package land with
-   [#246](https://github.com/Ambiguous-Interactive/NovaSharp/issues/246).
+   interop generator's `NS0001`-`NS0007` tests are such controls. The
+   `NS1001` analyzer tests are the control for the custom analyzer package.
+
+## NS1001 hot-path allocations
+
+`src/analyzers/WallstopStudios.NovaSharp.Analyzers` is an internal-only analyzer
+package referenced by the interpreter build. `NS1001` is `error` and reports
+allocations in the VM opcode and Lua-call hot paths:
+
+- `LuaValue` array creation (`new LuaValue[...]`, implicit `new[]`, collection
+  expressions, and target-typed initializers);
+- `List<LuaValue>` construction, including collection expressions; and
+- `ScriptExecutionContext` construction.
+
+The reported file scope mirrors the former regex guard: `DataTypes/CallbackFunction.cs`,
+`Execution/ScriptExecutionContext.cs`, and every file under `Execution/VM/`.
+Detection uses `IOperation`, so target-typed `new(...)`, collection initializers,
+collection expressions, and implicit array creation are covered without regex
+matching. Implicit zero-length `params` arrays, empty array collection
+expressions, and empty read-only interface collection expressions are excluded
+because the compiler lowers them to `Array.Empty<T>()`; empty
+`List`/`IList`/`ICollection` expressions allocate a list and are reported.
+Non-empty `Span<LuaValue>` and `ReadOnlySpan<LuaValue>` collection expressions
+are reported because the `netstandard2.1` target lowers them to a heap array;
+empty span expressions lower to `default` and are ignored. The semantic analysis
+also found two `LuaValue` array initializers in `Processor.ToTuple` that the
+regex guard missed; both are suppressed at the allocation site.
+
+Existing A5 debt remains visible as line-scoped
+`#pragma warning disable NS1001` directives with a specific reason. A new
+allocation in a hot path fails the interpreter build. Fix the allocation or add
+a narrowly justified suppression; suppressions are reviewed like production
+code.
+
+The source-level `scripts/lint/check-vm-hotpath-allocations.py` check remains as
+a secondary guard for allocation patterns in inactive preprocessor branches,
+such as Unity-only blocks, that a normal interpreter build does not compile. It
+covers the `new` forms plus brace array initializers and array/list collection
+expressions in those branches. `NS1001` is the primary semantic gate for
+compiled code.
+
+`HotPathAllocationAnalyzerTUnitTests` is the positive control for every tracked
+allocation kind, collection expressions, empty `params` expansion, the
+file-scope boundary, non-hot-path allocation types, and both suppression forms.
+Analyzer release tracking is kept in `AnalyzerReleases.Shipped.md` and
+`AnalyzerReleases.Unshipped.md`, and `RS2008` is not suppressed.
 
 ## Build-time safety packs
 

@@ -52,6 +52,8 @@ dotnet_diagnostic.MA0075.severity = error
 dotnet_diagnostic.MA0076.severity = error
 dotnet_diagnostic.MA0082.severity = error
 dotnet_diagnostic.MA0150.severity = error
+# Quality platform #246: semantic VM and Lua-call hot-path allocation gate.
+dotnet_diagnostic.NS1001.severity = error
 dotnet_diagnostic.IDE0055.severity = none
 dotnet_naming_rule.event_rule.import_to_resharper = True
 dotnet_naming_rule.event_rule.resharper_description = Events

@@ -424,7 +424,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private void RefreshDebugger(bool hard, int instructionPtr)
         {
             SourceRef sref = GetCurrentSourceRef(instructionPtr);
+#pragma warning disable NS1001 // Debugger refresh is an instrumented non-hot path.
             ScriptExecutionContext context = new(this, null, sref);
+#pragma warning restore NS1001
 
             IReadOnlyList<DynamicExpression> watchList = _debug.DebuggerAttached.GetWatchItems();
             List<WatchItem> callStack = GetDebuggerCallStack(sref);

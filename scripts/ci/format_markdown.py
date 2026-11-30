@@ -27,6 +27,9 @@ EXCLUDE_DIRS = (
     ".venv",
     "BenchmarkDotNet.Artifacts",
     "progress",
+    # Roslyn release-tracking files use a strict table dialect and must not be
+    # normalized by mdformat.
+    "src/analyzers",
 )
 SKIP_FILES = {
     "AGENTS.md",

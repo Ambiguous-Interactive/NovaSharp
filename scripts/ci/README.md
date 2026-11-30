@@ -23,7 +23,7 @@ Scripts in this folder run before the main build/test stages (either locally or 
 - `check-test-finally.sh` — Runs `scripts/lint/check-test-finally.py` to ensure tests continue using the shared cleanup scopes instead of reintroducing manual `try`/`finally` blocks.
 - `check-temp-path-usage.sh` — Runs `scripts/lint/check-temp-path-usage.py`, which flags any new references to `Path.GetTempPath()` inside the test tree so contributors keep using `TempFileScope`/`TempDirectoryScope` for cleanup.
 - `check-shell-executable.sh` — Runs `scripts/lint/check-shell-executable.py`, which fails when any `.sh` file in the repository is missing the executable bit in git. This prevents CI failures from permission denied errors on Linux/macOS runners.
-- `check-vm-hotpath-allocations.sh` — Runs `scripts/lint/check-vm-hotpath-allocations.py`, rejecting new non-allowlisted allocations in VM opcode and Lua-call hot paths.
+- `check-vm-hotpath-allocations.sh` — Runs `scripts/lint/check-vm-hotpath-allocations.py` as the source-level companion to `NS1001`, covering allocation patterns in inactive preprocessor branches that a normal build does not compile.
 - `check-suppressions.sh` — Runs `scripts/lint/check-suppressions.py`, failing when a C# suppression misses its rule ID or a justification of at least 12 characters. The lint job also runs the positive controls in `scripts/lint/test_check_suppressions.py`.
 
 ## Usage

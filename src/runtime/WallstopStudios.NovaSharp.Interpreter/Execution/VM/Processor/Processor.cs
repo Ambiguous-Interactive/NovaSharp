@@ -288,8 +288,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case 5:
                         return LuaValue.NewTuple(this[0], this[1], this[2], this[3], this[4]);
                     case 6:
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] fixedValues =
                         {
+#pragma warning restore NS1001
                             this[0],
                             this[1],
                             this[2],
@@ -299,8 +301,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         };
                         return LuaValue.NewTuple(fixedValues);
                     case 7:
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] fixedSevenValues =
                         {
+#pragma warning restore NS1001
                             this[0],
                             this[1],
                             this[2],
@@ -311,7 +315,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         };
                         return LuaValue.NewTuple(fixedSevenValues);
                     default:
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] values = new LuaValue[_count];
+#pragma warning restore NS1001
                         for (int i = 0; i < _count; i++)
                         {
                             values[i] = this[i];
@@ -345,7 +351,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         );
                 }
 
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for caller-owned spans with more than five values.
                 LuaValue[] copiedValues = new LuaValue[values.Length];
+#pragma warning restore NS1001
                 values.CopyTo(copiedValues);
 
                 return LuaValue.NewTuple(copiedValues);

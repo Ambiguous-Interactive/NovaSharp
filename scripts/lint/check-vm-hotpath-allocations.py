@@ -52,6 +52,15 @@ QUALIFIED_LIST_LUAVALUE = (
     rf"(?:(?:global::)?System\.Collections\.Generic\.)?List\s*<\s*{QUALIFIED_LUAVALUE}\s*>"
 )
 LUAVALUE_MEMBER_PATTERN = re.compile(rf"\b{QUALIFIED_LUAVALUE}\.")
+MULTILINE_ARRAY_ALLOCATION_START_PATTERN = re.compile(
+    rf"^(?:\{{|new\s+{QUALIFIED_LUAVALUE}\s*\[|new\s*\[|\[)"
+)
+MULTILINE_ARRAY_ASSIGNMENT_PATTERN = re.compile(
+    rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*$"
+)
+ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
+    rf"^\s*(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s*\(\s*\)|\bdefault\b|\bnull\b)\s*;?\s*$"
+)
 TARGET_TYPED_NEW_EXPRESSION_PATTERN = re.compile(
     r"^\s*(?:(?:context|executionContext)\s*:\s*)?new\s*\("
 )
@@ -65,7 +74,9 @@ RULES = [
         re.compile(
             rf"\b(?:"
             rf"new\s+{QUALIFIED_LIST_LUAVALUE}\s*\(|"
-            rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*new\s*\()"
+            rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*new\s*\(|"
+            rf"(?:List|IList|ICollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[|"
+            rf"(?:IEnumerable|IReadOnlyList|IReadOnlyCollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[(?!\s*\]))"
         ),
         "new List<LuaValue> in a VM opcode/call path allocates a collection.",
     ),
@@ -74,6 +85,8 @@ RULES = [
         re.compile(
             rf"\b(?:new\s+{QUALIFIED_LUAVALUE}\s*\[|"
             rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*new\s*\[\s*\]|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\{{|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\[(?!\s*\])|"
             rf"new\s*\[\s*\]\s*\{{[^;\n]*\b{QUALIFIED_LUAVALUE}\.)"
         ),
         "new LuaValue[] in a VM opcode/call path allocates an argument or return buffer.",
@@ -118,6 +131,20 @@ ALLOWLIST = [
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs",
         "ToTuple",
         re.compile(r"new\s+LuaValue\s*\[\s*_count\s*\]"),
+        "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.",
+    ),
+    AllowedMatch(
+        "new-luavalue-array",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs",
+        "ToTuple",
+        re.compile(r"fixedValues\s*=\s*\{"),
+        "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.",
+    ),
+    AllowedMatch(
+        "new-luavalue-array",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs",
+        "ToTuple",
+        re.compile(r"fixedSevenValues\s*=\s*\{"),
         "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.",
     ),
     AllowedMatch(
@@ -363,6 +390,7 @@ def matching_rules(
     pending_callback_invoke_context: bool = False,
     inside_callback_invoke: bool = False,
     pending_implicit_array_initializer: bool = False,
+    pending_multiline_array_assignment: bool = False,
 ) -> list[Rule]:
     rules_by_id = {rule.rule_id: rule for rule in RULES if rule.pattern.search(code)}
 
@@ -391,6 +419,14 @@ def matching_rules(
     if pending_implicit_array_initializer and LUAVALUE_MEMBER_PATTERN.search(code):
         rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
+    if (
+        pending_multiline_array_assignment
+        and MULTILINE_ARRAY_ALLOCATION_START_PATTERN.search(code.strip())
+        and not ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN.search(code)
+        and not re.fullmatch(r"\[\s*\]\s*;?", code.strip())
+    ):
+        rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
+
     return list(rules_by_id.values())
 
 
@@ -414,6 +450,13 @@ def update_pending_implicit_array_initializer(current_pending: bool, code: str) 
         return False
 
     return LUAVALUE_MEMBER_PATTERN.search(code) is None and ";" not in code
+
+
+def update_pending_multiline_array_assignment(current_pending: bool, code: str) -> bool:
+    if current_pending:
+        return False
+
+    return MULTILINE_ARRAY_ASSIGNMENT_PATTERN.search(code) is not None
 
 
 def run_self_tests() -> None:
@@ -467,6 +510,34 @@ def run_self_tests() -> None:
             True,
         ),
         ("LuaValue[] values = new[] { LuaValue.Nil };", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = { LuaValue.Nil };", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = { };", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = [LuaValue.Nil];", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = [value];", None, {"new-luavalue-array"}),
+        ("LuaValue[] values = [];", None, set()),
+        ("LuaValue[] values = [ ];", None, set()),
+        ("{", None, {"new-luavalue-array"}, False, False, False, True),
+        (
+            "Array.Empty<LuaValue>();",
+            None,
+            set(),
+            False,
+            False,
+            False,
+            True,
+        ),
+        ("List<LuaValue> values = [LuaValue.Nil];", None, {"new-list-luavalue"}),
+        ("List<LuaValue> values = [];", None, {"new-list-luavalue"}),
+        ("IList<LuaValue> values = [value];", None, {"new-list-luavalue"}),
+        ("ICollection<LuaValue> values = [];", None, {"new-list-luavalue"}),
+        ("IEnumerable<LuaValue> values = [];", None, set()),
+        ("IEnumerable<LuaValue> values = [ ];", None, set()),
+        ("IEnumerable<LuaValue> values = [value];", None, {"new-list-luavalue"}),
+        ("existingValues;", None, set(), False, False, False, True),
+        ("default;", None, set(), False, False, False, True),
+        ("[value];", None, {"new-luavalue-array"}, False, False, False, True),
+        ("[ ];", None, set(), False, False, False, True),
+        ("[default];", None, {"new-luavalue-array"}, False, False, False, True),
         ("LuaValue.Nil,", None, {"new-luavalue-array"}, False, False, True),
         ("return new[] { LuaValue.Nil };", "LuaValue[]", {"new-luavalue-array"}),
         ("private static LuaValue Make() => new(DataType.Nil, null);", "LuaValue", set()),
@@ -511,6 +582,7 @@ def run_self_tests() -> None:
         pending_callback_invoke_context = case[3] if len(case) > 3 else False
         inside_callback_invoke = case[4] if len(case) > 4 else False
         pending_implicit_array_initializer = case[5] if len(case) > 5 else False
+        pending_multiline_array_assignment = case[6] if len(case) > 6 else False
         actual_rule_ids = {
             rule.rule_id
             for rule in matching_rules(
@@ -519,6 +591,7 @@ def run_self_tests() -> None:
                 pending_callback_invoke_context,
                 inside_callback_invoke,
                 pending_implicit_array_initializer,
+                pending_multiline_array_assignment,
             )
         }
         if actual_rule_ids != expected_rule_ids:
@@ -528,6 +601,24 @@ def run_self_tests() -> None:
             )
 
     multiline_cases = [
+        (
+            "multiline_array_initializer",
+            [
+                "LuaValue[] values =",
+                "{",
+                "    LuaValue.Nil,",
+                "};",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "multiline_array_assignment_is_allocation_free",
+            [
+                "LuaValue[] values =",
+                "Array.Empty<LuaValue>();",
+            ],
+            [],
+        ),
         (
             "multiline_implicit_luavalue_array",
             [
@@ -676,6 +767,7 @@ def analyze_lines(
     pending_callback_invoke_context = False
     callback_invoke_depth = 0
     pending_implicit_array_initializer = False
+    pending_multiline_array_assignment = False
     stripped_lines: list[str] = []
     inside_block_comment = False
     raw_string_quote_count = 0
@@ -713,6 +805,7 @@ def analyze_lines(
             pending_callback_invoke_context,
             callback_invoke_depth > 0,
             pending_implicit_array_initializer,
+            pending_multiline_array_assignment,
         ):
             finding = Finding(relative_path, line_number, current_symbol, rule, line.strip())
             allowed_match = is_allowed(
@@ -734,6 +827,10 @@ def analyze_lines(
         callback_invoke_depth = update_callback_invoke_depth(callback_invoke_depth, code)
         pending_implicit_array_initializer = update_pending_implicit_array_initializer(
             pending_implicit_array_initializer,
+            code,
+        )
+        pending_multiline_array_assignment = update_pending_multiline_array_assignment(
+            pending_multiline_array_assignment,
             code,
         )
 

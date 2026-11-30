@@ -1070,7 +1070,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             ReadOnlySpan<LuaValue> args
         )
         {
+#pragma warning disable NS1001 // Callable metamethod slow path materializes adjusted arguments until A5 stack windows land.
             LuaValue[] metaargs = new LuaValue[args.Length + 1];
+#pragma warning restore NS1001
             metaargs[0] = function;
             for (int i = 0; i < args.Length; i++)
             {

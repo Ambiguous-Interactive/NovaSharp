@@ -1051,7 +1051,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         isMethodCall
                     );
                 default:
+#pragma warning disable NS1001 // Legacy callback fallback copies escaped arguments until A5 span callbacks replace this path.
                     LuaValue[] copiedArgs = new LuaValue[args.Length];
+#pragma warning restore NS1001
                     for (int i = 0; i < args.Length; i++)
                     {
                         copiedArgs[i] = args[i];

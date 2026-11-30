@@ -696,7 +696,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
 
                                 LuaValue handled = errorHandler.Invoke(
+#pragma warning disable NS1001 // xpcall error-handler decoration allocates callback context on a slow path.
                                     new ScriptExecutionContext(this, errorHandler, sourceRef),
+#pragma warning restore NS1001
                                     cbargs
                                 );
 
@@ -939,7 +941,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else if (messageHandler.Type == DataType.ClrFunction)
                     {
+#pragma warning disable NS1001 // xpcall message-handler decoration allocates callback context on a slow path.
                         ScriptExecutionContext ctx = new(this, messageHandler.Callback, sourceRef);
+#pragma warning restore NS1001
                         ret = messageHandler.Callback.Invoke(ctx, args);
                     }
                     else
@@ -1114,11 +1118,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
+#pragma warning disable NS1001 // Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it.
                         ScriptExecutionContext context = new(
+#pragma warning restore NS1001
                             this,
                             callback,
                             GetCurrentSourceRef(instructionPtr - 1)
                         );
+
                         if (callback.HasArgumentViewCallback)
                         {
                             result = passError
@@ -2292,7 +2299,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     // Note: We can't use ListPool here because the caller needs the list
                     // to persist until ExecArgs completes.
+#pragma warning disable NS1001 // Tuple expansion currently materializes an escaped argument list until A5 stack windows land.
                     List<LuaValue> values = new(numargs);
+#pragma warning restore NS1001
 
                     for (int idx = 0; idx < numargs - 1; idx++)
                     {
@@ -2306,7 +2315,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // Multi-element tuple: expand all elements
                 // Note: We can't use ListPool here because the caller needs the list
                 // to persist until ExecArgs completes.
+#pragma warning disable NS1001 // Tuple expansion currently materializes an escaped argument list until A5 stack windows land.
                 List<LuaValue> expandedValues = new(numargs - 1 + tupleLength);
+#pragma warning restore NS1001
 
                 for (int idx = 0; idx < numargs - 1; idx++)
                 {
@@ -2534,7 +2545,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
+#pragma warning disable NS1001 // CLR callback invocation allocates context until A5 span-based callback APIs remove it.
                         ScriptExecutionContext context = new(this, callback, callingSourceRef);
+#pragma warning restore NS1001
                         if (callback.HasArgumentViewCallback)
                         {
                             ret = callback.InvokeArgumentViewStack(
@@ -2952,12 +2965,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (continuation != null)
             {
+#pragma warning disable NS1001 // Continuation invocation materializes a context until A5 removes hot continuation state.
                 ScriptExecutionContext executionContext = new(this, continuation, i.SourceCodeRef);
+#pragma warning restore NS1001
                 LuaValue continuationArgument = _valueStack.Pop();
                 // Argument-view continuations stay array-backed so TryGetSpan preserves
                 // the public behavior of CallbackFunction.Invoke.
                 LuaValue continuationReturn = continuation.HasArgumentViewCallback
+#pragma warning disable NS1001 // Continuation resume materializes a one-value escaped argument until A5 removes this allocation.
                     ? continuation.Invoke(executionContext, new LuaValue[] { continuationArgument })
+#pragma warning restore NS1001
                     : continuation.InvokeLegacyFixed(executionContext, continuationArgument);
 
                 _valueStack.Push(AdjustCallResult(continuationReturn, returnFlags));

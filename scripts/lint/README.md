@@ -200,7 +200,15 @@ python scripts/lint/check-luanumber-usage.py --fail-on-issues
 
 ### check-vm-hotpath-allocations.py
 
-Rejects new allocation patterns in VM opcode and Lua-call hot paths. The guard flags non-allowlisted `new List<LuaValue>`, `new LuaValue[]`, visible-`LuaValue` implicit `new[]` arrays, and `new ScriptExecutionContext` usage in the VM processor files plus current callback/context call-path files. It also catches matching target-typed collection and context `new(...)` declarations, returns, expression-bodied returns, and direct callback `Invoke(new(...), ...)` context construction forms. Scalar `LuaValue` construction and numeric factories are inline and allocation-free, so the guard intentionally does not flag them. Existing A5 allocation debt is explicitly allowlisted by source context with reasons so those entries can be removed as the call layouts are fixed.
+Source-level companion to the `NS1001` analyzer. `NS1001` is the semantic build
+gate for compiled VM/call paths; this lint covers allocation patterns in
+inactive preprocessor branches (for example Unity-only blocks) that a normal
+interpreter build does not compile. The guard flags non-allowlisted
+`new List<LuaValue>`, `new LuaValue[]`, visible-`LuaValue` implicit `new[]`
+arrays, and `new ScriptExecutionContext` usage in the VM processor files plus
+current callback/context call-path files. Existing A5 allocation debt is
+explicitly allowlisted by source context with reasons so those entries can be
+removed as the call layouts are fixed.
 
 ```bash
 # Basic check

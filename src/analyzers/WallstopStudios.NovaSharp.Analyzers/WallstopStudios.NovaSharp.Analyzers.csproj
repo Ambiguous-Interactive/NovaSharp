@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <Description>Internal NovaSharp analyzers that enforce interpreter correctness and allocation rules.</Description>
+        <Copyright>Copyright (c) 2024-2025 Wallstop Studios.</Copyright>
+        <AssemblyTitle>WallstopStudios.NovaSharp.Analyzers</AssemblyTitle>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <AssemblyName>WallstopStudios.NovaSharp.Analyzers</AssemblyName>
+        <RootNamespace>WallstopStudios.NovaSharp.Analyzers</RootNamespace>
+        <LangVersion>latest</LangVersion>
+        <IsPackable>false</IsPackable>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+        <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    </ItemGroup>
+</Project>
