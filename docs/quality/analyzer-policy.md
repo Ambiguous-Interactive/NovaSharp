@@ -51,10 +51,13 @@ The reported file scope mirrors the former regex guard: `DataTypes/CallbackFunct
 `Execution/ScriptExecutionContext.cs`, and every file under `Execution/VM/`.
 Detection uses `IOperation`, so target-typed `new(...)`, collection initializers,
 collection expressions, and implicit array creation are covered without regex
-matching. Implicit zero-length `params` arrays are excluded because the compiler
-lowers them to `Array.Empty<T>()`. The semantic analysis also found two
-`LuaValue` array initializers in `Processor.ToTuple` that the regex guard
-missed; both are suppressed at the allocation site.
+matching. Implicit zero-length `params` arrays, empty array collection
+expressions, and empty read-only interface collection expressions are excluded
+because the compiler lowers them to `Array.Empty<T>()`; empty
+`List`/`IList`/`ICollection` expressions allocate a list and are reported. The
+semantic analysis also found two `LuaValue` array initializers in
+`Processor.ToTuple` that the regex guard missed; both are suppressed at the
+allocation site.
 
 Existing A5 debt remains visible as line-scoped
 `#pragma warning disable NS1001` directives with a specific reason. A new

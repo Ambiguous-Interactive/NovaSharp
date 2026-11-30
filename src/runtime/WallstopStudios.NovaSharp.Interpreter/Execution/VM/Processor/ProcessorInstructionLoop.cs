@@ -2963,20 +2963,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 CallStackItemPool.Return(csi);
             }
 
-#pragma warning disable NS1001 // Continuation invocation materializes a context and one-value argument array until A5 removes hot continuation state.
             if (continuation != null)
             {
+#pragma warning disable NS1001 // Continuation invocation materializes a context until A5 removes hot continuation state.
                 ScriptExecutionContext executionContext = new(this, continuation, i.SourceCodeRef);
+#pragma warning restore NS1001
                 LuaValue continuationArgument = _valueStack.Pop();
                 // Argument-view continuations stay array-backed so TryGetSpan preserves
                 // the public behavior of CallbackFunction.Invoke.
                 LuaValue continuationReturn = continuation.HasArgumentViewCallback
+#pragma warning disable NS1001 // Continuation resume materializes a one-value escaped argument until A5 removes this allocation.
                     ? continuation.Invoke(executionContext, new LuaValue[] { continuationArgument })
+#pragma warning restore NS1001
                     : continuation.InvokeLegacyFixed(executionContext, continuationArgument);
 
                 _valueStack.Push(AdjustCallResult(continuationReturn, returnFlags));
             }
-#pragma warning restore NS1001
 
             return retpoint;
         }

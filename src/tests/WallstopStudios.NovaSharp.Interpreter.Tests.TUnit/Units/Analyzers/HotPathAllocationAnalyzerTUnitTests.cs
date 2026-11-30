@@ -147,6 +147,157 @@ namespace Fixtures
         }
 
         [Test]
+        public async Task ReportsEmptyLuaValueArrayInitializerInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static NovaSharp.LuaValue[] Create()
+        {
+            NovaSharp.LuaValue[] values = { };
+            return values;
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A LuaValue array")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task IgnoresEmptyLuaValueArrayCollectionExpression()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static NovaSharp.LuaValue[] Create()
+        {
+            return [];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsLuaValueListInterfaceCollectionExpressionInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System.Collections.Generic;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static IList<NovaSharp.LuaValue> Create()
+        {
+            return [NovaSharp.LuaValue.Nil];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A List<LuaValue>")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsEmptyLuaValueMutableInterfaceCollectionExpressionInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System.Collections.Generic;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static ICollection<NovaSharp.LuaValue> Create()
+        {
+            return [];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A List<LuaValue>")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task IgnoresEmptyLuaValueReadOnlyInterfaceCollectionExpression()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System.Collections.Generic;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static IEnumerable<NovaSharp.LuaValue> Create()
+        {
+            return [];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsNonEmptyLuaValueReadOnlyInterfaceCollectionExpression()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System.Collections.Generic;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static IEnumerable<NovaSharp.LuaValue> Create()
+        {
+            return [NovaSharp.LuaValue.Nil];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A LuaValue array")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task IgnoresEmptyParamsArrayExpansion()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(

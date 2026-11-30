@@ -73,13 +73,7 @@ namespace WallstopStudios.NovaSharp.Analyzers
         {
             if (operation is IArrayCreationOperation arrayCreation)
             {
-                if (
-                    arrayCreation.IsImplicit
-                    && (
-                        arrayCreation.Initializer == null
-                        || arrayCreation.Initializer.ElementValues.IsEmpty
-                    )
-                )
+                if (IsEmptyParamsArray(arrayCreation))
                 {
                     // Empty params expansion lowers to Array.Empty<T>() and does not allocate.
                     return null;
@@ -95,10 +89,93 @@ namespace WallstopStudios.NovaSharp.Analyzers
 
             if (operation is ICollectionExpressionOperation collectionExpression)
             {
-                return GetAllocationDescription(collectionExpression.Type);
+                return GetCollectionExpressionAllocation(collectionExpression);
             }
 
             return null;
+        }
+
+        private static bool IsEmptyParamsArray(IArrayCreationOperation arrayCreation)
+        {
+            return arrayCreation.IsImplicit
+                && arrayCreation.Parent is IArgumentOperation argument
+                && argument.ArgumentKind == ArgumentKind.ParamArray
+                && (
+                    arrayCreation.Initializer == null
+                    || arrayCreation.Initializer.ElementValues.IsEmpty
+                );
+        }
+
+        private static string GetCollectionExpressionAllocation(
+            ICollectionExpressionOperation collectionExpression
+        )
+        {
+            if (collectionExpression.Type is IArrayTypeSymbol arrayType)
+            {
+                if (!IsLuaValueType(arrayType.ElementType))
+                {
+                    return null;
+                }
+
+                // An empty array collection expression lowers to Array.Empty<T>().
+                return collectionExpression.Elements.IsEmpty ? null : "A LuaValue array";
+            }
+
+            if (collectionExpression.Type is not INamedTypeSymbol namedType)
+            {
+                return null;
+            }
+
+            if (!TryGetLuaValueCollectionAllocation(namedType, out string allocation))
+            {
+                return null;
+            }
+
+            if (
+                collectionExpression.Elements.IsEmpty
+                && namedType.MetadataName != "List`1"
+                && namedType.MetadataName != "ICollection`1"
+                && namedType.MetadataName != "IList`1"
+            )
+            {
+                // Empty read-only interface targets also lower to Array.Empty<T>().
+                return null;
+            }
+
+            return allocation;
+        }
+
+        private static bool TryGetLuaValueCollectionAllocation(
+            INamedTypeSymbol type,
+            out string allocation
+        )
+        {
+            allocation = null;
+            if (
+                type.TypeArguments.Length != 1
+                || !IsLuaValueType(type.TypeArguments[0])
+                || type.ContainingNamespace == null
+                || type.ContainingNamespace.ToDisplayString() != "System.Collections.Generic"
+            )
+            {
+                return false;
+            }
+
+            switch (type.MetadataName)
+            {
+                case "List`1":
+                case "ICollection`1":
+                case "IList`1":
+                    allocation = "A List<LuaValue>";
+                    return true;
+                case "IEnumerable`1":
+                case "IReadOnlyCollection`1":
+                case "IReadOnlyList`1":
+                    allocation = "A LuaValue array";
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static string GetAllocationDescription(ITypeSymbol type)
