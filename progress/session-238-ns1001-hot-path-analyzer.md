@@ -28,20 +28,22 @@ hot-path allocation lint.
   `RS2008` enabled.
 - Implemented `NS1001` with `IOperation` analysis. It reports `LuaValue` array
   creation (explicit, implicit, collection expression, and target-typed
-  initializer), `List<LuaValue>` construction (including collection
-  expressions), and `ScriptExecutionContext` construction when the file is
-  `DataTypes/CallbackFunction.cs`, `Execution/ScriptExecutionContext.cs`, or
-  under `Execution/VM/`. Empty implicit `params` arrays are ignored because the
-  compiler lowers them to `Array.Empty<T>()`. The scope mirrors the source lint,
-  and generated code is excluded.
+  initializer), `List<LuaValue>` and heap-backed collection-interface
+  construction (including collection expressions), non-empty `Span`/
+  `ReadOnlySpan<LuaValue>` collection expressions, and `ScriptExecutionContext`
+  construction when the file is `DataTypes/CallbackFunction.cs`,
+  `Execution/ScriptExecutionContext.cs`, or under `Execution/VM/`. Empty
+  implicit `params` arrays, empty array expressions, and empty read-only
+  interface expressions are ignored because they lower to `Array.Empty<T>()`.
+  The scope mirrors the source lint, and generated code is excluded.
 - The semantic analysis found two `LuaValue` array initializers in
   `Processor.ToTuple` that the regex lint missed. All 17 current allocation
   sites are covered by 17 line-scoped `#pragma warning disable NS1001` regions;
   every suppression carries the original A5 reason.
 - Wired the analyzer into the interpreter build as an analyzer-only project
   reference and into the existing TUnit test project as a normal reference.
-  `HotPathAllocationAnalyzerTUnitTests` has 22 controls covering every tracked
-  allocation kind, array and interface collection expressions, empty and
+  `HotPathAllocationAnalyzerTUnitTests` has 24 controls covering every tracked
+  allocation kind, array/interface/span collection expressions, empty and
   non-empty `params` expansion, the callback/context file scopes, cold paths,
   unrelated types, similar paths outside the runtime root, `[SuppressMessage]`,
   and `#pragma` suppressions.
@@ -63,8 +65,8 @@ hot-path allocation lint.
 
 - `dotnet build src/runtime/.../WallstopStudios.NovaSharp.Interpreter.csproj -c Release -t:Rebuild`:
   succeeded with zero `NS1001` diagnostics after suppression.
-- `./scripts/test/quick.sh -c HotPathAllocation --no-build`: 27 passed
-  (22 analyzer controls and 5 Lua-profile behavior cases).
+- `./scripts/test/quick.sh -c HotPathAllocation --no-build`: 29 passed
+  (24 analyzer controls and 5 Lua-profile behavior cases).
 - `./scripts/tests/run-lua-fixtures-fast.sh` for the new fixture against
   reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5: one pass for Lua and one for
   NovaSharp on every version.
@@ -77,7 +79,7 @@ hot-path allocation lint.
   `python3 scripts/lint/test_check_suppressions.py`: passed (72 tests).
 - `dotnet tool run csharpier check .`: 859 files checked, no changes.
 - `./scripts/build/quick.sh --all`: succeeded with 0 warnings and 0 errors.
-- `./scripts/test/quick.sh`: 16391 passed, 0 failed.
+- `./scripts/test/quick.sh`: 16393 passed, 0 failed.
 - `python3 tools/SpellingAudit/spelling_audit.py`,
   `python3 tools/NamingAudit/naming_audit.py ... --verify-log`, the refreshed
   documentation audit log, and `python3 scripts/lint/check-plan-hygiene.py`

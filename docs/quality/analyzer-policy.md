@@ -54,10 +54,12 @@ collection expressions, and implicit array creation are covered without regex
 matching. Implicit zero-length `params` arrays, empty array collection
 expressions, and empty read-only interface collection expressions are excluded
 because the compiler lowers them to `Array.Empty<T>()`; empty
-`List`/`IList`/`ICollection` expressions allocate a list and are reported. The
-semantic analysis also found two `LuaValue` array initializers in
-`Processor.ToTuple` that the regex guard missed; both are suppressed at the
-allocation site.
+`List`/`IList`/`ICollection` expressions allocate a list and are reported.
+Non-empty `Span<LuaValue>` and `ReadOnlySpan<LuaValue>` collection expressions
+are reported because the `netstandard2.1` target lowers them to a heap array;
+empty span expressions lower to `default` and are ignored. The semantic analysis
+also found two `LuaValue` array initializers in `Processor.ToTuple` that the
+regex guard missed; both are suppressed at the allocation site.
 
 Existing A5 debt remains visible as line-scoped
 `#pragma warning disable NS1001` directives with a specific reason. A new

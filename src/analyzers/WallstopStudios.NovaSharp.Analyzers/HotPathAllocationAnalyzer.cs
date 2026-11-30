@@ -126,6 +126,12 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 return null;
             }
 
+            if (TryGetLuaValueSpan(namedType))
+            {
+                // netstandard2.1 lowers non-empty span collection expressions to a heap array.
+                return collectionExpression.Elements.IsEmpty ? null : "A LuaValue array";
+            }
+
             if (!TryGetLuaValueCollectionAllocation(namedType, out string allocation))
             {
                 return null;
@@ -143,6 +149,15 @@ namespace WallstopStudios.NovaSharp.Analyzers
             }
 
             return allocation;
+        }
+
+        private static bool TryGetLuaValueSpan(INamedTypeSymbol type)
+        {
+            return type.TypeArguments.Length == 1
+                && IsLuaValueType(type.TypeArguments[0])
+                && type.ContainingNamespace != null
+                && type.ContainingNamespace.ToDisplayString() == "System"
+                && (type.MetadataName == "Span`1" || type.MetadataName == "ReadOnlySpan`1");
         }
 
         private static bool TryGetLuaValueCollectionAllocation(

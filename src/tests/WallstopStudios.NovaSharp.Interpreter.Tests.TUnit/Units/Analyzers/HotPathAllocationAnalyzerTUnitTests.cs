@@ -172,6 +172,63 @@ namespace Fixtures
         }
 
         [Test]
+        public async Task ReportsLuaValueSpanCollectionExpressionInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static void Create()
+        {
+            ReadOnlySpan<NovaSharp.LuaValue> values = [NovaSharp.LuaValue.Nil];
+            Consume(values);
+        }
+
+        private static void Consume(ReadOnlySpan<NovaSharp.LuaValue> values) { }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A LuaValue array")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task IgnoresEmptyLuaValueSpanCollectionExpression()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static void Create()
+        {
+            ReadOnlySpan<NovaSharp.LuaValue> values = [];
+            Consume(values);
+        }
+
+        private static void Consume(ReadOnlySpan<NovaSharp.LuaValue> values) { }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task IgnoresEmptyLuaValueArrayCollectionExpression()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
@@ -677,6 +734,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             List<Diagnostic> hotPathDiagnostics = new List<Diagnostic>();
             foreach (Diagnostic diagnostic in diagnostics)
             {
+                if (diagnostic.Id == "AD0001")
+                {
+                    throw new InvalidOperationException(
+                        "Analyzer threw while analyzing the fixture: "
+                            + diagnostic.GetMessage(CultureInfo.InvariantCulture)
+                    );
+                }
+
                 if (diagnostic.Id == "NS1001")
                 {
                     hotPathDiagnostics.Add(diagnostic);
