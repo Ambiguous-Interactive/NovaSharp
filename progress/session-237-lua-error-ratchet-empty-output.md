@@ -18,14 +18,16 @@ even though the reference interpreter had crashed without emitting a message.
 ## Changes
 
 - `tools/lua_error_ratchet.py`: `BothErrorEntry.same_signature` treats an empty
-  **reference Lua** error excerpt as "no message to compare" only for the known
+  **reference Lua** error excerpt as "no message to compare" only on Windows
+  with Lua 5.5 for the known
   `VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua` fixture.
-  Exit-code categories are still compared, NovaSharp error hashes stay strict,
-  all other reference failures keep exact message parity, and two different
-  non-empty messages still fail the ratchet.
+  A missing excerpt key is kept distinct from a recorded empty excerpt, so an
+  altered baseline cannot gain the exception. Exit-code categories are still
+  compared, NovaSharp error hashes stay strict, and all other reference
+  failures keep exact message parity.
 - `tools/test_lua_error_ratchet.py`: added controls for the allowlisted empty
-  Lua error, an empty Lua error outside the allowlist, and a lost NovaSharp
-  error message.
+  Lua error, an empty Lua error outside the allowlist, Linux and non-5.5
+  scoping, a missing excerpt key, and a lost NovaSharp error message.
 
 ## Verification
 
