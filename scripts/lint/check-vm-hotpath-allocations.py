@@ -62,12 +62,8 @@ MULTILINE_DECLARATION_COLLECTION_START_PATTERN = re.compile(
     rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\["
 )
 RETURN_COLLECTION_START_PATTERN = re.compile(r"\breturn\s*\[")
-MEMBER_ARROW_COLLECTION_START_PATTERN = re.compile(r"=>\s*\[")
 RETURN_COLLECTION_EXPRESSION_PATTERN = re.compile(
     r"\breturn\s*\[\s*(?!\s*\])[^\]]*\]"
-)
-MEMBER_ARROW_COLLECTION_EXPRESSION_PATTERN = re.compile(
-    r"=>\s*\[\s*(?!\s*\])[^\]]*\]"
 )
 COLLECTION_EXPRESSION_CONTENT_PATTERN = re.compile(r"[^\s;,]")
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
@@ -448,13 +444,22 @@ def matching_rules(
 
     if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
         scan_code = return_scan_code if return_scan_code is not None else code
+        member_arrow_allocates = False
+        if is_member_declaration:
+            member_arrow_start = find_member_arrow_collection_start(code)
+            if member_arrow_start is not None:
+                _, member_arrow_content, _ = scan_collection_expression(
+                    code[member_arrow_start:], 1
+                )
+                member_arrow_allocates = (
+                    COLLECTION_EXPRESSION_CONTENT_PATTERN.search(member_arrow_content)
+                    is not None
+                )
+
         if (
             allow_return_collection
             and RETURN_COLLECTION_EXPRESSION_PATTERN.search(scan_code)
-        ) or (
-            is_member_declaration
-            and MEMBER_ARROW_COLLECTION_EXPRESSION_PATTERN.search(code)
-        ):
+        ) or member_arrow_allocates:
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     if pending_callback_invoke_context and TARGET_TYPED_NEW_EXPRESSION_PATTERN.match(code):
@@ -551,6 +556,20 @@ def find_lambda_block_start(code: str, member_declaration: bool) -> int | None:
     return None
 
 
+def find_member_arrow_collection_start(code: str) -> int | None:
+    """Finds a member's expression body that starts a collection expression."""
+    arrow_index = code.find("=>")
+    if arrow_index < 0:
+        return None
+
+    rest = code[arrow_index + 2 :]
+    stripped_rest = rest.lstrip()
+    if not stripped_rest.startswith("["):
+        return None
+
+    return len(code) - len(stripped_rest) + 1
+
+
 def mask_lambda_return_ranges(
     code: str,
     brace_depth: int,
@@ -617,10 +636,10 @@ def find_collection_start(
             match = RETURN_COLLECTION_START_PATTERN.search(scan_code, search_from)
             if match is not None:
                 candidates.append(match.end())
-        if member_declaration:
-            match = MEMBER_ARROW_COLLECTION_START_PATTERN.search(code, search_from)
-            if match is not None:
-                candidates.append(match.end())
+        if member_declaration and search_from == 0:
+            member_arrow_start = find_member_arrow_collection_start(code)
+            if member_arrow_start is not None:
+                candidates.append(member_arrow_start)
 
     if search_from == 0:
         stripped_start = code.lstrip()
@@ -1068,6 +1087,13 @@ def run_self_tests() -> None:
             [],
         ),
         (
+            "nested_lambda_arrow_in_member_expression_body",
+            [
+                "private static LuaValue[] Make() => Convert((int x) => [x]);",
+            ],
+            [],
+        ),
+        (
             "multiline_implicit_luavalue_array",
             [
                 "var values = new[]",
@@ -1380,7 +1406,11 @@ def analyze_lines(
         )
         pending_return_collection_marker = return_scan_code.rstrip().endswith(
             "return"
-        ) or (member_declaration and code.rstrip().endswith("=>"))
+        ) or (
+            member_declaration
+            and code.rstrip().endswith("=>")
+            and code.count("=>") == 1
+        )
 
         if member_declaration and not any(token in code for token in ("=>", "{", ";")):
             pending_member_declaration = True

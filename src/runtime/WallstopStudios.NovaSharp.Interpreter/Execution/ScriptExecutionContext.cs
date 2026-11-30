@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.ExceptionServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -1552,7 +1553,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                         ScriptRuntimeException unwindException = ex;
                         if (!TryHandleTailError(frames, ref unwindException, out result))
                         {
-                            throw;
+                            ExceptionDispatchInfo.Capture(unwindException).Throw();
+                            return result;
                         }
                     }
 
@@ -1584,7 +1586,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                     ScriptRuntimeException unwindException = ex;
                     if (!TryHandleTailError(frames, ref unwindException, out result))
                     {
-                        throw;
+                        ExceptionDispatchInfo.Capture(unwindException).Throw();
+                        return result;
                     }
                 }
             }

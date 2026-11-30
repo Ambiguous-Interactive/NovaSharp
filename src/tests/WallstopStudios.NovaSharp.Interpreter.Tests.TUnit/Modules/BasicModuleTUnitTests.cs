@@ -1776,6 +1776,44 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// When every tail handler fails, the final handler exception is the one surfaced.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintReportsFinalTailHandlerException(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue target = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("target failure")
+            );
+            LuaValue failingHandler = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("handler failure")
+            );
+            LuaValue tostring = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData
+                        {
+                            Function = target,
+                            ErrorHandler = failingHandler.Callback,
+                        }
+                    )
+            );
+
+            Table metatable = new(script);
+            metatable.Set("__tostring", tostring);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert.That(exception.Message).IsEqualTo("handler failure").ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>

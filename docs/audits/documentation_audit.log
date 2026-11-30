@@ -131,7 +131,7 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 79: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/ScriptExecutionContext.cs
-  - line 339: missing XML docs for `Dispose()`
+  - line 340: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 44: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 48: missing XML docs for `IsHiddenFromDebugger`
