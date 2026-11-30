@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using System.Globalization;
     using System.Threading;
     using global::NovaSharp;
@@ -261,6 +262,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             /// <summary>
             /// Creates the coroutine resume tuple, reusing array-backed caller arguments when available.
             /// </summary>
+            [SuppressMessage(
+                "NovaSharp.Performance",
+                "NS1001",
+                Justification = "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases."
+            )]
             internal LuaValue ToTuple()
             {
                 if (_array != null)
@@ -321,6 +327,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
+            [SuppressMessage(
+                "NovaSharp.Performance",
+                "NS1001",
+                Justification = "Escaped tuple materialization remains allowed for caller-owned spans with more than five values."
+            )]
             private static LuaValue CreateTupleFromSpan(ReadOnlySpan<LuaValue> values)
             {
                 switch (values.Length)

@@ -34,6 +34,11 @@
       "buildMs": 174310,
       "totalAnalyzerMs": 47169,
       "environment": "single-node local warm measurement after fixing every curated Meziantou violation (15 analyzers)"
+    },
+    {
+      "buildMs": 259759,
+      "totalAnalyzerMs": 75163,
+      "environment": "single-node local cold measurement after adding the NS1001 analyzer package (16 analyzers, 15 projects)"
     }
   ],
   "budget": {

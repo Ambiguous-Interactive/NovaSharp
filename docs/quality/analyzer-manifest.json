@@ -4,6 +4,12 @@
   "notes": "Source generator execution is captured in report.generators for visibility but is not gated by this manifest yet.",
   "expectedCompilations": [
     {
+      "project": "WallstopStudios.NovaSharp.Analyzers",
+      "targetFrameworks": [
+        "netstandard2.0"
+      ]
+    },
+    {
       "project": "WallstopStudios.NovaSharp.B0Samples",
       "targetFrameworks": [
         "net8.0"
@@ -118,7 +124,8 @@
       "assembly": "Microsoft.CodeAnalysis.Analyzers",
       "expectation": "loaded",
       "requiredProjects": [
-        "WallstopStudios.NovaSharp.Interop.Generator"
+        "WallstopStudios.NovaSharp.Interop.Generator",
+        "WallstopStudios.NovaSharp.Analyzers"
       ],
       "role": "sdk",
       "reason": "Roslyn analyzer-authoring rules guard the interop generator project."
@@ -127,10 +134,11 @@
       "assembly": "Microsoft.CodeAnalysis.CSharp.Analyzers",
       "expectation": "loaded",
       "requiredProjects": [
-        "WallstopStudios.NovaSharp.Interop.Generator"
+        "WallstopStudios.NovaSharp.Interop.Generator",
+        "WallstopStudios.NovaSharp.Analyzers"
       ],
       "role": "sdk",
-      "reason": "C# analyzer-authoring rules guard the interop generator project."
+      "reason": "C# analyzer-authoring rules guard the interop generator and analyzer projects."
     },
     {
       "assembly": "TUnit.Analyzers",
@@ -183,6 +191,15 @@
       "requiredProjects": "all",
       "role": "quality",
       "reason": "Curated culture, equality, regex-timeout, and ToString rules enforced at error; see analyzer-policy.md."
+    },
+    {
+      "assembly": "WallstopStudios.NovaSharp.Analyzers",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.Interpreter"
+      ],
+      "role": "quality",
+      "reason": "NS1001 enforces the semantic VM and Lua-call hot-path allocation gate; see analyzer-policy.md."
     },
     {
       "assembly": "WallstopStudios.NovaSharp.Interop.Generator",

@@ -39,5 +39,10 @@
 
     <ItemGroup>
         <ProjectReference Include="$(RuntimeRoot)WallstopStudios.NovaSharp.Interpreter.Infrastructure/WallstopStudios.NovaSharp.Interpreter.Infrastructure.csproj" />
+        <ProjectReference
+            Include="$(SrcRoot)analyzers/WallstopStudios.NovaSharp.Analyzers/WallstopStudios.NovaSharp.Analyzers.csproj"
+            OutputItemType="Analyzer"
+            ReferenceOutputAssembly="false"
+        />
     </ItemGroup>
 </Project>

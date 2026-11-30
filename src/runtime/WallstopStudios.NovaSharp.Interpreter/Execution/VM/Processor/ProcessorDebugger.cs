@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using global::NovaSharp;
     using Cysharp.Text;
     using Debugging;
@@ -421,6 +422,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <param name="hard">When true, refreshes breakpoints as well.</param>
         /// <param name="instructionPtr">Current instruction pointer.</param>
+        [SuppressMessage(
+            "NovaSharp.Performance",
+            "NS1001",
+            Justification = "Debugger refresh is an instrumented non-hot path."
+        )]
         private void RefreshDebugger(bool hard, int instructionPtr)
         {
             SourceRef sref = GetCurrentSourceRef(instructionPtr);

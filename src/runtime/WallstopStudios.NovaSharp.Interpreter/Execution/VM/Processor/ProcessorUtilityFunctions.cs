@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -16,6 +17,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Normalizes a list of return values so trailing tuples are expanded per Lua rules.
         /// </summary>
+        [SuppressMessage(
+            "NovaSharp.Performance",
+            "NS1001",
+            Justification = "Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands."
+        )]
         private static LuaValue[] InternalAdjustTuple(IList<LuaValue> values)
         {
             if (values == null || values.Count == 0)

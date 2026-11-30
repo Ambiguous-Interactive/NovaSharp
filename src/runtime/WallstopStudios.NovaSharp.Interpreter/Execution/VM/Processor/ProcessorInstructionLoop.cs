@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Cysharp.Text;
@@ -696,7 +697,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
 
                                 LuaValue handled = errorHandler.Invoke(
+#pragma warning disable NS1001 // xpcall error-handler decoration allocates callback context on a slow path.
                                     new ScriptExecutionContext(this, errorHandler, sourceRef),
+#pragma warning restore NS1001
                                     cbargs
                                 );
 
@@ -913,6 +916,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="sourceRef">Source reference associated with the error.</param>
         /// <param name="decoratedMessage">Host-facing text produced from the handler result.</param>
         /// <returns>The Lua error object produced by the handler.</returns>
+        [SuppressMessage(
+            "NovaSharp.Performance",
+            "NS1001",
+            Justification = "xpcall message-handler decoration allocates callback context on a slow path."
+        )]
         internal LuaValue PerformMessageDecorationBeforeUnwind(
             LuaValue messageHandler,
             LuaValue errorObject,
@@ -1068,6 +1076,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        [SuppressMessage(
+            "NovaSharp.Performance",
+            "NS1001",
+            Justification = "Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it."
+        )]
         private void CloseValue(
             SymbolRef symbol,
             LuaValue value,
@@ -2251,6 +2264,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return returnAddress;
         }
 
+        [SuppressMessage(
+            "NovaSharp.Performance",
+            "NS1001",
+            Justification = "Tuple expansion currently materializes an escaped argument list until A5 stack windows land."
+        )]
         private IList<LuaValue> CreateArgsListForFunctionCall(int numargs, int offsFromTop)
         {
             if (numargs == 0)
@@ -2534,7 +2552,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
+#pragma warning disable NS1001 // CLR callback invocation allocates context until A5 span-based callback APIs remove it.
                         ScriptExecutionContext context = new(this, callback, callingSourceRef);
+#pragma warning restore NS1001
                         if (callback.HasArgumentViewCallback)
                         {
                             ret = callback.InvokeArgumentViewStack(
@@ -2950,6 +2970,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 CallStackItemPool.Return(csi);
             }
 
+#pragma warning disable NS1001 // Continuation invocation materializes a context and one-value argument array until A5 removes hot continuation state.
             if (continuation != null)
             {
                 ScriptExecutionContext executionContext = new(this, continuation, i.SourceCodeRef);
@@ -2962,6 +2983,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 _valueStack.Push(AdjustCallResult(continuationReturn, returnFlags));
             }
+#pragma warning restore NS1001
 
             return retpoint;
         }

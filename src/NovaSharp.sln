@@ -43,6 +43,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WallstopStudios.NovaSharp.I
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WallstopStudios.NovaSharp.LuaBatchRunner", "tooling\WallstopStudios.NovaSharp.LuaBatchRunner\WallstopStudios.NovaSharp.LuaBatchRunner.csproj", "{57308FD3-9206-43F1-81CA-902B8928EC3E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Analyzers", "Analyzers", "{F883AD26-E2D9-0064-49F2-B333EF800629}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WallstopStudios.NovaSharp.Analyzers", "analyzers\WallstopStudios.NovaSharp.Analyzers\WallstopStudios.NovaSharp.Analyzers.csproj", "{0FE80860-125F-4227-94DC-555425060293}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -209,6 +213,18 @@ Global
 		{57308FD3-9206-43F1-81CA-902B8928EC3E}.Release|x64.Build.0 = Release|Any CPU
 		{57308FD3-9206-43F1-81CA-902B8928EC3E}.Release|x86.ActiveCfg = Release|Any CPU
 		{57308FD3-9206-43F1-81CA-902B8928EC3E}.Release|x86.Build.0 = Release|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Debug|x64.Build.0 = Debug|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Debug|x86.Build.0 = Debug|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Release|x64.ActiveCfg = Release|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Release|x64.Build.0 = Release|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Release|x86.ActiveCfg = Release|Any CPU
+		{0FE80860-125F-4227-94DC-555425060293}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -229,6 +245,7 @@ Global
 		{50437E3D-FC55-4222-85AB-F9E52C5ADE3B} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 		{0D850B57-AE71-4505-ACC1-92372B9988BB} = {FA46DF89-6585-3869-AC2D-4F5A2BEB4D3F}
 		{57308FD3-9206-43F1-81CA-902B8928EC3E} = {5A6B59BD-595F-3A99-50A0-8490D2912C79}
+		{0FE80860-125F-4227-94DC-555425060293} = {F883AD26-E2D9-0064-49F2-B333EF800629}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {6406373D-E48F-417C-8847-4EF11200A8AA}

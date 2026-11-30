@@ -33,9 +33,39 @@ The measurement that backs this policy is produced by
    analyzer assembly becomes required.
 1. **Positive control.** Add a test that fails when the rule stops firing. The
    analyzer manifest check, the build gates, the curated Meziantou probe, and the
-   interop generator's `NS0001`-`NS0007` tests are such controls. Controls for the
-   custom general-purpose analyzer package land with
-   [#246](https://github.com/Ambiguous-Interactive/NovaSharp/issues/246).
+   interop generator's `NS0001`-`NS0007` tests are such controls. The
+   `NS1001` analyzer tests are the control for the custom analyzer package.
+
+## NS1001 hot-path allocations
+
+`src/analyzers/WallstopStudios.NovaSharp.Analyzers` is an internal-only analyzer
+package referenced by the interpreter build. `NS1001` is `error` and reports
+allocations in the VM opcode and Lua-call hot paths:
+
+- `LuaValue` array creation (`new LuaValue[...]`, implicit `new[]`, and
+  target-typed initializers);
+- `List<LuaValue>` construction; and
+- `ScriptExecutionContext` construction.
+
+The reported file scope mirrors the former regex guard: `DataTypes/CallbackFunction.cs`,
+`Execution/ScriptExecutionContext.cs`, and every file under `Execution/VM/`.
+Detection uses `IOperation`, so target-typed `new(...)`, collection initializers,
+and implicit array creation are covered without regex matching. The semantic
+analysis also found two `LuaValue` array initializers in `Processor.ToTuple`
+that the regex guard missed; both use the same method-scoped suppression as the
+neighbouring tuple materialization.
+
+Existing A5 debt remains visible as method-scoped `[SuppressMessage]`
+attributes or line-scoped `#pragma warning disable NS1001` directives with a
+specific reason. A new allocation in a hot path fails the interpreter build.
+Fix the allocation or add a narrowly justified suppression; suppressions are
+reviewed like production code.
+
+`HotPathAllocationAnalyzerTUnitTests` is the positive control for every tracked
+allocation kind, the file-scope boundary, non-hot-path allocation types, and the
+suppression escape hatch. Analyzer release tracking is kept in
+`AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md`, and
+`RS2008` is not suppressed.
 
 ## Build-time safety packs
 

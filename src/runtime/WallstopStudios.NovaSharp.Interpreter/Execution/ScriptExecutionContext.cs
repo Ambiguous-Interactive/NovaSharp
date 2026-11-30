@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -1065,6 +1066,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             }
         }
 
+        [SuppressMessage(
+            "NovaSharp.Performance",
+            "NS1001",
+            Justification = "Callable metamethod slow path materializes adjusted arguments until A5 stack windows land."
+        )]
         private static LuaValue[] CreateCallMetamethodArguments(
             LuaValue function,
             ReadOnlySpan<LuaValue> args
