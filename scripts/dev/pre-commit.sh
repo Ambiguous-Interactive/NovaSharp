@@ -656,6 +656,8 @@ check_suppressions() {
     return
   fi
 
+  # format_all_csharp_files already restaged every staged C# file from the
+  # working tree, so this scan sees exactly the content the commit will contain.
   log "[pre-commit] Checking suppression justifications..."
   if ! run_python scripts/lint/check-suppressions.py; then
     printf '%s\n' "[pre-commit] ERROR: Every suppression needs a rule ID and a justification. See message above." >&2

@@ -76,14 +76,147 @@ class SuppressionAuditTests(unittest.TestCase):
             "Raw.cs",
             suppression_source(
                 "\ufeff[assembly: global::System.Diagnostics.CodeAnalysis.SuppressMessage(",
-                '    "Design",',
-                '    CheckId = "CA1024",',
+                '    category: "Design",',
+                '    checkId: "CA1024",',
                 '    Justification = """A raw string is still a literal justification.""")]',
             ),
         )
         report = MODULE.scan_tree(self.root)
         self.assertEqual([], report.violations)
         self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_pragma_after_byte_order_mark(self) -> None:
+        self.write(
+            "Bom.cs",
+            suppression_source(
+                "\ufeff#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(1, len(report.suppressions))
+
+    def test_rejects_pragma_after_byte_order_mark_without_justification(self) -> None:
+        self.write(
+            "BomBad.cs",
+            suppression_source("\ufeff#pragma warning disable RS0030"),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(1, report.violations[0].suppression.line)
+
+    def test_detects_aliased_suppression_attributes(self) -> None:
+        self.write(
+            "Alias.cs",
+            suppression_source(
+                "using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;",
+                '[SM("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_aliased_justified_suppression_attribute(self) -> None:
+        self.write(
+            "AliasGood.cs",
+            suppression_source(
+                "using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;",
+                '[SM("Design", "CA1024", Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+
+    def test_detects_lambda_attribute_lists_after_expression(self) -> None:
+        self.write(
+            "Lambda.cs",
+            suppression_source(
+                "using System;",
+                'class Sample { Func<int> value = [SuppressMessage("Design", "CA1024")] () => 1; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_detects_lambda_attribute_lists_after_arrow_and_return(self) -> None:
+        self.write(
+            "LambdaPositions.cs",
+            suppression_source(
+                "using System;",
+                "class Sample",
+                "{",
+                '    Func<int> Expr() => [SuppressMessage("Design", "CA1024")] () => 1;',
+                "    Func<int> Return()",
+                "    {",
+                '        return [SuppressMessage("Design", "CA1024")] () => 2;',
+                "    }",
+                "}",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(2, len(report.violations))
+
+    def test_measures_decoded_escape_length(self) -> None:
+        self.write(
+            "Escapes.cs",
+            suppression_source(
+                '[assembly: SuppressMessage("Design", "CA1024", Justification = "\\u0061\\u0062")]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+
+    def test_accepts_decoded_escape_justification_of_minimum_length(self) -> None:
+        self.write(
+            "EscapesGood.cs",
+            suppression_source(
+                '[assembly: SuppressMessage("Design", "CA1024", Justification = '
+                '"\\u0061\\u0062\\u0063\\u0064\\u0065\\u0066\\u0067\\u0068\\u0069\\u006a\\u006b\\u006c")]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+
+    def test_scans_source_below_a_directory_named_obj(self) -> None:
+        nested_root = self.root / "obj"
+        source = nested_root / "src"
+        source.mkdir(parents=True)
+        (source / "Bad.cs").write_text(
+            "#pragma warning disable RS0030\n", encoding="utf-8"
+        )
+        report = MODULE.scan_tree(nested_root)
+        self.assertEqual(1, report.scanned_files)
+        self.assertEqual(1, len(report.violations))
+
+    def test_ignores_suppression_shapes_in_verbatim_interpolated_strings(self) -> None:
+        self.write(
+            "VerbatimInterpolation.cs",
+            suppression_source(
+                'class Sample { string text = $@"value {Format("/*")}"; }',
+                "#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(1, len(report.suppressions))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_ignores_suppression_shapes_in_raw_interpolation_holes(self) -> None:
+        self.write(
+            "RawInterpolation.cs",
+            suppression_source(
+                'class Sample { string text = $"{Format("""/*""")}"; }',
+                "#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(1, len(report.suppressions))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
 
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
@@ -304,14 +437,14 @@ class SuppressionAuditTests(unittest.TestCase):
         self.assertIn("source directory is missing", report.violations[0].message)
 
     def test_unreadable_source_fails(self) -> None:
-        path = self.write("Unreadable.cs", "class Sample { }\n")
+        self.write("Unreadable.cs", "class Sample { }\n")
         with mock.patch.object(
             Path, "read_text", side_effect=OSError("permission denied")
         ):
             report = MODULE.scan_tree(self.root)
         self.assertEqual(1, len(report.violations))
         self.assertIn("could not read C# source", report.violations[0].message)
-        self.assertEqual(path.as_posix(), (self.root / report.violations[0].suppression.path).as_posix())
+        self.assertEqual("src/Unreadable.cs", report.violations[0].suppression.path)
 
     def test_json_report_lists_rule_counts_and_violations(self) -> None:
         self.write(

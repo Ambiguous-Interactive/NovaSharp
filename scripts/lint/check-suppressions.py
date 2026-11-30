@@ -37,9 +37,18 @@ PRAGMA_PATTERN = re.compile(
 ATTRIBUTE_SECTION_PATTERN = re.compile(
     r"\s*(?:(?:assembly|module|return|field|method|param|property|type|event)"
     r"\s*:\s*)?"
-    r"(?P<name>(?:(?:\w+::)?(?:\w+)\.)*SuppressMessage(?:Attribute)?)\s*\("
+    r"(?P<name>(?:(?:\w+::)?(?:\w+)\.)*\w+)\s*\("
 )
-ATTRIBUTE_LIST_START_PREDECESSORS = "{};](,"
+USING_ALIAS_PATTERN = re.compile(
+    r"^[ \t]*using\s+(?P<alias>\w+)\s*=\s*(?:global::)?(?:System\.)?"
+    r"Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;",
+    re.MULTILINE,
+)
+SUPPRESSION_ATTRIBUTE_NAMES = frozenset(
+    {"SuppressMessage", "SuppressMessageAttribute"}
+)
+ATTRIBUTE_LIST_START_PREDECESSORS = "{};](,=:?>"
+ATTRIBUTE_LIST_START_KEYWORDS = frozenset({"return", "throw", "yield", "case", "else"})
 BYTE_ORDER_MARK = "\ufeff"
 
 
@@ -153,9 +162,12 @@ def _mask_string(
             continue
 
         if character == '"':
-            index = _mask_string(
-                text, buffer, index, verbatim=False, interpolated=False
-            )
+            if text.startswith('"""', index):
+                index = _mask_raw_string(text, buffer, index)
+            else:
+                index = _mask_string(
+                    text, buffer, index, verbatim=False, interpolated=False
+                )
             continue
         if character in "$@":
             run_end = index
@@ -323,6 +335,61 @@ def _split_arguments(masked: str, original: str) -> list[tuple[str, str]]:
     return arguments
 
 
+_ESCAPE_CHARACTERS = {
+    "'": "'",
+    '"': '"',
+    "\\": "\\",
+    "0": "\0",
+    "a": "\a",
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+}
+
+
+def _decode_regular_string(value: str) -> str:
+    """Decode C# regular-string escapes so length checks use the literal value."""
+    result: list[str] = []
+    index = 0
+    while index < len(value):
+        character = value[index]
+        if character != "\\":
+            result.append(character)
+            index += 1
+            continue
+        if index + 1 >= len(value):
+            result.append("\\")
+            break
+        escape = value[index + 1]
+        if escape in _ESCAPE_CHARACTERS:
+            result.append(_ESCAPE_CHARACTERS[escape])
+            index += 2
+            continue
+        if escape in "uU":
+            length = 4 if escape == "u" else 8
+            digits = value[index + 2 : index + 2 + length]
+            if len(digits) == length and all(
+                digit in "0123456789abcdefABCDEF" for digit in digits
+            ):
+                code_point = int(digits, 16)
+                if code_point <= 0x10FFFF:
+                    result.append(chr(code_point))
+                    index += 2 + length
+                    continue
+        if escape == "x":
+            match = re.match(r"[0-9a-fA-F]{1,4}", value[index + 2 :])
+            if match is not None:
+                result.append(chr(int(match.group(0), 16)))
+                index += 2 + len(match.group(0))
+                continue
+        result.append(escape)
+        index += 2
+    return "".join(result)
+
+
 def _string_expression(masked: str, original: str) -> str | None:
     """Read a string literal, or a ``+`` concatenation of literals."""
     parts: list[str] = []
@@ -330,9 +397,13 @@ def _string_expression(masked: str, original: str) -> str | None:
     while True:
         while index < len(masked) and masked[index].isspace():
             index += 1
+        prefix_start = index
         while index < len(masked) and masked[index] in "@$":
             index += 1
+        prefix = masked[prefix_start:index]
         if index >= len(masked) or masked[index] != '"':
+            return None
+        if "$" in prefix:
             return None
         quote_count = 0
         while index + quote_count < len(masked) and masked[index + quote_count] == '"':
@@ -348,7 +419,10 @@ def _string_expression(masked: str, original: str) -> str | None:
             closing = masked.find('"', index + 1)
             if closing < 0:
                 return None
-            parts.append(original[index + 1 : closing])
+            content = original[index + 1 : closing]
+            parts.append(
+                content.replace('""', '"') if "@" in prefix else _decode_regular_string(content)
+            )
             index = closing + 1
         while index < len(masked) and masked[index].isspace():
             index += 1
@@ -422,6 +496,18 @@ def _attribute_rules(
             elif name == "Justification":
                 justification = _string_expression(value_masked, value_original)
             continue
+        colon = masked_argument.find(":")
+        if colon > 0 and re.fullmatch(r"\w+", masked_argument[:colon].strip()):
+            name = masked_argument[:colon].strip()
+            value_masked = masked_argument[colon + 1 :]
+            value_original = original_argument[colon + 1 :]
+            if name.lower() == "checkid":
+                check_id = _string_expression(value_masked, value_original)
+                if check_id:
+                    rules = [check_id.split(":", 1)[0].strip()]
+            elif name.lower() == "justification":
+                justification = _string_expression(value_masked, value_original)
+            continue
         if positional_index == 1:
             check_id = _string_expression(masked_argument, original_argument)
             if check_id:
@@ -472,10 +558,23 @@ def _attribute_list_starts(masked: str) -> list[int]:
         previous = len(prefix.rstrip()) - 1
         if previous >= 0 and prefix[previous] in ATTRIBUTE_LIST_START_PREDECESSORS:
             starts.append(index)
+            continue
+        keyword = re.search(r"(\w+)\s*$", prefix)
+        if keyword is not None and keyword.group(1) in ATTRIBUTE_LIST_START_KEYWORDS:
+            starts.append(index)
     return starts
 
 
-def _scan_attributes(path: str, original: str, masked: str) -> list[Suppression]:
+def _suppression_attribute_names(masked: str) -> frozenset[str]:
+    aliases = {
+        match.group("alias") for match in USING_ALIAS_PATTERN.finditer(masked)
+    }
+    return SUPPRESSION_ATTRIBUTE_NAMES | aliases
+
+
+def _scan_attributes(
+    path: str, original: str, masked: str, names: frozenset[str]
+) -> list[Suppression]:
     suppressions: list[Suppression] = []
     for list_start in _attribute_list_starts(masked):
         list_end = _matching_bracket(masked, list_start)
@@ -488,6 +587,9 @@ def _scan_attributes(path: str, original: str, masked: str) -> list[Suppression]
                 masked, section_start, section_end
             )
             if match is None:
+                continue
+            name = match.group("name").rsplit(".", 1)[-1]
+            if name not in names:
                 continue
             opening = match.end() - 1
             closing = _matching_parenthesis(masked, opening)
@@ -569,7 +671,8 @@ def scan_tree(root: Path) -> Report:
         return report
 
     for candidate in sorted(source_root.rglob("*.cs")):
-        if any(part in SKIPPED_DIRECTORY_NAMES for part in candidate.parts):
+        relative_to_source = candidate.relative_to(source_root)
+        if any(part in SKIPPED_DIRECTORY_NAMES for part in relative_to_source.parts):
             continue
         relative = candidate.relative_to(root).as_posix()
         report.scanned_files += 1
@@ -583,10 +686,15 @@ def scan_tree(root: Path) -> Report:
                 )
             )
             continue
+        if text.startswith(BYTE_ORDER_MARK):
+            text = " " + text[1:]
 
         masked = mask_non_code(text)
+        attribute_names = _suppression_attribute_names(masked)
         suppressions = _scan_pragmas(relative, text, masked)
-        suppressions.extend(_scan_attributes(relative, text, masked))
+        suppressions.extend(
+            _scan_attributes(relative, text, masked, attribute_names)
+        )
         report.suppressions.extend(suppressions)
         for suppression in suppressions:
             violation = _validate(suppression)

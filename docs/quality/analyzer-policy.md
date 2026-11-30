@@ -99,14 +99,16 @@ measured cost.
   - a `[SuppressMessage]` has no rule ID in its `CheckId` argument; or
   - a suppression attribute has no literal `Justification` of at least 12
     characters.
-    The audit ignores comment, string, character, and raw-string text; handles
-    qualified names, target-prefixed attributes, and comma-combined attribute
-    lists; skips `bin/` and `obj/`; and prints counts per rule (use `--json` for a
-    machine-readable report). CI runs the audit and its positive controls
-    (`python3 scripts/lint/test_check_suppressions.py`) in the lint job, and the
-    pre-commit hook runs the audit when C# source is staged. The test suite
-    includes a repository-wide control, so a new unjustified suppression fails
-    both the audit and its tests.
+    The audit ignores comment, string, character, interpolated, and raw-string
+    text; handles qualified or aliased attribute names, target-prefixed and
+    comma-combined attribute lists, colon-form constructor arguments, and
+    lambda attribute lists; compares decoded string-literal values; skips
+    `bin/` and `obj/` only inside the source tree; and prints counts per rule
+    (use `--json` for a machine-readable report). CI runs the audit and its
+    positive controls (`python3 scripts/lint/test_check_suppressions.py`) in the
+    lint job, and the pre-commit hook runs the audit when C# source is staged.
+    The test suite includes a repository-wide control, so a new unjustified
+    suppression fails both the audit and its tests.
 - `#pragma warning disable` and `SuppressMessage` require review like production
   code.
 

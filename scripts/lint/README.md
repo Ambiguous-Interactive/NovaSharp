@@ -92,12 +92,12 @@ python scripts/lint/check-plan-hygiene.py
 
 Audits every C# suppression in `src/`. A `#pragma warning disable` must name its
 rule IDs and carry a same-line `//` or `/* */` justification comment of at least
-12 characters; a
-`[SuppressMessage]` must carry a rule ID in `CheckId` and a literal
-`Justification` of the same minimum length. The scan ignores comments and string
-literals, handles qualified and comma-combined attributes, and skips `bin/` and
-`obj/`. It prints counts per analyzer rule; `--json` emits a machine-readable
-report. The policy is in
+12 characters; a `[SuppressMessage]` must carry a rule ID in `CheckId` and a
+literal `Justification` of the same minimum length. The scan ignores comments and
+string literals, handles qualified or aliased attributes and comma-combined
+attribute lists, compares decoded literal values, and skips `bin/` and `obj/`
+inside the source tree. It prints counts per analyzer rule; `--json` emits a
+machine-readable report. The policy is in
 [`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).
 
 ```bash

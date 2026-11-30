@@ -37,15 +37,16 @@ and finish the analyzer foundation's remaining policy gap.
   comma-combined attribute lists. It reports suppression counts per analyzer
   rule, supports `--json`, emits GitHub annotations, and fails closed when the
   source directory is missing or a file cannot be read.
-- Added `scripts/lint/test_check_suppressions.py` with 25 controls: justified and
+- Added `scripts/lint/test_check_suppressions.py` with 36 controls: justified and
   unjustified pragmas and attributes, missing rule IDs, short and non-literal
   justifications, block-comment justifications with URLs, concatenated and raw
-  string justifications, combined and multiline attribute lists, parameter
-  attributes, comment/string/raw-string/interpolation decoys, `bin/` and `obj/`
-  skipping, unreadable files, CLI exit codes and JSON, and a repository-wide
-  positive control. Interpolation holes are scanned structurally, so nested
-  strings, characters, comments, and braces cannot truncate the literal or hide
-  a later suppression.
+  string justifications, decoded escape lengths, combined, multiline, aliased,
+  colon-form, and lambda attribute lists, parameter attributes,
+  comment/string/raw-string/interpolation decoys, `bin/` and `obj/` skipping
+  (including a checkout below a directory named `obj`), unreadable files, CLI
+  exit codes and JSON, and a repository-wide positive control. Interpolation
+  holes are scanned structurally, so nested strings, raw strings, characters,
+  comments, and braces cannot truncate the literal or hide a later suppression.
 - Fixed the 11 un-justified pragmas the audit found by adding precise same-line
   justifications: the `IsExternalInit` namespace polyfill, the two LuaPort
   `CS1591` files (also switched from numeric `1591` to `CS1591`), the enum-name
@@ -58,11 +59,42 @@ and finish the analyzer foundation's remaining policy gap.
   remaining acceptance gap; future custom-analyzer controls belong to #246.
 - Removed #247 from the quality-platform Wave 1 list in `PLAN.md`.
 
+## CI RCA
+
+The first pushed head failed the lint job in
+`test_json_report_lists_rule_counts_and_violations`. Root cause: when
+`GITHUB_ACTIONS=true`, `--json` printed JSON and then `emit_error` sent
+`::error` workflow-command lines to stdout, so the document had trailing data.
+The audit now writes human diagnostics for `--json` runs to stderr only, and the
+JSON control runs the subprocess with `GITHUB_ACTIONS=true` and asserts stdout
+parses cleanly and contains no `::error` lines. The same head also gained
+structural interpolation-hole scanning so a nested string, character, comment,
+or brace inside `$"..."`/`$@"..."` cannot truncate the literal and hide a later
+suppression.
+
+## Review hardening
+
+CodeRabbit and the OpenAI review flagged gaps that are now covered by tests:
+
+- a UTF-8 BOM before a first-line pragma;
+- aliased suppression attributes (`using SM = ...SuppressMessageAttribute`);
+- colon-form constructor arguments (`checkId: "CA1024"`);
+- escape-decoded justification length (`"\u0061\u0062"` is two characters);
+- lambda attribute lists after `=`, `=>`, and `return`;
+- `bin`/`obj` exclusions applied only below `src/`, so a checkout beneath a
+  directory named `obj` still scans source;
+- nested raw/normal strings and comments inside interpolation holes;
+- CI annotations leaking into `--json` stdout (the observed lint failure).
+
+The pre-commit staged-content finding does not apply because
+`format_all_csharp_files` restages every staged C# file from the working tree
+before `check_suppressions` runs; the hook now documents that invariant.
+
 ## Verification
 
 - `python3 scripts/lint/check-suppressions.py`: 839 files scanned, 268
   suppressions, 0 violations. Rule counts are reported per analyzer ID.
-- `python3 scripts/lint/test_check_suppressions.py`: 25 passed.
+- `python3 scripts/lint/test_check_suppressions.py`: 36 passed.
 - End-to-end positive control: a scratch file with an unjustified
   `#pragma warning disable RS0030` exited 1 with an actionable file/line
   message; adding the justification made the same tree exit 0.
