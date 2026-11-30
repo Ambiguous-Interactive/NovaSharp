@@ -651,7 +651,7 @@ check_vm_hotpath_allocations() {
 }
 
 check_suppressions() {
-  suppression_output="$(git diff --cached --name-only --diff-filter=ACM -- 'src/*.cs' || printf '')"
+  suppression_output="$(git diff --cached --name-only --diff-filter=ACMR -- 'src/*.cs' || printf '')"
   if [ -z "$suppression_output" ]; then
     return
   fi

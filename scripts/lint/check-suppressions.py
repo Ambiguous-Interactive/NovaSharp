@@ -344,69 +344,123 @@ PRAGMA_WARNING_DISABLE_PATTERN = re.compile(
 )
 
 
-def _is_false_directive_expression(expression: str) -> bool:
+def _preprocessor_value(expression: str) -> bool | None:
+    """Evaluate literal true/false preprocessor expressions; None means unknown."""
     expression = expression.split("//", 1)[0].split("/*", 1)[0].strip()
-    return re.fullmatch(r"\(?\s*false\s*\)?", expression) is not None
-
-
-def _mask_inactive_if_false(
-    text: str, buffer: list[str], index: int
-) -> int:
-    """Mask literal ``#if false``/``#elif false`` branches up to an active branch."""
-    line_start = text.rfind("\n", 0, index) + 1
-    line_end = text.find("\n", index)
-    line_end = len(text) if line_end < 0 else line_end
-    depth = 1
-    cursor = line_end + 1 if line_end < len(text) else len(text)
-    while cursor < len(text):
-        next_end = text.find("\n", cursor)
-        next_end = len(text) if next_end < 0 else next_end
-        line = text[cursor:next_end].lstrip()
-        if line.startswith("#"):
-            directive = line[1:].lstrip()
-            if re.match(r"if\b", directive):
-                depth += 1
-            elif re.match(r"endif\b", directive):
-                depth -= 1
-                if depth == 0:
-                    _blank(buffer, line_start, next_end)
-                    return next_end
-            elif depth == 1 and re.match(r"elif\b", directive):
-                expression = directive[4:].strip()
-                if _is_false_directive_expression(expression):
-                    _blank(buffer, cursor, next_end)
-                else:
-                    _blank(buffer, line_start, cursor)
-                    return cursor
-            elif depth == 1 and re.match(r"else\b", directive):
-                _blank(buffer, line_start, cursor)
-                return cursor
-        cursor = next_end + 1 if next_end < len(text) else len(text)
-    _blank(buffer, line_start, len(text))
-    return len(text)
+    if not expression or "=" in expression:
+        return None
+    normalized = expression.replace("true", "True").replace("false", "False")
+    normalized = (
+        normalized.replace("&&", " and ")
+        .replace("||", " or ")
+        .replace("!", " not ")
+    )
+    if re.fullmatch(r"[\s()TrueFalsenotandor]+", normalized) is None:
+        return None
+    try:
+        return bool(eval(normalized, {"__builtins__": {}}, {}))
+    except (SyntaxError, TypeError, ValueError):
+        return None
 
 
 def mask_non_code(text: str) -> str:
-    """Return ``text`` with comments and literals replaced by spaces.
+    """Return ``text`` with comments, literals, and inactive branches blanked.
 
     Length and line breaks are preserved so offsets and line numbers stay valid.
+    Conditional directives are tracked far enough to keep inactive text from
+    being lexed; unknown conditions scan every branch conservatively.
     """
     buffer = list(text)
+    conditional_stack: list[dict[str, bool]] = []
+
+    def active() -> bool:
+        return all(frame["active"] for frame in conditional_stack)
+
+    def apply_directive(line: str) -> str | None:
+        stripped = line.lstrip()
+        if not stripped.startswith("#"):
+            return None
+        directive = stripped[1:].lstrip()
+        match = re.match(r"(if|elif|else|endif)\b(.*)$", directive)
+        if match is None:
+            return None
+        keyword = match.group(1)
+        expression = match.group(2)
+        if keyword == "if":
+            parent_active = active()
+            value = _preprocessor_value(expression)
+            if not parent_active:
+                conditional_stack.append({"active": False, "taken": True})
+            elif value is False:
+                conditional_stack.append({"active": False, "taken": False})
+            elif value is True:
+                conditional_stack.append({"active": True, "taken": True})
+            else:
+                conditional_stack.append({"active": True, "taken": False})
+        elif keyword == "elif":
+            if not conditional_stack:
+                return keyword
+            parent_active = all(
+                frame["active"] for frame in conditional_stack[:-1]
+            )
+            frame = conditional_stack[-1]
+            if not parent_active or frame["taken"]:
+                frame["active"] = False
+            else:
+                value = _preprocessor_value(expression)
+                if value is False:
+                    frame["active"] = False
+                elif value is True:
+                    frame["active"] = True
+                    frame["taken"] = True
+                else:
+                    frame["active"] = True
+        elif keyword == "else":
+            if not conditional_stack:
+                return keyword
+            parent_active = all(
+                frame["active"] for frame in conditional_stack[:-1]
+            )
+            frame = conditional_stack[-1]
+            frame["active"] = parent_active and not frame["taken"]
+            frame["taken"] = True
+        elif keyword == "endif":
+            if conditional_stack:
+                conditional_stack.pop()
+        return keyword
+
     index = 0
     while index < len(text):
+        at_line_start = index == 0 or text[index - 1] == "\n"
+        if at_line_start:
+            line_end = text.find("\n", index)
+            line_end = len(text) if line_end < 0 else line_end
+            next_line = line_end + 1 if line_end < len(text) else len(text)
+            line = text[index:line_end]
+            stripped = line.lstrip()
+            if stripped.startswith("#"):
+                keyword = apply_directive(line)
+                if keyword is not None:
+                    _blank(buffer, index, line_end)
+                    index = next_line
+                    continue
+                if PRAGMA_WARNING_DISABLE_PATTERN.match(stripped):
+                    if not active():
+                        _blank(buffer, index, line_end)
+                        index = next_line
+                        continue
+                else:
+                    _blank(buffer, index, line_end)
+                    index = next_line
+                    continue
+                # An active pragma line falls through to the character lexer so
+                # its justification comment and rule IDs are handled normally.
+            if not active():
+                _blank(buffer, index, line_end)
+                index = next_line
+                continue
+
         character = text[index]
-        if character == "#":
-            line_start = text.rfind("\n", 0, index) + 1
-            if not text[line_start:index].strip():
-                line_end = text.find("\n", index)
-                line_end = len(text) if line_end < 0 else line_end
-                if INACTIVE_IF_PATTERN.fullmatch(text[index:line_end]):
-                    index = _mask_inactive_if_false(text, buffer, index)
-                    continue
-                if not PRAGMA_WARNING_DISABLE_PATTERN.match(text[index:line_end]):
-                    _blank(buffer, line_start, line_end)
-                    index = line_end
-                    continue
         if character == "/" and index + 1 < len(text) and text[index + 1] == "/":
             end = text.find("\n", index)
             end = len(text) if end < 0 else end
@@ -648,6 +702,15 @@ def _scan_pragmas(path: str, original: str, masked: str) -> list[Suppression]:
     return suppressions
 
 
+def _rule_identifier(masked: str, original: str) -> str:
+    check_id = _string_expression(masked, original)
+    if check_id is not None:
+        return check_id.split(":", 1)[0].strip()
+    if masked.strip():
+        return "<constant>"
+    return ""
+
+
 def _attribute_rules(
     masked_body: str, original_body: str
 ) -> tuple[tuple[str, ...], str | None]:
@@ -665,9 +728,9 @@ def _attribute_rules(
             value_masked = masked_argument[equals + 1 :]
             value_original = original_argument[equals + 1 :]
             if name == "CheckId":
-                check_id = _string_expression(value_masked, value_original)
-                if check_id:
-                    rules = [check_id.split(":", 1)[0].strip()]
+                rule = _rule_identifier(value_masked, value_original)
+                if rule:
+                    rules = [rule]
             elif name == "Justification":
                 justification = _string_expression(value_masked, value_original)
             continue
@@ -678,9 +741,9 @@ def _attribute_rules(
             value_masked = masked_argument[colon + 1 :]
             value_original = original_argument[colon + 1 :]
             if lowered == "checkid":
-                check_id = _string_expression(value_masked, value_original)
-                if check_id:
-                    rules = [check_id.split(":", 1)[0].strip()]
+                rule = _rule_identifier(value_masked, value_original)
+                if rule:
+                    rules = [rule]
                 positional_index = max(positional_index, 2)
             elif lowered == "category":
                 positional_index = max(positional_index, 1)
@@ -688,9 +751,9 @@ def _attribute_rules(
                 justification = _string_expression(value_masked, value_original)
             continue
         if positional_index == 1:
-            check_id = _string_expression(masked_argument, original_argument)
-            if check_id:
-                rules = [check_id.split(":", 1)[0].strip()]
+            rule = _rule_identifier(masked_argument, original_argument)
+            if rule:
+                rules = [rule]
         positional_index += 1
     return tuple(rule for rule in rules if rule), justification
 

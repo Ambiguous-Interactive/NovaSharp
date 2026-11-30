@@ -642,6 +642,34 @@ class SuppressionAuditTests(unittest.TestCase):
         )
         self.assertEqual(0, result.returncode, result.stderr)
 
+    def test_masks_inactive_else_of_literal_true(self) -> None:
+        self.write(
+            "IfTrueElse.cs",
+            suppression_source(
+                "#if true",
+                "class Sample { }",
+                "#else",
+                "/* intentionally unclosed disabled comment",
+                "#endif",
+                "#pragma warning disable RS0030",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_accepts_constant_rule_id_expressions(self) -> None:
+        self.write(
+            "ConstantRule.cs",
+            suppression_source(
+                '[SuppressMessage("Design", Rules.RuleId, Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(("<constant>",), report.suppressions[0].rules)
+
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
             "Missing.cs",
