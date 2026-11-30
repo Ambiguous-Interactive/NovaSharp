@@ -1,11 +1,11 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
   "total_snippets": 2125,
-  "novasharp_only": 511,
-  "comparable": 1614,
+  "novasharp_only": 512,
+  "comparable": 1613,
   "by_version": {
     "5.1": 1041,
-    "5.2": 757,
+    "5.2": 756,
     "5.3": 1003,
     "5.4": 1117,
     "5.5": 1166
@@ -23651,10 +23651,8 @@
       "path": "StringLibTUnitTests/FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:323",
       "test": "StringLibTUnitTests.FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52",
-      "lua_versions": [
-        "5.2"
-      ],
-      "novasharp_only": false,
+      "lua_versions": [],
+      "novasharp_only": true,
       "expects_error": false
     },
     {

@@ -105,6 +105,8 @@ distinguishes pass-through from numeric coercion.
   requests are completed recursively before a continuation runs.
 - The Lua 5.2 `(null)` conversion now preserves precision behavior:
   `string.format('%.2s', value)` is empty and `%.10s`/`%s` are `(null)`.
+  That precision result is libc-dependent in reference Lua 5.2, so the fixture
+  is marked NovaSharp-only and follows glibc/Linux behavior deterministically.
 - The overridden-global `tostring` path is covered without a corpus fixture via
   `LoadString`/`Call` so the reference comparison stays meaningful.
 
