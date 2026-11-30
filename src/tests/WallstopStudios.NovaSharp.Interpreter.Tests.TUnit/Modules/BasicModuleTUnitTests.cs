@@ -24,6 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     {
         private static readonly OpCode[] SingleByteOpCodes = new OpCode[256];
         private static readonly OpCode[] MultiByteOpCodes = new OpCode[256];
+        private static readonly string[] ExpectedTostringPrintOutput = { "SIDE", "META" };
 
         static BasicModuleTUnitTests()
         {
@@ -1491,6 +1492,36 @@ warn('disabled-again')
             await Assert
                 .That(values[1].String)
                 .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// print completes the __tostring tail call and its continuation before validating
+        /// the result in every Lua profile.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintCompletesTostringMetamethodAcrossVersions(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            List<string> output = new();
+            script.Options.DebugPrint = output.Add;
+
+            script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function()
+                    print('SIDE')
+                    return 'META'
+                end })
+                print(value)
+            "
+            );
+
+            await Assert
+                .That(output)
+                .IsEquivalentTo(ExpectedTostringPrintOutput)
                 .ConfigureAwait(false);
         }
 

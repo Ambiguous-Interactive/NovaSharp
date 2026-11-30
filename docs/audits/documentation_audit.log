@@ -197,9 +197,9 @@ Found 217 undocumented public/internal type declarations.
   - line 749: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
   - line 2593: missing XML docs for `IsIteratorMetamethodDispatcher()`
   - line 2596: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5104: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5112: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5239: missing XML docs for `Dispose()`
+  - line 5120: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5128: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5255: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

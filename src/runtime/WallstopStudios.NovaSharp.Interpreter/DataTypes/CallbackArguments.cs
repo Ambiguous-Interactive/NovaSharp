@@ -585,7 +585,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 executionContext,
                 this[argNum],
                 funcName,
-                libraryCall: false
+                libraryCall: false,
+                out _
             );
         }
 
@@ -598,7 +599,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             string funcName
         )
         {
-            return AsStringUsingMetaCore(executionContext, argument, funcName, libraryCall: true);
+            return AsStringUsingMetaCore(
+                executionContext,
+                argument,
+                funcName,
+                libraryCall: true,
+                out _
+            );
+        }
+
+        /// <summary>
+        /// Converts a value to a string with library callback close semantics and reports
+        /// whether Lua 5.2 substituted its null conversion.
+        /// </summary>
+        internal static string AsStringUsingMetaLibrary(
+            ScriptExecutionContext executionContext,
+            LuaValue argument,
+            string funcName,
+            out bool nullConversion
+        )
+        {
+            return AsStringUsingMetaCore(
+                executionContext,
+                argument,
+                funcName,
+                libraryCall: true,
+                out nullConversion
+            );
         }
 
         /// <summary>
@@ -617,16 +644,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             string funcName
         )
         {
-            return AsStringUsingMetaCore(executionContext, argument, funcName, libraryCall: false);
+            return AsStringUsingMetaCore(
+                executionContext,
+                argument,
+                funcName,
+                libraryCall: false,
+                out _
+            );
         }
 
         private static string AsStringUsingMetaCore(
             ScriptExecutionContext executionContext,
             LuaValue argument,
             string funcName,
-            bool libraryCall
+            bool libraryCall,
+            out bool nullConversion
         )
         {
+            nullConversion = false;
             // Get the Lua version for version-aware number formatting
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
 
@@ -666,7 +701,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (resolved == LuaCompatibilityVersion.Lua52)
                 {
                     // Lua 5.2 luaL_tolstring substitutes (null) for a non-string
-                    // __tostring result instead of raising an error.
+                    // __tostring result instead of raising an error. The formatter needs
+                    // to know this is not a real string so it can match precision behavior.
+                    nullConversion = true;
                     return "(null)";
                 }
 

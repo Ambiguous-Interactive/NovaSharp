@@ -1715,6 +1715,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             form[l + (LuaIntegerFormatLength.Length + 1) - 1] = '\0';
         }
 
+        private static bool HasSmallStringPrecision(CharPtr form)
+        {
+            CharPtr dot = StringFindCharacter(form, '.');
+            if (dot.IsNull)
+            {
+                return false;
+            }
+
+            int precision = 0;
+            CharPtr current = dot + 1;
+            while (current[0] >= '0' && current[0] <= '9')
+            {
+                precision = (precision * 10) + (current[0] - '0');
+                current = current.Next();
+            }
+
+            return precision < "(null)".Length;
+        }
+
         public static int str_format(LuaState l)
         {
             int top = LuaGetTop(l);
@@ -1963,13 +1982,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                                 else
                                 {
                                     // A nested string.format call can reuse the shared
-                                    // format buffer, so save and restore it.
+                                    // format buffer, so capture the precision and save the
+                                    // buffer before invoking the metamethod.
+                                    bool smallPrecision = HasSmallStringPrecision(form);
                                     string savedForm = form.ToString();
                                     s = CallbackArguments.AsStringUsingMetaLibrary(
                                         l.ExecutionContext,
                                         argValue,
-                                        "format"
+                                        "format",
+                                        out bool nullConversion
                                     );
+                                    if (nullConversion && smallPrecision)
+                                    {
+                                        // Reference Lua 5.2 truncates its null conversion to an
+                                        // empty string when the precision is below "(null)".Length.
+                                        s = string.Empty;
+                                    }
                                     for (int i = 0; i < savedForm.Length; i++)
                                     {
                                         form[i] = savedForm[i];

@@ -304,6 +304,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        public async Task FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52(
+            LuaCompatibilityVersion version
+        )
+        {
+            string code =
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local short = string.format('%.2s', value)
+                local full = string.format('%s', value)
+                local wide = string.format('%.10s', value)
+                print(short == '', full, wide)
+                return short, full, wide
+			";
+
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(code);
+            await EndToEndDynValueAssert
+                .ExpectAsync(result, string.Empty, "(null)", "(null)")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
         public async Task FormatPercentSUsesTostringErrorTextInLua53Plus(
             LuaCompatibilityVersion version
