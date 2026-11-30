@@ -91,7 +91,7 @@ distinguishes pass-through from numeric coercion.
   result because `CallGlobalTostring` never completed the built-in `tostring`
   tail call. `CompleteTostringTailCall` now runs the metamethod and its
   continuation, with coverage for the side effect and printed output.
-- The source lint scans every collection expression on a line, tracks lambda scopes so nested `return [1]` does not inherit the member return type, recognizes expression-bodied properties, keeps a
+- The source lint scans every collection expression on a line, masks only lambda body ranges so an outer `return [LuaValue.Nil]` on the same line is still reported, recognizes expression-bodied properties, keeps a
   `return`/`=>` marker across line breaks (including a member arrow on the line
   after its signature), ignores collection expressions in nested lambdas, and
   stops content checks at the bracket that closes the tracked expression so
@@ -102,7 +102,9 @@ distinguishes pass-through from numeric coercion.
   through the captured tail error handler instead of raising an internal
   replacement-function error. Overrides returning multiple values use the
   first result, matching Lua's single-result print contract. Nested tail-call
-  requests are completed recursively before a continuation runs.
+  requests are completed iteratively before a continuation runs, with nested
+  failures caught by the enclosing protected call and long chains bounded by
+  heap state rather than CLR recursion.
 - The Lua 5.2 `(null)` conversion now preserves precision behavior:
   `string.format('%.2s', value)` is empty and `%.10s`/`%s` are `(null)`.
   That precision result is libc-dependent in reference Lua 5.2, so the fixture
@@ -113,10 +115,10 @@ distinguishes pass-through from numeric coercion.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,422 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,430 passed, 0 failed.
 - Focused runs: `ToStringMetamethod` 34/34, `FormatPercentS` 24/24,
   `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 5/5,
-  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3, `PrintCompletesNestedTostringTailCall` 5/5.
+  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3, `PrintCompletesNestedTostringTailCall` 5/5, `PrintCompletesLongTostringTailChain` 5/5, `PrintKeepsNestedTailFailure` 3/3.
 - New fixtures compared against reference Lua 5.1–5.5 with
   `run-lua-fixtures-fast.sh` and `compare-lua-outputs.py`: 100% match on every
   version (3/3, 5/5, 4/4, 4/4, 4/4).

@@ -414,6 +414,7 @@ def matching_rules(
     force_array_rule: bool = False,
     member_declaration_context: bool = False,
     allow_return_collection: bool = True,
+    return_scan_code: str | None = None,
 ) -> list[Rule]:
     rules_by_id = {rule.rule_id: rule for rule in RULES if rule.pattern.search(code)}
     is_member_declaration = (
@@ -446,9 +447,10 @@ def matching_rules(
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
+        scan_code = return_scan_code if return_scan_code is not None else code
         if (
             allow_return_collection
-            and RETURN_COLLECTION_EXPRESSION_PATTERN.search(code)
+            and RETURN_COLLECTION_EXPRESSION_PATTERN.search(scan_code)
         ) or (
             is_member_declaration
             and MEMBER_ARROW_COLLECTION_EXPRESSION_PATTERN.search(code)
@@ -549,6 +551,50 @@ def find_lambda_block_start(code: str, member_declaration: bool) -> int | None:
     return None
 
 
+def mask_lambda_return_ranges(
+    code: str,
+    brace_depth: int,
+    lambda_scope_depths: list[int],
+    same_line_block_start: int | None,
+) -> str:
+    """Replaces lambda bodies with spaces so only member returns remain visible."""
+    ranges: list[tuple[int, int]] = []
+    if same_line_block_start is not None and same_line_block_start >= 0:
+        depth = 0
+        end = len(code) - 1
+        for index in range(same_line_block_start, len(code)):
+            if code[index] == "{":
+                depth += 1
+            elif code[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = index
+                    break
+        ranges.append((same_line_block_start, end))
+
+    if lambda_scope_depths and brace_depth >= lambda_scope_depths[0]:
+        depth = brace_depth
+        end = len(code) - 1
+        for index, char in enumerate(code):
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth < lambda_scope_depths[0]:
+                    end = index
+                    break
+        ranges.append((0, end))
+
+    if not ranges:
+        return code
+
+    masked = list(code)
+    for start, end in ranges:
+        for index in range(max(0, start), min(len(masked), end + 1)):
+            masked[index] = " "
+    return "".join(masked)
+
+
 def find_collection_start(
     code: str,
     search_from: int,
@@ -557,6 +603,7 @@ def find_collection_start(
     return_marker: bool,
     pending_multiline_array_assignment: bool,
     allow_return: bool = True,
+    return_scan_code: str | None = None,
 ) -> int | None:
     """Finds the next collection expression start at or after search_from."""
     candidates: list[int] = []
@@ -565,8 +612,9 @@ def find_collection_start(
         candidates.append(match.end())
 
     if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
+        scan_code = return_scan_code if return_scan_code is not None else code
         if allow_return:
-            match = RETURN_COLLECTION_START_PATTERN.search(code, search_from)
+            match = RETURN_COLLECTION_START_PATTERN.search(scan_code, search_from)
             if match is not None:
                 candidates.append(match.end())
         if member_declaration:
@@ -971,6 +1019,16 @@ def run_self_tests() -> None:
             ["new-luavalue-array"],
         ),
         (
+            "luavalue_return_after_lambda_on_same_line",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    Func<int[]> ints = () => { return [1]; }; return [LuaValue.Nil];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
             "expression_bodied_luavalue_property",
             [
                 "private static LuaValue[] Values => [LuaValue.Nil];",
@@ -1204,13 +1262,12 @@ def analyze_lines(
         elif lambda_block_start is not None:
             lambda_scope_depths.append(brace_depth + 1)
 
-        inside_lambda = bool(lambda_scope_depths) and brace_depth >= lambda_scope_depths[-1]
-        if lambda_block_start is not None and lambda_block_start >= 0:
-            return_index = code.find("return")
-            if return_index > lambda_block_start:
-                lambda_body = code[lambda_block_start + 1 : return_index]
-                if 1 + lambda_body.count("{") - lambda_body.count("}") > 0:
-                    inside_lambda = True
+        return_scan_code = mask_lambda_return_ranges(
+            code,
+            brace_depth,
+            lambda_scope_depths,
+            lambda_block_start,
+        )
 
         return_marker = pending_return_collection_marker
         pending_return_collection_marker = False
@@ -1243,7 +1300,7 @@ def analyze_lines(
                 member_declaration,
                 return_marker,
                 pending_multiline_array_assignment,
-                allow_return=not inside_lambda,
+                return_scan_code=return_scan_code,
             )
             if collection_start is None:
                 break
@@ -1275,7 +1332,8 @@ def analyze_lines(
             deferred_collection_start,
             force_array_rule,
             member_declaration,
-            not inside_lambda,
+            True,
+            return_scan_code,
         ):
             finding = Finding(relative_path, line_number, current_symbol, rule, line.strip())
             allowed_match = is_allowed(
@@ -1303,10 +1361,9 @@ def analyze_lines(
             pending_multiline_array_assignment,
             code,
         )
-        pending_return_collection_marker = not inside_lambda and (
-            code.rstrip().endswith("return")
-            or (member_declaration and code.rstrip().endswith("=>"))
-        )
+        pending_return_collection_marker = return_scan_code.rstrip().endswith(
+            "return"
+        ) or (member_declaration and code.rstrip().endswith("=>"))
 
         if member_declaration and not any(token in code for token in ("=>", "{", ";")):
             pending_member_declaration = True

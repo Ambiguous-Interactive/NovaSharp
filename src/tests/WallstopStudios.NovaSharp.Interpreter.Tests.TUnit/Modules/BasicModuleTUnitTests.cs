@@ -1632,6 +1632,75 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// A nested tail target failure reaches the enclosing protected call's error handler
+        /// before print validates the result.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintKeepsNestedTailFailureInsideProtectedCallInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue target = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("nested failure")
+            );
+            LuaValue hostCallback = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target));
+            script.Globals.Set("hostCallback", hostCallback);
+
+            LuaValue chunk = script.LoadString(
+                @"
+                tostring = pcall
+                print(hostCallback)
+            "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Long tail-call chains are completed iteratively rather than through C# recursion.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintCompletesLongTostringTailChain(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            int remaining = 20000;
+            LuaValue chain = null;
+            chain = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    if (remaining-- > 0)
+                    {
+                        return LuaValue.NewTailCallReq(chain);
+                    }
+
+                    return LuaValue.NewString("ok");
+                }
+            );
+            Table metatable = new(script);
+            metatable.Set("__tostring", chain);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>

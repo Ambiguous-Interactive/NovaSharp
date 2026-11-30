@@ -1520,13 +1520,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <returns>The completed call result.</returns>
         internal LuaValue CompleteTailCall(LuaValue result)
         {
-            while (result.Type == DataType.TailCallRequest)
+            if (result.Type != DataType.TailCallRequest)
             {
+                return result;
+            }
+
+            List<CallbackFunction> continuations = new();
+            while (true)
+            {
+                if (result.Type != DataType.TailCallRequest)
+                {
+                    if (continuations.Count == 0)
+                    {
+                        return result;
+                    }
+
+                    CallbackFunction continuation = continuations[continuations.Count - 1];
+                    continuations.RemoveAt(continuations.Count - 1);
+                    result = InvokeTailCallback(continuation, result);
+                    continue;
+                }
+
                 TailCallData tail = result.TailCallData;
-                LuaValue tailResult;
+                if (tail.Continuation != null)
+                {
+                    continuations.Add(tail.Continuation);
+                }
+
                 try
                 {
-                    tailResult = Script.CallLibraryValues(tail.Function, tail.ArgsSpan);
+                    // The nested completion stays inside this frame's try block so the
+                    // enclosing error handler observes failures from deeper tail targets.
+                    result = Script.CallLibraryValues(tail.Function, tail.ArgsSpan);
                 }
                 catch (ScriptRuntimeException ex)
                 {
@@ -1543,21 +1568,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                         );
                     }
 
+                    if (tail.Continuation != null)
+                    {
+                        // The VM's error-handler path replaces the call result without
+                        // resuming the success continuation.
+                        continuations.RemoveAt(continuations.Count - 1);
+                    }
+
                     result = InvokeTailCallback(
                         tail.ErrorHandler,
                         ex.GetCaughtErrorObject(Script.CompatibilityVersion)
                     );
-                    continue;
                 }
-
-                tailResult = CompleteTailCall(tailResult);
-                result =
-                    tail.Continuation == null
-                        ? tailResult
-                        : InvokeTailCallback(tail.Continuation, tailResult);
             }
-
-            return result;
         }
 
         private LuaValue InvokeTailCallback(CallbackFunction callback, LuaValue value)
