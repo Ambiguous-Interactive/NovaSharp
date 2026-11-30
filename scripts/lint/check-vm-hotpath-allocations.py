@@ -59,7 +59,7 @@ MULTILINE_ARRAY_ASSIGNMENT_PATTERN = re.compile(
     rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*$"
 )
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
-    rf"(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>|\bdefault\b|\bnull\b)"
+    rf"^\s*(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s*\(\s*\)|\bdefault\b|\bnull\b)\s*;?\s*$"
 )
 TARGET_TYPED_NEW_EXPRESSION_PATTERN = re.compile(
     r"^\s*(?:(?:context|executionContext)\s*:\s*)?new\s*\("
@@ -76,7 +76,7 @@ RULES = [
             rf"new\s+{QUALIFIED_LIST_LUAVALUE}\s*\(|"
             rf"{QUALIFIED_LIST_LUAVALUE}\s+\w+\s*=\s*new\s*\(|"
             rf"(?:List|IList|ICollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[|"
-            rf"(?:IEnumerable|IReadOnlyList|IReadOnlyCollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[[^\]])"
+            rf"(?:IEnumerable|IReadOnlyList|IReadOnlyCollection)\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s+\w+\s*=\s*\[(?!\s*\]))"
         ),
         "new List<LuaValue> in a VM opcode/call path allocates a collection.",
     ),
@@ -86,7 +86,7 @@ RULES = [
             rf"\b(?:new\s+{QUALIFIED_LUAVALUE}\s*\[|"
             rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*new\s*\[\s*\]|"
             rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\{{|"
-            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\[[^\]\n]+|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\[(?!\s*\])|"
             rf"new\s*\[\s*\]\s*\{{[^;\n]*\b{QUALIFIED_LUAVALUE}\.)"
         ),
         "new LuaValue[] in a VM opcode/call path allocates an argument or return buffer.",
@@ -515,6 +515,7 @@ def run_self_tests() -> None:
         ("LuaValue[] values = [LuaValue.Nil];", None, {"new-luavalue-array"}),
         ("LuaValue[] values = [value];", None, {"new-luavalue-array"}),
         ("LuaValue[] values = [];", None, set()),
+        ("LuaValue[] values = [ ];", None, set()),
         ("{", None, {"new-luavalue-array"}, False, False, False, True),
         (
             "Array.Empty<LuaValue>();",
@@ -530,11 +531,13 @@ def run_self_tests() -> None:
         ("IList<LuaValue> values = [value];", None, {"new-list-luavalue"}),
         ("ICollection<LuaValue> values = [];", None, {"new-list-luavalue"}),
         ("IEnumerable<LuaValue> values = [];", None, set()),
+        ("IEnumerable<LuaValue> values = [ ];", None, set()),
         ("IEnumerable<LuaValue> values = [value];", None, {"new-list-luavalue"}),
         ("existingValues;", None, set(), False, False, False, True),
         ("default;", None, set(), False, False, False, True),
         ("[value];", None, {"new-luavalue-array"}, False, False, False, True),
         ("[ ];", None, set(), False, False, False, True),
+        ("[default];", None, {"new-luavalue-array"}, False, False, False, True),
         ("LuaValue.Nil,", None, {"new-luavalue-array"}, False, False, True),
         ("return new[] { LuaValue.Nil };", "LuaValue[]", {"new-luavalue-array"}),
         ("private static LuaValue Make() => new(DataType.Nil, null);", "LuaValue", set()),
