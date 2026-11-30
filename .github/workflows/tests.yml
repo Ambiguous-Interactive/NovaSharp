@@ -137,6 +137,9 @@ jobs:
       - name: Enforce tooling setup consistency
         run: ./scripts/ci/check-tooling-consistency.sh
         shell: bash
+      - name: Enforce inactive-branch VM hot-path allocation guard
+        run: ./scripts/ci/check-vm-hotpath-allocations.sh
+        shell: bash
       - name: Verify suppression justifications
         run: |
           python3 scripts/lint/test_check_suppressions.py

@@ -41,7 +41,8 @@ namespace WallstopStudios.NovaSharp.Analyzers
             context.RegisterOperationAction(
                 AnalyzeOperation,
                 OperationKind.ObjectCreation,
-                OperationKind.ArrayCreation
+                OperationKind.ArrayCreation,
+                OperationKind.CollectionExpression
             );
         }
 
@@ -73,32 +74,53 @@ namespace WallstopStudios.NovaSharp.Analyzers
             if (operation is IArrayCreationOperation arrayCreation)
             {
                 if (
-                    arrayCreation.Type is IArrayTypeSymbol arrayType
-                    && IsLuaValueType(arrayType.ElementType)
+                    arrayCreation.IsImplicit
+                    && (
+                        arrayCreation.Initializer == null
+                        || arrayCreation.Initializer.ElementValues.IsEmpty
+                    )
                 )
                 {
-                    return "A LuaValue array";
+                    // Empty params expansion lowers to Array.Empty<T>() and does not allocate.
+                    return null;
                 }
 
-                return null;
+                return GetAllocationDescription(arrayCreation.Type);
             }
 
             if (operation is IObjectCreationOperation objectCreation)
             {
-                if (objectCreation.Type is not INamedTypeSymbol createdType)
-                {
-                    return null;
-                }
+                return GetAllocationDescription(objectCreation.Type);
+            }
 
-                if (IsLuaValueList(createdType))
-                {
-                    return "A List<LuaValue>";
-                }
+            if (operation is ICollectionExpressionOperation collectionExpression)
+            {
+                return GetAllocationDescription(collectionExpression.Type);
+            }
 
-                if (IsScriptExecutionContext(createdType))
-                {
-                    return "A ScriptExecutionContext";
-                }
+            return null;
+        }
+
+        private static string GetAllocationDescription(ITypeSymbol type)
+        {
+            if (type is IArrayTypeSymbol arrayType && IsLuaValueType(arrayType.ElementType))
+            {
+                return "A LuaValue array";
+            }
+
+            if (type is not INamedTypeSymbol namedType)
+            {
+                return null;
+            }
+
+            if (IsLuaValueList(namedType))
+            {
+                return "A List<LuaValue>";
+            }
+
+            if (IsScriptExecutionContext(namedType))
+            {
+                return "A ScriptExecutionContext";
             }
 
             return null;

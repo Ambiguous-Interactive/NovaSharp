@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics.CodeAnalysis;
     using System.Runtime.CompilerServices;
     using System.Threading;
     using global::NovaSharp;
@@ -987,11 +986,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes a legacy callback with caller-owned contiguous arguments, materializing only when
         /// the legacy callback contract requires more than fixed storage can carry.
         /// </summary>
-        [SuppressMessage(
-            "NovaSharp.Performance",
-            "NS1001",
-            Justification = "Legacy callback fallback copies escaped arguments until A5 span callbacks replace this path."
-        )]
         internal LuaValue InvokeLegacySpan(
             ScriptExecutionContext executionContext,
             ReadOnlySpan<LuaValue> args,
@@ -1057,7 +1051,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         isMethodCall
                     );
                 default:
+#pragma warning disable NS1001 // Legacy callback fallback copies escaped arguments until A5 span callbacks replace this path.
                     LuaValue[] copiedArgs = new LuaValue[args.Length];
+#pragma warning restore NS1001
                     for (int i = 0; i < args.Length; i++)
                     {
                         copiedArgs[i] = args[i];

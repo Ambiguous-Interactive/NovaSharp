@@ -198,6 +198,26 @@ python scripts/lint/check-luanumber-usage.py --detailed
 python scripts/lint/check-luanumber-usage.py --fail-on-issues
 ```
 
+### check-vm-hotpath-allocations.py
+
+Source-level companion to the `NS1001` analyzer. `NS1001` is the semantic build
+gate for compiled VM/call paths; this lint covers allocation patterns in
+inactive preprocessor branches (for example Unity-only blocks) that a normal
+interpreter build does not compile. The guard flags non-allowlisted
+`new List<LuaValue>`, `new LuaValue[]`, visible-`LuaValue` implicit `new[]`
+arrays, and `new ScriptExecutionContext` usage in the VM processor files plus
+current callback/context call-path files. Existing A5 allocation debt is
+explicitly allowlisted by source context with reasons so those entries can be
+removed as the call layouts are fixed.
+
+```bash
+# Basic check
+python scripts/lint/check-vm-hotpath-allocations.py
+
+# Include allowlisted current allocation debt
+python scripts/lint/check-vm-hotpath-allocations.py --detailed
+```
+
 ## Adding New Lint Scripts
 
 1. Create a Python script following the existing patterns (use `pathlib.rglob()` for searching, return exit code 0 on success, 1 on violation).

@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics.CodeAnalysis;
     using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Cysharp.Text;
@@ -916,11 +915,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="sourceRef">Source reference associated with the error.</param>
         /// <param name="decoratedMessage">Host-facing text produced from the handler result.</param>
         /// <returns>The Lua error object produced by the handler.</returns>
-        [SuppressMessage(
-            "NovaSharp.Performance",
-            "NS1001",
-            Justification = "xpcall message-handler decoration allocates callback context on a slow path."
-        )]
         internal LuaValue PerformMessageDecorationBeforeUnwind(
             LuaValue messageHandler,
             LuaValue errorObject,
@@ -947,7 +941,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else if (messageHandler.Type == DataType.ClrFunction)
                     {
+#pragma warning disable NS1001 // xpcall message-handler decoration allocates callback context on a slow path.
                         ScriptExecutionContext ctx = new(this, messageHandler.Callback, sourceRef);
+#pragma warning restore NS1001
                         ret = messageHandler.Callback.Invoke(ctx, args);
                     }
                     else
@@ -1076,11 +1072,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        [SuppressMessage(
-            "NovaSharp.Performance",
-            "NS1001",
-            Justification = "Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it."
-        )]
         private void CloseValue(
             SymbolRef symbol,
             LuaValue value,
@@ -1127,11 +1118,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
+#pragma warning disable NS1001 // Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it.
                         ScriptExecutionContext context = new(
                             this,
                             callback,
                             GetCurrentSourceRef(instructionPtr - 1)
                         );
+#pragma warning restore NS1001
+
                         if (callback.HasArgumentViewCallback)
                         {
                             result = passError
@@ -2264,11 +2258,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return returnAddress;
         }
 
-        [SuppressMessage(
-            "NovaSharp.Performance",
-            "NS1001",
-            Justification = "Tuple expansion currently materializes an escaped argument list until A5 stack windows land."
-        )]
         private IList<LuaValue> CreateArgsListForFunctionCall(int numargs, int offsFromTop)
         {
             if (numargs == 0)
@@ -2310,7 +2299,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     // Note: We can't use ListPool here because the caller needs the list
                     // to persist until ExecArgs completes.
+#pragma warning disable NS1001 // Tuple expansion currently materializes an escaped argument list until A5 stack windows land.
                     List<LuaValue> values = new(numargs);
+#pragma warning restore NS1001
 
                     for (int idx = 0; idx < numargs - 1; idx++)
                     {
@@ -2324,7 +2315,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // Multi-element tuple: expand all elements
                 // Note: We can't use ListPool here because the caller needs the list
                 // to persist until ExecArgs completes.
+#pragma warning disable NS1001 // Tuple expansion currently materializes an escaped argument list until A5 stack windows land.
                 List<LuaValue> expandedValues = new(numargs - 1 + tupleLength);
+#pragma warning restore NS1001
 
                 for (int idx = 0; idx < numargs - 1; idx++)
                 {

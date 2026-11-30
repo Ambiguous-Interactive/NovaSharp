@@ -97,6 +97,107 @@ namespace Fixtures
         }
 
         [Test]
+        public async Task ReportsLuaValueArrayCollectionExpressionInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static NovaSharp.LuaValue[] Create()
+        {
+            return [NovaSharp.LuaValue.Nil];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A LuaValue array")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsLuaValueListCollectionExpressionInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System.Collections.Generic;
+
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static List<NovaSharp.LuaValue> Create()
+        {
+            return [NovaSharp.LuaValue.Nil];
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A List<LuaValue>")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task IgnoresEmptyParamsArrayExpansion()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        private static void Consume(params NovaSharp.LuaValue[] values) { }
+
+        public static void Call()
+        {
+            Consume();
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsNonEmptyParamsArrayExpansion()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        private static void Consume(params NovaSharp.LuaValue[] values) { }
+
+        public static void Call()
+        {
+            Consume(NovaSharp.LuaValue.Nil);
+        }
+    }
+}
+",
+                    HotPath
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A LuaValue array")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task ReportsLuaValueListAllocationInHotPath()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(

@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics.CodeAnalysis;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -17,11 +16,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Normalizes a list of return values so trailing tuples are expanded per Lua rules.
         /// </summary>
-        [SuppressMessage(
-            "NovaSharp.Performance",
-            "NS1001",
-            Justification = "Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands."
-        )]
         private static LuaValue[] InternalAdjustTuple(IList<LuaValue> values)
         {
             if (values == null || values.Count == 0)
@@ -32,7 +26,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (values[^1].Type == DataType.Tuple)
             {
                 int baseLen = values.Count - 1 + values[^1].Tuple.Length;
+#pragma warning disable NS1001 // Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands.
                 LuaValue[] result = new LuaValue[baseLen];
+#pragma warning restore NS1001
 
                 for (int i = 0; i < values.Count - 1; i++)
                 {
@@ -55,7 +51,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             else
             {
+#pragma warning disable NS1001 // Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands.
                 LuaValue[] result = new LuaValue[values.Count];
+#pragma warning restore NS1001
 
                 for (int i = 0; i < values.Count; i++)
                 {

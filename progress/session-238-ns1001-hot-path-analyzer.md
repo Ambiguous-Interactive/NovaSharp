@@ -27,25 +27,32 @@ hot-path allocation lint.
   `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md`, and leaves
   `RS2008` enabled.
 - Implemented `NS1001` with `IOperation` analysis. It reports `LuaValue` array
-  creation (explicit, implicit, target-typed initializer), `List<LuaValue>`
-  construction, and `ScriptExecutionContext` construction when the file is
+  creation (explicit, implicit, collection expression, and target-typed
+  initializer), `List<LuaValue>` construction (including collection
+  expressions), and `ScriptExecutionContext` construction when the file is
   `DataTypes/CallbackFunction.cs`, `Execution/ScriptExecutionContext.cs`, or
-  under `Execution/VM/`. The scope mirrors the removed regex lint, and generated
-  code is excluded.
+  under `Execution/VM/`. Empty implicit `params` arrays are ignored because the
+  compiler lowers them to `Array.Empty<T>()`. The scope mirrors the source lint,
+  and generated code is excluded.
 - The semantic analysis found two `LuaValue` array initializers in
   `Processor.ToTuple` that the regex lint missed. All 17 current allocation
-  sites are covered by 9 method-scoped `[SuppressMessage]` attributes and 3
-  line-scoped `#pragma warning disable NS1001` regions in the largest hot
-  methods; every suppression carries the original A5 reason.
+  sites are covered by 16 line-scoped `#pragma warning disable NS1001` regions;
+  every suppression carries the original A5 reason.
 - Wired the analyzer into the interpreter build as an analyzer-only project
   reference and into the existing TUnit test project as a normal reference.
-  `HotPathAllocationAnalyzerTUnitTests` has 12 controls covering every tracked
-  allocation kind, the callback/context file scopes, implicit and target-typed
-  arrays, cold paths, unrelated types, similar paths outside the runtime root,
-  `[SuppressMessage]`, and `#pragma` suppressions.
-- Removed `scripts/lint/check-vm-hotpath-allocations.py`, its CI wrapper, the
-  pre-commit hook, and the related README entries. The analyzer is now the
-  build-time gate; no allowlist is duplicated.
+  `HotPathAllocationAnalyzerTUnitTests` has 16 controls covering every tracked
+  allocation kind, collection expressions, empty and non-empty `params`
+  expansion, the callback/context file scopes, cold paths, unrelated types,
+  similar paths outside the runtime root, `[SuppressMessage]`, and `#pragma`
+  suppressions.
+- Retained `scripts/lint/check-vm-hotpath-allocations.py` as a deliberate
+  secondary source-level guard for inactive preprocessor branches that a normal
+  build does not compile. `NS1001` is the primary semantic gate; the lint no
+  longer needs to be the only allowlist.
+- Added `HotPathAllocationBehaviorTUnitTests`, a Lua 5.1–5.5 behavioral
+  regression that exercises tuple expansion, callable metamethods, coroutine
+  continuation, and protected error handlers on the suppressed paths, and
+  regenerated its corpus fixture.
 - Added `NS1001` at `error` in `.editorconfig`, registered the analyzer and its
   compilation in `docs/quality/analyzer-manifest.json`, documented the rule and
   controls in `docs/quality/analyzer-policy.md`, and added the cold measurement
@@ -56,7 +63,12 @@ hot-path allocation lint.
 
 - `dotnet build src/runtime/.../WallstopStudios.NovaSharp.Interpreter.csproj -c Release -t:Rebuild`:
   succeeded with zero `NS1001` diagnostics after suppression.
-- `./scripts/test/quick.sh -c HotPathAllocationAnalyzer --no-build`: 12 passed.
+- `./scripts/test/quick.sh -c HotPathAllocation --no-build`: 21 passed
+  (16 analyzer controls and 5 Lua-profile behavior cases).
+- `./scripts/tests/run-lua-fixtures-fast.sh` for the new fixture against
+  reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5: one pass for Lua and one for
+  NovaSharp on every version.
+- `python3 tools/test_lua_fixture_metadata.py`: 6 passed.
 - `./scripts/quality/analyzer-report.sh`: 16 analyzers, 75163ms of 259759ms
   (28.9% share) on a cold single-node build; `check_analyzer_manifest.py`
   passed after adding the analyzer project and assembly to the manifest.
@@ -65,7 +77,7 @@ hot-path allocation lint.
   `python3 scripts/lint/test_check_suppressions.py`: passed (72 tests).
 - `dotnet tool run csharpier check .`: 859 files checked, no changes.
 - `./scripts/build/quick.sh --all`: succeeded with 0 warnings and 0 errors.
-- `./scripts/test/quick.sh`: 16376 passed, 0 failed.
+- `./scripts/test/quick.sh`: 16385 passed, 0 failed.
 - `python3 tools/SpellingAudit/spelling_audit.py`,
   `python3 tools/NamingAudit/naming_audit.py ... --verify-log`, the refreshed
   documentation audit log, and `python3 scripts/lint/check-plan-hygiene.py`

@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics.CodeAnalysis;
     using System.Globalization;
     using System.Threading;
     using global::NovaSharp;
@@ -262,11 +261,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             /// <summary>
             /// Creates the coroutine resume tuple, reusing array-backed caller arguments when available.
             /// </summary>
-            [SuppressMessage(
-                "NovaSharp.Performance",
-                "NS1001",
-                Justification = "Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases."
-            )]
             internal LuaValue ToTuple()
             {
                 if (_array != null)
@@ -294,6 +288,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case 5:
                         return LuaValue.NewTuple(this[0], this[1], this[2], this[3], this[4]);
                     case 6:
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] fixedValues =
                         {
                             this[0],
@@ -303,8 +298,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             this[4],
                             this[5],
                         };
+#pragma warning restore NS1001
                         return LuaValue.NewTuple(fixedValues);
                     case 7:
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] fixedSevenValues =
                         {
                             this[0],
@@ -315,9 +312,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             this[5],
                             this[6],
                         };
+#pragma warning restore NS1001
                         return LuaValue.NewTuple(fixedSevenValues);
                     default:
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
                         LuaValue[] values = new LuaValue[_count];
+#pragma warning restore NS1001
                         for (int i = 0; i < _count; i++)
                         {
                             values[i] = this[i];
@@ -327,11 +327,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-            [SuppressMessage(
-                "NovaSharp.Performance",
-                "NS1001",
-                Justification = "Escaped tuple materialization remains allowed for caller-owned spans with more than five values."
-            )]
             private static LuaValue CreateTupleFromSpan(ReadOnlySpan<LuaValue> values)
             {
                 switch (values.Length)
@@ -356,7 +351,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         );
                 }
 
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for caller-owned spans with more than five values.
                 LuaValue[] copiedValues = new LuaValue[values.Length];
+#pragma warning restore NS1001
                 values.CopyTo(copiedValues);
 
                 return LuaValue.NewTuple(copiedValues);
