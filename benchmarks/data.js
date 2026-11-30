@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796009051995,
+  "lastUpdate": 1796014400882,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6622,6 +6622,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 533.303,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f9e9cdd744c9f1a763d67264fbe08bf58f6787b6",
+          "message": "fix: ignore empty both-error signatures (#269)\n\n## Summary\n\nFixes the `main` CI failure after #268 where the Windows Lua 5.5\ncomparison\nreported a changed both-error signature for\n`VmStackCeilingTUnitTests/InfiniteRecursionThrowsStackOverflow.lua`.\n\nRCA from the uploaded artifact: the reference Lua process exited nonzero\nwith\n**empty stderr** (the error hash was the SHA-256 of the empty string),\nwhile the\nbaseline had the usual `stack overflow` traceback. NovaSharp's error\ntext was\nbyte-identical to the baseline. The ratchet treated the empty reference\nmessage\nas a changed signature.\n\n- `tools/lua_error_ratchet.py`: an empty error excerpt on either side\nnow means\nthere is no message to compare for that side; exit-code categories and\ntwo\n  different non-empty messages are still enforced.\n- `tools/test_lua_error_ratchet.py`: added controls for empty Lua and\nNova error\n  excerpts.\n\n## Testing\n\n| Command | Result |\n| --- | --- |\n| `python3 tools/test_lua_error_ratchet.py` | 34 passed |\n| `python3 tools/test_compare_lua_outputs.py` | 9 passed |\n| `bash ./scripts/dev/pre-commit.sh` | passed |\n\nTooling-only change; no Lua runtime or C# behavior changed. CI will run\nthe full\nsuite on the final head.\n\n## Checklist\n\n- [x] Updated the regression tests and progress brief.\n- [x] Listed local verification commands and results.\n- [ ] PR CI green before merge.",
+          "timestamp": "2026-11-29T20:48:01-08:00",
+          "tree_id": "1d63aa2fd366300f0d27cd729c01a783126c4bdc",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/f9e9cdd744c9f1a763d67264fbe08bf58f6787b6"
+        },
+        "date": 1796014400343,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 410.707,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 440.009,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 447.811,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 563.008,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 595.915,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 595.149,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 600.933,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 647.452,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 639.539,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 624.178,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 693.028,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 694.807,
             "unit": "ns",
             "extra": ""
           }
