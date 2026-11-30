@@ -410,18 +410,27 @@ def matching_rules(
     inside_callback_invoke: bool = False,
     pending_implicit_array_initializer: bool = False,
     pending_multiline_array_assignment: bool = False,
-    defer_array_rule: bool = False,
+    deferred_collection_start: int | None = None,
     force_array_rule: bool = False,
+    member_declaration_context: bool = False,
 ) -> list[Rule]:
     rules_by_id = {rule.rule_id: rule for rule in RULES if rule.pattern.search(code)}
     is_member_declaration = (
-        METHOD_PATTERN.match(code) is not None or PROPERTY_PATTERN.match(code) is not None
+        member_declaration_context
+        or METHOD_PATTERN.match(code) is not None
+        or PROPERTY_PATTERN.match(code) is not None
     )
 
-    if defer_array_rule:
-        # A multi-line collection expression is tracked by analyze_lines; reporting it
-        # here would double-report the opening line or flag a split empty expression.
+    if deferred_collection_start is not None:
+        # A multi-line collection expression is tracked by analyze_lines; remove only
+        # that match so allocations earlier on the same line stay reportable.
         rules_by_id.pop("new-luavalue-array", None)
+        if (
+            RULES_BY_ID["new-luavalue-array"]
+            .pattern.search(code[:deferred_collection_start])
+            is not None
+        ):
+            rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     if TARGET_TYPED_RETURN_NEW_PATTERN.search(code) and current_return_type is not None:
         if type_matches(current_return_type, "ScriptExecutionContext"):
@@ -649,7 +658,7 @@ def run_self_tests() -> None:
         inside_callback_invoke = case[4] if len(case) > 4 else False
         pending_implicit_array_initializer = case[5] if len(case) > 5 else False
         pending_multiline_array_assignment = case[6] if len(case) > 6 else False
-        defer_array_rule = case[7] if len(case) > 7 else False
+        deferred_collection_start = case[7] if len(case) > 7 else None
         force_array_rule = case[8] if len(case) > 8 else False
         actual_rule_ids = {
             rule.rule_id
@@ -660,7 +669,7 @@ def run_self_tests() -> None:
                 inside_callback_invoke,
                 pending_implicit_array_initializer,
                 pending_multiline_array_assignment,
-                defer_array_rule,
+                deferred_collection_start,
                 force_array_rule,
             )
         }
@@ -808,6 +817,30 @@ def run_self_tests() -> None:
             [
                 "private static LuaValue[] Make() =>",
                 "    [value];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "member_arrow_on_next_line_collection_expression",
+            [
+                "private static LuaValue[] Make()",
+                "    => [value];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "member_arrow_on_next_line_empty_collection_expression",
+            [
+                "private static LuaValue[] Make()",
+                "    => [];",
+            ],
+            [],
+        ),
+        (
+            "same_line_allocation_before_split_empty_collection",
+            [
+                "LuaValue[] first = new LuaValue[1]; LuaValue[] second = [",
+                "];",
             ],
             ["new-luavalue-array"],
         ),
@@ -996,6 +1029,7 @@ def analyze_lines(
     pending_collection_expression_depth = 0
     reported_collection_expression = False
     pending_return_collection_marker = False
+    pending_member_declaration = False
     stripped_lines: list[str] = []
     inside_block_comment = False
     raw_string_quote_count = 0
@@ -1034,10 +1068,17 @@ def analyze_lines(
         if not code.strip():
             continue
 
+        if pending_member_declaration:
+            if code.lstrip().startswith("=>"):
+                member_declaration = True
+                pending_member_declaration = False
+            elif "{" in code or ";" in code:
+                pending_member_declaration = False
+
         return_marker = pending_return_collection_marker
         pending_return_collection_marker = False
 
-        defer_array_rule = False
+        deferred_collection_start = None
         force_array_rule = False
         if pending_collection_expression_depth > 0:
             depth, content = scan_collection_expression(
@@ -1076,7 +1117,7 @@ def analyze_lines(
             if collection_start is not None:
                 depth, content = scan_collection_expression(code[collection_start:], 1)
                 if depth > 0:
-                    defer_array_rule = True
+                    deferred_collection_start = collection_start
                     pending_collection_expression_depth = depth
                 if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(content):
                     force_array_rule = True
@@ -1090,8 +1131,9 @@ def analyze_lines(
             callback_invoke_depth > 0,
             pending_implicit_array_initializer,
             pending_multiline_array_assignment,
-            defer_array_rule,
+            deferred_collection_start,
             force_array_rule,
+            member_declaration,
         ):
             finding = Finding(relative_path, line_number, current_symbol, rule, line.strip())
             allowed_match = is_allowed(
@@ -1122,6 +1164,11 @@ def analyze_lines(
         pending_return_collection_marker = code.rstrip().endswith("return") or (
             member_declaration and code.rstrip().endswith("=>")
         )
+
+        if member_declaration and not any(token in code for token in ("=>", "{", ";")):
+            pending_member_declaration = True
+        elif any(token in code for token in ("=>", "{", ";")):
+            pending_member_declaration = False
 
     return findings, allowed_findings
 
