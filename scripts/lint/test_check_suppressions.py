@@ -556,6 +556,92 @@ class SuppressionAuditTests(unittest.TestCase):
         self.assertEqual(1, len(report.violations))
         self.assertEqual(("RS0030",), report.suppressions[0].rules)
 
+    def test_ignores_region_directive_text(self) -> None:
+        self.write(
+            "Region.cs",
+            suppression_source(
+                "#region Don't remove this",
+                "class Sample { }",
+                "#endregion",
+                "#pragma warning disable RS0030",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_masks_false_elif_branches(self) -> None:
+        self.write(
+            "ElifFalse.cs",
+            suppression_source(
+                "#if false",
+                "#elif false",
+                "/* intentionally unclosed disabled comment",
+                "#endif",
+                "#pragma warning disable RS0030",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_interpolation_alias_qualifier_is_not_format(self) -> None:
+        self.write(
+            "AliasQualifier.cs",
+            suppression_source(
+                'class Sample { string text = $"{(global::System.Func<int>)([SuppressMessage("Design", "CA1024")] () => 1)}"; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_interpolation_named_argument_colon_is_not_format(self) -> None:
+        self.write(
+            "NamedArgumentHole.cs",
+            suppression_source(
+                "using System;",
+                'class Sample { static string M(string value) => value; string text = $"{M(value: (Func<int>)([SuppressMessage("Design", "CA1024")] () => 1))}"; }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    @unittest.skipUnless(shutil.which("git"), "git is required for staged-mode test")
+    def test_staged_mode_ignores_unchanged_committed_source(self) -> None:
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "tests@example.com"],
+            cwd=self.root,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "NovaSharp Tests"],
+            cwd=self.root,
+            check=True,
+        )
+        self.write("Old.cs", "#pragma warning disable RS0030\n")
+        subprocess.run(["git", "add", "src/Old.cs"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "baseline"], cwd=self.root, check=True
+        )
+        self.write("New.cs", "class Sample { }\n")
+        subprocess.run(["git", "add", "src/New.cs"], cwd=self.root, check=True)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT_PATH),
+                "--root",
+                str(self.root),
+                "--staged",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
             "Missing.cs",

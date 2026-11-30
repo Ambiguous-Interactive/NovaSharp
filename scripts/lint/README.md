@@ -95,14 +95,14 @@ rule IDs and carry a same-line `//` or `/* */` justification comment of at least
 12 characters; a `[SuppressMessage]` must carry a rule ID in `CheckId` and a
 literal `Justification` of the same minimum length. The scan ignores comments and
 string literals, audits code inside interpolation holes, treats interpolation
-format text and inactive literal `#if false` regions as non-code, handles
-escaped, qualified, namespace-alias-qualified/chained, local, or global
-aliases and comma-combined, colon-form, lambda, or generic type-parameter
-attribute lists, compares decoded literal values, decodes BOM-detected UTF-8 or
-UTF-16 source, scopes global aliases to their project, and reports unreadable
-directories while skipping `bin/` and `obj/` inside the source tree. It prints
-counts per analyzer rule; `--json` emits a machine-readable report and
-`--staged` audits a materialized Git index snapshot. The policy is in
+format text, preprocessor directive text, inactive literal `#if false`/`#elif false` regions, and collection expressions as non-code, handles escaped,
+qualified, namespace-alias-qualified/chained, local, or global aliases and
+comma-combined, colon-form, lambda, or generic type-parameter attribute lists,
+compares decoded literal values, decodes BOM-detected UTF-8 or UTF-16 source,
+scopes global aliases to their project, and reports unreadable directories while
+skipping `bin/` and `obj/` inside the source tree. It prints counts per analyzer
+rule; `--json` emits a machine-readable report and `--staged` audits only staged
+paths from a materialized Git index snapshot. The policy is in
 [`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).
 
 ```bash

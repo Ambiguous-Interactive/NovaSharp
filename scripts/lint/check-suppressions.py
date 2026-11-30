@@ -176,6 +176,8 @@ def _skip_interpolation_hole(
 ) -> int:
     """Return the index after a raw-string interpolation hole closes."""
     depth = 0
+    paren_depth = 0
+    bracket_depth = 0
     ternary_depth = 0
     while index < len(text):
         character = text[index]
@@ -223,27 +225,49 @@ def _skip_interpolation_hole(
             _blank(buffer, index, end)
             index = end
             continue
-        if depth == 0 and character == "?":
+        if depth == 0 and paren_depth == 0 and bracket_depth == 0 and character == "?":
             if index + 1 < len(text) and text[index + 1] in ".[?":
                 index += 2
                 continue
             ternary_depth += 1
             index += 1
             continue
-        if depth == 0 and character == ":":
+        if character == ":":
+            if index + 1 < len(text) and text[index + 1] == ":":
+                index += 2
+                continue
+            if depth > 0 or paren_depth > 0 or bracket_depth > 0:
+                index += 1
+                continue
             if ternary_depth > 0:
                 ternary_depth -= 1
-            else:
-                end = text.find("}" * close_count, index + 1)
-                if end < 0:
-                    _blank(buffer, index, len(text))
-                    return len(text)
-                _blank(buffer, index, end)
-                return end + close_count
-        if character == "{":
+                index += 1
+                continue
+            end = text.find("}" * close_count, index + 1)
+            if end < 0:
+                _blank(buffer, index, len(text))
+                return len(text)
+            _blank(buffer, index, end)
+            return end + close_count
+        if character == "(":
+            paren_depth += 1
+        elif character == ")":
+            if paren_depth > 0:
+                paren_depth -= 1
+        elif character == "[":
+            bracket_depth += 1
+        elif character == "]":
+            if bracket_depth > 0:
+                bracket_depth -= 1
+        elif character == "{":
             depth += 1
         elif character == "}":
-            if depth == 0 and text.startswith("}" * close_count, index):
+            if (
+                depth == 0
+                and paren_depth == 0
+                and bracket_depth == 0
+                and text.startswith("}" * close_count, index)
+            ):
                 return index + close_count
             if depth > 0:
                 depth -= 1
@@ -315,10 +339,20 @@ INACTIVE_IF_PATTERN = re.compile(
 )
 
 
+PRAGMA_WARNING_DISABLE_PATTERN = re.compile(
+    r"#\s*pragma\s+warning\s+disable\b"
+)
+
+
+def _is_false_directive_expression(expression: str) -> bool:
+    expression = expression.split("//", 1)[0].split("/*", 1)[0].strip()
+    return re.fullmatch(r"\(?\s*false\s*\)?", expression) is not None
+
+
 def _mask_inactive_if_false(
     text: str, buffer: list[str], index: int
 ) -> int:
-    """Mask a literal ``#if false`` branch and stop at ``#else``/``#elif``/``#endif``."""
+    """Mask literal ``#if false``/``#elif false`` branches up to an active branch."""
     line_start = text.rfind("\n", 0, index) + 1
     line_end = text.find("\n", index)
     line_end = len(text) if line_end < 0 else line_end
@@ -337,7 +371,14 @@ def _mask_inactive_if_false(
                 if depth == 0:
                     _blank(buffer, line_start, next_end)
                     return next_end
-            elif depth == 1 and re.match(r"(?:else|elif)\b", directive):
+            elif depth == 1 and re.match(r"elif\b", directive):
+                expression = directive[4:].strip()
+                if _is_false_directive_expression(expression):
+                    _blank(buffer, cursor, next_end)
+                else:
+                    _blank(buffer, line_start, cursor)
+                    return cursor
+            elif depth == 1 and re.match(r"else\b", directive):
                 _blank(buffer, line_start, cursor)
                 return cursor
         cursor = next_end + 1 if next_end < len(text) else len(text)
@@ -361,6 +402,10 @@ def mask_non_code(text: str) -> str:
                 line_end = len(text) if line_end < 0 else line_end
                 if INACTIVE_IF_PATTERN.fullmatch(text[index:line_end]):
                     index = _mask_inactive_if_false(text, buffer, index)
+                    continue
+                if not PRAGMA_WARNING_DISABLE_PATTERN.match(text[index:line_end]):
+                    _blank(buffer, line_start, line_end)
+                    index = line_end
                     continue
         if character == "/" and index + 1 < len(text) and text[index + 1] == "/":
             end = text.find("\n", index)
@@ -847,7 +892,7 @@ def _iter_cs_files(source_root: Path, report: Report):
     report.violations.extend(traversal_errors)
 
 
-def scan_tree(root: Path) -> Report:
+def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
     report = Report()
     source_root = root / SOURCE_DIRECTORY
     if not source_root.is_dir():
@@ -884,31 +929,39 @@ def scan_tree(root: Path) -> Report:
         project_cache[directory] = source_root
         return source_root
 
+    if restrict_paths is not None and not restrict_paths:
+        return report
+
     for candidate in _iter_cs_files(source_root, report):
         relative = candidate.relative_to(root).as_posix()
-        report.scanned_files += 1
+        audited = restrict_paths is None or relative in restrict_paths
+        if audited:
+            report.scanned_files += 1
         try:
             text = _read_source(candidate)
         except UnicodeError as error:
-            report.violations.append(
-                Violation(
-                    Suppression(relative, 1, "scan", (), None),
-                    f"could not decode C# source: {error}",
+            if audited:
+                report.violations.append(
+                    Violation(
+                        Suppression(relative, 1, "scan", (), None),
+                        f"could not decode C# source: {error}",
+                    )
                 )
-            )
             continue
         except OSError as error:
-            report.violations.append(
-                Violation(
-                    Suppression(relative, 1, "scan", (), None),
-                    f"could not read C# source: {error}",
+            if audited:
+                report.violations.append(
+                    Violation(
+                        Suppression(relative, 1, "scan", (), None),
+                        f"could not read C# source: {error}",
+                    )
                 )
-            )
             continue
 
         masked = mask_non_code(text)
         project = compilation_root(candidate.parent)
-        cached_files.append((relative, text, masked, project))
+        if audited:
+            cached_files.append((relative, text, masked, project))
         global_names_by_project.setdefault(project, set()).update(
             _global_suppression_aliases(masked)
         )
@@ -926,6 +979,38 @@ def scan_tree(root: Path) -> Report:
             if violation is not None:
                 report.violations.append(violation)
     return report
+
+
+def _staged_paths(root: Path) -> set[str] | None:
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "diff",
+                "--cached",
+                "--name-only",
+                "-z",
+                "--diff-filter=ACMR",
+                "--",
+                "src/*.cs",
+            ],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as error:
+        print(f"error: could not inspect the Git index: {error}", file=sys.stderr)
+        return None
+    if result.returncode != 0:
+        print(
+            f"error: git diff --cached failed: {result.stderr.strip()}",
+            file=sys.stderr,
+        )
+        return None
+    return {
+        Path(path).as_posix() for path in result.stdout.split("\0") if path
+    }
 
 
 def _staged_snapshot(root: Path) -> tempfile.TemporaryDirectory | None:
@@ -999,7 +1084,10 @@ def main(argv: list[str] | None = None) -> int:
         if snapshot is None:
             return 2
         try:
-            report = scan_tree(Path(snapshot.name))
+            restrict_paths = _staged_paths(root)
+            if restrict_paths is None:
+                return 2
+            report = scan_tree(Path(snapshot.name), restrict_paths)
         finally:
             snapshot.cleanup()
     else:
