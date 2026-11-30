@@ -1444,6 +1444,85 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// Lua 5.3+ reports the built-in tostring error text when a __tostring result is
+        /// rejected during print.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintUsesTostringErrorTextInLua53Plus(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, err = pcall(print, value)
+                print(ok, err)
+                return ok, err
+            "
+            );
+
+            LuaValue[] values = result.Tuple;
+            await Assert.That(values[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(values[1].String)
+                .IsEqualTo("'__tostring' must return a string")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Lua 5.1-5.2 keep print's historical tostring requirement message.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]
+        public async Task PrintKeepsTostringErrorMessageInLua51To52(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, err = pcall(print, value)
+                print(ok, err)
+                return ok, err
+            "
+            );
+
+            LuaValue[] values = result.Tuple;
+            await Assert.That(values[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(values[1].String)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Lua 5.1-5.3 keep print's own requirement message when the global tostring
+        /// override returns a non-string value.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintKeepsOverrideTostringErrorMessageInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue chunk = script.LoadString(
+                @"
+                function tostring(v) return {} end
+                print(1)
+            "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>

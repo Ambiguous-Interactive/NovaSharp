@@ -281,49 +281,98 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
-        public async Task ToStringMetamethodRejectsNumberReturnInLua53Plus(
+        public async Task ToStringMetamethodConvertsNumberReturnInLua53Plus(
             LuaCompatibilityVersion version
         )
         {
-            // Lua 5.3+: __tostring returning a number is an error
+            // Lua 5.3+ converts a numeric __tostring result to a string
             string code =
                 @"
 				t = {}
 				mt = {}
 				function mt.__tostring () return 42 end
 				setmetatable(t, mt)
-                return tostring(t)
-			";
-
-            Script script = new Script(version, CoreModulePresets.Complete);
-            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-            {
-                script.DoString(code);
-            });
-
-            await Assert.That(exception.Message).Contains("'__tostring' must return a string");
-        }
-
-        [global::TUnit.Core.Test]
-        [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]
-        public async Task ToStringMetamethodAllowsNumberReturnInLua51To52(
-            LuaCompatibilityVersion version
-        )
-        {
-            // Lua 5.1-5.2: __tostring can return any value, including numbers
-            string code =
-                @"
-				t = {}
-				mt = {}
-				function mt.__tostring () return 42 end
-				setmetatable(t, mt)
-                return tostring(t)
+                local value = tostring(t)
+                print(value)
+                return value
 			";
 
             Script script = new Script(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(code);
-            await Assert.That(result.Type).IsEqualTo(DataType.Number);
-            await Assert.That(result.Number).IsEqualTo(42);
+            await Assert.That(result.Type).IsEqualTo(DataType.String);
+            await Assert.That(result.String).IsEqualTo("42");
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task FormatPercentSUsesTostringErrorTextInLua53Plus(
+            LuaCompatibilityVersion version
+        )
+        {
+            string code =
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, err = pcall(string.format, '%s', value)
+                print(ok, err)
+                return ok, err
+			";
+
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(code);
+            await EndToEndDynValueAssert
+                .ExpectAsync(result, false, "'__tostring' must return a string")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        public async Task FormatPercentSUsesNullForNonStringTostringResultInLua52(
+            LuaCompatibilityVersion version
+        )
+        {
+            string code =
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, err = pcall(string.format, '%s', value)
+                print(ok, err)
+                return ok, err
+			";
+
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(code);
+            await EndToEndDynValueAssert.ExpectAsync(result, true, "(null)").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]
+        public async Task ToStringMetamethodAppliesLua51To52NumberReturnRules(
+            LuaCompatibilityVersion version
+        )
+        {
+            // Lua 5.1 passes a numeric __tostring result through; Lua 5.2 converts it.
+            string code =
+                @"
+				t = {}
+				mt = {}
+				function mt.__tostring () return 42 end
+				setmetatable(t, mt)
+                local value = tostring(t)
+                print(value)
+                return value
+			";
+
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(code);
+
+            if (version == LuaCompatibilityVersion.Lua51)
+            {
+                await Assert.That(result.Type).IsEqualTo(DataType.Number);
+                await Assert.That(result.Number).IsEqualTo(42);
+                return;
+            }
+
+            await Assert.That(result.Type).IsEqualTo(DataType.String);
+            await Assert.That(result.String).IsEqualTo("42");
         }
 
         [global::TUnit.Core.Test]

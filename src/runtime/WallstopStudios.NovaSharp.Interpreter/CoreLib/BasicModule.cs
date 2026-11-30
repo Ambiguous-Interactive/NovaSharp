@@ -385,9 +385,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Continuation that validates the result of a <c>__tostring</c> metamethod before returning it to Lua.
         /// </summary>
         /// <remarks>
-        /// <para><b>Lua 5.1–5.2:</b> <c>__tostring</c> can return any value (gets passed through, including nil).</para>
-        /// <para><b>Lua 5.3+:</b> <c>__tostring</c> MUST return a string; otherwise, an error is raised:
-        /// <c>'__tostring' must return a string</c>.</para>
+        /// <para><b>Lua 5.1:</b> <c>__tostring</c> can return any value (gets passed through).</para>
+        /// <para><b>Lua 5.2+:</b> a numeric result is converted to a string; other non-string
+        /// results pass through in 5.2 but raise <c>'__tostring' must return a string</c> in
+        /// Lua 5.3 and later.</para>
         /// </remarks>
         /// <param name="executionContext">Execution context driving the metamethod invocation.</param>
         /// <param name="args">Arguments flowing out of the metamethod call.</param>
@@ -404,7 +405,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             LuaValue b = args[0].ToScalar();
 
-            // Lua 5.3+ requires __tostring to return a string; Lua 5.1-5.2 allows any return value
+            // Lua 5.2+ converts a numeric __tostring result to a string. Lua 5.3+ rejects
+            // every other non-string result; Lua 5.1-5.2 passes those through.
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
             LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
             bool requireStringReturn = resolved >= LuaCompatibilityVersion.Lua53;
@@ -417,6 +419,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
 
                 return b;
+            }
+
+            if (b.Type == DataType.Number)
+            {
+                return resolved >= LuaCompatibilityVersion.Lua52
+                    ? LuaValue.NewString(b.ToPrintString(version))
+                    : b;
             }
 
             if (b.Type != DataType.String)
@@ -973,8 +982,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     return result.String;
                 }
 
-                // tostring must return a string - throw error if not
-                // In Lua 5.1-5.3, 'print' requires 'tostring' to return a string
+                if (result.Type == DataType.Number)
+                {
+                    // lua_tolstring coerces number results in Lua 5.1-5.3 print.
+                    return result.ToPrintString(version);
+                }
+
+                // Only the built-in tostring raises the Lua 5.3 metamethod-result error.
+                // A user override falls through to print's own requirement.
+                if (
+                    tostringFunc == script.BuiltInTostringFunction
+                    && LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53
+                )
+                {
+                    throw new ScriptRuntimeException("'__tostring' must return a string");
+                }
+
                 throw new ScriptRuntimeException("'tostring' must return a string to 'print'");
             }
 

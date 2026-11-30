@@ -544,6 +544,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             _byteCode = new ByteCode(this);
             _mainProcessor = new Processor(this, _globalTable, _byteCode);
             _globalTable = new Table(this).RegisterCoreModules(coreModules);
+            BuiltInTostringFunction = _globalTable.RawGet("tostring");
         }
 
         /// <summary>
@@ -871,6 +872,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             get { return _globalTable; }
         }
+
+        /// <summary>
+        /// Gets the core <c>tostring</c> callback captured before user code can replace the
+        /// global, or nil when the Basic module is not registered. Library helpers use this
+        /// identity to distinguish the built-in from a user override.
+        /// </summary>
+        internal LuaValue BuiltInTostringFunction { get; }
 
         /// <summary>
         /// Loads a string containing a Lua/NovaSharp function.

@@ -1,0 +1,112 @@
+# Session 239 — source-lint edge cases, `__tostring` parity, and CSharpier 1.4.2
+
+## Scope
+
+- Carry the only open dependency update (CSharpier 1.4.1 → 1.4.2) into the
+  session branch and make it green.
+- Close the source-lint follow-up in
+  [#273](https://github.com/Ambiguous-Interactive/NovaSharp/issues/273).
+- Close the gameplay-visible Lua parity bug in
+  [#235](https://github.com/Ambiguous-Interactive/NovaSharp/issues/235):
+  `string.format('%s', ...)` and `print` error text/coercion when
+  `__tostring` returns a non-string value.
+
+## Issue inventory
+
+`gh api --paginate "repos/Ambiguous-Interactive/NovaSharp/issues?state=open&per_page=100"`
+returned 71 entries (70 open issues plus PR #270). Page 2 returned length 0, so
+pagination is exhausted. No draft PRs existed; PR #270 was the only open
+dependency PR.
+
+Gameplay-impact ranking used for this session: Lua-visible semantic and error
+parity first (#235, #217, #169, #212), then corpus/tooling defects (#266, #223),
+then quality-platform work that prevents regressions (#271, #273, #259, #261).
+#235 and #273 fit the session; #271 remains the next quality-platform slice.
+
+## Main CI baseline
+
+`gh run list --branch main` showed the latest `main` commit `0ccf2fdf` green for
+CSharpier, Tests, Benchmarks, Pages, and NuGet audit. No main-branch RCA was
+needed.
+
+## Dependency: CSharpier 1.4.2
+
+PR #270 failed `format-check` and `lint` because 1.4.2 indents a comment in a
+fluent chain differently. The session branch now carries the tool bump and the
+reformatted `FunctionDefinitionExpression.cs`; `dotnet tool run csharpier check .`
+passes with 1.4.2. The dependabot PR is superseded by this branch.
+
+## #273 source-lint inactive-branch edge cases
+
+`scripts/lint/check-vm-hotpath-allocations.py` now tracks multi-line collection
+expressions instead of matching only the opening line:
+
+- split empty `LuaValue[] values = [` … `];` is no longer reported;
+- non-empty split and multi-line collection expressions are reported from a
+  declaration, `return [...]`, or expression-bodied `=> [...]`;
+- the return/arrow forms require a `LuaValue[]` return type so `return [0]` in
+  an `int[]` method stays clean;
+- comments inside a multi-line expression are ignored by the existing string
+  and comment stripper.
+
+Self-tests cover empty split declarations, split `return`/arrow expressions,
+multi-line variables, the assignment continuation form, and comment-only
+content. The policy note in `docs/quality/analyzer-policy.md` now records the
+textual limit for inferred lambda return types and aliases.
+
+## #235 `__tostring` result parity
+
+Reference behavior measured with `lua5.1`–`lua5.5`:
+
+| Version | `string.format('%s', v)` with `__tostring` returning `{}` | `print(v)` | `tostring(v)` returning `42` |
+| ------- | -------------------------------------------------------- | ---------- | ---------------------------- |
+| 5.1     | `bad argument #2 to 'format' (string expected, got table)` | `'tostring' must return a string to 'print'` | number `42` |
+| 5.2     | `(null)` | `'tostring' must return a string to 'print'` | string `"42"` |
+| 5.3–5.5 | `'__tostring' must return a string` | `'__tostring' must return a string` | string `"42"` |
+
+Implementation changes:
+
+- `CallbackArguments.AsStringUsingMetaCore` now returns `(null)` for Lua 5.2
+  non-string/non-number metamethod results and raises the PUC 5.3+ text
+  `'__tostring' must return a string` for later profiles.
+- `BasicModule.ToStringContinuation` converts numeric results for Lua 5.2+ and
+  keeps the existing pass-through for Lua 5.1.
+- `BasicModule.CallGlobalTostring` accepts numeric `tostring` results (matching
+  `lua_tolstring`) and raises the version-appropriate error text.
+
+The old `ToStringMetamethodRejectsNumberReturnInLua53Plus` expectation was
+wrong against the oracle; it is now
+`ToStringMetamethodConvertsNumberReturnInLua53Plus`, and the 5.1/5.2 test now
+distinguishes pass-through from numeric coercion.
+
+## Verification
+
+- `./scripts/build/quick.sh` — clean build, 0 warnings, 0 errors.
+- `./scripts/test/quick.sh --full` — 16,402 passed, 0 failed.
+- Focused runs: `ToStringMetamethod` 34/34, `FormatPercentS` 24/24,
+  `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 2/2.
+- New fixtures compared against reference Lua 5.1–5.5 with
+  `run-lua-fixtures-fast.sh` and `compare-lua-outputs.py`: 100% match on every
+  version (2/2, 3/3, 3/3, 3/3, 3/3).
+- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` regenerated the
+  corpus and manifest.
+- `python3 tools/test_lua_fixture_metadata.py` — 6/6 passed.
+- `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean, self-tests
+  included.
+- `python3 scripts/lint/test_check_suppressions.py` — 72/72 passed.
+
+## Follow-ups
+
+- [#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271) still
+  tracks NS1002, NS1003, and NS1004; NS1003 can now reference the tightened
+  `tostring` error/coercion paths when it lands.
+- [#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259) and
+  [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261) remain
+  the other Wave 1 quality follow-ups.
+- [#124](https://github.com/Ambiguous-Interactive/NovaSharp/issues/124) still
+  covers the residual Lua 5.1 `'?'` versus `'format'` callback-name text seen
+  while measuring the oracle.
+- [#274](https://github.com/Ambiguous-Interactive/NovaSharp/issues/274) records
+  the pre-existing `pcall` error-boundary gap found while testing an overridden
+  global `tostring`: the callback correctly raises print's historical message,
+  but the exception escapes `DoString` instead of being caught by `pcall`.

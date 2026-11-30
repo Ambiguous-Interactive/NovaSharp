@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2118,
+  "total_snippets": 2122,
   "novasharp_only": 511,
-  "comparable": 1607,
+  "comparable": 1611,
   "by_version": {
     "5.1": 1039,
-    "5.2": 751,
-    "5.3": 998,
-    "5.4": 1113,
-    "5.5": 1162
+    "5.2": 754,
+    "5.3": 1001,
+    "5.4": 1116,
+    "5.5": 1165
   },
   "snippets": [
     {
@@ -5035,26 +5035,6 @@
         "5.3",
         "5.4",
         "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "StringLibTUnitTests/ToStringMetamethodRejectsNumberReturnInLua53Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:300",
-      "test": "StringLibTUnitTests.ToStringMetamethodRejectsNumberReturnInLua53Plus",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "StringLibTUnitTests/ToStringMetamethodAllowsNumberReturnInLua51To52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:323",
-      "test": "StringLibTUnitTests.ToStringMetamethodAllowsNumberReturnInLua51To52",
-      "lua_versions": [
-        "5.1"
       ],
       "novasharp_only": false,
       "expects_error": true
@@ -23578,6 +23558,74 @@
       "lua_versions": [
         "5.1",
         "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintKeepsTostringErrorMessageInLua51To52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1482",
+      "test": "BasicModuleTUnitTests.PrintKeepsTostringErrorMessageInLua51To52",
+      "lua_versions": [
+        "5.1",
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintUsesTostringErrorTextInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1455",
+      "test": "BasicModuleTUnitTests.PrintUsesTostringErrorTextInLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/FormatPercentSUsesNullForNonStringTostringResultInLua52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:342",
+      "test": "StringLibTUnitTests.FormatPercentSUsesNullForNonStringTostringResultInLua52",
+      "lua_versions": [
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/FormatPercentSUsesTostringErrorTextInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:321",
+      "test": "StringLibTUnitTests.FormatPercentSUsesTostringErrorTextInLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/ToStringMetamethodAppliesLua51To52NumberReturnRules.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:367",
+      "test": "StringLibTUnitTests.ToStringMetamethodAppliesLua51To52NumberReturnRules",
+      "lua_versions": [
+        "5.1",
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/ToStringMetamethodConvertsNumberReturnInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:301",
+      "test": "StringLibTUnitTests.ToStringMetamethodConvertsNumberReturnInLua53Plus",
+      "lua_versions": [
         "5.3",
         "5.4",
         "5.5"

@@ -568,7 +568,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <param name="argNum">The argument number.</param>
         /// <param name="funcName">Name of the function.</param>
         /// <returns></returns>
-        /// <exception cref="ScriptRuntimeException">'tostring' must return a string to '{0}'</exception>
+        /// <exception cref="ScriptRuntimeException">Lua 5.3+ raises <c>'__tostring' must return a string</c>;
+        /// Lua 5.1 raises <c>'tostring' must return a string to '{0}'</c>.</exception>
         public string AsStringUsingMeta(
             ScriptExecutionContext executionContext,
             int argNum,
@@ -608,7 +609,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <param name="argument">The value to convert.</param>
         /// <param name="funcName">Name of the function.</param>
         /// <returns></returns>
-        /// <exception cref="ScriptRuntimeException">'tostring' must return a string to '{0}'</exception>
+        /// <exception cref="ScriptRuntimeException">Lua 5.3+ raises <c>'__tostring' must return a string</c>;
+        /// Lua 5.1 raises <c>'tostring' must return a string to '{0}'</c>.</exception>
         internal static string AsStringUsingMeta(
             ScriptExecutionContext executionContext,
             LuaValue argument,
@@ -660,6 +662,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (v.Type != DataType.String && v.Type != DataType.Number)
             {
+                LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
+                if (resolved == LuaCompatibilityVersion.Lua52)
+                {
+                    // Lua 5.2 luaL_tolstring substitutes (null) for a non-string
+                    // __tostring result instead of raising an error.
+                    return "(null)";
+                }
+
+                if (resolved >= LuaCompatibilityVersion.Lua53)
+                {
+                    throw new ScriptRuntimeException("'__tostring' must return a string");
+                }
+
                 throw new ScriptRuntimeException(
                     "'tostring' must return a string to '{0}'",
                     funcName
