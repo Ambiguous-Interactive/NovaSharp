@@ -693,6 +693,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             LuaValue v = libraryCall
                 ? executionContext.Script.CallLibraryValues(stringMeta, argument)
                 : executionContext.Script.CallValues(stringMeta, argument);
+            v = executionContext.CompleteTailCall(v);
             v = v.ToScalar();
 
             if (v.Type != DataType.String && v.Type != DataType.Number)

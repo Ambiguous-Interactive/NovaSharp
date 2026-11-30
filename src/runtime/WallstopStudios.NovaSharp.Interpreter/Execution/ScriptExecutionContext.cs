@@ -1513,6 +1513,61 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         }
 
         /// <summary>
+        /// Completes tail-call requests raised by a direct CLR call before its result is
+        /// consumed, including nested requests, continuations, and error handlers.
+        /// </summary>
+        /// <param name="result">The result returned by the direct CLR call.</param>
+        /// <returns>The completed call result.</returns>
+        internal LuaValue CompleteTailCall(LuaValue result)
+        {
+            while (result.Type == DataType.TailCallRequest)
+            {
+                TailCallData tail = result.TailCallData;
+                LuaValue tailResult;
+                try
+                {
+                    tailResult = Script.CallLibraryValues(tail.Function, tail.ArgsSpan);
+                }
+                catch (ScriptRuntimeException ex)
+                {
+                    if (tail.ErrorHandler == null)
+                    {
+                        throw;
+                    }
+
+                    if (tail.HasErrorHandlerBeforeUnwind)
+                    {
+                        PerformMessageDecorationBeforeUnwind(
+                            tail.ErrorHandlerBeforeUnwindValue,
+                            ex
+                        );
+                    }
+
+                    result = InvokeTailCallback(
+                        tail.ErrorHandler,
+                        ex.GetCaughtErrorObject(Script.CompatibilityVersion)
+                    );
+                    continue;
+                }
+
+                tailResult = CompleteTailCall(tailResult);
+                result =
+                    tail.Continuation == null
+                        ? tailResult
+                        : InvokeTailCallback(tail.Continuation, tailResult);
+            }
+
+            return result;
+        }
+
+        private LuaValue InvokeTailCallback(CallbackFunction callback, LuaValue value)
+        {
+            return callback.HasArgumentViewCallback
+                ? callback.InvokeArgumentViewFixed(this, value)
+                : callback.InvokeLegacyFixed(this, value);
+        }
+
+        /// <summary>
         /// Tries to get the reference of a symbol in the current execution state
         /// </summary>
         public LuaValue EvaluateSymbol(SymbolRef symref)

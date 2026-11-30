@@ -413,6 +413,7 @@ def matching_rules(
     deferred_collection_start: int | None = None,
     force_array_rule: bool = False,
     member_declaration_context: bool = False,
+    allow_return_collection: bool = True,
 ) -> list[Rule]:
     rules_by_id = {rule.rule_id: rule for rule in RULES if rule.pattern.search(code)}
     is_member_declaration = (
@@ -445,7 +446,10 @@ def matching_rules(
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
-        if RETURN_COLLECTION_EXPRESSION_PATTERN.search(code) or (
+        if (
+            allow_return_collection
+            and RETURN_COLLECTION_EXPRESSION_PATTERN.search(code)
+        ) or (
             is_member_declaration
             and MEMBER_ARROW_COLLECTION_EXPRESSION_PATTERN.search(code)
         ):
@@ -525,6 +529,26 @@ def scan_collection_expression(code: str, depth: int) -> tuple[int, str, int]:
     return depth, code, len(code)
 
 
+def find_lambda_block_start(code: str, member_declaration: bool) -> int | None:
+    """Finds a lambda block on this line.
+
+    Returns the index of the opening brace, -1 when the brace is expected on the
+    next line, or None when the line does not open a lambda block.
+    """
+    arrows = [match.start() for match in re.finditer(r"=>", code)]
+    for arrow_index in arrows:
+        rest = code[arrow_index + 2 :]
+        stripped_rest = rest.lstrip()
+        if not stripped_rest:
+            if member_declaration and len(arrows) == 1:
+                continue
+            return -1
+        if stripped_rest.startswith("{"):
+            return len(code) - len(stripped_rest)
+
+    return None
+
+
 def find_collection_start(
     code: str,
     search_from: int,
@@ -532,6 +556,7 @@ def find_collection_start(
     member_declaration: bool,
     return_marker: bool,
     pending_multiline_array_assignment: bool,
+    allow_return: bool = True,
 ) -> int | None:
     """Finds the next collection expression start at or after search_from."""
     candidates: list[int] = []
@@ -540,9 +565,10 @@ def find_collection_start(
         candidates.append(match.end())
 
     if current_return_type is not None and type_matches(current_return_type, "LuaValue[]"):
-        match = RETURN_COLLECTION_START_PATTERN.search(code, search_from)
-        if match is not None:
-            candidates.append(match.end())
+        if allow_return:
+            match = RETURN_COLLECTION_START_PATTERN.search(code, search_from)
+            if match is not None:
+                candidates.append(match.end())
         if member_declaration:
             match = MEMBER_ARROW_COLLECTION_START_PATTERN.search(code, search_from)
             if match is not None:
@@ -551,7 +577,7 @@ def find_collection_start(
     if search_from == 0:
         stripped_start = code.lstrip()
         if stripped_start.startswith("[") and (
-            return_marker or pending_multiline_array_assignment
+            (allow_return and return_marker) or pending_multiline_array_assignment
         ):
             candidates.append(len(code) - len(stripped_start) + 1)
 
@@ -909,6 +935,42 @@ def run_self_tests() -> None:
             [],
         ),
         (
+            "lambda_block_return_inside_luavalue_method",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    Func<int[]> ints = () => { return [1]; };",
+                "    return [];",
+                "}",
+            ],
+            [],
+        ),
+        (
+            "multiline_lambda_block_return_inside_luavalue_method",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    Func<int[]> ints = () =>",
+                "    {",
+                "        return [1];",
+                "    };",
+                "    return [];",
+                "}",
+            ],
+            [],
+        ),
+        (
+            "luavalue_return_after_lambda_block",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    Func<int[]> ints = () => { return [1]; };",
+                "    return [LuaValue.Nil];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
             "expression_bodied_luavalue_property",
             [
                 "private static LuaValue[] Values => [LuaValue.Nil];",
@@ -1083,6 +1145,9 @@ def analyze_lines(
     reported_collection_expression = False
     pending_return_collection_marker = False
     pending_member_declaration = False
+    pending_lambda_block = False
+    lambda_scope_depths: list[int] = []
+    brace_depth = 0
     stripped_lines: list[str] = []
     inside_block_comment = False
     raw_string_quote_count = 0
@@ -1128,6 +1193,25 @@ def analyze_lines(
             elif "{" in code or ";" in code:
                 pending_member_declaration = False
 
+        if pending_lambda_block:
+            if code.lstrip().startswith("{"):
+                lambda_scope_depths.append(brace_depth + 1)
+            pending_lambda_block = False
+
+        lambda_block_start = find_lambda_block_start(code, member_declaration)
+        if lambda_block_start == -1:
+            pending_lambda_block = True
+        elif lambda_block_start is not None:
+            lambda_scope_depths.append(brace_depth + 1)
+
+        inside_lambda = bool(lambda_scope_depths) and brace_depth >= lambda_scope_depths[-1]
+        if lambda_block_start is not None and lambda_block_start >= 0:
+            return_index = code.find("return")
+            if return_index > lambda_block_start:
+                lambda_body = code[lambda_block_start + 1 : return_index]
+                if 1 + lambda_body.count("{") - lambda_body.count("}") > 0:
+                    inside_lambda = True
+
         return_marker = pending_return_collection_marker
         pending_return_collection_marker = False
 
@@ -1159,6 +1243,7 @@ def analyze_lines(
                 member_declaration,
                 return_marker,
                 pending_multiline_array_assignment,
+                allow_return=not inside_lambda,
             )
             if collection_start is None:
                 break
@@ -1190,6 +1275,7 @@ def analyze_lines(
             deferred_collection_start,
             force_array_rule,
             member_declaration,
+            not inside_lambda,
         ):
             finding = Finding(relative_path, line_number, current_symbol, rule, line.strip())
             allowed_match = is_allowed(
@@ -1217,14 +1303,19 @@ def analyze_lines(
             pending_multiline_array_assignment,
             code,
         )
-        pending_return_collection_marker = code.rstrip().endswith("return") or (
-            member_declaration and code.rstrip().endswith("=>")
+        pending_return_collection_marker = not inside_lambda and (
+            code.rstrip().endswith("return")
+            or (member_declaration and code.rstrip().endswith("=>"))
         )
 
         if member_declaration and not any(token in code for token in ("=>", "{", ";")):
             pending_member_declaration = True
         elif any(token in code for token in ("=>", "{", ";")):
             pending_member_declaration = False
+
+        brace_depth += code.count("{") - code.count("}")
+        while lambda_scope_depths and brace_depth < lambda_scope_depths[-1]:
+            lambda_scope_depths.pop()
 
     return findings, allowed_findings
 

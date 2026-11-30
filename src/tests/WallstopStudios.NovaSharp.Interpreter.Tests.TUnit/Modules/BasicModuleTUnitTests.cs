@@ -1605,6 +1605,32 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// print completes a nested tail-call request returned by a host __tostring callback
+        /// before validating the converted value.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintCompletesNestedTostringTailCall(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            LuaValue target = LuaValue.NewCallback((_, _) => LuaValue.NewString("ok"));
+            Table metatable = new(script);
+            metatable.Set(
+                "__tostring",
+                LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target))
+            );
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            script.DoString("print(value)");
+
+            await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// In Lua 5.4+, print() uses the __tostring metamethod directly (hardwired behavior),
         /// bypassing the global tostring function even if it's overridden.
         /// </summary>

@@ -977,8 +977,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             if (tostringFunc.Type == DataType.Function || tostringFunc.Type == DataType.ClrFunction)
             {
                 // Call the global tostring function (user-overridable, including CLR callbacks)
-                LuaValue result = CompleteTostringTailCall(
-                    executionContext,
+                LuaValue result = executionContext.CompleteTailCall(
                     script.CallLibraryValues(tostringFunc, value)
                 );
                 result = result.ToScalar();
@@ -1009,63 +1008,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             // No global tostring or not a callable - use default formatting
             return value.ToPrintString(version);
-        }
-
-        /// <summary>
-        /// Completes a <c>tostring</c> tail call so a <c>__tostring</c> metamethod and its
-        /// continuation run before <see cref="Print"/> validates the result.
-        /// </summary>
-        /// <param name="executionContext">Execution context used to invoke the tail target.</param>
-        /// <param name="result">The result of the initial <c>tostring</c> call.</param>
-        /// <returns>The completed call result.</returns>
-        private static LuaValue CompleteTostringTailCall(
-            ScriptExecutionContext executionContext,
-            LuaValue result
-        )
-        {
-            while (result.Type == DataType.TailCallRequest)
-            {
-                TailCallData tail = result.TailCallData;
-                LuaValue tailResult;
-                try
-                {
-                    tailResult = executionContext.Script.CallLibraryValues(
-                        tail.Function,
-                        tail.ArgsSpan
-                    );
-                }
-                catch (ScriptRuntimeException ex)
-                {
-                    if (tail.ErrorHandler == null)
-                    {
-                        throw;
-                    }
-
-                    if (tail.HasErrorHandlerBeforeUnwind)
-                    {
-                        executionContext.PerformMessageDecorationBeforeUnwind(
-                            tail.ErrorHandlerBeforeUnwindValue,
-                            ex
-                        );
-                    }
-
-                    result = tail.ErrorHandler.Invoke(
-                        executionContext,
-                        new LuaValue[]
-                        {
-                            ex.GetCaughtErrorObject(executionContext.Script.CompatibilityVersion),
-                        }
-                    );
-                    continue;
-                }
-
-                result =
-                    tail.Continuation == null
-                        ? tailResult
-                        : tail.Continuation.Invoke(executionContext, new LuaValue[] { tailResult });
-            }
-
-            return result;
         }
 
         /// <summary>
