@@ -18,11 +18,11 @@ even though the reference interpreter had crashed without emitting a message.
 ## Changes
 
 - `tools/lua_error_ratchet.py`: `BothErrorEntry.same_signature` now treats an
-  empty error excerpt on either side as "no message to compare" for that side.
-  Exit-code categories are still compared, and two different non-empty messages
-  still fail the ratchet.
-- `tools/test_lua_error_ratchet.py`: added controls for empty Lua and empty Nova
-  error excerpts while preserving the existing changed-message failure.
+  empty **reference Lua** error excerpt as "no message to compare"; exit-code
+  categories are still compared, NovaSharp error hashes stay strict, and two
+  different non-empty messages still fail the ratchet.
+- `tools/test_lua_error_ratchet.py`: added controls for an empty Lua error
+  excerpt and for a lost NovaSharp error message.
 
 ## Verification
 

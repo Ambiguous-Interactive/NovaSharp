@@ -278,10 +278,7 @@ class BothErrorEntry:
                 self.lua_error_sha256, self.lua_error_excerpt,
                 other.lua_error_sha256, other.lua_error_excerpt,
             )
-            and _error_signature_matches(
-                self.nova_error_sha256, self.nova_error_excerpt,
-                other.nova_error_sha256, other.nova_error_excerpt,
-            )
+            and self.nova_error_sha256 == other.nova_error_sha256
         )
 
 
