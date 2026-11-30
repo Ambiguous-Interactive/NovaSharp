@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,17 +39,15 @@ PRAGMA_PATTERN = re.compile(
 ATTRIBUTE_SECTION_PATTERN = re.compile(
     r"\s*(?:(?:assembly|module|return|field|method|param|property|type|event)"
     r"\s*:\s*)?"
-    r"(?P<name>\w+(?:(?:::|\.)\w+)*)\s*\("
+    r"(?P<name>@?\w+(?:(?:::|\.)@?\w+)*)\s*\("
 )
 USING_ALIAS_PATTERN = re.compile(
-    r"^[ \t]*(?:global\s+)?using\s+(?P<alias>\w+)\s*=\s*(?:global::)?"
-    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;",
-    re.MULTILINE,
+    r"\busing\s+(?P<alias>@?\w+)\s*=\s*(?:global::)?"
+    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;"
 )
 GLOBAL_USING_ALIAS_PATTERN = re.compile(
-    r"^[ \t]*global\s+using\s+(?P<alias>\w+)\s*=\s*(?:global::)?"
-    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;",
-    re.MULTILINE,
+    r"\bglobal\s+using\s+(?P<alias>@?\w+)\s*=\s*(?:global::)?"
+    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;"
 )
 SUPPRESSION_ATTRIBUTE_NAMES = frozenset(
     {"SuppressMessage", "SuppressMessageAttribute"}
@@ -127,15 +126,6 @@ def _blank(buffer: list[str], start: int, end: int) -> None:
             buffer[index] = " "
 
 
-def _copy_masked_code(
-    text: str, buffer: list[str], start: int, end: int
-) -> None:
-    """Mask a code region while leaving its non-literal syntax visible."""
-    if end <= start:
-        return
-    buffer[start:end] = list(mask_non_code(text[start:end]))
-
-
 def _mask_string(
     text: str, buffer: list[str], start: int, verbatim: bool, interpolated: bool
 ) -> int:
@@ -167,7 +157,6 @@ def _mask_string(
             _blank(buffer, literal_start, index)
             hole_start = index + 1
             hole_end = _skip_interpolation_hole(text, buffer, hole_start, 1)
-            _copy_masked_code(text, buffer, hole_start, hole_end - 1)
             literal_start = hole_end
             index = hole_end
             continue
@@ -278,7 +267,6 @@ def _mask_raw_string(
             hole_end = _skip_interpolation_hole(
                 text, buffer, hole_start, dollar_count
             )
-            _copy_masked_code(text, buffer, hole_start, hole_end - dollar_count)
             literal_start = hole_end
             index = hole_end
             continue
@@ -580,13 +568,17 @@ def _attribute_rules(
         colon = masked_argument.find(":")
         if colon > 0 and re.fullmatch(r"\w+", masked_argument[:colon].strip()):
             name = masked_argument[:colon].strip()
+            lowered = name.lower()
             value_masked = masked_argument[colon + 1 :]
             value_original = original_argument[colon + 1 :]
-            if name.lower() == "checkid":
+            if lowered == "checkid":
                 check_id = _string_expression(value_masked, value_original)
                 if check_id:
                     rules = [check_id.split(":", 1)[0].strip()]
-            elif name.lower() == "justification":
+                positional_index = max(positional_index, 2)
+            elif lowered == "category":
+                positional_index = max(positional_index, 1)
+            elif lowered == "justification":
                 justification = _string_expression(value_masked, value_original)
             continue
         if positional_index == 1:
@@ -648,14 +640,15 @@ def _attribute_list_starts(masked: str) -> list[int]:
 
 def _suppression_attribute_names(masked: str) -> frozenset[str]:
     aliases = {
-        match.group("alias") for match in USING_ALIAS_PATTERN.finditer(masked)
+        match.group("alias").lstrip("@")
+        for match in USING_ALIAS_PATTERN.finditer(masked)
     }
     return SUPPRESSION_ATTRIBUTE_NAMES | aliases
 
 
 def _global_suppression_aliases(masked: str) -> set[str]:
     return {
-        match.group("alias")
+        match.group("alias").lstrip("@")
         for match in GLOBAL_USING_ALIAS_PATTERN.finditer(masked)
     }
 
@@ -676,7 +669,7 @@ def _scan_attributes(
             )
             if match is None:
                 continue
-            name = re.split(r"::|\.", match.group("name"))[-1]
+            name = re.split(r"::|\.", match.group("name").replace("@", ""))[-1]
             if name not in names:
                 continue
             opening = match.end() - 1
@@ -740,7 +733,7 @@ def _validate(suppression: Suppression) -> Violation | None:
     return None
 
 
-def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
+def scan_tree(root: Path) -> Report:
     report = Report()
     source_root = root / SOURCE_DIRECTORY
     if not source_root.is_dir():
@@ -756,8 +749,6 @@ def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
                 f"source directory is missing: {source_root}",
             )
         )
-        return report
-    if restrict_paths is not None and not restrict_paths:
         return report
 
     cached_files: list[tuple[str, str, str, Path]] = []
@@ -784,30 +775,26 @@ def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
         if any(part in SKIPPED_DIRECTORY_NAMES for part in relative_to_source.parts):
             continue
         relative = candidate.relative_to(root).as_posix()
-        audited = restrict_paths is None or relative in restrict_paths
-        if audited:
-            report.scanned_files += 1
+        report.scanned_files += 1
         try:
             text = candidate.read_text(encoding="utf-8", errors="replace")
         except OSError as error:
-            if audited:
-                report.violations.append(
-                    Violation(
-                        Suppression(relative, 1, "scan", (), None),
-                        f"could not read C# source: {error}",
-                    )
+            report.violations.append(
+                Violation(
+                    Suppression(relative, 1, "scan", (), None),
+                    f"could not read C# source: {error}",
                 )
+            )
             continue
         if text.startswith(BYTE_ORDER_MARK):
             text = " " + text[1:]
 
         masked = mask_non_code(text)
         project = compilation_root(candidate.parent)
+        cached_files.append((relative, text, masked, project))
         global_names_by_project.setdefault(project, set()).update(
             _global_suppression_aliases(masked)
         )
-        if audited:
-            cached_files.append((relative, text, masked, project))
 
     for relative, text, masked, project in cached_files:
         project_names = global_names_by_project.get(project, set())
@@ -824,17 +811,17 @@ def scan_tree(root: Path, restrict_paths: set[str] | None = None) -> Report:
     return report
 
 
-def _staged_cs_paths(root: Path) -> set[str] | None:
+def _staged_snapshot(root: Path) -> tempfile.TemporaryDirectory | None:
+    """Materialize the Git index so the audit reads exactly the staged content."""
+    snapshot = tempfile.TemporaryDirectory(prefix="novasharp-suppressions-")
     try:
         result = subprocess.run(
             [
                 "git",
-                "diff",
-                "--cached",
-                "--name-only",
-                "--diff-filter=ACM",
-                "--",
-                "src/*.cs",
+                "checkout-index",
+                "-a",
+                "-f",
+                f"--prefix={snapshot.name}/",
             ],
             cwd=root,
             check=False,
@@ -842,17 +829,17 @@ def _staged_cs_paths(root: Path) -> set[str] | None:
             text=True,
         )
     except OSError as error:
-        print(f"error: could not inspect the Git index: {error}", file=sys.stderr)
+        snapshot.cleanup()
+        print(f"error: could not materialize the Git index: {error}", file=sys.stderr)
         return None
     if result.returncode != 0:
+        snapshot.cleanup()
         print(
-            f"error: git diff --cached failed: {result.stderr.strip()}",
+            f"error: git checkout-index failed: {result.stderr.strip()}",
             file=sys.stderr,
         )
         return None
-    return {
-        Path(line).as_posix() for line in result.stdout.splitlines() if line.strip()
-    }
+    return snapshot
 
 
 def _print_human_report(report: Report) -> None:
@@ -888,13 +875,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     arguments = parser.parse_args(argv)
 
-    restrict_paths: set[str] | None = None
+    root = arguments.root.resolve()
+    snapshot: tempfile.TemporaryDirectory | None = None
     if arguments.staged:
-        restrict_paths = _staged_cs_paths(arguments.root.resolve())
-        if restrict_paths is None:
+        snapshot = _staged_snapshot(root)
+        if snapshot is None:
             return 2
-
-    report = scan_tree(arguments.root.resolve(), restrict_paths)
+        try:
+            report = scan_tree(Path(snapshot.name))
+        finally:
+            snapshot.cleanup()
+    else:
+        report = scan_tree(root)
     if arguments.json:
         print(json.dumps(report.to_json(), indent=2))
     else:

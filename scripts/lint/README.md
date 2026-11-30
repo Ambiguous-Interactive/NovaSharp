@@ -94,13 +94,13 @@ Audits every C# suppression in `src/`. A `#pragma warning disable` must name its
 rule IDs and carry a same-line `//` or `/* */` justification comment of at least
 12 characters; a `[SuppressMessage]` must carry a rule ID in `CheckId` and a
 literal `Justification` of the same minimum length. The scan ignores comments and
-string literals, audits code inside interpolation holes, handles qualified,
-namespace-alias-qualified, local, or global aliases and comma-combined,
-colon-form, lambda, or generic type-parameter attribute lists, compares decoded
-literal values, scopes global aliases to their project, and skips `bin/` and
-`obj/` inside the source tree. It prints counts per analyzer rule; `--json`
-emits a machine-readable report and `--staged` audits only staged C# files. The
-policy is in
+string literals, audits code inside interpolation holes, handles escaped,
+qualified, namespace-alias-qualified, local, or global aliases and
+comma-combined, colon-form, lambda, or generic type-parameter attribute lists,
+compares decoded literal values, scopes global aliases to their project, and
+skips `bin/` and `obj/` inside the source tree. It prints counts per analyzer
+rule; `--json` emits a machine-readable report and `--staged` audits a
+materialized Git index snapshot. The policy is in
 [`docs/quality/analyzer-policy.md`](../../docs/quality/analyzer-policy.md).
 
 ```bash

@@ -381,12 +381,40 @@ class SuppressionAuditTests(unittest.TestCase):
         self.assertEqual(1, len(report.violations))
         self.assertEqual(("CA1024",), report.suppressions[0].rules)
 
-    def test_restricted_scan_ignores_unstaged_files(self) -> None:
-        self.write("Good.cs", "class Sample { }\n")
-        self.write("Bad.cs", "#pragma warning disable RS0030\n")
-        report = MODULE.scan_tree(self.root, {"src/Good.cs"})
+    def test_detects_escaped_attribute_names(self) -> None:
+        self.write(
+            "Escaped.cs",
+            suppression_source(
+                '[@SuppressMessage("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_detects_inline_using_aliases(self) -> None:
+        self.write(
+            "InlineAlias.cs",
+            suppression_source(
+                'namespace N { using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute; [SM("Design", "CA1024")] class Sample { } }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_in_position_named_category_before_positional_check_id(self) -> None:
+        self.write(
+            "InPosition.cs",
+            suppression_source(
+                '[SuppressMessage(category: "Design", "CA1024", Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
         self.assertEqual([], report.violations)
-        self.assertEqual(1, report.scanned_files)
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
 
     @unittest.skipUnless(shutil.which("git"), "git is required for staged-mode test")
     def test_staged_mode_audits_only_staged_files(self) -> None:
@@ -417,12 +445,23 @@ class SuppressionAuditTests(unittest.TestCase):
             command, check=False, capture_output=True, text=True
         )
         self.assertEqual(0, result.returncode, result.stderr)
+
         subprocess.run(["git", "add", "src/Bad.cs"], cwd=self.root, check=True)
+        self.write(
+            "Bad.cs",
+            "#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().\n",
+        )
         result = subprocess.run(
             command, check=False, capture_output=True, text=True
         )
         self.assertEqual(1, result.returncode)
         self.assertIn("src/Bad.cs:1:", result.stderr)
+
+        subprocess.run(["git", "add", "src/Bad.cs"], cwd=self.root, check=True)
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
 
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(

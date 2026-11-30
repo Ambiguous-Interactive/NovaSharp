@@ -101,17 +101,17 @@ measured cost.
     characters.
     The audit ignores literal text in comments, strings, characters,
     interpolated strings, and raw strings, but still audits code inside
-    interpolation holes. It handles qualified, namespace-alias-qualified,
-    local, or global aliased attribute names; target-prefixed, comma-combined,
-    colon-form, lambda, and generic type-parameter attribute lists; compares
-    decoded regular, verbatim, and multiline raw string values; scopes global
-    aliases to their project; skips `bin/` and `obj/` only inside the source
-    tree; and prints counts per rule (use `--json` for a machine-readable
-    report). CI runs the audit and its positive controls
-    (`python3 scripts/lint/test_check_suppressions.py`) in the lint job, and the
-    pre-commit hook audits staged C# files (`--staged`). The test suite includes
-    a repository-wide control, so a new unjustified suppression fails both the
-    audit and its tests.
+    interpolation holes. It handles escaped/verbatim, qualified,
+    namespace-alias-qualified, local, or global aliased attribute names;
+    target-prefixed, comma-combined, colon-form, lambda, and generic
+    type-parameter attribute lists; compares decoded regular, verbatim, and
+    multiline raw string values; scopes global aliases to their project; skips
+    `bin/` and `obj/` only inside the source tree; and prints counts per rule
+    (use `--json` for a machine-readable report). CI runs the audit and its
+    positive controls (`python3 scripts/lint/test_check_suppressions.py`) in the
+    lint job, and the pre-commit hook audits a materialized Git index snapshot
+    (`--staged`). The test suite includes a repository-wide control, so a new
+    unjustified suppression fails both the audit and its tests.
 - `#pragma warning disable` and `SuppressMessage` require review like production
   code.
 
