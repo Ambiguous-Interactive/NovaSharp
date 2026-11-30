@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2125,
+  "total_snippets": 2126,
   "novasharp_only": 512,
-  "comparable": 1613,
+  "comparable": 1614,
   "by_version": {
-    "5.1": 1041,
-    "5.2": 756,
-    "5.3": 1003,
-    "5.4": 1117,
-    "5.5": 1166
+    "5.1": 1042,
+    "5.2": 757,
+    "5.3": 1004,
+    "5.4": 1118,
+    "5.5": 1167
   },
   "snippets": [
     {
@@ -23663,6 +23663,20 @@
         "5.1",
         "5.2",
         "5.3"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintReadsGlobalTostringOnceAcrossArguments.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1717",
+      "test": "BasicModuleTUnitTests.PrintReadsGlobalTostringOnceAcrossArguments",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
       ],
       "novasharp_only": false,
       "expects_error": false

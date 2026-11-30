@@ -1525,62 +1525,108 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 return result;
             }
 
-            List<CallbackFunction> continuations = new();
+            List<TailFrame> frames = new();
             while (true)
             {
                 if (result.Type != DataType.TailCallRequest)
                 {
-                    if (continuations.Count == 0)
+                    if (frames.Count == 0)
                     {
                         return result;
                     }
 
-                    CallbackFunction continuation = continuations[continuations.Count - 1];
-                    continuations.RemoveAt(continuations.Count - 1);
-                    result = InvokeTailCallback(continuation, result);
+                    int last = frames.Count - 1;
+                    TailFrame frame = frames[last];
+                    frames.RemoveAt(last);
+                    if (frame._continuation == null)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        result = InvokeTailCallback(frame._continuation, result);
+                    }
+                    catch (ScriptRuntimeException ex)
+                    {
+                        if (!TryHandleTailError(frames, ex, out result))
+                        {
+                            throw;
+                        }
+                    }
+
                     continue;
                 }
 
                 TailCallData tail = result.TailCallData;
-                if (tail.Continuation != null)
-                {
-                    continuations.Add(tail.Continuation);
-                }
+                frames.Add(
+                    new TailFrame
+                    {
+                        _continuation = tail.Continuation,
+                        _errorHandler = tail.ErrorHandler,
+                        _hasErrorHandlerBeforeUnwind = tail.HasErrorHandlerBeforeUnwind,
+                        _errorHandlerBeforeUnwind = tail.ErrorHandlerBeforeUnwindValue,
+                    }
+                );
 
                 try
                 {
-                    // The nested completion stays inside this frame's try block so the
-                    // enclosing error handler observes failures from deeper tail targets.
+                    // Nested requests are processed by later iterations; if one fails,
+                    // TryHandleTailError unwinds to the nearest enclosing error handler.
                     result = Script.CallLibraryValues(tail.Function, tail.ArgsSpan);
                 }
                 catch (ScriptRuntimeException ex)
                 {
-                    if (tail.ErrorHandler == null)
+                    if (!TryHandleTailError(frames, ex, out result))
                     {
                         throw;
                     }
-
-                    if (tail.HasErrorHandlerBeforeUnwind)
-                    {
-                        PerformMessageDecorationBeforeUnwind(
-                            tail.ErrorHandlerBeforeUnwindValue,
-                            ex
-                        );
-                    }
-
-                    if (tail.Continuation != null)
-                    {
-                        // The VM's error-handler path replaces the call result without
-                        // resuming the success continuation.
-                        continuations.RemoveAt(continuations.Count - 1);
-                    }
-
-                    result = InvokeTailCallback(
-                        tail.ErrorHandler,
-                        ex.GetCaughtErrorObject(Script.CompatibilityVersion)
-                    );
                 }
             }
+        }
+
+        private bool TryHandleTailError(
+            List<TailFrame> frames,
+            ScriptRuntimeException exception,
+            out LuaValue result
+        )
+        {
+            int handlerIndex = frames.Count - 1;
+            while (handlerIndex >= 0 && frames[handlerIndex]._errorHandler == null)
+            {
+                handlerIndex--;
+            }
+
+            if (handlerIndex < 0)
+            {
+                result = LuaValue.Nil;
+                return false;
+            }
+
+            TailFrame handlerFrame = frames[handlerIndex];
+            frames.RemoveRange(handlerIndex, frames.Count - handlerIndex);
+
+            if (handlerFrame._hasErrorHandlerBeforeUnwind)
+            {
+                PerformMessageDecorationBeforeUnwind(
+                    handlerFrame._errorHandlerBeforeUnwind,
+                    exception
+                );
+            }
+
+            result = InvokeTailCallback(
+                handlerFrame._errorHandler,
+                exception.GetCaughtErrorObject(Script.CompatibilityVersion)
+            );
+            return true;
+        }
+
+        private struct TailFrame
+        {
+            internal CallbackFunction _continuation;
+            internal CallbackFunction _errorHandler;
+            internal bool _hasErrorHandlerBeforeUnwind;
+            internal LuaValue _errorHandlerBeforeUnwind;
         }
 
         private LuaValue InvokeTailCallback(CallbackFunction callback, LuaValue value)

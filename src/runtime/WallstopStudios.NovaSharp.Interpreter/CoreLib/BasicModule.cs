@@ -919,6 +919,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             // Lua 5.4+ behavior: print uses __tostring metamethod directly (hardwired)
             // Lua 5.1-5.3 behavior: print calls global tostring function (user-overridable)
             bool useLua54HardwiredTostring = resolved >= LuaCompatibilityVersion.Lua54;
+            LuaValue globalTostring = useLua54HardwiredTostring
+                ? LuaValue.Nil
+                : script.Globals.RawGet("tostring");
 
             for (int i = 0; i < args.Count; i++)
             {
@@ -946,7 +949,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 else
                 {
                     // Lua 5.1-5.3: Call global tostring function (user-overridable)
-                    sb.Append(CallGlobalTostring(executionContext, args[i], version));
+                    sb.Append(
+                        CallGlobalTostring(executionContext, globalTostring, args[i], version)
+                    );
                 }
             }
 
@@ -960,19 +965,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Used by <see cref="Print"/> in Lua 5.1–5.3 mode.
         /// </summary>
         /// <param name="executionContext">Current execution context used to complete tail calls.</param>
+        /// <param name="tostringFunc">The global <c>tostring</c> captured before the argument loop.</param>
         /// <param name="value">The value to convert to string.</param>
         /// <param name="version">The Lua compatibility version for number formatting.</param>
         /// <returns>The string representation of the value.</returns>
         private static string CallGlobalTostring(
             ScriptExecutionContext executionContext,
+            LuaValue tostringFunc,
             LuaValue value,
             LuaCompatibilityVersion version
         )
         {
             Script script = executionContext.Script;
-
-            // Get the global tostring function
-            LuaValue tostringFunc = script.Globals.RawGet("tostring");
 
             if (tostringFunc.Type == DataType.Function || tostringFunc.Type == DataType.ClrFunction)
             {

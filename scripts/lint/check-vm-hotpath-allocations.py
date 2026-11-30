@@ -624,8 +624,14 @@ def find_collection_start(
 
     if search_from == 0:
         stripped_start = code.lstrip()
+        return_marker_applies = (
+            allow_return
+            and return_marker
+            and current_return_type is not None
+            and type_matches(current_return_type, "LuaValue[]")
+        )
         if stripped_start.startswith("[") and (
-            (allow_return and return_marker) or pending_multiline_array_assignment
+            return_marker_applies or pending_multiline_array_assignment
         ):
             candidates.append(len(code) - len(stripped_start) + 1)
 
@@ -917,6 +923,17 @@ def run_self_tests() -> None:
                 "{",
                 "    return",
                 "        [];",
+                "}",
+            ],
+            [],
+        ),
+        (
+            "split_return_marker_ignores_non_luavalue_array",
+            [
+                "private static int[] Make()",
+                "{",
+                "    return",
+                "        [1];",
                 "}",
             ],
             [],

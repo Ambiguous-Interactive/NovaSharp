@@ -1645,7 +1645,8 @@ warn('disabled-again')
             LuaValue target = LuaValue.NewCallback(
                 (_, _) => throw new ScriptRuntimeException("nested failure")
             );
-            LuaValue hostCallback = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target));
+            LuaValue middle = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target));
+            LuaValue hostCallback = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(middle));
             script.Globals.Set("hostCallback", hostCallback);
 
             LuaValue chunk = script.LoadString(
@@ -1698,6 +1699,32 @@ warn('disabled-again')
             script.Call(chunk);
 
             await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// print reads global tostring once before formatting all arguments.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintReadsGlobalTostringOnceAcrossArguments(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function()
+                    tostring = function() return 'NEW' end
+                    return 'META'
+                end })
+                print(value, 'SECOND')
+            "
+            );
+
+            await Assert.That(output).IsEqualTo("META\tSECOND").ConfigureAwait(false);
         }
 
         /// <summary>
