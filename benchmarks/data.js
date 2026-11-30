@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795989386741,
+  "lastUpdate": 1796009051995,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6526,6 +6526,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 623.645,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3a107719f10bd46a52a71b6e419ddd4ff381abf0",
+          "message": "quality: enforce suppression rule IDs and justifications (#268)\n\n## Summary\n\nFixes\n[#247](https://github.com/Ambiguous-Interactive/NovaSharp/issues/247) by\nturning the analyzer policy's suppression rules into an enforced gate.\n\n- Adds `scripts/lint/check-suppressions.py`. It scans all 839 checked-in\nC# files under `src/` and fails when:\n  - a `#pragma warning disable` names no rule ID;\n- a pragma has no same-line `//` or `/* */` justification of at least 12\ncharacters;\n  - a `[SuppressMessage]` has no rule ID in `CheckId`; or\n- a suppression attribute has no literal `Justification` of at least 12\ncharacters.\n- The scanner masks comments and regular/verbatim/interpolated/raw\nstring and character literals, handles qualified or aliased names,\ntarget-prefixed, comma-combined, colon-form, and lambda attribute lists,\ncompares decoded literal lengths, skips `bin/`/`obj/` only below `src/`,\nemits GitHub annotations, reports counts per analyzer rule, supports\n`--json`, and fails closed on missing/unreadable source.\n- Review hardening covers BOM-prefixed pragmas; escaped, local, global\n(project-scoped), and namespace-alias-qualified suppression attributes;\ninline `using` aliases; `checkId:` constructor arguments; in-position\nnamed constructor arguments; escape-decoded and multiline-raw\njustification lengths; lambda and generic type-parameter attribute\nlists; literal masking with interpolation-hole code audited;\nnested/raw/interpolated raw-string holes; and index-snapshot `--staged`\npre-commit auditing. The pre-commit staged-content finding does not\napply because the formatter restages staged C# before the audit; the\nhook documents that invariant.\n- Adds `scripts/lint/test_check_suppressions.py` with 72 controls,\nincluding a repository-wide positive control.\n- Adds the `scripts/ci/check-suppressions.sh` wrapper, a lint-job step\nin `tests.yml`, and a pre-commit check that audits a Git index snapshot\nwhen C# source is staged.\n- Adds precise same-line justifications to the 11 existing pragmas that\nlacked them (comment-only changes; two numeric `1591` IDs are now\n`CS1591`).\n- Updates the analyzer policy, Testing guide, script READMEs, and the\nci-workflow skill table; removes completed #247 from `PLAN.md`.\n- Fixes a cold-start batch-runner timing bug found by the Windows Lua\n5.4 comparison: the per-fixture wall clock now starts immediately before\n`script.DoFile` instead of before `Script` construction, so the first\nalphabetical fixture is not charged for assembly load and JIT.\n- The existing `NS0001`-`NS0007` interop analyzer tests already cover\nevery custom analyzer rule, so #247 has no remaining acceptance gap.\nFuture custom-analyzer controls belong to #246.\n\n## Testing\n\n| Command | Result |\n| --- | --- |\n| `python3 scripts/lint/check-suppressions.py` | 839 files, 268\nsuppressions, 0 violations (counts per rule printed) |\n| `python3 scripts/lint/test_check_suppressions.py` | 72 passed |\n| End-to-end probe: unjustified pragma in a scratch tree | exit 1 with\nfile:line message; adding the justification made the same tree exit 0 |\n| `./scripts/build/quick.sh --all` (Linux x64, .NET SDK 10.0.404) | 0\nwarnings, 0 errors |\n| `./scripts/test/quick.sh` (Linux x64) | 16,364 passed, 0 failed |\n| `bash ./scripts/dev/pre-commit.sh` | passed, including the new\nsuppression check |\n| Focused batch run: `CallFrameScopeReuse.lua` with Lua 5.4 | `PASS`, rc\n0 after the timer-boundary fix |\n| `python3 tools/LlmSkillIndexer/llm_skill_indexer.py --check` | index\nregenerated and current |\n| Reference-Lua comparison / corpus regeneration | N/A: comments and\npragmas only, no runtime or interop behavior |\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` via\n`./scripts/build/quick.sh --all`\n- Additional: `python3 scripts/lint/check-suppressions.py`, `python3\nscripts/lint/test_check_suppressions.py`, `python3\nscripts/lint/check-shell-executable.py`, `bash\n./scripts/dev/pre-commit.sh`\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/quality/analyzer-policy.md`,\n`docs/Testing.md`) and the script READMEs.\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green (will confirm after workflows complete).\n- [x] Benchmark/Lua comparison comments are N/A for a non-runtime,\nnon-interop change.",
+          "timestamp": "2026-11-29T19:18:39-08:00",
+          "tree_id": "c2214cc4151a3056aea81f27b8d685be4cb9a794",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/3a107719f10bd46a52a71b6e419ddd4ff381abf0"
+        },
+        "date": 1796009051515,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 345.201,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 370.64,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 369.074,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 443.878,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 471.084,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 467.711,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 460.242,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 509.896,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 493.403,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 497.649,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 531.759,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 533.303,
             "unit": "ns",
             "extra": ""
           }
