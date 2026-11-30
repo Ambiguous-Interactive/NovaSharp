@@ -218,6 +218,81 @@ class SuppressionAuditTests(unittest.TestCase):
         self.assertEqual(1, len(report.suppressions))
         self.assertEqual(("RS0030",), report.suppressions[0].rules)
 
+    def test_interpolated_raw_hole_comments_do_not_hide_later_suppressions(self) -> None:
+        self.write(
+            "RawHole.cs",
+            suppression_source(
+                'class Sample { string text = $""" { /* """ */ 1 } """; }',
+                "#pragma warning disable RS0030 // Undefined enum values intentionally fall back to ToString().",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+        self.assertEqual(1, len(report.suppressions))
+        self.assertEqual(("RS0030",), report.suppressions[0].rules)
+
+    def test_detects_generic_type_parameter_suppressions(self) -> None:
+        self.write(
+            "GenericParameter.cs",
+            suppression_source(
+                'class Sample<[SuppressMessage("Design", "CA1024")] T> { }',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_detects_global_suppression_aliases_across_files(self) -> None:
+        self.write(
+            "GlobalUsings.cs",
+            suppression_source(
+                "global using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;",
+            ),
+        )
+        self.write(
+            "UsesGlobalAlias.cs",
+            suppression_source(
+                '[SM("Design", "CA1024")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+        self.assertEqual(("CA1024",), report.suppressions[0].rules)
+
+    def test_accepts_justified_global_suppression_alias(self) -> None:
+        self.write(
+            "GlobalUsings.cs",
+            suppression_source(
+                "global using SM = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;",
+            ),
+        )
+        self.write(
+            "UsesGlobalAlias.cs",
+            suppression_source(
+                '[SM("Design", "CA1024", Justification = "The method preserves the public API.")]',
+                "class Sample { }",
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual([], report.violations)
+
+    def test_measures_multiline_raw_value_without_indentation(self) -> None:
+        self.write(
+            "RawIndent.cs",
+            suppression_source(
+                "[assembly: SuppressMessage(",
+                '    "Design",',
+                '    "CA1024",',
+                '    Justification = """',
+                "                                                    a",
+                "                                                    b",
+                '                                                    """)]',
+            ),
+        )
+        report = MODULE.scan_tree(self.root)
+        self.assertEqual(1, len(report.violations))
+
     def test_rejects_unjustified_pragma(self) -> None:
         self.write(
             "Missing.cs",

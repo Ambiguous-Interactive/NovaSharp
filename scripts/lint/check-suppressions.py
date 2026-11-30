@@ -40,14 +40,19 @@ ATTRIBUTE_SECTION_PATTERN = re.compile(
     r"(?P<name>(?:(?:\w+::)?(?:\w+)\.)*\w+)\s*\("
 )
 USING_ALIAS_PATTERN = re.compile(
-    r"^[ \t]*using\s+(?P<alias>\w+)\s*=\s*(?:global::)?(?:System\.)?"
-    r"Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;",
+    r"^[ \t]*(?:global\s+)?using\s+(?P<alias>\w+)\s*=\s*(?:global::)?"
+    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;",
+    re.MULTILINE,
+)
+GLOBAL_USING_ALIAS_PATTERN = re.compile(
+    r"^[ \t]*global\s+using\s+(?P<alias>\w+)\s*=\s*(?:global::)?"
+    r"(?:System\.)?Diagnostics\.CodeAnalysis\.SuppressMessage(?:Attribute)?\s*;",
     re.MULTILINE,
 )
 SUPPRESSION_ATTRIBUTE_NAMES = frozenset(
     {"SuppressMessage", "SuppressMessageAttribute"}
 )
-ATTRIBUTE_LIST_START_PREDECESSORS = "{};](,=:?>"
+ATTRIBUTE_LIST_START_PREDECESSORS = "{};](,=:?><"
 ATTRIBUTE_LIST_START_KEYWORDS = frozenset({"return", "throw", "yield", "case", "else"})
 BYTE_ORDER_MARK = "\ufeff"
 
@@ -163,7 +168,7 @@ def _mask_string(
 
         if character == '"':
             if text.startswith('"""', index):
-                index = _mask_raw_string(text, buffer, index)
+                index = _mask_raw_string(text, buffer, index, 0)
             else:
                 index = _mask_string(
                     text, buffer, index, verbatim=False, interpolated=False
@@ -176,7 +181,9 @@ def _mask_string(
             if run_end < len(text) and text[run_end] == '"':
                 prefix = text[index:run_end]
                 if text.startswith('"""', run_end):
-                    index = _mask_raw_string(text, buffer, run_end)
+                    index = _mask_raw_string(
+                        text, buffer, run_end, prefix.count("$")
+                    )
                 else:
                     index = _mask_string(
                         text,
@@ -218,17 +225,96 @@ def _mask_string(
     return index
 
 
-def _mask_raw_string(text: str, buffer: list[str], start: int) -> int:
+def _skip_interpolation_hole(
+    text: str, buffer: list[str], index: int, close_count: int
+) -> int:
+    """Return the index after a raw-string interpolation hole closes."""
+    depth = 0
+    while index < len(text):
+        character = text[index]
+        if character == '"':
+            if text.startswith('"""', index):
+                index = _mask_raw_string(text, buffer, index, 0)
+            else:
+                index = _mask_string(
+                    text, buffer, index, verbatim=False, interpolated=False
+                )
+            continue
+        if character in "$@":
+            run_end = index
+            while run_end < len(text) and text[run_end] in "$@":
+                run_end += 1
+            if run_end < len(text) and text[run_end] == '"':
+                prefix = text[index:run_end]
+                if text.startswith('"""', run_end):
+                    index = _mask_raw_string(
+                        text, buffer, run_end, prefix.count("$")
+                    )
+                else:
+                    index = _mask_string(
+                        text,
+                        buffer,
+                        run_end,
+                        verbatim="@" in prefix,
+                        interpolated="$" in prefix,
+                    )
+                continue
+            index = run_end
+            continue
+        if character == "'":
+            index = _mask_character(text, buffer, index)
+            continue
+        if character == "/" and index + 1 < len(text) and text[index + 1] == "/":
+            end = text.find("\n", index)
+            end = len(text) if end < 0 else end
+            _blank(buffer, index, end)
+            index = end
+            continue
+        if character == "/" and index + 1 < len(text) and text[index + 1] == "*":
+            end = text.find("*/", index + 2)
+            end = len(text) if end < 0 else end + 2
+            _blank(buffer, index, end)
+            index = end
+            continue
+        if character == "{":
+            depth += 1
+        elif character == "}":
+            if depth == 0 and text.startswith("}" * close_count, index):
+                return index + close_count
+            if depth > 0:
+                depth -= 1
+        index += 1
+    return index
+
+
+def _mask_raw_string(
+    text: str, buffer: list[str], start: int, dollar_count: int
+) -> int:
     quote_count = 0
     while start + quote_count < len(text) and text[start + quote_count] == '"':
         quote_count += 1
     delimiter = '"' * quote_count
-    closing = text.find(delimiter, start + quote_count)
-    end = len(text) if closing < 0 else closing + quote_count
+    if dollar_count == 0:
+        closing = text.find(delimiter, start + quote_count)
+        end = len(text) if closing < 0 else closing + quote_count
+    else:
+        index = start + quote_count
+        end = len(text)
+        while index < len(text):
+            if text.startswith(delimiter, index):
+                end = index + quote_count
+                break
+            if text.startswith("{" * dollar_count, index):
+                index = _skip_interpolation_hole(
+                    text, buffer, index + dollar_count, dollar_count
+                )
+                continue
+            index += 1
     _blank(buffer, start, end)
     for offset in range(quote_count):
         buffer[start + offset] = '"'
-        if closing >= 0:
+    if end >= start + quote_count and text[end - quote_count : end] == delimiter:
+        for offset in range(quote_count):
             buffer[end - quote_count + offset] = '"'
     return end
 
@@ -270,7 +356,7 @@ def mask_non_code(text: str) -> str:
             continue
         if character == '"':
             if text.startswith('"""', index):
-                index = _mask_raw_string(text, buffer, index)
+                index = _mask_raw_string(text, buffer, index, 0)
             else:
                 index = _mask_string(
                     text, buffer, index, verbatim=False, interpolated=False
@@ -281,10 +367,12 @@ def mask_non_code(text: str) -> str:
             while run_end < len(text) and text[run_end] in "$@":
                 run_end += 1
             if run_end < len(text) and text[run_end] == '"':
+                prefix = text[index:run_end]
                 if text.startswith('"""', run_end):
-                    index = _mask_raw_string(text, buffer, run_end)
+                    index = _mask_raw_string(
+                        text, buffer, run_end, prefix.count("$")
+                    )
                 else:
-                    prefix = text[index:run_end]
                     index = _mask_string(
                         text,
                         buffer,
@@ -390,6 +478,26 @@ def _decode_regular_string(value: str) -> str:
     return "".join(result)
 
 
+def _decode_raw_string(content: str) -> str:
+    """Remove C# multiline raw-string indentation before measuring its value."""
+    if "\n" not in content and "\r" not in content:
+        return content
+    lines = content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if lines and lines[0] == "":
+        lines = lines[1:]
+    closing_indent = ""
+    if lines and lines[-1].strip() == "":
+        closing_indent = lines[-1]
+        lines = lines[:-1]
+    decoded: list[str] = []
+    for line in lines:
+        if closing_indent and line.startswith(closing_indent):
+            decoded.append(line[len(closing_indent) :])
+        else:
+            decoded.append(line)
+    return "\n".join(decoded)
+
+
 def _string_expression(masked: str, original: str) -> str | None:
     """Read a string literal, or a ``+`` concatenation of literals."""
     parts: list[str] = []
@@ -413,7 +521,9 @@ def _string_expression(masked: str, original: str) -> str | None:
             closing = masked.find(delimiter, index + quote_count)
             if closing < 0:
                 return None
-            parts.append(original[index + quote_count : closing])
+            parts.append(
+                _decode_raw_string(original[index + quote_count : closing])
+            )
             index = closing + quote_count
         else:
             closing = masked.find('"', index + 1)
@@ -572,6 +682,13 @@ def _suppression_attribute_names(masked: str) -> frozenset[str]:
     return SUPPRESSION_ATTRIBUTE_NAMES | aliases
 
 
+def _global_suppression_aliases(masked: str) -> set[str]:
+    return {
+        match.group("alias")
+        for match in GLOBAL_USING_ALIAS_PATTERN.finditer(masked)
+    }
+
+
 def _scan_attributes(
     path: str, original: str, masked: str, names: frozenset[str]
 ) -> list[Suppression]:
@@ -670,6 +787,8 @@ def scan_tree(root: Path) -> Report:
         )
         return report
 
+    cached_files: list[tuple[str, str, str]] = []
+    global_names: set[str] = set(SUPPRESSION_ATTRIBUTE_NAMES)
     for candidate in sorted(source_root.rglob("*.cs")):
         relative_to_source = candidate.relative_to(source_root)
         if any(part in SKIPPED_DIRECTORY_NAMES for part in relative_to_source.parts):
@@ -690,7 +809,11 @@ def scan_tree(root: Path) -> Report:
             text = " " + text[1:]
 
         masked = mask_non_code(text)
-        attribute_names = _suppression_attribute_names(masked)
+        cached_files.append((relative, text, masked))
+        global_names.update(_global_suppression_aliases(masked))
+
+    for relative, text, masked in cached_files:
+        attribute_names = _suppression_attribute_names(masked) | global_names
         suppressions = _scan_pragmas(relative, text, masked)
         suppressions.extend(
             _scan_attributes(relative, text, masked, attribute_names)
