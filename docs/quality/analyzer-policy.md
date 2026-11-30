@@ -71,8 +71,12 @@ The source-level `scripts/lint/check-vm-hotpath-allocations.py` check remains as
 a secondary guard for allocation patterns in inactive preprocessor branches,
 such as Unity-only blocks, that a normal interpreter build does not compile. It
 covers the `new` forms plus brace array initializers and array/list collection
-expressions in those branches. `NS1001` is the primary semantic gate for
-compiled code.
+expressions in those branches, including split and multi-line collection
+expressions that start from a declaration, `return`, or expression-bodied
+member. Empty collection expressions are ignored because the compiler lowers
+them to `Array.Empty<T>()`. The lint is textual, so inferred lambda return types
+and type aliases remain outside its scope; the compiled branches stay covered by
+`NS1001`, and inactive branches rely on review for those shapes.
 
 `HotPathAllocationAnalyzerTUnitTests` is the positive control for every tracked
 allocation kind, collection expressions, empty `params` expansion, the

@@ -53,11 +53,19 @@ QUALIFIED_LIST_LUAVALUE = (
 )
 LUAVALUE_MEMBER_PATTERN = re.compile(rf"\b{QUALIFIED_LUAVALUE}\.")
 MULTILINE_ARRAY_ALLOCATION_START_PATTERN = re.compile(
-    rf"^(?:\{{|new\s+{QUALIFIED_LUAVALUE}\s*\[|new\s*\[|\[)"
+    rf"^(?:\{{|new\s+{QUALIFIED_LUAVALUE}\s*\[|new\s*\[)"
 )
 MULTILINE_ARRAY_ASSIGNMENT_PATTERN = re.compile(
     rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*$"
 )
+MULTILINE_DECLARATION_COLLECTION_START_PATTERN = re.compile(
+    rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\["
+)
+MULTILINE_RETURN_COLLECTION_START_PATTERN = re.compile(r"(?:\breturn|=>)\s*\[")
+RETURN_COLLECTION_EXPRESSION_PATTERN = re.compile(
+    r"(?:\breturn|=>)\s*\[\s*(?!\s*\])[^\]]*\]"
+)
+COLLECTION_EXPRESSION_CONTENT_PATTERN = re.compile(r"[^\s\[\];,]")
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
     rf"^\s*(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s*\(\s*\)|\bdefault\b|\bnull\b)\s*;?\s*$"
 )
@@ -86,7 +94,7 @@ RULES = [
             rf"\b(?:new\s+{QUALIFIED_LUAVALUE}\s*\[|"
             rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*new\s*\[\s*\]|"
             rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\{{|"
-            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\[(?!\s*\])|"
+            rf"{QUALIFIED_LUAVALUE}\s*\[\s*\]\s+\w+\s*=\s*\[\s*(?!\s*\])[^\]]*\]|"
             rf"new\s*\[\s*\]\s*\{{[^;\n]*\b{QUALIFIED_LUAVALUE}\.)"
         ),
         "new LuaValue[] in a VM opcode/call path allocates an argument or return buffer.",
@@ -391,8 +399,15 @@ def matching_rules(
     inside_callback_invoke: bool = False,
     pending_implicit_array_initializer: bool = False,
     pending_multiline_array_assignment: bool = False,
+    defer_array_rule: bool = False,
+    force_array_rule: bool = False,
 ) -> list[Rule]:
     rules_by_id = {rule.rule_id: rule for rule in RULES if rule.pattern.search(code)}
+
+    if defer_array_rule:
+        # A multi-line collection expression is tracked by analyze_lines; reporting it
+        # here would double-report the opening line or flag a split empty expression.
+        rules_by_id.pop("new-luavalue-array", None)
 
     if TARGET_TYPED_RETURN_NEW_PATTERN.search(code) and current_return_type is not None:
         if type_matches(current_return_type, "ScriptExecutionContext"):
@@ -403,6 +418,10 @@ def matching_rules(
             rules_by_id["new-list-luavalue"] = RULES_BY_ID["new-list-luavalue"]
 
     if TARGET_TYPED_RETURN_ARRAY_NEW_PATTERN.search(code) and current_return_type is not None:
+        if type_matches(current_return_type, "LuaValue[]"):
+            rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
+
+    if RETURN_COLLECTION_EXPRESSION_PATTERN.search(code) and current_return_type is not None:
         if type_matches(current_return_type, "LuaValue[]"):
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
@@ -423,8 +442,10 @@ def matching_rules(
         pending_multiline_array_assignment
         and MULTILINE_ARRAY_ALLOCATION_START_PATTERN.search(code.strip())
         and not ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN.search(code)
-        and not re.fullmatch(r"\[\s*\]\s*;?", code.strip())
     ):
+        rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
+
+    if force_array_rule:
         rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     return list(rules_by_id.values())
@@ -516,6 +537,17 @@ def run_self_tests() -> None:
         ("LuaValue[] values = [value];", None, {"new-luavalue-array"}),
         ("LuaValue[] values = [];", None, set()),
         ("LuaValue[] values = [ ];", None, set()),
+        ("return [LuaValue.Nil];", "LuaValue[]", {"new-luavalue-array"}),
+        ("return [value];", "LuaValue[]", {"new-luavalue-array"}),
+        ("return [];", "LuaValue[]", set()),
+        ("return [ ];", "LuaValue[]", set()),
+        (
+            "private static LuaValue[] Make() => [LuaValue.Nil];",
+            "LuaValue[]",
+            {"new-luavalue-array"},
+        ),
+        ("private static LuaValue[] Make() => [];", "LuaValue[]", set()),
+        ("private static int[] Make() => [0];", "int[]", set()),
         ("{", None, {"new-luavalue-array"}, False, False, False, True),
         (
             "Array.Empty<LuaValue>();",
@@ -535,9 +567,9 @@ def run_self_tests() -> None:
         ("IEnumerable<LuaValue> values = [value];", None, {"new-list-luavalue"}),
         ("existingValues;", None, set(), False, False, False, True),
         ("default;", None, set(), False, False, False, True),
-        ("[value];", None, {"new-luavalue-array"}, False, False, False, True),
-        ("[ ];", None, set(), False, False, False, True),
-        ("[default];", None, {"new-luavalue-array"}, False, False, False, True),
+        ("[value];", None, {"new-luavalue-array"}, False, False, False, False, False, True),
+        ("[ ];", None, set(), False, False, False, False, False, False),
+        ("[default];", None, {"new-luavalue-array"}, False, False, False, False, False, True),
         ("LuaValue.Nil,", None, {"new-luavalue-array"}, False, False, True),
         ("return new[] { LuaValue.Nil };", "LuaValue[]", {"new-luavalue-array"}),
         ("private static LuaValue Make() => new(DataType.Nil, null);", "LuaValue", set()),
@@ -583,6 +615,8 @@ def run_self_tests() -> None:
         inside_callback_invoke = case[4] if len(case) > 4 else False
         pending_implicit_array_initializer = case[5] if len(case) > 5 else False
         pending_multiline_array_assignment = case[6] if len(case) > 6 else False
+        defer_array_rule = case[7] if len(case) > 7 else False
+        force_array_rule = case[8] if len(case) > 8 else False
         actual_rule_ids = {
             rule.rule_id
             for rule in matching_rules(
@@ -592,6 +626,8 @@ def run_self_tests() -> None:
                 inside_callback_invoke,
                 pending_implicit_array_initializer,
                 pending_multiline_array_assignment,
+                defer_array_rule,
+                force_array_rule,
             )
         }
         if actual_rule_ids != expected_rule_ids:
@@ -616,6 +652,88 @@ def run_self_tests() -> None:
             [
                 "LuaValue[] values =",
                 "Array.Empty<LuaValue>();",
+            ],
+            [],
+        ),
+        (
+            "split_empty_collection_expression",
+            [
+                "LuaValue[] values = [",
+                "];",
+            ],
+            [],
+        ),
+        (
+            "split_empty_assignment_collection_expression",
+            [
+                "LuaValue[] values =",
+                "[",
+                "];",
+            ],
+            [],
+        ),
+        (
+            "split_empty_return_collection_expression",
+            [
+                "return [",
+                "];",
+            ],
+            [],
+        ),
+        (
+            "split_empty_arrow_collection_expression",
+            [
+                "private static LuaValue[] Make() => [",
+                "];",
+            ],
+            [],
+        ),
+        (
+            "multiline_collection_expression_variables",
+            [
+                "LuaValue[] values = [",
+                "    value,",
+                "];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "multiline_assignment_collection_expression",
+            [
+                "LuaValue[] values =",
+                "[",
+                "    value,",
+                "];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "multiline_return_collection_expression",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    return [",
+                "        LuaValue.Nil,",
+                "    ];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "multiline_arrow_collection_expression",
+            [
+                "private static LuaValue[] Make() => [",
+                "    value,",
+                "];",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "multiline_collection_expression_comments_are_ignored",
+            [
+                "LuaValue[] values = [",
+                "    // LuaValue.Nil,",
+                "];",
             ],
             [],
         ),
@@ -768,6 +886,8 @@ def analyze_lines(
     callback_invoke_depth = 0
     pending_implicit_array_initializer = False
     pending_multiline_array_assignment = False
+    pending_collection_expression_depth = 0
+    reported_collection_expression = False
     stripped_lines: list[str] = []
     inside_block_comment = False
     raw_string_quote_count = 0
@@ -798,6 +918,44 @@ def analyze_lines(
         if not code.strip():
             continue
 
+        defer_array_rule = False
+        force_array_rule = False
+        if pending_collection_expression_depth > 0:
+            if (
+                not reported_collection_expression
+                and COLLECTION_EXPRESSION_CONTENT_PATTERN.search(code)
+            ):
+                force_array_rule = True
+                reported_collection_expression = True
+            pending_collection_expression_depth += code.count("[") - code.count("]")
+            if pending_collection_expression_depth <= 0:
+                pending_collection_expression_depth = 0
+                reported_collection_expression = False
+        else:
+            start_match = MULTILINE_DECLARATION_COLLECTION_START_PATTERN.search(code)
+            if start_match is None and current_return_type is not None:
+                if type_matches(current_return_type, "LuaValue[]"):
+                    start_match = MULTILINE_RETURN_COLLECTION_START_PATTERN.search(code)
+
+            if start_match is not None:
+                tail = code[start_match.end() :]
+                depth = 1 + tail.count("[") - tail.count("]")
+                if depth > 0:
+                    defer_array_rule = True
+                    pending_collection_expression_depth = depth
+                if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(tail):
+                    force_array_rule = True
+                    reported_collection_expression = depth > 0
+            elif pending_multiline_array_assignment and code.lstrip().startswith("["):
+                tail = code.lstrip()[1:]
+                depth = 1 + tail.count("[") - tail.count("]")
+                if depth > 0:
+                    defer_array_rule = True
+                    pending_collection_expression_depth = depth
+                if COLLECTION_EXPRESSION_CONTENT_PATTERN.search(tail):
+                    force_array_rule = True
+                    reported_collection_expression = depth > 0
+
         context = normalize_context(stripped_lines, line_index)
         for rule in matching_rules(
             code,
@@ -806,6 +964,8 @@ def analyze_lines(
             callback_invoke_depth > 0,
             pending_implicit_array_initializer,
             pending_multiline_array_assignment,
+            defer_array_rule,
+            force_array_rule,
         ):
             finding = Finding(relative_path, line_number, current_symbol, rule, line.strip())
             allowed_match = is_allowed(
