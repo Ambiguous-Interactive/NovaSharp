@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796128152497,
+  "lastUpdate": 1796164949865,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7006,6 +7006,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 838.916,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0291bfc6db48d5c0b7a7fc8193f95cba7cde1f45",
+          "message": "perf: make script contexts allocation-free and start VM stacks lazy (#240) (#278)\n\nCloses #240.\n\n## Summary\n\nCloses the two measured A5 allocation costs in #240 (Phase A5 follow-up\nto #108):\n\n- **`ScriptExecutionContext` is now a value type.** The VM hands every\ncontextful CLR\ncallback a stack copy instead of allocating a heap object. The\ndirect-invocation flag\nlives in a lazily created state object shared by every copy of one\ndispatch, so\nreentrancy, direct-callback semantics, error decoration, and debugger\npaths are\n  unchanged. The VM dispatch path never creates that state object.\n- **VM stacks start empty.** `FastStack` returns `Array.Empty<T>()` for\na zero starting\ncapacity, and both VM stacks start at zero. Coroutines and `new\nScript()` grow\ngeometrically on first use instead of reserving 512 value slots (~16\nKiB).\n\nNo Lua-visible behavior changed. The host API change is that\n`ScriptExecutionContext` is\na struct: unbound contexts are `default`, and validation throws\n`ArgumentException`\ninstead of `ArgumentNullException`.\n\n## Measurements\n\nSame machine/runtime, `GC.GetAllocatedBytesForCurrentThread` over warmed\nloops. Baseline\nis worktree `d6f07ae2`; after is this branch. Allocations are exact;\ntimings are\nindicative on a shared host.\n\n| Path | Before | After |\n| --- | ---: | ---: |\n| `new Script(Complete)` | 331,226 B | 314,282–317,250 B |\n| `new Script(Complete)` retained | 259,231 B | 242,287–245,255 B |\n| Coroutine create | 17,384 B / 5.56 us | **592 B** / 1.13 us |\n| Suspended resume, 1 argument | 48 B / 1.648 us | **0 B** / 1.598 us |\n| Suspended resume, 3 arguments | 168 B / 1.215 us | 120 B / 1.177 us |\n| Lua `coroutine.resume` loop | 265.46 B / 2.463 us | 209.18 B / 2.338\nus |\n| Benchmark `CoroutinePingPong` | 209.67 B / 1.582 us | **99.30 B** /\n1.427 us |\n| CLR callback loop | 1.111 us/call | 1.116 us/call |\n\nCoroutine creation drops 96.6%, `new Script()` retained memory drops\nexactly 16,944 B\n(the two preallocated stacks; the absolute total varies with lazily\npopulated per-script\ncaches), the benchmark ping-pong workload drops 52.6% per step, and\nsingle-value resume\nreaches the exact-zero allocation required by the A5 exit criteria. The\nresidual 120 B on the\nthree-argument resume and 89–99 B per ping-pong step predate this change\nand come from\nescaped argument/tuple materialization, not the context; they remain\ntracked under #108.\n\n## Implementation notes\n\n- `FastStack` now uses `Array.Empty<T>()` when asked for zero capacity,\nso no backing\n  array is allocated until the first push.\n- The resource/context ownership check is factored into a script-level\nhelper; a\ncontext overload keeps `Coroutine.Resume` from boxing the context inside\nthe guard.\n- `NS1001` only reports `ScriptExecutionContext` construction when the\ntype is a\nreference type, so the rule still guards against reintroducing a heap\ncontext. The\n  obsolete context suppressions and the textual lint rule were removed.\n- Public API: the struct's implicit parameterless constructor and the\n  `DynamicExpression.Evaluate` default-value signature are recorded in\n  `PublicAPI.Unshipped.txt`; the stale shipped signature was removed.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — clean, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full` — 16,543 passed, 0 failed.\n- Focused: `Coroutine` 872/872, `ProcessorCoreLifecycle` 44/44,\n`ScriptCall` 595/595,\n  `BasicModule` 305/305, `ModuleArgumentValidation` 16/16,\n  `HotPathAllocationAnalyzer` 25/25.\n- Lua fixture corpus vs reference Lua 5.1–5.5: 5.1 1045 match / 237\nboth-error / 0\nmismatch; 5.2 835 / 179 / 0; 5.3 1019 / 293 / 0; 5.4 1139 / 302 / 2; 5.5\n1192 / 314 /\n0. The two 5.4 mismatches are the pre-existing\n`OperationsUseVersionedIndexingAndLength`\nand `GenericForClosingValueFollowsLexicalExitOrder` fixtures recorded in\nsessions\n  230/240.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage builds.\n- `python3 scripts/lint/check-vm-hotpath-allocations.py` and\n  `dotnet tool run csharpier check .` — clean.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n\n## Follow-ups\n\n- #108 keeps the remaining A5 work: CoreLib argument-view registrations,\nthe\nreturn-buffer writer, `new Script()` below 100 KiB, and the residual\nmulti-value\n  resume allocations.\n- #240 can close with this change.\n\n## Review follow-ups\n\n- Direct-invocation state now lives on the callback binding (created\nlazily) and is\nshared with every context copy, so a callback that retained its context\nobserves a\n  direct invocation started through another copy.\n`RetainedContextObservesDirectInvocationFromSiblingCopy` fails with\nper-copy state.\n- `NS1001` now reports boxing of value-type contexts to\n`object`/interfaces;\n`ReportsBoxedValueTypeScriptExecutionContextInHotPath` is the positive\ncontrol and\n`IgnoresValueTypeScriptExecutionContextInHotPath` keeps the unboxed\nnegative control.\n- Added the required Lua fixture\n`CoroutineCreationAndResumeDispatchPreservesValues.lua`\n(two coroutines, four yields, a `pcall(tostring, ...)` override inside a\ncoroutine),\nverified against reference Lua 5.1–5.5, and regenerated the\ncorpus/manifest. The stale\n  fixture for the renamed unbound-context test was removed.\n\n## Session notes\n\n`progress/session-241-a5-context-struct-and-lazy-stacks.md`",
+          "timestamp": "2026-12-01T14:36:50-08:00",
+          "tree_id": "e8e53df92ee1e59b1c59b656d84bf39a97b583ed",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/0291bfc6db48d5c0b7a7fc8193f95cba7cde1f45"
+        },
+        "date": 1796164949430,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 433.1,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 464.849,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 460.056,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 593.888,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 636.083,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 632.656,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 623.142,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 674.658,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 673.878,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 650.831,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 726.684,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 716.708,
             "unit": "ns",
             "extra": ""
           }
