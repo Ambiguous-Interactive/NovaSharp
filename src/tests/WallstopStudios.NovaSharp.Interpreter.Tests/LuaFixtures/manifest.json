@@ -23884,7 +23884,17 @@
       "expects_error": false
     },
     {
-      "path": "CoroutineModuleTUnitTests/CoroutineCreationAndResumeDispatchPreservesValues.lua",
+      "path": "ProcessorCoroutineApiTUnitTests/ResumeWithContextArgsThrowsWhenContextIsUnbound.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoroutineApiTUnitTests.cs:668",
+      "test": "ProcessorCoroutineApiTUnitTests.ResumeWithContextArgsThrowsWhenContextIsUnbound",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CoroutineModuleTUnitTests/CoroutineCreationAndResumeDispatchPreservesValues_2.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2531",
       "test": "CoroutineModuleTUnitTests.CoroutineCreationAndResumeDispatchPreservesValues",
       "lua_versions": [
@@ -23893,16 +23903,6 @@
         "5.3",
         "5.4",
         "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoroutineApiTUnitTests/ResumeWithContextArgsThrowsWhenContextIsUnbound.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoroutineApiTUnitTests.cs:668",
-      "test": "ProcessorCoroutineApiTUnitTests.ResumeWithContextArgsThrowsWhenContextIsUnbound",
-      "lua_versions": [
-        "5.1"
       ],
       "novasharp_only": false,
       "expects_error": false

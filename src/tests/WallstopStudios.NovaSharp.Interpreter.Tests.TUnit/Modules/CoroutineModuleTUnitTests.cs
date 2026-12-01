@@ -2559,12 +2559,18 @@ return first, second
                 local b, done = coroutine.resume(inner)
                 print(a, ok, text, b, done)
 
-                return ok1, first, ok2, second, ok3, third, ok4, fourth, ok5, final
+                assert(ok1 and firstText == '1' and ok2 and secondText == '3')
+                assert(ok3 and thirdText == '6' and ok4 and fourthText == '10')
+                assert(ok5 and final == 10)
+                assert(a and ok and text == 'ctx' and b and done == 'done')
+
+                return ok1, first, ok2, second, ok3, third, ok4, fourth, ok5, final,
+                    ok, text, done
             "
             );
 
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
-            await Assert.That(result.Tuple.Length).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(result.Tuple.Length).IsEqualTo(13).ConfigureAwait(false);
             await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
             await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
             await Assert.That(result.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
@@ -2575,6 +2581,9 @@ return first, second
             await Assert.That(result.Tuple[7].Number).IsEqualTo(10d).ConfigureAwait(false);
             await Assert.That(result.Tuple[8].Boolean).IsTrue().ConfigureAwait(false);
             await Assert.That(result.Tuple[9].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[10].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[11].String).IsEqualTo("ctx").ConfigureAwait(false);
+            await Assert.That(result.Tuple[12].String).IsEqualTo("done").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

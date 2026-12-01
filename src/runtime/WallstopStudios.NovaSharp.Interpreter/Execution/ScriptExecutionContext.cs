@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
     using System.Runtime.ExceptionServices;
+    using System.Threading;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -38,7 +39,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         [ThreadStatic]
         private static List<long> ActiveDirectInvocations;
 
-        [ThreadStatic]
         private static long NextIdentity;
 
         private readonly struct FixedCallArguments
@@ -325,7 +325,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             _processor = p;
             _callback = callBackFunction;
             _callingLocation = sourceRef;
-            _identity = ++NextIdentity;
+            _identity = Interlocked.Increment(ref NextIdentity);
         }
 
         /// <summary>
@@ -365,7 +365,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Marks direct callback invocation for the lifetime of the returned scope.
         /// </summary>
         /// <remarks>
-        /// Each context carries a per-thread identity that every copy shares. Direct invocations
+        /// Each context carries an identity that every copy shares. Direct invocations
         /// register that identity in a thread-local stack, so retained copies observe the scope
         /// while a reentrant VM dispatch gets a fresh identity and stays distinct. The stack is
         /// created once per thread, keeping the VM dispatch path allocation-free.

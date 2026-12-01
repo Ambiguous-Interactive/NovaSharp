@@ -101,9 +101,7 @@ namespace WallstopStudios.NovaSharp.Analyzers
             if (
                 operation is IConversionOperation conversion
                 && conversion.Type?.IsReferenceType == true
-                && conversion.Operand.Type is INamedTypeSymbol operandType
-                && operandType.IsValueType
-                && IsScriptExecutionContext(operandType)
+                && IsScriptExecutionContextValue(conversion.Operand.Type)
             )
             {
                 return "A boxed ScriptExecutionContext";
@@ -247,6 +245,24 @@ namespace WallstopStudios.NovaSharp.Analyzers
         private static bool IsScriptExecutionContext(INamedTypeSymbol type)
         {
             return type.ToDisplayString() == ScriptExecutionContextMetadataName;
+        }
+
+        private static bool IsScriptExecutionContextValue(ITypeSymbol type)
+        {
+            if (type is not INamedTypeSymbol namedType || !namedType.IsValueType)
+            {
+                return false;
+            }
+
+            if (
+                namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+                && namedType.TypeArguments.Length == 1
+            )
+            {
+                namedType = namedType.TypeArguments[0] as INamedTypeSymbol;
+            }
+
+            return namedType != null && IsScriptExecutionContext(namedType);
         }
 
         private static bool IsLuaValueType(ITypeSymbol type)
