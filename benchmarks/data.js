@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796027755181,
+  "lastUpdate": 1796090996370,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -6814,6 +6814,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 634.894,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6c899b062480c2411e1b77da35580896a9fee163",
+          "message": "quality: close source-lint edge cases and match __tostring result handling (#273, #235) (#275)\n\n## Summary\n\n- Incorporates the open CSharpier 1.4.2 bump and reformats the one\naffected file; supersedes #270.\n- Closes #273: the source-level VM hot-path allocation lint now handles\nsplit/multi-line collection expressions, including `return [...]` and\nexpression-bodied `=> [...]`, without flagging split empty expressions.\n- Closes #235: `string.format('%s', ...)`, `print`, and `tostring` now\nmatch reference Lua for `__tostring` results across 5.1–5.5. Lua 5.3+\nreports `'__tostring' must return a string`; Lua 5.2 uses `(null)` for\nnon-string `string.format` conversion; numeric results are coerced per\nprofile.\n- Updates PLAN and adds\n`progress/session-239-quality-lint-and-tostring-parity.md`, including\nthe issue inventory and pagination evidence.\n\n## Reference behavior\n\nMeasured with `lua5.1`–`lua5.5`:\n\n| Version | `pcall(string.format, '%s', v)` with `__tostring` returning\n`{}` | `pcall(print, v)` | `tostring(v)` returning `42` |\n| ------- |\n---------------------------------------------------------------- |\n----------------- | ---------------------------- |\n| 5.1 | error (string expected, got table) | `'tostring' must return a\nstring to 'print'` | number `42` |\n| 5.2 | `true, (null)` | `'tostring' must return a string to 'print'` |\nstring `\"42\"` |\n| 5.3–5.5 | `false, '__tostring' must return a string` | `'__tostring'\nmust return a string` | string `\"42\"` |\n\nNovaSharp distinguishes the built-in `tostring` from a user override so\nan overridden global keeps print's historical error message.\n\n## Verification\n\n- `./scripts/build/quick.sh --all`: succeeded, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full`: 16,405 passed, 0 failed.\n- `./scripts/tests/run-lua-fixtures-fast.sh` + `compare-lua-outputs.py`\non the six new fixtures against Lua 5.1–5.5: 100% match (2/2, 3/3, 3/3,\n3/3, 3/3).\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py`\nregenerated the corpus and manifest.\n- `python3 tools/test_lua_fixture_metadata.py`: 6/6 passed.\n- `python3 scripts/lint/check-vm-hotpath-allocations.py`: clean,\nself-tests included.\n- `python3 scripts/lint/test_check_suppressions.py`: 72/72 passed.\n- `bash ./scripts/dev/pre-commit.sh`: passed.\n\n## Follow-ups\n\n- #274: pre-existing `pcall` error-boundary gap found while testing\noverridden `tostring`; reference catches the callback error, NovaSharp\ncurrently lets it escape. Reproduced on `main` before this branch.\n- #271, #259, #261 remain the next quality-platform Wave 1 slices.\n\nRelease note: \"Fix Lua 5.1–5.5 `__tostring` result coercion and\n`string.format`/`print` error text (#235).\"",
+          "timestamp": "2026-11-30T18:04:22-08:00",
+          "tree_id": "6e7360867a0655074e68c1cd046b9cc175a2e1a7",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/6c899b062480c2411e1b77da35580896a9fee163"
+        },
+        "date": 1796090995845,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 462.643,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 482.261,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 483.356,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 595.898,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 661.405,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 645.313,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 637.693,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 714.603,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 700.452,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 671.34,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 751.126,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 743.739,
             "unit": "ns",
             "extra": ""
           }
