@@ -3254,6 +3254,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             await Assert.That(context.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        public async Task NestedDirectInvocationsKeepContextActive()
+        {
+            Script script = new();
+            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
+
+            using (context.EnterDirectCallbackInvocation())
+            {
+                using (context.EnterDirectCallbackInvocation())
+                {
+                    await Assert
+                        .That(context.IsDirectCallbackInvocation)
+                        .IsTrue()
+                        .ConfigureAwait(false);
+                }
+
+                await Assert
+                    .That(context.IsDirectCallbackInvocation)
+                    .IsTrue()
+                    .ConfigureAwait(false);
+            }
+
+            await Assert.That(context.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
+        }
+
         private static int ReturnNoClassicValues(LuaState state)
         {
             return 0;

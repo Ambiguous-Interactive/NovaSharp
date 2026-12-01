@@ -14,7 +14,8 @@ create/resume scoreboard:
    invocations register that identity in a shared depth map, so every copy of the
    dispatch context (including a retained copy on another thread, and dynamic contexts
    with no callback) observes the direct invocation while a reentrant VM dispatch gets a
-   fresh identity and stays distinct.
+   fresh identity and stays distinct. Enters and exits are serialized so a concurrent
+   enter cannot be lost by a release.
 2. `FastStack` no longer allocates a backing array when asked for zero starting capacity,
    and both VM stacks start empty. Coroutines and `new Script()` grow their stacks
    geometrically on first use instead of reserving 512 value slots (about 16 KiB) up
@@ -70,8 +71,9 @@ from escaped argument/tuple materialization, not the context.
   `IsDynamicExecution` are readonly fields; `HasProcessor` replaces null checks.
   Direct invocations register the context identity in a shared depth map, so retained
   copies (including worker threads) observe the scope and reentrant VM dispatches stay
-  distinct. Identities come from a process-wide counter so they cannot collide across
-  threads, and the VM dispatch path stays allocation-free.
+  distinct. Mutations are serialized; readers use the concurrent map without a lock.
+  Identities come from a process-wide counter so they cannot collide across threads,
+  and the VM dispatch path stays allocation-free.
 - `DataStructs/FastStack.cs`: a zero starting capacity uses `Array.Empty<T>()`, so no
   backing array is allocated until the first push.
 - `Execution/VM/VmStackDefaults.cs`: both stacks start at zero and grow on demand.
@@ -103,8 +105,9 @@ from escaped argument/tuple materialization, not the context.
   proves a callback that retained its context sees a direct invocation started through
   another copy; `VmDispatchDuringDirectInvocationIsNotMarkedDirect` proves a reentrant
   VM dispatch gets a fresh identity; `RetainedDynamicContextObservesDirectInvocation`
-  covers contexts without a callback; and `WorkerThreadObservesRetainedDirectInvocation`
-  covers a worker thread reading a retained copy.
+  covers contexts without a callback; `WorkerThreadObservesRetainedDirectInvocation`
+  covers a worker thread reading a retained copy; and
+  `NestedDirectInvocationsKeepContextActive` covers the nested depth accounting.
 - `HotPathAllocationAnalyzerTUnitTests.IgnoresValueTypeScriptExecutionContextInHotPath`
   is the unboxed negative control;
   `ReportsBoxedValueTypeScriptExecutionContextInHotPath` covers boxing a fresh value,
@@ -125,7 +128,7 @@ from escaped argument/tuple materialization, not the context.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,555 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,556 passed, 0 failed.
 - Focused: `Coroutine` 872/872, `ProcessorCoreLifecycle` 44/44, `ScriptCall` 595/595,
   `BasicModule` 305/305, `ModuleArgumentValidation` 16/16,
   `HotPathAllocationAnalyzer` 25/25.

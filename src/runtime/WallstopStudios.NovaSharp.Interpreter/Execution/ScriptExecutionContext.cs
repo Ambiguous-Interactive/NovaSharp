@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
     using System;
     using System.Buffers;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
     using System.Runtime.ExceptionServices;
@@ -36,10 +37,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         private readonly bool _isDynamicExecution;
         private readonly long _identity;
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<
-            long,
-            int
-        > ActiveDirectInvocations = new();
+        private static readonly object DirectInvocationLock = new();
+        private static readonly ConcurrentDictionary<long, int> ActiveDirectInvocations = new();
 
         private static long NextIdentity;
 
@@ -357,7 +356,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
-            ActiveDirectInvocations.AddOrUpdate(_identity, 1, (_, depth) => depth + 1);
+            lock (DirectInvocationLock)
+            {
+                ActiveDirectInvocations.AddOrUpdate(_identity, 1, (_, depth) => depth + 1);
+            }
+
             return new DirectCallbackInvocationScope(_identity);
         }
 
@@ -378,22 +381,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             /// </summary>
             public void Dispose()
             {
-                while (ActiveDirectInvocations.TryGetValue(_identity, out int depth))
+                lock (DirectInvocationLock)
                 {
-                    if (depth > 1)
-                    {
-                        if (ActiveDirectInvocations.TryUpdate(_identity, depth - 1, depth))
-                        {
-                            return;
-                        }
-
-                        continue;
-                    }
-
-                    if (ActiveDirectInvocations.TryRemove(_identity, out _))
+                    if (!ActiveDirectInvocations.TryGetValue(_identity, out int depth))
                     {
                         return;
                     }
+
+                    if (depth <= 1)
+                    {
+                        ActiveDirectInvocations.TryRemove(_identity, out _);
+                        return;
+                    }
+
+                    ActiveDirectInvocations[_identity] = depth - 1;
                 }
             }
         }
