@@ -45,8 +45,8 @@ branch. Timings are indicative because the host is shared; allocation counts are
 
 | Path | Before | After |
 | --- | ---: | ---: |
-| `new Script(Complete)` | 331,226 B / 280.3 us | 314,282 B / 237.4 us |
-| `new Script(Complete)` retained | 259,231 B | 242,287 B |
+| `new Script(Complete)` | 331,226 B / 280.3 us | 314,282–317,250 B |
+| `new Script(Complete)` retained | 259,231 B | 242,287–245,255 B |
 | Coroutine create | 17,384 B / 5.56 us | 592 B / 1.13 us |
 | Suspended resume, 1 argument | 48 B / 1.648 us | **0 B** / 1.598 us |
 | Suspended resume, 3 arguments | 168 B / 1.215 us | 120 B / 1.177 us |
@@ -55,9 +55,10 @@ branch. Timings are indicative because the host is shared; allocation counts are
 | Benchmark `CoroutinePingPong` (256 steps) | 209.67 B / 1.582 us | 99.30 B / 1.427 us |
 | CLR callback loop | 1.111 us/call | 1.116 us/call |
 
-Coroutine creation drops 96.6%, `new Script()` retained memory drops 16,944 B, the
-benchmark ping-pong workload drops 52.6% per step, and the single-value resume path
-reaches the exact-zero allocation the A5 exit criteria require. The residual 120 B on
+Coroutine creation drops 96.6%, `new Script()` retained memory drops exactly 16,944 B
+(the two preallocated stacks; the absolute total varies with lazily populated per-script
+caches), the benchmark ping-pong workload drops 52.6% per step, and the single-value
+resume path reaches the exact-zero allocation the A5 exit criteria require. The residual 120 B on
 the three-argument resume and 89–99 B per ping-pong step predate this change and come
 from escaped argument/tuple materialization, not the context.
 
