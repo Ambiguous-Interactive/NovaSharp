@@ -100,7 +100,8 @@ namespace WallstopStudios.NovaSharp.Analyzers
 
             if (
                 operation is IConversionOperation conversion
-                && conversion.Type?.IsReferenceType == true
+                && conversion.Type != null
+                && conversion.Type.IsReferenceType
                 && IsScriptExecutionContextValue(conversion.Operand.Type)
             )
             {

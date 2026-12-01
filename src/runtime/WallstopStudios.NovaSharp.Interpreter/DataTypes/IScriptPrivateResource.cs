@@ -251,7 +251,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             IScriptPrivateResource itemResource
         )
         {
-            CheckScriptOwnership(containingResource.OwnerScript, itemResource?.OwnerScript);
+            Script itemScript = itemResource != null ? itemResource.OwnerScript : null;
+            CheckScriptOwnership(containingResource.OwnerScript, itemScript);
         }
 
         /// <summary>
