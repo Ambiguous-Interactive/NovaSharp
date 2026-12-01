@@ -1133,6 +1133,40 @@ def run_self_tests() -> None:
             ["new-luavalue-array"],
         ),
         (
+            "split_local_function_arrow",
+            [
+                "private static void Make()",
+                "{",
+                "    LuaValue[] Local()",
+                "        => [LuaValue.Nil];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "split_local_function_arrow_next_line",
+            [
+                "private static void Make()",
+                "{",
+                "    LuaValue[] Local() =>",
+                "        [LuaValue.Nil];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
+            "int_local_function_split_arrow",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    int[] Local()",
+                "        => [1];",
+                "    return [];",
+                "}",
+            ],
+            [],
+        ),
+        (
             "expression_bodied_luavalue_property",
             [
                 "private static LuaValue[] Values => [LuaValue.Nil];",
@@ -1317,6 +1351,7 @@ def analyze_lines(
     pending_lambda_block = False
     lambda_scope_depths: list[int] = []
     pending_local_function_return_type: str | None = None
+    pending_local_arrow_return_type: str | None = None
     local_function_scopes: list[tuple[int, str]] = []
     brace_depth = 0
     stripped_lines: list[str] = []
@@ -1388,6 +1423,7 @@ def analyze_lines(
                 if first_token not in LOCAL_FUNCTION_EXCLUDED_PREFIXES:
                     local_function_match = candidate
 
+        local_expression_arrow = False
         if pending_local_function_return_type is not None:
             stripped_code = code.lstrip()
             if stripped_code.startswith("{"):
@@ -1401,11 +1437,18 @@ def analyze_lines(
                 pending_local_function_return_type = None
             elif stripped_code.startswith("=>"):
                 local_expression_return_type = pending_local_function_return_type
+                local_expression_arrow = True
                 pending_local_function_return_type = None
             elif ";" in code:
                 pending_local_function_return_type = None
 
-        local_expression_arrow = False
+        if pending_local_arrow_return_type is not None:
+            if code.lstrip().startswith("["):
+                local_expression_return_type = pending_local_arrow_return_type
+                local_expression_arrow = True
+                pending_return_collection_marker = True
+            pending_local_arrow_return_type = None
+
         if local_function_match is not None:
             local_return_type = local_function_match.group("return_type")
             if "{" in code:
@@ -1534,12 +1577,17 @@ def analyze_lines(
             pending_multiline_array_assignment,
             code,
         )
-        pending_return_collection_marker = return_scan_code.rstrip().endswith(
-            "return"
-        ) or (
-            member_declaration
-            and code.rstrip().endswith("=>")
-            and code.count("=>") == 1
+        if local_expression_arrow and code.rstrip().endswith("=>"):
+            pending_local_arrow_return_type = local_expression_return_type
+            pending_return_collection_marker = True
+
+        pending_return_collection_marker = pending_return_collection_marker or (
+            return_scan_code.rstrip().endswith("return")
+            or (
+                member_declaration
+                and code.rstrip().endswith("=>")
+                and code.count("=>") == 1
+            )
         )
 
         if member_declaration and not any(token in code for token in ("=>", "{", ";")):
