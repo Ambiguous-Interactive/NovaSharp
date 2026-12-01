@@ -42,7 +42,8 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 AnalyzeOperation,
                 OperationKind.ObjectCreation,
                 OperationKind.ArrayCreation,
-                OperationKind.CollectionExpression
+                OperationKind.CollectionExpression,
+                OperationKind.Conversion
             );
         }
 
@@ -89,17 +90,23 @@ namespace WallstopStudios.NovaSharp.Analyzers
                     && IsScriptExecutionContext(createdType)
                 )
                 {
-                    if (!createdType.IsValueType)
-                    {
-                        return "A ScriptExecutionContext";
-                    }
-
-                    // Creating a value-type context does not allocate. Boxing it to object or
-                    // an interface does, so only report conversions that allocate.
-                    return IsBoxed(objectCreation) ? "A boxed ScriptExecutionContext" : null;
+                    // Creating a value-type context does not allocate; a boxing conversion
+                    // of it is reported by the conversion handler below.
+                    return createdType.IsValueType ? null : "A ScriptExecutionContext";
                 }
 
                 return GetAllocationDescription(objectCreation.Type);
+            }
+
+            if (
+                operation is IConversionOperation conversion
+                && conversion.Type?.IsReferenceType == true
+                && conversion.Operand.Type is INamedTypeSymbol operandType
+                && operandType.IsValueType
+                && IsScriptExecutionContext(operandType)
+            )
+            {
+                return "A boxed ScriptExecutionContext";
             }
 
             if (operation is ICollectionExpressionOperation collectionExpression)
@@ -240,36 +247,6 @@ namespace WallstopStudios.NovaSharp.Analyzers
         private static bool IsScriptExecutionContext(INamedTypeSymbol type)
         {
             return type.ToDisplayString() == ScriptExecutionContextMetadataName;
-        }
-
-        private static bool IsBoxed(IOperation operation)
-        {
-            // The operation creates a value type, so any conversion to a reference type is
-            // a boxing conversion.
-            IOperation current = operation;
-            while (current.Parent != null)
-            {
-                if (current.Parent is IConversionOperation conversion)
-                {
-                    if (conversion.Type?.IsReferenceType == true)
-                    {
-                        return true;
-                    }
-
-                    current = conversion;
-                    continue;
-                }
-
-                if (current.Parent is IParenthesizedOperation)
-                {
-                    current = current.Parent;
-                    continue;
-                }
-
-                break;
-            }
-
-            return false;
         }
 
         private static bool IsLuaValueType(ITypeSymbol type)

@@ -10,9 +10,10 @@ create/resume scoreboard:
 
 1. `ScriptExecutionContext` was a class allocated once per contextful CLR callback. It is
    now a value type: the VM hands each callback a stack copy instead of a heap object.
-   Direct-invocation state lives in a lazily created object owned by the callback binding,
-   so every copy of the dispatch context (including a retained copy) observes the direct
-   invocation, reentrancy is preserved, and the VM dispatch path allocates nothing.
+   Each context carries a per-thread identity that every copy shares. Direct invocations
+   register that identity in a thread-local stack, so every copy of the dispatch context
+   (including a retained copy, and dynamic contexts with no callback) observes the direct
+   invocation while a reentrant VM dispatch gets a fresh identity and stays distinct.
 2. `FastStack` no longer allocates a backing array when asked for zero starting capacity,
    and both VM stacks start empty. Coroutines and `new Script()` grow their stacks
    geometrically on first use instead of reserving 512 value slots (about 16 KiB) up
@@ -66,9 +67,9 @@ from escaped argument/tuple materialization, not the context.
 
 - `Execution/ScriptExecutionContext.cs`: class → struct. `CallingLocation` and
   `IsDynamicExecution` are readonly fields; `HasProcessor` replaces null checks.
-  `CallbackFunction` owns the lazily created depth-counted direct-invocation state so
-  retained context copies observe it, while the VM dispatch path stays allocation-free
-  and direct host invocations keep the save/restore contract.
+  Direct invocations push a per-thread context identity onto a thread-local stack, so
+  retained copies observe the scope, reentrant VM dispatches stay distinct, and the VM
+  dispatch path stays allocation-free.
 - `DataStructs/FastStack.cs`: a zero starting capacity uses `Array.Empty<T>()`, so no
   backing array is allocated until the first push.
 - `Execution/VM/VmStackDefaults.cs`: both stacks start at zero and grow on demand.
@@ -76,8 +77,9 @@ from escaped argument/tuple materialization, not the context.
   script-level helper, and a context overload keeps `Coroutine.Resume` from boxing the
   context inside the ownership guard.
 - `HotPathAllocationAnalyzer`: `NS1001` reports `ScriptExecutionContext`
-  construction when it allocates: a class context, or a value-type context boxed to
-  `object`/an interface. Unboxed value-type construction stays clean.
+  construction when it allocates: a class context, or any boxing conversion of a
+  value-type context to `object`/an interface (including boxing an existing value).
+  Unboxed value-type construction stays clean.
 - `scripts/lint/check-vm-hotpath-allocations.py`: dropped the obsolete textual
   `new ScriptExecutionContext` rule; the compiled analyzer remains the complete guard.
 - Six obsolete `#pragma warning disable NS1001` context suppressions removed.
@@ -96,11 +98,15 @@ from escaped argument/tuple materialization, not the context.
   context (nonzero for contextful).
 - `ScriptExecutionContextTUnitTests.RetainedContextObservesDirectInvocationFromSiblingCopy`
   proves a callback that retained its context sees a direct invocation started through
-  another copy; it fails with per-copy state.
+  another copy; `VmDispatchDuringDirectInvocationIsNotMarkedDirect` proves a reentrant
+  VM dispatch gets a fresh identity; `RetainedDynamicContextObservesDirectInvocation`
+  covers contexts without a callback.
 - `HotPathAllocationAnalyzerTUnitTests.IgnoresValueTypeScriptExecutionContextInHotPath`
   is the unboxed negative control;
-  `ReportsBoxedValueTypeScriptExecutionContextInHotPath` covers boxing, and
-  `ReportsHeapAllocatedScriptExecutionContextInHotPath` keeps the class-stub control.
+  `ReportsBoxedValueTypeScriptExecutionContextInHotPath` covers boxing a fresh value,
+  `ReportsBoxedExistingScriptExecutionContextValueInHotPath` covers boxing an existing
+  value, and `ReportsHeapAllocatedScriptExecutionContextInHotPath` keeps the class-stub
+  control.
 - `CoroutineCreationAndResumeDispatchPreservesValues` adds the required Lua fixture
   (`CoroutineCreationAndResumeDispatchPreservesValues.lua`): two coroutines, four yields,
   a `pcall(tostring, ...)` override inside a coroutine, and the final resume. Output is
@@ -112,7 +118,7 @@ from escaped argument/tuple materialization, not the context.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,550 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,553 passed, 0 failed.
 - Focused: `Coroutine` 872/872, `ProcessorCoreLifecycle` 44/44, `ScriptCall` 595/595,
   `BasicModule` 305/305, `ModuleArgumentValidation` 16/16,
   `HotPathAllocationAnalyzer` 25/25.

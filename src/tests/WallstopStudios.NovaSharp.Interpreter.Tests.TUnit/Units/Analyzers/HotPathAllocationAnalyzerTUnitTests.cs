@@ -505,6 +505,32 @@ namespace Fixtures
         }
 
         [Test]
+        public async Task ReportsBoxedExistingScriptExecutionContextValueInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static object Create(
+            WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context)
+        {
+            return context;
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A boxed ScriptExecutionContext")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task ReportsCallbackAndExecutionContextFileScopes()
         {
             Diagnostic[] callbackDiagnostics = await AnalyzeAsync(

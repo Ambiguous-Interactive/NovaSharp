@@ -3167,6 +3167,69 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             await Assert.That(retained.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        public async Task VmDispatchDuringDirectInvocationIsNotMarkedDirect()
+        {
+            Script script = new();
+            ScriptExecutionContext retained = default;
+            int outerCalls = 0;
+            bool reentrantSawDirect = true;
+
+            LuaValue outer = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    outerCalls++;
+                    if (outerCalls == 1)
+                    {
+                        retained = context;
+                    }
+                    else
+                    {
+                        reentrantSawDirect = context.IsDirectCallbackInvocation;
+                    }
+
+                    return LuaValue.Nil;
+                }
+            );
+            LuaValue middle = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    script.Call(outer);
+                    return LuaValue.Nil;
+                }
+            );
+
+            script.Call(outer);
+            middle.Callback.Invoke(retained, Array.Empty<LuaValue>());
+
+            await Assert.That(outerCalls).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(reentrantSawDirect).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task RetainedDynamicContextObservesDirectInvocation()
+        {
+            Script script = new();
+            ScriptExecutionContext dynamicContext = script.CreateDynamicExecutionContext();
+            bool retainedObservedDirect = false;
+
+            LuaValue callee = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    retainedObservedDirect = dynamicContext.IsDirectCallbackInvocation;
+                    return LuaValue.Nil;
+                }
+            );
+
+            callee.Callback.Invoke(dynamicContext, Array.Empty<LuaValue>());
+
+            await Assert.That(retainedObservedDirect).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(dynamicContext.IsDirectCallbackInvocation)
+                .IsFalse()
+                .ConfigureAwait(false);
+        }
+
         private static int ReturnNoClassicValues(LuaState state)
         {
             return 0;

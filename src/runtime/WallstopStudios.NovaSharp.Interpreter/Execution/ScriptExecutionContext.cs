@@ -33,7 +33,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         private readonly CallbackFunction _callback;
         private readonly SourceRef _callingLocation;
         private readonly bool _isDynamicExecution;
-        private CallbackFunction.DirectInvocationState _directInvocationState;
+        private readonly long _identity;
+
+        [ThreadStatic]
+        private static List<long> ActiveDirectInvocations;
+
+        [ThreadStatic]
+        private static long NextIdentity;
 
         private readonly struct FixedCallArguments
         {
@@ -319,7 +325,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             _processor = p;
             _callback = callBackFunction;
             _callingLocation = sourceRef;
-            _directInvocationState = null;
+            _identity = ++NextIdentity;
         }
 
         /// <summary>
@@ -337,9 +343,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         {
             get
             {
-                CallbackFunction.DirectInvocationState state = _directInvocationState
-                    ?? _callback?.DirectInvocation;
-                return state != null && state.Depth > 0;
+                List<long> active = ActiveDirectInvocations;
+                if (active == null || _identity == 0)
+                {
+                    return false;
+                }
+
+                for (int i = active.Count - 1; i >= 0; i--)
+                {
+                    if (active[i] == _identity)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
         }
 
@@ -347,22 +365,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Marks direct callback invocation for the lifetime of the returned scope.
         /// </summary>
         /// <remarks>
-        /// The state object is created lazily on the owning callback and shared by every copy of
-        /// the context, so a callback that retains its context observes the direct invocation and
-        /// the VM dispatch path stays allocation-free.
+        /// Each context carries a per-thread identity that every copy shares. Direct invocations
+        /// register that identity in a thread-local stack, so retained copies observe the scope
+        /// while a reentrant VM dispatch gets a fresh identity and stays distinct. The stack is
+        /// created once per thread, keeping the VM dispatch path allocation-free.
         /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
-            if (_directInvocationState == null)
-            {
-                _directInvocationState =
-                    _callback != null
-                        ? _callback.DirectInvocation ??=
-                            new CallbackFunction.DirectInvocationState()
-                        : new CallbackFunction.DirectInvocationState();
-            }
-
-            return new DirectCallbackInvocationScope(_directInvocationState);
+            ActiveDirectInvocations ??= new List<long>(4);
+            ActiveDirectInvocations.Add(_identity);
+            return new DirectCallbackInvocationScope(_identity);
         }
 
         /// <summary>
@@ -370,12 +382,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </summary>
         internal readonly struct DirectCallbackInvocationScope : IDisposable
         {
-            private readonly CallbackFunction.DirectInvocationState _state;
+            private readonly long _identity;
 
-            internal DirectCallbackInvocationScope(CallbackFunction.DirectInvocationState state)
+            internal DirectCallbackInvocationScope(long identity)
             {
-                _state = state;
-                _state.Depth++;
+                _identity = identity;
             }
 
             /// <summary>
@@ -383,7 +394,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             /// </summary>
             public void Dispose()
             {
-                _state.Depth--;
+                List<long> active = ActiveDirectInvocations;
+                if (active == null)
+                {
+                    return;
+                }
+
+                for (int i = active.Count - 1; i >= 0; i--)
+                {
+                    if (active[i] == _identity)
+                    {
+                        active.RemoveAt(i);
+                        return;
+                    }
+                }
             }
         }
 

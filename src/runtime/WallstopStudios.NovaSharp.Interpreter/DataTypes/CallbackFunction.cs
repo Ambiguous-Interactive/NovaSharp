@@ -28,31 +28,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Tracks nested direct invocations started from a context owned by this callback.
-        /// Contexts are value types, so the state lives on the callback to stay visible to
-        /// every copy of the dispatch context.
-        /// </summary>
-        internal sealed class DirectInvocationState
-        {
-            /// <summary>
-            /// Gets or sets the number of active direct-invocation scopes.
-            /// </summary>
-            public int Depth { get; set; }
-        }
-
-        private DirectInvocationState _directInvocationState;
-
-        /// <summary>
-        /// Gets or sets the direct-invocation state shared with every context copy owned by
-        /// this callback binding. Created lazily by the first direct invocation.
-        /// </summary>
-        internal DirectInvocationState DirectInvocation
-        {
-            get { return _directInvocationState; }
-            set { _directInvocationState = value; }
-        }
-
-        /// <summary>
         /// Gets the name of the function
         /// </summary>
         public string Name { get; private set; }
