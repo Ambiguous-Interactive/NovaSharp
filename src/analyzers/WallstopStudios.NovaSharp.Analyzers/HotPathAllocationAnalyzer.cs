@@ -84,6 +84,21 @@ namespace WallstopStudios.NovaSharp.Analyzers
 
             if (operation is IObjectCreationOperation objectCreation)
             {
+                if (
+                    objectCreation.Type is INamedTypeSymbol createdType
+                    && IsScriptExecutionContext(createdType)
+                )
+                {
+                    if (!createdType.IsValueType)
+                    {
+                        return "A ScriptExecutionContext";
+                    }
+
+                    // Creating a value-type context does not allocate. Boxing it to object or
+                    // an interface does, so only report conversions that allocate.
+                    return IsBoxed(objectCreation) ? "A boxed ScriptExecutionContext" : null;
+                }
+
                 return GetAllocationDescription(objectCreation.Type);
             }
 
@@ -210,11 +225,6 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 return "A List<LuaValue>";
             }
 
-            if (IsScriptExecutionContext(namedType))
-            {
-                return "A ScriptExecutionContext";
-            }
-
             return null;
         }
 
@@ -229,10 +239,37 @@ namespace WallstopStudios.NovaSharp.Analyzers
 
         private static bool IsScriptExecutionContext(INamedTypeSymbol type)
         {
-            // Execution contexts are value types and never allocate; the rule only guards
-            // against reintroducing a heap-allocated context on a hot path.
-            return !type.IsValueType
-                && type.ToDisplayString() == ScriptExecutionContextMetadataName;
+            return type.ToDisplayString() == ScriptExecutionContextMetadataName;
+        }
+
+        private static bool IsBoxed(IOperation operation)
+        {
+            // The operation creates a value type, so any conversion to a reference type is
+            // a boxing conversion.
+            IOperation current = operation;
+            while (current.Parent != null)
+            {
+                if (current.Parent is IConversionOperation conversion)
+                {
+                    if (conversion.Type?.IsReferenceType == true)
+                    {
+                        return true;
+                    }
+
+                    current = conversion;
+                    continue;
+                }
+
+                if (current.Parent is IParenthesizedOperation)
+                {
+                    current = current.Parent;
+                    continue;
+                }
+
+                break;
+            }
+
+            return false;
         }
 
         private static bool IsLuaValueType(ITypeSymbol type)

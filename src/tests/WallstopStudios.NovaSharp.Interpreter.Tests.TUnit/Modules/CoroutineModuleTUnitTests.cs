@@ -2521,10 +2521,67 @@ return first, second
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CoroutineCreationAndResumeDispatchPreservesValues(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local function producer(n)
+                    local total = 0
+                    for i = 1, n do
+                        total = total + i
+                        coroutine.yield(total, tostring(total))
+                    end
+                    return total
+                end
+
+                local co = coroutine.create(function() return producer(4) end)
+                local ok1, first, firstText = coroutine.resume(co)
+                local ok2, second, secondText = coroutine.resume(co)
+                local ok3, third, thirdText = coroutine.resume(co)
+                local ok4, fourth, fourthText = coroutine.resume(co)
+                local ok5, final = coroutine.resume(co)
+                print(ok1, first, firstText, ok2, second, secondText, ok3, third, thirdText)
+                print(ok4, fourth, fourthText, ok5, final)
+
+                local inner = coroutine.create(function()
+                    local ok, text = pcall(tostring, setmetatable({}, {
+                        __tostring = function() return 'ctx' end,
+                    }))
+                    coroutine.yield(ok, text)
+                    return 'done'
+                end)
+                local a, ok, text = coroutine.resume(inner)
+                local b, done = coroutine.resume(inner)
+                print(a, ok, text, b, done)
+
+                return ok1, first, ok2, second, ok3, third, ok4, fourth, ok5, final
+            "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(result.Tuple.Length).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Number).IsEqualTo(6d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[7].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[8].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[9].Number).IsEqualTo(10d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task CoroutineCreationDoesNotPreallocateValueStorage()
         {
             Script script = new(CoreModulePresets.Complete);
-            LuaValue function = script.DoString("return function() return 1 end");
+            LuaValue function = script.Call(script.LoadString("return function() return 1 end"));
 
             for (int i = 0; i < 16; i++)
             {

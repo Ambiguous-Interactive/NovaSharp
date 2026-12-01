@@ -10,9 +10,9 @@ create/resume scoreboard:
 
 1. `ScriptExecutionContext` was a class allocated once per contextful CLR callback. It is
    now a value type: the VM hands each callback a stack copy instead of a heap object.
-   Direct-invocation state lives in a lazily created object shared by the copies of one
-   dispatch, so reentrancy and direct-callback semantics are unchanged and the VM dispatch
-   path allocates nothing.
+   Direct-invocation state lives in a lazily created object owned by the callback binding,
+   so every copy of the dispatch context (including a retained copy) observes the direct
+   invocation, reentrancy is preserved, and the VM dispatch path allocates nothing.
 2. `FastStack` no longer allocates a backing array when asked for zero starting capacity,
    and both VM stacks start empty. Coroutines and `new Script()` grow their stacks
    geometrically on first use instead of reserving 512 value slots (about 16 KiB) up
@@ -65,18 +65,18 @@ from escaped argument/tuple materialization, not the context.
 
 - `Execution/ScriptExecutionContext.cs`: class → struct. `CallingLocation` and
   `IsDynamicExecution` are readonly fields; `HasProcessor` replaces null checks.
-  `EnterDirectCallbackInvocation` lazily creates a depth-counted state object so the
-  VM dispatch path stays allocation-free while direct host invocations keep the
-  save/restore contract.
+  `CallbackFunction` owns the lazily created depth-counted direct-invocation state so
+  retained context copies observe it, while the VM dispatch path stays allocation-free
+  and direct host invocations keep the save/restore contract.
 - `DataStructs/FastStack.cs`: a zero starting capacity uses `Array.Empty<T>()`, so no
   backing array is allocated until the first push.
 - `Execution/VM/VmStackDefaults.cs`: both stacks start at zero and grow on demand.
 - `IScriptPrivateResource.cs`: the resource/context ownership check is factored into a
   script-level helper, and a context overload keeps `Coroutine.Resume` from boxing the
   context inside the ownership guard.
-- `HotPathAllocationAnalyzer`: `NS1001` only reports `ScriptExecutionContext`
-  construction when the type is a reference type, so the rule still guards against
-  reintroducing a heap context.
+- `HotPathAllocationAnalyzer`: `NS1001` reports `ScriptExecutionContext`
+  construction when it allocates: a class context, or a value-type context boxed to
+  `object`/an interface. Unboxed value-type construction stays clean.
 - `scripts/lint/check-vm-hotpath-allocations.py`: dropped the obsolete textual
   `new ScriptExecutionContext` rule; the compiled analyzer remains the complete guard.
 - Six obsolete `#pragma warning disable NS1001` context suppressions removed.
@@ -93,9 +93,17 @@ from escaped argument/tuple materialization, not the context.
 - `FixedDynValueCallToCallbackViewAvoidsContextAllocation` now asserts both contextful
   and contextless callback-view calls allocate 0 bytes; it fails on the old class
   context (nonzero for contextful).
+- `ScriptExecutionContextTUnitTests.RetainedContextObservesDirectInvocationFromSiblingCopy`
+  proves a callback that retained its context sees a direct invocation started through
+  another copy; it fails with per-copy state.
 - `HotPathAllocationAnalyzerTUnitTests.IgnoresValueTypeScriptExecutionContextInHotPath`
-  is the negative control; `ReportsHeapAllocatedScriptExecutionContextInHotPath` keeps
-  the class-stub positive control.
+  is the unboxed negative control;
+  `ReportsBoxedValueTypeScriptExecutionContextInHotPath` covers boxing, and
+  `ReportsHeapAllocatedScriptExecutionContextInHotPath` keeps the class-stub control.
+- `CoroutineCreationAndResumeDispatchPreservesValues` adds the required Lua fixture
+  (`CoroutineCreationAndResumeDispatchPreservesValues.lua`): two coroutines, four yields,
+  a `pcall(tostring, ...)` override inside a coroutine, and the final resume. Output is
+  identical on reference Lua 5.1–5.5.
 - Capacity tests now assert lazy growth (`Capacity` starts at 0, grows past the workload
   depth) instead of a 512-slot seed.
 - Unbound-context tests use `default` and the `ArgumentException` contract.
@@ -103,19 +111,20 @@ from escaped argument/tuple materialization, not the context.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,543 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,550 passed, 0 failed.
 - Focused: `Coroutine` 872/872, `ProcessorCoreLifecycle` 44/44, `ScriptCall` 595/595,
   `BasicModule` 305/305, `ModuleArgumentValidation` 16/16,
   `HotPathAllocationAnalyzer` 25/25.
 - Lua fixture corpus against reference Lua 5.1–5.5 (`run-lua-fixtures-fast.sh` +
-  `compare-lua-outputs.py`), full corpus: 5.1 1045 match / 237 both-error / 0 mismatch;
-  5.2 835 / 179 / 0; 5.3 1019 / 293 / 0; 5.4 1139 / 302 / 2; 5.5 1192 / 314 / 0. The two
+  `compare-lua-outputs.py`), full corpus: 5.1 1046 match / 237 both-error / 0 mismatch;
+  5.2 836 / 179 / 0; 5.3 1020 / 293 / 0; 5.4 1140 / 302 / 2; 5.5 1193 / 314 / 0. The two
   5.4 mismatches are the pre-existing
   `OperationsUseVersionedIndexingAndLength` and
   `GenericForClosingValueFollowsLexicalExitOrder` cases recorded in sessions 230 and 240.
 - `bash scripts/packaging/build-unity-package.sh` — the netstandard2.1 Unity package
   builds with the value-type context.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean, self-tests included.
+- `python3 tools/test_lua_fixture_metadata.py` — 6/6 passed after regenerating the corpus.
 - `dotnet tool run csharpier check .` — clean.
 
 ## Follow-ups

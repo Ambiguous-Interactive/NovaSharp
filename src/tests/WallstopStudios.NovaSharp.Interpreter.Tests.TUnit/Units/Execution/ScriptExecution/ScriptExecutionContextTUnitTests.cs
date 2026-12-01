@@ -3136,6 +3136,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             return 1;
         }
 
+        [global::TUnit.Core.Test]
+        public async Task RetainedContextObservesDirectInvocationFromSiblingCopy()
+        {
+            Script script = new();
+            ScriptExecutionContext retained = default;
+            bool retainedObservedDirect = false;
+
+            LuaValue capture = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    retained = context;
+                    return LuaValue.Nil;
+                }
+            );
+            script.Call(capture);
+
+            LuaValue callee = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    retainedObservedDirect = retained.IsDirectCallbackInvocation;
+                    return LuaValue.FromBoolean(context.IsDirectCallbackInvocation);
+                }
+            );
+
+            LuaValue directResult = callee.Callback.Invoke(retained, Array.Empty<LuaValue>());
+
+            await Assert.That(directResult.Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(retainedObservedDirect).IsTrue().ConfigureAwait(false);
+            await Assert.That(retained.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
+        }
+
         private static int ReturnNoClassicValues(LuaState state)
         {
             return 0;

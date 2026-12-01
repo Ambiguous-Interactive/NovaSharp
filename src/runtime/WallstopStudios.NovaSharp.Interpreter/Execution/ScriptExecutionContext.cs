@@ -33,18 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         private readonly CallbackFunction _callback;
         private readonly SourceRef _callingLocation;
         private readonly bool _isDynamicExecution;
-        private DirectInvocationState _directInvocationState;
-
-        /// <summary>
-        /// Tracks nested direct callback invocations for every copy of one dispatch.
-        /// </summary>
-        internal sealed class DirectInvocationState
-        {
-            /// <summary>
-            /// Gets or sets the number of active direct-invocation scopes.
-            /// </summary>
-            public int Depth { get; set; }
-        }
+        private CallbackFunction.DirectInvocationState _directInvocationState;
 
         private readonly struct FixedCallArguments
         {
@@ -344,20 +333,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <see cref="CallbackFunction.Invoke(ScriptExecutionContext, IList{LuaValue}, bool)"/>
         /// rather than through the VM's dispatch.
         /// </summary>
-        internal bool IsDirectCallbackInvocation =>
-            _directInvocationState != null && _directInvocationState.Depth > 0;
+        internal bool IsDirectCallbackInvocation
+        {
+            get
+            {
+                CallbackFunction.DirectInvocationState state = _directInvocationState
+                    ?? _callback?.DirectInvocation;
+                return state != null && state.Depth > 0;
+            }
+        }
 
         /// <summary>
         /// Marks direct callback invocation for the lifetime of the returned scope.
         /// </summary>
         /// <remarks>
-        /// The state object is created lazily and shared by every copy of this context, so the
-        /// struct itself stays allocation-free on the VM dispatch path where direct invocation
-        /// never happens.
+        /// The state object is created lazily on the owning callback and shared by every copy of
+        /// the context, so a callback that retains its context observes the direct invocation and
+        /// the VM dispatch path stays allocation-free.
         /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
-            _directInvocationState ??= new DirectInvocationState();
+            if (_directInvocationState == null)
+            {
+                _directInvocationState =
+                    _callback != null
+                        ? _callback.DirectInvocation ??=
+                            new CallbackFunction.DirectInvocationState()
+                        : new CallbackFunction.DirectInvocationState();
+            }
+
             return new DirectCallbackInvocationScope(_directInvocationState);
         }
 
@@ -366,9 +370,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </summary>
         internal readonly struct DirectCallbackInvocationScope : IDisposable
         {
-            private readonly DirectInvocationState _state;
+            private readonly CallbackFunction.DirectInvocationState _state;
 
-            internal DirectCallbackInvocationScope(DirectInvocationState state)
+            internal DirectCallbackInvocationScope(CallbackFunction.DirectInvocationState state)
             {
                 _state = state;
                 _state.Depth++;

@@ -45,9 +45,9 @@ allocations in the VM opcode and Lua-call hot paths:
 - `LuaValue` array creation (`new LuaValue[...]`, implicit `new[]`, collection
   expressions, and target-typed initializers);
 - `List<LuaValue>` construction, including collection expressions; and
-- `ScriptExecutionContext` construction **when the type is heap allocated**.
-  Execution contexts are value types, so constructing one is allocation-free;
-  the rule only fires if the context becomes a class again.
+- `ScriptExecutionContext` construction **when it allocates**: either the type is
+  a class, or a value-type context is boxed to `object`/an interface. Constructing
+  an unboxed value-type context is allocation-free and is not reported.
 
 The reported file scope mirrors the former regex guard: `DataTypes/CallbackFunction.cs`,
 `Execution/ScriptExecutionContext.cs`, and every file under `Execution/VM/`.

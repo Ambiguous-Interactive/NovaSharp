@@ -464,6 +464,30 @@ namespace Fixtures
 {
     public static class Allocations
     {
+        public static void Create()
+        {
+            WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context = new();
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsBoxedValueTypeScriptExecutionContextInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
         public static object Create()
         {
             return new WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext();
@@ -476,7 +500,8 @@ namespace Fixtures
                 )
                 .ConfigureAwait(false);
 
-            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+            await AssertSingleDiagnosticAsync(diagnostics, "A boxed ScriptExecutionContext")
+                .ConfigureAwait(false);
         }
 
         [Test]
