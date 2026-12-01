@@ -81,10 +81,10 @@ from escaped argument/tuple materialization, not the context.
   script-level helper, and a context overload keeps `Coroutine.Resume` from boxing the
   context inside the ownership guard.
 - `HotPathAllocationAnalyzer`: `NS1001` reports `ScriptExecutionContext`
-  construction when it allocates: a class context, or any boxing conversion of a
+  construction when it allocates: a class context, any boxing conversion of a
   value-type context (`ScriptExecutionContext` or a `Nullable<ScriptExecutionContext>`)
-  to `object`/an interface, including boxing an existing value. Unboxed value-type
-  construction stays clean.
+  to `object`/an interface, or an `object`-declared method call such as `GetType()` that
+  boxes the receiver. Unboxed value-type construction stays clean.
 - `scripts/lint/check-vm-hotpath-allocations.py`: dropped the obsolete textual
   `new ScriptExecutionContext` rule; the compiled analyzer remains the complete guard.
 - Six obsolete `#pragma warning disable NS1001` context suppressions removed.
@@ -113,8 +113,9 @@ from escaped argument/tuple materialization, not the context.
   `ReportsBoxedValueTypeScriptExecutionContextInHotPath` covers boxing a fresh value,
   `ReportsBoxedExistingScriptExecutionContextValueInHotPath` and
   `ReportsBoxedNullableScriptExecutionContextValueInHotPath` cover existing and nullable
-  values, and `ReportsHeapAllocatedScriptExecutionContextInHotPath` keeps the class-stub
-  control.
+  values, `ReportsObjectMethodInvocationOnScriptExecutionContextInHotPath` covers boxed
+  receiver calls, and `ReportsHeapAllocatedScriptExecutionContextInHotPath` keeps the
+  class-stub control.
 - `CoroutineCreationAndResumeDispatchPreservesValues` adds the required Lua fixture
   (`CoroutineCreationAndResumeDispatchPreservesValues.lua`): two coroutines, four yields,
   a `pcall(tostring, ...)` override inside a coroutine, and the final resume. The Lua
@@ -128,7 +129,7 @@ from escaped argument/tuple materialization, not the context.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,556 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,557 passed, 0 failed.
 - Focused: `Coroutine` 872/872, `ProcessorCoreLifecycle` 44/44, `ScriptCall` 595/595,
   `BasicModule` 305/305, `ModuleArgumentValidation` 16/16,
   `HotPathAllocationAnalyzer` 25/25.

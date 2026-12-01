@@ -43,7 +43,8 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 OperationKind.ObjectCreation,
                 OperationKind.ArrayCreation,
                 OperationKind.CollectionExpression,
-                OperationKind.Conversion
+                OperationKind.Conversion,
+                OperationKind.Invocation
             );
         }
 
@@ -105,6 +106,19 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 && IsScriptExecutionContextValue(conversion.Operand.Type)
             )
             {
+                return "A boxed ScriptExecutionContext";
+            }
+
+            if (
+                operation is IInvocationOperation invocation
+                && invocation.Instance != null
+                && invocation.TargetMethod.ContainingType != null
+                && invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object
+                && IsScriptExecutionContextValue(invocation.Instance.Type)
+            )
+            {
+                // Object methods declared on System.Object require a boxed receiver for a
+                // value-type context that does not override them.
                 return "A boxed ScriptExecutionContext";
             }
 
