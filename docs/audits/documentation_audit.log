@@ -155,22 +155,22 @@ Found 217 undocumented public/internal type declarations.
   - line 812: missing XML docs for `class CoroutineSelfCloseException`
   - line 814: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
-  - line 56: missing XML docs for `Options`
-  - line 57: missing XML docs for `Limit`
-  - line 58: missing XML docs for `Executed`
-  - line 82: missing XML docs for `ReturnAddress`
-  - line 84: missing XML docs for `ErrorHandler`
-  - line 86: missing XML docs for `Continuation`
-  - line 88: missing XML docs for `ErrorHandlerBeforeUnwind`
-  - line 90: missing XML docs for `HasErrorHandlerBeforeUnwind`
-  - line 92: missing XML docs for `ReturnFlags`
-  - line 103: missing XML docs for `HasActiveSandboxInstructionBudget`
-  - line 105: missing XML docs for `EnterNativeInstructionBudget()`
-  - line 123: missing XML docs for `struct NativeInstructionBudgetScope`
-  - line 132: missing XML docs for `Dispose()`
-  - line 141: missing XML docs for `ChargeSandboxInstruction()`
-  - line 2369: missing XML docs for `Count`
-  - line 3631: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 57: missing XML docs for `Options`
+  - line 58: missing XML docs for `Limit`
+  - line 59: missing XML docs for `Executed`
+  - line 83: missing XML docs for `ReturnAddress`
+  - line 85: missing XML docs for `ErrorHandler`
+  - line 87: missing XML docs for `Continuation`
+  - line 89: missing XML docs for `ErrorHandlerBeforeUnwind`
+  - line 91: missing XML docs for `HasErrorHandlerBeforeUnwind`
+  - line 93: missing XML docs for `ReturnFlags`
+  - line 104: missing XML docs for `HasActiveSandboxInstructionBudget`
+  - line 106: missing XML docs for `EnterNativeInstructionBudget()`
+  - line 124: missing XML docs for `struct NativeInstructionBudgetScope`
+  - line 133: missing XML docs for `Dispose()`
+  - line 142: missing XML docs for `ChargeSandboxInstruction()`
+  - line 2370: missing XML docs for `Count`
+  - line 3952: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`

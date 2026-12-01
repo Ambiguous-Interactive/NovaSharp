@@ -230,6 +230,13 @@ ALLOWLIST = [
     AllowedMatch(
         "new-script-execution-context",
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
+        "InternalExecCall",
+        re.compile(r"ScriptExecutionContext\s+continuationContext\s*=\s*new\s*\("),
+        "CLR-tail continuation invocation allocates context until A5 span-based callback APIs remove it.",
+    ),
+    AllowedMatch(
+        "new-script-execution-context",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
         "ExecRet",
         re.compile(r"ScriptExecutionContext\s+executionContext\s*=\s*new\s*\("),
         "Continuation invocation allocates context until A5 removes hot continuation context materialization.",

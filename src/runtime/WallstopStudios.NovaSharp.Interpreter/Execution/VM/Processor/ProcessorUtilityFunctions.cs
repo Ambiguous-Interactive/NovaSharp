@@ -130,6 +130,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        private void CheckClrCallYieldBoundary()
+        {
+            for (int i = 0; i < _executionStack.Count; i++)
+            {
+                if ((_executionStack.Peek(i).Flags & CallStackItemFlags.CannotYield) != 0)
+                {
+                    throw ScriptRuntimeException.CannotYield();
+                }
+            }
+        }
+
         private int ScheduleBinaryMetamethod(
             LuaValue left,
             LuaValue right,

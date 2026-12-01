@@ -37,7 +37,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             | CallStackItemFlags.ResumeEntryPointBit
             | CallStackItemFlags.CallEntryPointBit
             | CallStackItemFlags.LibraryCallEntryBit
-            | CallStackItemFlags.VmCloseCallEntryBit;
+            | CallStackItemFlags.VmCloseCallEntryBit
+            | CallStackItemFlags.CannotYield;
 
         private static readonly LuaValue ReplayCloseResult = LuaValue.NewCallbackView(static args =>
             args[0]
@@ -2488,7 +2489,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool hasUnwindHandler,
             bool allowTailCallFrameReuse,
             CallStackItemFlags returnFlags,
-            bool discardResult = false
+            bool discardResult = false,
+            bool cannotYield = false
         )
         {
             LuaValue fn = _valueStack.Peek(argsCount);
@@ -2496,6 +2498,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (thisCall)
             {
                 Flags |= CallStackItemFlags.MethodCall;
+            }
+
+            if (cannotYield)
+            {
+                Flags |= CallStackItemFlags.CannotYield;
             }
             bool canReuseTailCallFrame =
                 allowTailCallFrameReuse
@@ -2588,6 +2595,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     ValidateCallYield(ret);
                 }
 
+                bool frameCannotYield = (frame.Flags & CallStackItemFlags.CannotYield) != 0;
+                LuaValue frameUnwindHandler = frame.HasErrorHandlerBeforeUnwind
+                    ? frame.ErrorHandlerBeforeUnwind
+                    : LuaValue.Nil;
+                bool frameHasUnwindHandler = frame.HasErrorHandlerBeforeUnwind;
+                if (
+                    frame.Continuation != null
+                    && ret.Type is not DataType.TailCallRequest and not DataType.YieldRequest
+                )
+                {
+                    CallbackFunction continuation = frame.Continuation;
+#pragma warning disable NS1001 // CLR-tail continuations are a cold protected/iterator path until A5 span callbacks remove the context.
+                    ScriptExecutionContext continuationContext = new(
+                        this,
+                        continuation,
+                        callingSourceRef
+                    );
+#pragma warning restore NS1001
+                    ret = continuation.HasArgumentViewCallback
+                        ? continuation.InvokeArgumentViewFixed(continuationContext, ret)
+                        : continuation.InvokeLegacyFixed(continuationContext, ret);
+                    if (ret.Type == DataType.TailCallRequest)
+                    {
+                        // The continuation already ran and returns a fully formed request;
+                        // only carry its error handler forward as a fallback.
+                        _valueStack.Push(ret);
+                        CallbackFunction continuationErrorHandler = frame.ErrorHandler;
+                        CallStackItemPool.Return(_executionStack.Pop());
+                        return InternalCheckForTailRequests(
+                            instructionPtr,
+                            allowTailCallFrameReuse,
+                            returnFlags,
+                            discardResult,
+                            outerContinuation: null,
+                            outerErrorHandler: continuationErrorHandler,
+                            outerCannotYield: frameCannotYield,
+                            outerUnwindHandler: frameUnwindHandler,
+                            outerHasUnwindHandler: frameHasUnwindHandler
+                        );
+                    }
+
+                    ret = AdjustCallResult(ret, returnFlags);
+                    if (ret.Type == DataType.YieldRequest)
+                    {
+                        ValidateCallYield(ret);
+                    }
+                }
+
                 if (
                     !discardResult
                     || ret.Type == DataType.YieldRequest
@@ -2597,13 +2652,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _valueStack.Push(ret);
                 }
 
+                CallbackFunction frameContinuation = frame.Continuation;
+                CallbackFunction frameErrorHandler = frame.ErrorHandler;
                 CallStackItemPool.Return(_executionStack.Pop());
 
                 return InternalCheckForTailRequests(
                     instructionPtr,
                     allowTailCallFrameReuse,
                     returnFlags,
-                    discardResult
+                    discardResult,
+                    frameContinuation,
+                    frameErrorHandler,
+                    frameCannotYield,
+                    frameUnwindHandler,
+                    frameHasUnwindHandler
                 );
             }
             else if (fn.Type == DataType.Function)
@@ -2682,7 +2744,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     hasUnwindHandler: hasUnwindHandler,
                     allowTailCallFrameReuse: allowTailCallFrameReuse,
                     returnFlags: returnFlags,
-                    discardResult: discardResult
+                    discardResult: discardResult,
+                    cannotYield: cannotYield
                 );
             }
 
@@ -2929,7 +2992,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             System.Diagnostics.Debug.Assert(object.ReferenceEquals(csi, popped));
 
             CallbackFunction continuation = csi.Continuation;
+            CallbackFunction frameErrorHandler = csi.ErrorHandler;
             CallStackItemFlags returnFlags = csi.Flags & OperatorCallFlags;
+            bool frameCannotYield = (csi.Flags & CallStackItemFlags.CannotYield) != 0;
             bool discardResult =
                 csi.DiscardResult
                 && continuation == null
@@ -2953,7 +3018,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             retpoint,
                             allowTailCallFrameReuse: false,
                             returnFlags,
-                            discardResult: csi.DiscardResult
+                            discardResult: csi.DiscardResult,
+                            outerCannotYield: frameCannotYield
                         );
                     }
                 }
@@ -2977,7 +3043,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 #pragma warning restore NS1001
                     : continuation.InvokeLegacyFixed(executionContext, continuationArgument);
 
-                _valueStack.Push(AdjustCallResult(continuationReturn, returnFlags));
+                if (continuationReturn.Type == DataType.TailCallRequest)
+                {
+                    _valueStack.Push(continuationReturn);
+                    retpoint = InternalCheckForTailRequests(
+                        retpoint,
+                        allowTailCallFrameReuse: false,
+                        returnFlags,
+                        discardResult: false,
+                        outerErrorHandler: frameErrorHandler,
+                        outerCannotYield: frameCannotYield
+                    );
+                }
+                else
+                {
+                    if (continuationReturn.Type == DataType.YieldRequest)
+                    {
+                        if (frameCannotYield)
+                        {
+                            throw ScriptRuntimeException.CannotYield();
+                        }
+
+                        ValidateCallYield(continuationReturn);
+                    }
+
+                    _valueStack.Push(AdjustCallResult(continuationReturn, returnFlags));
+                }
             }
 
             return retpoint;
@@ -2994,13 +3085,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             CheckLua51OperatorYieldBoundary();
+            CheckClrCallYieldBoundary();
         }
 
         private int InternalCheckForTailRequests(
             int instructionPtr,
             bool allowTailCallFrameReuse,
             CallStackItemFlags returnFlags,
-            bool discardResult = false
+            bool discardResult = false,
+            CallbackFunction outerContinuation = null,
+            CallbackFunction outerErrorHandler = null,
+            bool outerCannotYield = false,
+            LuaValue outerUnwindHandler = default,
+            bool outerHasUnwindHandler = false
         )
         {
             LuaValue tail = _valueStack.Peek(0);
@@ -3010,6 +3107,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.Pop(); // discard tail call request
 
                 TailCallData tcd = tail.TailCallData;
+                if (
+                    outerContinuation != null
+                    || outerErrorHandler != null
+                    || outerCannotYield
+                    || outerHasUnwindHandler
+                )
+                {
+                    // The dispatching CLR frame owned state that the returned request
+                    // must carry forward.
+                    bool cannotYield = tcd.CannotYield || outerCannotYield;
+                    TailCallData composed = new()
+                    {
+                        Function = tcd.Function,
+                        Args = tcd.Args,
+                        CannotYield = cannotYield,
+                        Continuation = ComposeContinuations(
+                            tcd.Continuation,
+                            outerContinuation,
+                            cannotYield
+                        ),
+                        ErrorHandler = ComposeErrorHandlers(
+                            tcd.ErrorHandler,
+                            outerErrorHandler,
+                            outerContinuation,
+                            outerUnwindHandler,
+                            outerHasUnwindHandler
+                        ),
+                    };
+                    bool useOuterUnwind = tcd.ErrorHandler == null && outerHasUnwindHandler;
+                    if (tcd.HasErrorHandlerBeforeUnwind || useOuterUnwind)
+                    {
+                        composed.ErrorHandlerBeforeUnwind = ComposePreUnwindHandlers(
+                            tcd.ErrorHandlerBeforeUnwindValue,
+                            tcd.HasErrorHandlerBeforeUnwind,
+                            outerUnwindHandler,
+                            useOuterUnwind
+                        );
+                    }
+
+                    tcd = composed;
+                }
 
                 _valueStack.Push(tcd.Function);
 
@@ -3030,7 +3168,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     tcd.HasErrorHandlerBeforeUnwind,
                     allowTailCallFrameReuse,
                     returnFlags,
-                    discardResult
+                    discardResult,
+                    tcd.CannotYield
                 );
             }
             else if (tail.Type == DataType.YieldRequest)
@@ -3048,6 +3187,188 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             return instructionPtr;
+        }
+
+        private static CallbackFunction ComposeContinuations(
+            CallbackFunction inner,
+            CallbackFunction outer,
+            bool cannotYield = false
+        )
+        {
+            if (inner == null)
+            {
+                return outer;
+            }
+
+            if (outer == null)
+            {
+                return inner;
+            }
+
+            return new CallbackFunction(
+                (context, args) =>
+                {
+                    LuaValue innerResult = InvokeContinuationArguments(context, inner, args);
+                    if (innerResult.Type == DataType.YieldRequest)
+                    {
+                        throw ScriptRuntimeException.CannotYield();
+                    }
+
+                    if (innerResult.Type == DataType.TailCallRequest)
+                    {
+                        return LuaValue.NewTailCallReq(
+                            ComposeTailRequest(
+                                innerResult.TailCallData,
+                                outerContinuation: outer,
+                                outerErrorHandler: null,
+                                cannotYield: cannotYield
+                            )
+                        );
+                    }
+
+                    return InvokeContinuationValue(context, outer, innerResult);
+                },
+                "continuation"
+            );
+        }
+
+        private static TailCallData ComposeTailRequest(
+            TailCallData tail,
+            CallbackFunction outerContinuation,
+            CallbackFunction outerErrorHandler,
+            bool cannotYield
+        )
+        {
+            bool composedCannotYield = tail.CannotYield || cannotYield;
+            TailCallData composed = new()
+            {
+                Function = tail.Function,
+                Args = tail.Args,
+                CannotYield = composedCannotYield,
+                Continuation = ComposeContinuations(
+                    tail.Continuation,
+                    outerContinuation,
+                    composedCannotYield
+                ),
+                ErrorHandler = ComposeErrorHandlers(
+                    tail.ErrorHandler,
+                    outerErrorHandler,
+                    outerContinuation
+                ),
+            };
+            if (tail.HasErrorHandlerBeforeUnwind)
+            {
+                composed.ErrorHandlerBeforeUnwind = tail.ErrorHandlerBeforeUnwindValue;
+            }
+
+            return composed;
+        }
+
+        private static LuaValue ComposePreUnwindHandlers(
+            LuaValue inner,
+            bool hasInner,
+            LuaValue outer,
+            bool hasOuter
+        )
+        {
+            if (!hasOuter)
+            {
+                return inner;
+            }
+
+            if (!hasInner)
+            {
+                return outer;
+            }
+
+            return LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    LuaValue currentError = context.Call(inner, args[0]);
+                    return context.Call(outer, currentError);
+                },
+                "xpcall"
+            );
+        }
+
+        private static CallbackFunction ComposeErrorHandlers(
+            CallbackFunction inner,
+            CallbackFunction outer,
+            CallbackFunction outerContinuation,
+            LuaValue outerUnwindHandler = default,
+            bool hasOuterUnwindHandler = false
+        )
+        {
+            if (inner == null)
+            {
+                return outer;
+            }
+
+            return new CallbackFunction(
+                (context, args) =>
+                {
+                    try
+                    {
+                        LuaValue innerResult = InvokeContinuationValue(context, inner, args[0]);
+                        if (innerResult.Type == DataType.YieldRequest)
+                        {
+                            throw ScriptRuntimeException.CannotYield();
+                        }
+
+                        if (innerResult.Type == DataType.TailCallRequest)
+                        {
+                            // Error handlers cannot yield; run recovery tails before
+                            // the outer continuation sees their value.
+                            innerResult = context.CompleteTailCall(innerResult);
+                        }
+
+                        return outerContinuation == null
+                            ? innerResult
+                            : InvokeContinuationValue(context, outerContinuation, innerResult);
+                    }
+                    catch (ScriptRuntimeException ex)
+                    {
+                        if (hasOuterUnwindHandler)
+                        {
+                            context.PerformMessageDecorationBeforeUnwind(outerUnwindHandler, ex);
+                        }
+
+                        if (outer == null)
+                        {
+                            throw;
+                        }
+
+                        LuaValue errorObject = ex.GetCaughtErrorObject(
+                            context.Script.CompatibilityVersion
+                        );
+                        return InvokeContinuationValue(context, outer, errorObject);
+                    }
+                },
+                "error-handler"
+            );
+        }
+
+        private static LuaValue InvokeContinuationArguments(
+            ScriptExecutionContext context,
+            CallbackFunction callback,
+            CallbackArguments args
+        )
+        {
+            LuaValue[] values = args.GetArray();
+            return callback.HasArgumentViewCallback
+                ? callback.InvokeArgumentViewStack(context, values, 0, values.Length, false)
+                : callback.InvokeLegacy(context, values, false);
+        }
+
+        private static LuaValue InvokeContinuationValue(
+            ScriptExecutionContext context,
+            CallbackFunction callback,
+            LuaValue value
+        )
+        {
+            return callback.HasArgumentViewCallback
+                ? callback.InvokeArgumentViewFixed(context, value)
+                : callback.InvokeLegacyFixed(context, value);
         }
 
         private static LuaValue AdjustCallResult(LuaValue result, CallStackItemFlags returnFlags)

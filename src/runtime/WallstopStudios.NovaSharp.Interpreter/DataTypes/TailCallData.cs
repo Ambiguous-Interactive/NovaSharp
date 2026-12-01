@@ -94,6 +94,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Gets or sets a value indicating whether the tail call runs inside a non-yieldable
+        /// classic-library boundary. A <c>coroutine.yield</c> raised by the tail target or its
+        /// continuation is reported as an error instead of suspending the coroutine.
+        /// </summary>
+        public bool CannotYield { get; set; }
+
+        /// <summary>
         /// Gets a value indicating whether an error handler was explicitly supplied for execution
         /// before stack unwinding.
         /// </summary>

@@ -1,0 +1,2 @@
+WallstopStudios.NovaSharp.Interpreter.DataTypes.TailCallData.CannotYield.get -> bool
+WallstopStudios.NovaSharp.Interpreter.DataTypes.TailCallData.CannotYield.set -> void
