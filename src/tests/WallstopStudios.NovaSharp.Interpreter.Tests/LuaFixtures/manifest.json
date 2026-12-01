@@ -23894,7 +23894,7 @@
       "expects_error": false
     },
     {
-      "path": "CoroutineModuleTUnitTests/CoroutineCreationAndResumeDispatchPreservesValues_2.lua",
+      "path": "CoroutineModuleTUnitTests/CoroutineCreationAndResumeDispatchPreservesValues.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2531",
       "test": "CoroutineModuleTUnitTests.CoroutineCreationAndResumeDispatchPreservesValues",
       "lua_versions": [

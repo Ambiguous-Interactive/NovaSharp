@@ -32,4 +32,10 @@ local function producer(n)
                 local b, done = coroutine.resume(inner)
                 print(a, ok, text, b, done)
 
-                return ok1, first, ok2, second, ok3, third, ok4, fourth, ok5, final
+                assert(ok1 and firstText == '1' and ok2 and secondText == '3')
+                assert(ok3 and thirdText == '6' and ok4 and fourthText == '10')
+                assert(ok5 and final == 10)
+                assert(a and ok and text == 'ctx' and b and done == 'done')
+
+                return ok1, first, ok2, second, ok3, third, ok4, fourth, ok5, final,
+                    ok, text, done
