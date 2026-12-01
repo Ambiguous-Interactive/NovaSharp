@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -3228,6 +3229,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .That(dynamicContext.IsDirectCallbackInvocation)
                 .IsFalse()
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task WorkerThreadObservesRetainedDirectInvocation()
+        {
+            Script script = new();
+            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
+            bool workerSawDirect = false;
+
+            LuaValue callee = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    Thread worker = new(() => workerSawDirect = context.IsDirectCallbackInvocation);
+                    worker.Start();
+                    worker.Join();
+                    return LuaValue.Nil;
+                }
+            );
+
+            callee.Callback.Invoke(context, Array.Empty<LuaValue>());
+
+            await Assert.That(workerSawDirect).IsTrue().ConfigureAwait(false);
+            await Assert.That(context.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
         }
 
         private static int ReturnNoClassicValues(LuaState state)

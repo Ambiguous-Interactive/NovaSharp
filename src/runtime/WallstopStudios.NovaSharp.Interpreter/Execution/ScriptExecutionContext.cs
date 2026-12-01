@@ -36,8 +36,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         private readonly bool _isDynamicExecution;
         private readonly long _identity;
 
-        [ThreadStatic]
-        private static List<long> ActiveDirectInvocations;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<
+            long,
+            int
+        > ActiveDirectInvocations = new();
 
         private static long NextIdentity;
 
@@ -339,41 +341,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <see cref="CallbackFunction.Invoke(ScriptExecutionContext, IList{LuaValue}, bool)"/>
         /// rather than through the VM's dispatch.
         /// </summary>
-        internal bool IsDirectCallbackInvocation
-        {
-            get
-            {
-                List<long> active = ActiveDirectInvocations;
-                if (active == null || _identity == 0)
-                {
-                    return false;
-                }
-
-                for (int i = active.Count - 1; i >= 0; i--)
-                {
-                    if (active[i] == _identity)
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-        }
+        internal bool IsDirectCallbackInvocation =>
+            _identity != 0
+            && ActiveDirectInvocations.TryGetValue(_identity, out int depth)
+            && depth > 0;
 
         /// <summary>
         /// Marks direct callback invocation for the lifetime of the returned scope.
         /// </summary>
         /// <remarks>
-        /// Each context carries an identity that every copy shares. Direct invocations
-        /// register that identity in a thread-local stack, so retained copies observe the scope
-        /// while a reentrant VM dispatch gets a fresh identity and stays distinct. The stack is
-        /// created once per thread, keeping the VM dispatch path allocation-free.
+        /// Each context carries a process-unique identity that every copy shares. Direct
+        /// invocations register that identity in a shared depth map, so retained copies observe
+        /// the scope on any thread while a reentrant VM dispatch gets a fresh identity and stays
+        /// distinct. The VM dispatch path itself does not touch the map.
         /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
-            ActiveDirectInvocations ??= new List<long>(4);
-            ActiveDirectInvocations.Add(_identity);
+            ActiveDirectInvocations.AddOrUpdate(_identity, 1, (_, depth) => depth + 1);
             return new DirectCallbackInvocationScope(_identity);
         }
 
@@ -394,17 +378,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             /// </summary>
             public void Dispose()
             {
-                List<long> active = ActiveDirectInvocations;
-                if (active == null)
+                while (ActiveDirectInvocations.TryGetValue(_identity, out int depth))
                 {
-                    return;
-                }
-
-                for (int i = active.Count - 1; i >= 0; i--)
-                {
-                    if (active[i] == _identity)
+                    if (depth > 1)
                     {
-                        active.RemoveAt(i);
+                        if (ActiveDirectInvocations.TryUpdate(_identity, depth - 1, depth))
+                        {
+                            return;
+                        }
+
+                        continue;
+                    }
+
+                    if (ActiveDirectInvocations.TryRemove(_identity, out _))
+                    {
                         return;
                     }
                 }
