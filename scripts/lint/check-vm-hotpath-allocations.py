@@ -1065,6 +1065,21 @@ def run_self_tests() -> None:
             ["new-luavalue-array"],
         ),
         (
+            "luavalue_return_after_lambda_inside_preceding_block",
+            [
+                "private static LuaValue[] Make(bool flag)",
+                "{",
+                "    if (flag) { Func<int[]> ints = () => {",
+                "        return [1];",
+                "    };",
+                "    return [LuaValue.Nil];",
+                "    }",
+                "    return [];",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
             "expression_bodied_luavalue_property",
             [
                 "private static LuaValue[] Values => [LuaValue.Nil];",
@@ -1303,7 +1318,10 @@ def analyze_lines(
         if lambda_block_start == -1:
             pending_lambda_block = True
         elif lambda_block_start is not None:
-            lambda_scope_depths.append(brace_depth + 1)
+            prefix = code[:lambda_block_start]
+            lambda_scope_depths.append(
+                brace_depth + 1 + prefix.count("{") - prefix.count("}")
+            )
 
         return_scan_code = mask_lambda_return_ranges(
             code,
