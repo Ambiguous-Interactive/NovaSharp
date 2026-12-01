@@ -16,6 +16,13 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    Exit when every adopted rule is `error` with a positive control, analyzer
    time is budgeted, instruction-count deltas reproduce, and the deep lane is
    green for two weeks.
+   Close the Wave 1 follow-ups in the same pass: tighten the analyzer time
+   budget from CI measurements
+   ([#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259)),
+   adopt the nullable and optional-parameter API-shape rules
+   ([#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261)), and
+   add NS1002/NS1003/NS1004
+   ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in
    [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete the remaining CoreLib registrations, add the return-buffer writer,
@@ -98,6 +105,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    [NUL handling in numeric callback arguments](https://github.com/Ambiguous-Interactive/NovaSharp/issues/192),
    [native file userdata metatables](https://github.com/Ambiguous-Interactive/NovaSharp/issues/212),
    [protected calls to coroutine.yield](https://github.com/Ambiguous-Interactive/NovaSharp/issues/217),
+   [pcall callback error boundaries](https://github.com/Ambiguous-Interactive/NovaSharp/issues/274),
    [legacy sort comparator side effects](https://github.com/Ambiguous-Interactive/NovaSharp/issues/207),
    [plain integer sort throughput](https://github.com/Ambiguous-Interactive/NovaSharp/issues/208),
    other error formats, `__gc`, Lua 5.4 garbage collector options,

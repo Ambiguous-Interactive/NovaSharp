@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2118,
-  "novasharp_only": 511,
-  "comparable": 1607,
+  "total_snippets": 2126,
+  "novasharp_only": 512,
+  "comparable": 1614,
   "by_version": {
-    "5.1": 1039,
-    "5.2": 751,
-    "5.3": 998,
-    "5.4": 1113,
-    "5.5": 1162
+    "5.1": 1042,
+    "5.2": 757,
+    "5.3": 1004,
+    "5.4": 1118,
+    "5.5": 1167
   },
   "snippets": [
     {
@@ -5035,26 +5035,6 @@
         "5.3",
         "5.4",
         "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "StringLibTUnitTests/ToStringMetamethodRejectsNumberReturnInLua53Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:300",
-      "test": "StringLibTUnitTests.ToStringMetamethodRejectsNumberReturnInLua53Plus",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "StringLibTUnitTests/ToStringMetamethodAllowsNumberReturnInLua51To52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:323",
-      "test": "StringLibTUnitTests.ToStringMetamethodAllowsNumberReturnInLua51To52",
-      "lua_versions": [
-        "5.1"
       ],
       "novasharp_only": false,
       "expects_error": true
@@ -23575,6 +23555,122 @@
       "path": "HotPathAllocationBehaviorTUnitTests/HotPathAllocationSuppressionsPreserveLuaSemantics.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/HotPathAllocationBehaviorTUnitTests.cs:19",
       "test": "HotPathAllocationBehaviorTUnitTests.HotPathAllocationSuppressionsPreserveLuaSemantics",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintKeepsTostringErrorMessageInLua51To52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1482",
+      "test": "BasicModuleTUnitTests.PrintKeepsTostringErrorMessageInLua51To52",
+      "lua_versions": [
+        "5.1",
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintUsesTostringErrorTextInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1455",
+      "test": "BasicModuleTUnitTests.PrintUsesTostringErrorTextInLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/FormatPercentSUsesNullForNonStringTostringResultInLua52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:342",
+      "test": "StringLibTUnitTests.FormatPercentSUsesNullForNonStringTostringResultInLua52",
+      "lua_versions": [
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/FormatPercentSUsesTostringErrorTextInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:321",
+      "test": "StringLibTUnitTests.FormatPercentSUsesTostringErrorTextInLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/ToStringMetamethodAppliesLua51To52NumberReturnRules.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:367",
+      "test": "StringLibTUnitTests.ToStringMetamethodAppliesLua51To52NumberReturnRules",
+      "lua_versions": [
+        "5.1",
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/ToStringMetamethodConvertsNumberReturnInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:301",
+      "test": "StringLibTUnitTests.ToStringMetamethodConvertsNumberReturnInLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintCompletesTostringMetamethodAcrossVersions.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1511",
+      "test": "BasicModuleTUnitTests.PrintCompletesTostringMetamethodAcrossVersions",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:323",
+      "test": "StringLibTUnitTests.FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintUsesFirstOverrideTostringResultInLua51To53.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1597",
+      "test": "BasicModuleTUnitTests.PrintUsesFirstOverrideTostringResultInLua51To53",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintReadsGlobalTostringOnceAcrossArguments.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1717",
+      "test": "BasicModuleTUnitTests.PrintReadsGlobalTostringOnceAcrossArguments",
       "lua_versions": [
         "5.1",
         "5.2",

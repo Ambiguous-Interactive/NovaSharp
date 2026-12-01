@@ -24,6 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     {
         private static readonly OpCode[] SingleByteOpCodes = new OpCode[256];
         private static readonly OpCode[] MultiByteOpCodes = new OpCode[256];
+        private static readonly string[] ExpectedTostringPrintOutput = { "SIDE", "META" };
 
         static BasicModuleTUnitTests()
         {
@@ -1441,6 +1442,418 @@ warn('disabled-again')
 
             // In Lua 5.1-5.3, print calls global tostring, so we get 'CUSTOM:table' not 'META'
             await Assert.That(output).IsEqualTo("CUSTOM:table").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Lua 5.3+ reports the built-in tostring error text when a __tostring result is
+        /// rejected during print.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintUsesTostringErrorTextInLua53Plus(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, err = pcall(print, value)
+                print(ok, err)
+                return ok, err
+            "
+            );
+
+            LuaValue[] values = result.Tuple;
+            await Assert.That(values[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(values[1].String)
+                .IsEqualTo("'__tostring' must return a string")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Lua 5.1-5.2 keep print's historical tostring requirement message.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]
+        public async Task PrintKeepsTostringErrorMessageInLua51To52(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, err = pcall(print, value)
+                print(ok, err)
+                return ok, err
+            "
+            );
+
+            LuaValue[] values = result.Tuple;
+            await Assert.That(values[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(values[1].String)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// print completes the __tostring tail call and its continuation before validating
+        /// the result in every Lua profile.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintCompletesTostringMetamethodAcrossVersions(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            List<string> output = new();
+            script.Options.DebugPrint = output.Add;
+
+            script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function()
+                    print('SIDE')
+                    return 'META'
+                end })
+                print(value)
+            "
+            );
+
+            await Assert
+                .That(output)
+                .IsEquivalentTo(ExpectedTostringPrintOutput)
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Lua 5.1-5.3 keep print's own requirement message when the global tostring
+        /// override returns a non-string value.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintKeepsOverrideTostringErrorMessageInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue chunk = script.LoadString(
+                @"
+                function tostring(v) return {} end
+                print(1)
+            "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// A protected global tostring override keeps print's requirement message in Lua
+        /// 5.1-5.3 instead of surfacing an internal tail-call error.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintRejectsProtectedTostringOverrideInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue chunk = script.LoadString(
+                @"
+                tostring = pcall
+                print(1)
+            "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// print uses the first result when a tostring override returns a tuple.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintUsesFirstOverrideTostringResultInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            script.DoString(
+                @"
+                tostring = function() return 42, 43 end
+                print(1)
+            "
+            );
+
+            await Assert.That(output).IsEqualTo("42").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// print completes a nested tail-call request returned by a host __tostring callback
+        /// before validating the converted value.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintCompletesNestedTostringTailCall(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            LuaValue target = LuaValue.NewCallback((_, _) => LuaValue.NewString("ok"));
+            Table metatable = new(script);
+            metatable.Set(
+                "__tostring",
+                LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target))
+            );
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// A nested tail target failure reaches the enclosing protected call's error handler
+        /// before print validates the result.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PrintKeepsNestedTailFailureInsideProtectedCallInLua51To53(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue target = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("nested failure")
+            );
+            LuaValue middle = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target));
+            LuaValue hostCallback = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(middle));
+            script.Globals.Set("hostCallback", hostCallback);
+
+            LuaValue chunk = script.LoadString(
+                @"
+                tostring = pcall
+                print(hostCallback)
+            "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Long tail-call chains are completed iteratively rather than through C# recursion.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintCompletesLongTostringTailChain(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            int remaining = 20000;
+            LuaValue chain = null;
+            chain = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    if (remaining-- > 0)
+                    {
+                        return LuaValue.NewTailCallReq(chain);
+                    }
+
+                    return LuaValue.NewString("ok");
+                }
+            );
+            Table metatable = new(script);
+            metatable.Set("__tostring", chain);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// print reads global tostring once before formatting all arguments.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintReadsGlobalTostringOnceAcrossArguments(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function()
+                    tostring = function() return 'NEW' end
+                    return 'META'
+                end })
+                print(value, 'SECOND')
+            "
+            );
+
+            await Assert.That(output).IsEqualTo("META\tSECOND").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// A failing inner tail error handler unwinds into the next enclosing handler.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintUnwindsFailingTailHandlerToEnclosingFrame(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            LuaValue throwing = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("target failure")
+            );
+            LuaValue innerHandler = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("handler failure")
+            );
+            LuaValue middle = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData
+                        {
+                            Function = throwing,
+                            ErrorHandler = innerHandler.Callback,
+                        }
+                    )
+            );
+            LuaValue outerHandler = LuaValue.NewCallback((_, _) => LuaValue.NewString("OUTER"));
+            LuaValue tostring = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData { Function = middle, ErrorHandler = outerHandler.Callback }
+                    )
+            );
+
+            Table metatable = new(script);
+            metatable.Set("__tostring", tostring);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("OUTER").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// A tail target returning multiple values expands them for the continuation.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintExpandsTupleTailResultForContinuation(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            int observedSecondResult = 0;
+            LuaValue target = LuaValue.NewCallback(
+                (_, _) => LuaValue.NewTuple(LuaValue.NewString("ok"), LuaValue.NewNumber(42))
+            );
+            CallbackFunction continuation = new(
+                (_, args) =>
+                {
+                    observedSecondResult = (int)args[1].Number;
+                    return LuaValue.NewString("ok");
+                }
+            );
+            LuaValue tostring = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData { Function = target, Continuation = continuation }
+                    )
+            );
+
+            Table metatable = new(script);
+            metatable.Set("__tostring", tostring);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+            await Assert.That(observedSecondResult).IsEqualTo(42).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// When every tail handler fails, the final handler exception is the one surfaced.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintReportsFinalTailHandlerException(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue target = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("target failure")
+            );
+            LuaValue failingHandler = LuaValue.NewCallback(
+                (_, _) => throw new ScriptRuntimeException("handler failure")
+            );
+            LuaValue tostring = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData
+                        {
+                            Function = target,
+                            ErrorHandler = failingHandler.Callback,
+                        }
+                    )
+            );
+
+            Table metatable = new(script);
+            metatable.Set("__tostring", tostring);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert.That(exception.Message).IsEqualTo("handler failure").ConfigureAwait(false);
         }
 
         /// <summary>

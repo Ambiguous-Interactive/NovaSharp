@@ -587,7 +587,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <param name="argNum">The argument number.</param>
         /// <param name="funcName">Name of the function.</param>
         /// <returns></returns>
-        /// <exception cref="ScriptRuntimeException">'tostring' must return a string to '{0}'</exception>
+        /// <exception cref="ScriptRuntimeException">Lua 5.3+ raises <c>'__tostring' must return a string</c>;
+        /// Lua 5.1 raises <c>'tostring' must return a string to '{0}'</c>.</exception>
         public string AsStringUsingMeta(
             ScriptExecutionContext executionContext,
             int argNum,

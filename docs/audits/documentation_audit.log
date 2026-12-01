@@ -131,7 +131,7 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 79: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/ScriptExecutionContext.cs
-  - line 339: missing XML docs for `Dispose()`
+  - line 341: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 44: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 48: missing XML docs for `IsHiddenFromDebugger`
@@ -192,14 +192,14 @@ Found 217 undocumented public/internal type declarations.
   - line 96: missing XML docs for `Clone()`
   - line 313: missing XML docs for `EnterIsolationScope()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
-  - line 621: missing XML docs for `IsRenewingSandboxInstructionBudget`
-  - line 640: missing XML docs for `BeginDefaultOptionsScope()`
-  - line 748: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2585: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2588: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5096: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5104: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5231: missing XML docs for `Dispose()`
+  - line 622: missing XML docs for `IsRenewingSandboxInstructionBudget`
+  - line 641: missing XML docs for `BeginDefaultOptionsScope()`
+  - line 749: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
+  - line 2593: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2596: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5120: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5128: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5255: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`
