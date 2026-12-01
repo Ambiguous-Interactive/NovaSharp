@@ -102,59 +102,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         LuaValue ret = args[0].Callback.Invoke(executionContext, a);
                         if (ret.Type == DataType.TailCallRequest)
                         {
-                            if (
-                                ret.TailCallData.Continuation != null
-                                || ret.TailCallData.ErrorHandler != null
-                            )
-                            {
-                                throw new ScriptRuntimeException(
-                                    "the function passed to {0} cannot be called directly by {0}. wrap in a script function instead.",
-                                    funcName
-                                );
-                            }
-
-                            TailCallData tailCallData = new()
-                            {
-                                Args = ret.TailCallData.Args,
-                                Function = ret.TailCallData.Function,
-                                Continuation = continuationCallback,
-                                ErrorHandler = errorCallback,
-                            };
-                            if (hasHandlerBeforeUnwind)
-                            {
-                                tailCallData.ErrorHandlerBeforeUnwind = handlerBeforeUnwind;
-                            }
-
-                            return LuaValue.NewTailCallReq(tailCallData);
+                            // A callback can hand control back to Lua through a tail-call
+                            // request that carries its own continuation (for example the
+                            // built-in tostring running __tostring). Forward it through the
+                            // VM so coroutine suspension and before-unwind close ordering keep
+                            // reference semantics; wrap the callback's continuation and error
+                            // handler with the protected call's own semantics.
+                            return LuaValue.NewTailCallReq(
+                                BuildProtectedTailCall(
+                                    ret.TailCallData,
+                                    continuationCallback,
+                                    errorCallback,
+                                    handlerBeforeUnwind,
+                                    hasHandlerBeforeUnwind
+                                )
+                            );
                         }
-                        else if (ret.Type == DataType.YieldRequest)
+
+                        if (ret.Type == DataType.YieldRequest)
                         {
                             throw new ScriptRuntimeException(
                                 "the function passed to {0} cannot be called directly by {0}. wrap in a script function instead.",
                                 funcName
                             );
                         }
-                        else
-                        {
-                            return LuaValue.NewTupleNested(LuaValue.True, ret);
-                        }
+
+                        return LuaValue.NewTupleNested(LuaValue.True, ret);
                     }
                     catch (ScriptRuntimeException ex)
                     {
-                        if (hasHandlerBeforeUnwind)
-                        {
-                            executionContext.PerformMessageDecorationBeforeUnwind(
-                                handlerBeforeUnwind,
-                                ex
-                            );
-                        }
-                        else
-                        {
-                            ex.DecoratedMessage = ex.Message;
-                        }
-                        return LuaValue.NewTupleNested(
-                            LuaValue.False,
-                            ex.GetCaughtErrorObject(executionContext.Script.CompatibilityVersion)
+                        return BuildProtectedFailure(
+                            executionContext,
+                            ex,
+                            handlerBeforeUnwind,
+                            hasHandlerBeforeUnwind
                         );
                     }
                 }
@@ -186,6 +167,213 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
                 return LuaValue.NewTailCallReq(tailCallData);
             }
+        }
+
+        private static TailCallData BuildProtectedTailCall(
+            TailCallData tail,
+            CallbackFunction continuationCallback,
+            CallbackFunction errorCallback,
+            LuaValue handlerBeforeUnwind,
+            bool hasHandlerBeforeUnwind
+        )
+        {
+            TailCallData protectedTail = new()
+            {
+                Function = tail.Function,
+                Args = tail.Args,
+                CannotYield = tail.CannotYield,
+                Continuation =
+                    tail.Continuation == null
+                        ? continuationCallback
+                        : CreateProtectedContinuation(
+                            tail.Continuation,
+                            continuationCallback,
+                            errorCallback,
+                            handlerBeforeUnwind,
+                            hasHandlerBeforeUnwind
+                        ),
+                ErrorHandler =
+                    tail.ErrorHandler == null
+                        ? errorCallback
+                        : CreateProtectedErrorHandler(
+                            tail.ErrorHandler,
+                            handlerBeforeUnwind,
+                            hasHandlerBeforeUnwind
+                        ),
+            };
+
+            bool hasInnerUnwindHandler = tail.HasErrorHandlerBeforeUnwind;
+            bool hasOuterUnwindHandler = tail.ErrorHandler == null && hasHandlerBeforeUnwind;
+            if (hasInnerUnwindHandler || hasOuterUnwindHandler)
+            {
+                protectedTail.ErrorHandlerBeforeUnwind = ComposePreUnwindHandler(
+                    tail.ErrorHandlerBeforeUnwindValue,
+                    hasInnerUnwindHandler,
+                    handlerBeforeUnwind,
+                    hasOuterUnwindHandler
+                );
+            }
+
+            return protectedTail;
+        }
+
+        private static CallbackFunction CreateProtectedContinuation(
+            CallbackFunction ownerContinuation,
+            CallbackFunction continuationCallback,
+            CallbackFunction errorCallback,
+            LuaValue handlerBeforeUnwind,
+            bool hasHandlerBeforeUnwind
+        )
+        {
+            return new CallbackFunction(
+                (context, args) =>
+                {
+                    try
+                    {
+                        LuaValue ownerResult = InvokeOwnerTailCallback(
+                            context,
+                            ownerContinuation,
+                            args
+                        );
+                        if (ownerResult.Type == DataType.TailCallRequest)
+                        {
+                            // The owner continuation handed control back to Lua; forward
+                            // the request so it can yield and keep the protected wrapper.
+                            return LuaValue.NewTailCallReq(
+                                BuildProtectedTailCall(
+                                    ownerResult.TailCallData,
+                                    continuationCallback,
+                                    errorCallback,
+                                    handlerBeforeUnwind,
+                                    hasHandlerBeforeUnwind
+                                )
+                            );
+                        }
+
+                        if (ownerResult.Type == DataType.YieldRequest)
+                        {
+                            throw ScriptRuntimeException.CannotYield();
+                        }
+
+                        return LuaValue.NewTupleNested(LuaValue.True, ownerResult);
+                    }
+                    catch (ScriptRuntimeException ex)
+                    {
+                        return BuildProtectedFailure(
+                            context,
+                            ex,
+                            handlerBeforeUnwind,
+                            hasHandlerBeforeUnwind
+                        );
+                    }
+                },
+                "pcall"
+            );
+        }
+
+        private static CallbackFunction CreateProtectedErrorHandler(
+            CallbackFunction ownerErrorHandler,
+            LuaValue handlerBeforeUnwind,
+            bool hasHandlerBeforeUnwind
+        )
+        {
+            return new CallbackFunction(
+                (context, args) =>
+                {
+                    try
+                    {
+                        LuaValue ownerResult = ownerErrorHandler.HasArgumentViewCallback
+                            ? ownerErrorHandler.InvokeArgumentViewFixed(context, args[0])
+                            : ownerErrorHandler.InvokeLegacyFixed(context, args[0]);
+                        if (ownerResult.Type == DataType.YieldRequest)
+                        {
+                            throw ScriptRuntimeException.CannotYield();
+                        }
+
+                        if (ownerResult.Type == DataType.TailCallRequest)
+                        {
+                            // Error handlers cannot suspend the coroutine; complete any
+                            // recovery tail synchronously before wrapping its value.
+                            ownerResult = context.CompleteTailCall(ownerResult);
+                        }
+
+                        return LuaValue.NewTupleNested(LuaValue.True, ownerResult);
+                    }
+                    catch (ScriptRuntimeException ex)
+                    {
+                        // The callback's handler failed; the failure belongs to the
+                        // enclosing protected call, not to the VM error loop.
+                        return BuildProtectedFailure(
+                            context,
+                            ex,
+                            handlerBeforeUnwind,
+                            hasHandlerBeforeUnwind
+                        );
+                    }
+                },
+                "pcall"
+            );
+        }
+
+        private static LuaValue ComposePreUnwindHandler(
+            LuaValue inner,
+            bool hasInner,
+            LuaValue outer,
+            bool hasOuter
+        )
+        {
+            if (!hasOuter)
+            {
+                return inner;
+            }
+
+            if (!hasInner)
+            {
+                return outer;
+            }
+
+            return LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    LuaValue currentError = context.Call(inner, args[0]);
+                    return context.Call(outer, currentError);
+                },
+                "xpcall"
+            );
+        }
+
+        private static LuaValue InvokeOwnerTailCallback(
+            ScriptExecutionContext context,
+            CallbackFunction callback,
+            CallbackArguments args
+        )
+        {
+            LuaValue[] values = args.GetArray();
+            return callback.HasArgumentViewCallback
+                ? callback.InvokeArgumentViewStack(context, values, 0, values.Length, false)
+                : callback.InvokeLegacy(context, values, false);
+        }
+
+        private static LuaValue BuildProtectedFailure(
+            ScriptExecutionContext context,
+            ScriptRuntimeException exception,
+            LuaValue handlerBeforeUnwind,
+            bool hasHandlerBeforeUnwind
+        )
+        {
+            if (hasHandlerBeforeUnwind)
+            {
+                context.PerformMessageDecorationBeforeUnwind(handlerBeforeUnwind, exception);
+            }
+            else
+            {
+                exception.DecoratedMessage = exception.Message;
+            }
+
+            return LuaValue.NewTupleNested(
+                LuaValue.False,
+                exception.GetCaughtErrorObject(context.Script.CompatibilityVersion)
+            );
         }
 
         private static CallbackFunction GetPcallContinuationCallback()

@@ -61,6 +61,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Carries a Lua 5.1 operator's non-yieldable boundary across nested calls.
         /// </summary>
         Lua51OperatorYieldBoundary = 1 << 7,
+
+        /// <summary>
+        /// Marks a call frame that runs inside a classic-library C boundary whose yields must be
+        /// rejected instead of suspending the coroutine.
+        /// </summary>
+        CannotYield = 1 << 9,
     }
 
     /// <summary>

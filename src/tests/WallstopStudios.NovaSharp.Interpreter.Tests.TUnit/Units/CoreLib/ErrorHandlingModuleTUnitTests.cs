@@ -570,7 +570,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task PcallRejectsClrTailCallWithContinuation(LuaCompatibilityVersion version)
+        public async Task PcallCompletesClrTailCallWithContinuation(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["tailing"] = LuaValue.NewCallback(
@@ -578,10 +578,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                 {
                     TailCallData tailCall = new()
                     {
-                        Function = LuaValue.NewCallback((ctx, innerArgs) => LuaValue.True, "inner"),
+                        Function = LuaValue.NewCallback(
+                            (ctx, innerArgs) => LuaValue.NewString("inner"),
+                            "inner"
+                        ),
                         Args = System.Array.Empty<LuaValue>(),
                         Continuation = new CallbackFunction(
-                            (ctx, continuationArgs) => LuaValue.True,
+                            (ctx, continuationArgs) => LuaValue.NewString("continued"),
                             "continuation"
                         ),
                     };
@@ -593,16 +596,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
             LuaValue tuple = script.DoString("return pcall(tailing)");
 
-            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
-            await Assert
-                .That(tuple.Tuple[1].String)
-                .Contains("wrap in a script function instead")
-                .ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("continued").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task PcallRejectsCallbackViewTailCallWithContinuation(
+        public async Task PcallCompletesCallbackViewTailCallWithContinuation(
             LuaCompatibilityVersion version
         )
         {
@@ -613,12 +613,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                     TailCallData tailCall = new()
                     {
                         Function = LuaValue.NewCallbackView(
-                            (ctx, innerArgs) => LuaValue.True,
+                            (ctx, innerArgs) => LuaValue.NewString("inner"),
                             "inner-view"
                         ),
                         Args = System.Array.Empty<LuaValue>(),
                         Continuation = new CallbackFunction(
-                            (ctx, continuationArgs) => LuaValue.True,
+                            (ctx, continuationArgs) => LuaValue.NewString("continued"),
                             "continuation"
                         ),
                     };
@@ -630,11 +630,685 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
             LuaValue tuple = script.DoString("return pcall(tailing)");
 
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("continued").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallUsesCallbackOwnedTailErrorHandler(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (ctx, innerArgs) => throw new ScriptRuntimeException("boom"),
+                            "inner"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        Continuation = new CallbackFunction(
+                            (ctx, continuationArgs) => LuaValue.NewString("continued"),
+                            "continuation"
+                        ),
+                        ErrorHandler = new CallbackFunction(
+                            (ctx, errorArgs) => LuaValue.NewString("recovered"),
+                            "error-handler"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString("return pcall(tailing)");
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("recovered").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallCompletesTailRequestFromCallbackContinuation(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (ctx, innerArgs) => LuaValue.NewString("inner"),
+                            "inner"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        Continuation = new CallbackFunction(
+                            (ctx, continuationArgs) =>
+                                LuaValue.NewTailCallReq(
+                                    new TailCallData
+                                    {
+                                        Function = LuaValue.NewCallback(
+                                            (nestedCtx, nestedArgs) =>
+                                                LuaValue.NewString("continued-tail"),
+                                            "continued-tail"
+                                        ),
+                                        Args = System.Array.Empty<LuaValue>(),
+                                    }
+                                ),
+                            "continuation"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString("return pcall(tailing)");
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(tuple.Tuple[1].String)
+                .IsEqualTo("continued-tail")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallPreservesContinuationThroughClrTailChain(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (middleContext, middleArgs) =>
+                                LuaValue.NewTailCallReq(
+                                    new TailCallData
+                                    {
+                                        Function = LuaValue.NewCallback(
+                                            (finalContext, finalArgs) =>
+                                                LuaValue.NewString("final"),
+                                            "final"
+                                        ),
+                                        Args = System.Array.Empty<LuaValue>(),
+                                    }
+                                ),
+                            "middle"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        Continuation = new CallbackFunction(
+                            (ownerContext, ownerArgs) =>
+                                LuaValue.NewString("owner:" + ownerArgs[0].String),
+                            "owner-continuation"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString("return pcall(tailing)");
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("owner:final").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallPreservesContinuationThroughClrTailErrorHandler(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (middleContext, middleArgs) =>
+                                LuaValue.NewTailCallReq(
+                                    new TailCallData
+                                    {
+                                        Function = LuaValue.NewCallback(
+                                            (failContext, failArgs) =>
+                                                throw new ScriptRuntimeException("boom"),
+                                            "failing"
+                                        ),
+                                        Args = System.Array.Empty<LuaValue>(),
+                                        ErrorHandler = new CallbackFunction(
+                                            (recoverContext, recoverArgs) =>
+                                                LuaValue.NewString("recovered"),
+                                            "inner-error-handler"
+                                        ),
+                                    }
+                                ),
+                            "middle"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        Continuation = new CallbackFunction(
+                            (ownerContext, ownerArgs) =>
+                                LuaValue.NewString("owner:" + ownerArgs[0].String),
+                            "owner-continuation"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString("return pcall(tailing)");
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(tuple.Tuple[1].String)
+                .IsEqualTo("owner:recovered")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task TostringRejectsClrTailChainYield(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["clrTostring"] = LuaValue.NewCallback(
+                (context, args) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData
+                        {
+                            Function = context.Script.Globals.RawGet("yieldingTail"),
+                            Args = System.Array.Empty<LuaValue>(),
+                        }
+                    ),
+                "clr-tostring"
+            );
+
+            LuaValue tuple = script.DoString(
+                @"
+                yieldingTail = function() coroutine.yield('pause') end
+                local value = setmetatable({}, { __tostring = clrTostring })
+                local task = coroutine.create(function() return tostring(value) end)
+                local resumed, failure = coroutine.resume(task)
+                print(resumed, type(failure))
+                return resumed, failure
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).Contains("yield across").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task PcallAllowsCallbackContinuationTailToYield(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (innerContext, innerArgs) => LuaValue.NewString("inner"),
+                            "inner"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        Continuation = new CallbackFunction(
+                            (ownerContext, ownerArgs) =>
+                                LuaValue.NewTailCallReq(
+                                    new TailCallData
+                                    {
+                                        Function = ownerContext.Script.Globals.RawGet(
+                                            "yieldingTail"
+                                        ),
+                                        Args = System.Array.Empty<LuaValue>(),
+                                    }
+                                ),
+                            "owner-continuation"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString(
+                @"
+                yieldingTail = function() coroutine.yield('pause') end
+                local task = coroutine.create(function() return pcall(tailing) end)
+                local firstOk, first = coroutine.resume(task)
+                local secondOk, second, extra = coroutine.resume(task)
+                return firstOk, first, secondOk, second, extra
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("pause").ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[3].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[4].IsNil).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallCompletesTailRequestFromCallbackErrorHandler(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (ctx, innerArgs) => throw new ScriptRuntimeException("boom"),
+                            "inner"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        ErrorHandler = new CallbackFunction(
+                            (ctx, errorArgs) =>
+                                LuaValue.NewTailCallReq(
+                                    new TailCallData
+                                    {
+                                        Function = LuaValue.NewCallback(
+                                            (recoveryContext, recoveryArgs) =>
+                                                LuaValue.NewString("recovered-tail"),
+                                            "recovery"
+                                        ),
+                                        Args = System.Array.Empty<LuaValue>(),
+                                    }
+                                ),
+                            "error-handler"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString("return pcall(tailing)");
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(tuple.Tuple[1].String)
+                .IsEqualTo("recovered-tail")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallCatchesFailingCallbackOwnedTailErrorHandler(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (ctx, innerArgs) => throw new ScriptRuntimeException("boom"),
+                            "inner"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        ErrorHandler = new CallbackFunction(
+                            (ctx, errorArgs) => throw new ScriptRuntimeException("handler-failed"),
+                            "error-handler"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString(
+                @"
+                local ok, problem = pcall(tailing)
+                local handlerOk, handlerProblem = xpcall(tailing, function(e)
+                    return 'outer-handled'
+                end)
+                return ok, problem, handlerOk, handlerProblem
+                "
+            );
+
             await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
             await Assert
                 .That(tuple.Tuple[1].String)
-                .Contains("wrap in a script function instead")
+                .Contains("handler-failed")
                 .ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[2].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(tuple.Tuple[3].String)
+                .IsEqualTo("outer-handled")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]
+        public async Task XpcallKeepsExplicitNilHandlerAfterPreUnwindHandler(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData
+                        {
+                            Function = LuaValue.NewCallback(
+                                (ctx, innerArgs) => throw new ScriptRuntimeException("boom"),
+                                "inner"
+                            ),
+                            Args = System.Array.Empty<LuaValue>(),
+                            ErrorHandlerBeforeUnwind = LuaValue.NewCallback(
+                                (handlerContext, handlerArgs) => LuaValue.NewString("inner"),
+                                "inner-handler"
+                            ),
+                        }
+                    ),
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString("return xpcall(tailing, nil)");
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(tuple.Tuple[1].String)
+                .IsEqualTo("error in error handling")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task XpcallComposesCallbackPreUnwindHandler(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Globals["tailing"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    TailCallData tailCall = new()
+                    {
+                        Function = LuaValue.NewCallback(
+                            (ctx, innerArgs) => throw new ScriptRuntimeException("boom"),
+                            "inner"
+                        ),
+                        Args = System.Array.Empty<LuaValue>(),
+                        ErrorHandlerBeforeUnwind = LuaValue.NewCallback(
+                            (ctx, errorArgs) => LuaValue.NewString("inner"),
+                            "inner-handler"
+                        ),
+                    };
+
+                    return LuaValue.NewTailCallReq(tailCall);
+                },
+                "tailing-clr"
+            );
+
+            LuaValue tuple = script.DoString(
+                @"
+                local ok, problem = xpcall(tailing, function(e) return 'outer:' .. e end)
+                return ok, problem
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("outer:inner").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task PcallAllowsNestedProtectedCallToYield(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local task = coroutine.create(function()
+                    return pcall(pcall, function() coroutine.yield('pause') end)
+                end)
+                local firstOk, first = coroutine.resume(task)
+                local secondOk, second = coroutine.resume(task)
+                print(firstOk, first, secondOk, second)
+                return firstOk, first, secondOk, second
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("pause").ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[3].Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task PcallTostringRejectsMetamethodYield(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function()
+                    coroutine.yield('pause')
+                    return 'ok'
+                end })
+                local task = coroutine.create(function() return pcall(tostring, value) end)
+                local resumed, ok, failure = coroutine.resume(task)
+                print(resumed, ok, type(failure))
+                return resumed, ok, failure
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[2].String).Contains("yield across").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task TostringRejectsMetamethodYield(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function()
+                    coroutine.yield('pause')
+                    return 'ok'
+                end })
+                local task = coroutine.create(function() return tostring(value) end)
+                local resumed, failure = coroutine.resume(task)
+                print(resumed, type(failure))
+                return resumed, failure
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).Contains("yield across").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task TostringRejectsCallableMetamethodYield(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local callable = setmetatable({}, { __call = function(self)
+                    coroutine.yield('pause')
+                    return 'ok'
+                end })
+                local value = setmetatable({}, { __tostring = callable })
+                local task = coroutine.create(function() return tostring(value) end)
+                local resumed, failure = coroutine.resume(task)
+                print(resumed, type(failure))
+                return resumed, failure
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).Contains("yield across").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task XpcallRunsHandlerBeforeClosingTailTargetFrames(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local log = {}
+                local value = setmetatable({}, { __tostring = function()
+                    local guard <close> = setmetatable({}, {
+                        __close = function() log[#log + 1] = 'close' end
+                    })
+                    error('boom')
+                end })
+                local ok, err = xpcall(tostring, function(e)
+                    log[#log + 1] = 'handler'
+                    return 'handled'
+                end, value)
+                print(ok, err, log[1], log[2])
+                return ok, err, log[1], log[2]
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("handled").ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[2].String).IsEqualTo("handler").ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[3].String).IsEqualTo("close").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallCompletesNestedPcallTailCall(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local ok, innerOk, problem = pcall(pcall, function() error('boom', 0) end)
+                print(ok, innerOk, problem)
+                return ok, innerOk, problem
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[2].String).IsEqualTo("boom").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallCompletesBuiltInTostringTailCall(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return 'good' end })
+                local ok, result = pcall(tostring, value)
+                print(ok, result)
+                return ok, result
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("good").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PcallCatchesBuiltInTostringContinuationError(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, result = pcall(tostring, value)
+                print(ok, type(result))
+                return ok, result
+                "
+            );
+
+            if (LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53)
+            {
+                await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+                await Assert
+                    .That(tuple.Tuple[1].String)
+                    .IsEqualTo("'__tostring' must return a string")
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            // Lua 5.1 and 5.2 return the raw __tostring result.
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].Type).IsEqualTo(DataType.Table).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task XpcallCompletesBuiltInTostringTailCall(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return 'good' end })
+                local ok, result = xpcall(tostring, function(e) return 'handled' end, value)
+                print(ok, result)
+                return ok, result
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("good").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task XpcallHandlesBuiltInTostringContinuationError(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue tuple = script.DoString(
+                @"
+                local value = setmetatable({}, { __tostring = function() return {} end })
+                local ok, result = xpcall(tostring, function(e) return 'handled' end, value)
+                print(ok, result)
+                return ok, result
+                "
+            );
+
+            await Assert.That(tuple.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("handled").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -1699,6 +2373,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             }
 
             return result;
+        }
+
+        // Kept after the helpers so the corpus extractor does not attribute helper
+        // DoString snippets to this test.
+        [global::TUnit.Core.Test]
+        [LuaVersionsUntil(LuaCompatibilityVersion.Lua53)]
+        public async Task PcallCatchesClrCallbackErrorAfterNestedLuaCall(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            System.Collections.Generic.List<string> printed = new();
+            script.Options.DebugPrint = printed.Add;
+
+            LuaValue result = script.DoString(
+                @"
+                local original = tostring
+                function tostring(v)
+                    if type(v) == 'number' then
+                        return {}
+                    end
+                    return original(v)
+                end
+                print(pcall(print, 1))
+                "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Void).ConfigureAwait(false);
+            await Assert.That(printed.Count).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(printed[0])
+                .IsEqualTo("false\t'tostring' must return a string to 'print'")
+                .ConfigureAwait(false);
         }
     }
 }

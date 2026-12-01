@@ -361,6 +361,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             tail.TailCallData.Continuation = GetToStringContinuationCallback();
+            // tostring is a C function: a yield from __tostring or its validation
+            // continuation is an error, not a coroutine suspension.
+            tail.TailCallData.CannotYield = true;
 
             return tail;
         }

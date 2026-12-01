@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2126,
-  "novasharp_only": 512,
-  "comparable": 1614,
+  "total_snippets": 2147,
+  "novasharp_only": 524,
+  "comparable": 1623,
   "by_version": {
-    "5.1": 1042,
-    "5.2": 757,
-    "5.3": 1004,
-    "5.4": 1118,
-    "5.5": 1167
+    "5.1": 1046,
+    "5.2": 764,
+    "5.3": 1012,
+    "5.4": 1126,
+    "5.5": 1175
   },
   "snippets": [
     {
@@ -6344,34 +6344,6 @@
       "path": "ErrorHandlingModuleTUnitTests/PcallWrapsCallbackViewTailCallRequestWithoutHandlers.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:358",
       "test": "ErrorHandlingModuleTUnitTests.PcallWrapsCallbackViewTailCallRequestWithoutHandlers",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ErrorHandlingModuleTUnitTests/PcallRejectsClrTailCallWithContinuation.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:412",
-      "test": "ErrorHandlingModuleTUnitTests.PcallRejectsClrTailCallWithContinuation",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ErrorHandlingModuleTUnitTests/PcallRejectsCallbackViewTailCallWithContinuation.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:449",
-      "test": "ErrorHandlingModuleTUnitTests.PcallRejectsCallbackViewTailCallWithContinuation",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -22941,39 +22913,6 @@
       "expects_error": false
     },
     {
-      "path": "ErrorHandlingModuleTUnitTests/XpcallIgnoresAllExtraArgumentsInLua51_1.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1325",
-      "test": "ErrorHandlingModuleTUnitTests.XpcallIgnoresAllExtraArgumentsInLua51",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ErrorHandlingModuleTUnitTests/XpcallIgnoresAllExtraArgumentsInLua51_2.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1344",
-      "test": "ErrorHandlingModuleTUnitTests.XpcallIgnoresAllExtraArgumentsInLua51",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ErrorHandlingModuleTUnitTests/XpcallIgnoresAllExtraArgumentsInLua51_3.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1345",
-      "test": "ErrorHandlingModuleTUnitTests.XpcallIgnoresAllExtraArgumentsInLua51",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "CoroutineModuleTUnitTests/CloseReportsFailureForNilErrorValue.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:199",
       "test": "CoroutineModuleTUnitTests.CloseReportsFailureForNilErrorValue",
@@ -23679,6 +23618,279 @@
         "5.5"
       ],
       "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCatchesBuiltInTostringContinuationError.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1244",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCatchesBuiltInTostringContinuationError",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCatchesClrCallbackErrorAfterNestedLuaCall.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:2382",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCatchesClrCallbackErrorAfterNestedLuaCall",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCompletesBuiltInTostringTailCall.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1225",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCompletesBuiltInTostringTailCall",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCompletesCallbackViewTailCallWithContinuation.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:605",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCompletesCallbackViewTailCallWithContinuation",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCompletesClrTailCallWithContinuation.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:573",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCompletesClrTailCallWithContinuation",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallCompletesBuiltInTostringTailCall.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1276",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallCompletesBuiltInTostringTailCall",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallHandlesBuiltInTostringContinuationError.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1295",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallHandlesBuiltInTostringContinuationError",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallIgnoresAllExtraArgumentsInLua51_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1325",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallIgnoresAllExtraArgumentsInLua51",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallIgnoresAllExtraArgumentsInLua51_2.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1344",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallIgnoresAllExtraArgumentsInLua51",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallIgnoresAllExtraArgumentsInLua51_3.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1345",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallIgnoresAllExtraArgumentsInLua51",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCompletesNestedPcallTailCall.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1206",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCompletesNestedPcallTailCall",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallAllowsNestedProtectedCallToYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1079",
+      "test": "ErrorHandlingModuleTUnitTests.PcallAllowsNestedProtectedCallToYield",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallTostringRejectsMetamethodYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1103",
+      "test": "ErrorHandlingModuleTUnitTests.PcallTostringRejectsMetamethodYield",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallUsesCallbackOwnedTailErrorHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:639",
+      "test": "ErrorHandlingModuleTUnitTests.PcallUsesCallbackOwnedTailErrorHandler",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/TostringRejectsMetamethodYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1127",
+      "test": "ErrorHandlingModuleTUnitTests.TostringRejectsMetamethodYield",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallRunsHandlerBeforeClosingTailTargetFrames.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1174",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallRunsHandlerBeforeClosingTailTargetFrames",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCatchesFailingCallbackOwnedTailErrorHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:957",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCatchesFailingCallbackOwnedTailErrorHandler",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCompletesTailRequestFromCallbackContinuation.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:675",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCompletesTailRequestFromCallbackContinuation",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallComposesCallbackPreUnwindHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1042",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallComposesCallbackPreUnwindHandler",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/TostringRejectsCallableMetamethodYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1150",
+      "test": "ErrorHandlingModuleTUnitTests.TostringRejectsCallableMetamethodYield",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallAllowsCallbackContinuationTailToYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:855",
+      "test": "ErrorHandlingModuleTUnitTests.PcallAllowsCallbackContinuationTailToYield",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallPreservesContinuationThroughClrTailChain.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:723",
+      "test": "ErrorHandlingModuleTUnitTests.PcallPreservesContinuationThroughClrTailChain",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallCompletesTailRequestFromCallbackErrorHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:909",
+      "test": "ErrorHandlingModuleTUnitTests.PcallCompletesTailRequestFromCallbackErrorHandler",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/PcallPreservesContinuationThroughClrTailErrorHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:769",
+      "test": "ErrorHandlingModuleTUnitTests.PcallPreservesContinuationThroughClrTailErrorHandler",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/TostringRejectsClrTailChainYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:823",
+      "test": "ErrorHandlingModuleTUnitTests.TostringRejectsClrTailChainYield",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ErrorHandlingModuleTUnitTests/XpcallKeepsExplicitNilHandlerAfterPreUnwindHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/ErrorHandlingModuleTUnitTests.cs:1007",
+      "test": "ErrorHandlingModuleTUnitTests.XpcallKeepsExplicitNilHandlerAfterPreUnwindHandler",
+      "lua_versions": [],
+      "novasharp_only": true,
       "expects_error": false
     }
   ]

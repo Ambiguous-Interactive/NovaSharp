@@ -1533,6 +1533,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             {
                 while (true)
                 {
+                    if (result.Type == DataType.YieldRequest)
+                    {
+                        // A synchronous CLR completion cannot suspend the coroutine; surface
+                        // the same error a nested VM entry would raise.
+                        throw ScriptRuntimeException.CannotYield();
+                    }
+
                     if (result.Type != DataType.TailCallRequest)
                     {
                         if (frameCount == 0)
