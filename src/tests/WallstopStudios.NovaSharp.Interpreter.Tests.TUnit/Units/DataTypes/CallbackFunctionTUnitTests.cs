@@ -32,13 +32,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [global::TUnit.Core.Test]
-        public async Task InvokeThrowsWhenExecutionContextIsNull()
+        public async Task InvokeThrowsWhenExecutionContextIsUnbound()
         {
             CallbackFunction function = new((_, _) => LuaValue.Nil);
             List<LuaValue> arguments = new() { LuaValue.NewNumber(1) };
 
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                function.Invoke((ScriptExecutionContext)null, arguments)
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                function.Invoke(default(ScriptExecutionContext), arguments)
             );
 
             await Assert

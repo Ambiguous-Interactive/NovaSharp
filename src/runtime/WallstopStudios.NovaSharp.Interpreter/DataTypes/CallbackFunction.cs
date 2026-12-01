@@ -254,9 +254,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isMethodCall = false
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             if (args == null)
@@ -695,9 +698,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isMethodCall = false
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             if (args == null)
@@ -771,9 +777,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isMethodCall = false
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             isMethodCall = NormalizeMethodCall(
@@ -824,9 +833,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isMethodCall = false
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             if (args == null)
@@ -1098,9 +1110,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isMethodCall
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             this.CheckScriptOwnership(executionContext.Script);

@@ -41,11 +41,6 @@ class Finding:
 
 TARGET_TYPED_RETURN_NEW_PATTERN = re.compile(r"(?:\breturn|=>)\s+new\s*\(")
 TARGET_TYPED_RETURN_ARRAY_NEW_PATTERN = re.compile(r"(?:\breturn|=>)\s+new\s*\[\s*\]")
-CALLBACK_INVOKE_START_PATTERN = re.compile(r"\w+(?:\.\w+)*\.Invoke\s*\(\s*$")
-CALLBACK_INVOKE_OPEN_PATTERN = re.compile(r"\w+(?:\.\w+)*\.Invoke\s*\(")
-CALLBACK_CONTEXT_NAMED_ARGUMENT_PATTERN = re.compile(
-    r"\b(?:context|executionContext)\s*:\s*new\s*\("
-)
 IMPLICIT_ARRAY_NEW_PATTERN = re.compile(r"\bnew\s*\[\s*\]")
 QUALIFIED_LUAVALUE = r"(?:(?:global::)?(?:\w+\.)*)?LuaValue"
 QUALIFIED_LIST_LUAVALUE = (
@@ -68,9 +63,6 @@ RETURN_COLLECTION_EXPRESSION_PATTERN = re.compile(
 COLLECTION_EXPRESSION_CONTENT_PATTERN = re.compile(r"[^\s;,]")
 ALLOCATION_FREE_ARRAY_EXPRESSION_PATTERN = re.compile(
     rf"^\s*(?:\bArray\.Empty\s*<\s*{QUALIFIED_LUAVALUE}\s*>\s*\(\s*\)|\bdefault\b|\bnull\b)\s*;?\s*$"
-)
-TARGET_TYPED_NEW_EXPRESSION_PATTERN = re.compile(
-    r"^\s*(?:(?:context|executionContext)\s*:\s*)?new\s*\("
 )
 RAW_STRING_PREFIX_PATTERN = re.compile(r"\$*\"{3,}")
 CONTEXT_BEFORE_LINES = 5
@@ -98,16 +90,6 @@ RULES = [
             rf"new\s*\[\s*\]\s*\{{[^;\n]*\b{QUALIFIED_LUAVALUE}\.)"
         ),
         "new LuaValue[] in a VM opcode/call path allocates an argument or return buffer.",
-    ),
-    Rule(
-        "new-script-execution-context",
-        re.compile(
-            r"\b(?:new\s+(?:[\w.]+\.)?ScriptExecutionContext\s*\(|"
-            r"(?:[\w.]+\.)?ScriptExecutionContext\s+\w+\s*=\s*new\s*\(|"
-            r"\w+(?:\.\w+)*\.Invoke\s*\(\s*(?:\w+\s*:\s*)?new\s*\(|"
-            r"\w+(?:\.\w+)*\.Invoke\s*\([^;\n]*\b(?:context|executionContext)\s*:\s*new\s*\()"
-        ),
-        "new ScriptExecutionContext in a VM opcode/call path allocates callback context.",
     ),
 ]
 
@@ -184,27 +166,6 @@ ALLOWLIST = [
         "Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands.",
     ),
     AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
-        "ProcessingLoopCore",
-        re.compile(r"new\s+ScriptExecutionContext\s*\("),
-        "xpcall error-handler decoration allocates callback context on a slow path.",
-    ),
-    AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
-        "PerformMessageDecorationBeforeUnwind",
-        re.compile(r"ScriptExecutionContext\s+ctx\s*=\s*new\s*\("),
-        "xpcall message-handler decoration allocates callback context on a slow path.",
-    ),
-    AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
-        "CloseValue",
-        re.compile(r"ScriptExecutionContext\s+context\s*=\s*new\s*\("),
-        "Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it.",
-    ),
-    AllowedMatch(
         "new-list-luavalue",
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
         "CreateArgsListForFunctionCall",
@@ -219,34 +180,6 @@ ALLOWLIST = [
             r"List\s*<\s*LuaValue\s*>\s+expandedValues\s*=\s*new\s*\(\s*numargs\s*-\s*1\s*\+\s*tupleLength\s*\)"
         ),
         "Tuple expansion currently materializes an escaped argument list until A5 stack windows land.",
-    ),
-    AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
-        "InternalExecCall",
-        re.compile(r"ScriptExecutionContext\s+context\s*=\s*new\s*\("),
-        "CLR callback invocation allocates context until A5 span-based callback APIs remove it.",
-    ),
-    AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
-        "InternalExecCall",
-        re.compile(r"ScriptExecutionContext\s+continuationContext\s*=\s*new\s*\("),
-        "CLR-tail continuation invocation allocates context until A5 span-based callback APIs remove it.",
-    ),
-    AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
-        "ExecRet",
-        re.compile(r"ScriptExecutionContext\s+executionContext\s*=\s*new\s*\("),
-        "Continuation invocation allocates context until A5 removes hot continuation context materialization.",
-    ),
-    AllowedMatch(
-        "new-script-execution-context",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorDebugger.cs",
-        "RefreshDebugger",
-        re.compile(r"ScriptExecutionContext\s+context\s*=\s*new\s*\("),
-        "Debugger refresh is an instrumented non-hot path.",
     ),
 ]
 
@@ -435,8 +368,6 @@ def normalize_context(lines: list[str], line_index: int) -> str:
 def matching_rules(
     code: str,
     current_return_type: str | None,
-    pending_callback_invoke_context: bool = False,
-    inside_callback_invoke: bool = False,
     pending_implicit_array_initializer: bool = False,
     pending_multiline_array_assignment: bool = False,
     deferred_collection_start: int | None = None,
@@ -464,11 +395,7 @@ def matching_rules(
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     if TARGET_TYPED_RETURN_NEW_PATTERN.search(code) and current_return_type is not None:
-        if type_matches(current_return_type, "ScriptExecutionContext"):
-            rules_by_id["new-script-execution-context"] = RULES_BY_ID[
-                "new-script-execution-context"
-            ]
-        elif type_is_list_luavalue(current_return_type):
+        if type_is_list_luavalue(current_return_type):
             rules_by_id["new-list-luavalue"] = RULES_BY_ID["new-list-luavalue"]
 
     if TARGET_TYPED_RETURN_ARRAY_NEW_PATTERN.search(code) and current_return_type is not None:
@@ -495,16 +422,6 @@ def matching_rules(
         ) or member_arrow_allocates:
             rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
-    if pending_callback_invoke_context and TARGET_TYPED_NEW_EXPRESSION_PATTERN.match(code):
-        rules_by_id["new-script-execution-context"] = RULES_BY_ID[
-            "new-script-execution-context"
-        ]
-
-    if inside_callback_invoke and CALLBACK_CONTEXT_NAMED_ARGUMENT_PATTERN.search(code):
-        rules_by_id["new-script-execution-context"] = RULES_BY_ID[
-            "new-script-execution-context"
-        ]
-
     if pending_implicit_array_initializer and LUAVALUE_MEMBER_PATTERN.search(code):
         rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
@@ -519,18 +436,6 @@ def matching_rules(
         rules_by_id["new-luavalue-array"] = RULES_BY_ID["new-luavalue-array"]
 
     return list(rules_by_id.values())
-
-
-def update_callback_invoke_depth(current_depth: int, code: str) -> int:
-    if current_depth > 0:
-        return max(0, current_depth + code.count("(") - code.count(")"))
-
-    invoke_match = CALLBACK_INVOKE_OPEN_PATTERN.search(code)
-    if invoke_match is None:
-        return 0
-
-    invoke_argument_text = code[invoke_match.end() - 1 :]
-    return max(0, invoke_argument_text.count("(") - invoke_argument_text.count(")"))
 
 
 def update_pending_implicit_array_initializer(current_pending: bool, code: str) -> bool:
@@ -706,39 +611,21 @@ def run_self_tests() -> None:
             set(),
         ),
         ("return new(DataType.Nil, null);", "LuaValue", set()),
+        # ScriptExecutionContext is a value type; constructing one does not allocate.
         (
             "return new(this, callback, sourceRef);",
             "ScriptExecutionContext",
-            {"new-script-execution-context"},
+            set(),
         ),
         (
             "callback.Invoke(new(this, callback, sourceRef), args);",
             None,
-            {"new-script-execution-context"},
+            set(),
         ),
         (
             "callback.Invoke(context: new(this, callback, sourceRef), args);",
             None,
-            {"new-script-execution-context"},
-        ),
-        (
-            "context: new(this, callback, sourceRef),",
-            None,
-            {"new-script-execution-context"},
-            False,
-            True,
-        ),
-        (
-            "new(this, callback, sourceRef),",
-            None,
-            {"new-script-execution-context"},
-            True,
-        ),
-        (
-            "context: new(this, callback, sourceRef),",
-            None,
-            {"new-script-execution-context"},
-            True,
+            set(),
         ),
         ("LuaValue[] values = new[] { LuaValue.Nil };", None, {"new-luavalue-array"}),
         ("LuaValue[] values = { LuaValue.Nil };", None, {"new-luavalue-array"}),
@@ -821,8 +708,6 @@ def run_self_tests() -> None:
         code = case[0]
         return_type = case[1]
         expected_rule_ids = case[2]
-        pending_callback_invoke_context = case[3] if len(case) > 3 else False
-        inside_callback_invoke = case[4] if len(case) > 4 else False
         pending_implicit_array_initializer = case[5] if len(case) > 5 else False
         pending_multiline_array_assignment = case[6] if len(case) > 6 else False
         deferred_collection_start = case[7] if len(case) > 7 else None
@@ -832,8 +717,6 @@ def run_self_tests() -> None:
             for rule in matching_rules(
                 code,
                 return_type,
-                pending_callback_invoke_context,
-                inside_callback_invoke,
                 pending_implicit_array_initializer,
                 pending_multiline_array_assignment,
                 deferred_collection_start,
@@ -1219,7 +1102,7 @@ def run_self_tests() -> None:
                 "    args: args,",
                 "    context: new(this, callback, sourceRef));",
             ],
-            ["new-script-execution-context"],
+            [],
         ),
         (
             "target_typed_list_return",
@@ -1347,8 +1230,6 @@ def analyze_lines(
     allowed_findings: list[tuple[Finding, AllowedMatch]] = []
     current_symbol = "<module>"
     current_return_type: str | None = None
-    pending_callback_invoke_context = False
-    callback_invoke_depth = 0
     pending_implicit_array_initializer = False
     pending_multiline_array_assignment = False
     pending_collection_expression_depth = 0
@@ -1548,8 +1429,6 @@ def analyze_lines(
         for rule in matching_rules(
             code,
             effective_return_type,
-            pending_callback_invoke_context,
-            callback_invoke_depth > 0,
             pending_implicit_array_initializer,
             pending_multiline_array_assignment,
             deferred_collection_start,
@@ -1574,8 +1453,6 @@ def analyze_lines(
                 findings.append(finding)
             break
 
-        pending_callback_invoke_context = CALLBACK_INVOKE_START_PATTERN.search(code) is not None
-        callback_invoke_depth = update_callback_invoke_depth(callback_invoke_depth, code)
         pending_implicit_array_initializer = update_pending_implicit_array_initializer(
             pending_implicit_array_initializer,
             code,

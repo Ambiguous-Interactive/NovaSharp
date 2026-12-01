@@ -855,7 +855,6 @@ WallstopStudios.NovaSharp.Interpreter.Errors.SyntaxErrorException.SyntaxErrorExc
 WallstopStudios.NovaSharp.Interpreter.Errors.SyntaxErrorException.SyntaxErrorException(string message) -> void
 WallstopStudios.NovaSharp.Interpreter.Errors.SyntaxErrorException.SyntaxErrorException(string message, System.Exception innerException) -> void
 WallstopStudios.NovaSharp.Interpreter.Execution.DynamicExpression
-WallstopStudios.NovaSharp.Interpreter.Execution.DynamicExpression.Evaluate(WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context = null) -> NovaSharp.LuaValue
 WallstopStudios.NovaSharp.Interpreter.Execution.DynamicExpression.ExpressionCode.get -> string
 WallstopStudios.NovaSharp.Interpreter.Execution.DynamicExpression.FindSymbol(WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context) -> WallstopStudios.NovaSharp.Interpreter.DataTypes.SymbolRef
 WallstopStudios.NovaSharp.Interpreter.Execution.DynamicExpression.IsConstant() -> bool

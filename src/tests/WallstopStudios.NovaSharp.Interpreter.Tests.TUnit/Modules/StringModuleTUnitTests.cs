@@ -170,8 +170,8 @@ return iterator, upper, substring, formatted
                     () =>
                         callback(context, null)
                 );
-                ArgumentNullException contextException = Assert.Throws<ArgumentNullException>(() =>
-                    callback(null, emptyArguments)
+                ArgumentException contextException = Assert.Throws<ArgumentException>(() =>
+                    callback(default, emptyArguments)
                 );
 
                 await Assert

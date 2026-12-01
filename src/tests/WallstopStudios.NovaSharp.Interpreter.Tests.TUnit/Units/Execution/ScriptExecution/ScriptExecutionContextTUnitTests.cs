@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -3134,6 +3135,148 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         {
             state.Push(LuaValue.FromNumber(state.Count));
             return 1;
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task RetainedContextObservesDirectInvocationFromSiblingCopy()
+        {
+            Script script = new();
+            ScriptExecutionContext retained = default;
+            bool retainedObservedDirect = false;
+
+            LuaValue capture = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    retained = context;
+                    return LuaValue.Nil;
+                }
+            );
+            script.Call(capture);
+
+            LuaValue callee = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    retainedObservedDirect = retained.IsDirectCallbackInvocation;
+                    return LuaValue.FromBoolean(context.IsDirectCallbackInvocation);
+                }
+            );
+
+            LuaValue directResult = callee.Callback.Invoke(retained, Array.Empty<LuaValue>());
+
+            await Assert.That(directResult.Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(retainedObservedDirect).IsTrue().ConfigureAwait(false);
+            await Assert.That(retained.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task VmDispatchDuringDirectInvocationIsNotMarkedDirect()
+        {
+            Script script = new();
+            ScriptExecutionContext retained = default;
+            int outerCalls = 0;
+            bool reentrantSawDirect = true;
+
+            LuaValue outer = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    outerCalls++;
+                    if (outerCalls == 1)
+                    {
+                        retained = context;
+                    }
+                    else
+                    {
+                        reentrantSawDirect = context.IsDirectCallbackInvocation;
+                    }
+
+                    return LuaValue.Nil;
+                }
+            );
+            LuaValue middle = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    script.Call(outer);
+                    return LuaValue.Nil;
+                }
+            );
+
+            script.Call(outer);
+            middle.Callback.Invoke(retained, Array.Empty<LuaValue>());
+
+            await Assert.That(outerCalls).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(reentrantSawDirect).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task RetainedDynamicContextObservesDirectInvocation()
+        {
+            Script script = new();
+            ScriptExecutionContext dynamicContext = script.CreateDynamicExecutionContext();
+            bool retainedObservedDirect = false;
+
+            LuaValue callee = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    retainedObservedDirect = dynamicContext.IsDirectCallbackInvocation;
+                    return LuaValue.Nil;
+                }
+            );
+
+            callee.Callback.Invoke(dynamicContext, Array.Empty<LuaValue>());
+
+            await Assert.That(retainedObservedDirect).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(dynamicContext.IsDirectCallbackInvocation)
+                .IsFalse()
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task WorkerThreadObservesRetainedDirectInvocation()
+        {
+            Script script = new();
+            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
+            bool workerSawDirect = false;
+
+            LuaValue callee = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    Thread worker = new(() => workerSawDirect = context.IsDirectCallbackInvocation);
+                    worker.Start();
+                    worker.Join();
+                    return LuaValue.Nil;
+                }
+            );
+
+            callee.Callback.Invoke(context, Array.Empty<LuaValue>());
+
+            await Assert.That(workerSawDirect).IsTrue().ConfigureAwait(false);
+            await Assert.That(context.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task NestedDirectInvocationsKeepContextActive()
+        {
+            Script script = new();
+            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
+
+            using (context.EnterDirectCallbackInvocation())
+            {
+                using (context.EnterDirectCallbackInvocation())
+                {
+                    await Assert
+                        .That(context.IsDirectCallbackInvocation)
+                        .IsTrue()
+                        .ConfigureAwait(false);
+                }
+
+                await Assert
+                    .That(context.IsDirectCallbackInvocation)
+                    .IsTrue()
+                    .ConfigureAwait(false);
+            }
+
+            await Assert.That(context.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
         }
 
         private static int ReturnNoClassicValues(LuaState state)

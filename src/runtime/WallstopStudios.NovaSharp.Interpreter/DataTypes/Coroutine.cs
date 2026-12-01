@@ -429,9 +429,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns></returns>
         public LuaValue Resume(ScriptExecutionContext context, LuaValue[] args)
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             if (args == null)
@@ -455,9 +458,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         internal LuaValue ResumeValues(ScriptExecutionContext context, ReadOnlySpan<LuaValue> args)
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             this.CheckScriptOwnership(context);
@@ -499,9 +505,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns></returns>
         public LuaValue Resume(ScriptExecutionContext context)
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             return ResumeValues(context, Array.Empty<LuaValue>());
@@ -837,9 +846,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns></returns>
         public LuaValue Resume(ScriptExecutionContext context, params object[] args)
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             if (args == null)
@@ -858,9 +870,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns></returns>
         public LuaValue ResumeObjectArguments(ScriptExecutionContext context, object[] args)
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             if (args == null)
@@ -882,9 +897,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             ReadOnlySpan<object> args
         )
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             this.CheckScriptOwnership(context);

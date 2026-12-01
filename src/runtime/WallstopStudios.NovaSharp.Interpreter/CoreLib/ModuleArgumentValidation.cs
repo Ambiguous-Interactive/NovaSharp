@@ -20,15 +20,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="parameterName">Name of the parameter being validated.</param>
         /// <returns>The validated context for fluent usage.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        [return: NotNull]
         public static ScriptExecutionContext RequireExecutionContext(
-            [NotNull] ScriptExecutionContext context,
+            ScriptExecutionContext context,
             string parameterName
         )
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(parameterName);
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    parameterName
+                );
             }
 
             return context;

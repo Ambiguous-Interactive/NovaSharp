@@ -122,7 +122,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 isMethodCall: false
             );
 
-            LuaValue result = descriptor.Execute(script, instance, context: null, args);
+            LuaValue result = descriptor.Execute(script, instance, context: default, args);
 
             await Assert.That(result.Type).IsEqualTo(DataType.String).ConfigureAwait(false);
             await Assert.That(result.String).IsEqualTo("owner:7:fallback:2").ConfigureAwait(false);
@@ -149,7 +149,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                descriptor.Execute(script, obj: null, context: null, args)
+                descriptor.Execute(script, obj: null, context: default, args)
             );
             await Assert.That(exception).IsNotNull().ConfigureAwait(false);
         }

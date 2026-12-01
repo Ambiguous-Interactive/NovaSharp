@@ -147,7 +147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal List<WatchItem> RefreshDebuggerThreadsForTests()
         {
-            return RefreshDebuggerThreads(null);
+            return RefreshDebuggerThreads(default);
         }
 
         /// <summary>

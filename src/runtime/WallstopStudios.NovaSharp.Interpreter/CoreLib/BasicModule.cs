@@ -401,9 +401,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             LuaValue b = args[0].ToScalar();

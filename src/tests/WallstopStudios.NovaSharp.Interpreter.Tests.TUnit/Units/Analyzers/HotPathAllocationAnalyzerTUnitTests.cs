@@ -432,7 +432,7 @@ namespace Fixtures
         }
 
         [Test]
-        public async Task ReportsScriptExecutionContextAllocationInHotPath()
+        public async Task ReportsHeapAllocatedScriptExecutionContextInHotPath()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
                     @"
@@ -452,6 +452,133 @@ namespace Fixtures
                 .ConfigureAwait(false);
 
             await AssertSingleDiagnosticAsync(diagnostics, "A ScriptExecutionContext")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task IgnoresValueTypeScriptExecutionContextInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static void Create()
+        {
+            WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context = new();
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsBoxedValueTypeScriptExecutionContextInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static object Create()
+        {
+            return new WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext();
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A boxed ScriptExecutionContext")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsBoxedExistingScriptExecutionContextValueInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static object Create(
+            WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context)
+        {
+            return context;
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A boxed ScriptExecutionContext")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsBoxedNullableScriptExecutionContextValueInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static object Create(
+            WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext? context)
+        {
+            return context;
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A boxed ScriptExecutionContext")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ReportsObjectMethodInvocationOnScriptExecutionContextInHotPath()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+namespace Fixtures
+{
+    public static class Allocations
+    {
+        public static System.Type Create(
+            WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context)
+        {
+            return context.GetType();
+        }
+    }
+}
+",
+                    HotPath,
+                    executionContextIsClass: false
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "A boxed ScriptExecutionContext")
                 .ConfigureAwait(false);
         }
 
@@ -678,7 +805,11 @@ namespace Fixtures
                 .ConfigureAwait(false);
         }
 
-        private static async Task<Diagnostic[]> AnalyzeAsync(string source, string filePath)
+        private static async Task<Diagnostic[]> AnalyzeAsync(
+            string source,
+            string filePath,
+            bool executionContextIsClass = true
+        )
         {
             CSharpParseOptions parseOptions = CSharpParseOptions.Default.WithLanguageVersion(
                 LanguageVersion.CSharp12
@@ -691,7 +822,10 @@ namespace Fixtures
                 parseOptions,
                 path: filePath
             );
-            SyntaxTree stubs = CSharpSyntaxTree.ParseText(
+            string executionContextDeclaration = executionContextIsClass
+                ? "public sealed class ScriptExecutionContext"
+                : "public struct ScriptExecutionContext";
+            string stubsSource =
                 @"
 namespace NovaSharp
 {
@@ -706,12 +840,16 @@ namespace NovaSharp
 
 namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
-    public sealed class ScriptExecutionContext
+    "
+                + executionContextDeclaration
+                + @"
     {
         public ScriptExecutionContext() { }
     }
 }
-",
+";
+            SyntaxTree stubs = CSharpSyntaxTree.ParseText(
+                stubsSource,
                 parseOptions,
                 path: "src/runtime/WallstopStudios.NovaSharp.Interpreter/Stubs.cs"
             );

@@ -16,10 +16,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     public sealed class ModuleArgumentValidationTUnitTests
     {
         [global::TUnit.Core.Test]
-        public async Task RequireExecutionContextThrowsWhenContextIsNull()
+        public async Task RequireExecutionContextThrowsWhenContextIsUnbound()
         {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                ModuleArgumentValidation.RequireExecutionContext(null, "executionContext")
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                ModuleArgumentValidation.RequireExecutionContext(default, "executionContext")
             );
 
             await Assert
@@ -43,7 +43,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                 "executionContext"
             );
 
-            await Assert.That(validated).IsSameReferenceAs(context).ConfigureAwait(false);
+            await Assert.That(validated).IsEqualTo(context).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

@@ -45,7 +45,9 @@ allocations in the VM opcode and Lua-call hot paths:
 - `LuaValue` array creation (`new LuaValue[...]`, implicit `new[]`, collection
   expressions, and target-typed initializers);
 - `List<LuaValue>` construction, including collection expressions; and
-- `ScriptExecutionContext` construction.
+- `ScriptExecutionContext` construction **when it allocates**: either the type is
+  a class, or a value-type context is boxed to `object`/an interface. Constructing
+  an unboxed value-type context is allocation-free and is not reported.
 
 The reported file scope mirrors the former regex guard: `DataTypes/CallbackFunction.cs`,
 `Execution/ScriptExecutionContext.cs`, and every file under `Execution/VM/`.
@@ -73,7 +75,8 @@ such as Unity-only blocks, that a normal interpreter build does not compile. It
 covers the `new` forms plus brace array initializers and array/list collection
 expressions in those branches, including split and multi-line collection
 expressions that start from a declaration, `return`, or expression-bodied
-member. Empty collection expressions are ignored because the compiler lowers
+member. It does not track `ScriptExecutionContext` construction: the context is
+a value type, so the compiled `NS1001` class check is the complete guard. Empty collection expressions are ignored because the compiler lowers
 them to `Array.Empty<T>()`. The lint is textual, so inferred lambda return types
 and type aliases remain outside its scope; the compiled branches stay covered by
 `NS1001`, and inactive branches rely on review for those shapes.

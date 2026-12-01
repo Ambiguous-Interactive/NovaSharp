@@ -43,7 +43,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
             LuaValue result = descriptor.Execute(
                 script,
                 obj: null,
-                context: null,
+                context: default,
                 args: new CallbackArguments(new List<LuaValue>(), isMethodCall: false)
             );
 

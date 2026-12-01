@@ -59,7 +59,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                 allowNil
                     ? TypeValidationOptions.AllowNil | TypeValidationOptions.AutoConvert
                     : TypeValidationOptions.AutoConvert,
-                l.ExecutionContext?.Script
+                l.ExecutionContext.HasProcessor ? l.ExecutionContext.Script : null
             );
         }
 

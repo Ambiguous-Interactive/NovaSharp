@@ -2521,6 +2521,107 @@ return first, second
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CoroutineCreationAndResumeDispatchPreservesValues(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local function producer(n)
+                    local total = 0
+                    for i = 1, n do
+                        total = total + i
+                        coroutine.yield(total, tostring(total))
+                    end
+                    return total
+                end
+
+                local co = coroutine.create(function() return producer(4) end)
+                local ok1, first, firstText = coroutine.resume(co)
+                local ok2, second, secondText = coroutine.resume(co)
+                local ok3, third, thirdText = coroutine.resume(co)
+                local ok4, fourth, fourthText = coroutine.resume(co)
+                local ok5, final = coroutine.resume(co)
+                print(ok1, first, firstText, ok2, second, secondText, ok3, third, thirdText)
+                print(ok4, fourth, fourthText, ok5, final)
+
+                local inner = coroutine.create(function()
+                    local ok, text = pcall(tostring, setmetatable({}, {
+                        __tostring = function() return 'ctx' end,
+                    }))
+                    coroutine.yield(ok, text)
+                    return 'done'
+                end)
+                local a, ok, text = coroutine.resume(inner)
+                local b, done = coroutine.resume(inner)
+                print(a, ok, text, b, done)
+
+                assert(ok1 and firstText == '1' and ok2 and secondText == '3')
+                assert(ok3 and thirdText == '6' and ok4 and fourthText == '10')
+                assert(ok5 and final == 10)
+                assert(a and ok and text == 'ctx' and b and done == 'done')
+
+                return ok1, first, ok2, second, ok3, third, ok4, fourth, ok5, final,
+                    ok, text, done
+            "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(result.Tuple.Length).IsEqualTo(13).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Number).IsEqualTo(6d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[7].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[8].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[9].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[10].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[11].String).IsEqualTo("ctx").ConfigureAwait(false);
+            await Assert.That(result.Tuple[12].String).IsEqualTo("done").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task CoroutineCreationDoesNotPreallocateValueStorage()
+        {
+            Script script = new(CoreModulePresets.Complete);
+            LuaValue function = script.Call(script.LoadString("return function() return 1 end"));
+
+            for (int i = 0; i < 16; i++)
+            {
+                LuaValue warm = script.CreateCoroutineValue(function);
+                GC.KeepAlive(warm);
+            }
+
+            const int iterations = 256;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < iterations; i++)
+            {
+                LuaValue created = script.CreateCoroutineValue(function);
+                GC.KeepAlive(created);
+            }
+
+            long bytesPerCoroutine = (GC.GetAllocatedBytesForCurrentThread() - before) / iterations;
+
+            await Assert
+                .That(bytesPerCoroutine)
+                .IsLessThan(2048L)
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"coroutine creation allocated {bytesPerCoroutine} B/op; "
+                    )
+                        + "value and call stacks must start empty instead of reserving 512 value slots"
+                )
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task YieldOneArgumentAvoidsPerCallArgumentArrayAllocation()
         {
             Script script = new(CoreModulePresets.Complete);

@@ -1567,7 +1567,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
         [global::TUnit.Core.Test]
         [global::TUnit.Core.NotInParallel]
-        public async Task FixedDynValueCallToNoContextCallbackViewAvoidsContextAllocation()
+        public async Task FixedDynValueCallToCallbackViewAvoidsContextAllocation()
         {
             const int iterations = 1024;
             Script script = new(CoreModulePresets.Complete);
@@ -1623,12 +1623,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             );
 
             await Assert
-                .That(noContextAllocated)
-                .IsLessThan(contextAllocated)
+                .That(contextAllocated)
+                .IsLessThan(1L)
                 .Because(
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"Contextful callback-view calls allocated {contextAllocated} bytes; no-context callback-view calls allocated {noContextAllocated} bytes."
+                        $"Contextful callback-view calls allocated {contextAllocated} bytes across {iterations} iterations; the execution context must be a stack-only value."
+                    )
+                )
+                .ConfigureAwait(false);
+
+            await Assert
+                .That(noContextAllocated)
+                .IsLessThan(1L)
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"No-context callback-view calls allocated {noContextAllocated} bytes across {iterations} iterations."
                     )
                 )
                 .ConfigureAwait(false);

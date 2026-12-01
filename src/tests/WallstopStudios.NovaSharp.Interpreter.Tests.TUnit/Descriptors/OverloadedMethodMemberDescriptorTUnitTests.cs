@@ -1597,7 +1597,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             )]
             public bool HasContext(Execution.ScriptExecutionContext context)
             {
-                return context != null;
+                return context.HasProcessor;
             }
 
             [System.Diagnostics.CodeAnalysis.SuppressMessage(

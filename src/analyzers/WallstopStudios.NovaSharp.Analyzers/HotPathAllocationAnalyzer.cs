@@ -42,7 +42,9 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 AnalyzeOperation,
                 OperationKind.ObjectCreation,
                 OperationKind.ArrayCreation,
-                OperationKind.CollectionExpression
+                OperationKind.CollectionExpression,
+                OperationKind.Conversion,
+                OperationKind.Invocation
             );
         }
 
@@ -84,7 +86,40 @@ namespace WallstopStudios.NovaSharp.Analyzers
 
             if (operation is IObjectCreationOperation objectCreation)
             {
+                if (
+                    objectCreation.Type is INamedTypeSymbol createdType
+                    && IsScriptExecutionContext(createdType)
+                )
+                {
+                    // Creating a value-type context does not allocate; a boxing conversion
+                    // of it is reported by the conversion handler below.
+                    return createdType.IsValueType ? null : "A ScriptExecutionContext";
+                }
+
                 return GetAllocationDescription(objectCreation.Type);
+            }
+
+            if (
+                operation is IConversionOperation conversion
+                && conversion.Type != null
+                && conversion.Type.IsReferenceType
+                && IsScriptExecutionContextValue(conversion.Operand.Type)
+            )
+            {
+                return "A boxed ScriptExecutionContext";
+            }
+
+            if (
+                operation is IInvocationOperation invocation
+                && invocation.Instance != null
+                && invocation.TargetMethod.ContainingType != null
+                && invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object
+                && IsScriptExecutionContextValue(invocation.Instance.Type)
+            )
+            {
+                // Object methods declared on System.Object require a boxed receiver for a
+                // value-type context that does not override them.
+                return "A boxed ScriptExecutionContext";
             }
 
             if (operation is ICollectionExpressionOperation collectionExpression)
@@ -210,11 +245,6 @@ namespace WallstopStudios.NovaSharp.Analyzers
                 return "A List<LuaValue>";
             }
 
-            if (IsScriptExecutionContext(namedType))
-            {
-                return "A ScriptExecutionContext";
-            }
-
             return null;
         }
 
@@ -230,6 +260,24 @@ namespace WallstopStudios.NovaSharp.Analyzers
         private static bool IsScriptExecutionContext(INamedTypeSymbol type)
         {
             return type.ToDisplayString() == ScriptExecutionContextMetadataName;
+        }
+
+        private static bool IsScriptExecutionContextValue(ITypeSymbol type)
+        {
+            if (type is not INamedTypeSymbol namedType || !namedType.IsValueType)
+            {
+                return false;
+            }
+
+            if (
+                namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+                && namedType.TypeArguments.Length == 1
+            )
+            {
+                namedType = namedType.TypeArguments[0] as INamedTypeSymbol;
+            }
+
+            return namedType != null && IsScriptExecutionContext(namedType);
         }
 
         private static bool IsLuaValueType(ITypeSymbol type)

@@ -33,7 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 return LuaValue.NewNumber(42);
             });
 
-            LuaValue result = descriptor.Execute(script, "host", context: null, NoOpArgs);
+            LuaValue result = descriptor.Execute(script, "host", context: default, NoOpArgs);
 
             await Assert.That(invocationCount).IsEqualTo(1);
             await Assert.That(capturedObject).IsEqualTo("host");
@@ -52,7 +52,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 parameters: Array.Empty<ParameterDescriptor>()
             );
 
-            LuaValue result = descriptor.Execute(script, new object(), null, NoOpArgs);
+            LuaValue result = descriptor.Execute(script, new object(), default, NoOpArgs);
 
             await Assert.That(result.Type).IsEqualTo(DataType.Void);
         }

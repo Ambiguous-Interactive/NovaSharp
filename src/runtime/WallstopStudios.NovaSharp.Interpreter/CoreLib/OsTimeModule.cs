@@ -699,11 +699,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static ITimeProvider ResolveTimeProvider(ScriptExecutionContext context)
         {
-            return context?.OwnerScript?.TimeProvider ?? SystemTimeProvider.Instance;
+            return context.HasProcessor
+                ? context.OwnerScript.TimeProvider
+                : SystemTimeProvider.Instance;
         }
 
         private static DateTime ResolveStartTimeUtc(ScriptExecutionContext context) =>
-            context?.OwnerScript?.StartTimeUtc ?? GlobalStartTimeUtc;
+            context.HasProcessor ? context.OwnerScript.StartTimeUtc : GlobalStartTimeUtc;
 
         private static int GetWeekNumberWithFirstDay(DateTime dateTime, DayOfWeek firstDayOfWeek)
         {

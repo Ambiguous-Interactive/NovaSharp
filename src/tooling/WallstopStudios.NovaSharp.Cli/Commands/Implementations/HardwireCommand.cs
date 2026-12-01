@@ -259,7 +259,7 @@ namespace WallstopStudios.NovaSharp.Cli.Commands.Implementations
         {
             Script s = new Script(DumpLoaderModules);
             DynamicExpression eee = s.CreateDynamicExpression(File.ReadAllText(path));
-            return eee.Evaluate(null).Table;
+            return eee.Evaluate().Table;
         }
 
         private static string AskQuestion(

@@ -375,7 +375,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                     Func<ScriptExecutionContext, CallbackArguments, LuaValue>
                 >(callbackDynValue, defaultValue: null, isOptional: false);
             LuaValue invocationResult = delegateResult(
-                null,
+                default,
                 new CallbackArguments(Array.Empty<LuaValue>(), isMethodCall: false)
             );
 

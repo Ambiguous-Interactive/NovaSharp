@@ -697,9 +697,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
 
                                 LuaValue handled = errorHandler.Invoke(
-#pragma warning disable NS1001 // xpcall error-handler decoration allocates callback context on a slow path.
                                     new ScriptExecutionContext(this, errorHandler, sourceRef),
-#pragma warning restore NS1001
                                     cbargs
                                 );
 
@@ -942,9 +940,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else if (messageHandler.Type == DataType.ClrFunction)
                     {
-#pragma warning disable NS1001 // xpcall message-handler decoration allocates callback context on a slow path.
                         ScriptExecutionContext ctx = new(this, messageHandler.Callback, sourceRef);
-#pragma warning restore NS1001
                         ret = messageHandler.Callback.Invoke(ctx, args);
                     }
                     else
@@ -1119,9 +1115,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-#pragma warning disable NS1001 // Lua 5.4 close-metamethod CLR callback path allocates context until A5 span callbacks remove it.
                         ScriptExecutionContext context = new(
-#pragma warning restore NS1001
                             this,
                             callback,
                             GetCurrentSourceRef(instructionPtr - 1)
@@ -2552,9 +2546,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-#pragma warning disable NS1001 // CLR callback invocation allocates context until A5 span-based callback APIs remove it.
                         ScriptExecutionContext context = new(this, callback, callingSourceRef);
-#pragma warning restore NS1001
                         if (callback.HasArgumentViewCallback)
                         {
                             ret = callback.InvokeArgumentViewStack(
@@ -2606,13 +2598,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 )
                 {
                     CallbackFunction continuation = frame.Continuation;
-#pragma warning disable NS1001 // CLR-tail continuations are a cold protected/iterator path until A5 span callbacks remove the context.
                     ScriptExecutionContext continuationContext = new(
                         this,
                         continuation,
                         callingSourceRef
                     );
-#pragma warning restore NS1001
                     ret = continuation.HasArgumentViewCallback
                         ? continuation.InvokeArgumentViewFixed(continuationContext, ret)
                         : continuation.InvokeLegacyFixed(continuationContext, ret);
@@ -3031,9 +3021,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (continuation != null)
             {
-#pragma warning disable NS1001 // Continuation invocation materializes a context until A5 removes hot continuation state.
                 ScriptExecutionContext executionContext = new(this, continuation, i.SourceCodeRef);
-#pragma warning restore NS1001
                 LuaValue continuationArgument = _valueStack.Pop();
                 // Argument-view continuations stay array-backed so TryGetSpan preserves
                 // the public behavior of CallbackFunction.Invoke.
