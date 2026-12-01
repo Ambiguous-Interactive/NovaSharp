@@ -39,9 +39,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </summary>
         /// <param name="context">The context.</param>
         /// <returns></returns>
-        public LuaValue Evaluate(ScriptExecutionContext context = null)
+        public LuaValue Evaluate(ScriptExecutionContext context = default)
         {
-            context = context ?? OwnerScript.CreateDynamicExecutionContext();
+            if (!context.HasProcessor)
+            {
+                context = OwnerScript.CreateDynamicExecutionContext();
+            }
 
             this.CheckScriptOwnership(context.Script);
 
@@ -60,9 +63,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <returns></returns>
         public SymbolRef FindSymbol(ScriptExecutionContext context)
         {
-            if (context == null)
+            if (!context.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(context));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(context)
+                );
             }
 
             this.CheckScriptOwnership(context.Script);

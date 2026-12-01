@@ -660,7 +660,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task ResumeWithContextArgsThrowsWhenContextNull(
+        public async Task ResumeWithContextArgsThrowsWhenContextIsUnbound(
             LuaCompatibilityVersion version
         )
         {
@@ -668,8 +668,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             LuaValue function = script.DoString("return function() return 1 end");
             LuaValue coroutine = script.CreateCoroutineValue(function);
 
-            ArgumentNullException exception = ExpectException<ArgumentNullException>(() =>
-                coroutine.Coroutine.Resume(null, Array.Empty<LuaValue>())
+            ArgumentException exception = ExpectException<ArgumentException>(() =>
+                coroutine.Coroutine.Resume(default, Array.Empty<LuaValue>())
             );
             await Assert.That(exception.ParamName).IsEqualTo("context");
         }

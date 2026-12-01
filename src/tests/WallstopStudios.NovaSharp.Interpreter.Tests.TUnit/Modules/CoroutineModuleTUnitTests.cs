@@ -2521,6 +2521,41 @@ return first, second
         }
 
         [global::TUnit.Core.Test]
+        public async Task CoroutineCreationDoesNotPreallocateValueStorage()
+        {
+            Script script = new(CoreModulePresets.Complete);
+            LuaValue function = script.DoString("return function() return 1 end");
+
+            for (int i = 0; i < 16; i++)
+            {
+                LuaValue warm = script.CreateCoroutineValue(function);
+                GC.KeepAlive(warm);
+            }
+
+            const int iterations = 256;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < iterations; i++)
+            {
+                LuaValue created = script.CreateCoroutineValue(function);
+                GC.KeepAlive(created);
+            }
+
+            long bytesPerCoroutine = (GC.GetAllocatedBytesForCurrentThread() - before) / iterations;
+
+            await Assert
+                .That(bytesPerCoroutine)
+                .IsLessThan(2048L)
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"coroutine creation allocated {bytesPerCoroutine} B/op; "
+                    )
+                        + "value and call stacks must start empty instead of reserving 512 value slots"
+                )
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task YieldOneArgumentAvoidsPerCallArgumentArrayAllocation()
         {
             Script script = new(CoreModulePresets.Complete);

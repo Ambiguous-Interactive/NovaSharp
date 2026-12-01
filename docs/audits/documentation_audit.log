@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 217 undocumented public/internal type declarations.
+Found 216 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -12,20 +12,20 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CompiledScript.cs
   - line 621: missing XML docs for `ExecuteValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/DebugModule.cs
-  - line 1655: missing XML docs for `Value`
-  - line 1660: missing XML docs for `Function`
-  - line 1661: missing XML docs for `Mask`
-  - line 1662: missing XML docs for `Count`
-  - line 1675: missing XML docs for `Upvalue`
-  - line 1677: missing XML docs for `ReferenceId`
-  - line 1679: missing XML docs for `ToString()`
-  - line 1690: missing XML docs for `Name`
-  - line 1692: missing XML docs for `Type`
-  - line 1694: missing XML docs for `TryIndex()`
-  - line 1706: missing XML docs for `SetIndex()`
-  - line 1717: missing XML docs for `AsString()`
-  - line 1727: missing XML docs for `TryMetaIndex()`
-  - line 1733: missing XML docs for `IsTypeCompatible()`
+  - line 1658: missing XML docs for `Value`
+  - line 1663: missing XML docs for `Function`
+  - line 1664: missing XML docs for `Mask`
+  - line 1665: missing XML docs for `Count`
+  - line 1678: missing XML docs for `Upvalue`
+  - line 1680: missing XML docs for `ReferenceId`
+  - line 1682: missing XML docs for `ToString()`
+  - line 1693: missing XML docs for `Name`
+  - line 1695: missing XML docs for `Type`
+  - line 1697: missing XML docs for `TryIndex()`
+  - line 1709: missing XML docs for `SetIndex()`
+  - line 1720: missing XML docs for `AsString()`
+  - line 1730: missing XML docs for `TryMetaIndex()`
+  - line 1736: missing XML docs for `IsTypeCompatible()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/FileUserDataDescriptor.cs
   - line 27: missing XML docs for `Name`
   - line 29: missing XML docs for `Type`
@@ -119,7 +119,7 @@ Found 217 undocumented public/internal type declarations.
   - line 459: missing XML docs for `CallValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Coroutine.cs
   - line 208: missing XML docs for `ResumeValues()`
-  - line 456: missing XML docs for `ResumeValues()`
+  - line 459: missing XML docs for `ResumeValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/UserData.cs
@@ -130,8 +130,6 @@ Found 217 undocumented public/internal type declarations.
   - line 101: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 79: missing XML docs for `SetErrorValue()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/ScriptExecutionContext.cs
-  - line 341: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 44: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 48: missing XML docs for `IsHiddenFromDebugger`
@@ -169,8 +167,8 @@ Found 217 undocumented public/internal type declarations.
   - line 124: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 133: missing XML docs for `Dispose()`
   - line 142: missing XML docs for `ChargeSandboxInstruction()`
-  - line 2370: missing XML docs for `Count`
-  - line 3952: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 2364: missing XML docs for `Count`
+  - line 3940: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`

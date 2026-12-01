@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using global::NovaSharp;
     using DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
 
     /// <summary>
     /// Common interface for all resources which are uniquely bound to a script.
@@ -250,24 +251,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             IScriptPrivateResource itemResource
         )
         {
-            if (itemResource != null)
+            CheckScriptOwnership(containingResource.OwnerScript, itemResource?.OwnerScript);
+        }
+
+        /// <summary>
+        /// Compares a resource with an execution context without boxing the context.
+        /// </summary>
+        internal static void CheckScriptOwnership(
+            this IScriptPrivateResource containingResource,
+            ScriptExecutionContext context
+        )
+        {
+            CheckScriptOwnership(containingResource.OwnerScript, context.OwnerScript);
+        }
+
+        private static void CheckScriptOwnership(Script containingScript, Script itemScript)
+        {
+            if (itemScript == null)
             {
-                if (
-                    containingResource.OwnerScript != null
-                    && containingResource.OwnerScript != itemResource.OwnerScript
-                    && itemResource.OwnerScript != null
-                )
-                {
-                    throw new ScriptRuntimeException(
-                        "Attempt to perform operations with resources owned by different scripts."
-                    );
-                }
-                else if (containingResource.OwnerScript == null && itemResource.OwnerScript != null)
-                {
-                    throw new ScriptRuntimeException(
-                        "Attempt to perform operations with a script private resource on a shared resource."
-                    );
-                }
+                return;
+            }
+
+            if (containingScript != null && containingScript != itemScript)
+            {
+                throw new ScriptRuntimeException(
+                    "Attempt to perform operations with resources owned by different scripts."
+                );
+            }
+
+            if (containingScript == null)
+            {
+                throw new ScriptRuntimeException(
+                    "Attempt to perform operations with a script private resource on a shared resource."
+                );
             }
         }
     }

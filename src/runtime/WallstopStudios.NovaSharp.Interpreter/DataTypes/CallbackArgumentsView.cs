@@ -556,7 +556,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 allowNil
                     ? TypeValidationOptions.AllowNil | TypeValidationOptions.AutoConvert
                     : TypeValidationOptions.AutoConvert,
-                executionContext?.Script
+                executionContext.HasProcessor ? executionContext.Script : null
             );
         }
 
@@ -595,9 +595,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             string funcName
         )
         {
-            if (executionContext == null)
+            if (!executionContext.HasProcessor)
             {
-                throw new ArgumentNullException(nameof(executionContext));
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
             }
 
             return CallbackArguments.AsStringUsingMeta(executionContext, this[argNum], funcName);

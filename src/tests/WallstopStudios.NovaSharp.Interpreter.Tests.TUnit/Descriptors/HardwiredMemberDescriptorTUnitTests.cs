@@ -99,7 +99,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             List<LuaValue> arguments = new() { LuaValue.NewNumber(5) };
             CallbackArguments callbackArguments = new(arguments, isMethodCall: false);
 
-            LuaValue result = descriptor.Execute(script, target, context: null, callbackArguments);
+            LuaValue result = descriptor.Execute(
+                script,
+                target,
+                context: default,
+                callbackArguments
+            );
 
             await Assert.That(result.Number).IsEqualTo(18d).ConfigureAwait(false);
             await Assert.That(descriptor.LastArgumentCount).IsEqualTo(2).ConfigureAwait(false);

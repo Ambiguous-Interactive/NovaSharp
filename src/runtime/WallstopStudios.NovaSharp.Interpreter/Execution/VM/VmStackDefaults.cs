@@ -6,8 +6,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </summary>
     internal static class VmStackDefaults
     {
-        public const int ValueStackInitialCapacity = 512;
-        public const int ExecutionStackInitialCapacity = 64;
+        /// <summary>
+        /// Initial value-slot capacity. Stacks start empty and grow geometrically on first use,
+        /// so a coroutine that is created but never resumed retains no value storage.
+        /// </summary>
+        public const int ValueStackInitialCapacity = 0;
+
+        /// <summary>
+        /// Initial call-frame capacity. Call frames are references, but starting empty keeps
+        /// creation cheap for the common shallow-coroutine case.
+        /// </summary>
+        public const int ExecutionStackInitialCapacity = 0;
 
         /// <summary>
         /// Default value-slot ceiling per coroutine. Mirrors the reference interpreter's

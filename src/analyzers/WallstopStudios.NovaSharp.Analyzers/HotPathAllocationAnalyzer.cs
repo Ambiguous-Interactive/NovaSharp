@@ -229,7 +229,10 @@ namespace WallstopStudios.NovaSharp.Analyzers
 
         private static bool IsScriptExecutionContext(INamedTypeSymbol type)
         {
-            return type.ToDisplayString() == ScriptExecutionContextMetadataName;
+            // Execution contexts are value types and never allocate; the rule only guards
+            // against reintroducing a heap-allocated context on a hot path.
+            return !type.IsValueType
+                && type.ToDisplayString() == ScriptExecutionContextMetadataName;
         }
 
         private static bool IsLuaValueType(ITypeSymbol type)

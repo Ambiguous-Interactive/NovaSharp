@@ -31,7 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
                 startingCapacity = maxCapacity;
             }
 
-            _storage = new T[startingCapacity];
+            _storage = startingCapacity == 0 ? Array.Empty<T>() : new T[startingCapacity];
             _maxCapacity = maxCapacity;
         }
 

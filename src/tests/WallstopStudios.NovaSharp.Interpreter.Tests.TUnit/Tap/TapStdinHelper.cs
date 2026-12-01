@@ -54,7 +54,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Tap
 
         private static LuaValue Run(ScriptExecutionContext executionContext, CallbackArguments args)
         {
-            ArgumentNullException.ThrowIfNull(executionContext);
             TapStdinHelperContext context =
                 executionContext.AdditionalData as TapStdinHelperContext;
 

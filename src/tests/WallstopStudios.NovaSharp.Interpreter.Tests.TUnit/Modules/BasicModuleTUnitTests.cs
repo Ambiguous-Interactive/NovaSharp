@@ -59,7 +59,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         public async Task TypeThrowsWhenArgumentsAreNull(LuaCompatibilityVersion version)
         {
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                BasicModule.Type(null, null)
+                BasicModule.Type(default, null)
             );
 
             await Assert.That(exception.ParamName).IsEqualTo("args");
@@ -131,7 +131,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             CallbackArguments args = new(Array.Empty<LuaValue>(), isMethodCall: false);
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                BasicModule.Type(null, args)
+                BasicModule.Type(default, args)
             );
 
             await Assert.That(exception.Message).Contains("type");
@@ -146,7 +146,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         public async Task CollectGarbageThrowsWhenArgumentsAreNull(LuaCompatibilityVersion version)
         {
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                BasicModule.CollectGarbage(null, null)
+                BasicModule.CollectGarbage(default, null)
             );
 
             await Assert.That(exception.ParamName).IsEqualTo("args");
@@ -162,7 +162,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             CallbackArguments args = new(new[] { LuaValue.Nil }, isMethodCall: false);
 
-            LuaValue result = BasicModule.CollectGarbage(null, args);
+            LuaValue result = BasicModule.CollectGarbage(default, args);
 
             await Assert.That(result).IsEqualTo(LuaValue.Nil);
         }
@@ -177,7 +177,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             CallbackArguments args = new(new[] { LuaValue.NewString("stop") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.CollectGarbage(null, args);
+            LuaValue result = BasicModule.CollectGarbage(default, args);
 
             await Assert.That(result).IsEqualTo(LuaValue.Nil);
         }
@@ -187,10 +187,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         /// This is a defensive programming check - the continuation cannot execute without a valid context.
         /// </summary>
         [global::TUnit.Core.Test]
-        public async Task ToStringContinuationThrowsWhenExecutionContextIsNull()
+        public async Task ToStringContinuationThrowsWhenExecutionContextIsUnbound()
         {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                BasicModule.ToStringContinuation(null, default)
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                BasicModule.ToStringContinuation(default, default)
             );
 
             await Assert.That(exception.ParamName).IsEqualTo("executionContext");
@@ -241,7 +241,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 false
             );
 
-            LuaValue result = BasicModule.Select(null, args);
+            LuaValue result = BasicModule.Select(default, args);
 
             await Assert.That(result.Number).IsEqualTo(3d);
         }
@@ -252,12 +252,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task WarnThrowsWhenExecutionContextIsNull(LuaCompatibilityVersion version)
+        public async Task WarnThrowsWhenExecutionContextIsUnbound(LuaCompatibilityVersion version)
         {
             CallbackArguments args = new(new[] { LuaValue.NewString("payload") }, false);
 
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                BasicModule.Warn(null, args)
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                BasicModule.Warn(default, args)
             );
 
             await Assert.That(exception.ParamName).IsEqualTo("executionContext");

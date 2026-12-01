@@ -234,13 +234,13 @@ return detached, colon
                     string callbackName,
                     Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback
                 ) = callbacks[i];
-                ArgumentNullException contextException = Assert.Throws<ArgumentNullException>(() =>
-                    callback(null, emptyArguments)
+                ArgumentException contextException = Assert.Throws<ArgumentException>(() =>
+                    callback(default, emptyArguments)
                 );
                 await Assert
                     .That(contextException.ParamName)
                     .IsEqualTo("executionContext")
-                    .Because($"io.{callbackName} should preserve its null-context contract")
+                    .Because($"io.{callbackName} should preserve its unbound-context contract")
                     .ConfigureAwait(false);
 
                 ArgumentNullException argumentsException = Assert.Throws<ArgumentNullException>(

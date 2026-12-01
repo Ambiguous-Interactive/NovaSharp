@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     using System;
     using System.Buffers;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using System.Runtime.ExceptionServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
@@ -14,13 +15,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     using WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop;
 
     /// <summary>
-    /// Class giving access to details of the environment where the script is executing
+    /// Value giving access to details of the environment where the script is executing.
     /// </summary>
-    public class ScriptExecutionContext : IScriptPrivateResource
+    /// <remarks>
+    /// This is a value type so the VM can hand one to every CLR callback without allocating.
+    /// Each copy carries the same processor, callback, and calling location, while the
+    /// direct-invocation flag lives in a state object shared by every copy of one dispatch.
+    /// </remarks>
+    [SuppressMessage(
+        "Performance",
+        "CA1815:Override equals and operator equals on value types",
+        Justification = "Execution contexts are dispatch handles; equality is never used."
+    )]
+    public struct ScriptExecutionContext : IScriptPrivateResource
     {
         private readonly Processor _processor;
         private readonly CallbackFunction _callback;
-        private bool _isDirectCallbackInvocation;
+        private readonly SourceRef _callingLocation;
+        private readonly bool _isDynamicExecution;
+        private DirectInvocationState _directInvocationState;
+
+        /// <summary>
+        /// Tracks nested direct callback invocations for every copy of one dispatch.
+        /// </summary>
+        internal sealed class DirectInvocationState
+        {
+            /// <summary>
+            /// Gets or sets the number of active direct-invocation scopes.
+            /// </summary>
+            public int Depth { get; set; }
+        }
 
         private readonly struct FixedCallArguments
         {
@@ -302,25 +326,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             bool isDynamic = false
         )
         {
-            IsDynamicExecution = isDynamic;
+            _isDynamicExecution = isDynamic;
             _processor = p;
             _callback = callBackFunction;
-            CallingLocation = sourceRef;
+            _callingLocation = sourceRef;
+            _directInvocationState = null;
         }
+
+        /// <summary>
+        /// Gets a value indicating whether this instance is bound to a running processor.
+        /// A <c>default</c> context has no processor and rejects every operation that needs one.
+        /// </summary>
+        internal bool HasProcessor => _processor != null;
 
         /// <summary>
         /// Gets whether a host callback is invoking another callback directly through
         /// <see cref="CallbackFunction.Invoke(ScriptExecutionContext, IList{LuaValue}, bool)"/>
         /// rather than through the VM's dispatch.
         /// </summary>
-        internal bool IsDirectCallbackInvocation => _isDirectCallbackInvocation;
+        internal bool IsDirectCallbackInvocation =>
+            _directInvocationState != null && _directInvocationState.Depth > 0;
 
         /// <summary>
         /// Marks direct callback invocation for the lifetime of the returned scope.
         /// </summary>
+        /// <remarks>
+        /// The state object is created lazily and shared by every copy of this context, so the
+        /// struct itself stays allocation-free on the VM dispatch path where direct invocation
+        /// never happens.
+        /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
-            return new DirectCallbackInvocationScope(this, _isDirectCallbackInvocation);
+            _directInvocationState ??= new DirectInvocationState();
+            return new DirectCallbackInvocationScope(_directInvocationState);
         }
 
         /// <summary>
@@ -328,19 +366,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </summary>
         internal readonly struct DirectCallbackInvocationScope : IDisposable
         {
-            private readonly ScriptExecutionContext _context;
-            private readonly bool _previous;
+            private readonly DirectInvocationState _state;
 
-            internal DirectCallbackInvocationScope(ScriptExecutionContext context, bool previous)
+            internal DirectCallbackInvocationScope(DirectInvocationState state)
             {
-                _context = context;
-                _previous = previous;
-                _context._isDirectCallbackInvocation = true;
+                _state = state;
+                _state.Depth++;
             }
 
+            /// <summary>
+            /// Leaves the direct-invocation scope.
+            /// </summary>
             public void Dispose()
             {
-                _context._isDirectCallbackInvocation = _previous;
+                _state.Depth--;
             }
         }
 
@@ -349,12 +388,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Under a dynamic execution, most methods of ScriptExecutionContext are not reliable as the
         /// processing engine of the script is not "really" running or is not available.
         /// </summary>
-        public bool IsDynamicExecution { get; private set; }
+        public bool IsDynamicExecution => _isDynamicExecution;
 
         /// <summary>
         /// Gets the location of the code calling back
         /// </summary>
-        public SourceRef CallingLocation { get; private set; }
+        public SourceRef CallingLocation => _callingLocation;
 
         /// <summary>
         /// Gets the CLR callback that owns this execution context. Nested invocations reuse the

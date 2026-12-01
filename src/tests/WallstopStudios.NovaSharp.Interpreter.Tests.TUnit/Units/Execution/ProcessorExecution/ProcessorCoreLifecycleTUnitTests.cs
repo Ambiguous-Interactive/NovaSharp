@@ -122,10 +122,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             }
         }
 
-        private static int GetDeepNonTailCallDepth() =>
-            VmStackDefaults.ExecutionStackInitialCapacity + 16;
+        private static int GetDeepNonTailCallDepth() => DeepNonTailCallFixtureDepth;
 
-        private static int GetLargeVarargCount() => VmStackDefaults.ValueStackInitialCapacity + 16;
+        private static int GetLargeVarargCount() => LargeVarargFixtureCount;
 
         [global::TUnit.Core.Test]
         public async Task EnterAndLeaveProcessorUpdateParentCoroutineStack()
@@ -298,12 +297,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 )
                 .IsTrue();
             await Assert.That(coroutineProcessor.State).IsEqualTo(CoroutineState.NotStarted);
-            await Assert
-                .That(coroutineProcessor.GetValueStackForTests().Capacity)
-                .IsEqualTo(VmStackDefaults.ValueStackInitialCapacity);
+
+            // A fresh coroutine only holds its entry closure; the value stack grows on demand
+            // instead of reserving the old 512-slot seed.
+            FastStack<LuaValue> valueStack = coroutineProcessor.GetValueStackForTests();
+            await Assert.That(valueStack.Count).IsEqualTo(1);
+            await Assert.That(valueStack.Capacity).IsLessThan(64);
             await Assert
                 .That(coroutineProcessor.GetExecutionStackForTests().Capacity)
-                .IsEqualTo(VmStackDefaults.ExecutionStackInitialCapacity);
+                .IsLessThan(64);
         }
 
         [global::TUnit.Core.Test]
@@ -334,8 +336,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             );
 
             await Assert.That(result.Number).IsEqualTo(configuredDepth + 1d);
+            FastStack<CallStackItem> executionStack = processor.GetExecutionStackForTests();
+            await Assert.That(executionStack.Capacity).IsGreaterThanOrEqualTo(configuredDepth);
             await Assert
-                .That(processor.GetExecutionStackForTests().Capacity)
+                .That(executionStack.Capacity)
                 .IsGreaterThan(VmStackDefaults.ExecutionStackInitialCapacity);
         }
 
@@ -371,8 +375,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             );
 
             await Assert.That(result.Number).IsEqualTo((double)configuredCount);
+            FastStack<LuaValue> valueStack = processor.GetValueStackForTests();
+            await Assert.That(valueStack.Capacity).IsGreaterThanOrEqualTo(configuredCount);
             await Assert
-                .That(processor.GetValueStackForTests().Capacity)
+                .That(valueStack.Capacity)
                 .IsGreaterThan(VmStackDefaults.ValueStackInitialCapacity);
         }
 

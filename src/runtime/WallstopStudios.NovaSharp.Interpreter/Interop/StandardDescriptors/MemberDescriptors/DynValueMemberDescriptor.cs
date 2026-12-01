@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
         {
             Script s = new();
             DynamicExpression exp = s.CreateDynamicExpression(serializedTableValue);
-            LuaValue val = exp.Evaluate(null);
+            LuaValue val = exp.Evaluate();
 
             _value = val.Table.Get(1);
             Name = name;

@@ -1568,15 +1568,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return coroutine;
             }
 
-            Coroutine current = executionContext?.CallingCoroutine;
-            if (current != null)
+            if (executionContext.HasProcessor)
             {
-                return current;
-            }
+                Coroutine current = executionContext.CallingCoroutine;
+                if (current != null)
+                {
+                    return current;
+                }
 
-            if (executionContext?.Script != null)
-            {
-                return executionContext.Script;
+                if (executionContext.Script != null)
+                {
+                    return executionContext.Script;
+                }
             }
 
             return DefaultHookKey;
@@ -1590,7 +1593,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             frame = null;
 
-            if (executionContext == null || luaLevel <= 0)
+            if (!executionContext.HasProcessor || luaLevel <= 0)
             {
                 return false;
             }

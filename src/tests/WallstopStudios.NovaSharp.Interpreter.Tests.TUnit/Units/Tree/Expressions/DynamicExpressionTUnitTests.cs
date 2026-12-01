@@ -147,13 +147,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task FindSymbolThrowsWhenContextIsNull(LuaCompatibilityVersion version)
+        public async Task FindSymbolThrowsWhenContextIsUnbound(LuaCompatibilityVersion version)
         {
             Script script = new(version);
             DynamicExpression expression = script.CreateDynamicExpression("foo");
 
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                expression.FindSymbol(null)
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                expression.FindSymbol(default)
             );
 
             await Assert.That(exception).IsNotNull().ConfigureAwait(false);
