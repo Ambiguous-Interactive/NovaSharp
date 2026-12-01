@@ -1651,6 +1651,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 
         private LuaValue InvokeTailCallback(CallbackFunction callback, LuaValue value)
         {
+            if (value.Type == DataType.Tuple)
+            {
+                LuaValue[] values = value.Tuple;
+                return callback.HasArgumentViewCallback
+                    ? callback.InvokeArgumentViewStack(this, values, 0, values.Length, false)
+                    : callback.InvokeLegacy(this, values, false);
+            }
+
             return callback.HasArgumentViewCallback
                 ? callback.InvokeArgumentViewFixed(this, value)
                 : callback.InvokeLegacyFixed(this, value);

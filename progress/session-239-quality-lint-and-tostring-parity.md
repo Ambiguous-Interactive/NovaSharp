@@ -119,10 +119,10 @@ distinguishes pass-through from numeric coercion.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,445 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,450 passed, 0 failed.
 - Focused runs: `ToStringMetamethod` 34/34, `FormatPercentS` 24/24,
   `PrintUsesTostringErrorText` 3/3, `PrintKeepsTostringErrorMessage` 5/5,
-  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3, `PrintCompletesNestedTostringTailCall` 5/5, `PrintCompletesLongTostringTailChain` 5/5, `PrintKeepsNestedTailFailure` 3/3, `PrintReadsGlobalTostringOnce` 5/5, `PrintUnwindsFailingTailHandler` 5/5, `PrintReportsFinalTailHandler` 5/5.
+  `PrintCompletesTostringMetamethod` 5/5, `PrintRejectsProtectedTostring` 3/3, `PrintUsesFirstOverrideTostring` 3/3, `PrintCompletesNestedTostringTailCall` 5/5, `PrintCompletesLongTostringTailChain` 5/5, `PrintKeepsNestedTailFailure` 3/3, `PrintReadsGlobalTostringOnce` 5/5, `PrintUnwindsFailingTailHandler` 5/5, `PrintReportsFinalTailHandler` 5/5, `PrintExpandsTupleTailResult` 5/5.
 - New fixtures compared against reference Lua 5.1–5.5 with
   `run-lua-fixtures-fast.sh` and `compare-lua-outputs.py`: 100% match on every
   version (3/3, 5/5, 4/4, 4/4, 4/4).

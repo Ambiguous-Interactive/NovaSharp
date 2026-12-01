@@ -1776,6 +1776,35 @@ warn('disabled-again')
         }
 
         /// <summary>
+        /// A tail target returning multiple values expands them for the continuation.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PrintExpandsTupleTailResultForContinuation(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string output = null;
+            script.Options.DebugPrint = value => output = value;
+
+            LuaValue target = LuaValue.NewCallback(
+                (_, _) => LuaValue.NewTuple(LuaValue.NewString("ok"), LuaValue.NewNumber(42))
+            );
+            LuaValue tostring = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target));
+
+            Table metatable = new(script);
+            metatable.Set("__tostring", tostring);
+            Table value = new(script) { MetaTable = metatable };
+            script.Globals.Set("value", LuaValue.FromTable(value));
+
+            LuaValue chunk = script.LoadString("print(value)");
+            script.Call(chunk);
+
+            await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// When every tail handler fails, the final handler exception is the one surfaced.
         /// </summary>
         [global::TUnit.Core.Test]
