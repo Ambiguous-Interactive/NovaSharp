@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
     using System;
+    using System.Buffers;
     using System.Collections.Generic;
     using System.Runtime.ExceptionServices;
     using global::NovaSharp;
@@ -1526,82 +1527,115 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 return result;
             }
 
-            List<TailFrame> frames = new();
-            while (true)
+            TailFrame[] frames = ArrayPool<TailFrame>.Shared.Rent(4);
+            int frameCount = 0;
+            try
             {
-                if (result.Type != DataType.TailCallRequest)
+                while (true)
                 {
-                    if (frames.Count == 0)
+                    if (result.Type != DataType.TailCallRequest)
                     {
-                        return result;
-                    }
+                        if (frameCount == 0)
+                        {
+                            return result;
+                        }
 
-                    int last = frames.Count - 1;
-                    TailFrame frame = frames[last];
-                    frames.RemoveAt(last);
-                    if (frame._continuation == null)
-                    {
+                        frameCount--;
+                        TailFrame frame = frames[frameCount];
+                        frames[frameCount] = default;
+                        if (frame._continuation == null)
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            result = InvokeTailCallback(frame._continuation, result);
+                        }
+                        catch (ScriptRuntimeException ex)
+                        {
+                            ScriptRuntimeException unwindException = ex;
+                            if (
+                                !TryHandleTailError(
+                                    frames,
+                                    ref frameCount,
+                                    ref unwindException,
+                                    out result
+                                )
+                            )
+                            {
+                                ExceptionDispatchInfo.Capture(unwindException).Throw();
+                                return result;
+                            }
+                        }
+
                         continue;
                     }
 
-                    try
+                    TailCallData tail = result.TailCallData;
+                    if (tail.Continuation != null || tail.ErrorHandler != null)
                     {
-                        result = InvokeTailCallback(frame._continuation, result);
-                    }
-                    catch (ScriptRuntimeException ex)
-                    {
-                        ScriptRuntimeException unwindException = ex;
-                        if (!TryHandleTailError(frames, ref unwindException, out result))
+                        if (frameCount == frames.Length)
                         {
-                            ExceptionDispatchInfo.Capture(unwindException).Throw();
-                            return result;
+                            TailFrame[] larger = ArrayPool<TailFrame>.Shared.Rent(
+                                frames.Length * 2
+                            );
+                            Array.Copy(frames, larger, frameCount);
+                            Array.Clear(frames, 0, frameCount);
+                            ArrayPool<TailFrame>.Shared.Return(frames);
+                            frames = larger;
                         }
-                    }
 
-                    continue;
-                }
-
-                TailCallData tail = result.TailCallData;
-                if (tail.Continuation != null || tail.ErrorHandler != null)
-                {
-                    frames.Add(
-                        new TailFrame
+                        frames[frameCount++] = new TailFrame
                         {
                             _continuation = tail.Continuation,
                             _errorHandler = tail.ErrorHandler,
                             _hasErrorHandlerBeforeUnwind = tail.HasErrorHandlerBeforeUnwind,
                             _errorHandlerBeforeUnwind = tail.ErrorHandlerBeforeUnwindValue,
-                        }
-                    );
-                }
+                        };
+                    }
 
-                try
-                {
-                    // Nested requests are processed by later iterations; if one fails,
-                    // TryHandleTailError unwinds to the nearest enclosing error handler.
-                    result = Script.CallLibraryValues(tail.Function, tail.ArgsSpan);
-                }
-                catch (ScriptRuntimeException ex)
-                {
-                    ScriptRuntimeException unwindException = ex;
-                    if (!TryHandleTailError(frames, ref unwindException, out result))
+                    try
                     {
-                        ExceptionDispatchInfo.Capture(unwindException).Throw();
-                        return result;
+                        // Nested requests are processed by later iterations; if one fails,
+                        // TryHandleTailError unwinds to the nearest enclosing error handler.
+                        result = Script.CallLibraryValues(tail.Function, tail.ArgsSpan);
+                    }
+                    catch (ScriptRuntimeException ex)
+                    {
+                        ScriptRuntimeException unwindException = ex;
+                        if (
+                            !TryHandleTailError(
+                                frames,
+                                ref frameCount,
+                                ref unwindException,
+                                out result
+                            )
+                        )
+                        {
+                            ExceptionDispatchInfo.Capture(unwindException).Throw();
+                            return result;
+                        }
                     }
                 }
+            }
+            finally
+            {
+                Array.Clear(frames, 0, frameCount);
+                ArrayPool<TailFrame>.Shared.Return(frames);
             }
         }
 
         private bool TryHandleTailError(
-            List<TailFrame> frames,
+            TailFrame[] frames,
+            ref int frameCount,
             ref ScriptRuntimeException exception,
             out LuaValue result
         )
         {
             while (true)
             {
-                int handlerIndex = frames.Count - 1;
+                int handlerIndex = frameCount - 1;
                 while (handlerIndex >= 0 && frames[handlerIndex]._errorHandler == null)
                 {
                     handlerIndex--;
@@ -1614,7 +1648,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 }
 
                 TailFrame handlerFrame = frames[handlerIndex];
-                frames.RemoveRange(handlerIndex, frames.Count - handlerIndex);
+                for (int index = handlerIndex; index < frameCount; index++)
+                {
+                    frames[index] = default;
+                }
+                frameCount = handlerIndex;
 
                 if (handlerFrame._hasErrorHandlerBeforeUnwind)
                 {

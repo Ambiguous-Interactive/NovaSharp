@@ -1788,10 +1788,23 @@ warn('disabled-again')
             string output = null;
             script.Options.DebugPrint = value => output = value;
 
+            int observedSecondResult = 0;
             LuaValue target = LuaValue.NewCallback(
                 (_, _) => LuaValue.NewTuple(LuaValue.NewString("ok"), LuaValue.NewNumber(42))
             );
-            LuaValue tostring = LuaValue.NewCallback((_, _) => LuaValue.NewTailCallReq(target));
+            CallbackFunction continuation = new(
+                (_, args) =>
+                {
+                    observedSecondResult = (int)args[1].Number;
+                    return LuaValue.NewString("ok");
+                }
+            );
+            LuaValue tostring = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.NewTailCallReq(
+                        new TailCallData { Function = target, Continuation = continuation }
+                    )
+            );
 
             Table metatable = new(script);
             metatable.Set("__tostring", tostring);
@@ -1802,6 +1815,7 @@ warn('disabled-again')
             script.Call(chunk);
 
             await Assert.That(output).IsEqualTo("ok").ConfigureAwait(false);
+            await Assert.That(observedSecondResult).IsEqualTo(42).ConfigureAwait(false);
         }
 
         /// <summary>

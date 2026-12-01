@@ -106,7 +106,8 @@ distinguishes pass-through from numeric coercion.
   failures caught by the nearest enclosing protected frame (including failures
   raised by inner error handlers, with the final handler exception surfaced)
   and long chains bounded by heap state rather than CLR recursion. Frames are
-  retained only when they carry a continuation or error handler. `print` captures global
+  retained only when they carry a continuation or error handler, and the frame
+  buffer is rented from `ArrayPool` rather than allocated per call. `print` captures global
   `tostring` once before its argument loop, matching reference Lua when a
   `__tostring` metamethod replaces the global mid-call.
 - The Lua 5.2 `(null)` conversion now preserves precision behavior:
