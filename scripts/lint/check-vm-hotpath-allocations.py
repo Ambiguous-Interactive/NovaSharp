@@ -250,6 +250,32 @@ METHOD_PATTERN = re.compile(
     r"(?P<name>\w+)\s*\("
 )
 
+LOCAL_FUNCTION_PATTERN = re.compile(
+    r"^\s*(?:static\s+)?"
+    r"(?P<return_type>[\w<>\[\],.?:]+(?:\s+[\w<>\[\],.?:]+)*)\s+"
+    r"(?P<name>\w+)\s*\("
+)
+LOCAL_FUNCTION_EXCLUDED_PREFIXES = {
+    "await",
+    "case",
+    "catch",
+    "do",
+    "else",
+    "fixed",
+    "for",
+    "foreach",
+    "if",
+    "lock",
+    "new",
+    "return",
+    "switch",
+    "throw",
+    "try",
+    "using",
+    "while",
+    "yield",
+}
+
 PROPERTY_PATTERN = re.compile(
     r"^\s*(?:(?:public|private|internal|protected)\s+)+"
     r"(?:(?:static|readonly|unsafe|sealed|override|virtual|abstract|new|required)\s+)*"
@@ -1080,6 +1106,33 @@ def run_self_tests() -> None:
             ["new-luavalue-array"],
         ),
         (
+            "local_function_return_inside_luavalue_method",
+            [
+                "private static LuaValue[] Make()",
+                "{",
+                "    int[] Local()",
+                "    {",
+                "        return [1];",
+                "    }",
+                "    return [];",
+                "}",
+            ],
+            [],
+        ),
+        (
+            "luavalue_local_function_return",
+            [
+                "private static void Make()",
+                "{",
+                "    LuaValue[] Local()",
+                "    {",
+                "        return [LuaValue.Nil];",
+                "    }",
+                "}",
+            ],
+            ["new-luavalue-array"],
+        ),
+        (
             "expression_bodied_luavalue_property",
             [
                 "private static LuaValue[] Values => [LuaValue.Nil];",
@@ -1263,6 +1316,8 @@ def analyze_lines(
     pending_member_declaration = False
     pending_lambda_block = False
     lambda_scope_depths: list[int] = []
+    pending_local_function_return_type: str | None = None
+    local_function_scopes: list[tuple[int, str]] = []
     brace_depth = 0
     stripped_lines: list[str] = []
     inside_block_comment = False
@@ -1323,6 +1378,63 @@ def analyze_lines(
                 brace_depth + 1 + prefix.count("{") - prefix.count("}")
             )
 
+        local_function_match = None
+        local_expression_return_type = None
+        if not member_declaration:
+            candidate = LOCAL_FUNCTION_PATTERN.match(code)
+            if candidate is not None:
+                candidate_return_type = candidate.group("return_type")
+                first_token = candidate_return_type.split()[0].lower()
+                if first_token not in LOCAL_FUNCTION_EXCLUDED_PREFIXES:
+                    local_function_match = candidate
+
+        if pending_local_function_return_type is not None:
+            stripped_code = code.lstrip()
+            if stripped_code.startswith("{"):
+                prefix = code[: code.index("{")]
+                local_function_scopes.append(
+                    (
+                        brace_depth + 1 + prefix.count("{") - prefix.count("}"),
+                        pending_local_function_return_type,
+                    )
+                )
+                pending_local_function_return_type = None
+            elif stripped_code.startswith("=>"):
+                local_expression_return_type = pending_local_function_return_type
+                pending_local_function_return_type = None
+            elif ";" in code:
+                pending_local_function_return_type = None
+
+        local_expression_arrow = False
+        if local_function_match is not None:
+            local_return_type = local_function_match.group("return_type")
+            if "{" in code:
+                brace_index = code.index("{")
+                prefix = code[:brace_index]
+                local_function_scopes.append(
+                    (
+                        brace_depth + 1 + prefix.count("{") - prefix.count("}"),
+                        local_return_type,
+                    )
+                )
+                local_expression_return_type = local_return_type
+            elif "=>" in code:
+                local_expression_return_type = local_return_type
+                local_expression_arrow = True
+            elif not any(token in code for token in ("{", "=>", ";")):
+                pending_local_function_return_type = local_return_type
+
+        effective_return_type = current_return_type
+        if local_expression_return_type is not None:
+            effective_return_type = local_expression_return_type
+        elif (
+            local_function_scopes
+            and brace_depth >= local_function_scopes[-1][0]
+        ):
+            effective_return_type = local_function_scopes[-1][1]
+
+        arrow_declaration = member_declaration or local_expression_arrow
+
         return_scan_code = mask_lambda_return_ranges(
             code,
             brace_depth,
@@ -1357,8 +1469,8 @@ def analyze_lines(
             collection_start = find_collection_start(
                 code,
                 search_from,
-                current_return_type,
-                member_declaration,
+                effective_return_type,
+                arrow_declaration,
                 return_marker,
                 pending_multiline_array_assignment,
                 return_scan_code=return_scan_code,
@@ -1385,14 +1497,14 @@ def analyze_lines(
         context = normalize_context(stripped_lines, line_index)
         for rule in matching_rules(
             code,
-            current_return_type,
+            effective_return_type,
             pending_callback_invoke_context,
             callback_invoke_depth > 0,
             pending_implicit_array_initializer,
             pending_multiline_array_assignment,
             deferred_collection_start,
             force_array_rule,
-            member_declaration,
+            arrow_declaration,
             True,
             return_scan_code,
         ):
@@ -1438,6 +1550,11 @@ def analyze_lines(
         brace_depth += code.count("{") - code.count("}")
         while lambda_scope_depths and brace_depth < lambda_scope_depths[-1]:
             lambda_scope_depths.pop()
+        while (
+            local_function_scopes
+            and brace_depth < local_function_scopes[-1][0]
+        ):
+            local_function_scopes.pop()
 
     return findings, allowed_findings
 

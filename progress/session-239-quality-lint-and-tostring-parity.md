@@ -91,7 +91,7 @@ distinguishes pass-through from numeric coercion.
   result because `CallGlobalTostring` never completed the built-in `tostring`
   tail call. `CompleteTostringTailCall` now runs the metamethod and its
   continuation, with coverage for the side effect and printed output.
-- The source lint scans every collection expression on a line, restricts split `return` markers to `LuaValue[]` members, masks only lambda body ranges so an outer `return [LuaValue.Nil]` on the same line is still reported, recognizes expression-bodied properties, keeps a
+- The source lint scans every collection expression on a line, restricts split `return` markers to `LuaValue[]` members, tracks local-function return types and lambda body ranges so nested `int[]` returns do not inherit the member type while outer `LuaValue[]` returns are still reported, recognizes expression-bodied properties, keeps a
   `return`/`=>` marker across line breaks (including a member arrow on the line
   after its signature), ignores collection expressions in nested lambdas, and
   stops content checks at the bracket that closes the tracked expression so
