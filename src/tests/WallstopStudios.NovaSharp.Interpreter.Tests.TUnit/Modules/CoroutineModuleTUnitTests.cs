@@ -2651,10 +2651,10 @@ return first, second
             LuaValue result = script.DoString(
                 @"
                 local inner = coroutine.create(function()
-                    while true do coroutine.yield('inner') end
+                    while true do coroutine.yield(1) end
                 end)
                 local other = coroutine.create(function()
-                    while true do coroutine.yield('other') end
+                    while true do coroutine.yield(2) end
                 end)
 
                 local function run()
@@ -2667,7 +2667,7 @@ return first, second
                 end
 
                 local ok, value = run()
-                assert(ok and value == 'inner')
+                assert(ok and value == 1)
 
                 local function runNamed()
                     local guard <close> = setmetatable({}, {
@@ -2679,7 +2679,7 @@ return first, second
                 end
 
                 local prefix, nestedOk, nestedValue = runNamed()
-                assert(prefix == 'prefix' and nestedOk and nestedValue == 'inner')
+                assert(prefix == 'prefix' and nestedOk and nestedValue == 1)
                 return true
                 "
             );
