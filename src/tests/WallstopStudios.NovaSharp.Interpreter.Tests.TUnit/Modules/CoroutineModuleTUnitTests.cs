@@ -515,6 +515,10 @@ return first, second
             await Assert.That(second.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
             await Assert.That(second.Tuple[1].Number).IsEqualTo(7d).ConfigureAwait(false);
             await Assert.That(second.Tuple[2].Number).IsEqualTo(8d).ConfigureAwait(false);
+
+            // The first result must not alias a reused resume/result tuple.
+            await Assert.That(first.Tuple[1].String).IsEqualTo("yielded").ConfigureAwait(false);
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(42d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -925,7 +929,16 @@ return first, second
             MethodInfo moduleResume = RequireMethod(
                 typeof(CoroutineModule),
                 nameof(CoroutineModule.Resume),
+                typeof(ScriptExecutionContext),
                 typeof(CallbackArgumentsView)
+            );
+            MethodInfo resumeCore = RequireMethod(
+                typeof(CoroutineModule),
+                "ResumeCore",
+                BindingFlags.NonPublic | BindingFlags.Static,
+                typeof(ScriptExecutionContext),
+                typeof(CallbackArgumentsView),
+                typeof(bool)
             );
             MethodInfo helper = RequireMethod(
                 typeof(CoroutineModule),
@@ -974,7 +987,15 @@ return first, second
                 .IsEqualTo(0)
                 .ConfigureAwait(false);
             await Assert
-                .That(CountMethodCalls(moduleResume, helper))
+                .That(CountMethodCalls(moduleResume, resumeCore))
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CountMethodCalls(resumeCore, getArray))
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CountMethodCalls(resumeCore, helper))
                 .IsEqualTo(1)
                 .ConfigureAwait(false);
             await Assert
@@ -1022,43 +1043,47 @@ return first, second
         }
 
         [global::TUnit.Core.Test]
-        public async Task ProcessorYieldReturnUsesLazyYieldRequestTuplePath()
+        [AllLuaVersions]
+        public async Task MultiValueCoroutineRoundTripAvoidsResumeAndResultTupleAllocations(
+            LuaCompatibilityVersion version
+        )
         {
-            Type processorType =
-                typeof(WallstopStudios.NovaSharp.Interpreter.Execution.VM.Processor);
-            Type clrCallArguments = processorType.GetNestedType(
-                "ClrCallArguments",
-                BindingFlags.NonPublic
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue run = script.LoadString(
+                @"
+                return function(n)
+                    local co = coroutine.create(function()
+                        local a, b, c = 0, 0, 0
+                        while true do
+                            a, b, c = coroutine.yield(a, b, c)
+                        end
+                    end)
+                    for i = 1, n do
+                        local ok, a, b, c = coroutine.resume(co, i, i + 1, i + 2)
+                        if not ok then error(a) end
+                    end
+                end
+                "
             );
-            if (clrCallArguments == null)
-            {
-                throw new MissingMemberException(processorType.FullName, "ClrCallArguments");
-            }
+            LuaValue function = script.Call(run);
+            script.Call(function, 32);
 
-            MethodInfo processorResume = RequireMethod(
-                processorType,
-                "ResumeCoroutine",
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                clrCallArguments
-            );
-            MethodInfo toTuple = RequireMethod(
-                typeof(YieldRequest),
-                "ToTuple",
-                BindingFlags.NonPublic | BindingFlags.Instance
-            );
-            MethodInfo borrowBuffer = RequireMethod(
-                typeof(YieldRequest),
-                "BorrowReturnValuesBuffer",
-                BindingFlags.NonPublic | BindingFlags.Instance
-            );
+            const int iterations = 2048;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            script.Call(function, iterations);
+            long bytesPerResume = (GC.GetAllocatedBytesForCurrentThread() - before) / iterations;
 
             await Assert
-                .That(CountMethodCalls(processorResume, toTuple))
-                .IsEqualTo(1)
-                .ConfigureAwait(false);
-            await Assert
-                .That(CountMethodCalls(processorResume, borrowBuffer))
-                .IsEqualTo(0)
+                .That(bytesPerResume)
+                .IsLessThan(160L)
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"warmed three-value coroutine round trip allocated {bytesPerResume} B/resume; "
+                    )
+                        + "resume arguments and the status tuple should borrow processor storage, "
+                        + "while the multi-value yield result owns one tuple for concurrency safety"
+                )
                 .ConfigureAwait(false);
         }
 
@@ -2479,6 +2504,454 @@ return first, second
         // =====================================================
         // coroutine.yield() Tests (All versions)
         // =====================================================
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task NestedResumeAndYieldTuplesPreserveValues(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local seen
+                local function sink(a, b) seen = { a, b } end
+
+                local co = coroutine.create(function()
+                    sink(coroutine.yield(), coroutine.yield())
+                end)
+                assert(coroutine.resume(co, 10))
+                assert(coroutine.resume(co, 20))
+                assert(coroutine.resume(co, 30))
+                assert(seen[1] == 20 and seen[2] == 30)
+
+                local good = coroutine.create(function() coroutine.yield('good') end)
+                local bad = coroutine.create(function() error('boom') end)
+                sink(coroutine.resume(good), coroutine.resume(bad))
+                assert(seen[1] == true and seen[2] == false)
+
+                local repeated = coroutine.create(function(a, b, c)
+                    while true do a, b, c = coroutine.yield(a, b, c) end
+                end)
+                local ok1, a1, b1, c1 = coroutine.resume(repeated, 1, 2, 3)
+                local ok2, a2, b2, c2 = coroutine.resume(repeated, 4, 5, 6)
+                assert(ok1 and a1 == 1 and b1 == 2 and c1 == 3)
+                assert(ok2 and a2 == 4 and b2 == 5 and c2 == 6)
+
+                local function five() return 5 end
+                local function pack(...) return { n = select('#', ...), ... } end
+                local keyed = { value = coroutine.resume(coroutine.create(five)) }
+                assert(keyed.value == true)
+                local packed = pack(coroutine.resume(coroutine.create(five)))
+                assert(packed.n == 2 and packed[1] == true and packed[2] == 5)
+                local completed, result = coroutine.resume(coroutine.create(five))
+                assert(completed == true and result == 5)
+
+                local selfCoroutine
+                selfCoroutine = coroutine.create(function()
+                    local function sink(a, b) coroutine.yield('sink', a, b) end
+                    local inner = coroutine.create(function() coroutine.yield(7) end)
+                    sink(coroutine.resume(inner), coroutine.resume(selfCoroutine))
+                    return 'done'
+                end)
+                local selfOk, tag, resumeOk, resumeErr = coroutine.resume(selfCoroutine)
+                assert(selfOk and tag == 'sink')
+                assert(resumeOk == true and resumeErr == false)
+
+                return true
+                "
+            );
+
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DirectResumeResultsSurviveSubsequentResumes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue factory = script.Call(
+                script.LoadString(
+                    "return function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end"
+                )
+            );
+            Coroutine coroutine = script.CreateCoroutineValue(factory).Coroutine;
+
+            LuaValue first = coroutine.ResumeValues(
+                LuaValue.NewNumber(1),
+                LuaValue.NewNumber(2),
+                LuaValue.NewNumber(3)
+            );
+            LuaValue second = coroutine.ResumeValues(
+                LuaValue.NewNumber(4),
+                LuaValue.NewNumber(5),
+                LuaValue.NewNumber(6)
+            );
+            LuaValue third = coroutine.ResumeValues(
+                LuaValue.NewNumber(7),
+                LuaValue.NewNumber(8),
+                LuaValue.NewNumber(9)
+            );
+
+            await Assert.That(first.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(first.Tuple.Length).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(4d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(5d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[2].Number).IsEqualTo(6d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[0].Number).IsEqualTo(7d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[1].Number).IsEqualTo(8d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[2].Number).IsEqualTo(9d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WrappedResumeResultsSurviveSubsequentResumes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue take = script.DoString(
+                @"
+                local wrapped = coroutine.wrap(function(a, b, c)
+                    while true do a, b, c = coroutine.yield(a, b, c) end
+                end)
+                local function take(n) return wrapped(n, n + 1, n + 2) end
+                local a1, b1, c1 = take(1)
+                local a2, b2, c2 = take(4)
+                assert(a1 == 1 and b1 == 2 and c1 == 3)
+                assert(a2 == 4 and b2 == 5 and c2 == 6)
+                return take
+                "
+            );
+
+            LuaValue first = script.Call(take, 7);
+            LuaValue second = script.Call(take, 10);
+            LuaValue third = script.Call(take, 13);
+
+            await Assert.That(first.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(first.Tuple.Length).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(7d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(8d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(9d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(11d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[2].Number).IsEqualTo(12d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[0].Number).IsEqualTo(13d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[1].Number).IsEqualTo(14d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[2].Number).IsEqualTo(15d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task ReturnedResumeTupleSurvivesCloseHandlerResume(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local inner = coroutine.create(function()
+                    while true do coroutine.yield(1) end
+                end)
+                local other = coroutine.create(function()
+                    while true do coroutine.yield(2) end
+                end)
+
+                local function run()
+                    local guard <close> = setmetatable({}, {
+                        __close = function()
+                            assert(coroutine.resume(other))
+                        end,
+                    })
+                    return coroutine.resume(inner)
+                end
+
+                local ok, value = run()
+                assert(ok and value == 1)
+
+                local function runNamed()
+                    local guard <close> = setmetatable({}, {
+                        __close = function()
+                            assert(coroutine.resume(other))
+                        end,
+                    })
+                    return 'prefix', coroutine.resume(inner)
+                end
+
+                local prefix, nestedOk, nestedValue = runNamed()
+                assert(prefix == 'prefix' and nestedOk and nestedValue == 1)
+                return true
+                "
+            );
+
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PublicScriptCallResultsSurviveSubsequentResumes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue coroutine = script.Call(
+                script.LoadString(
+                    "return coroutine.create(function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end)"
+                )
+            );
+            LuaValue resume = script.Globals.Get("coroutine").Table.Get("resume");
+
+            LuaValue first = script.Call(
+                resume,
+                new[]
+                {
+                    coroutine,
+                    LuaValue.NewNumber(1),
+                    LuaValue.NewNumber(2),
+                    LuaValue.NewNumber(3),
+                }
+            );
+            LuaValue second = script.Call(
+                resume,
+                new[]
+                {
+                    coroutine,
+                    LuaValue.NewNumber(4),
+                    LuaValue.NewNumber(5),
+                    LuaValue.NewNumber(6),
+                }
+            );
+
+            await Assert.That(first.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(first.Tuple.Length).IsEqualTo(4).ConfigureAwait(false);
+            await Assert.That(first.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(4d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FailureResumeResultsSurviveSubsequentResumes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue coroutine = script.Call(
+                script.LoadString("return coroutine.create(function() error({ code = 7 }) end)")
+            );
+            LuaValue resume = script.Globals.Get("coroutine").Table.Get("resume");
+
+            LuaValue first = script.Call(resume, new[] { coroutine });
+            LuaValue second = script.Call(resume, new[] { coroutine });
+
+            await Assert.That(first.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Type).IsEqualTo(DataType.Table).ConfigureAwait(false);
+            await Assert
+                .That(first.Tuple[1].Table.Get("code").Number)
+                .IsEqualTo(7d)
+                .ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Boolean).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PublicModuleResumeResultsSurviveSubsequentResumes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue coroutine = script.Call(
+                script.LoadString(
+                    "return coroutine.create(function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end)"
+                )
+            );
+            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
+
+            LuaValue first = CoroutineModule.Resume(
+                context,
+                new CallbackArguments(
+                    new[]
+                    {
+                        coroutine,
+                        LuaValue.NewNumber(1),
+                        LuaValue.NewNumber(2),
+                        LuaValue.NewNumber(3),
+                    },
+                    isMethodCall: false
+                )
+            );
+            LuaValue second = CoroutineModule.Resume(
+                context,
+                new CallbackArguments(
+                    new[]
+                    {
+                        coroutine,
+                        LuaValue.NewNumber(4),
+                        LuaValue.NewNumber(5),
+                        LuaValue.NewNumber(6),
+                    },
+                    isMethodCall: false
+                )
+            );
+
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(4d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ClrCallbackCoroutineResumeResultsAreOwned(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue proxyValue = script.Call(
+                script.LoadString("return coroutine.create(coroutine.resume)")
+            );
+            Coroutine proxy = proxyValue.Coroutine;
+            LuaValue captured = LuaValue.Nil;
+
+            script.Globals["host_clr_resume_probe"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    captured = proxy.ResumeValues(
+                        context,
+                        new[]
+                        {
+                            args[0],
+                            LuaValue.NewNumber(1),
+                            LuaValue.NewNumber(2),
+                            LuaValue.NewNumber(3),
+                        }
+                    );
+                    return captured;
+                }
+            );
+
+            script.Call(
+                script.LoadString(
+                    "host_clr_resume_probe(coroutine.create(function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end))"
+                )
+            );
+
+            await Assert.That(captured.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[2].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ContextCallResultsSurviveSubsequentResumes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue coroutine = script.Call(
+                script.LoadString(
+                    "return coroutine.create(function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end)"
+                )
+            );
+            LuaValue resume = script.Globals.Get("coroutine").Table.Get("resume");
+            LuaValue captured = LuaValue.Nil;
+
+            script.Globals["host_resume_probe"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    LuaValue target = args[0];
+                    captured = context.Call(
+                        resume,
+                        target,
+                        LuaValue.NewNumber(1),
+                        LuaValue.NewNumber(2),
+                        LuaValue.NewNumber(3)
+                    );
+                    return context.Call(
+                        resume,
+                        target,
+                        LuaValue.NewNumber(4),
+                        LuaValue.NewNumber(5),
+                        LuaValue.NewNumber(6)
+                    );
+                }
+            );
+
+            script.Call(
+                script.LoadString(
+                    "host_resume_probe(coroutine.create(function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end))"
+                )
+            );
+
+            await Assert.That(captured.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[2].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DirectResumeWithArgumentsAvoidsResumeTupleAllocation(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue factory = script.Call(
+                script.LoadString(
+                    @"
+                    return function()
+                        local a, b, c = 0, 0, 0
+                        while true do
+                            a, b, c = coroutine.yield(1)
+                            if a ~= 1 or b ~= 2 or c ~= 3 then
+                                error('resume arguments lost')
+                            end
+                        end
+                    end
+                    "
+                )
+            );
+            Coroutine coroutine = script.CreateCoroutineValue(factory).Coroutine;
+            coroutine.Resume();
+
+            LuaValue first = LuaValue.NewNumber(1);
+            LuaValue second = LuaValue.NewNumber(2);
+            LuaValue third = LuaValue.NewNumber(3);
+            for (int i = 0; i < 32; i++)
+            {
+                coroutine.ResumeValues(first, second, third);
+            }
+
+            const int iterations = 2048;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < iterations; i++)
+            {
+                coroutine.ResumeValues(first, second, third);
+            }
+
+            long bytesPerResume = (GC.GetAllocatedBytesForCurrentThread() - before) / iterations;
+            await Assert
+                .That(bytesPerResume)
+                .IsLessThan(32L)
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"warmed direct resume with three arguments allocated {bytesPerResume} B/op; "
+                    ) + "resume arguments should borrow processor storage on the suspended path"
+                )
+                .ConfigureAwait(false);
+        }
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]

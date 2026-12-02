@@ -64,6 +64,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // Clear the used parts of the stacks to prep for reuse
             _valueStack.ClearUsed();
             _executionStack.ClearUsed();
+            ClearBorrowedTupleBuffers();
             _discardResumeResult = false;
             _abortResetDuringUnwind = false;
             _pendingResumeAbort = null;
@@ -310,6 +311,62 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Releases values pinned by borrowed buffers when a coroutine can no longer run.
+        /// </summary>
+        private void ReleaseBorrowedTuplesOnDeath()
+        {
+            _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
+            ClearBorrowedTupleBuffers();
+        }
+
+        /// <summary>
+        /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
+        /// call result would have had, borrowing processor-owned storage for the common arities.
+        /// </summary>
+        private void PushResumeArguments(ClrCallArguments args)
+        {
+            int count = args.Count;
+            if (count == 0)
+            {
+                _valueStack.Push(LuaValue.EmptyTuple);
+                return;
+            }
+
+            if (count == 1)
+            {
+                // A one-value tuple is the value itself; keep the same shape as ClrCallArguments.ToTuple.
+                _valueStack.Push(args[0]);
+                return;
+            }
+
+            if (count <= MaxBorrowedTupleLength)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (args[i].Type == DataType.Tuple)
+                    {
+                        // Borrowed buffers never nest tuples; nested values must keep their
+                        // existing escaped shape.
+                        _valueStack.Push(args.ToTuple());
+                        return;
+                    }
+                }
+
+                LuaValue tuple = BorrowTuple(count);
+                LuaValue[] buffer = tuple.Tuple;
+                for (int i = 0; i < count; i++)
+                {
+                    buffer[i] = args[i];
+                }
+
+                _valueStack.Push(tuple);
+                return;
+            }
+
+            _valueStack.Push(args.ToTuple());
+        }
+
         private LuaValue ResumeCoroutine(ClrCallArguments args)
         {
             EnterProcessor();
@@ -355,7 +412,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-                        _valueStack.Push(args.ToTuple());
+                        PushResumeArguments(args);
                     }
 
                     entrypoint = _savedInstructionPtr;
@@ -381,6 +438,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (retVal.YieldRequest.Forced)
                     {
                         _state = CoroutineState.ForceSuspended;
+                        ReleaseUnreferencedBorrowedTuples();
                         return retVal;
                     }
                     else
@@ -389,11 +447,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _lastCloseError = LuaValue.Nil;
                         _lastCloseFailed = false;
                         YieldRequest request = retVal.YieldRequest;
-                        LuaValue tuple = request.ToTuple();
+                        LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
                         if (ReferenceEquals(request, _yieldRequest))
                         {
                             request.ReleaseConsumedValues();
                         }
+
+                        // Release resume-argument values that the coroutine consumed before
+                        // suspending; buffers still referenced by the value stack are kept.
+                        ReleaseUnreferencedBorrowedTuples();
                         return tuple;
                     }
                 }
@@ -402,7 +464,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _state = CoroutineState.Dead;
                     _lastCloseError = LuaValue.Nil;
                     _lastCloseFailed = false;
-                    return retVal;
+                    LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
+                    ReleaseBorrowedTuplesOnDeath();
+                    return result;
                 }
             }
             catch (ScriptRuntimeException ex)
@@ -415,6 +479,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         LuaVersionDefaults.Resolve(_script.CompatibilityVersion)
                     );
                     _lastCloseFailed = true;
+                    ReleaseBorrowedTuplesOnDeath();
+                }
+                else
+                {
+                    // A resume that failed before entering the coroutine (for example, a
+                    // self-resume of a running coroutine) must not clear live buffers.
+                    ReleaseUnreferencedBorrowedTuples();
                 }
 
                 throw;
@@ -432,6 +503,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     selfCloseException.CloseError != null
                         ? selfCloseException.CloseError.GetCaughtErrorObject(version)
                         : LuaValue.Nil;
+                closeError = CopyBorrowedTupleIfNeeded(closeError);
 
                 _isClosingCoroutine = true;
                 bool previousAbortingToResume = _abortingToResume;
@@ -465,6 +537,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _state = CoroutineState.Dead;
                 _lastCloseError = closeError;
                 _lastCloseFailed = failed;
+                ReleaseBorrowedTuplesOnDeath();
 
                 if (failed)
                 {
@@ -484,6 +557,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 // Unhandled exception - move to dead
                 _state = CoroutineState.Dead;
+                if (executionStarted)
+                {
+                    ClearBorrowedTupleBuffers();
+                }
+                else
+                {
+                    ReleaseUnreferencedBorrowedTuples();
+                }
+
                 throw;
             }
             finally
@@ -620,10 +702,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _lastCloseError = LuaValue.Nil;
                 _lastCloseFailed = false;
                 _state = CoroutineState.Dead;
+                closeError = CopyBorrowedTupleIfNeeded(closeError);
                 return failed ? LuaValue.NewTuple(LuaValue.False, closeError) : LuaValue.True;
             }
             finally
             {
+                if (_state == CoroutineState.Dead)
+                {
+                    _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
+                    ClearBorrowedTupleBuffers();
+                }
+
                 LeaveProcessor();
             }
         }
@@ -637,6 +726,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 _isClosingCoroutine = true;
                 UnwindFramesForClose(_lastCloseError, out LuaValue closeError);
+                closeError = CopyBorrowedTupleIfNeeded(closeError);
                 return LuaValue.NewTuple(LuaValue.False, closeError);
             }
             finally
@@ -645,6 +735,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _lastCloseError = LuaValue.Nil;
                 _lastCloseFailed = false;
                 _state = CoroutineState.Dead;
+                ClearBorrowedTupleBuffers();
             }
         }
 

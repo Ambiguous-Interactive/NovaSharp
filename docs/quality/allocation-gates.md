@@ -43,19 +43,22 @@ covered.
 
 ## Baselines
 
-Measured 2026-11-29 on .NET 8.0.x, Linux x64, with identical values across Lua
-5.1 through 5.5. Coroutine creation measured 17,397–17,399 B/op across runs;
-its budget keeps a 200-byte guard band for allocation-accounting variance and
-still fails on a 256-byte regression.
+Measured 2026-12-01 on .NET 8.0.x, Linux x64, with identical values across Lua
+5.1 through 5.5. Session 241 removed the per-context allocation and the initial
+VM stack reservations; session 242 removed the per-step resume-argument and
+status tuple arrays. A multi-value yield still owns one result tuple for
+concurrency safety: coroutine creation measured 592 B/op, warmed single-value
+resume 0 B/op, and the three-value round trip 120 B/op.
 
-| Scenario          | Operation                                      | Budget (B/op) | Notes                                                      |
-| ----------------- | ---------------------------------------------- | ------------: | ---------------------------------------------------------- |
-| `ExecIncr`        | Compiled numeric `for` loop, 256 increments    |             0 | `ExecIncr` and the loop control path stay allocation free. |
-| `OneResultCall`   | Non-tail Lua-to-Lua call returning one number  |             0 | The Phase A5 one-result call budget.                       |
-| `CoroutineCreate` | Create a suspended coroutine                   |        17,600 | Processor and initial stack sizing; targeted by #240.      |
-| `CoroutineResume` | Resume a coroutine paused at `coroutine.yield` |            48 | The processor reuses its yield request; targeted by #240.  |
-| `TableGetSet`     | 64 integer-key reads and writes                |             0 | Table access stays inside the VM value stack.              |
-| `InteropCallback` | CLR `Func<double, double, double>` from Lua    |           384 | Contextful callback invocation; targeted by #240.          |
+| Scenario                    | Operation                                       | Budget (B/op) | Notes                                                               |
+| --------------------------- | ----------------------------------------------- | ------------: | ------------------------------------------------------------------- |
+| `ExecIncr`                  | Compiled numeric `for` loop, 256 increments     |             0 | `ExecIncr` and the loop control path stay allocation free.          |
+| `OneResultCall`             | Non-tail Lua-to-Lua call returning one number   |             0 | The Phase A5 one-result call budget.                                |
+| `CoroutineCreate`           | Create a suspended coroutine                    |         1,024 | Processor and initial stack sizing; under the 1 KiB A5 exit target. |
+| `CoroutineResume`           | Resume a coroutine paused at `coroutine.yield`  |             0 | The processor reuses its yield request; targeted by #240 and #279.  |
+| `CoroutineResumeMultiValue` | Resume with three values and yield three values |           160 | Resume args and status borrow; the yield result is owned (#279).    |
+| `TableGetSet`               | 64 integer-key reads and writes                 |             0 | Table access stays inside the VM value stack.                       |
+| `InteropCallback`           | CLR `Func<double, double, double>` from Lua     |           384 | Contextful callback invocation; targeted by #240.                   |
 
 The budgets are upper bounds. When a deliberate optimization lowers a baseline,
 update the constant in `AllocationBaselineTUnitTests` and this table in the same

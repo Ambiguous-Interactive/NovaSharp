@@ -3398,7 +3398,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction)
             {
-                return function.Callback.Invoke(this, args);
+                return _mainProcessor.CopyBorrowedTupleIfNeeded(
+                    function.Callback.Invoke(this, args)
+                );
             }
 
             if (args.Length == 0)

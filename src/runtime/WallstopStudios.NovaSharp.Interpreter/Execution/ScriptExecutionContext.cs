@@ -1553,6 +1553,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 
                 if (ret.Type != DataType.TailCallRequest)
                 {
+                    if (HasProcessor)
+                    {
+                        ret = ActiveProcessor.CopyBorrowedTupleIfNeeded(ret);
+                    }
+
                     return ret;
                 }
 

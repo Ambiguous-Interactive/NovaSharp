@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 IntPtr.Size
                 + ((long)_valueStack.Capacity * PoolElementSize<LuaValue>.EstimatedBytes);
             long executionStackBytes = IntPtr.Size + ((long)_executionStack.Capacity * 128L);
-            return valueStackBytes + executionStackBytes;
+            return valueStackBytes + executionStackBytes + GetEstimatedBorrowedTupleBytes();
         }
     }
 }
