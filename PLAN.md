@@ -35,7 +35,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    Profile a compact hot/cold frame split before renewing the rejected full
    [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
-   after warmup, `new Script()` retains less than 100 KiB (94 KiB after session
+   after warmup, `new Script()` retains less than 100 KiB (92 KiB after session
    243), coroutine create stays under 1 KiB (592 B after session 241), and
    Lua coroutine resume with 0–4 arguments stays at 0 B after warmup.
 1. Close the post-`LuaValue` table measurements in

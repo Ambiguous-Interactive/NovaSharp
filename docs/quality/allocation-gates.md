@@ -37,13 +37,21 @@ zero scope rentals.
 
 ## Retained-state gate
 
-`ScriptConstructionRetainsLessThanTheA5Budget` samples the managed heap before
-and after creating 16 `new Script(LuaVersion.Lua54, CoreModulePresets.Complete)`
+`ScriptConstructionRetainsLessThanTheA5Budget` samples live managed bytes before
+and after creating 32 `new Script(LuaVersion.Lua54, CoreModulePresets.Complete)`
 instances. It takes the cleaner of two batches and asserts the per-script delta
 is below the Phase A5 target of 100 KiB. Use retained bytes for this budget
 instead of `GC.GetAllocatedBytesForCurrentThread`: construction allocates about
-165 KiB per script but most of it is temporary parser/module-registration
+166 KiB per script but most of it is temporary parser/module-registration
 garbage, and the gate is about what a live script keeps.
+
+Live bytes are `GCMemoryInfo.HeapSizeBytes - GCMemoryInfo.FragmentedBytes`, not
+`GC.GetTotalMemory(forceFullCollection: true)`. On arm64 macOS the latter
+tracks the spanned heap range: the same build measured 262,922 B/script there
+and 94,072 B/script on Linux. Heap size minus fragmentation measured the same
+build at 89,197 B (macOS arm64), 93,897 B (Linux x64), and 84,386 B (Windows
+x64). The test also gates construction allocation at 200 KiB/script
+(165-168 KiB observed; the parent revision allocated 314,753 B).
 
 Session 243 removed the three retained owners that kept `new Script()` at
 242,496 B: the per-`ByteCode` `LoopTracker` pre-sized 16,384 loop slots

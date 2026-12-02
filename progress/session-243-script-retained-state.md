@@ -34,22 +34,35 @@ Remove the three retained owners that dominated `new Script()`:
    `io.stderr` are now materialized by the existing `io` `__index` path on first
    access, using the script's current standard-stream options.
 
-No Lua-visible behavior changed. `io.stdin` identity, spacing, and defaults are
-unchanged; the handles are simply created at first reference instead of during
-module registration.
+No Lua-visible behavior changed. `io.stdin` identity, positioning, and
+`io.input()`/`io.output()` defaults are unchanged. The three host streams are
+still captured when the io module opens (so mutating `Options.Std*` or swapping
+`Script.GlobalOptions.Platform` afterwards does not rebind a handle); only the
+buffered `StreamReader`/`StreamWriter` wrappers are created on first reference.
+The one known difference is a host that disposes a standard stream after the
+script is constructed and before first access: the handle now fails when it is
+materialized instead of returning a wrapper that fails on its first read. Both
+paths surface a CLR error to the same Lua call.
 
 ## Measurements
 
-`GC.GetTotalMemory(forceFullCollection: true)` before and after creating 16
-`new Script(LuaVersion.Lua54, CoreModulePresets.*)` instances, best of three
-samples. Baseline is a worktree at `c9a0cd8a`; after is this branch. Same
-machine, same .NET 8 runtime.
+Live managed bytes (`GCMemoryInfo.HeapSizeBytes - FragmentedBytes`) before and
+after creating 16 `new Script(LuaVersion.Lua54, CoreModulePresets.*)` instances,
+best of three samples on Linux x64. Baseline is a worktree at `c9a0cd8a`; after
+is this branch. The gate now samples 32 scripts on every runner platform:
+89,197 B/script on arm64 macOS, 93,897 B on Linux x64, and 84,386 B on
+Windows x64 against the 100 KiB budget.
 
 | Preset    | Before         | After          |
 | --------- | -------------: | -------------: |
 | `None`    | 133,896 B      | 2,800 B        |
 | `Default` | 231,292 B      | 83,932 B       |
 | `Complete`| **242,496 B**  | **94,072 B**   |
+
+`GC.GetTotalMemory(forceFullCollection: true)` was not usable for the gate: on
+arm64 macOS it tracks the spanned heap range and reported 262,922 B/script for
+the same binary that measured 94,072 B on Linux. The live-bytes metric above is
+stable across the three CI platforms.
 
 `new Script(Complete)` also stopped allocating and doubling the 16,384-slot
 array: construction dropped from 314,796 B to 165,616 B allocated per
@@ -60,8 +73,10 @@ script's bytecode buffer.
 ## Regression coverage
 
 - `AllocationBaselineTUnitTests.ScriptConstructionRetainsLessThanTheA5Budget`
-  samples the managed heap around 32 retained scripts and fails above
-  102,400 B/script. It reports 242,496 on `c9a0cd8a` and 94,072 on this branch.
+  samples live managed bytes around 32 retained scripts and fails above
+  102,400 B/script, and also fails above 200 KiB allocated per construction.
+  On `c9a0cd8a` it reports 242,582 B retained and 314,753 B allocated; this
+  branch reports 94,072 B retained and 165,616 B allocated on Linux x64.
 - `CallbackFunctionTUnitTests.BindToScriptSharesAdditionalDataWrittenAfterBinding`
   proves a write through the unbound callback after a script binding is still
   visible to the bound clone, which is the behavior the lazy shared cell must

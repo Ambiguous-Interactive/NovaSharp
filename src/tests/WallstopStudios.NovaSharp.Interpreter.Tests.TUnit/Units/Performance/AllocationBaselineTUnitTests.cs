@@ -48,7 +48,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long InteropCallbackBudgetBytesPerOperation = 384;
         private const long ScriptConstructionRetainedBudgetBytes = 100 * 1024;
         private const int RetainedScriptSampleCount = 32;
-        private static volatile bool RetainedDiagnostic = true;
+        private const long ScriptConstructionAllocatedBudgetBytes = 200 * 1024;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
@@ -310,46 +310,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             // A one-off runtime allocation can land inside a batch; take the cleanest of two
             // batches, mirroring the allocation gates' first-clean-window rule.
             long perScriptBytes = Math.Min(
-                MeasureRetainedScriptBytes(CoreModulePresets.Complete),
-                MeasureRetainedScriptBytes(CoreModulePresets.Complete)
+                MeasureRetainedScriptBytes(),
+                MeasureRetainedScriptBytes()
             );
+            long allocatedPerScript = MeasureAllocatedScriptBytes();
 
-            if (RetainedDiagnostic)
-            {
-                long before = GC.GetTotalMemory(true);
-                GCMemoryInfo beforeInfo = GC.GetGCMemoryInfo();
-                Script[] diagScripts = new Script[RetainedScriptSampleCount];
-                for (int i = 0; i < diagScripts.Length; i++)
-                {
-                    diagScripts[i] = new Script(
-                        LuaCompatibilityVersion.Lua54,
-                        CoreModulePresets.Complete
-                    );
-                }
-
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-                long after = GC.GetTotalMemory(true);
-                GCMemoryInfo afterInfo = GC.GetGCMemoryInfo();
-                GC.KeepAlive(diagScripts);
-                throw new InvalidOperationException(
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"RETAINED-DIAG framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} cores={Environment.ProcessorCount} serverGc={System.Runtime.GCSettings.IsServerGC} none={MeasureRetainedScriptBytes((CoreModules)0)} complete={perScriptBytes} allocated={MeasureAllocatedScriptBytes()} before={before} after={after} beforeHeap={beforeInfo.HeapSizeBytes} beforeFrag={beforeInfo.FragmentedBytes} beforeCommitted={beforeInfo.TotalCommittedBytes} afterHeap={afterInfo.HeapSizeBytes} afterFrag={afterInfo.FragmentedBytes} afterCommitted={afterInfo.TotalCommittedBytes} totalMemFalse={GC.GetTotalMemory(false)}"
-                    )
-                );
-            }
+            StringBuilder report = new();
+            report.Append(
+                CultureInfo.InvariantCulture,
+                $"new Script(Complete) retained {perScriptBytes} B/script (budget {ScriptConstructionRetainedBudgetBytes}); allocated {allocatedPerScript} B/script (budget {ScriptConstructionAllocatedBudgetBytes})."
+            );
 
             await Assert
                 .That(perScriptBytes)
                 .IsLessThan(ScriptConstructionRetainedBudgetBytes)
-                .Because(
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"new Script(Complete) retained {perScriptBytes} B/script; the Phase A5 exit criterion requires less than {ScriptConstructionRetainedBudgetBytes} B/script."
-                    )
-                )
+                .Because(report.ToString())
+                .ConfigureAwait(false);
+            await Assert
+                .That(allocatedPerScript)
+                .IsLessThan(ScriptConstructionAllocatedBudgetBytes)
+                .Because(report.ToString())
                 .ConfigureAwait(false);
         }
 
@@ -367,22 +347,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             return (after - before) / scripts.Length;
         }
 
-        private static long MeasureRetainedScriptBytes(CoreModules modules)
+        /// <summary>
+        /// Measures the live managed bytes. <see cref="GC.GetTotalMemory(bool)"/> reports the
+        /// spanned heap range on arm64 macOS, which grows with uncollected allocation contexts
+        /// and made the same build look 169 KiB/script larger than on x64; heap size minus
+        /// fragmentation tracks live objects on every runner platform.
+        /// </summary>
+        private static long GetLiveManagedBytes()
+        {
+            GCMemoryInfo info = GC.GetGCMemoryInfo();
+            return info.HeapSizeBytes - info.FragmentedBytes;
+        }
+
+        private static long MeasureRetainedScriptBytes()
         {
             Script[] scripts = new Script[RetainedScriptSampleCount];
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            long before = GC.GetTotalMemory(forceFullCollection: true);
+            long before = GetLiveManagedBytes();
             for (int i = 0; i < scripts.Length; i++)
             {
-                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, modules);
+                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
             }
 
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            long after = GC.GetTotalMemory(forceFullCollection: true);
+            long after = GetLiveManagedBytes();
             GC.KeepAlive(scripts);
             return (after - before) / scripts.Length;
         }

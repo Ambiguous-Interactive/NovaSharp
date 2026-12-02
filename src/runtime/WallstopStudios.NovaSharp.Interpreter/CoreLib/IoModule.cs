@@ -196,9 +196,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// The wrapper owns buffered reader/writer state (about 2 KiB per handle), so creating all
         /// three standard handles eagerly charges every script for IO it may never touch. The
         /// streams themselves are captured when the io module opens, so deferring the wrappers does
-        /// not change which host stream a handle binds to. The only observable difference is that
-        /// the internal <c>_STD_*</c> registry entries appear on first access rather than at
-        /// construction; those keys are NovaSharp-private state, not Lua's registry contract.
+        /// not change which host stream a handle binds to. Observable differences are limited to the
+        /// internal <c>_STD_*</c> registry entries appearing on first access rather than at
+        /// construction (NovaSharp-private state, not Lua's registry contract) and a standard
+        /// stream disposed by the host before first access failing when the handle is materialized
+        /// instead of on its first read.
         /// </remarks>
         private static LuaValue GetStandardFile(Script s, StandardFileType file)
         {
