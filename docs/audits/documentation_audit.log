@@ -118,8 +118,8 @@ Found 216 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Closure.cs
   - line 459: missing XML docs for `CallValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Coroutine.cs
-  - line 208: missing XML docs for `ResumeValues()`
-  - line 459: missing XML docs for `ResumeValues()`
+  - line 216: missing XML docs for `ResumeValues()`
+  - line 467: missing XML docs for `ResumeValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/UserData.cs
@@ -148,10 +148,10 @@ Found 216 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 662: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
-  - line 219: missing XML docs for `EnterProtectedClrCall()`
-  - line 224: missing XML docs for `LeaveProtectedClrCall()`
-  - line 812: missing XML docs for `class CoroutineSelfCloseException`
-  - line 814: missing XML docs for `CloseError`
+  - line 226: missing XML docs for `EnterProtectedClrCall()`
+  - line 231: missing XML docs for `LeaveProtectedClrCall()`
+  - line 872: missing XML docs for `class CoroutineSelfCloseException`
+  - line 874: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 57: missing XML docs for `Options`
   - line 58: missing XML docs for `Limit`
@@ -168,7 +168,7 @@ Found 216 undocumented public/internal type declarations.
   - line 133: missing XML docs for `Dispose()`
   - line 142: missing XML docs for `ChargeSandboxInstruction()`
   - line 2364: missing XML docs for `Count`
-  - line 3940: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3946: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`
@@ -195,9 +195,9 @@ Found 216 undocumented public/internal type declarations.
   - line 749: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
   - line 2593: missing XML docs for `IsIteratorMetamethodDispatcher()`
   - line 2596: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5120: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5128: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5255: missing XML docs for `Dispose()`
+  - line 5122: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5130: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5257: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

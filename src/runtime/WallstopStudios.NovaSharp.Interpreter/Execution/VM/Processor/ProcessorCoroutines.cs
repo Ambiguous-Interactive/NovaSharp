@@ -17,6 +17,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private YieldRequest _yieldRequest;
 
         /// <summary>
+        /// Allows the coroutine module to consume borrowed yield-result storage without copying.
+        /// The flag is scoped to a single library resume call and restored by the caller.
+        /// </summary>
+        internal bool AllowBorrowedYieldResult { get; set; }
+
+        /// <summary>
         /// Populates the processor-owned yield request and returns it as a Lua value.
         /// </summary>
         /// <remarks>
@@ -64,6 +70,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // Clear the used parts of the stacks to prep for reuse
             _valueStack.ClearUsed();
             _executionStack.ClearUsed();
+            ClearBorrowedTupleBuffers();
             _discardResumeResult = false;
             _abortResetDuringUnwind = false;
             _pendingResumeAbort = null;
@@ -310,6 +317,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Creates the yielded-values tuple, using borrowed storage for the common arities.
+        /// </summary>
+        private LuaValue CreateYieldTuple(YieldRequest request)
+        {
+            if (request.Count >= 2 && request.Count <= 4)
+            {
+                LuaValue tuple = BorrowTuple(request.Count);
+                request.CopyValuesTo(tuple.Tuple);
+                return tuple;
+            }
+
+            return request.ToTuple();
+        }
+
+        /// <summary>
+        /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
+        /// call result would have had, borrowing processor-owned storage for the common arities.
+        /// </summary>
+        private void PushResumeArguments(ClrCallArguments args)
+        {
+            int count = args.Count;
+            if (count == 0)
+            {
+                _valueStack.Push(LuaValue.EmptyTuple);
+                return;
+            }
+
+            if (count == 1)
+            {
+                // A one-value tuple is the value itself; keep the same shape as ClrCallArguments.ToTuple.
+                _valueStack.Push(args[0]);
+                return;
+            }
+
+            if (count <= MaxBorrowedTupleLength)
+            {
+                LuaValue tuple = BorrowTuple(count);
+                LuaValue[] buffer = tuple.Tuple;
+                for (int i = 0; i < count; i++)
+                {
+                    buffer[i] = args[i];
+                }
+
+                _valueStack.Push(tuple);
+                return;
+            }
+
+            _valueStack.Push(args.ToTuple());
+        }
+
         private LuaValue ResumeCoroutine(ClrCallArguments args)
         {
             EnterProcessor();
@@ -355,7 +413,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-                        _valueStack.Push(args.ToTuple());
+                        PushResumeArguments(args);
                     }
 
                     entrypoint = _savedInstructionPtr;
@@ -389,7 +447,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _lastCloseError = LuaValue.Nil;
                         _lastCloseFailed = false;
                         YieldRequest request = retVal.YieldRequest;
-                        LuaValue tuple = request.ToTuple();
+                        LuaValue tuple = AllowBorrowedYieldResult
+                            ? CreateYieldTuple(request)
+                            : request.ToTuple();
                         if (ReferenceEquals(request, _yieldRequest))
                         {
                             request.ReleaseConsumedValues();
@@ -402,7 +462,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _state = CoroutineState.Dead;
                     _lastCloseError = LuaValue.Nil;
                     _lastCloseFailed = false;
-                    return retVal;
+                    return CopyBorrowedTupleIfNeeded(retVal);
                 }
             }
             catch (ScriptRuntimeException ex)

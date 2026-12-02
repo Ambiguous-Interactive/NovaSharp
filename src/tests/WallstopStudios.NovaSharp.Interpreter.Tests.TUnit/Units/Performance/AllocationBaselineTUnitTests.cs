@@ -41,8 +41,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
 
         private const long ExecIncrBudgetBytesPerOperation = 0;
         private const long OneResultCallBudgetBytesPerOperation = 0;
-        private const long CoroutineCreateBudgetBytesPerOperation = 17_600;
-        private const long CoroutineResumeBudgetBytesPerOperation = 48;
+        private const long CoroutineCreateBudgetBytesPerOperation = 1_024;
+        private const long CoroutineResumeBudgetBytesPerOperation = 0;
+        private const long CoroutineResumeMultiValueBudgetBytesPerOperation = 0;
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
 
@@ -125,6 +126,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             LuaValue suspendedCoroutine = script.CreateCoroutineValue(coroutineFunction);
             suspendedCoroutine.Coroutine.Resume();
 
+            LuaValue multiValueCoroutine = script.CreateCoroutineValue(
+                script.LoadFunction(
+                    """
+                    function()
+                        local a, b, c = 1, 2, 3
+                        while true do
+                            a, b, c = coroutine.yield(a, b, c)
+                        end
+                    end
+                    """,
+                    funcFriendlyName: "allocation_multi_value_coroutine_body"
+                )
+            );
+            multiValueCoroutine.Coroutine.Resume();
+            script.Globals["allocation_multi_value_coroutine"] = multiValueCoroutine;
+            CompiledScript multiValueResume = script.PrepareCallable(
+                script.LoadFunction(
+                    """
+                    function(n)
+                        local ok, a, b, c = coroutine.resume(
+                            allocation_multi_value_coroutine,
+                            n,
+                            n + 1,
+                            n + 2
+                        )
+                        if not ok then
+                            error(a)
+                        end
+                        return a + b + c
+                    end
+                    """,
+                    funcFriendlyName: "allocation_multi_value_resume"
+                )
+            );
+            LuaValue multiValueResumeArgument = LuaValue.NewNumber(1);
+
             CompiledScript interopCallback = script.PrepareCallable(interopFunction);
             LuaValue interopArgument = LuaValue.NewNumber(41);
 
@@ -173,6 +210,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 "CoroutineResume",
                 CoroutineResumeBudgetBytesPerOperation,
                 () => suspendedCoroutine.Coroutine.Resume()
+            );
+            violations += MeasureAndEvaluate(
+                report,
+                "CoroutineResumeMultiValue",
+                CoroutineResumeMultiValueBudgetBytesPerOperation,
+                () =>
+                {
+                    double sum = multiValueResume.ExecuteNumber(multiValueResumeArgument);
+                    if (sum != 6d)
+                    {
+                        throw new InvalidOperationException(
+                            "Multi-value coroutine resume allocation probe returned an unexpected value."
+                        );
+                    }
+                }
             );
             violations += MeasureAndEvaluate(
                 report,

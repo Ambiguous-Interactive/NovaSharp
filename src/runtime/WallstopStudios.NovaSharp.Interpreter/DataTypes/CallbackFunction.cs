@@ -278,13 +278,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 if (HasArgumentViewCallback)
                 {
-                    return InvokeArgumentViewCallback(
-                        executionContext,
-                        new CallbackArgumentsView(args, isMethodCall)
+                    return executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(
+                        InvokeArgumentViewCallback(
+                            executionContext,
+                            new CallbackArgumentsView(args, isMethodCall)
+                        )
                     );
                 }
 
-                return ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+                return executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(
+                    ClrCallback(executionContext, new CallbackArguments(args, isMethodCall))
+                );
             }
         }
 

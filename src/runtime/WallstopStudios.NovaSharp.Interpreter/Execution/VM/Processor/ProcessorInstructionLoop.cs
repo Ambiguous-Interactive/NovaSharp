@@ -2597,6 +2597,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     && ret.Type is not DataType.TailCallRequest and not DataType.YieldRequest
                 )
                 {
+                    // A continuation may call back into Lua before it consumes the result.
+                    ret = CopyBorrowedTupleIfNeeded(ret);
                     CallbackFunction continuation = frame.Continuation;
                     ScriptExecutionContext continuationContext = new(
                         this,
@@ -2970,6 +2972,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 throw new InternalErrorException("RET supports only 0 and 1 ret val scenarios");
             }
+
+            // A returned tuple can outlive this frame (host return, close-handler reentry, or a
+            // caller frame), so borrowed storage must be copied before any of those can happen.
+            returnValue = CopyBorrowedTupleIfNeeded(returnValue);
 
             CloseAllPendingBlocks(
                 csi,

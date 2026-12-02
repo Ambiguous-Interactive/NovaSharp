@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
@@ -158,45 +159,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
-            return Resume(new CallbackArgumentsView(args));
+            return Resume(executionContext, new CallbackArgumentsView(args));
         }
 
         [NovaSharpModuleMethod(Name = "resume")]
-        private static LuaValue Resume(CallbackArgumentsView args)
+        private static LuaValue Resume(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
         {
             LuaValue handle = args.AsType(0, "resume", DataType.Thread);
 
             try
             {
-                LuaValue ret = ResumeCoroutineWithArguments(handle.Coroutine, args, 1);
-
-                using (ListPool<LuaValue>.Get(out List<LuaValue> retval))
+                Coroutine coroutine = handle.Coroutine;
+                Processor processor = coroutine.Processor;
+                bool previousBorrowedYieldResult =
+                    processor != null && processor.AllowBorrowedYieldResult;
+                if (processor != null)
                 {
-                    retval.Add(LuaValue.True);
-
-                    if (ret.Type == DataType.Tuple)
-                    {
-                        for (int i = 0; i < ret.Tuple.Length; i++)
-                        {
-                            LuaValue v = ret.Tuple[i];
-
-                            if ((i == ret.Tuple.Length - 1) && (v.Type == DataType.Tuple))
-                            {
-                                retval.AddRange(v.Tuple);
-                            }
-                            else
-                            {
-                                retval.Add(v);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        retval.Add(ret);
-                    }
-
-                    return LuaValue.NewTuple(ListPool<LuaValue>.ToExactArray(retval));
+                    processor.AllowBorrowedYieldResult = true;
                 }
+
+                LuaValue ret;
+                try
+                {
+                    ret = ResumeCoroutineWithArguments(coroutine, args, 1);
+                }
+                finally
+                {
+                    if (processor != null)
+                    {
+                        processor.AllowBorrowedYieldResult = previousBorrowedYieldResult;
+                    }
+                }
+
+                return BuildResumeResult(executionContext, ret);
             }
             catch (ScriptRuntimeException ex)
             {
@@ -207,8 +205,108 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     version = ownerScript.CompatibilityVersion;
                 }
 
-                return LuaValue.NewTuple(LuaValue.False, ex.GetCaughtErrorObject(version));
+                return BuildResumeFailure(executionContext, ex.GetCaughtErrorObject(version));
             }
+        }
+
+        private static LuaValue BuildResumeResult(
+            ScriptExecutionContext executionContext,
+            LuaValue ret
+        )
+        {
+            LuaValue[] tuple = ret.Type == DataType.Tuple ? ret.Tuple : null;
+            int count = 2;
+            if (tuple != null)
+            {
+                count = 1 + tuple.Length;
+                if (tuple.Length > 0 && tuple[tuple.Length - 1].Type == DataType.Tuple)
+                {
+                    count += tuple[tuple.Length - 1].Tuple.Length - 1;
+                }
+            }
+
+            if (
+                count >= 2
+                && count <= Processor.MaxBorrowedTupleLength
+                && executionContext.HasProcessor
+            )
+            {
+                LuaValue borrowed = executionContext.ActiveProcessor.BorrowTuple(count);
+                LuaValue[] buffer = borrowed.Tuple;
+                buffer[0] = LuaValue.True;
+                int index = 1;
+
+                if (tuple != null)
+                {
+                    for (int i = 0; i < tuple.Length; i++)
+                    {
+                        LuaValue value = tuple[i];
+                        if ((i == tuple.Length - 1) && (value.Type == DataType.Tuple))
+                        {
+                            LuaValue[] nested = value.Tuple;
+                            for (int nestedIndex = 0; nestedIndex < nested.Length; nestedIndex++)
+                            {
+                                buffer[index++] = nested[nestedIndex];
+                            }
+                        }
+                        else
+                        {
+                            buffer[index++] = value;
+                        }
+                    }
+                }
+                else
+                {
+                    buffer[1] = ret;
+                }
+
+                return borrowed;
+            }
+
+            using (ListPool<LuaValue>.Get(out List<LuaValue> retval))
+            {
+                retval.Add(LuaValue.True);
+
+                if (tuple != null)
+                {
+                    for (int i = 0; i < tuple.Length; i++)
+                    {
+                        LuaValue value = tuple[i];
+
+                        if ((i == tuple.Length - 1) && (value.Type == DataType.Tuple))
+                        {
+                            retval.AddRange(value.Tuple);
+                        }
+                        else
+                        {
+                            retval.Add(value);
+                        }
+                    }
+                }
+                else
+                {
+                    retval.Add(ret);
+                }
+
+                return LuaValue.NewTuple(ListPool<LuaValue>.ToExactArray(retval));
+            }
+        }
+
+        private static LuaValue BuildResumeFailure(
+            ScriptExecutionContext executionContext,
+            LuaValue error
+        )
+        {
+            if (executionContext.HasProcessor)
+            {
+                LuaValue borrowed = executionContext.ActiveProcessor.BorrowTuple(2);
+                LuaValue[] buffer = borrowed.Tuple;
+                buffer[0] = LuaValue.False;
+                buffer[1] = error;
+                return borrowed;
+            }
+
+            return LuaValue.NewTuple(LuaValue.False, error);
         }
 
         private static LuaValue ResumeCoroutineWithArguments(

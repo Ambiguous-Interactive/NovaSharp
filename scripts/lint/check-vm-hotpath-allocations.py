@@ -146,6 +146,20 @@ ALLOWLIST = [
     ),
     AllowedMatch(
         "new-luavalue-array",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorTupleLeases.cs",
+        "BorrowTuple",
+        re.compile(r"new\s+LuaValue\s*\[\s*length\s*\]"),
+        "Tuple buffers are allocated once per arity and reused while no value-stack slot references them.",
+    ),
+    AllowedMatch(
+        "new-luavalue-array",
+        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorTupleLeases.cs",
+        "CopyBorrowedTupleIfNeeded",
+        re.compile(r"new\s+LuaValue\s*\[\s*tuple\.Length\s*\]"),
+        "Borrowed tuples are copied only when they escape the value stack or a host boundary.",
+    ),
+    AllowedMatch(
+        "new-luavalue-array",
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
         "ExecRet",
         re.compile(r"new\s+LuaValue\s*\[\]\s*\{\s*continuationArgument\s*\}"),
