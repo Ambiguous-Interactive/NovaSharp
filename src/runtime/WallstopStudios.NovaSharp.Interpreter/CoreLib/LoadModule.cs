@@ -802,10 +802,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 false
             );
             RequireState requireState = GetRequireState(script);
-            if (
-                requireState.Depth >= MaxRequireDepth
-                || !RuntimeHelpers.TryEnsureSufficientExecutionStack()
-            )
+            if (requireState.Depth >= MaxRequireDepth)
             {
                 throw new ScriptRuntimeException("C stack overflow");
             }
