@@ -406,7 +406,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             Script script = CreateScriptWithVersion(version);
             RecordingScriptLoader loader = new()
             {
-                ModuleBody = "local name, data = ...; return { name = name, data = data }",
+                ModuleBody =
+                    "local name, data = ...; return { name = name, data = data, count = select('#', ...) }",
             };
             script.Options.ScriptLoader = loader;
 
@@ -421,10 +422,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             if (version == LuaCompatibilityVersion.Lua51)
             {
                 await Assert.That(module.Table.Get("data").IsNil).IsTrue();
+                await Assert.That(module.Table.Get("count").Number).IsEqualTo(1d);
             }
             else
             {
                 await Assert.That(module.Table.Get("data").String).IsEqualTo("loader.data.module");
+                await Assert.That(module.Table.Get("count").Number).IsEqualTo(2d);
             }
 
             if (version >= LuaCompatibilityVersion.Lua54)
