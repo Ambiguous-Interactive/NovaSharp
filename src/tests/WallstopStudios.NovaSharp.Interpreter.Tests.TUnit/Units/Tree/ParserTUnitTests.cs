@@ -40,7 +40,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree
                 )
             )!;
 
-            await Assert.That(exception.DecoratedMessage).Contains("chunk_1").ConfigureAwait(false);
+            await Assert
+                .That(exception.DecoratedMessage)
+                .Matches(@"chunk_\d+")
+                .ConfigureAwait(false);
             await Assert
                 .That(exception.DecoratedMessage)
                 .Matches(@".*\(\d+,\d+-\d+\).*")

@@ -40,10 +40,12 @@ zero scope rentals.
 `ScriptConstructionRetainsLessThanTheA5Budget` samples live managed bytes before
 and after creating 32 `new Script(LuaVersion.Lua54, CoreModulePresets.Complete)`
 instances. It takes the cleaner of two batches and asserts the per-script delta
-is below the Phase A5 target of 100 KiB. Use retained bytes for this budget
-instead of `GC.GetAllocatedBytesForCurrentThread`: construction allocates about
-166 KiB per script but most of it is temporary parser/module-registration
-garbage, and the gate is about what a live script keeps.
+is below the tightened 90 KiB budget. Phase A5's original target was 100 KiB;
+session 244 removed the per-script compiled `require` wrapper, and the lower
+budget locks in that gain. Use retained bytes for this budget instead of
+`GC.GetAllocatedBytesForCurrentThread`: construction allocates about 137 KiB per
+script but most of it is temporary parser/module-registration garbage, and the
+gate is about what a live script keeps.
 
 Live bytes are `GCMemoryInfo.HeapSizeBytes - GCMemoryInfo.FragmentedBytes`, not
 `GC.GetTotalMemory(forceFullCollection: true)`. On arm64 macOS the latter
@@ -52,9 +54,10 @@ and 94,072 B/script on Linux for the same build. Heap size minus fragmentation
 measured the same
 build at 89,197 B (macOS arm64), 93,897 B (Linux x64), and 84,386 B (Windows
 x64) for the earlier deferred-handle variant; the committed eager-handle
-design measures 94,824 B on Linux x64 and stays under the budget on all three
-CI runners. The test also gates construction allocation at 200 KiB/script
-(about 167 KiB observed; the parent revision allocated 314,753 B).
+design measured 94,824 B on Linux x64 before session 244 and stays under the
+budget on all three CI runners. The test also gates construction allocation at
+200 KiB/script (about 137 KiB observed after session 244; the parent revision
+allocated 314,753 B before session 243 and 167,092 B before session 244).
 
 Session 243 removed the three retained owners that kept `new Script()` at
 242,496 B: the per-`ByteCode` `LoopTracker` pre-sized 16,384 loop slots
@@ -63,7 +66,16 @@ Session 243 removed the three retained owners that kept `new Script()` at
 handles (about 7.3 KiB). The handles themselves are still created when the io
 module opens, so handle identity, registry state, and construction-time stream
 capture are unchanged; only the buffers wait for the first read or write.
-The measured retained delta is 94,824 B.
+The measured retained delta was 94,824 B after session 243.
+
+Session 244 replaced the compiled Lua `require` wrapper with a native callback.
+That removes its 822 B source string, source references, symbol and name tables,
+and 93 emitted instructions from the root chunk of every script. The same
+measurement reports 80,998 B retained on Linux x64, so the gate budget dropped
+to 90 KiB; construction allocation dropped from 167,092 B to 137,468 B per
+script. `require` now also follows reference Lua's `debug.getinfo` C-function
+metadata, registry `_LOADED` lookups, truthiness cache rule, and `__index` /
+`__newindex` hooks instead of the wrapper's Lua-closure behavior.
 
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte

@@ -33,15 +33,550 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             LuaValue requireFunc = script.Globals.Get("require");
 
-            await Assert.That(requireFunc.Type).IsEqualTo(DataType.Function);
+            await Assert.That(requireFunc.Type).IsEqualTo(DataType.ClrFunction);
 
-            LuaValue first = script.Call(requireFunc, LuaValue.NewString("modules.sample"));
-            LuaValue second = script.Call(requireFunc, LuaValue.NewString("modules.sample"));
+            LuaValue first = script
+                .Call(requireFunc, LuaValue.NewString("modules.sample"))
+                .ToScalar();
+            LuaValue second = script
+                .Call(requireFunc, LuaValue.NewString("modules.sample"))
+                .ToScalar();
 
             await Assert.That(first.Type).IsEqualTo(DataType.Table);
             await Assert.That(first.Table.Get("value").String).IsEqualTo("modules.sample");
             await Assert.That(loader.LoadCount).IsEqualTo(1);
             await Assert.That(second.Table).IsSameReferenceAs(first.Table);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReportsNativeFunctionMetadata(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue info = script.DoString(
+                @"
+                local info = debug.getinfo(require, 'S')
+                assert(info.what == 'C', 'require should report C metadata')
+                assert(info.source == '=[C]', 'require source should be [C]')
+                assert(info.short_src == '[C]', 'require short source should be [C]')
+                assert(info.linedefined == -1, 'require should have no definition line')
+                assert(info.lastlinedefined == -1, 'require should have no end line')
+                return info
+                "
+            );
+
+            await Assert.That(info.Type).IsEqualTo(DataType.Table);
+            await Assert.That(info.Table.Get("what").String).IsEqualTo("C");
+            await Assert.That(info.Table.Get("source").String).IsEqualTo("=[C]");
+            await Assert.That(info.Table.Get("short_src").String).IsEqualTo("[C]");
+            await Assert.That(info.Table.Get("linedefined").Number).IsEqualTo(-1d);
+            await Assert.That(info.Table.Get("lastlinedefined").Number).IsEqualTo(-1d);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsRegistryLoadedTableAfterPackageGlobalReplacement(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody = "return function(name) return name end",
+            };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue result = script.DoString(
+                @"
+                local loaded = debug.getregistry()._LOADED
+                loaded['registry.module'] = 'cached'
+                package.loaded = {}
+                local result = require('registry.module')
+                assert(result == 'cached', 'require should read the registry loaded table')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+            await Assert.That(loader.LoadCount).IsEqualTo(0);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsPrepopulatedPackageLoadedTable(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                package.loaded['preloaded.module'] = 'preloaded'
+                local result = require('preloaded.module')
+                assert(result == 'preloaded', 'require should use package.loaded')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("preloaded");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireCachesTrueWhenLoaderReturnsNothing(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new() { ModuleBody = "return nil" };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue requireFunc = script.Globals.Get("require");
+            LuaValue result = script.Call(requireFunc, LuaValue.NewString("nil.module")).ToScalar();
+
+            LuaValue cached = script
+                .Globals.Get("package")
+                .Table.Get("loaded")
+                .Table.Get("nil.module");
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Boolean);
+            await Assert.That(result.Boolean).IsTrue();
+            await Assert.That(loader.LoadCount).IsEqualTo(1);
+            await Assert.That(cached.Boolean).IsTrue();
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireHonorsLoadedTableIndexMetamethod(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody = "return function(name) return name end",
+            };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue result = script.DoString(
+                @"
+                local loaded = debug.getregistry()._LOADED
+                setmetatable(loaded, {
+                    __index = function(_, key)
+                        if key == 'indexed.module' then
+                            return 'from_index'
+                        end
+                    end,
+                })
+                local result = require('indexed.module')
+                assert(result == 'from_index', 'require should follow the loaded __index')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("from_index");
+            await Assert.That(loader.LoadCount).IsEqualTo(0);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task RequireHonorsLoadedTableNewIndexMetamethod(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new() { ModuleBody = "return 'value'" };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue function = script.LoadFunction(
+                @"
+                function()
+                    local loaded = debug.getregistry()._LOADED
+                    setmetatable(loaded, {
+                        __newindex = function(target, key, value)
+                            rawset(target, key, 'stored_' .. tostring(value))
+                        end,
+                    })
+                    local result = require('indexed.module')
+                    assert(result == 'stored_value', 'require should follow the loaded __newindex')
+                    return result
+                end
+                "
+            );
+
+            LuaValue result = script.Call(function);
+
+            await Assert.That(result.String).IsEqualTo("stored_value");
+            await Assert.That(loader.LoadCount).IsEqualTo(1);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        public async Task RequireDetectsLua51ModuleLoadLoops(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "return require('loop.module')",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('loop.module') end");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .Contains("loop or previous error loading module 'loop.module'");
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task RequireBoundsLua52PlusRecursiveNativeLoads(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "return require('loop.module')",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('loop.module') end");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert.That(exception.Message).Contains("C stack overflow");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireAllowsSeventeenModuleChain(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody =
+                    "local name = ...; local n = tonumber(name); if n < 17 then return require(tostring(n + 1)) end; return 'ok'",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('1') end");
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.String).IsEqualTo("ok");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireBoundsRecursiveCacheHooks(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            LuaValue function = script.LoadFunction(
+                @"
+                function()
+                    local loaded = debug.getregistry()._LOADED
+                    setmetatable(loaded, {
+                        __index = function(_, key)
+                            return require(key)
+                        end,
+                    })
+                    return require('cache.loop')
+                end
+                "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert.That(exception.Message).Contains("C stack overflow");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireFallsBackToRegistryWhenCallerEnvironmentHasNoPackage(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            Table customEnvironment = new(script);
+            customEnvironment.Set("require", script.Globals.Get("require"));
+            LuaValue function = script.LoadFunction(
+                "function() return require('math') end",
+                customEnvironment
+            );
+
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.Table).IsSameReferenceAs(script.Globals.Get("math").Table);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsRegistryLoadedThroughIndexHook(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                local registry = debug.getregistry()
+                local loaded = registry._LOADED
+                loaded['registry.hook.module'] = 'cached'
+                registry._LOADED = nil
+                setmetatable(registry, {
+                    __index = function(_, key)
+                        if key == '_LOADED' then
+                            return loaded
+                        end
+                    end,
+                })
+                local result = require('registry.hook.module')
+                assert(result == 'cached', 'require should honor the registry __index')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        public async Task RequireUsesPerScriptUserdataSentinel(LuaCompatibilityVersion version)
+        {
+            Script firstScript = CreateScriptWithVersion(version);
+            Script secondScript = CreateScriptWithVersion(version);
+            firstScript.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "return 'value'",
+            };
+            secondScript.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "return 'value'",
+            };
+
+            const string captureSentinel =
+                @"
+                function()
+                    local seen
+                    setmetatable(debug.getregistry()._LOADED, {
+                        __newindex = function(target, key, value)
+                            seen = value
+                            rawset(target, key, value)
+                        end,
+                    })
+                    require('sentinel.module')
+                    return seen
+                end
+                ";
+
+            LuaValue firstSentinel = firstScript.Call(firstScript.LoadFunction(captureSentinel));
+            LuaValue secondSentinel = secondScript.Call(secondScript.LoadFunction(captureSentinel));
+
+            await Assert.That(firstSentinel.Type).IsEqualTo(DataType.UserData);
+            await Assert.That(secondSentinel.Type).IsEqualTo(DataType.UserData);
+            await Assert.That(firstSentinel.UserData).IsNotSameReferenceAs(secondSentinel.UserData);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        public async Task RequireReportsPreviousLua51LoaderErrorOnNextCall(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "error('boom')",
+            };
+            LuaValue requireFunc = script.Globals.Get("require");
+
+            ScriptRuntimeException first = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(requireFunc, LuaValue.NewString("broken.module"))
+            );
+            ScriptRuntimeException second = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(requireFunc, LuaValue.NewString("broken.module"))
+            );
+
+            await Assert.That(first.Message).Contains("boom");
+            await Assert
+                .That(second.Message)
+                .Contains("loop or previous error loading module 'broken.module'");
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        public async Task RequireLua51SentinelDrivesNewIndexBeforeLoaderResult(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody =
+                    "assert(type(package.loaded['indexed.module']) == 'userdata'); return 'value'",
+            };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue function = script.LoadFunction(
+                @"
+                function()
+                    local loaded = debug.getregistry()._LOADED
+                    setmetatable(loaded, {
+                        __newindex = function(target, key, value)
+                            rawset(target, key, value)
+                        end,
+                    })
+                    return require('indexed.module')
+                end
+                "
+            );
+
+            LuaValue result = script.Call(function);
+
+            await Assert.That(result.String).IsEqualTo("value");
+            await Assert.That(loader.LoadCount).IsEqualTo(1);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireCoercesModuleNameBeforeCacheLookup(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                package.loaded['5'] = 'cached'
+                local result = require(5)
+                assert(result == 'cached', 'require should coerce the name before lookup')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsRegistryLoadedTableWhenPackageGlobalIsNil(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                local loaded = debug.getregistry()._LOADED
+                loaded['nil.package'] = 'cached'
+                package = nil
+                local result = require('nil.package')
+                assert(result == 'cached', 'require should use the registry loaded table')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+            await Assert.That(script.Globals.Get("package").IsNil).IsTrue();
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireHonorsMetatableOnNonTableRegistryLoadedValue(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                debug.setmetatable(false, {
+                    __index = function(_, key)
+                        if key == 'boolean.module' then
+                            return 'cached'
+                        end
+                    end,
+                })
+                debug.getregistry()._LOADED = false
+                local result = require('boolean.module')
+                assert(result == 'cached', 'require should index a non-table loaded value')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequirePassesAndReturnsLoaderDataByVersion(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody =
+                    "local name, data = ...; return { name = name, data = data, count = select('#', ...) }",
+            };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue result = script.Call(
+                script.Globals.Get("require"),
+                LuaValue.NewString("loader.data.module")
+            );
+            LuaValue module = result.Type == DataType.Tuple ? result.Tuple[0] : result;
+            LuaValue returnedData = result.Type == DataType.Tuple ? result.Tuple[1] : LuaValue.Nil;
+
+            await Assert.That(module.Table.Get("name").String).IsEqualTo("loader.data.module");
+            if (version == LuaCompatibilityVersion.Lua51)
+            {
+                await Assert.That(module.Table.Get("data").IsNil).IsTrue();
+                await Assert.That(module.Table.Get("count").Number).IsEqualTo(1d);
+            }
+            else
+            {
+                await Assert.That(module.Table.Get("data").String).IsEqualTo("loader.data.module");
+                await Assert.That(module.Table.Get("count").Number).IsEqualTo(2d);
+            }
+
+            if (version >= LuaCompatibilityVersion.Lua54)
+            {
+                await Assert.That(result.Type).IsEqualTo(DataType.Tuple);
+                await Assert.That(returnedData.String).IsEqualTo("loader.data.module");
+            }
+            else
+            {
+                await Assert.That(result.Type).IsEqualTo(DataType.Table);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ReRegisteringLoadMethodsKeepsRegistryLoadedCache(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+            LuaValue registryLoaded = script.Registry.RawGet("_LOADED");
+            registryLoaded.Table.Set("reload.module", LuaValue.NewString("cached"));
+            script.Globals.Get("package").Table.Set("loaded", LuaValue.NewTable(script));
+
+            script.Globals.RegisterCoreModules(CoreModules.LoadMethods);
+
+            LuaValue function = script.LoadFunction(
+                "function() return require('reload.module') end"
+            );
+            LuaValue result = script.Call(function);
+
+            await Assert.That(result.String).IsEqualTo("cached");
+            await Assert
+                .That(script.Globals.Get("package").Table.Get("loaded").Table)
+                .IsSameReferenceAs(registryLoaded.Table);
         }
 
         [global::TUnit.Core.Test]

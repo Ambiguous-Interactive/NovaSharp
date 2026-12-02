@@ -105,6 +105,69 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RegisterModuleTypeUpdatesRegistryLoadedAfterPackageReplacement(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            script.Globals.Get("package").Table.Set("loaded", LuaValue.NewTable(script));
+
+            script.Globals.RegisterModuleType(typeof(ScriptFieldCacheProbeModule));
+
+            LuaValue function = script.LoadFunction(
+                "function() return require('script_field_cache_probe').answer() end"
+            );
+            LuaValue result = script.Call(function);
+
+            await Assert.That(result.Number).IsEqualTo(77d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RegisterModuleTypeOnAlternateGlobalsDoesNotReplaceRegistryEntry(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            Table primaryMath = script.Globals.Get("math").Table;
+            Table primaryLoaded = script.Registry.RawGet("_LOADED").Table;
+            Table alternateGlobals = new(script);
+
+            alternateGlobals.RegisterCoreModules(CoreModules.LoadMethods);
+            Table alternateLoaded = alternateGlobals.Get("package").Table.Get("loaded").Table;
+            alternateGlobals.RegisterModuleType(typeof(MathModule));
+
+            LuaValue registryMath = script.Registry.RawGet("_LOADED").Table.RawGet("math");
+            LuaValue requiredMath = script.Call(
+                script.Globals.Get("require"),
+                LuaValue.NewString("math")
+            );
+            LuaValue alternateRequireFunction = script.LoadFunction(
+                "function() return require('math') end",
+                alternateGlobals
+            );
+            LuaValue alternateRequiredMath = script.Call(alternateRequireFunction);
+
+            await Assert
+                .That(alternateLoaded)
+                .IsNotSameReferenceAs(primaryLoaded)
+                .ConfigureAwait(false);
+            await Assert
+                .That(alternateRequiredMath.Table)
+                .IsNotSameReferenceAs(primaryMath)
+                .ConfigureAwait(false);
+            await Assert
+                .That(registryMath.Table)
+                .IsSameReferenceAs(primaryMath)
+                .ConfigureAwait(false);
+            await Assert
+                .That(requiredMath.Table)
+                .IsSameReferenceAs(primaryMath)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RegisterModuleTypeAcceptsArgumentViewCallbacks(
             LuaCompatibilityVersion version
         )
@@ -406,21 +469,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             Script firstScript = new Script(version, CoreModulePresets.Complete);
             Script secondScript = new Script(version, CoreModulePresets.Complete);
 
-            LuaValue firstRequire = firstScript.Globals.RawGet("require");
-            LuaValue secondRequire = secondScript.Globals.RawGet("require");
+            firstScript.Globals.RegisterModuleType(typeof(ScriptFieldCacheProbeModule));
+            secondScript.Globals.RegisterModuleType(typeof(ScriptFieldCacheProbeModule));
 
-            await Assert.That(firstRequire.Type).IsEqualTo(DataType.Function);
-            await Assert.That(secondRequire.Type).IsEqualTo(DataType.Function);
+            LuaValue firstAnswer = firstScript
+                .Globals.RawGet("script_field_cache_probe")
+                .Table.RawGet("answer");
+            LuaValue secondAnswer = secondScript
+                .Globals.RawGet("script_field_cache_probe")
+                .Table.RawGet("answer");
+
+            await Assert.That(firstAnswer.Type).IsEqualTo(DataType.Function);
+            await Assert.That(secondAnswer.Type).IsEqualTo(DataType.Function);
             await Assert
-                .That(firstRequire.Function)
-                .IsNotSameReferenceAs(secondRequire.Function)
+                .That(firstAnswer.Function)
+                .IsNotSameReferenceAs(secondAnswer.Function)
                 .ConfigureAwait(false);
             await Assert
-                .That(firstRequire.Function.OwnerScript)
+                .That(firstAnswer.Function.OwnerScript)
                 .IsSameReferenceAs(firstScript)
                 .ConfigureAwait(false);
             await Assert
-                .That(secondRequire.Function.OwnerScript)
+                .That(secondAnswer.Function.OwnerScript)
                 .IsSameReferenceAs(secondScript)
                 .ConfigureAwait(false);
         }

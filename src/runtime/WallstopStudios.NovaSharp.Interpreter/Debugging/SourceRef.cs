@@ -263,12 +263,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
                 throw new ArgumentNullException(nameof(script));
             }
 
-            SourceCode sc = script.GetSourceCode(SourceIdx);
-
             if (IsClrLocation)
             {
                 return "[clr]";
             }
+
+            SourceCode sc = script.GetSourceCode(SourceIdx);
 
             using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
             sb.Append(sc.Name);
