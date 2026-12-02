@@ -42,7 +42,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         /// <summary>
         /// Reads <paramref name="key"/> using the reference VM hook limit for <c>require</c>.
-        /// The table at the limit is not inspected, matching Lua's gettable/settable loops.
+        /// Lua 5.1/5.2 stop before the terminal table; 5.3+ inspect its raw slot.
         /// </summary>
         internal static LuaValue GetStrict(
             ScriptExecutionContext executionContext,
@@ -58,7 +58,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 key,
                 null,
                 GetStrictHookLimit(executionContext),
-                allowValueAtHookLimit: false
+                AllowsValueAtStrictHookLimit(executionContext)
             );
         }
 
@@ -103,7 +103,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 key,
                 value,
                 GetStrictHookLimit(executionContext),
-                allowValueAtHookLimit: false
+                AllowsValueAtStrictHookLimit(executionContext)
             );
         }
 
@@ -111,9 +111,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             return
                 LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
-                == LuaCompatibilityVersion.Lua51
+                <= LuaCompatibilityVersion.Lua52
                 ? Lua51MaxHookHops
                 : MaxHookHops;
+        }
+
+        private static bool AllowsValueAtStrictHookLimit(ScriptExecutionContext executionContext)
+        {
+            return LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                >= LuaCompatibilityVersion.Lua53;
         }
 
         private static LuaValue Access(
@@ -147,6 +153,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     );
                 }
 
+                bool missingUserDataField = false;
                 if (target.Type == DataType.UserData)
                 {
                     UserData userData = target.UserData;
@@ -179,10 +186,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         return value.IsNil ? LuaValue.Nil : value;
                     }
 
-                    throw ScriptRuntimeException.UserDataMissingField(
-                        userData.Descriptor.Name,
-                        key.String
-                    );
+                    missingUserDataField = true;
                 }
 
                 LuaValue hook = stored.IsNil
@@ -190,6 +194,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     : LuaValue.Nil;
                 if (hook.IsNil)
                 {
+                    if (missingUserDataField)
+                    {
+                        throw ScriptRuntimeException.UserDataMissingField(
+                            target.UserData.Descriptor.Name,
+                            key.String
+                        );
+                    }
+
                     if (table == null)
                     {
                         throw ScriptRuntimeException.IndexType(target);

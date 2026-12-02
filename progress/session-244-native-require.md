@@ -81,6 +81,9 @@ C# (`LoadModuleTUnitTests`):
 - `RequireLua51SentinelDrivesNewIndexBeforeLoaderResult` — 5.1 sentinel order.
 - `RequireDetectsLua51ModuleLoadLoops` — 5.1 recursive loads.
 - `RequireBoundsLua52PlusRecursiveNativeLoads` — bounded native recursion.
+- `RequireAllowsSeventeenModuleChain` — valid acyclic chain.
+- `RequireBoundsRecursiveCacheHooks` — cache-hook recursion bound.
+- `RequireReadsRegistryLoadedThroughIndexHook` — registry `__index`.
 - `RequireReportsPreviousLua51LoaderErrorOnNextCall` — 5.1 retained sentinel.
 - `RequireUsesPerScriptUserdataSentinel` — two 5.1 scripts cannot share it.
 - `RequireCoercesModuleNameBeforeCacheLookup` — all versions.
@@ -141,21 +144,26 @@ A second review round added the remaining reference details:
 A third review round closed the remaining native-call and isolation edges:
 
 - recursive native `require` calls are bounded per script and raise
-  `C stack overflow` instead of terminating the CLR process;
-- `require` uses the strict reference hook limit (100 for Lua 5.1, 2000 for
-  5.2+) without inspecting the table after the final allowed hop, while the
-  table library keeps its existing 2000-hop compatibility path;
-- alternate globals receive a private `package.loaded`, so initializing
-  LoadMethods there cannot rewrite the primary registry `_LOADED` table before
-  the alternate-globals guard runs.
+  `C stack overflow` instead of terminating the CLR process; the guard now
+  covers cache hooks as well as nested module loads;
+- `require` uses version-specific reference hook limits: Lua 5.1/5.2 stop at
+  100 links without inspecting the terminal table, while 5.3+ allow 2000 links
+  and inspect the terminal raw slot. The table library keeps its existing
+  2000-hop compatibility path;
+- `require` honors the registry `_LOADED` metatable hook and userdata
+  `__index` hooks instead of bypassing them;
+- alternate globals receive a private `package.loaded`, and `require` runs
+  against the calling environment's loaded table and loader context;
+- a 17-module acyclic chain is accepted, while 32 nested native require calls
+  are treated as the conservative host-stack bound.
 
 ## Verification
 
-- Focused `LoadModule` suite: 235/235 passed, all Lua 5.1–5.5.
-- `./scripts/test/quick.sh --full`: 16,742 passed, 0 failed.
+- Focused `LoadModule` suite: 250/250 passed, all Lua 5.1–5.5.
+- `./scripts/test/quick.sh --full`: 16,757 passed, 0 failed.
 - Remote debugger TUnit suite: 74/74 passed.
-- Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (14 5.1 matches,
-  9 matches on each later profile, 0 mismatches).
+- Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (15 5.1 matches,
+  10 matches on each later profile, 0 mismatches).
 - Full CI corpus on `980214a1`: **0 mismatches on every Lua profile** and **0
   new both-error entries**. The native callback changed 18 both-error signatures
   from the old wrapper frame to the fixture source location, so

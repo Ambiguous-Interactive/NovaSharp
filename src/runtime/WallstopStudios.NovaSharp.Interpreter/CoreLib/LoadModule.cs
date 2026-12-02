@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         // Lua 5.1 stores a non-indexable sentinel while a loader is running so a recursive
         // require reports the module loop instead of growing the C stack. Cache one per script
         // outside Lua-visible state so scripts cannot replace it through debug.getregistry().
-        private const int MaxRequireDepth = 16;
+        private const int MaxRequireDepth = 32;
 
         private static readonly IUserDataDescriptor RequireSentinelDescriptor =
             new AutoDescribingUserDataDescriptor(typeof(object), "require sentinel");
@@ -801,16 +801,62 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 DataType.String,
                 false
             );
-            LuaValue loaded = script.Registry.RawGet(RegistryLoadedTableKey);
+            RequireState requireState = GetRequireState(script);
+            if (
+                requireState.Depth >= MaxRequireDepth
+                || !RuntimeHelpers.TryEnsureSufficientExecutionStack()
+            )
+            {
+                throw new ScriptRuntimeException("C stack overflow");
+            }
+
+            requireState.Depth++;
+            try
+            {
+                return RequireCore(executionContext, script, moduleName, requireState);
+            }
+            finally
+            {
+                requireState.Depth--;
+            }
+        }
+
+        private static LuaValue RequireCore(
+            ScriptExecutionContext executionContext,
+            Script script,
+            LuaValue moduleName,
+            RequireState requireState
+        )
+        {
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 script.CompatibilityVersion
             );
             bool usesSentinel = version == LuaCompatibilityVersion.Lua51;
             bool passesLoaderData = version >= LuaCompatibilityVersion.Lua52;
             bool returnsLoaderData = version >= LuaCompatibilityVersion.Lua54;
-            RequireState requireState = GetRequireState(script);
             LuaValue sentinel = usesSentinel ? requireState.Sentinel : LuaValue.Nil;
             Processor processor = executionContext.NativeInstructionBudgetProcessor;
+
+            Table environment = executionContext.CurrentGlobalEnv;
+            bool useRegistryLoaded =
+                environment == null || ReferenceEquals(environment, script.Globals);
+            LuaValue loaded;
+            if (useRegistryLoaded)
+            {
+                loaded = TableIndexAccess.GetStrict(
+                    executionContext,
+                    processor,
+                    LuaValue.NewTable(script.Registry),
+                    LuaValue.NewString(RegistryLoadedTableKey)
+                );
+            }
+            else
+            {
+                LuaValue package = environment.Get("package");
+                loaded =
+                    package.Type == DataType.Table ? package.Table.Get("loaded") : LuaValue.Nil;
+            }
+
             LuaValue cached = TableIndexAccess.GetStrict(
                 executionContext,
                 processor,
@@ -834,7 +880,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             LuaValue loader = script.RequireModuleWithData(
                 moduleName.String,
-                null,
+                useRegistryLoaded ? null : environment,
                 out string resolvedFilename
             );
             LuaValue loaderData = passesLoaderData
@@ -852,25 +898,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 );
             }
 
-            if (requireState.Depth >= MaxRequireDepth)
-            {
-                throw new ScriptRuntimeException("C stack overflow");
-            }
-
             // Library-callback invocation keeps module work inside the caller's sandbox
             // instruction budget and prevents explicit yields across the C-call boundary.
             // Host AutoYieldCounter slicing intentionally does not apply to this nested module
             // body, matching the reference require call boundary.
-            LuaValue result;
-            requireState.Depth++;
-            try
-            {
-                result = script.CallLibraryCallback(loader, moduleName, loaderData).ToScalar();
-            }
-            finally
-            {
-                requireState.Depth--;
-            }
+            LuaValue result = script.CallLibraryCallback(loader, moduleName, loaderData).ToScalar();
             if (!result.IsNil)
             {
                 TableIndexAccess.SetStrict(executionContext, processor, loaded, moduleName, result);

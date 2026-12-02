@@ -249,6 +249,80 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireAllowsSeventeenModuleChain(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody =
+                    "local name = ...; local n = tonumber(name); if n < 17 then return require(tostring(n + 1)) end; return 'ok'",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('1') end");
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.String).IsEqualTo("ok");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireBoundsRecursiveCacheHooks(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            LuaValue function = script.LoadFunction(
+                @"
+                function()
+                    local loaded = debug.getregistry()._LOADED
+                    setmetatable(loaded, {
+                        __index = function(_, key)
+                            return require(key)
+                        end,
+                    })
+                    return require('cache.loop')
+                end
+                "
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert.That(exception.Message).Contains("C stack overflow");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsRegistryLoadedThroughIndexHook(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                local registry = debug.getregistry()
+                local loaded = registry._LOADED
+                loaded['registry.hook.module'] = 'cached'
+                registry._LOADED = nil
+                setmetatable(registry, {
+                    __index = function(_, key)
+                        if key == '_LOADED' then
+                            return loaded
+                        end
+                    end,
+                })
+                local result = require('registry.hook.module')
+                assert(result == 'cached', 'require should honor the registry __index')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         public async Task RequireUsesPerScriptUserdataSentinel(LuaCompatibilityVersion version)
         {

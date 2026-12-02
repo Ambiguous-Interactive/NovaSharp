@@ -142,10 +142,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                 script.Globals.Get("require"),
                 LuaValue.NewString("math")
             );
+            LuaValue alternateRequireFunction = script.LoadFunction(
+                "function() return require('math') end",
+                alternateGlobals
+            );
+            LuaValue alternateRequiredMath = script.Call(alternateRequireFunction);
 
             await Assert
                 .That(alternateLoaded)
                 .IsNotSameReferenceAs(primaryLoaded)
+                .ConfigureAwait(false);
+            await Assert
+                .That(alternateRequiredMath.Table)
+                .IsNotSameReferenceAs(primaryMath)
                 .ConfigureAwait(false);
             await Assert
                 .That(registryMath.Table)
