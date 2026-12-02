@@ -828,6 +828,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 TableIndexAccess.Set(executionContext, processor, loaded, moduleName, sentinel);
             }
 
+            // Library-callback invocation keeps module work inside the caller's sandbox
+            // instruction budget and prevents explicit yields across the C-call boundary.
+            // Host AutoYieldCounter slicing intentionally does not apply to this nested module
+            // body, matching the reference require call boundary.
             LuaValue result = script.CallLibraryCallback(loader, moduleName, loaderData).ToScalar();
             if (!result.IsNil)
             {

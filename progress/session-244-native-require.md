@@ -106,8 +106,8 @@ same PR:
 
 1. The first 5.1 sentinel was a process-wide mutable table, so a `__newindex`
    hook in one `Script` could observe or mutate state from another. The sentinel
-   is now a per-script userdata cached in that script's registry; a two-script
-   test proves the wrappers are distinct and non-indexable.
+   is now per-script userdata in private `ConditionalWeakTable` state; a
+   two-script test proves the wrappers are distinct and non-indexable.
 2. One extracted `__newindex` fixture depended on the C# test's custom
    `IScriptLoader`, so it failed as a standalone Lua program. The C# test now
    uses `LoadFunction` and the fixture was removed; the remaining fixtures are
@@ -131,7 +131,11 @@ A second review round added the remaining reference details:
 - Lua 5.1 uses its reference 100-hop index limit while later profiles use 2000;
 - re-running `CoreModules.LoadMethods` preserves the existing registry cache,
   and module registration on alternate globals cannot overwrite the primary
-  script's registry entries.
+  script's registry entries;
+- module loaders run through the library-callback path so their work shares the
+  caller's sandbox instruction budget and cannot yield across the reference
+  C-call boundary. Host `AutoYieldCounter` slicing intentionally does not apply
+  to the nested module body, matching that boundary.
 
 ## Verification
 
@@ -140,7 +144,7 @@ A second review round added the remaining reference details:
 - Remote debugger TUnit suite: 74/74 passed.
 - Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (14 5.1 matches,
   9 matches on each later profile, 0 mismatches).
-- Full CI corpus on `81a97989`: **0 mismatches on every Lua profile** and **0
+- Full CI corpus on `980214a1`: **0 mismatches on every Lua profile** and **0
   new both-error entries**. The native callback changed 18 both-error signatures
   from the old wrapper frame to the fixture source location, so
   `docs/testing/lua-error-ratchet.json` was refreshed from the CI comparison
