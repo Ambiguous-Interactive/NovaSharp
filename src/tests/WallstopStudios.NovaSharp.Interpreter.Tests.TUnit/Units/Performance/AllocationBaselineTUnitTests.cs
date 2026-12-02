@@ -316,10 +316,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
 
             if (RetainedDiagnostic)
             {
+                long before = GC.GetTotalMemory(true);
+                GCMemoryInfo beforeInfo = GC.GetGCMemoryInfo();
+                Script[] diagScripts = new Script[RetainedScriptSampleCount];
+                for (int i = 0; i < diagScripts.Length; i++)
+                {
+                    diagScripts[i] = new Script(
+                        LuaCompatibilityVersion.Lua54,
+                        CoreModulePresets.Complete
+                    );
+                }
+
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                long after = GC.GetTotalMemory(true);
+                GCMemoryInfo afterInfo = GC.GetGCMemoryInfo();
+                GC.KeepAlive(diagScripts);
                 throw new InvalidOperationException(
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"RETAINED-DIAG framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} cores={Environment.ProcessorCount} serverGc={System.Runtime.GCSettings.IsServerGC} none={MeasureRetainedScriptBytes((CoreModules)0)} complete={perScriptBytes} allocated={MeasureAllocatedScriptBytes()}"
+                        $"RETAINED-DIAG framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} cores={Environment.ProcessorCount} serverGc={System.Runtime.GCSettings.IsServerGC} none={MeasureRetainedScriptBytes((CoreModules)0)} complete={perScriptBytes} allocated={MeasureAllocatedScriptBytes()} before={before} after={after} beforeHeap={beforeInfo.HeapSizeBytes} beforeFrag={beforeInfo.FragmentedBytes} beforeCommitted={beforeInfo.TotalCommittedBytes} afterHeap={afterInfo.HeapSizeBytes} afterFrag={afterInfo.FragmentedBytes} afterCommitted={afterInfo.TotalCommittedBytes} totalMemFalse={GC.GetTotalMemory(false)}"
                     )
                 );
             }
