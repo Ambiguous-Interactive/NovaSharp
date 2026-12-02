@@ -636,9 +636,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "95a5ab8b46d586e26205c268bb22a8d6ca5153b383d25a895574576d6bfb4086",
-      "nova_error_sha256": "8e59224683059a86739769929d81280f230c3c3e1f06d0cc2268d2fa3179ea5f",
+      "nova_error_sha256": "851cfaaa98e7dce101df1095524f1898bd380d72e3781f5619d21c2c04d4c5ab",
       "lua_error_excerpt": "lua: ...dModuleTUnitTests/RequireErrorListsSearchedPaths.lua:<line>: module 'nonexistent_module_for_testing' not found: | \tno field package.preload['nonexistent_module_for_testi...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:(20,0-48): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.1]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireErrorListsSearchedPathsWhenLuaCompatibleErrorsEnabled.lua",
@@ -647,9 +647,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "6a5db90f442efcc5854df6b3c319df815a51c85eb9f8f7986357c0dbffe714a1",
-      "nova_error_sha256": "e0b4dfe02ccd7e9b339778d4b199502bc1131de877776b8beea5f5437af8cfc0",
+      "nova_error_sha256": "a356587d73a0ac6e1187c5532c41f7ba403dffd7997197cccbbf9201e40a1576",
       "lua_error_excerpt": "lua: ...ListsSearchedPathsWhenLuaCompatibleErrorsEnabled.lua:<line>: module 'nonexistent_module' not found: | \tno field package.preload['nonexistent_module'] | \tno file '<search...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module' not found [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorListsSearchedPathsWhenLuaCompatibleErrorsEnabled.lua:(7,0-36): module 'nonexistent_module' not found [compatibility: Lua 5.1]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireErrorShowsSimpleMessageWhenLuaCompatibleErrorsDisabled.lua",
@@ -658,9 +658,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "21d3d940e78158e300e3c5227025bce4bbf61615f882b6c8a4d5e55ccedab828",
-      "nova_error_sha256": "e0b4dfe02ccd7e9b339778d4b199502bc1131de877776b8beea5f5437af8cfc0",
+      "nova_error_sha256": "cca1c96bc24118a6dbe56011a940c4fb1030ed87733282b89ecbde832ee5dece",
       "lua_error_excerpt": "lua: ...howsSimpleMessageWhenLuaCompatibleErrorsDisabled.lua:<line>: module 'nonexistent_module' not found: | \tno field package.preload['nonexistent_module'] | \tno file '<search...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module' not found [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorShowsSimpleMessageWhenLuaCompatibleErrorsDisabled.lua:(7,0-36): module 'nonexistent_module' not found [compatibility: Lua 5.1]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireThrowsWhenModuleCannotBeResolved.lua",
@@ -669,9 +669,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "78f3749d2c5dbf53a6194c8901f2f3a02f02b2e3a3cc981fc7809c2dcffab5f7",
-      "nova_error_sha256": "44f6a6efd237e52ec5c4fd90ba95f635282d8a18a2d264b5c8e983f390d47a05",
+      "nova_error_sha256": "01e5348db762e69407dce811882cffcf8d2fdb5d6a9f3a0ab42e9dfbf567311e",
       "lua_error_excerpt": "lua: ...nitTests/RequireThrowsWhenModuleCannotBeResolved.lua:<line>: module 'missing.module' not found: | \tno field package.preload['missing.module'] | \tno file '<search>/missin...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'missing.module' not found [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireThrowsWhenModuleCannotBeResolved.lua:(7,0-32): module 'missing.module' not found [compatibility: Lua 5.1]"
     },
     {
       "file": "LoadModuleVersionParityTUnitTests/LoadAcceptsNumberArgumentInLua52Plus.lua",
@@ -1674,9 +1674,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "9c366de535e64109f7e1d2c13d4be7286550c00b0256482bf72bacc9e4e2b489",
-      "nova_error_sha256": "4fa6aba751df54de7cbee13b3a91a48cd1af48eaf5268d848046c79d7afb8684",
+      "nova_error_sha256": "cb5fcbb95cc06705246ef678dfac6561c6d87e6c038f6f8d7fe0ea2197193aff",
       "lua_error_excerpt": "lua: attempt to yield across metamethod/C-call boundary | stack traceback: | \t[C]: in function 'yield' | \t...Tests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in main...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.1]"
     },
     {
       "file": "ProcessorCoroutineLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
@@ -1685,9 +1685,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "9c366de535e64109f7e1d2c13d4be7286550c00b0256482bf72bacc9e4e2b489",
-      "nova_error_sha256": "4fa6aba751df54de7cbee13b3a91a48cd1af48eaf5268d848046c79d7afb8684",
+      "nova_error_sha256": "cb5fcbb95cc06705246ef678dfac6561c6d87e6c038f6f8d7fe0ea2197193aff",
       "lua_error_excerpt": "lua: attempt to yield across metamethod/C-call boundary | stack traceback: | \t[C]: in function 'yield' | \t...Tests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in main...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.1]"
     },
     {
       "file": "ProcessorDebuggerRuntimeTUnitTests/RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause.lua",
@@ -2392,17 +2392,6 @@
       "nova_error_sha256": "59040dbf36b1f57ce5e6449ab3a00d00acc01e9588cc60ecb7ffc7b7a1bcc05e",
       "lua_error_excerpt": "lua: ...UnitTests/SortPropagatesErrorsRaisedByComparator.lua:<line>: sort failed | stack traceback: | \t[C]: in function 'error' | \t...UnitTests/SortPropagatesErrorsRaisedByCompa...",
       "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/SortPropagatesErrorsRaisedByComparator.lua:(9,29-44): sort failed [compatibility: Lua 5.1]"
-    },
-    {
-      "file": "TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua",
-      "lua_version": "5.1",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "67838ac80c2103977cc3473d91c09fee9e10af6662630ee178a97151eb2df969",
-      "nova_error_sha256": "4400401a38f2481784935aee88d65931ff0425dcab4d526369aea7e1886672a8",
-      "lua_error_excerpt": "lua: ...TUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:<line>: bad argument #2 to 'sort' (function expected, got table) | stack traceback: | \t[C]: in function 'sort' | \t.....",
-      "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:(7,30-42): bad argument #2 to 'sort' (nil or function expected, got table) [compatibility: Lua 5.1]"
     },
     {
       "file": "TableModuleTUnitTests/SortThrowsWhenValuesHaveNoNaturalOrder.lua",
@@ -3225,9 +3214,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "cd6fa1642b0d25fd80ac13de0f67134ee672ee967c35a05a270ee25fe6a41477",
-      "nova_error_sha256": "db4a37208319ffd08e94524721bead1390d431a463ba5cfbfed453442f88ed28",
+      "nova_error_sha256": "765f4f9e5202cdb3af4657c900b1bc527045ae5aec09594fba04d2883a4655f3",
       "lua_error_excerpt": "lua: .../LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:<line>: module 'nonexistent_module_for_testing' not found: | \tno field package.preload['nonexistent_module_for_t...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.2]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:(20,0-48): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.2]"
     },
     {
       "file": "LoadModuleVersionParityTUnitTests/LoadRejectsNonFunctionNonStringNonNumberInAllVersions.lua",
@@ -3756,9 +3745,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "555f64eb9458d4b5d250d4dd62624e23660d8e0dca01cb00d177c762b9e52296",
-      "nova_error_sha256": "7ad7972e87a7bd2a6bcec16d778eec53ed1230fe66dac3c56279e342796bc601",
+      "nova_error_sha256": "dfe8aad456050f4496cfc709f65bae66613fce193172a2a004719bcd205e21b2",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in function 'yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in main chun...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.2]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.2]"
     },
     {
       "file": "ProcessorCoroutineLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
@@ -3767,9 +3756,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "555f64eb9458d4b5d250d4dd62624e23660d8e0dca01cb00d177c762b9e52296",
-      "nova_error_sha256": "7ad7972e87a7bd2a6bcec16d778eec53ed1230fe66dac3c56279e342796bc601",
+      "nova_error_sha256": "dfe8aad456050f4496cfc709f65bae66613fce193172a2a004719bcd205e21b2",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in function 'yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in main chun...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.2]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.2]"
     },
     {
       "file": "ProcessorDebuggerRuntimeTUnitTests/RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause.lua",
@@ -4408,17 +4397,6 @@
       "nova_error_sha256": "9a5f0c817b6d72e3d7ceacbf679dd550ccc647850abffed3c30f2b6f7368636a",
       "lua_error_excerpt": "lua: ...bleModuleTUnitTests/MoveIntegerRepresentation_53plus.lua:<line>: attempt to call field 'move' (a nil value) | stack traceback: | \t...bleModuleTUnitTests/MoveIntegerRepre...",
       "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/MoveIntegerRepresentation_53plus.lua:(12,10-29): attempt to call a nil value [compatibility: Lua 5.2]"
-    },
-    {
-      "file": "TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua",
-      "lua_version": "5.2",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "cba4c78aac48df9ec0ba469680c6a9e24fe45c3fe873850fa532c0224102f9fa",
-      "nova_error_sha256": "9d2fa7f258c9130a1c0e80f357272f082da4e566f765873b525a6493ae16b1d6",
-      "lua_error_excerpt": "lua: ...duleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:<line>: bad argument #2 to 'sort' (function expected, got table) | stack traceback: | \t[C]: in function 'sort' |...",
-      "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:(7,30-42): bad argument #2 to 'sort' (nil or function expected, got table) [compatibility: Lua 5.2]"
     },
     {
       "file": "TableModuleTUnitTests/SortThrowsWhenValuesHaveNoNaturalOrder.lua",
@@ -5285,9 +5263,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "cd6fa1642b0d25fd80ac13de0f67134ee672ee967c35a05a270ee25fe6a41477",
-      "nova_error_sha256": "0064f938210d645cad0a1546d1ef460bbc0b2bf2bc01a6853e72f7060d8e1a72",
+      "nova_error_sha256": "d6c7cc295badffbb256ab83a4f89318aec5b9b7e4fc252ad78a768dc78783b6e",
       "lua_error_excerpt": "lua: .../LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:<line>: module 'nonexistent_module_for_testing' not found: | \tno field package.preload['nonexistent_module_for_t...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:(20,0-48): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.3]"
     },
     {
       "file": "LoadModuleVersionParityTUnitTests/LoadRejectsNonFunctionNonStringNonNumberInAllVersions.lua",
@@ -6278,9 +6256,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "70e6c1806f9b53bb59638d43a7c6226223233bf35283b3bded37ee9b9ce49a13",
-      "nova_error_sha256": "7ca5a332c47488cafc585306c687e5dbcd9910e57a980634e1f782c3558c8266",
+      "nova_error_sha256": "e1bcf440e4c37f44ca6e2c8bf74ab54b754913729524a41369a5c193f023b902",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in function 'coroutine.yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.3]"
     },
     {
       "file": "ProcessorCoroutineLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
@@ -6289,9 +6267,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "70e6c1806f9b53bb59638d43a7c6226223233bf35283b3bded37ee9b9ce49a13",
-      "nova_error_sha256": "7ca5a332c47488cafc585306c687e5dbcd9910e57a980634e1f782c3558c8266",
+      "nova_error_sha256": "e1bcf440e4c37f44ca6e2c8bf74ab54b754913729524a41369a5c193f023b902",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in function 'coroutine.yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.3]"
     },
     {
       "file": "ProcessorDebuggerRuntimeTUnitTests/RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause.lua",
@@ -7227,17 +7205,6 @@
       "nova_error_sha256": "aae65853b8d4c7e01764280dee445f86dbb0a8f9281589b028c34cad00548fbe",
       "lua_error_excerpt": "lua: ...eModuleTUnitTests/RemoveIntegerRepresentation_53plus.lua:<line>: bad argument #2 to 'remove' (number has no integer representation) | stack traceback: | \t[C]: in functio...",
       "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/RemoveIntegerRepresentation_53plus.lua:(10,12-20): bad argument #2 to 'remove' (number has no integer representation) [compatibility: Lua 5.3]"
-    },
-    {
-      "file": "TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua",
-      "lua_version": "5.3",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "b5935ba15aca149c3d7a589978d2d90739805fc667e3b283c2b03b123ae8799d",
-      "nova_error_sha256": "355a58f7814110e7bf3d3ed2ba7d6200b61d0af9f9eda9acba38dcf5cc627d2e",
-      "lua_error_excerpt": "lua: ...duleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:<line>: bad argument #2 to 'sort' (function expected, got table) | stack traceback: | \t[C]: in function 'table.s...",
-      "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:(7,30-42): bad argument #2 to 'sort' (nil or function expected, got table) [compatibility: Lua 5.3]"
     },
     {
       "file": "TableModuleTUnitTests/SortThrowsWhenValuesHaveNoNaturalOrder.lua",
@@ -8588,9 +8555,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "cd6fa1642b0d25fd80ac13de0f67134ee672ee967c35a05a270ee25fe6a41477",
-      "nova_error_sha256": "d4a280dea4edeb7881467c56f021fa5026203587a541e91324b4aa09cb5458e1",
+      "nova_error_sha256": "b1a24bb285f01ce2bb067dc0a32c194745307e17ec90151a2cc1db032b853e79",
       "lua_error_excerpt": "lua: .../LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:<line>: module 'nonexistent_module_for_testing' not found: | \tno field package.preload['nonexistent_module_for_t...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:(20,0-48): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.4]"
     },
     {
       "file": "LoadModuleVersionParityTUnitTests/LoadRejectsNonFunctionNonStringNonNumberInAllVersions.lua",
@@ -9594,9 +9561,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "70e6c1806f9b53bb59638d43a7c6226223233bf35283b3bded37ee9b9ce49a13",
-      "nova_error_sha256": "064560a8ca34007bbbcdd952b99d7d3a0558134a51a5595ca4d1535046026319",
+      "nova_error_sha256": "87cf6719d5425096c471c683548d3f1573680222ae311de2169be57a8222186e",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in function 'coroutine.yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.4]"
     },
     {
       "file": "ProcessorCoroutineLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
@@ -9605,9 +9572,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "70e6c1806f9b53bb59638d43a7c6226223233bf35283b3bded37ee9b9ce49a13",
-      "nova_error_sha256": "064560a8ca34007bbbcdd952b99d7d3a0558134a51a5595ca4d1535046026319",
+      "nova_error_sha256": "87cf6719d5425096c471c683548d3f1573680222ae311de2169be57a8222186e",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in function 'coroutine.yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.4]"
     },
     {
       "file": "ProcessorDebuggerRuntimeTUnitTests/RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause.lua",
@@ -10543,17 +10510,6 @@
       "nova_error_sha256": "9b671c5b6235a0eab62d2864c0615f87601a3a2abf7877c55e0a74b22e40645d",
       "lua_error_excerpt": "lua: ...eModuleTUnitTests/RemoveIntegerRepresentation_53plus.lua:<line>: bad argument #2 to 'remove' (number has no integer representation) | stack traceback: | \t[C]: in functio...",
       "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/RemoveIntegerRepresentation_53plus.lua:(10,12-20): bad argument #2 to 'remove' (number has no integer representation) [compatibility: Lua 5.4]"
-    },
-    {
-      "file": "TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua",
-      "lua_version": "5.4",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "b5935ba15aca149c3d7a589978d2d90739805fc667e3b283c2b03b123ae8799d",
-      "nova_error_sha256": "b1e2c94bfb42066c78ea68ea529a673f12872a68e12173f5e6a96ad4d58665aa",
-      "lua_error_excerpt": "lua: ...duleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:<line>: bad argument #2 to 'sort' (function expected, got table) | stack traceback: | \t[C]: in function 'table.s...",
-      "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:(7,30-42): bad argument #2 to 'sort' (nil or function expected, got table) [compatibility: Lua 5.4]"
     },
     {
       "file": "TableModuleTUnitTests/SortThrowsWhenValuesHaveNoNaturalOrder.lua",
@@ -11893,9 +11849,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "9c92fa62984365725e0495de8b0d78a303d19aefb633a00aa8d0ed667914bcd7",
-      "nova_error_sha256": "d9399e492ad6f816f8a3ccb8f488b4f29deabad1298e09e5af9f3cff006ad8b4",
+      "nova_error_sha256": "f272549136afae7673a1c695a9980bd7a4c1beb32047a30b32f28c450153a89d",
       "lua_error_excerpt": "lua: .../LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:<line>: module 'nonexistent_module_for_testing' not found: | \tno field package.preload['nonexistent_module_for_t...",
-      "nova_error_excerpt": "libfunc_require:(12,0-43): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua:(20,0-48): module 'nonexistent_module_for_testing' not found [compatibility: Lua 5.5]"
     },
     {
       "file": "LoadModuleVersionParityTUnitTests/LoadRejectsNonFunctionNonStringNonNumberInAllVersions.lua",
@@ -12976,9 +12932,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "4fe6bc83d801fe5eb4b6e2c03d23e29e2c478eeaf1884f72fb0071f95203d842",
-      "nova_error_sha256": "bf02fce6b2ff18f90cca2fbf6134294c2e7845f952b151a4657c548b4d2be5df",
+      "nova_error_sha256": "dab181faa76ce37265d7c91153e2e8e2813d2045bd74d95a3f36fd8c7b97dba7",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in field 'yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in main chunk |...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.5]"
     },
     {
       "file": "ProcessorCoroutineLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
@@ -12987,9 +12943,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "4fe6bc83d801fe5eb4b6e2c03d23e29e2c478eeaf1884f72fb0071f95203d842",
-      "nova_error_sha256": "bf02fce6b2ff18f90cca2fbf6134294c2e7845f952b151a4657c548b4d2be5df",
+      "nova_error_sha256": "dab181faa76ce37265d7c91153e2e8e2813d2045bd74d95a3f36fd8c7b97dba7",
       "lua_error_excerpt": "lua: attempt to yield from outside a coroutine | stack traceback: | \t[C]: in field 'yield' | \t...UnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua:<line>: in main chunk |...",
-      "nova_error_excerpt": "bytecode:105: attempt to yield from outside a coroutine [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "bytecode:12: attempt to yield from outside a coroutine [compatibility: Lua 5.5]"
     },
     {
       "file": "ProcessorDebuggerRuntimeTUnitTests/RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause.lua",
@@ -13925,17 +13881,6 @@
       "nova_error_sha256": "557a9c668825296d232d8fe03d9528bf238152bf73390fc55d1cbdfd31bd169b",
       "lua_error_excerpt": "lua: ...eModuleTUnitTests/RemoveIntegerRepresentation_53plus.lua:<line>: bad argument #2 to 'remove' (number has no integer representation) | stack traceback: | \t[C]: in field '...",
       "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/RemoveIntegerRepresentation_53plus.lua:(10,12-20): bad argument #2 to 'remove' (number has no integer representation) [compatibility: Lua 5.5]"
-    },
-    {
-      "file": "TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua",
-      "lua_version": "5.5",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "efda63df91890499cb584e4bd87a40e0db64bb785c5087abd83257dd2055d210",
-      "nova_error_sha256": "c0f2a7fac92b4e6863c78c4f83986de4c7fdcbdb01b867a9e246dfeec6a02a91",
-      "lua_error_excerpt": "lua: ...duleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:<line>: bad argument #2 to 'sort' (function expected, got table) | stack traceback: | \t[C]: in field 'sort' | \t....",
-      "nova_error_excerpt": "LuaFixtures/TableModuleTUnitTests/SortThrowsWhenComparatorIsInvalidType.lua:(7,30-42): bad argument #2 to 'sort' (nil or function expected, got table) [compatibility: Lua 5.5]"
     },
     {
       "file": "TableModuleTUnitTests/SortThrowsWhenValuesHaveNoNaturalOrder.lua",

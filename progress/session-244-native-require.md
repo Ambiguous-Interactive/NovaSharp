@@ -120,13 +120,14 @@ now have direct tests.
 - Focused `LoadModule` suite: 216/216 passed, all Lua 5.1–5.5.
 - `./scripts/test/quick.sh --full`: 16,718 passed, 0 failed.
 - Remote debugger TUnit suite: 74/74 passed.
-- Full Lua fixture corpus: scoped `LoadModuleTUnitTests` comparisons matched on
-  5.1–5.5 (13 5.1 matches, 8 matches on each later profile, 0 mismatches).
-  The full local run reported **0 new both-error entries** on every profile;
-  implementation mismatches outside that scope are pre-existing local-reference
-  differences (same output on a 4f240b7d baseline for the `string.format` and
-  `Setvbuf` cases; the 5.4 table/closing-value and 5.5 `warn` cases were already
-  present in the committed comparison artifacts).
+- Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (13 5.1 matches,
+  8 matches on each later profile, 0 mismatches).
+- Full CI corpus on `81a97989`: **0 mismatches on every Lua profile** and **0
+  new both-error entries**. The native callback changed 18 both-error signatures
+  from the old wrapper frame to the fixture source location, so
+  `docs/testing/lua-error-ratchet.json` was refreshed from the CI comparison
+  artifacts; several obsolete baseline entries that now match were removed as
+  reductions.
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
 - `bash scripts/packaging/build-unity-package.sh`: netstandard2.1 Unity package
   built successfully with the interpreter and companion assemblies.
@@ -138,8 +139,7 @@ now have direct tests.
 
 - Phase A5 still needs fib/Hanoi within 2–3x of NLua; #286 only closes the
   script-construction part of the lifecycle budget.
-- The full local corpus retains pre-existing mismatches unrelated to this slice:
-  `string.format` space/zero padding, deferred `setvbuf` stdout capture on the
-  local CLI path, the 5.4 local-reference table/closing-value cases, and 5.5
-  `warn` line-count differences. These are tracked by the Lua parity backlog and
-  were not introduced here.
+- Native callback tracebacks under `pcall` still omit the callback frame, so a
+  protected `require` shows only the `pcall` frame. The same limitation already
+  affects `dofile` and `table.sort`; tracked as
+  [#288](https://github.com/Ambiguous-Interactive/NovaSharp/issues/288).
