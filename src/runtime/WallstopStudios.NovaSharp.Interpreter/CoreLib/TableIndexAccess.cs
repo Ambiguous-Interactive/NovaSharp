@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -14,6 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// </summary>
     internal static class TableIndexAccess
     {
+        private const int Lua51MaxHookHops = 100;
         private const int MaxHookHops = 2000;
 
         /// <summary>
@@ -56,6 +58,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             bool isWrite = assignedValue.HasValue;
             string eventName = isWrite ? Metamethods.NewIndex : Metamethods.Index;
             bool chargeInstruction = processor.HasActiveSandboxInstructionBudget;
+            int maxHookHops =
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                == LuaCompatibilityVersion.Lua51
+                    ? Lua51MaxHookHops
+                    : MaxHookHops;
 
             for (int followed = 0; ; followed++)
             {
@@ -67,7 +74,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Table table = target.Type == DataType.Table ? target.Table : null;
                 LuaValue stored = table?.GetValue(key) ?? LuaValue.Nil;
                 // Lua checks the raw slot after following the last permitted hook.
-                if (followed == MaxHookHops && stored.IsNil)
+                if (followed == maxHookHops && stored.IsNil)
                 {
                     throw new ScriptRuntimeException(
                         "'{0}' chain too long; possible loop",

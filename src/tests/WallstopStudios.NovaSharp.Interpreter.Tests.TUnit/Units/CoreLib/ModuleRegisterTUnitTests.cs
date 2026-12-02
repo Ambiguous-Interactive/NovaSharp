@@ -124,6 +124,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RegisterModuleTypeOnAlternateGlobalsDoesNotReplaceRegistryEntry(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            Table primaryMath = script.Globals.Get("math").Table;
+            Table alternateGlobals = new(script);
+
+            alternateGlobals.RegisterModuleType(typeof(MathModule));
+
+            LuaValue registryMath = script.Registry.RawGet("_LOADED").Table.RawGet("math");
+            LuaValue requiredMath = script.Call(
+                script.Globals.Get("require"),
+                LuaValue.NewString("math")
+            );
+
+            await Assert
+                .That(registryMath.Table)
+                .IsSameReferenceAs(primaryMath)
+                .ConfigureAwait(false);
+            await Assert
+                .That(requiredMath.Table)
+                .IsSameReferenceAs(primaryMath)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RegisterModuleTypeAcceptsArgumentViewCallbacks(
             LuaCompatibilityVersion version
         )

@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
     using System.IO;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
@@ -23,12 +24,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     public static class LoadModule
     {
         private const string RegistryLoadedTableKey = "_LOADED";
-        private const string RegistryRequireSentinelKey = "_NOVASHARP_REQUIRE_SENTINEL";
 
         // Lua 5.1 stores a non-indexable sentinel while a loader is running so a recursive
-        // require reports the module loop instead of growing the C stack. Cache one per script.
+        // require reports the module loop instead of growing the C stack. Cache one per script
+        // outside Lua-visible state so scripts cannot replace it through debug.getregistry().
         private static readonly IUserDataDescriptor RequireSentinelDescriptor =
             new AutoDescribingUserDataDescriptor(typeof(object), "require sentinel");
+        private static readonly ConditionalWeakTable<
+            Script,
+            RequireSentinelState
+        > RequireSentinels = new();
+
+        private sealed class RequireSentinelState
+        {
+            internal RequireSentinelState(LuaValue sentinel)
+            {
+                Sentinel = sentinel;
+            }
+
+            internal LuaValue Sentinel { get; }
+        }
 
         /// <summary>
         /// Initializes the `package` table with platform-specific defaults (notably `package.config`)
@@ -63,16 +78,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             package.Table.Set("config", LuaValue.NewString(cfg));
 
-            LuaValue loaded = package.Table.RawGet("loaded");
+            Table registry = globalTable.OwnerScript?.Registry;
+            LuaValue loaded = registry?.RawGet(RegistryLoadedTableKey) ?? LuaValue.Nil;
 
             if (loaded.Type != DataType.Table)
             {
-                loaded = LuaValue.NewTable(globalTable.OwnerScript);
-                package.Table.Set("loaded", loaded);
+                loaded = package.Table.RawGet("loaded");
+                if (loaded.Type != DataType.Table)
+                {
+                    loaded = LuaValue.NewTable(globalTable.OwnerScript);
+                }
+
+                registry?.Set(RegistryLoadedTableKey, loaded);
             }
 
-            Table registry = globalTable.OwnerScript?.Registry;
-            registry?.Set(RegistryLoadedTableKey, loaded);
+            package.Table.Set("loaded", loaded);
         }
 
         /// <summary>
@@ -94,7 +114,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             loadedTable.Set(moduleName, moduleValue);
 
             Script ownerScript = globalTable?.OwnerScript;
-            if (ownerScript == null)
+            if (ownerScript == null || !ReferenceEquals(globalTable, ownerScript.Globals))
             {
                 return;
             }
@@ -770,14 +790,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 false
             );
             LuaValue loaded = script.Registry.RawGet(RegistryLoadedTableKey);
-            if (loaded.Type != DataType.Table)
-            {
-                throw ScriptRuntimeException.IndexType(loaded);
-            }
-
-            bool usesSentinel =
-                LuaVersionDefaults.Resolve(script.CompatibilityVersion)
-                == LuaCompatibilityVersion.Lua51;
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                script.CompatibilityVersion
+            );
+            bool usesSentinel = version == LuaCompatibilityVersion.Lua51;
+            bool passesLoaderData = version >= LuaCompatibilityVersion.Lua52;
+            bool returnsLoaderData = version >= LuaCompatibilityVersion.Lua54;
             LuaValue sentinel = usesSentinel ? GetRequireSentinel(script) : LuaValue.Nil;
             Processor processor = executionContext.NativeInstructionBudgetProcessor;
             LuaValue cached = TableIndexAccess.Get(executionContext, processor, loaded, moduleName);
@@ -796,13 +814,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             CheckModuleAccess(script, moduleName.String);
 
-            LuaValue loader = script.RequireModule(moduleName.String);
+            LuaValue loader = script.RequireModuleWithData(
+                moduleName.String,
+                null,
+                out string resolvedFilename
+            );
+            LuaValue loaderData = passesLoaderData
+                ? (resolvedFilename != null ? LuaValue.NewString(resolvedFilename) : LuaValue.Nil)
+                : LuaValue.Void;
+
             if (usesSentinel)
             {
                 TableIndexAccess.Set(executionContext, processor, loaded, moduleName, sentinel);
             }
 
-            LuaValue result = executionContext.Call(loader, moduleName).ToScalar();
+            LuaValue result = script.CallLibraryCallback(loader, moduleName, loaderData).ToScalar();
             if (!result.IsNil)
             {
                 TableIndexAccess.Set(executionContext, processor, loaded, moduleName, result);
@@ -834,20 +860,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 TableIndexAccess.Set(executionContext, processor, loaded, moduleName, loadedResult);
             }
 
-            return loadedResult;
+            return returnsLoaderData
+                ? LuaValue.NewTupleNested(loadedResult, loaderData)
+                : loadedResult;
         }
 
         private static LuaValue GetRequireSentinel(Script script)
         {
-            LuaValue sentinel = script.Registry.RawGet(RegistryRequireSentinelKey);
-            if (sentinel.Type == DataType.UserData)
-            {
-                return sentinel;
-            }
+            return RequireSentinels.GetValue(script, CreateRequireSentinelState).Sentinel;
+        }
 
-            sentinel = UserData.Create(script, new object(), RequireSentinelDescriptor);
-            script.Registry.Set(RegistryRequireSentinelKey, sentinel);
-            return sentinel;
+        private static RequireSentinelState CreateRequireSentinelState(Script script)
+        {
+            LuaValue sentinel = UserData.Create(script, new object(), RequireSentinelDescriptor);
+            return new RequireSentinelState(sentinel);
         }
 
         private static bool IsRequireSentinel(LuaValue value, LuaValue sentinel)

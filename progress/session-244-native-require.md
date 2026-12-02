@@ -84,7 +84,12 @@ C# (`LoadModuleTUnitTests`):
 - `RequireUsesPerScriptUserdataSentinel` — two 5.1 scripts cannot share it.
 - `RequireCoercesModuleNameBeforeCacheLookup` — all versions.
 - `RequireReadsRegistryLoadedTableWhenPackageGlobalIsNil` — all versions.
+- `RequireHonorsMetatableOnNonTableRegistryLoadedValue` — all versions.
+- `RequirePassesAndReturnsLoaderDataByVersion` — 5.1 name-only, 5.2/5.3
+  loader filename, 5.4/5.5 filename result.
+- `ReRegisteringLoadMethodsKeepsRegistryLoadedCache` — all versions.
 - `ModuleRegisterTUnitTests.RegisterModuleTypeUpdatesRegistryLoadedAfterPackageReplacement`.
+- `ModuleRegisterTUnitTests.RegisterModuleTypeOnAlternateGlobalsDoesNotReplaceRegistryEntry`.
 
 Extracted Lua fixtures cover the self-contained metadata, registry, package-nil,
 pre-populated cache, module-name coercion, and `__index` cases. Cases that need a
@@ -115,13 +120,26 @@ The review also asked for the previously untested 5.1 previous-error sentinel,
 5.1 `__newindex` ordering, module-name coercion, and `package = nil` cases; those
 now have direct tests.
 
+A second review round added the remaining reference details:
+
+- the sentinel now lives in private per-script `ConditionalWeakTable` state, so
+  `debug.getregistry()` cannot replace or spoof it;
+- Lua 5.2+ loaders receive the resolved filename as loader data, and Lua
+  5.4/5.5 return it as the second result on a cold load;
+- `require` indexes a non-table registry `_LOADED` value through its metatable
+  instead of rejecting it before the hook;
+- Lua 5.1 uses its reference 100-hop index limit while later profiles use 2000;
+- re-running `CoreModules.LoadMethods` preserves the existing registry cache,
+  and module registration on alternate globals cannot overwrite the primary
+  script's registry entries.
+
 ## Verification
 
-- Focused `LoadModule` suite: 216/216 passed, all Lua 5.1–5.5.
-- `./scripts/test/quick.sh --full`: 16,718 passed, 0 failed.
+- Focused `LoadModule` suite: 231/231 passed, all Lua 5.1–5.5.
+- `./scripts/test/quick.sh --full`: 16,738 passed, 0 failed.
 - Remote debugger TUnit suite: 74/74 passed.
-- Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (13 5.1 matches,
-  8 matches on each later profile, 0 mismatches).
+- Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (14 5.1 matches,
+  9 matches on each later profile, 0 mismatches).
 - Full CI corpus on `81a97989`: **0 mismatches on every Lua profile** and **0
   new both-error entries**. The native callback changed 18 both-error signatures
   from the old wrapper frame to the fixture source location, so

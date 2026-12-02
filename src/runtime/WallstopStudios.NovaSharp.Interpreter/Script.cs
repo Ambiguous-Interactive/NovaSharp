@@ -4868,7 +4868,25 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <exception cref="ScriptRuntimeException">Raised if module is not found</exception>
         public LuaValue RequireModule(string modname, Table globalContext = null)
         {
+            return RequireModuleWithData(modname, globalContext, out _);
+        }
+
+        /// <summary>
+        /// Loads a module and returns the resolved filename used as Lua 5.2+ loader data.
+        /// </summary>
+        /// <param name="modname">The module name.</param>
+        /// <param name="globalContext">The global context.</param>
+        /// <param name="resolvedFilename">The resolved module filename, or null when unresolved.</param>
+        /// <returns>The compiled module chunk.</returns>
+        /// <exception cref="ScriptRuntimeException">Raised if module is not found.</exception>
+        internal LuaValue RequireModuleWithData(
+            string modname,
+            Table globalContext,
+            out string resolvedFilename
+        )
+        {
             this.CheckScriptOwnership(globalContext);
+            resolvedFilename = null;
 
             Table globals = globalContext ?? _globalTable;
 
@@ -4898,8 +4916,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            LuaValue func = LoadFile(filename, globalContext, filename);
-            return func;
+            resolvedFilename = filename;
+            return LoadFile(filename, globalContext, filename);
         }
 
         /// <summary>
