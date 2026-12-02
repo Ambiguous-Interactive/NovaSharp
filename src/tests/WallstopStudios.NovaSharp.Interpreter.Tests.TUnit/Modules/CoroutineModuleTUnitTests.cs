@@ -2620,25 +2620,30 @@ return first, second
                 local wrapped = coroutine.wrap(function(a, b, c)
                     while true do a, b, c = coroutine.yield(a, b, c) end
                 end)
-                return function(n) return wrapped(n, n + 1, n + 2) end
+                local function take(n) return wrapped(n, n + 1, n + 2) end
+                local a1, b1, c1 = take(1)
+                local a2, b2, c2 = take(4)
+                assert(a1 == 1 and b1 == 2 and c1 == 3)
+                assert(a2 == 4 and b2 == 5 and c2 == 6)
+                return take
                 "
             );
 
-            LuaValue first = script.Call(take, 1);
-            LuaValue second = script.Call(take, 4);
-            LuaValue third = script.Call(take, 7);
+            LuaValue first = script.Call(take, 7);
+            LuaValue second = script.Call(take, 10);
+            LuaValue third = script.Call(take, 13);
 
             await Assert.That(first.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(first.Tuple.Length).IsEqualTo(3).ConfigureAwait(false);
-            await Assert.That(first.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert.That(first.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
-            await Assert.That(first.Tuple[2].Number).IsEqualTo(3d).ConfigureAwait(false);
-            await Assert.That(second.Tuple[0].Number).IsEqualTo(4d).ConfigureAwait(false);
-            await Assert.That(second.Tuple[1].Number).IsEqualTo(5d).ConfigureAwait(false);
-            await Assert.That(second.Tuple[2].Number).IsEqualTo(6d).ConfigureAwait(false);
-            await Assert.That(third.Tuple[0].Number).IsEqualTo(7d).ConfigureAwait(false);
-            await Assert.That(third.Tuple[1].Number).IsEqualTo(8d).ConfigureAwait(false);
-            await Assert.That(third.Tuple[2].Number).IsEqualTo(9d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(7d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(8d).ConfigureAwait(false);
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(9d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(11d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[2].Number).IsEqualTo(12d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[0].Number).IsEqualTo(13d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[1].Number).IsEqualTo(14d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[2].Number).IsEqualTo(15d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

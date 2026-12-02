@@ -107,9 +107,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static LuaValue CopyTupleGraph(LuaValue value)
         {
             LuaValue[] root = value.Tuple;
+            bool hasNestedTuples = false;
+            for (int i = 0; i < root.Length; i++)
+            {
+                if (root[i].Type == DataType.Tuple)
+                {
+                    hasNestedTuples = true;
+                    break;
+                }
+            }
+
+            LuaValue[] rootCopy = AllocateBorrowedTuple(root.Length);
+            if (!hasNestedTuples)
+            {
+                Array.Copy(root, rootCopy, root.Length);
+                return LuaValue.NewTuple(rootCopy);
+            }
+
             Dictionary<LuaValue[], LuaValue[]> copies = new();
             Stack<LuaValue[]> pending = new();
-            LuaValue[] rootCopy = AllocateBorrowedTuple(root.Length);
             copies.Add(root, rootCopy);
             pending.Push(root);
 
