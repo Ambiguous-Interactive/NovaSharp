@@ -446,15 +446,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _state = CoroutineState.Suspended;
                         _lastCloseError = LuaValue.Nil;
                         _lastCloseFailed = false;
-                        // Release resume-argument values that the coroutine consumed before
-                        // suspending; buffers still referenced by the value stack are kept.
-                        ReleaseUnreferencedBorrowedTuples();
                         YieldRequest request = retVal.YieldRequest;
-                        LuaValue tuple = request.ToTuple();
+                        LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
                         if (ReferenceEquals(request, _yieldRequest))
                         {
                             request.ReleaseConsumedValues();
                         }
+
+                        // Release resume-argument values that the coroutine consumed before
+                        // suspending; buffers still referenced by the value stack are kept.
+                        ReleaseUnreferencedBorrowedTuples();
                         return tuple;
                     }
                 }

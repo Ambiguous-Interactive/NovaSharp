@@ -153,13 +153,6 @@ ALLOWLIST = [
     ),
     AllowedMatch(
         "new-luavalue-array",
-        "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorTupleLeases.cs",
-        "CopyTupleGraph",
-        re.compile(r"new\s+LuaValue\s*\[\s*tuple\.Length\s*\]"),
-        "Borrowed tuples are copied only when they escape the value stack or a host boundary.",
-    ),
-    AllowedMatch(
-        "new-luavalue-array",
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs",
         "ExecRet",
         re.compile(r"new\s+LuaValue\s*\[\]\s*\{\s*continuationArgument\s*\}"),
