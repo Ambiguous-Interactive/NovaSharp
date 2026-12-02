@@ -146,11 +146,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 Stdout = stdout,
             };
             Script script = new(CoreModulePresets.Complete, options);
+            int flushesAfterConstruction = stdout.FlushCount;
             script.DoString("io.flush()");
 
             // The writer is deferred, but flush must still reach the captured stream so host
             // output buffered before the first Lua write is not stranded.
-            await Assert.That(stdout.FlushCount).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert
+                .That(stdout.FlushCount)
+                .IsGreaterThan(flushesAfterConstruction)
+                .ConfigureAwait(false);
         }
 
         [Test]
@@ -215,6 +219,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             );
 
             await Assert.That(exception.Message).Contains("readable").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task SetvbufUnbufferedFlushesCapturedOutputBeforeFirstWrite(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream underlying = new();
+            using BufferedStream stdout = new(underlying);
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            stdout.WriteByte((byte)'x');
+            long beforeSetvbuf = underlying.Length;
+            script.DoString("io.stdout:setvbuf('no')");
+            long afterSetvbuf = underlying.Length;
+
+            // Enabling auto-flush on the eager writer flushed its backing stream; the deferred
+            // writer must flush host-buffered output before the first Lua write too.
+            await Assert.That(beforeSetvbuf).IsEqualTo(0L).ConfigureAwait(false);
+            await Assert.That(afterSetvbuf).IsEqualTo(1L).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task FirstWriteKeepsTheEagerHandleFlushCount(LuaCompatibilityVersion version)
+        {
+            using FlushLimitedStream stdout = new(flushLimit: 2);
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            script.DoString("io.write('x')");
+
+            // Construction flushes once and the first write once, exactly like the eager writer;
+            // a third flush would throw from the test stream.
+            await Assert.That(stdout.Length).IsEqualTo(1L).ConfigureAwait(false);
+            await Assert.That(stdout.FlushCount).IsEqualTo(2).ConfigureAwait(false);
         }
 
         [Test]
@@ -443,6 +491,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             });
 
             await Assert.That(exception.Message).Contains(messagePart).ConfigureAwait(false);
+        }
+
+        private sealed class FlushLimitedStream : MemoryStream
+        {
+            private readonly int _flushLimit;
+
+            internal FlushLimitedStream(int flushLimit)
+            {
+                _flushLimit = flushLimit;
+            }
+
+            internal int FlushCount { get; private set; }
+
+            public override void Flush()
+            {
+                FlushCount++;
+                if (FlushCount > _flushLimit)
+                {
+                    throw new IOException("flush limit exceeded");
+                }
+
+                base.Flush();
+            }
         }
 
         private sealed class WriteOnlyStream : MemoryStream

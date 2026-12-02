@@ -98,11 +98,11 @@ script's bytecode buffer.
 An independent review found that resolving `Options.Std*` and the platform
 stream at first access changed *which* stream the handles bind to when a host
 mutated options or swapped `Script.GlobalOptions.Platform` after construction.
-The fix snapshots the three resolved streams at `NovaSharpInit` in a per-script
-`ConditionalWeakTable` holder (about 376 B/script) and builds only the buffered
-wrappers lazily, so the deferred handles bind exactly what the eager
-implementation bound. A repeated init replaces the snapshot and clears the
-cached handles, matching the eager overwrite behavior.
+The fix went through two iterations: first a per-script stream snapshot, then
+the committed design, which creates the standard handles (and captures the
+streams) during `NovaSharpInit` and defers only their buffered reader/writer to
+the first read or write. That keeps handle identity, registry state, and
+construction-time stream capture identical while still dropping the buffers.
 `StdHandlesBindTheStreamsCapturedAtConstruction` proves the capture timing: it
 fails with 0 bytes on a first-access-options variant and passes here.
 
@@ -129,19 +129,19 @@ writing to a host-disposed standard stream.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,645 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,655 passed, 0 failed.
 - Focused: `AllocationBaseline` 8/8 (new gate reports 94,824 B),
-  `CallbackFunction` 26/26, `IoStdHandleUserData` 115/115 and `File` 136/136.
-- Full Lua corpus against reference Lua 5.1–5.5 (2,611 fixtures, 2,156
+  `CallbackFunction` 26/26, `IoStdHandleUserData` 125/125 and `File` 136/136.
+- Full Lua corpus against reference Lua 5.1–5.5 (2,613 fixtures, 2,158
   extracted snippets):
-  - 5.1: 1,053 match / 237 both-error / 0 mismatch
-  - 5.2: 843 / 179 / 0
-  - 5.3: 1,027 / 293 / 0
-  - 5.4: 1,148 / 302 / 2 (pre-existing local-reference
+  - 5.1: 1,055 match / 237 both-error / 0 mismatch
+  - 5.2: 845 / 179 / 0
+  - 5.3: 1,029 / 293 / 0
+  - 5.4: 1,150 / 302 / 2 (pre-existing local-reference
     `OperationsUseVersionedIndexingAndLength` and
     `GenericForClosingValueFollowsLexicalExitOrder` cases; CI builds Lua 5.4
     from source and does not reproduce them, as in sessions 241 and 242)
-  - 5.5: 1,201 / 314 / 0
+  - 5.5: 1,203 / 314 / 0
 - `bash scripts/packaging/build-unity-package.sh` — the netstandard2.1 Unity
   package builds.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean (12

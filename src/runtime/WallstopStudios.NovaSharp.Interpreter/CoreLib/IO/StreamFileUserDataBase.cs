@@ -54,6 +54,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamReaderInstance = reader;
             _streamWriterInstance = writer;
             _isInputMode = reader != null;
+            _autoFlush = writer == null || writer.AutoFlush;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
             _isBinaryMode = isBinaryMode;
@@ -91,10 +92,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (_streamWriterInstance == null && !_isInputMode)
             {
-                _streamWriterInstance = new StreamWriter(_streamInstance)
-                {
-                    AutoFlush = _autoFlush,
-                };
+                // AutoFlush is applied by Write/Setvbuf instead of the StreamWriter property: its
+                // setter flushes immediately, which would add a flush the eager allocation path
+                // did not perform.
+                _streamWriterInstance = new StreamWriter(_streamInstance);
             }
 
             return _streamWriterInstance;
@@ -283,7 +284,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
 
-            GetWriter().Write(textToWrite);
+            StreamWriter writer = GetWriter();
+            writer.Write(textToWrite);
+            if (_autoFlush)
+            {
+                writer.Flush();
+            }
         }
 
         /// <inheritdoc />
@@ -399,11 +405,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             try
             {
-                _autoFlush = mode == "no" || mode == "line";
-                if (_streamWriterInstance != null)
+                bool autoFlush = mode == "no" || mode == "line";
+                if (autoFlush)
                 {
-                    _streamWriterInstance.AutoFlush = _autoFlush;
+                    // The enabled auto-flush used to flush the existing writer (including its
+                    // backing stream); keep that for output buffered before the first write.
+                    if (_streamWriterInstance != null)
+                    {
+                        _streamWriterInstance.Flush();
+                    }
+                    else if (!_isInputMode)
+                    {
+                        _streamInstance.Flush();
+                    }
                 }
+
+                _autoFlush = autoFlush;
             }
             catch (ScriptRuntimeException)
             {
