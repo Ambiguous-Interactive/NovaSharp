@@ -81,7 +81,8 @@ C# (`LoadModuleTUnitTests`):
 - `RequireLua51SentinelDrivesNewIndexBeforeLoaderResult` — 5.1 sentinel order.
 - `RequireDetectsLua51ModuleLoadLoops` — 5.1 recursive loads.
 - `RequireBoundsLua52PlusRecursiveNativeLoads` — bounded native recursion.
-- `RequireAllowsSeventeenModuleChain` — valid acyclic chain.
+- `RequireAllowsThirtyThreeModuleChain` — valid acyclic chain.
+- `RequireFallsBackToRegistryWhenCallerEnvironmentHasNoPackage` — custom env.
 - `RequireBoundsRecursiveCacheHooks` — cache-hook recursion bound.
 - `RequireReadsRegistryLoadedThroughIndexHook` — registry `__index`.
 - `RequireReportsPreviousLua51LoaderErrorOnNextCall` — 5.1 retained sentinel.
@@ -154,13 +155,14 @@ A third review round closed the remaining native-call and isolation edges:
   `__index` hooks instead of bypassing them;
 - alternate globals receive a private `package.loaded`, and `require` runs
   against the calling environment's loaded table and loader context;
-- a 17-module acyclic chain is accepted, while 32 nested native require calls
-  are treated as the conservative host-stack bound.
+- a 33-module acyclic chain is accepted, while 33 nested native require calls
+  are treated as the conservative host-stack bound; caller environments without
+  a `package` table fall back to the registry cache instead of failing.
 
 ## Verification
 
-- Focused `LoadModule` suite: 250/250 passed, all Lua 5.1–5.5.
-- `./scripts/test/quick.sh --full`: 16,757 passed, 0 failed.
+- Focused `LoadModule` suite: 255/255 passed, all Lua 5.1–5.5.
+- `./scripts/test/quick.sh --full`: 16,762 passed, 0 failed.
 - Remote debugger TUnit suite: 74/74 passed.
 - Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (15 5.1 matches,
   10 matches on each later profile, 0 mismatches).

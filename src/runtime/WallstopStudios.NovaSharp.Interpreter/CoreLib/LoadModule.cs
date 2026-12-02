@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         // Lua 5.1 stores a non-indexable sentinel while a loader is running so a recursive
         // require reports the module loop instead of growing the C stack. Cache one per script
         // outside Lua-visible state so scripts cannot replace it through debug.getregistry().
-        private const int MaxRequireDepth = 32;
+        private const int MaxRequireDepth = 33;
 
         private static readonly IUserDataDescriptor RequireSentinelDescriptor =
             new AutoDescribingUserDataDescriptor(typeof(object), "require sentinel");
@@ -838,10 +838,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Processor processor = executionContext.NativeInstructionBudgetProcessor;
 
             Table environment = executionContext.CurrentGlobalEnv;
-            bool useRegistryLoaded =
-                environment == null || ReferenceEquals(environment, script.Globals);
-            LuaValue loaded;
-            if (useRegistryLoaded)
+            bool useEnvironmentLoaded = false;
+            LuaValue loaded = LuaValue.Nil;
+            if (environment != null && !ReferenceEquals(environment, script.Globals))
+            {
+                LuaValue package = environment.Get("package");
+                if (package.Type == DataType.Table)
+                {
+                    LuaValue environmentLoaded = package.Table.Get("loaded");
+                    if (environmentLoaded.Type == DataType.Table)
+                    {
+                        loaded = environmentLoaded;
+                        useEnvironmentLoaded = true;
+                    }
+                }
+            }
+
+            if (!useEnvironmentLoaded)
             {
                 loaded = TableIndexAccess.GetStrict(
                     executionContext,
@@ -849,12 +862,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     LuaValue.NewTable(script.Registry),
                     LuaValue.NewString(RegistryLoadedTableKey)
                 );
-            }
-            else
-            {
-                LuaValue package = environment.Get("package");
-                loaded =
-                    package.Type == DataType.Table ? package.Table.Get("loaded") : LuaValue.Nil;
             }
 
             LuaValue cached = TableIndexAccess.GetStrict(
@@ -880,7 +887,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             LuaValue loader = script.RequireModuleWithData(
                 moduleName.String,
-                useRegistryLoaded ? null : environment,
+                useEnvironmentLoaded ? environment : null,
                 out string resolvedFilename
             );
             LuaValue loaderData = passesLoaderData

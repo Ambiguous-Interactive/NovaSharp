@@ -250,13 +250,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task RequireAllowsSeventeenModuleChain(LuaCompatibilityVersion version)
+        public async Task RequireAllowsThirtyThreeModuleChain(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
             script.Options.ScriptLoader = new RecordingScriptLoader
             {
                 ModuleBody =
-                    "local name = ...; local n = tonumber(name); if n < 17 then return require(tostring(n + 1)) end; return 'ok'",
+                    "local name = ...; local n = tonumber(name); if n < 33 then return require(tostring(n + 1)) end; return 'ok'",
             };
 
             LuaValue function = script.LoadFunction("function() return require('1') end");
@@ -289,6 +289,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             );
 
             await Assert.That(exception.Message).Contains("C stack overflow");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireFallsBackToRegistryWhenCallerEnvironmentHasNoPackage(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            Table customEnvironment = new(script);
+            customEnvironment.Set("require", script.Globals.Get("require"));
+            LuaValue function = script.LoadFunction(
+                "function() return require('math') end",
+                customEnvironment
+            );
+
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.Table).IsSameReferenceAs(script.Globals.Get("math").Table);
         }
 
         [global::TUnit.Core.Test]
