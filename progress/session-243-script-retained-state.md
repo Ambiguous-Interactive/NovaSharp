@@ -110,7 +110,8 @@ script's bytecode buffer.
   to a native callback would remove that chunk; it is intentionally left out of
   this slice because reference Lua exposes `require` as a C function with
   different `debug.getinfo`/`setfenv` behavior, which needs its own parity
-  study.
+  study. Tracked as
+  [#286](https://github.com/Ambiguous-Interactive/NovaSharp/issues/286).
 - [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108) still
   carries the remaining CoreLib argument-view registrations and hot
   call/return work.
