@@ -141,8 +141,10 @@ cross-thread window would need another ownership protocol. Resume-argument buffe
 cleared when a coroutine suspends without a stack reference, dies, errors, closes, is
 recycled, or when the main processor's outermost call unwinds with an empty value stack.
 The borrow cache is capped at 16 buffers, and escaping tuples are copied with a bounded
-node budget so cyclic or heavily shared host tuples cannot recurse indefinitely. The
-liveness remarks state the value-stack ownership precondition explicitly.
+node budget; budget exhaustion falls back to a visited-map copy of the whole tuple graph,
+so cyclic or heavily shared host tuples cannot recurse indefinitely or leave borrowed
+arrays uncopied. The liveness remarks state the value-stack ownership precondition
+explicitly.
 
 ## Verification
 

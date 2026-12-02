@@ -92,46 +92,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             int budget = MaxTupleTraversalNodes;
-            if (!ContainsBorrowedTuple(value, ref budget))
+            bool containsBorrowedTuple = ContainsBorrowedTuple(value, ref budget);
+            if (!containsBorrowedTuple && budget > 0)
             {
                 return value;
             }
 
-            budget = MaxTupleTraversalNodes;
-            return CopyEscapingTuple(value, ref budget);
+            // Either a borrowed tuple was found, or the traversal budget expired and the
+            // remaining graph is unknown. Copy the whole tuple graph with a visited map so
+            // every array (including cyclic and heavily shared host tuples) is owned.
+            Dictionary<LuaValue[], LuaValue[]> copies = new();
+            return CopyTupleGraph(value, copies);
         }
 
-        private LuaValue CopyEscapingTuple(LuaValue value, ref int budget)
+        private static LuaValue CopyTupleGraph(
+            LuaValue value,
+            Dictionary<LuaValue[], LuaValue[]> copies
+        )
         {
+            if (value.Type != DataType.Tuple)
+            {
+                return value;
+            }
+
             LuaValue[] tuple = value.Tuple;
+            if (copies.TryGetValue(tuple, out LuaValue[] existing))
+            {
+                return LuaValue.NewTuple(existing);
+            }
+
 #pragma warning disable NS1001 // Escaping borrowed tuples must own their storage; this is the escape boundary.
             LuaValue[] copy = new LuaValue[tuple.Length];
 #pragma warning restore NS1001
+            copies.Add(tuple, copy);
             for (int i = 0; i < tuple.Length; i++)
             {
                 LuaValue element = tuple[i];
                 copy[i] =
-                    element.Type == DataType.Tuple && budget > 0
-                        ? CopyBorrowedTupleIfNeeded(element, ref budget)
-                        : element;
+                    element.Type == DataType.Tuple ? CopyTupleGraph(element, copies) : element;
             }
 
             return LuaValue.NewTuple(copy);
-        }
-
-        private LuaValue CopyBorrowedTupleIfNeeded(LuaValue value, ref int budget)
-        {
-            if (
-                budget <= 0
-                || value.Type != DataType.Tuple
-                || _borrowedTupleBuffers == null
-                || !ContainsBorrowedTuple(value, ref budget)
-            )
-            {
-                return value;
-            }
-
-            return CopyEscapingTuple(value, ref budget);
         }
 
         private bool ContainsBorrowedTuple(LuaValue value, ref int budget)
