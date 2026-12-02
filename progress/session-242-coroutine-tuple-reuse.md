@@ -53,23 +53,25 @@ values and yields three; `pingPong` is the producer/consumer loop from the bench
 | Path | Before | After |
 | --- | ---: | ---: |
 | `luaResume0` | 0.84–0.97 us / 88.34 B | 0.78–1.40 us / 0.34 B |
-| `luaResume3` | 1.19–1.26 us / 392.69 B | 0.88–1.16 us / 0.77 B |
+| `luaResume3` | 1.19–1.26 us / 392.69 B | 0.88–1.16 us / 120.77 B |
 | `pingPong` | 0.94–0.95 us / 88.65 B | 0.76–0.88 us / 0.65 B |
 | `directResume3` (multi-value yield) | 0.45–0.48 us / 240.01 B | 0.44–0.48 us / 120.01 B |
 
-The remaining 0.3–0.8 B/op is runtime bookkeeping in the long measurement window; the
-allocation gates measure a total of zero across their windows. `directResume3` retains
-one escaped result tuple per call because the host receives a multi-value result; a
-single-value direct resume measures 0 B and the resume arguments themselves borrow.
+The remaining sub-1 B/op on zero-budget paths is runtime bookkeeping in the long
+measurement window; the allocation gates measure a total of zero across their windows.
+The three-value round trip retains one 120 B yield tuple because yielded values leave
+the coroutine processor before the module consumes them; resume arguments and the status
+tuple still borrow. `directResume3` retains one escaped result tuple per call because
+the host receives a multi-value result; a single-value direct resume measures 0 B.
 
 ## Performance work
 
 - `ProcessorTupleLeases.cs`: per-processor same-arity buffer list, value-stack liveness
   scan, escape copy, a 16-buffer cap for adversarial nesting, release of unreferenced
   values at suspension/death/recycle, and retained-byte accounting.
-- `ProcessorCoroutines.cs`: resume-argument borrowing, yielded-value borrowing, the
-  scoped `AllowBorrowedYieldResult` flag used by the coroutine module, and death-time
-  release of pinned values.
+- `ProcessorCoroutines.cs`: resume-argument borrowing and death-time release of pinned
+  values. Yielded tuples stay owned because they leave the coroutine processor before
+  the module consumes them.
 - `CoroutineModule.Resume` now accepts the execution context, builds the status tuple
   into the caller processor's buffer for VM dispatches, and flattens a trailing nested
   tuple with the same shapes as before. Failure tuples use the same path. The public
@@ -77,8 +79,6 @@ single-value direct resume measures 0 B and the resume arguments themselves borr
 - Escape copies cover `ExecRet`, the CLR-callback continuation path, `Processor.Call`,
   `CallChunkCore`, `Script.Call` for direct CLR callbacks, public
   `CallbackFunction.Invoke`, and `ScriptExecutionContext.CompleteDirectClrCall`.
-- `YieldRequest.CopyValuesTo` exposes the fixed-arity yield values for a buffer fill
-  without materializing the request's array.
 - `ProcessorMemoryStatistics` includes borrowed-buffer bytes.
 - `scripts/lint/check-vm-hotpath-allocations.py` allowlists the deliberate buffer
   allocations with their liveness/escape justifications.
@@ -96,18 +96,22 @@ single-value direct resume measures 0 B and the resume arguments themselves borr
   `coroutine.resume` failure, public module, and `ScriptExecutionContext.Call`
   results across later resumes.
 - `DirectResumeResultsSurviveSubsequentResumes` and
-  `WrappedResumeResultsSurviveSubsequentResumes` prove returned multi-value tuples keep
-  their values after later resumes reuse the internal buffers.
+  `WrappedResumeResultsSurviveSubsequentResumes` prove returned multi-value tuples with
+  distinct values keep their values after later resumes reuse the internal buffers.
 - `ReturnedResumeTupleSurvivesCloseHandlerResume` (Lua 5.4+) runs a `coroutine.resume`
-  from a close handler while the outer return tuple is live.
+  from a close handler while the outer return tuple is live; the competing coroutine
+  yields on every resume.
+- `ClrCallbackCoroutineResumeResultsAreOwned` covers the public
+  `Coroutine.Resume(context, ...)` CLR-callback boundary.
 - `DirectResumeWithArgumentsAvoidsResumeTupleAllocation` gates direct `ResumeValues`
   with three arguments at 0 B and proves the coroutine observes the arguments.
-- `MultiValueCoroutineRoundTripAvoidsPerResumeTupleAllocation` gates the Lua
-  `coroutine.resume`/`yield` round trip at under 32 B/op (measured 0).
+- `MultiValueCoroutineRoundTripAvoidsResumeAndResultTupleAllocations` gates the Lua
+  `coroutine.resume`/`yield` round trip below 160 B/op (measured 120 B because the
+  yielded tuple is owned; resume arguments and the status tuple borrow).
 - `ResumeFlattensResultsAndReportsSuccess` now re-reads the first result after the
   second resume in both coroutine-module suites.
 - `AllocationBaselineTUnitTests` tightens coroutine create from 17,600 to 1,024 B/op,
-  coroutine resume from 48 to 0, and adds `CoroutineResumeMultiValue` at 0.
+  coroutine resume from 48 to 0, and adds `CoroutineResumeMultiValue` at 160.
 - Three extracted fixtures (`NestedResumeAndYieldTuplesPreserveValues`,
   `ReturnedResumeTupleSurvivesCloseHandlerResume`,
   `WrappedResumeResultsSurviveSubsequentResumes`) join the corpus.
@@ -131,12 +135,14 @@ self-resume while a prior resume result is pending.
 
 The same review flagged value retention and adversarial buffer growth. Result buffers now
 borrow only nil/boolean/number/string/void values, so tables, userdata, functions, and
-threads are never pinned by the cache; yield buffers are released after the module copies
-them. Buffers are cleared when a coroutine suspends without a stack reference, dies,
-errors, closes, is recycled, or when the main processor's outermost call unwinds with an
-empty value stack. The borrow cache is capped at 16 buffers, and escaping tuples are copied
-recursively so nested borrowed values cannot alias. The liveness remarks state the
-value-stack ownership precondition explicitly.
+threads are never pinned by the cache. Yielded tuples stay owned: a yielded tuple leaves
+the coroutine processor before the module consumes it, and copying it under that
+cross-thread window would need another ownership protocol. Resume-argument buffers are
+cleared when a coroutine suspends without a stack reference, dies, errors, closes, is
+recycled, or when the main processor's outermost call unwinds with an empty value stack.
+The borrow cache is capped at 16 buffers, and escaping tuples are copied recursively so
+nested borrowed values cannot alias. The liveness remarks state the value-stack ownership
+precondition explicitly.
 
 ## Verification
 

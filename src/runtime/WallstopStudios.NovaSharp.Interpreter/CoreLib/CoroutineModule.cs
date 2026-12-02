@@ -186,40 +186,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             try
             {
                 Coroutine coroutine = handle.Coroutine;
-                Processor processor = coroutine.Processor;
-                bool previousBorrowedYieldResult =
-                    processor != null && processor.AllowBorrowedYieldResult;
-                if (processor != null)
-                {
-                    processor.AllowBorrowedYieldResult = true;
-                }
-
-                LuaValue ret;
-                try
-                {
-                    ret = ResumeCoroutineWithArguments(coroutine, args, 1);
-                }
-                finally
-                {
-                    if (processor != null)
-                    {
-                        processor.AllowBorrowedYieldResult = previousBorrowedYieldResult;
-                    }
-                }
-
-                LuaValue result = BuildResumeResult(executionContext, ret, allowBorrowedResult);
-                if (
-                    processor != null
-                    && (
-                        !executionContext.HasProcessor
-                        || processor != executionContext.ActiveProcessor
-                    )
-                )
-                {
-                    processor.ReleaseBorrowedTuple(ret);
-                }
-
-                return result;
+                LuaValue ret = ResumeCoroutineWithArguments(coroutine, args, 1);
+                return BuildResumeResult(executionContext, ret, allowBorrowedResult);
             }
             catch (ScriptRuntimeException ex)
             {

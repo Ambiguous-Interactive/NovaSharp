@@ -60,14 +60,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private readonly CallbackFunction _clrCallback;
         private readonly Processor _processor;
 
-        /// <summary>
-        /// Gets the processor backing a script coroutine, or <c>null</c> for CLR callbacks.
-        /// </summary>
-        internal Processor Processor
-        {
-            get { return _processor; }
-        }
-
         internal Coroutine(CallbackFunction function)
         {
             Type = CoroutineType.ClrCallback;

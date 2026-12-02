@@ -1044,7 +1044,7 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task MultiValueCoroutineRoundTripAvoidsPerResumeTupleAllocation(
+        public async Task MultiValueCoroutineRoundTripAvoidsResumeAndResultTupleAllocations(
             LuaCompatibilityVersion version
         )
         {
@@ -1075,14 +1075,14 @@ return first, second
 
             await Assert
                 .That(bytesPerResume)
-                .IsLessThan(32L)
+                .IsLessThan(160L)
                 .Because(
                     string.Create(
                         CultureInfo.InvariantCulture,
                         $"warmed three-value coroutine round trip allocated {bytesPerResume} B/resume; "
                     )
-                        + "yield, resume-argument, and coroutine.resume result tuples should borrow "
-                        + "processor storage instead of allocating per step"
+                        + "resume arguments and the status tuple should borrow processor storage, "
+                        + "while the multi-value yield result owns one tuple for concurrency safety"
                 )
                 .ConfigureAwait(false);
         }
@@ -2654,7 +2654,7 @@ return first, second
                     while true do coroutine.yield('inner') end
                 end)
                 local other = coroutine.create(function()
-                    coroutine.yield('other')
+                    while true do coroutine.yield('other') end
                 end)
 
                 local function run()

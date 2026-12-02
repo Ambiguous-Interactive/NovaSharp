@@ -23909,7 +23909,7 @@
     },
     {
       "path": "CoroutineModuleTUnitTests/ReturnedResumeTupleSurvivesCloseHandlerResume.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2619",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2651",
       "test": "CoroutineModuleTUnitTests.ReturnedResumeTupleSurvivesCloseHandlerResume",
       "lua_versions": [
         "5.4",

@@ -17,12 +17,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private YieldRequest _yieldRequest;
 
         /// <summary>
-        /// Allows the coroutine module to consume borrowed yield-result storage without copying.
-        /// The flag is scoped to a single library resume call and restored by the caller.
-        /// </summary>
-        internal bool AllowBorrowedYieldResult { get; set; }
-
-        /// <summary>
         /// Populates the processor-owned yield request and returns it as a Lua value.
         /// </summary>
         /// <remarks>
@@ -74,7 +68,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _discardResumeResult = false;
             _abortResetDuringUnwind = false;
             _pendingResumeAbort = null;
-            AllowBorrowedYieldResult = false;
 
             // Create a new processor instance, recycling this one
             Processor p = new(mainProcessor, this);
@@ -328,21 +321,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Creates the yielded-values tuple, using borrowed storage for the common arities.
-        /// </summary>
-        private LuaValue CreateYieldTuple(YieldRequest request)
-        {
-            if (request.Count >= 2 && request.Count <= 4 && !request.ContainsTupleValue)
-            {
-                LuaValue tuple = BorrowTuple(request.Count);
-                request.CopyValuesTo(tuple.Tuple);
-                return tuple;
-            }
-
-            return request.ToTuple();
-        }
-
-        /// <summary>
         /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
         /// call result would have had, borrowing processor-owned storage for the common arities.
         /// </summary>
@@ -460,6 +438,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (retVal.YieldRequest.Forced)
                     {
                         _state = CoroutineState.ForceSuspended;
+                        ReleaseUnreferencedBorrowedTuples();
                         return retVal;
                     }
                     else
@@ -471,9 +450,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         // suspending; buffers still referenced by the value stack are kept.
                         ReleaseUnreferencedBorrowedTuples();
                         YieldRequest request = retVal.YieldRequest;
-                        LuaValue tuple = AllowBorrowedYieldResult
-                            ? CreateYieldTuple(request)
-                            : request.ToTuple();
+                        LuaValue tuple = request.ToTuple();
                         if (ReferenceEquals(request, _yieldRequest))
                         {
                             request.ReleaseConsumedValues();

@@ -29,15 +29,14 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    paths free of exception-driven control flow, and reduce script-construction
    retained state below 100 KiB
    ([#281](https://github.com/Ambiguous-Interactive/NovaSharp/issues/281)).
-   Coroutine resume/yield tuples now borrow processor-owned storage, so warmed
-   multi-value round trips allocate 0 B (#279).
+   Coroutine resume arguments and status tuples now borrow processor-owned
+   storage; multi-value round trips keep one owned yield tuple (#279).
    Profile a compact hot/cold frame split before renewing the rejected full
    [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
    after warmup, `new Script()` retains less than 100 KiB (242 KiB after session
    241), coroutine create stays under 1 KiB (592 B after session 241), and
-   Lua coroutine resume with 0–4 arguments or multi-value yields stays at 0 B
-   after warmup.
+   Lua coroutine resume with 0–4 arguments stays at 0 B after warmup.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).

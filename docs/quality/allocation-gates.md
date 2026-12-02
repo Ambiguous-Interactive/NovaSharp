@@ -45,9 +45,10 @@ covered.
 
 Measured 2026-12-01 on .NET 8.0.x, Linux x64, with identical values across Lua
 5.1 through 5.5. Session 241 removed the per-context allocation and the initial
-VM stack reservations; session 242 removed the per-step tuple arrays on the
-coroutine resume/yield path, so coroutine creation measured 592 B/op and the
-warmed resume paths measured 0 B/op.
+VM stack reservations; session 242 removed the per-step resume-argument and
+status tuple arrays. A multi-value yield still owns one result tuple for
+concurrency safety: coroutine creation measured 592 B/op, warmed single-value
+resume 0 B/op, and the three-value round trip 120 B/op.
 
 | Scenario                    | Operation                                       | Budget (B/op) | Notes                                                               |
 | --------------------------- | ----------------------------------------------- | ------------: | ------------------------------------------------------------------- |
@@ -55,7 +56,7 @@ warmed resume paths measured 0 B/op.
 | `OneResultCall`             | Non-tail Lua-to-Lua call returning one number   |             0 | The Phase A5 one-result call budget.                                |
 | `CoroutineCreate`           | Create a suspended coroutine                    |         1,024 | Processor and initial stack sizing; under the 1 KiB A5 exit target. |
 | `CoroutineResume`           | Resume a coroutine paused at `coroutine.yield`  |             0 | The processor reuses its yield request; targeted by #240 and #279.  |
-| `CoroutineResumeMultiValue` | Resume with three values and yield three values |             0 | Resume, yield, and result tuples borrow processor storage (#279).   |
+| `CoroutineResumeMultiValue` | Resume with three values and yield three values |           160 | Resume args and status borrow; the yield result is owned (#279).    |
 | `TableGetSet`               | 64 integer-key reads and writes                 |             0 | Table access stays inside the VM value stack.                       |
 | `InteropCallback`           | CLR `Func<double, double, double>` from Lua     |           384 | Contextful callback invocation; targeted by #240.                   |
 

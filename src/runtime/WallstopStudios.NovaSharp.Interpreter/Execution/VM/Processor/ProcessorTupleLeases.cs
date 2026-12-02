@@ -30,6 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// cannot grow the cache without bound. Beyond the cap, tuples are allocated normally.
         /// </summary>
         private const int MaxBorrowedTupleBuffers = 16;
+        private const int MaxTupleTraversalDepth = 64;
 
         private List<LuaValue[]> _borrowedTupleBuffers;
 
@@ -90,15 +91,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return value;
             }
 
-            if (!ContainsBorrowedTuple(value))
+            if (!ContainsBorrowedTuple(value, 0))
             {
                 return value;
             }
 
-            return CopyEscapingTuple(value);
+            return CopyEscapingTuple(value, 0);
         }
 
-        private LuaValue CopyEscapingTuple(LuaValue value)
+        private LuaValue CopyEscapingTuple(LuaValue value, int depth)
         {
             LuaValue[] tuple = value.Tuple;
 #pragma warning disable NS1001 // Escaping borrowed tuples must own their storage; this is the escape boundary.
@@ -108,14 +109,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 LuaValue element = tuple[i];
                 copy[i] =
-                    element.Type == DataType.Tuple ? CopyBorrowedTupleIfNeeded(element) : element;
+                    element.Type == DataType.Tuple && depth < MaxTupleTraversalDepth
+                        ? CopyBorrowedTupleIfNeeded(element, depth + 1)
+                        : element;
             }
 
             return LuaValue.NewTuple(copy);
         }
 
-        private bool ContainsBorrowedTuple(LuaValue value)
+        private LuaValue CopyBorrowedTupleIfNeeded(LuaValue value, int depth)
         {
+            if (
+                depth > MaxTupleTraversalDepth
+                || value.Type != DataType.Tuple
+                || _borrowedTupleBuffers == null
+                || !ContainsBorrowedTuple(value, depth)
+            )
+            {
+                return value;
+            }
+
+            return CopyEscapingTuple(value, depth);
+        }
+
+        private bool ContainsBorrowedTuple(LuaValue value, int depth)
+        {
+            if (depth > MaxTupleTraversalDepth)
+            {
+                return false;
+            }
+
             LuaValue[] tuple = value.Tuple;
             if (IsBorrowedTupleArray(tuple))
             {
@@ -125,7 +148,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             for (int i = 0; i < tuple.Length; i++)
             {
                 LuaValue element = tuple[i];
-                if (element.Type == DataType.Tuple && ContainsBorrowedTuple(element))
+                if (element.Type == DataType.Tuple && ContainsBorrowedTuple(element, depth + 1))
                 {
                     return true;
                 }
@@ -159,7 +182,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             for (int i = 0; i < _borrowedTupleBuffers.Count; i++)
             {
-                Array.Clear(_borrowedTupleBuffers[i], 0, _borrowedTupleBuffers[i].Length);
+                LuaValue[] buffer = _borrowedTupleBuffers[i];
+                Array.Clear(buffer, 0, buffer.Length);
             }
         }
 
@@ -179,28 +203,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (!IsTupleReferencedOnValueStack(buffer))
                 {
                     Array.Clear(buffer, 0, buffer.Length);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Clears the backing values of a borrowed tuple after its consumer has copied them.
-        /// </summary>
-        /// <param name="value">Consumed value.</param>
-        internal void ReleaseBorrowedTuple(LuaValue value)
-        {
-            if (value.Type != DataType.Tuple || _borrowedTupleBuffers == null)
-            {
-                return;
-            }
-
-            LuaValue[] tuple = value.Tuple;
-            for (int i = 0; i < _borrowedTupleBuffers.Count; i++)
-            {
-                if (ReferenceEquals(_borrowedTupleBuffers[i], tuple))
-                {
-                    Array.Clear(tuple, 0, tuple.Length);
-                    return;
                 }
             }
         }

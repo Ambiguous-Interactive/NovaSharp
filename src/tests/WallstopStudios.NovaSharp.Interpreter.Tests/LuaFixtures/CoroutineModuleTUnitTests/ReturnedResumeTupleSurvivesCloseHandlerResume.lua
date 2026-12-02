@@ -1,14 +1,14 @@
 -- @lua-versions: 5.4, 5.5
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2619
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2651
 -- @test: CoroutineModuleTUnitTests.ReturnedResumeTupleSurvivesCloseHandlerResume
 -- Compatibility notes: Test targets Lua 5.4+; Lua 5.4+: close attribute
 local inner = coroutine.create(function()
                     while true do coroutine.yield('inner') end
                 end)
                 local other = coroutine.create(function()
-                    coroutine.yield('other')
+                    while true do coroutine.yield('other') end
                 end)
 
                 local function run()
