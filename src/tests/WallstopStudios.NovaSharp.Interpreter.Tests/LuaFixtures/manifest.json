@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2153,
+  "total_snippets": 2154,
   "novasharp_only": 524,
-  "comparable": 1629,
+  "comparable": 1630,
   "by_version": {
-    "5.1": 1051,
-    "5.2": 769,
-    "5.3": 1017,
-    "5.4": 1132,
-    "5.5": 1181
+    "5.1": 1052,
+    "5.2": 770,
+    "5.3": 1018,
+    "5.4": 1133,
+    "5.5": 1182
   },
   "snippets": [
     {
@@ -23964,6 +23964,20 @@
       "path": "IoStdHandleUserDataTUnitTests/StdHandlesBindTheStreamsCapturedAtConstruction.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:108",
       "test": "IoStdHandleUserDataTUnitTests.StdHandlesBindTheStreamsCapturedAtConstruction",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/StdHandlesRemainAccessibleAfterHostDisposesStream.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:128",
+      "test": "IoStdHandleUserDataTUnitTests.StdHandlesRemainAccessibleAfterHostDisposesStream",
       "lua_versions": [
         "5.1",
         "5.2",

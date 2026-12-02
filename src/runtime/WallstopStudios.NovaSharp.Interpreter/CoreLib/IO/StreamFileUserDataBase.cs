@@ -10,6 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     /// <summary>
     /// Abstract class implementing a file Lua userdata. Methods are meant to be called by Lua code.
     /// </summary>
+#pragma warning disable CA1001 // Buffers are disposed through Lua's CloseCore lifecycle instead of IDisposable.
     internal abstract class StreamFileUserDataBase : FileUserDataBase
     {
         /// <summary>Underlying stream instance backing this userdata.</summary>
@@ -20,6 +21,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         /// <summary>Writer used when the file is opened for output.</summary>
         protected StreamWriter _streamWriterInstance;
+
+        /// <summary>True when the userdata reads from its stream.</summary>
+        protected bool _isInputMode;
+
+        /// <summary>AutoFlush mode applied when a deferred writer is created.</summary>
+        private bool _autoFlush = true;
 
         /// <summary>True when the userdata has been closed.</summary>
         protected bool _isClosed;
@@ -46,10 +53,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamInstance = stream;
             _streamReaderInstance = reader;
             _streamWriterInstance = writer;
+            _isInputMode = reader != null;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
             _isBinaryMode = isBinaryMode;
             _pendingCarriageReturnOnRead = false;
+        }
+
+        /// <summary>
+        /// Initializes the userdata without creating its buffered reader or writer. The wrapper is
+        /// created on first use, which keeps the standard handles cheap for scripts that never do
+        /// IO while preserving construction-time handle access.
+        /// </summary>
+        protected void InitializeDeferred(Stream stream, bool isInputMode, bool isBinaryMode)
+        {
+            _streamInstance = stream;
+            _streamReaderInstance = null;
+            _streamWriterInstance = null;
+            _isInputMode = isInputMode;
+            _logicalPosition =
+                _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
+            _isBinaryMode = isBinaryMode;
+            _pendingCarriageReturnOnRead = false;
+        }
+
+        private StreamReader GetReader()
+        {
+            if (_streamReaderInstance == null && _isInputMode)
+            {
+                _streamReaderInstance = new StreamReader(_streamInstance);
+            }
+
+            return _streamReaderInstance;
+        }
+
+        private StreamWriter GetWriter()
+        {
+            if (_streamWriterInstance == null && !_isInputMode)
+            {
+                _streamWriterInstance = new StreamWriter(_streamInstance)
+                {
+                    AutoFlush = _autoFlush,
+                };
+            }
+
+            return _streamWriterInstance;
         }
 
         /// <summary>Exposes the backing stream to derived types for inspection.</summary>
@@ -86,11 +134,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             CheckFileIsNotClosed();
 
-            if (_streamReaderInstance != null)
+            if (_isInputMode)
             {
+                StreamReader reader = GetReader();
                 if (_streamInstance.CanSeek)
                 {
-                    if (!_streamReaderInstance.EndOfStream)
+                    if (!reader.EndOfStream)
                     {
                         return false;
                     }
@@ -98,7 +147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     return _logicalPosition >= _streamInstance.Length;
                 }
 
-                return _streamReaderInstance.EndOfStream;
+                return reader.EndOfStream;
             }
             else
             {
@@ -187,10 +236,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
             char[] buffer = new char[p];
-            int length = _streamReaderInstance.ReadBlock(buffer, 0, p);
-            if (_streamInstance.CanSeek && _streamReaderInstance != null && length > 0)
+            StreamReader reader = GetReader();
+            int length = reader.ReadBlock(buffer, 0, p);
+            if (_streamInstance.CanSeek && length > 0)
             {
-                Encoding encoding = _streamReaderInstance.CurrentEncoding;
+                Encoding encoding = reader.CurrentEncoding;
                 long bytesRead = encoding.GetByteCount(buffer, 0, length);
                 long expectedPosition = positionBeforeRead + bytesRead;
                 _logicalPosition = expectedPosition;
@@ -205,7 +255,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected override char Peek()
         {
             CheckFileIsNotClosed();
-            return (char)_streamReaderInstance.Peek();
+            return (char)GetReader().Peek();
         }
 
         /// <inheritdoc />
@@ -233,14 +283,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
 
-            _streamWriterInstance.Write(textToWrite);
+            GetWriter().Write(textToWrite);
         }
 
         /// <inheritdoc />
         protected override int PeekRaw()
         {
             CheckFileIsNotClosed();
-            return _streamReaderInstance?.Peek() ?? -1;
+            return GetReader()?.Peek() ?? -1;
         }
 
         /// <inheritdoc />
@@ -527,4 +577,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             return Environment.NewLine == "\r\n";
         }
     }
+#pragma warning restore CA1001
 }

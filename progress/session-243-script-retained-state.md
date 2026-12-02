@@ -29,20 +29,21 @@ Remove the three retained owners that dominated `new Script()`:
    `AdditionalData` write or first script binding; binding promotes the
    unbound callback to a cell first, so additional data still stays shared in
    both directions.
-3. Three eagerly created standard `io` file handles (7,872 B, mostly the
-   buffered `StreamReader`/`StreamWriter` state). `io.stdin`, `io.stdout`, and
-   `io.stderr` are now materialized by the existing `io` `__index` path on first
-   access, using the script's current standard-stream options.
+3. The buffered `StreamReader`/`StreamWriter` state behind the three standard
+   `io` handles (about 7.3 KiB). The handles are still created when the io
+   module opens, but their readers and writers are created by
+   `StreamFileUserDataBase` on the first read or write.
 
 No Lua-visible behavior changed. `io.stdin` identity, positioning, and
 `io.input()`/`io.output()` defaults are unchanged. The three host streams are
-still captured when the io module opens (so mutating `Options.Std*` or swapping
-`Script.GlobalOptions.Platform` afterwards does not rebind a handle); only the
-buffered `StreamReader`/`StreamWriter` wrappers are created on first reference.
-The one known difference is a host that disposes a standard stream after the
-script is constructed and before first access: the handle now fails when it is
-materialized instead of returning a wrapper that fails on its first read. Both
-paths surface a CLR error to the same Lua call.
+captured and their handles registered when the io module opens, so mutating
+`Options.Std*` or swapping `Script.GlobalOptions.Platform` afterwards does not
+rebind a handle, `io.stdout ~= nil` still works after a host disposes the
+captured stream, and the internal `_STD_*` registry keys appear at the same
+time as before. The only remaining difference is the error text when a host
+disposes a standard stream and Lua then writes: the deferred writer rejects the
+disposed stream when it is created instead of failing inside an already-created
+writer.
 
 ## Measurements
 
@@ -50,14 +51,14 @@ Live managed bytes (`GCMemoryInfo.HeapSizeBytes - FragmentedBytes`) before and
 after creating 16 `new Script(LuaVersion.Lua54, CoreModulePresets.*)` instances,
 best of three samples on Linux x64. Baseline is a worktree at `c9a0cd8a`; after
 is this branch. The gate now samples 32 scripts on every runner platform:
-89,197 B/script on arm64 macOS, 93,897 B on Linux x64, and 84,386 B on
-Windows x64 against the 100 KiB budget.
+the gate stays under the 100 KiB budget on arm64 macOS, Linux x64, and
+Windows x64; the Linux x64 measurement is 94,824 B.
 
 | Preset    | Before         | After          |
 | --------- | -------------: | -------------: |
 | `None`    | 133,896 B      | 2,800 B        |
 | `Default` | 231,292 B      | 83,932 B       |
-| `Complete`| **242,496 B**  | **94,072 B**   |
+| `Complete`| **242,496 B**  | **94,824 B**   |
 
 `GC.GetTotalMemory(forceFullCollection: true)` was not usable for the gate: on
 arm64 macOS it tracks the spanned heap range and reported 262,922 B/script for
@@ -103,29 +104,35 @@ wrappers lazily, so the deferred handles bind exactly what the eager
 implementation bound. A repeated init replaces the snapshot and clears the
 cached handles, matching the eager overwrite behavior.
 `StdHandlesBindTheStreamsCapturedAtConstruction` proves the capture timing: it
-fails with 0 bytes on a first-access-options variant and passes here. The
-review's other nits were applied: the `AdditionalData` getter now reads the
-shared cell with `Volatile.Read`, and the retained gate samples 32 scripts
-instead of 16. The only remaining observable difference is that the internal
-`_STD_*` registry keys appear on first access; they are NovaSharp-private state
-rather than Lua's registry contract, and the code remark documents it.
+fails with 0 bytes on a first-access-options variant and passes here.
+
+A second review round showed that deferring the handles themselves broke
+`io.stdout ~= nil` after a host disposed the captured stream. The handles are
+now created at module open again and only their `StreamReader`/`StreamWriter`
+buffers are deferred (`InitializeDeferred` plus lazy factories in
+`StreamFileUserDataBase`); `StdHandlesRemainAccessibleAfterHostDisposesStream`
+locks that behavior. The other nits were applied too: the `AdditionalData`
+getter reads the shared cell with `Volatile.Read`, and the retained gate
+samples 32 scripts. The only remaining observable difference is the CLR error
+text when writing to a host-disposed standard stream.
 
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,615 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,625 passed, 0 failed.
 - Focused: `AllocationBaseline` 8/8 (new gate reports 94,072 B),
-  `CallbackFunction` 26/26, `IoStdHandleUserData` on all Lua versions.
-- Full Lua corpus against reference Lua 5.1–5.5 (2,608 fixtures, 2,153
+  `CallbackFunction` 26/26, `IoStdHandleUserData` 95/95 on all Lua
+  versions.
+- Full Lua corpus against reference Lua 5.1–5.5 (2,609 fixtures, 2,154
   extracted snippets):
-  - 5.1: 1,050 match / 237 both-error / 0 mismatch
-  - 5.2: 840 / 179 / 0
-  - 5.3: 1,024 / 293 / 0
-  - 5.4: 1,145 / 302 / 2 (pre-existing local-reference
+  - 5.1: 1,051 match / 237 both-error / 0 mismatch
+  - 5.2: 841 / 179 / 0
+  - 5.3: 1,025 / 293 / 0
+  - 5.4: 1,146 / 302 / 2 (pre-existing local-reference
     `OperationsUseVersionedIndexingAndLength` and
     `GenericForClosingValueFollowsLexicalExitOrder` cases; CI builds Lua 5.4
     from source and does not reproduce them, as in sessions 241 and 242)
-  - 5.5: 1,198 / 314 / 0
+  - 5.5: 1,199 / 314 / 0
 - `bash scripts/packaging/build-unity-package.sh` — the netstandard2.1 Unity
   package builds.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean (12

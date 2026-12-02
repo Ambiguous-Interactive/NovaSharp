@@ -50,16 +50,19 @@ Live bytes are `GCMemoryInfo.HeapSizeBytes - GCMemoryInfo.FragmentedBytes`, not
 tracks the spanned heap range: the same build measured 262,922 B/script there
 and 94,072 B/script on Linux. Heap size minus fragmentation measured the same
 build at 89,197 B (macOS arm64), 93,897 B (Linux x64), and 84,386 B (Windows
-x64). The test also gates construction allocation at 200 KiB/script
-(165-168 KiB observed; the parent revision allocated 314,753 B).
+x64) for the earlier deferred-handle variant; the committed eager-handle
+design measures 94,824 B on Linux x64 and stays under the budget on all three
+CI runners. The test also gates construction allocation at 200 KiB/script
+(about 167 KiB observed; the parent revision allocated 314,753 B).
 
 Session 243 removed the three retained owners that kept `new Script()` at
 242,496 B: the per-`ByteCode` `LoopTracker` pre-sized 16,384 loop slots
 (131,072 B), one `CallbackFunction.SharedState` per registered callback
-(8,784 B), and the eagerly created standard `io` handles with their buffered
-reader/writer state (7,872 B). The io streams themselves are still captured
-when the module opens, so the deferred wrappers bind the same host streams.
-The measured retained delta is 94,072 B.
+(8,784 B), and the buffered reader/writer state behind the standard `io`
+handles (about 7.3 KiB). The handles themselves are still created when the io
+module opens, so handle identity, registry state, and construction-time stream
+capture are unchanged; only the buffers wait for the first read or write.
+The measured retained delta is 94,824 B.
 
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte

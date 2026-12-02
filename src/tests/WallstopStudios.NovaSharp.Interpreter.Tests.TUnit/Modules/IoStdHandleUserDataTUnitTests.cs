@@ -113,6 +113,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task StdHandlesRemainAccessibleAfterHostDisposesStream(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            await stdout.DisposeAsync().ConfigureAwait(false);
+            LuaValue result = script.DoString("return io.stdout ~= nil");
+
+            // The handle is created when the io module opens; only its buffered writer waits for
+            // the first write, so a host-disposed stream must not make the handle disappear.
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task StdOutIsFileUserDataHandle(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);

@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
     using System;
     using System.IO;
-    using System.Runtime.CompilerServices;
     using System.Security;
     using System.Text;
     using global::NovaSharp;
@@ -58,19 +57,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             meta.Set(Metamethods.Index, index);
             ioTable.MetaTable = meta;
 
-            // Snapshot the streams now so the deferred wrappers bind exactly what the eager
-            // implementation would have bound, even if the host mutates options or the platform
-            // afterwards. A repeated init replaces the snapshot and the cached handles, matching
-            // the eager implementation.
-            bool replacing = StandardStreams.Remove(ownerScript);
-            StandardStreams.Add(ownerScript, CreateStandardStreamSnapshot(ownerScript));
-            if (replacing)
-            {
-                Table registry = ownerScript.Registry;
-                registry.Set(StandardFileKey(StandardFileType.StdIn), LuaValue.Nil);
-                registry.Set(StandardFileKey(StandardFileType.StdOut), LuaValue.Nil);
-                registry.Set(StandardFileKey(StandardFileType.StdErr), LuaValue.Nil);
-            }
+            // Create the handles now, with the streams captured at module-open time. Only the
+            // buffered reader/writer wrappers are deferred to first use.
+            SetStandardFile(ownerScript, StandardFileType.StdIn, ownerScript.Options.Stdin);
+            SetStandardFile(ownerScript, StandardFileType.StdOut, ownerScript.Options.Stdout);
+            SetStandardFile(ownerScript, StandardFileType.StdErr, ownerScript.Options.Stderr);
         }
 
         private static LuaValue __index_callback(
@@ -117,48 +108,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private const string StandardFileRegistryPrefix = "853BEAAF298648839E2C99D005E1DF94_";
 
-        /// <summary>
-        /// Captures the streams the standard handles bind to, taken when the io module opens.
-        /// </summary>
-        private sealed class StandardStreamSnapshot
-        {
-            private readonly Stream _stdin;
-            private readonly Stream _stdout;
-            private readonly Stream _stderr;
-
-            public StandardStreamSnapshot(Stream stdin, Stream stdout, Stream stderr)
-            {
-                _stdin = stdin;
-                _stdout = stdout;
-                _stderr = stderr;
-            }
-
-            /// <summary>
-            /// Gets the captured stream for a standard file slot.
-            /// </summary>
-            /// <param name="file">Which standard stream to return.</param>
-            /// <returns>The stream captured when the io module opened.</returns>
-            public Stream Get(StandardFileType file)
-            {
-                return file switch
-                {
-                    StandardFileType.StdIn => _stdin,
-                    StandardFileType.StdOut => _stdout,
-                    StandardFileType.StdErr => _stderr,
-                    _ => Stream.Null,
-                };
-            }
-        }
-
-        private static readonly ConditionalWeakTable<
-            Script,
-            StandardStreamSnapshot
-        > StandardStreams = new();
-        private static readonly ConditionalWeakTable<
-            Script,
-            StandardStreamSnapshot
-        >.CreateValueCallback CreateStandardStreams = CreateStandardStreamSnapshot;
-
         private static string StandardFileKey(StandardFileType file)
         {
             return StandardFileRegistryPrefix + "STD_" + GetStandardFileName(file);
@@ -169,64 +118,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return StandardFileRegistryPrefix + GetStandardFileName(file);
         }
 
-        private static StandardStreamSnapshot CreateStandardStreamSnapshot(Script script)
-        {
-            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
-            return new StandardStreamSnapshot(
-                ResolveStandardStream(script, StandardFileType.StdIn, script.Options.Stdin),
-                ResolveStandardStream(script, StandardFileType.StdOut, script.Options.Stdout),
-                ResolveStandardStream(script, StandardFileType.StdErr, script.Options.Stderr)
-            );
-        }
-
-        private static Stream ResolveStandardStream(
-            Script script,
-            StandardFileType file,
-            Stream configured
-        )
-        {
-            configured ??= Script.GlobalOptions.Platform.GetStandardStream(file);
-            return configured ?? Stream.Null;
-        }
-
-        /// <summary>
-        /// Returns the standard file userdata for a stream slot, materializing it on first use.
-        /// </summary>
-        /// <remarks>
-        /// The wrapper owns buffered reader/writer state (about 2 KiB per handle), so creating all
-        /// three standard handles eagerly charges every script for IO it may never touch. The
-        /// streams themselves are captured when the io module opens, so deferring the wrappers does
-        /// not change which host stream a handle binds to. Observable differences are limited to the
-        /// internal <c>_STD_*</c> registry entries appearing on first access rather than at
-        /// construction (NovaSharp-private state, not Lua's registry contract) and a standard
-        /// stream disposed by the host before first access failing when the handle is materialized
-        /// instead of on its first read.
-        /// </remarks>
         private static LuaValue GetStandardFile(Script s, StandardFileType file)
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
+            return s.Registry.Get(StandardFileKey(file));
+        }
+
+        private static void SetStandardFile(Script s, StandardFileType file, Stream optionsStream)
+        {
+            s = ModuleArgumentValidation.RequireScript(s, nameof(s));
             Table r = s.Registry;
-            string key = StandardFileKey(file);
 
-            LuaValue ff = r.Get(key);
-            if (!ff.IsNil)
-            {
-                return ff;
-            }
+            optionsStream ??= Script.GlobalOptions.Platform.GetStandardStream(file);
+            optionsStream ??= Stream.Null;
 
-            Stream stream = StandardStreams.GetValue(s, CreateStandardStreams).Get(file);
             FileUserDataBase udb =
                 file == StandardFileType.StdIn
-                    ? StandardIoFileUserDataBase.CreateInputStream(stream)
-                    : StandardIoFileUserDataBase.CreateOutputStream(stream);
+                    ? StandardIoFileUserDataBase.CreateInputStream(optionsStream)
+                    : StandardIoFileUserDataBase.CreateOutputStream(optionsStream);
 
             if (!UserData.TryCreate(s, udb, out LuaValue handle))
             {
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set(key, handle);
-            return handle;
+            r.Set(StandardFileKey(file), handle);
         }
 
         private static FileUserDataBase GetDefaultFile(
