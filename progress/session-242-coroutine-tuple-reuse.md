@@ -134,15 +134,15 @@ clearing runs only after the coroutine actually started. The nested-yield fixtur
 self-resume while a prior resume result is pending.
 
 The same review flagged value retention and adversarial buffer growth. Result buffers now
-borrow only nil/boolean/number/string/void values, so tables, userdata, functions, and
+borrow only nil/boolean/number/void values, so strings, tables, userdata, functions, and
 threads are never pinned by the cache. Yielded tuples stay owned: a yielded tuple leaves
 the coroutine processor before the module consumes it, and copying it under that
 cross-thread window would need another ownership protocol. Resume-argument buffers are
 cleared when a coroutine suspends without a stack reference, dies, errors, closes, is
 recycled, or when the main processor's outermost call unwinds with an empty value stack.
-The borrow cache is capped at 16 buffers, and escaping tuples are copied recursively so
-nested borrowed values cannot alias. The liveness remarks state the value-stack ownership
-precondition explicitly.
+The borrow cache is capped at 16 buffers, and escaping tuples are copied with a bounded
+node budget so cyclic or heavily shared host tuples cannot recurse indefinitely. The
+liveness remarks state the value-stack ownership precondition explicitly.
 
 ## Verification
 

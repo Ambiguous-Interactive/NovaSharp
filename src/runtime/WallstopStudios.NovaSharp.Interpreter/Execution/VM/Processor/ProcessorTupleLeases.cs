@@ -30,7 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// cannot grow the cache without bound. Beyond the cap, tuples are allocated normally.
         /// </summary>
         private const int MaxBorrowedTupleBuffers = 16;
-        private const int MaxTupleTraversalDepth = 64;
+        private const int MaxTupleTraversalNodes = 256;
 
         private List<LuaValue[]> _borrowedTupleBuffers;
 
@@ -91,15 +91,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return value;
             }
 
-            if (!ContainsBorrowedTuple(value, 0))
+            int budget = MaxTupleTraversalNodes;
+            if (!ContainsBorrowedTuple(value, ref budget))
             {
                 return value;
             }
 
-            return CopyEscapingTuple(value, 0);
+            budget = MaxTupleTraversalNodes;
+            return CopyEscapingTuple(value, ref budget);
         }
 
-        private LuaValue CopyEscapingTuple(LuaValue value, int depth)
+        private LuaValue CopyEscapingTuple(LuaValue value, ref int budget)
         {
             LuaValue[] tuple = value.Tuple;
 #pragma warning disable NS1001 // Escaping borrowed tuples must own their storage; this is the escape boundary.
@@ -109,36 +111,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 LuaValue element = tuple[i];
                 copy[i] =
-                    element.Type == DataType.Tuple && depth < MaxTupleTraversalDepth
-                        ? CopyBorrowedTupleIfNeeded(element, depth + 1)
+                    element.Type == DataType.Tuple && budget > 0
+                        ? CopyBorrowedTupleIfNeeded(element, ref budget)
                         : element;
             }
 
             return LuaValue.NewTuple(copy);
         }
 
-        private LuaValue CopyBorrowedTupleIfNeeded(LuaValue value, int depth)
+        private LuaValue CopyBorrowedTupleIfNeeded(LuaValue value, ref int budget)
         {
             if (
-                depth > MaxTupleTraversalDepth
+                budget <= 0
                 || value.Type != DataType.Tuple
                 || _borrowedTupleBuffers == null
-                || !ContainsBorrowedTuple(value, depth)
+                || !ContainsBorrowedTuple(value, ref budget)
             )
             {
                 return value;
             }
 
-            return CopyEscapingTuple(value, depth);
+            return CopyEscapingTuple(value, ref budget);
         }
 
-        private bool ContainsBorrowedTuple(LuaValue value, int depth)
+        private bool ContainsBorrowedTuple(LuaValue value, ref int budget)
         {
-            if (depth > MaxTupleTraversalDepth)
+            if (budget <= 0)
             {
                 return false;
             }
 
+            budget--;
             LuaValue[] tuple = value.Tuple;
             if (IsBorrowedTupleArray(tuple))
             {
@@ -148,7 +151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             for (int i = 0; i < tuple.Length; i++)
             {
                 LuaValue element = tuple[i];
-                if (element.Type == DataType.Tuple && ContainsBorrowedTuple(element, depth + 1))
+                if (element.Type == DataType.Tuple && ContainsBorrowedTuple(element, ref budget))
                 {
                     return true;
                 }

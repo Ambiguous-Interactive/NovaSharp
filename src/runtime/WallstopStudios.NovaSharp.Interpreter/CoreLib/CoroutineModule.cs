@@ -335,7 +335,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 case DataType.Nil:
                 case DataType.Boolean:
                 case DataType.Number:
-                case DataType.String:
                 case DataType.Void:
                     return true;
                 default:
