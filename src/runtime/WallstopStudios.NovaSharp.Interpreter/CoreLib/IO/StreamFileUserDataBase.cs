@@ -92,10 +92,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (_streamWriterInstance == null && !_isInputMode)
             {
-                // AutoFlush is applied by Write/Setvbuf instead of the StreamWriter property: its
-                // setter flushes immediately, which would add a flush the eager allocation path
-                // did not perform.
-                _streamWriterInstance = new StreamWriter(_streamInstance);
+                // AutoFlush keeps the encoder state across automatic flushes (a manual Flush
+                // finalizes a pending surrogate pair) and performs the same construction-time
+                // flush the eager writer did.
+                _streamWriterInstance = new StreamWriter(_streamInstance)
+                {
+                    AutoFlush = _autoFlush,
+                };
             }
 
             return _streamWriterInstance;
@@ -284,12 +287,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
 
-            StreamWriter writer = GetWriter();
-            writer.Write(textToWrite);
-            if (_autoFlush)
-            {
-                writer.Flush();
-            }
+            GetWriter().Write(textToWrite);
         }
 
         /// <inheritdoc />
@@ -412,12 +410,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     // backing stream); keep that for output buffered before the first write.
                     if (_streamWriterInstance != null)
                     {
-                        _streamWriterInstance.Flush();
+                        _streamWriterInstance.AutoFlush = true;
                     }
                     else if (!_isInputMode)
                     {
                         _streamInstance.Flush();
                     }
+                }
+                else if (_streamWriterInstance != null)
+                {
+                    _streamWriterInstance.AutoFlush = false;
                 }
 
                 _autoFlush = autoFlush;

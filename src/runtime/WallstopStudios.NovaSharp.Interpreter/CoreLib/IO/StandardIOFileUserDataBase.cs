@@ -56,10 +56,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             // Standard streams must not hold buffered output past the write call: nothing
             // flushes them at host exit, so buffered bytes would be lost (C leaves stderr
             // unbuffered and the reference standalone interpreter flushes stdout at exit).
-            //
-            // The eager StreamWriter flushed its captured stream when AutoFlush was enabled during
-            // construction; do the same so host-buffered output is not stranded.
-            stream.Flush();
             f.InitializeDeferred(stream, isInputMode: false, isBinaryMode: false);
             return f;
         }

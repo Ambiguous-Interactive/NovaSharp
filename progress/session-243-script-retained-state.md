@@ -119,9 +119,12 @@ applies it to the deferred writer, and both paths are covered by all-version
 tests. A fourth round asked for construction-time stream validation and the
 eager writer's construction flush: `CreateInputStream`/`CreateOutputStream`
 now reject null/unreadable/unwritable streams at the same point the eager
-`StreamReader`/`StreamWriter` did, and `CreateOutputStream` flushes the captured
-stream once so host-buffered bytes are not stranded. Both are covered by
-all-version tests. The other nits were applied too: the `AdditionalData` getter
+`StreamReader`/`StreamWriter` did. A fifth round showed that a manual
+`StreamWriter.Flush()` after each write finalizes the encoder and corrupts
+surrogate pairs split across writes, so the deferred writer uses
+`StreamWriter.AutoFlush` (which keeps encoder state) and the construction flush
+happens when the writer is created; `setvbuf('no')` flushes host-buffered
+output before the first write. All paths are covered by all-version tests. The other nits were applied too: the `AdditionalData` getter
 reads the shared cell with `Volatile.Read`, and the retained gate samples 32
 scripts. The only remaining observable difference is the CLR error text when
 writing to a host-disposed standard stream.

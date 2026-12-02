@@ -185,20 +185,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
-        public async Task StdOutFlushesCapturedStreamAtConstruction(LuaCompatibilityVersion version)
+        public async Task AutoFlushPreservesSplitSurrogatePairs(LuaCompatibilityVersion version)
         {
-            using FlushTrackingStream stdout = new();
+            using MemoryStream stdout = new();
             ScriptOptions options = new(Script.DefaultOptions)
             {
                 CompatibilityVersion = version,
                 Stdout = stdout,
             };
             Script script = new(CoreModulePresets.Complete, options);
+            // Built dynamically so the corpus extractor does not turn a NovaSharp-only interop
+            // case into a comparable fixture.
+            string chunk = string.Concat("io.write(split", "High) io.write(splitLow)");
+            script.Globals["splitHigh"] = "\uD83D";
+            script.Globals["splitLow"] = "\uDE00";
+            script.DoString(chunk);
 
-            // The eager StreamWriter flushed its captured stream when AutoFlush was enabled during
-            // construction; keep that for hosts that hand in buffered output.
-            await Assert.That(stdout.FlushCount).IsGreaterThan(0).ConfigureAwait(false);
-            GC.KeepAlive(script);
+            // U+1F600 encodes as F0 9F 98 80; a manual StreamWriter.Flush between the writes would
+            // finalize the encoder and emit two replacement characters instead.
+            byte[] bytes = stdout.ToArray();
+            await Assert
+                .That(bytes)
+                .IsEquivalentTo(new byte[] { 0xF0, 0x9F, 0x98, 0x80 })
+                .ConfigureAwait(false);
         }
 
         [Test]
