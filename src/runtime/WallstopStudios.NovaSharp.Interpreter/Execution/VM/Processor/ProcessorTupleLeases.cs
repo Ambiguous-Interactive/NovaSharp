@@ -252,7 +252,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             for (int i = 0; i < span.Length; i++)
             {
                 LuaValue value = span[i];
-                if (value.Type == DataType.Tuple && ReferenceEquals(value.Tuple, buffer))
+                if (value.Type != DataType.Tuple)
+                {
+                    continue;
+                }
+
+                int budget = MaxTupleTraversalNodes;
+                if (TupleTreeReferences(value, buffer, ref budget))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TupleTreeReferences(LuaValue value, LuaValue[] buffer, ref int budget)
+        {
+            if (budget <= 0)
+            {
+                // The scan is bounded; assume the candidate is live rather than clear or
+                // reuse storage that a deeper node might still reference.
+                return true;
+            }
+
+            budget--;
+            LuaValue[] tuple = value.Tuple;
+            if (ReferenceEquals(tuple, buffer))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < tuple.Length; i++)
+            {
+                LuaValue element = tuple[i];
+                if (
+                    element.Type == DataType.Tuple
+                    && TupleTreeReferences(element, buffer, ref budget)
+                )
                 {
                     return true;
                 }
