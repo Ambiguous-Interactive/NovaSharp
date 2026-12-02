@@ -80,6 +80,7 @@ C# (`LoadModuleTUnitTests`):
 - `RequireHonorsLoadedTableNewIndexMetamethod` — 5.2+ custom loader.
 - `RequireLua51SentinelDrivesNewIndexBeforeLoaderResult` — 5.1 sentinel order.
 - `RequireDetectsLua51ModuleLoadLoops` — 5.1 recursive loads.
+- `RequireBoundsLua52PlusRecursiveNativeLoads` — bounded native recursion.
 - `RequireReportsPreviousLua51LoaderErrorOnNextCall` — 5.1 retained sentinel.
 - `RequireUsesPerScriptUserdataSentinel` — two 5.1 scripts cannot share it.
 - `RequireCoercesModuleNameBeforeCacheLookup` — all versions.
@@ -137,10 +138,21 @@ A second review round added the remaining reference details:
   C-call boundary. Host `AutoYieldCounter` slicing intentionally does not apply
   to the nested module body, matching that boundary.
 
+A third review round closed the remaining native-call and isolation edges:
+
+- recursive native `require` calls are bounded per script and raise
+  `C stack overflow` instead of terminating the CLR process;
+- `require` uses the strict reference hook limit (100 for Lua 5.1, 2000 for
+  5.2+) without inspecting the table after the final allowed hop, while the
+  table library keeps its existing 2000-hop compatibility path;
+- alternate globals receive a private `package.loaded`, so initializing
+  LoadMethods there cannot rewrite the primary registry `_LOADED` table before
+  the alternate-globals guard runs.
+
 ## Verification
 
-- Focused `LoadModule` suite: 231/231 passed, all Lua 5.1–5.5.
-- `./scripts/test/quick.sh --full`: 16,738 passed, 0 failed.
+- Focused `LoadModule` suite: 235/235 passed, all Lua 5.1–5.5.
+- `./scripts/test/quick.sh --full`: 16,742 passed, 0 failed.
 - Remote debugger TUnit suite: 74/74 passed.
 - Scoped `LoadModuleTUnitTests` comparisons matched on 5.1–5.5 (14 5.1 matches,
   9 matches on each later profile, 0 mismatches).

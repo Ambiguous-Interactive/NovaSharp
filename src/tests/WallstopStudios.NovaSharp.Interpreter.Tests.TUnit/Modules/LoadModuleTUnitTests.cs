@@ -229,6 +229,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task RequireBoundsLua52PlusRecursiveNativeLoads(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "return require('loop.module')",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('loop.module') end");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert.That(exception.Message).Contains("C stack overflow");
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         public async Task RequireUsesPerScriptUserdataSentinel(LuaCompatibilityVersion version)
         {

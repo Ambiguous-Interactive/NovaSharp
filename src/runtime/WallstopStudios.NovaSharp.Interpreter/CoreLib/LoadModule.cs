@@ -28,21 +28,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         // Lua 5.1 stores a non-indexable sentinel while a loader is running so a recursive
         // require reports the module loop instead of growing the C stack. Cache one per script
         // outside Lua-visible state so scripts cannot replace it through debug.getregistry().
+        private const int MaxRequireDepth = 100;
+
         private static readonly IUserDataDescriptor RequireSentinelDescriptor =
             new AutoDescribingUserDataDescriptor(typeof(object), "require sentinel");
-        private static readonly ConditionalWeakTable<
-            Script,
-            RequireSentinelState
-        > RequireSentinels = new();
+        private static readonly ConditionalWeakTable<Script, RequireState> RequireStates = new();
 
-        private sealed class RequireSentinelState
+        private sealed class RequireState
         {
-            internal RequireSentinelState(LuaValue sentinel)
+            internal RequireState(LuaValue sentinel)
             {
                 Sentinel = sentinel;
             }
 
             internal LuaValue Sentinel { get; }
+
+            internal int Depth { get; set; }
         }
 
         /// <summary>
@@ -807,9 +808,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             bool usesSentinel = version == LuaCompatibilityVersion.Lua51;
             bool passesLoaderData = version >= LuaCompatibilityVersion.Lua52;
             bool returnsLoaderData = version >= LuaCompatibilityVersion.Lua54;
-            LuaValue sentinel = usesSentinel ? GetRequireSentinel(script) : LuaValue.Nil;
+            RequireState requireState = GetRequireState(script);
+            LuaValue sentinel = usesSentinel ? requireState.Sentinel : LuaValue.Nil;
             Processor processor = executionContext.NativeInstructionBudgetProcessor;
-            LuaValue cached = TableIndexAccess.Get(executionContext, processor, loaded, moduleName);
+            LuaValue cached = TableIndexAccess.GetStrict(
+                executionContext,
+                processor,
+                loaded,
+                moduleName
+            );
             if (cached.CastToBool())
             {
                 if (usesSentinel && IsRequireSentinel(cached, sentinel))
@@ -836,20 +843,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (usesSentinel)
             {
-                TableIndexAccess.Set(executionContext, processor, loaded, moduleName, sentinel);
+                TableIndexAccess.SetStrict(
+                    executionContext,
+                    processor,
+                    loaded,
+                    moduleName,
+                    sentinel
+                );
+            }
+
+            if (requireState.Depth >= MaxRequireDepth)
+            {
+                throw new ScriptRuntimeException("C stack overflow");
             }
 
             // Library-callback invocation keeps module work inside the caller's sandbox
             // instruction budget and prevents explicit yields across the C-call boundary.
             // Host AutoYieldCounter slicing intentionally does not apply to this nested module
             // body, matching the reference require call boundary.
-            LuaValue result = script.CallLibraryCallback(loader, moduleName, loaderData).ToScalar();
+            LuaValue result;
+            requireState.Depth++;
+            try
+            {
+                result = script.CallLibraryCallback(loader, moduleName, loaderData).ToScalar();
+            }
+            finally
+            {
+                requireState.Depth--;
+            }
             if (!result.IsNil)
             {
-                TableIndexAccess.Set(executionContext, processor, loaded, moduleName, result);
+                TableIndexAccess.SetStrict(executionContext, processor, loaded, moduleName, result);
             }
 
-            LuaValue loadedResult = TableIndexAccess.Get(
+            LuaValue loadedResult = TableIndexAccess.GetStrict(
                 executionContext,
                 processor,
                 loaded,
@@ -860,7 +887,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 if (IsRequireSentinel(loadedResult, sentinel))
                 {
                     loadedResult = LuaValue.True;
-                    TableIndexAccess.Set(
+                    TableIndexAccess.SetStrict(
                         executionContext,
                         processor,
                         loaded,
@@ -872,7 +899,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             else if (loadedResult.IsNil)
             {
                 loadedResult = LuaValue.True;
-                TableIndexAccess.Set(executionContext, processor, loaded, moduleName, loadedResult);
+                TableIndexAccess.SetStrict(
+                    executionContext,
+                    processor,
+                    loaded,
+                    moduleName,
+                    loadedResult
+                );
             }
 
             return returnsLoaderData
@@ -880,15 +913,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 : loadedResult;
         }
 
-        private static LuaValue GetRequireSentinel(Script script)
+        private static RequireState GetRequireState(Script script)
         {
-            return RequireSentinels.GetValue(script, CreateRequireSentinelState).Sentinel;
+            return RequireStates.GetValue(script, CreateRequireState);
         }
 
-        private static RequireSentinelState CreateRequireSentinelState(Script script)
+        private static RequireState CreateRequireState(Script script)
         {
             LuaValue sentinel = UserData.Create(script, new object(), RequireSentinelDescriptor);
-            return new RequireSentinelState(sentinel);
+            return new RequireState(sentinel);
         }
 
         private static bool IsRequireSentinel(LuaValue value, LuaValue sentinel)

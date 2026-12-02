@@ -19,8 +19,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private const int MaxHookHops = 2000;
 
         /// <summary>
-        /// Reads <paramref name="key"/> from <paramref name="target"/>, following
-        /// <c>__index</c> hooks exactly as the VM does.
+        /// Reads <paramref name="key"/> from <paramref name="target"/> using the table library's
+        /// indexing-chain limit, following <c>__index</c> hooks as the VM does.
         /// </summary>
         internal static LuaValue Get(
             ScriptExecutionContext executionContext,
@@ -29,7 +29,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue key
         )
         {
-            return Access(executionContext, processor, target, key, null);
+            return Access(
+                executionContext,
+                processor,
+                target,
+                key,
+                null,
+                MaxHookHops,
+                allowValueAtHookLimit: true
+            );
+        }
+
+        /// <summary>
+        /// Reads <paramref name="key"/> using the reference VM hook limit for <c>require</c>.
+        /// The table at the limit is not inspected, matching Lua's gettable/settable loops.
+        /// </summary>
+        internal static LuaValue GetStrict(
+            ScriptExecutionContext executionContext,
+            Processor processor,
+            LuaValue target,
+            LuaValue key
+        )
+        {
+            return Access(
+                executionContext,
+                processor,
+                target,
+                key,
+                null,
+                GetStrictHookLimit(executionContext),
+                allowValueAtHookLimit: false
+            );
         }
 
         /// <summary>
@@ -44,7 +74,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue value
         )
         {
-            Access(executionContext, processor, target, key, value);
+            Access(
+                executionContext,
+                processor,
+                target,
+                key,
+                value,
+                MaxHookHops,
+                allowValueAtHookLimit: true
+            );
+        }
+
+        /// <summary>
+        /// Writes <paramref name="value"/> using the reference VM hook limit for <c>require</c>.
+        /// </summary>
+        internal static void SetStrict(
+            ScriptExecutionContext executionContext,
+            Processor processor,
+            LuaValue target,
+            LuaValue key,
+            LuaValue value
+        )
+        {
+            Access(
+                executionContext,
+                processor,
+                target,
+                key,
+                value,
+                GetStrictHookLimit(executionContext),
+                allowValueAtHookLimit: false
+            );
+        }
+
+        private static int GetStrictHookLimit(ScriptExecutionContext executionContext)
+        {
+            return
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                == LuaCompatibilityVersion.Lua51
+                ? Lua51MaxHookHops
+                : MaxHookHops;
         }
 
         private static LuaValue Access(
@@ -52,17 +121,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Processor processor,
             LuaValue target,
             LuaValue key,
-            LuaValue? assignedValue
+            LuaValue? assignedValue,
+            int maxHookHops,
+            bool allowValueAtHookLimit
         )
         {
             bool isWrite = assignedValue.HasValue;
             string eventName = isWrite ? Metamethods.NewIndex : Metamethods.Index;
             bool chargeInstruction = processor.HasActiveSandboxInstructionBudget;
-            int maxHookHops =
-                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
-                == LuaCompatibilityVersion.Lua51
-                    ? Lua51MaxHookHops
-                    : MaxHookHops;
 
             for (int followed = 0; ; followed++)
             {
@@ -73,8 +139,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
                 Table table = target.Type == DataType.Table ? target.Table : null;
                 LuaValue stored = table?.GetValue(key) ?? LuaValue.Nil;
-                // Lua checks the raw slot after following the last permitted hook.
-                if (followed == maxHookHops && stored.IsNil)
+                if (followed == maxHookHops && (!allowValueAtHookLimit || stored.IsNil))
                 {
                     throw new ScriptRuntimeException(
                         "'{0}' chain too long; possible loop",
