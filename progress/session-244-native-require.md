@@ -1,5 +1,6 @@
 # Session 244 — native require and script retained state
 
+PR: [#287](https://github.com/Ambiguous-Interactive/NovaSharp/pull/287).
 Issue: [#286](https://github.com/Ambiguous-Interactive/NovaSharp/issues/286)
 (Phase A5 follow-up to [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108)).
 
