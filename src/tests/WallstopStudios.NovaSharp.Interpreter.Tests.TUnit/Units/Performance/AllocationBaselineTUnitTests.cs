@@ -46,6 +46,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long CoroutineResumeMultiValueBudgetBytesPerOperation = 160;
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
+        private const long ScriptConstructionRetainedBudgetBytes = 100 * 1024;
+        private const int RetainedScriptSampleCount = 32;
+        private const long ScriptConstructionAllocatedBudgetBytes = 200 * 1024;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
@@ -292,6 +295,88 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                     "Warmed Lua calls must reuse the LocalScope array retained on the pooled CallStackItem instead of renting one per call."
                 )
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ScriptConstructionRetainsLessThanTheA5Budget()
+        {
+            // Settle per-process descriptors, interned strings, and JIT state so the sampled
+            // batches measure only what each retained script owns.
+            for (int i = 0; i < 4; i++)
+            {
+                GC.KeepAlive(new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete));
+            }
+
+            // A one-off runtime allocation can land inside a batch; take the cleanest of two
+            // batches, mirroring the allocation gates' first-clean-window rule.
+            long perScriptBytes = Math.Min(
+                MeasureRetainedScriptBytes(),
+                MeasureRetainedScriptBytes()
+            );
+            long allocatedPerScript = MeasureAllocatedScriptBytes();
+
+            StringBuilder report = new();
+            report.Append(
+                CultureInfo.InvariantCulture,
+                $"new Script(Complete) retained {perScriptBytes} B/script (budget {ScriptConstructionRetainedBudgetBytes}); allocated {allocatedPerScript} B/script (budget {ScriptConstructionAllocatedBudgetBytes})."
+            );
+
+            await Assert
+                .That(perScriptBytes)
+                .IsLessThan(ScriptConstructionRetainedBudgetBytes)
+                .Because(report.ToString())
+                .ConfigureAwait(false);
+            await Assert
+                .That(allocatedPerScript)
+                .IsLessThan(ScriptConstructionAllocatedBudgetBytes)
+                .Because(report.ToString())
+                .ConfigureAwait(false);
+        }
+
+        private static long MeasureAllocatedScriptBytes()
+        {
+            Script[] scripts = new Script[RetainedScriptSampleCount];
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < scripts.Length; i++)
+            {
+                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            }
+
+            long after = GC.GetAllocatedBytesForCurrentThread();
+            GC.KeepAlive(scripts);
+            return (after - before) / scripts.Length;
+        }
+
+        /// <summary>
+        /// Measures the live managed bytes. <see cref="GC.GetTotalMemory(bool)"/> reports the
+        /// spanned heap range on arm64 macOS, which grows with uncollected allocation contexts
+        /// and made the same build look 169 KiB/script larger than on x64; heap size minus
+        /// fragmentation tracks live objects on every runner platform.
+        /// </summary>
+        private static long GetLiveManagedBytes()
+        {
+            GCMemoryInfo info = GC.GetGCMemoryInfo();
+            return info.HeapSizeBytes - info.FragmentedBytes;
+        }
+
+        private static long MeasureRetainedScriptBytes()
+        {
+            Script[] scripts = new Script[RetainedScriptSampleCount];
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            long before = GetLiveManagedBytes();
+            for (int i = 0; i < scripts.Length; i++)
+            {
+                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            long after = GetLiveManagedBytes();
+            GC.KeepAlive(scripts);
+            return (after - before) / scripts.Length;
         }
 
         [global::TUnit.Core.Test]

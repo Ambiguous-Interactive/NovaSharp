@@ -415,6 +415,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [global::TUnit.Core.Test]
+        public async Task BindToScriptSharesAdditionalDataWrittenAfterBinding()
+        {
+            CallbackFunction shared = new((_, _) => LuaValue.Nil);
+            Script script = new();
+            CallbackFunction bound = shared.BindToScript(script);
+            object payload = new();
+
+            // The original callback had no additional data when it was bound; writing through the
+            // unbound instance afterwards must still be visible to the script-bound clone.
+            shared.AdditionalData = payload;
+
+            await Assert
+                .That(bound.AdditionalData)
+                .IsSameReferenceAs(payload)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task CheckCallbackSignatureHonoursVisibilityRequirement()
         {
             MethodInfo publicMethod = SampleUserData.GetPublicCallbackMethod();

@@ -35,6 +35,36 @@ shared pool. The suite includes a deterministic regression that resets a
 per-thread scope-rental counter after warmup and asserts 512 Lua calls perform
 zero scope rentals.
 
+## Retained-state gate
+
+`ScriptConstructionRetainsLessThanTheA5Budget` samples live managed bytes before
+and after creating 32 `new Script(LuaVersion.Lua54, CoreModulePresets.Complete)`
+instances. It takes the cleaner of two batches and asserts the per-script delta
+is below the Phase A5 target of 100 KiB. Use retained bytes for this budget
+instead of `GC.GetAllocatedBytesForCurrentThread`: construction allocates about
+166 KiB per script but most of it is temporary parser/module-registration
+garbage, and the gate is about what a live script keeps.
+
+Live bytes are `GCMemoryInfo.HeapSizeBytes - GCMemoryInfo.FragmentedBytes`, not
+`GC.GetTotalMemory(forceFullCollection: true)`. On arm64 macOS the latter
+tracks the spanned heap range: the same build measured 262,922 B/script there
+and 94,072 B/script on Linux for the same build. Heap size minus fragmentation
+measured the same
+build at 89,197 B (macOS arm64), 93,897 B (Linux x64), and 84,386 B (Windows
+x64) for the earlier deferred-handle variant; the committed eager-handle
+design measures 94,824 B on Linux x64 and stays under the budget on all three
+CI runners. The test also gates construction allocation at 200 KiB/script
+(about 167 KiB observed; the parent revision allocated 314,753 B).
+
+Session 243 removed the three retained owners that kept `new Script()` at
+242,496 B: the per-`ByteCode` `LoopTracker` pre-sized 16,384 loop slots
+(131,072 B), one `CallbackFunction.SharedState` per registered callback
+(8,784 B), and the buffered reader/writer state behind the standard `io`
+handles (about 7.3 KiB). The handles themselves are still created when the io
+module opens, so handle identity, registry state, and construction-time stream
+capture are unchanged; only the buffers wait for the first read or write.
+The measured retained delta is 94,824 B.
+
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte
 allocation spread across 512 operations. The second case rounds to 0 B/op but

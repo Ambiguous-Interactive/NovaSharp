@@ -10,6 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     /// <summary>
     /// Abstract class implementing a file Lua userdata. Methods are meant to be called by Lua code.
     /// </summary>
+#pragma warning disable CA1001 // Buffers are disposed through Lua's CloseCore lifecycle instead of IDisposable.
     internal abstract class StreamFileUserDataBase : FileUserDataBase
     {
         /// <summary>Underlying stream instance backing this userdata.</summary>
@@ -20,6 +21,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         /// <summary>Writer used when the file is opened for output.</summary>
         protected StreamWriter _streamWriterInstance;
+
+        /// <summary>True when the userdata reads from its stream.</summary>
+        protected bool _isInputMode;
+
+        /// <summary>AutoFlush mode applied when a deferred writer is created.</summary>
+        private bool _autoFlush = true;
+
+        /// <summary>
+        /// Trailing high surrogate held back from an auto-flushed write so the next write can
+        /// complete the pair. StreamWriter.Flush() finalizes its encoder, unlike AutoFlush.
+        /// </summary>
+        private char? _pendingHighSurrogate;
 
         /// <summary>True when the userdata has been closed.</summary>
         protected bool _isClosed;
@@ -46,10 +59,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamInstance = stream;
             _streamReaderInstance = reader;
             _streamWriterInstance = writer;
+            _isInputMode = reader != null;
+            _autoFlush = writer == null || writer.AutoFlush;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
             _isBinaryMode = isBinaryMode;
             _pendingCarriageReturnOnRead = false;
+        }
+
+        /// <summary>
+        /// Initializes the userdata without creating its buffered reader or writer. The wrapper is
+        /// created on first use, which keeps the standard handles cheap for scripts that never do
+        /// IO while preserving construction-time handle access.
+        /// </summary>
+        protected void InitializeDeferred(Stream stream, bool isInputMode, bool isBinaryMode)
+        {
+            _streamInstance = stream;
+            _streamReaderInstance = null;
+            _streamWriterInstance = null;
+            _isInputMode = isInputMode;
+            _logicalPosition =
+                _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
+            _isBinaryMode = isBinaryMode;
+            _pendingCarriageReturnOnRead = false;
+        }
+
+        private StreamReader GetReader()
+        {
+            if (_streamReaderInstance == null && _isInputMode)
+            {
+                _streamReaderInstance = new StreamReader(_streamInstance);
+            }
+
+            return _streamReaderInstance;
+        }
+
+        private StreamWriter GetWriter()
+        {
+            if (_streamWriterInstance == null && !_isInputMode)
+            {
+                // AutoFlush is applied per write instead of through the property: the property's
+                // setter flushes immediately and would add a flush the eager path did not perform.
+                _streamWriterInstance = new StreamWriter(_streamInstance);
+            }
+
+            return _streamWriterInstance;
         }
 
         /// <summary>Exposes the backing stream to derived types for inspection.</summary>
@@ -86,11 +140,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             CheckFileIsNotClosed();
 
-            if (_streamReaderInstance != null)
+            if (_isInputMode)
             {
+                StreamReader reader = GetReader();
                 if (_streamInstance.CanSeek)
                 {
-                    if (!_streamReaderInstance.EndOfStream)
+                    if (!reader.EndOfStream)
                     {
                         return false;
                     }
@@ -98,7 +153,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     return _logicalPosition >= _streamInstance.Length;
                 }
 
-                return _streamReaderInstance.EndOfStream;
+                return reader.EndOfStream;
             }
             else
             {
@@ -187,10 +242,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
             char[] buffer = new char[p];
-            int length = _streamReaderInstance.ReadBlock(buffer, 0, p);
-            if (_streamInstance.CanSeek && _streamReaderInstance != null && length > 0)
+            StreamReader reader = GetReader();
+            int length = reader.ReadBlock(buffer, 0, p);
+            if (_streamInstance.CanSeek && length > 0)
             {
-                Encoding encoding = _streamReaderInstance.CurrentEncoding;
+                Encoding encoding = reader.CurrentEncoding;
                 long bytesRead = encoding.GetByteCount(buffer, 0, length);
                 long expectedPosition = positionBeforeRead + bytesRead;
                 _logicalPosition = expectedPosition;
@@ -205,7 +261,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected override char Peek()
         {
             CheckFileIsNotClosed();
-            return (char)_streamReaderInstance.Peek();
+            return (char)GetReader().Peek();
         }
 
         /// <inheritdoc />
@@ -233,14 +289,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
 
-            _streamWriterInstance.Write(textToWrite);
+            StreamWriter writer = GetWriter();
+            WritePreservingSurrogatePairs(writer, textToWrite);
+            if (_autoFlush)
+            {
+                writer.Flush();
+            }
+        }
+
+        /// <summary>
+        /// Writes text while holding back a trailing high surrogate, so an automatic flush cannot
+        /// split a surrogate pair that the next write completes.
+        /// </summary>
+        private void WritePreservingSurrogatePairs(StreamWriter writer, string value)
+        {
+            string text = value;
+            if (_pendingHighSurrogate.HasValue)
+            {
+                text = _pendingHighSurrogate.Value + text;
+                _pendingHighSurrogate = null;
+            }
+
+            if (!string.IsNullOrEmpty(text) && char.IsHighSurrogate(text[text.Length - 1]))
+            {
+                _pendingHighSurrogate = text[text.Length - 1];
+                text = text.Substring(0, text.Length - 1);
+            }
+
+            writer.Write(text);
+        }
+
+        private void FlushPendingSurrogate(StreamWriter writer)
+        {
+            if (_pendingHighSurrogate.HasValue)
+            {
+                writer.Write(_pendingHighSurrogate.Value);
+                _pendingHighSurrogate = null;
+            }
         }
 
         /// <inheritdoc />
         protected override int PeekRaw()
         {
             CheckFileIsNotClosed();
-            return _streamReaderInstance?.Peek() ?? -1;
+            return GetReader()?.Peek() ?? -1;
         }
 
         /// <inheritdoc />
@@ -250,6 +342,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             if (_streamWriterInstance != null)
             {
+                FlushPendingSurrogate(_streamWriterInstance);
                 _streamWriterInstance.Dispose();
             }
 
@@ -275,7 +368,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 if (_streamWriterInstance != null)
                 {
+                    FlushPendingSurrogate(_streamWriterInstance);
                     _streamWriterInstance.Flush();
+                }
+                else if (!_isInputMode)
+                {
+                    // The writer is created lazily; still honor flush requests for output that a
+                    // host buffered in the captured stream before the first Lua write.
+                    _streamInstance.Flush();
                 }
             }
             catch (ScriptRuntimeException)
@@ -296,7 +396,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             try
             {
-                _streamWriterInstance?.Flush();
+                if (_streamWriterInstance != null)
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                    _streamWriterInstance.Flush();
+                }
+                else if (!_isInputMode)
+                {
+                    _streamInstance.Flush();
+                }
 
                 if (whence != null)
                 {
@@ -343,10 +451,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             try
             {
-                if (_streamWriterInstance != null)
+                bool autoFlush = mode == "no" || mode == "line";
+                if (autoFlush)
                 {
-                    _streamWriterInstance.AutoFlush = mode == "no" || mode == "line";
+                    // The enabled auto-flush used to flush the existing writer (including its
+                    // backing stream); keep that for output buffered before the first write.
+                    if (_streamWriterInstance != null)
+                    {
+                        // A pending high surrogate stays buffered so a later low surrogate can
+                        // complete it; the writer's encoder has no pending state to finalize.
+                        _streamWriterInstance.Flush();
+                    }
+                    else if (!_isInputMode)
+                    {
+                        _streamInstance.Flush();
+                    }
                 }
+
+                _autoFlush = autoFlush;
             }
             catch (ScriptRuntimeException)
             {
@@ -527,4 +649,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             return Environment.NewLine == "\r\n";
         }
     }
+#pragma warning restore CA1001
 }

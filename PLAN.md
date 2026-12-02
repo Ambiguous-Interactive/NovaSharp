@@ -25,17 +25,18 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in
    [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
-   Complete the remaining CoreLib registrations, keep hot call/return/yield
-   paths free of exception-driven control flow, and reduce script-construction
-   retained state below 100 KiB
-   ([#281](https://github.com/Ambiguous-Interactive/NovaSharp/issues/281)).
+   Complete the remaining CoreLib registrations and keep hot call/return/yield
+   paths free of exception-driven control flow.
    Coroutine resume arguments and status tuples now borrow processor-owned
    storage; multi-value round trips keep one owned yield tuple (#279).
+   `new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete)`
+   retains 94,824 B after the loop-stack, callback-state, and lazy-`io`-handle
+   reductions ([#281](https://github.com/Ambiguous-Interactive/NovaSharp/issues/281)).
    Profile a compact hot/cold frame split before renewing the rejected full
    [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
-   after warmup, `new Script()` retains less than 100 KiB (242 KiB after session
-   241), coroutine create stays under 1 KiB (592 B after session 241), and
+   after warmup, `new Script()` retains less than 100 KiB (93 KiB after session
+   243), coroutine create stays under 1 KiB (592 B after session 241), and
    Lua coroutine resume with 0–4 arguments stays at 0 B after warmup.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

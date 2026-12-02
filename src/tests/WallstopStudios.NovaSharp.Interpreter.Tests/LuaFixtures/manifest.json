@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2151,
+  "total_snippets": 2158,
   "novasharp_only": 524,
-  "comparable": 1627,
+  "comparable": 1634,
   "by_version": {
-    "5.1": 1049,
-    "5.2": 767,
-    "5.3": 1015,
-    "5.4": 1130,
-    "5.5": 1179
+    "5.1": 1056,
+    "5.2": 774,
+    "5.3": 1022,
+    "5.4": 1137,
+    "5.5": 1186
   },
   "snippets": [
     {
@@ -23936,6 +23936,104 @@
       "path": "CoroutineModuleTUnitTests/WrappedResumeResultsSurviveSubsequentResumes.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2618",
       "test": "CoroutineModuleTUnitTests.WrappedResumeResultsSurviveSubsequentResumes",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/StdHandlesResolveOnFirstAccess.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:71",
+      "test": "IoStdHandleUserDataTUnitTests.StdHandlesResolveOnFirstAccess",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/StdHandlesBindTheStreamsCapturedAtConstruction.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:108",
+      "test": "IoStdHandleUserDataTUnitTests.StdHandlesBindTheStreamsCapturedAtConstruction",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/StdHandlesRemainAccessibleAfterHostDisposesStream.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:128",
+      "test": "IoStdHandleUserDataTUnitTests.StdHandlesRemainAccessibleAfterHostDisposesStream",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/FlushReachesCapturedStreamBeforeFirstWrite.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:146",
+      "test": "IoStdHandleUserDataTUnitTests.FlushReachesCapturedStreamBeforeFirstWrite",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/SetvbufBeforeFirstWriteControlsDeferredWriterFlushing.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:166",
+      "test": "IoStdHandleUserDataTUnitTests.SetvbufBeforeFirstWriteControlsDeferredWriterFlushing",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/FirstWriteKeepsTheEagerHandleFlushCount.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:260",
+      "test": "IoStdHandleUserDataTUnitTests.FirstWriteKeepsTheEagerHandleFlushCount",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/SetvbufUnbufferedFlushesCapturedOutputBeforeFirstWrite.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:240",
+      "test": "IoStdHandleUserDataTUnitTests.SetvbufUnbufferedFlushesCapturedOutputBeforeFirstWrite",
       "lua_versions": [
         "5.1",
         "5.2",

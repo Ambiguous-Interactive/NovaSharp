@@ -25,7 +25,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     {
         /// <summary>
         /// Initializes Lua's <c>io</c> module (§6.8) by registering the file userdata, wiring the
-        /// module metatable, and binding the host standard streams.
+        /// module metatable, and snapshotting the host standard streams for the deferred
+        /// <c>io.stdin</c>/<c>io.stdout</c>/<c>io.stderr</c> wrappers.
         /// </summary>
         /// <param name="globalTable">The global table that will expose the <c>io</c> helpers.</param>
         /// <param name="ioTable">The table representing the <c>io</c> namespace.</param>
@@ -33,6 +34,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             globalTable = ModuleArgumentValidation.RequireTable(globalTable, nameof(globalTable));
             ioTable = ModuleArgumentValidation.RequireTable(ioTable, nameof(ioTable));
+            Script ownerScript = ModuleArgumentValidation.RequireScript(
+                globalTable.OwnerScript,
+                nameof(globalTable)
+            );
 
             StandardUserDataDescriptor baseDescriptor = new(
                 typeof(FileUserDataBase),
@@ -52,21 +57,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             meta.Set(Metamethods.Index, index);
             ioTable.MetaTable = meta;
 
-            SetStandardFile(
-                globalTable.OwnerScript,
-                StandardFileType.StdIn,
-                globalTable.OwnerScript.Options.Stdin
-            );
-            SetStandardFile(
-                globalTable.OwnerScript,
-                StandardFileType.StdOut,
-                globalTable.OwnerScript.Options.Stdout
-            );
-            SetStandardFile(
-                globalTable.OwnerScript,
-                StandardFileType.StdErr,
-                globalTable.OwnerScript.Options.Stderr
-            );
+            // Create the handles now, with the streams captured at module-open time. Only the
+            // buffered reader/writer wrappers are deferred to first use.
+            SetStandardFile(ownerScript, StandardFileType.StdIn, ownerScript.Options.Stdin);
+            SetStandardFile(ownerScript, StandardFileType.StdOut, ownerScript.Options.Stdout);
+            SetStandardFile(ownerScript, StandardFileType.StdErr, ownerScript.Options.Stderr);
         }
 
         private static LuaValue __index_callback(
@@ -111,15 +106,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 #pragma warning restore RS0030
         }
 
+        private const string StandardFileRegistryPrefix = "853BEAAF298648839E2C99D005E1DF94_";
+
+        private static string StandardFileKey(StandardFileType file)
+        {
+            return StandardFileRegistryPrefix + "STD_" + GetStandardFileName(file);
+        }
+
+        private static string DefaultFileKey(StandardFileType file)
+        {
+            return StandardFileRegistryPrefix + GetStandardFileName(file);
+        }
+
         private static LuaValue GetStandardFile(Script s, StandardFileType file)
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
-            Table r = s.Registry;
-
-            LuaValue ff = r.Get(
-                "853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file)
-            );
-            return ff;
+            return s.Registry.Get(StandardFileKey(file));
         }
 
         private static void SetStandardFile(Script s, StandardFileType file, Stream optionsStream)
@@ -127,26 +129,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
             Table r = s.Registry;
 
-            optionsStream = optionsStream ?? Script.GlobalOptions.Platform.GetStandardStream(file);
+            optionsStream ??= Script.GlobalOptions.Platform.GetStandardStream(file);
             optionsStream ??= Stream.Null;
 
-            FileUserDataBase udb = null;
-
-            if (file == StandardFileType.StdIn)
-            {
-                udb = StandardIoFileUserDataBase.CreateInputStream(optionsStream);
-            }
-            else
-            {
-                udb = StandardIoFileUserDataBase.CreateOutputStream(optionsStream);
-            }
+            FileUserDataBase udb =
+                file == StandardFileType.StdIn
+                    ? StandardIoFileUserDataBase.CreateInputStream(optionsStream)
+                    : StandardIoFileUserDataBase.CreateOutputStream(optionsStream);
 
             if (!UserData.TryCreate(s, udb, out LuaValue handle))
             {
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set("853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file), handle);
+            r.Set(StandardFileKey(file), handle);
         }
 
         private static FileUserDataBase GetDefaultFile(
@@ -160,7 +156,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             Table r = executionContext.Script.Registry;
 
-            LuaValue ff = r.Get("853BEAAF298648839E2C99D005E1DF94_" + GetStandardFileName(file));
+            LuaValue ff = r.Get(DefaultFileKey(file));
 
             if (ff.IsNil)
             {
@@ -206,7 +202,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set("853BEAAF298648839E2C99D005E1DF94_" + GetStandardFileName(file), handle);
+            r.Set(DefaultFileKey(file), handle);
         }
 
         /// <summary>
