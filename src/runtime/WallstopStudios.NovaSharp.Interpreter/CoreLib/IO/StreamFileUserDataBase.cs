@@ -290,14 +290,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             StreamWriter writer = GetWriter();
+            WritePreservingSurrogatePairs(writer, textToWrite);
             if (_autoFlush)
             {
-                WritePreservingSurrogatePairs(writer, textToWrite);
                 writer.Flush();
-            }
-            else
-            {
-                writer.Write(textToWrite);
             }
         }
 
@@ -458,7 +454,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     // backing stream); keep that for output buffered before the first write.
                     if (_streamWriterInstance != null)
                     {
-                        FlushPendingSurrogate(_streamWriterInstance);
+                        // A pending high surrogate stays buffered so a later low surrogate can
+                        // complete it; the writer's encoder has no pending state to finalize.
                         _streamWriterInstance.Flush();
                     }
                     else if (!_isInputMode)

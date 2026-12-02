@@ -230,6 +230,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task PendingSurrogateSurvivesSetvbufModeChanges(
+            LuaCompatibilityVersion version
+        )
+        {
+            await AssertSurrogatePairAcrossSetvbuf(version, "full").ConfigureAwait(false);
+            await AssertSurrogatePairAcrossSetvbuf(version, "no").ConfigureAwait(false);
+        }
+
+        private static async Task AssertSurrogatePairAcrossSetvbuf(
+            LuaCompatibilityVersion version,
+            string mode
+        )
+        {
+            using MemoryStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            // Dynamic chunks keep this NovaSharp-only interop case out of the corpus.
+            string chunk = string.Concat(
+                "io.write(splitHigh) io.stdout:setvbuf('",
+                mode,
+                "') io.write(splitLow) io.stdout:setvbuf('no') io.flush()"
+            );
+            script.Globals["splitHigh"] = "\uD83D";
+            script.Globals["splitLow"] = "\uDE00";
+            script.DoString(chunk);
+
+            await Assert
+                .That(stdout.ToArray())
+                .IsEquivalentTo(new byte[] { 0xF0, 0x9F, 0x98, 0x80 })
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task UnreadableStdInFailsAtConstruction(LuaCompatibilityVersion version)
         {
             using WriteOnlyStream stdin = new();
