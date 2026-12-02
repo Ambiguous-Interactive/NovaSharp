@@ -116,17 +116,22 @@ without flushing the captured stream while the writer was still deferred, and
 that `Setvbuf` did not store its mode before the first write. `Flush` now
 flushes the backing stream when no writer exists, `Setvbuf` stores the mode and
 applies it to the deferred writer, and both paths are covered by all-version
-tests. The other nits were applied too: the `AdditionalData` getter reads the
-shared cell with `Volatile.Read`, and the retained gate samples 32 scripts.
-The only remaining observable difference is the CLR error text when writing to
-a host-disposed standard stream.
+tests. A fourth round asked for construction-time stream validation and the
+eager writer's construction flush: `CreateInputStream`/`CreateOutputStream`
+now reject null/unreadable/unwritable streams at the same point the eager
+`StreamReader`/`StreamWriter` did, and `CreateOutputStream` flushes the captured
+stream once so host-buffered bytes are not stranded. Both are covered by
+all-version tests. The other nits were applied too: the `AdditionalData` getter
+reads the shared cell with `Volatile.Read`, and the retained gate samples 32
+scripts. The only remaining observable difference is the CLR error text when
+writing to a host-disposed standard stream.
 
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,635 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,645 passed, 0 failed.
 - Focused: `AllocationBaseline` 8/8 (new gate reports 94,824 B),
-  `CallbackFunction` 26/26, `IoStdHandleUserData` 105/105 and `File` 136/136.
+  `CallbackFunction` 26/26, `IoStdHandleUserData` 115/115 and `File` 136/136.
 - Full Lua corpus against reference Lua 5.1–5.5 (2,611 fixtures, 2,156
   extracted snippets):
   - 5.1: 1,053 match / 237 both-error / 0 mismatch

@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
+    using System;
     using System.IO;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -176,6 +177,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             // eight buffered characters land in the captured stream.
             await Assert.That(beforeFlush).IsEqualTo(0L).ConfigureAwait(false);
             await Assert.That(afterFlush).IsEqualTo(8L).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task StdOutFlushesCapturedStreamAtConstruction(LuaCompatibilityVersion version)
+        {
+            using FlushTrackingStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+
+            // The eager StreamWriter flushed its captured stream when AutoFlush was enabled during
+            // construction; keep that for hosts that hand in buffered output.
+            await Assert.That(stdout.FlushCount).IsGreaterThan(0).ConfigureAwait(false);
+            GC.KeepAlive(script);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task UnreadableStdInFailsAtConstruction(LuaCompatibilityVersion version)
+        {
+            using WriteOnlyStream stdin = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdin = stdin,
+            };
+
+            // StreamReader rejected this configuration at construction; the deferred reader must
+            // keep the same failure point.
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                GC.KeepAlive(new Script(CoreModulePresets.Complete, options))
+            );
+
+            await Assert.That(exception.Message).Contains("readable").ConfigureAwait(false);
         }
 
         [Test]
@@ -404,6 +443,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             });
 
             await Assert.That(exception.Message).Contains(messagePart).ConfigureAwait(false);
+        }
+
+        private sealed class WriteOnlyStream : MemoryStream
+        {
+            public override bool CanRead => false;
         }
 
         private sealed class FlushTrackingStream : MemoryStream
