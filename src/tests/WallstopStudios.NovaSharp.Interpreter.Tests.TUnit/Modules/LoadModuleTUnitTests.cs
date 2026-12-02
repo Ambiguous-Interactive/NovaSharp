@@ -250,13 +250,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task RequireAllowsThirtyThreeModuleChain(LuaCompatibilityVersion version)
+        public async Task RequireAllowsSeventeenModuleChain(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
             script.Options.ScriptLoader = new RecordingScriptLoader
             {
                 ModuleBody =
-                    "local name = ...; local n = tonumber(name); if n < 33 then return require(tostring(n + 1)) end; return 'ok'",
+                    "local name = ...; local n = tonumber(name); if n < 17 then return require(tostring(n + 1)) end; return 'ok'",
             };
 
             LuaValue function = script.LoadFunction("function() return require('1') end");

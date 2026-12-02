@@ -81,7 +81,7 @@ C# (`LoadModuleTUnitTests`):
 - `RequireLua51SentinelDrivesNewIndexBeforeLoaderResult` — 5.1 sentinel order.
 - `RequireDetectsLua51ModuleLoadLoops` — 5.1 recursive loads.
 - `RequireBoundsLua52PlusRecursiveNativeLoads` — bounded native recursion.
-- `RequireAllowsThirtyThreeModuleChain` — valid acyclic chain.
+- `RequireAllowsSeventeenModuleChain` — valid acyclic chain.
 - `RequireFallsBackToRegistryWhenCallerEnvironmentHasNoPackage` — custom env.
 - `RequireBoundsRecursiveCacheHooks` — cache-hook recursion bound.
 - `RequireReadsRegistryLoadedThroughIndexHook` — registry `__index`.
@@ -155,9 +155,9 @@ A third review round closed the remaining native-call and isolation edges:
   `__index` hooks instead of bypassing them;
 - alternate globals receive a private `package.loaded`, and `require` runs
   against the calling environment's loaded table and loader context;
-- a 33-module acyclic chain is accepted, while 33 nested native require calls
-  are treated as the conservative host-stack bound; caller environments without
-  a `package` table fall back to the registry cache instead of failing.
+- a 17-module acyclic chain is accepted, while 24 nested native require calls
+  are treated as the conservative host-stack bound for Mono/IL2CPP and macOS;
+  caller environments without a `package` table fall back to the registry cache.
 
 ## Verification
 
