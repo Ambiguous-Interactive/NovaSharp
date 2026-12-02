@@ -87,6 +87,7 @@ old compiled-wrapper source count or synthetic root-chunk assumption.
 
 - Focused `LoadModule` suite: 203/203 passed, all Lua 5.1–5.5.
 - `./scripts/test/quick.sh --full`: 16,700 passed, 0 failed.
+- Remote debugger TUnit suite: 74/74 passed.
 - Full Lua fixture corpus: scoped `LoadModuleTUnitTests` comparisons matched on
   5.1–5.5; implementation mismatches outside that scope are pre-existing
   local-reference differences (same output on a 4f240b7d baseline for the
