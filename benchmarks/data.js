@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796188173095,
+  "lastUpdate": 1796214559620,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7294,6 +7294,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 649.15,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4f240b7debad06542f6c9b4ec1ba8bcd24d31f46",
+          "message": "perf: cut script-construction retained state below the A5 gate (#281) (#285)\n\n## Slice\n\nCloses #281.\n\nThe Phase A5 retained-state gate is now met. `new\nScript(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete)`\nretained **242,496 B**; three owners accounted for essentially all of\nit:\n\n| Owner | Before | After |\n| --- | ---: | ---: |\n| `LoopTracker.Loops` 16,384-slot array per `ByteCode` | 131,072 B | 0 B\n(grows on demand) |\n| One `CallbackFunction.SharedState` per registered callback | 8,784 B |\n0 B (created on first write/bind) |\n| Buffered `StreamReader`/`StreamWriter` state behind the standard `io`\nhandles | ~7.3 KiB | 0 B (created on first read/write) |\n\n**Retained state: 242,496 B → 94,824 B** against the 100 KiB gate.\nConstruction allocation dropped from 314,753 B to 166,858 B per script\nand ~211 us to ~155 us. Cold `LoadString` is unchanged (3,760 B, ~2.5\nus) because chunks share the script bytecode buffer.\n\n## Correctness notes\n\n- The standard `io` handles are still created when the io module opens,\nso handle identity, `io.stdout ~= nil` after a host disposes a captured\nstream, the internal `_STD_*` registry keys, and construction-time\nstream capture are unchanged. Only the `StreamReader`/`StreamWriter`\nbuffers are created on the first read/write\n(`StreamFileUserDataBase.InitializeDeferred`).\n- Script binding promotes the unbound callback to a shared\nadditional-data cell first, so `AdditionalData` still flows in both\ndirections across a bind.\n- Standard-stream capability validation (`null`/`CanRead`/`CanWrite`)\nand the construction-time flush of a host-buffered output stream happen\nwhen the handle is created, matching the eager\n`StreamReader`/`StreamWriter` behavior.\n- The only behavior difference found by review is the CLR error text\nwhen writing to a host-disposed standard stream (the deferred writer\nrejects the disposed stream at creation instead of failing inside an\nexisting writer). Both paths throw at the same Lua call.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full` — **16,645 passed, 0 failed**.\n- New gate `ScriptConstructionRetainsLessThanTheA5Budget` **fails on\n`c9a0cd8a` with 242,582 B retained and 314,753 B allocated**; this\nbranch reports 94,824 B and 166,858 B. The retained metric is live bytes\n(`GCMemoryInfo.HeapSizeBytes - FragmentedBytes`), because\n`GC.GetTotalMemory(true)` tracks the spanned heap range on arm64 macOS\n(262,922 B there for the same build that measured 94,072 B on Linux).\n- `StdHandlesBindTheStreamsCapturedAtConstruction`,\n`StdHandlesRemainAccessibleAfterHostDisposesStream`,\n`FlushReachesCapturedStreamBeforeFirstWrite`,\n`SetvbufBeforeFirstWriteControlsDeferredWriterFlushing`,\n`StdOutFlushesCapturedStreamAtConstruction`, and\n`UnreadableStdInFailsAtConstruction` lock every review-found stream\nsemantic on all Lua versions.\n- Lua corpus vs reference 5.1–5.5: 5.1 1,053/237/0; 5.2 843/179/0; 5.3\n1,027/293/0; 5.4 1,148/302/2 (pre-existing local-reference\n`OperationsUseVersionedIndexingAndLength` +\n`GenericForClosingValueFollowsLexicalExitOrder`, same as sessions\n241/242); 5.5 1,201/314/0. All new io fixtures match on every version.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage builds.\n- `check-vm-hotpath-allocations.py`, `check-suppressions.py`,\n`check-plan-hygiene.py`, `test_lua_fixture_metadata.py`, `csharpier\ncheck .` — clean.\n\nFull evidence, adversarial review notes, and follow-ups are in\n`progress/session-243-script-retained-state.md`.",
+          "timestamp": "2026-12-02T04:23:53-08:00",
+          "tree_id": "66c215f7e84fea207be7897b0e65376d49909d2a",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/4f240b7debad06542f6c9b4ec1ba8bcd24d31f46"
+        },
+        "date": 1796214558988,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 460.772,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 501.381,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 511.838,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 615.549,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 678.987,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 661.899,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 657.397,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 719.844,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 722.701,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 702.382,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 790.953,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 782.211,
             "unit": "ns",
             "extra": ""
           }
