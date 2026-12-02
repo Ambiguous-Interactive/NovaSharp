@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796214559620,
+  "lastUpdate": 1796254842702,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7390,6 +7390,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 782.211,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1eb353a14f95b496078a29c28d38b068deed569d",
+          "message": "perf: make require native and cut script retained state (#286) (#287)\n\n## Summary\n\nCloses #286 and advances the Phase A5 lifecycle budget in #108.\n\n`new Script(CoreModulePresets.Complete)` no longer compiles an 822 B Lua\n`require`\nwrapper into the shared root chunk. `require` is now a native module\ncallback that:\n\n- resolves through the script loader and caches in the registry\n`_LOADED` table;\n- follows `__index` / `__newindex` on the loaded table;\n- returns truthy cache entries immediately, stores `true` for `nil`\nloader\n  results in 5.2+, and keeps Lua 5.1's load sentinel plus\n  `loop or previous error loading module '...'` behavior;\n- validates/coerces the module name before the cache lookup;\n- reports `debug.getinfo(require, 'S').what == \"C\"` with `=[C]` source\nand no\n  definition lines, matching reference Lua's C function surface.\n\nThe superseded `LoadModule.REQUIRE` string, `LoadModule.RequireClrCore`,\nand the\nglobal `__require_clr_impl` helper are removed outright from the public\nAPI\nbaseline. The shared table-indexing chain moved into internal\n`TableIndexAccess` so `table.*` and `require` use identical hook\nsemantics.\n\nThe change also exposed and fixed a latent `SourceRef.FormatLocation`\nbug: CLR\nlocations are now formatted before the script source list is indexed.\n\n## Review hardening\n\nAn independent adversarial review found three material issues, all fixed\nin\nthis PR:\n\n- Lua 5.1's load sentinel is now per-script userdata cached in that\nscript's\nregistry instead of one process-wide mutable table, so `__newindex`\nhooks\n  cannot observe or mutate another `Script`'s sentinel.\n- The non-self-contained `__newindex` Lua fixture was removed; that path\nstays a\nC# test with a custom `IScriptLoader`. Every remaining new fixture runs\n  standalone against reference Lua.\n- `ModuleRegister` now mirrors host-registered modules into the registry\n  `_LOADED` table, so dynamic registration works after a script replaces\n  `package.loaded`.\n\nThe review also identified missing 5.1 previous-error, 5.1 `__newindex`,\nmodule-name coercion, and `package = nil` coverage; those now have\ndirect tests.\n\nA second review round added the remaining reference details:\n\n- the sentinel lives in private per-script `ConditionalWeakTable` state,\nso\n  `debug.getregistry()` cannot replace or spoof it;\n- Lua 5.2+ loaders receive the resolved filename as loader data, and Lua\n  5.4/5.5 return it as the second result on a cold load;\n- `require` indexes a non-table registry `_LOADED` value through its\nmetatable;\n- Lua 5.1 uses its reference 100-hop index limit while later profiles\nuse 2000;\n- re-running `CoreModules.LoadMethods` preserves the registry cache;\nalternate\nglobals get their own `package.loaded`, and module registration there\ncannot\n  overwrite primary entries;\n- module loaders run through the library-callback path so their work\nshares the\ncaller's sandbox instruction budget and cannot yield across the\nreference\nC-call boundary; host `AutoYieldCounter` slicing intentionally does not\napply\n  to the nested module body.\n\nA third review round added:\n\n- a per-script native-call depth bound, applied before cache hooks, so\nrecursive\n`require` raises `C stack overflow` instead of terminating the CLR\nprocess;\n- version-exact hook limits: 100 links without terminal inspection on\nLua\n5.1/5.2, 2000 links with terminal raw-slot access on 5.3+, while the\ntable\n  library keeps its existing compatibility path;\n- registry `_LOADED` `__index` and userdata `__index` hook handling;\n- private `package.loaded` tables and caller-environment resolution for\n  alternate globals;\n- a regression proving a valid 17-module chain still loads, with 24 as\nthe\n  conservative host-stack bound for Mono/IL2CPP and macOS;\n- caller environments without a `package` table fall back to the\nregistry cache\n  instead of failing.\n\n## Measured impact\n\nLive managed bytes for 32 `new Script(Lua54, Complete)` instances, best\nof two\nbatches on Linux x64, clean `4f240b7d` baseline vs this branch:\n\n| Metric | Before | After | Delta |\n| --- | ---: | ---: | ---: |\n| Retained bytes/script | 94,910 B | **80,998 B** | −13,912 B |\n| Allocated bytes/script | 167,092 B | **137,468 B** | −29,624 B |\n\nThe retained-state gate tightened from 100 KiB to 90 KiB.\n\n## Verification\n\n- `./scripts/test/quick.sh --full` — **16,762 passed, 0 failed**.\n- Focused `LoadModule` suite — **255/255 passed**, all Lua 5.1–5.5.\n- Scoped LoadModule Lua fixture comparison — 0 mismatches on 5.1, 5.2,\n5.3,\n5.4, and 5.5 (15 matches on 5.1, 10 on each later profile); every\nextracted\n  fixture for the new behavior matches reference Lua.\n- Remote debugger TUnit suite — **74/74 passed**.\n- Full CI corpus on the previous revision — **0 mismatches on every\nprofile**\nand **0 new both-error entries**. The ratchet baseline was refreshed\nfrom\n  those artifacts; the next run verifies the loader-data changes.\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage\n  built successfully.\n- `dotnet tool run csharpier check .` — clean.\n- `bash ./scripts/dev/pre-commit.sh` — passed (commit hook run).\n- VM hot-path allocation lint, suppression lint, Lua fixture metadata\nvalidation,\n  and PLAN hygiene — clean.\n\nFull local corpus mismatches outside the changed scope are pre-existing\nlocal\nreference differences: `string.format` space/zero padding, deferred\n`setvbuf`\nstdout capture on the local CLI path, the previously documented 5.4\ntable /\nclosing-value cases, and 5.5 `warn` line-count differences. The\n`string.format`\nand `setvbuf` outputs are identical on a clean `4f240b7d` worktree. No\nnew\n`require` or script-construction mismatch was observed.\n\n## Follow-ups\n\n- Phase A5 remains open for the fib/Hanoi throughput targets; #286 only\ncloses\n  the script-construction lifecycle gate.\n- Detailed inventory and measurements are recorded in\n  `progress/session-244-native-require.md`.",
+          "timestamp": "2026-12-02T15:35:13-08:00",
+          "tree_id": "9c735b07ac17c7a5bb48d69f35547ad49b915b3f",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/1eb353a14f95b496078a29c28d38b068deed569d"
+        },
+        "date": 1796254842292,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 462.809,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 520.393,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 502.272,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 635.796,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 680.115,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 665.843,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 682.704,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 729.18,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 748.05,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 725.424,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 813.217,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 759.715,
             "unit": "ns",
             "extra": ""
           }
