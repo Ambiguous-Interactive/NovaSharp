@@ -1306,7 +1306,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public object AdditionalData
         {
-            get { return _sharedState?.AdditionalData; }
+            get { return Volatile.Read(ref _sharedState)?.AdditionalData; }
             set { EnsureSharedState().AdditionalData = value; }
         }
 

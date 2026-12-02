@@ -49,10 +49,10 @@ machine, same .NET 8 runtime.
 | --------- | -------------: | -------------: |
 | `None`    | 133,896 B      | 2,800 B        |
 | `Default` | 231,292 B      | 83,932 B       |
-| `Complete`| **242,496 B**  | **93,696 B**   |
+| `Complete`| **242,496 B**  | **94,072 B**   |
 
 `new Script(Complete)` also stopped allocating and doubling the 16,384-slot
-array: construction dropped from 314,796 B to 165,237 B allocated per
+array: construction dropped from 314,796 B to 165,616 B allocated per
 operation and from ~211 us to ~160 us per operation. Cold `LoadString` is
 unchanged (3,760 B, ~2.5 us per chunk), because compiled chunks share the
 script's bytecode buffer.
@@ -60,8 +60,8 @@ script's bytecode buffer.
 ## Regression coverage
 
 - `AllocationBaselineTUnitTests.ScriptConstructionRetainsLessThanTheA5Budget`
-  samples the managed heap around 16 retained scripts and fails above
-  102,400 B/script. It reports 242,496 on `c9a0cd8a` and 93,696 on this branch.
+  samples the managed heap around 32 retained scripts and fails above
+  102,400 B/script. It reports 242,496 on `c9a0cd8a` and 94,072 on this branch.
 - `CallbackFunctionTUnitTests.BindToScriptSharesAdditionalDataWrittenAfterBinding`
   proves a write through the unbound callback after a script binding is still
   visible to the bound clone, which is the behavior the lazy shared cell must
@@ -71,23 +71,46 @@ script's bytecode buffer.
   identity, distinctness, and the `io.input()`/`io.output()` defaults. Its
   extracted fixture `IoStdHandleUserDataTUnitTests/StdHandlesResolveOnFirstAccess.lua`
   returns six `true` values on reference Lua 5.1–5.5.
+- `IoStdHandleUserDataTUnitTests.StdHandlesBindTheStreamsCapturedAtConstruction`
+  (all Lua versions) mutates `Options.Stdout` after construction and proves the
+  first `io.write` still lands in the construction-time stream. It fails on a
+  version that resolves options at first access (0 bytes written to the captured
+  stream) and passes with the standard-stream snapshot.
+
+## Review hardening
+
+An independent review found that resolving `Options.Std*` and the platform
+stream at first access changed *which* stream the handles bind to when a host
+mutated options or swapped `Script.GlobalOptions.Platform` after construction.
+The fix snapshots the three resolved streams at `NovaSharpInit` in a per-script
+`ConditionalWeakTable` holder (about 376 B/script) and builds only the buffered
+wrappers lazily, so the deferred handles bind exactly what the eager
+implementation bound. A repeated init replaces the snapshot and clears the
+cached handles, matching the eager overwrite behavior.
+`StdHandlesBindTheStreamsCapturedAtConstruction` proves the capture timing: it
+fails with 0 bytes on a first-access-options variant and passes here. The
+review's other nits were applied: the `AdditionalData` getter now reads the
+shared cell with `Volatile.Read`, and the retained gate samples 32 scripts
+instead of 16. The only remaining observable difference is that the internal
+`_STD_*` registry keys appear on first access; they are NovaSharp-private state
+rather than Lua's registry contract, and the code remark documents it.
 
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
 - `./scripts/test/quick.sh --full` — 16,615 passed, 0 failed.
-- Focused: `AllocationBaseline` 8/8 (new gate reports 93,696 B),
+- Focused: `AllocationBaseline` 8/8 (new gate reports 94,072 B),
   `CallbackFunction` 26/26, `IoStdHandleUserData` on all Lua versions.
-- Full Lua corpus against reference Lua 5.1–5.5 (2,607 fixtures, 2,152
+- Full Lua corpus against reference Lua 5.1–5.5 (2,608 fixtures, 2,153
   extracted snippets):
-  - 5.1: 1,049 match / 237 both-error / 0 mismatch
-  - 5.2: 839 / 179 / 0
-  - 5.3: 1,023 / 293 / 0
-  - 5.4: 1,144 / 302 / 2 (pre-existing local-reference
+  - 5.1: 1,050 match / 237 both-error / 0 mismatch
+  - 5.2: 840 / 179 / 0
+  - 5.3: 1,024 / 293 / 0
+  - 5.4: 1,145 / 302 / 2 (pre-existing local-reference
     `OperationsUseVersionedIndexingAndLength` and
     `GenericForClosingValueFollowsLexicalExitOrder` cases; CI builds Lua 5.4
     from source and does not reproduce them, as in sessions 241 and 242)
-  - 5.5: 1,197 / 314 / 0
+  - 5.5: 1,198 / 314 / 0
 - `bash scripts/packaging/build-unity-package.sh` — the netstandard2.1 Unity
   package builds.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean (12

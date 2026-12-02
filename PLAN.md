@@ -29,7 +29,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    paths free of exception-driven control flow.
    Coroutine resume arguments and status tuples now borrow processor-owned
    storage; multi-value round trips keep one owned yield tuple (#279).
-   `new Script()` retains 93,696 B after the loop-stack, callback-state, and
+   `new Script()` retains 94,072 B after the loop-stack, callback-state, and
    lazy-`io`-handle reductions
    ([#281](https://github.com/Ambiguous-Interactive/NovaSharp/issues/281)).
    Profile a compact hot/cold frame split before renewing the rejected full

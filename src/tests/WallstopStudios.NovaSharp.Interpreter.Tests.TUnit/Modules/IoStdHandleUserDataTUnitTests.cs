@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
+    using System.IO;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -84,6 +85,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             {
                 await Assert.That(result.Tuple[i].Boolean).IsTrue().ConfigureAwait(false);
             }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task StdHandlesBindTheStreamsCapturedAtConstruction(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream constructionStream = new();
+            using MemoryStream replacementStream = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = constructionStream,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+
+            // io.stdout materializes on first use, but it must bind the stream captured when the
+            // io module opened, not a later mutation of the options.
+            script.Options.Stdout = replacementStream;
+            script.DoString("io.write('captured')");
+
+            await Assert.That(constructionStream.Length).IsEqualTo(8L).ConfigureAwait(false);
+            await Assert.That(replacementStream.Length).IsEqualTo(0L).ConfigureAwait(false);
         }
 
         [Test]

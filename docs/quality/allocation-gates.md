@@ -49,7 +49,9 @@ Session 243 removed the three retained owners that kept `new Script()` at
 242,496 B: the per-`ByteCode` `LoopTracker` pre-sized 16,384 loop slots
 (131,072 B), one `CallbackFunction.SharedState` per registered callback
 (8,784 B), and the eagerly created standard `io` handles with their buffered
-reader/writer state (7,872 B). The measured retained delta is 93,696 B.
+reader/writer state (7,872 B). The io streams themselves are still captured
+when the module opens, so the deferred wrappers bind the same host streams.
+The measured retained delta is 94,072 B.
 
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte

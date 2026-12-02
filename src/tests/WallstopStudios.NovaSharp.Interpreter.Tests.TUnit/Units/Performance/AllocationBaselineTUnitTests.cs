@@ -47,7 +47,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
         private const long ScriptConstructionRetainedBudgetBytes = 100 * 1024;
-        private const int RetainedScriptSampleCount = 16;
+        private const int RetainedScriptSampleCount = 32;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
@@ -306,8 +306,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 GC.KeepAlive(new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete));
             }
 
-            // A one-off runtime allocation can land inside a batch; take the cleanest sample, the
-            // same first-clean-window rule the allocation gates use.
+            // A one-off runtime allocation can land inside a batch; take the cleanest of two
+            // batches, mirroring the allocation gates' first-clean-window rule.
             long perScriptBytes = Math.Min(
                 MeasureRetainedScriptBytes(),
                 MeasureRetainedScriptBytes()
