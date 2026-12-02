@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2163,
+  "total_snippets": 2164,
   "novasharp_only": 524,
-  "comparable": 1639,
+  "comparable": 1640,
   "by_version": {
-    "5.1": 1060,
-    "5.2": 779,
-    "5.3": 1027,
-    "5.4": 1142,
-    "5.5": 1191
+    "5.1": 1062,
+    "5.2": 780,
+    "5.3": 1028,
+    "5.4": 1143,
+    "5.5": 1192
   },
   "snippets": [
     {
@@ -24059,19 +24059,6 @@
       "expects_error": false
     },
     {
-      "path": "LoadModuleTUnitTests/RequireHonorsLoadedTableNewIndexMetamethod.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:134",
-      "test": "LoadModuleTUnitTests.RequireHonorsLoadedTableNewIndexMetamethod",
-      "lua_versions": [
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "LoadModuleTUnitTests/RequireReadsRegistryLoadedTableAfterPackageGlobalReplacement.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:83",
       "test": "LoadModuleTUnitTests.RequireReadsRegistryLoadedTableAfterPackageGlobalReplacement",
@@ -24103,6 +24090,34 @@
       "path": "LoadModuleTUnitTests/RequireReadsPrepopulatedPackageLoadedTable.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:105",
       "test": "LoadModuleTUnitTests.RequireReadsPrepopulatedPackageLoadedTable",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireCoercesModuleNameBeforeCacheLookup.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:328",
+      "test": "LoadModuleTUnitTests.RequireCoercesModuleNameBeforeCacheLookup",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireReadsRegistryLoadedTableWhenPackageGlobalIsNil.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:349",
+      "test": "LoadModuleTUnitTests.RequireReadsRegistryLoadedTableWhenPackageGlobalIsNil",
       "lua_versions": [
         "5.1",
         "5.2",

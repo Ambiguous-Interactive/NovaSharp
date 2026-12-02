@@ -1026,7 +1026,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                     package.Table.Set("loaded", loaded = LuaValue.NewTable(gtable.OwnerScript));
                 }
 
-                loaded.Table.Set(moduleNamespace, LuaValue.NewTable(table));
+                LoadModule.RegisterLoadedModule(
+                    gtable,
+                    loaded.Table,
+                    moduleNamespace,
+                    LuaValue.NewTable(table)
+                );
 
                 return table;
             }

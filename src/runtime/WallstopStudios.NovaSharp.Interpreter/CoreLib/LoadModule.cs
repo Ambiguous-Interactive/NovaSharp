@@ -9,7 +9,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
+    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
 
@@ -21,10 +23,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     public static class LoadModule
     {
         private const string RegistryLoadedTableKey = "_LOADED";
+        private const string RegistryRequireSentinelKey = "_NOVASHARP_REQUIRE_SENTINEL";
 
-        // Lua 5.1 stores a sentinel in the loaded table while a loader is running so a
-        // recursive require reports the module loop instead of growing the C stack.
-        private static readonly LuaValue RequireSentinel = LuaValue.NewTable(new Table(null));
+        // Lua 5.1 stores a non-indexable sentinel while a loader is running so a recursive
+        // require reports the module loop instead of growing the C stack. Cache one per script.
+        private static readonly IUserDataDescriptor RequireSentinelDescriptor =
+            new AutoDescribingUserDataDescriptor(typeof(object), "require sentinel");
 
         /// <summary>
         /// Initializes the `package` table with platform-specific defaults (notably `package.config`)
@@ -69,6 +73,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             Table registry = globalTable.OwnerScript?.Registry;
             registry?.Set(RegistryLoadedTableKey, loaded);
+        }
+
+        /// <summary>
+        /// Records a host-registered module in the package loaded table and in the registry
+        /// loaded table that <c>require</c> reads, matching Lua's <c>luaL_requiref</c> behavior.
+        /// </summary>
+        internal static void RegisterLoadedModule(
+            Table globalTable,
+            Table loadedTable,
+            string moduleName,
+            LuaValue moduleValue
+        )
+        {
+            if (loadedTable == null)
+            {
+                throw new System.ArgumentNullException(nameof(loadedTable));
+            }
+
+            loadedTable.Set(moduleName, moduleValue);
+
+            Script ownerScript = globalTable?.OwnerScript;
+            if (ownerScript == null)
+            {
+                return;
+            }
+
+            Table registry = ownerScript.Registry;
+            LuaValue registryLoaded = registry.RawGet(RegistryLoadedTableKey);
+            if (registryLoaded.Type != DataType.Table)
+            {
+                registry.Set(RegistryLoadedTableKey, LuaValue.NewTable(loadedTable));
+                return;
+            }
+
+            if (registryLoaded.Table != loadedTable)
+            {
+                registryLoaded.Table.Set(moduleName, moduleValue);
+            }
         }
 
         /// <summary>
@@ -686,25 +728,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         //require (modname)
         //----------------------------------------------------------------------------------------------------------------
-        //Loads the given module. The function starts by looking into the package.loaded table to determine whether
-        //modname is already loaded. If it is, then require returns the value stored at package.loaded[modname].
-        //Otherwise, it tries to find a loader for the module.
-        //
-        //To find a loader, require is guided by the package.loaders array. By changing this array, we can change
-        //how require looks for a module. The following explanation is based on the default configuration for package.loaders.
-        //
-        //First require queries package.preload[modname]. If it has a value, this value (which should be a function)
-        //is the loader. Otherwise require searches for a Lua loader using the path stored in package.path.
-        //If that also fails, it searches for a C loader using the path stored in package.cpath. If that also fails,
-        //it tries an all-in-one loader (see package.loaders).
-        //
-        //Once a loader is found, require calls the loader with a single argument, modname. If the loader returns any value,
-        //require assigns the returned value to package.loaded[modname]. If the loader returns no value and has not assigned
-        //any value to package.loaded[modname], then require assigns true to this entry. In any case, require returns the
-        //final value of package.loaded[modname].
-        //
-        //If there is any error loading or running the module, or if it cannot find any loader for the module, then require
-        //signals an error.
+        //Loads the given module. Require reads the registry _LOADED table (the same table exposed
+        //as package.loaded by NovaSharpInit) and returns a truthy cached entry. Otherwise it resolves
+        //the module through the script loader, calls the returned chunk with the module name, and
+        //stores the first result in _LOADED. Lua 5.1 keeps its load sentinel; 5.2+ substitute true
+        //when the loader leaves the entry nil.
         /// <summary>
         /// Implements Lua's native <c>require</c>: resolves the loader through the script loader,
         /// invokes it with the module name, and caches the result in the registry loaded table.
@@ -750,11 +778,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             bool usesSentinel =
                 LuaVersionDefaults.Resolve(script.CompatibilityVersion)
                 == LuaCompatibilityVersion.Lua51;
+            LuaValue sentinel = usesSentinel ? GetRequireSentinel(script) : LuaValue.Nil;
             Processor processor = executionContext.NativeInstructionBudgetProcessor;
             LuaValue cached = TableIndexAccess.Get(executionContext, processor, loaded, moduleName);
             if (cached.CastToBool())
             {
-                if (usesSentinel && IsRequireSentinel(cached))
+                if (usesSentinel && IsRequireSentinel(cached, sentinel))
                 {
                     throw new ScriptRuntimeException(
                         "loop or previous error loading module '{0}'",
@@ -770,13 +799,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue loader = script.RequireModule(moduleName.String);
             if (usesSentinel)
             {
-                TableIndexAccess.Set(
-                    executionContext,
-                    processor,
-                    loaded,
-                    moduleName,
-                    RequireSentinel
-                );
+                TableIndexAccess.Set(executionContext, processor, loaded, moduleName, sentinel);
             }
 
             LuaValue result = executionContext.Call(loader, moduleName).ToScalar();
@@ -793,7 +816,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             if (usesSentinel)
             {
-                if (IsRequireSentinel(loadedResult))
+                if (IsRequireSentinel(loadedResult, sentinel))
                 {
                     loadedResult = LuaValue.True;
                     TableIndexAccess.Set(
@@ -814,9 +837,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return loadedResult;
         }
 
-        private static bool IsRequireSentinel(LuaValue value)
+        private static LuaValue GetRequireSentinel(Script script)
         {
-            return value.HasSameReferenceIdentity(RequireSentinel);
+            LuaValue sentinel = script.Registry.RawGet(RegistryRequireSentinelKey);
+            if (sentinel.Type == DataType.UserData)
+            {
+                return sentinel;
+            }
+
+            sentinel = UserData.Create(script, new object(), RequireSentinelDescriptor);
+            script.Registry.Set(RegistryRequireSentinelKey, sentinel);
+            return sentinel;
+        }
+
+        private static bool IsRequireSentinel(LuaValue value, LuaValue sentinel)
+        {
+            return value.HasSameReferenceIdentity(sentinel);
         }
 
         private static LuaValue LoadFromStandardInput(Script script, Table globalContext)

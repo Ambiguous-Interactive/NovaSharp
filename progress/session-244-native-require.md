@@ -30,14 +30,18 @@ callback:
   indexing chain moved from `TableModule` into the shared internal
   `TableIndexAccess` helper so table library operations and `require` use the
   same semantics.
-- Truthy cache entries return immediately; Lua 5.1 keeps its load sentinel and
-  reports `loop or previous error loading module '...'` on recursive loads,
-  while 5.2+ leaves the sentinel out.
+- Truthy cache entries return immediately; Lua 5.1 keeps a per-script,
+  non-indexable userdata load sentinel and reports
+  `loop or previous error loading module '...'` on recursive or previous-error
+  loads, while 5.2+ leaves the sentinel out.
 - Loader returns `nil` become `true` in 5.2+; Lua 5.1 only substitutes `true`
-  when the sentinel is still present, matching the reference implementation.
+  when its sentinel is still present, matching the reference implementation.
 - Module names are validated/coerced before the cache lookup.
 - `debug.getinfo(require, 'S')` now reports `what == "C"`, source `=[C]`, and
   `linedefined == -1`; `setfenv` rejects it as a C function.
+- `ModuleRegister` now records host-registered modules in the registry
+  `_LOADED` table as well as `package.loaded`, so dynamic registration still
+  works after a script replaces `package.loaded`.
 - Removed the superseded `LoadModule.REQUIRE` string and
   `LoadModule.RequireClrCore`/`__require_clr_impl` host helper from the public
   API baseline instead of keeping compatibility shims.
@@ -73,26 +77,56 @@ C# (`LoadModuleTUnitTests`):
 - `RequireReadsPrepopulatedPackageLoadedTable` — all versions.
 - `RequireCachesTrueWhenLoaderReturnsNothing` — all versions.
 - `RequireHonorsLoadedTableIndexMetamethod` — all versions.
-- `RequireHonorsLoadedTableNewIndexMetamethod` — 5.2+.
-- `RequireDetectsLua51ModuleLoadLoops` — 5.1 sentinel/error behavior.
+- `RequireHonorsLoadedTableNewIndexMetamethod` — 5.2+ custom loader.
+- `RequireLua51SentinelDrivesNewIndexBeforeLoaderResult` — 5.1 sentinel order.
+- `RequireDetectsLua51ModuleLoadLoops` — 5.1 recursive loads.
+- `RequireReportsPreviousLua51LoaderErrorOnNextCall` — 5.1 retained sentinel.
+- `RequireUsesPerScriptUserdataSentinel` — two 5.1 scripts cannot share it.
+- `RequireCoercesModuleNameBeforeCacheLookup` — all versions.
+- `RequireReadsRegistryLoadedTableWhenPackageGlobalIsNil` — all versions.
+- `ModuleRegisterTUnitTests.RegisterModuleTypeUpdatesRegistryLoadedAfterPackageReplacement`.
 
-Extracted Lua fixtures cover the metadata, registry, pre-populated cache,
-`__index`, and 5.2+ `__newindex` cases. Existing callers in
-`ModuleRegisterTUnitTests`, `ScriptCompilationCacheTUnitTests`,
-`ParserTUnitTests`, `SourceRefTUnitTests`, and
-`ProcessorResourceManagementTUnitTests` were updated where they had encoded the
-old compiled-wrapper source count or synthetic root-chunk assumption.
+Extracted Lua fixtures cover the self-contained metadata, registry, package-nil,
+pre-populated cache, module-name coercion, and `__index` cases. Cases that need a
+custom `IScriptLoader` stay as C# tests and are built with `LoadFunction` so the
+corpus extractor does not emit a non-self-contained fixture. Existing callers in
+`ScriptCompilationCacheTUnitTests`, `ParserTUnitTests`, `SourceRefTUnitTests`,
+and `ProcessorResourceManagementTUnitTests` were updated where they had encoded
+the old compiled-wrapper source count or synthetic root-chunk assumption.
+
+## Review hardening
+
+An independent adversarial review found three material issues, all fixed in the
+same PR:
+
+1. The first 5.1 sentinel was a process-wide mutable table, so a `__newindex`
+   hook in one `Script` could observe or mutate state from another. The sentinel
+   is now a per-script userdata cached in that script's registry; a two-script
+   test proves the wrappers are distinct and non-indexable.
+2. One extracted `__newindex` fixture depended on the C# test's custom
+   `IScriptLoader`, so it failed as a standalone Lua program. The C# test now
+   uses `LoadFunction` and the fixture was removed; the remaining fixtures are
+   self-contained and match reference Lua.
+3. `ModuleRegister` only updated `package.loaded`, so host-registered modules
+   disappeared from `require` after a script replaced `package.loaded`. It now
+   mirrors the entry into the registry `_LOADED` table, with a regression test.
+
+The review also asked for the previously untested 5.1 previous-error sentinel,
+5.1 `__newindex` ordering, module-name coercion, and `package = nil` cases; those
+now have direct tests.
 
 ## Verification
 
-- Focused `LoadModule` suite: 203/203 passed, all Lua 5.1–5.5.
-- `./scripts/test/quick.sh --full`: 16,700 passed, 0 failed.
+- Focused `LoadModule` suite: 216/216 passed, all Lua 5.1–5.5.
+- `./scripts/test/quick.sh --full`: 16,718 passed, 0 failed.
 - Remote debugger TUnit suite: 74/74 passed.
 - Full Lua fixture corpus: scoped `LoadModuleTUnitTests` comparisons matched on
-  5.1–5.5; implementation mismatches outside that scope are pre-existing
-  local-reference differences (same output on a 4f240b7d baseline for the
-  `string.format` and `Setvbuf` cases; the 5.4 table/closing-value and 5.5
-  `warn` cases were already present in the committed comparison artifacts).
+  5.1–5.5 (13 5.1 matches, 8 matches on each later profile, 0 mismatches).
+  The full local run reported **0 new both-error entries** on every profile;
+  implementation mismatches outside that scope are pre-existing local-reference
+  differences (same output on a 4f240b7d baseline for the `string.format` and
+  `Setvbuf` cases; the 5.4 table/closing-value and 5.5 `warn` cases were already
+  present in the committed comparison artifacts).
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
 - `bash scripts/packaging/build-unity-package.sh`: netstandard2.1 Unity package
   built successfully with the interpreter and companion assemblies.

@@ -105,6 +105,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RegisterModuleTypeUpdatesRegistryLoadedAfterPackageReplacement(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            script.Globals.Get("package").Table.Set("loaded", LuaValue.NewTable(script));
+
+            script.Globals.RegisterModuleType(typeof(ScriptFieldCacheProbeModule));
+
+            LuaValue function = script.LoadFunction(
+                "function() return require('script_field_cache_probe').answer() end"
+            );
+            LuaValue result = script.Call(function);
+
+            await Assert.That(result.Number).IsEqualTo(77d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RegisterModuleTypeAcceptsArgumentViewCallbacks(
             LuaCompatibilityVersion version
         )
