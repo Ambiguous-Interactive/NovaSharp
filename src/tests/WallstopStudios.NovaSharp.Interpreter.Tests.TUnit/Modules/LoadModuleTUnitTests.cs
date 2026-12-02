@@ -33,7 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             LuaValue requireFunc = script.Globals.Get("require");
 
-            await Assert.That(requireFunc.Type).IsEqualTo(DataType.Function);
+            await Assert.That(requireFunc.Type).IsEqualTo(DataType.ClrFunction);
 
             LuaValue first = script.Call(requireFunc, LuaValue.NewString("modules.sample"));
             LuaValue second = script.Call(requireFunc, LuaValue.NewString("modules.sample"));
@@ -42,6 +42,182 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(first.Table.Get("value").String).IsEqualTo("modules.sample");
             await Assert.That(loader.LoadCount).IsEqualTo(1);
             await Assert.That(second.Table).IsSameReferenceAs(first.Table);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReportsNativeFunctionMetadata(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue info = script.DoString(
+                @"
+                local info = debug.getinfo(require, 'S')
+                assert(info.what == 'C', 'require should report C metadata')
+                assert(info.source == '=[C]', 'require source should be [C]')
+                assert(info.short_src == '[C]', 'require short source should be [C]')
+                assert(info.linedefined == -1, 'require should have no definition line')
+                assert(info.lastlinedefined == -1, 'require should have no end line')
+                return info
+                "
+            );
+
+            await Assert.That(info.Type).IsEqualTo(DataType.Table);
+            await Assert.That(info.Table.Get("what").String).IsEqualTo("C");
+            await Assert.That(info.Table.Get("source").String).IsEqualTo("=[C]");
+            await Assert.That(info.Table.Get("short_src").String).IsEqualTo("[C]");
+            await Assert.That(info.Table.Get("linedefined").Number).IsEqualTo(-1d);
+            await Assert.That(info.Table.Get("lastlinedefined").Number).IsEqualTo(-1d);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsRegistryLoadedTableAfterPackageGlobalReplacement(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody = "return function(name) return name end",
+            };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue result = script.DoString(
+                @"
+                local loaded = debug.getregistry()._LOADED
+                loaded['registry.module'] = 'cached'
+                package.loaded = {}
+                local result = require('registry.module')
+                assert(result == 'cached', 'require should read the registry loaded table')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("cached");
+            await Assert.That(loader.LoadCount).IsEqualTo(0);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireReadsPrepopulatedPackageLoadedTable(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                package.loaded['preloaded.module'] = 'preloaded'
+                local result = require('preloaded.module')
+                assert(result == 'preloaded', 'require should use package.loaded')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("preloaded");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireCachesTrueWhenLoaderReturnsNothing(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new() { ModuleBody = "return nil" };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue requireFunc = script.Globals.Get("require");
+            LuaValue result = script.Call(requireFunc, LuaValue.NewString("nil.module"));
+
+            LuaValue cached = script
+                .Globals.Get("package")
+                .Table.Get("loaded")
+                .Table.Get("nil.module");
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Boolean);
+            await Assert.That(result.Boolean).IsTrue();
+            await Assert.That(loader.LoadCount).IsEqualTo(1);
+            await Assert.That(cached.Boolean).IsTrue();
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireHonorsLoadedTableIndexMetamethod(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody = "return function(name) return name end",
+            };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue result = script.DoString(
+                @"
+                local loaded = debug.getregistry()._LOADED
+                setmetatable(loaded, {
+                    __index = function(_, key)
+                        if key == 'indexed.module' then
+                            return 'from_index'
+                        end
+                    end,
+                })
+                local result = require('indexed.module')
+                assert(result == 'from_index', 'require should follow the loaded __index')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("from_index");
+            await Assert.That(loader.LoadCount).IsEqualTo(0);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task RequireHonorsLoadedTableNewIndexMetamethod(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            RecordingScriptLoader loader = new() { ModuleBody = "return 'value'" };
+            script.Options.ScriptLoader = loader;
+
+            LuaValue result = script.DoString(
+                @"
+                local loaded = debug.getregistry()._LOADED
+                setmetatable(loaded, {
+                    __newindex = function(target, key, value)
+                        rawset(target, key, 'stored_' .. tostring(value))
+                    end,
+                })
+                local result = require('indexed.module')
+                assert(result == 'stored_value', 'require should follow the loaded __newindex')
+                return result
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("stored_value");
+            await Assert.That(loader.LoadCount).IsEqualTo(1);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        public async Task RequireDetectsLua51ModuleLoadLoops(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody = "return require('loop.module')",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('loop.module') end");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .Contains("loop or previous error loading module 'loop.module'");
         }
 
         [global::TUnit.Core.Test]

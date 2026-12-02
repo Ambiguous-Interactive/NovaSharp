@@ -676,7 +676,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             await Assert.That(script.Call(result1).Number).IsEqualTo(42).ConfigureAwait(false);
             await Assert.That(script.Call(result2).Number).IsEqualTo(42).ConfigureAwait(false);
             await Assert.That(script.CompilationCacheCount).IsEqualTo(0).ConfigureAwait(false);
-            await Assert.That(script.SourceCodeCount).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(script.SourceCodeCount).IsEqualTo(2).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

@@ -406,21 +406,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             Script firstScript = new Script(version, CoreModulePresets.Complete);
             Script secondScript = new Script(version, CoreModulePresets.Complete);
 
-            LuaValue firstRequire = firstScript.Globals.RawGet("require");
-            LuaValue secondRequire = secondScript.Globals.RawGet("require");
+            firstScript.Globals.RegisterModuleType(typeof(ScriptFieldCacheProbeModule));
+            secondScript.Globals.RegisterModuleType(typeof(ScriptFieldCacheProbeModule));
 
-            await Assert.That(firstRequire.Type).IsEqualTo(DataType.Function);
-            await Assert.That(secondRequire.Type).IsEqualTo(DataType.Function);
+            LuaValue firstAnswer = firstScript
+                .Globals.RawGet("script_field_cache_probe")
+                .Table.RawGet("answer");
+            LuaValue secondAnswer = secondScript
+                .Globals.RawGet("script_field_cache_probe")
+                .Table.RawGet("answer");
+
+            await Assert.That(firstAnswer.Type).IsEqualTo(DataType.Function);
+            await Assert.That(secondAnswer.Type).IsEqualTo(DataType.Function);
             await Assert
-                .That(firstRequire.Function)
-                .IsNotSameReferenceAs(secondRequire.Function)
+                .That(firstAnswer.Function)
+                .IsNotSameReferenceAs(secondAnswer.Function)
                 .ConfigureAwait(false);
             await Assert
-                .That(firstRequire.Function.OwnerScript)
+                .That(firstAnswer.Function.OwnerScript)
                 .IsSameReferenceAs(firstScript)
                 .ConfigureAwait(false);
             await Assert
-                .That(secondRequire.Function.OwnerScript)
+                .That(secondAnswer.Function.OwnerScript)
                 .IsSameReferenceAs(secondScript)
                 .ConfigureAwait(false);
         }

@@ -46,7 +46,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long CoroutineResumeMultiValueBudgetBytesPerOperation = 160;
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
-        private const long ScriptConstructionRetainedBudgetBytes = 100 * 1024;
+        private const long ScriptConstructionRetainedBudgetBytes = 90 * 1024;
         private const int RetainedScriptSampleCount = 32;
         private const long ScriptConstructionAllocatedBudgetBytes = 200 * 1024;
 

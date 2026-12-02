@@ -84,6 +84,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         public async Task CloseSymbolsSubsetThrowsWhenMetamethodMissing()
         {
             Script script = new();
+            script.LoadString("return nil");
             Processor processor = script.GetMainProcessorForTests();
             processor.ClearCallStackForTests();
 

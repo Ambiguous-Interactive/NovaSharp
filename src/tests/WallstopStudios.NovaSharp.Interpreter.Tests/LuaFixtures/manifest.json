@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2158,
+  "total_snippets": 2163,
   "novasharp_only": 524,
-  "comparable": 1634,
+  "comparable": 1639,
   "by_version": {
-    "5.1": 1056,
-    "5.2": 774,
-    "5.3": 1022,
-    "5.4": 1137,
-    "5.5": 1186
+    "5.1": 1060,
+    "5.2": 779,
+    "5.3": 1027,
+    "5.4": 1142,
+    "5.5": 1191
   },
   "snippets": [
     {
@@ -24034,6 +24034,75 @@
       "path": "IoStdHandleUserDataTUnitTests/SetvbufUnbufferedFlushesCapturedOutputBeforeFirstWrite.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:240",
       "test": "IoStdHandleUserDataTUnitTests.SetvbufUnbufferedFlushesCapturedOutputBeforeFirstWrite",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireHonorsLoadedTableIndexMetamethod.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:106",
+      "test": "LoadModuleTUnitTests.RequireHonorsLoadedTableIndexMetamethod",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireHonorsLoadedTableNewIndexMetamethod.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:134",
+      "test": "LoadModuleTUnitTests.RequireHonorsLoadedTableNewIndexMetamethod",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireReadsRegistryLoadedTableAfterPackageGlobalReplacement.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:83",
+      "test": "LoadModuleTUnitTests.RequireReadsRegistryLoadedTableAfterPackageGlobalReplacement",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireReportsNativeFunctionMetadata.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:53",
+      "test": "LoadModuleTUnitTests.RequireReportsNativeFunctionMetadata",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireReadsPrepopulatedPackageLoadedTable.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:105",
+      "test": "LoadModuleTUnitTests.RequireReadsPrepopulatedPackageLoadedTable",
       "lua_versions": [
         "5.1",
         "5.2",

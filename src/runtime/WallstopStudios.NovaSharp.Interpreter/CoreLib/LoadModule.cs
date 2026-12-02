@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
@@ -19,6 +20,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     [NovaSharpModule]
     public static class LoadModule
     {
+        private const string RegistryLoadedTableKey = "_LOADED";
+
+        // Lua 5.1 stores a sentinel in the loaded table while a loader is running so a
+        // recursive require reports the module loop instead of growing the C stack.
+        private static readonly LuaValue RequireSentinel = LuaValue.NewTable(new Table(null));
+
         /// <summary>
         /// Initializes the `package` table with platform-specific defaults (notably `package.config`)
         /// so the Lua loader pipeline behaves consistently across hosts.
@@ -61,7 +68,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             Table registry = globalTable.OwnerScript?.Registry;
-            registry?.Set("_LOADED", loaded);
+            registry?.Set(RegistryLoadedTableKey, loaded);
         }
 
         /// <summary>
@@ -699,15 +706,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         //If there is any error loading or running the module, or if it cannot find any loader for the module, then require
         //signals an error.
         /// <summary>
-        /// NovaSharp's host-side require entry point; it resolves modules through the script loader
-        /// and returns the compiled chunk. Lua's `require` wrapper in <see cref="REQUIRE"/> calls
-        /// into this helper.
+        /// Implements Lua's native <c>require</c>: resolves the loader through the script loader,
+        /// invokes it with the module name, and caches the result in the registry loaded table.
         /// </summary>
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 is the module name.</param>
-        /// <returns>Compiled module chunk.</returns>
-        [NovaSharpModuleMethod(Name = "__require_clr_impl")]
-        public static LuaValue RequireClrCore(
+        /// <returns>The cached or newly loaded module value.</returns>
+        [NovaSharpModuleMethod(Name = "require")]
+        public static LuaValue Require(
             ScriptExecutionContext executionContext,
             CallbackArguments args
         )
@@ -718,21 +724,99 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
-            Script s = executionContext.Script;
-            LuaValue v = args.AsType(
+            return Require(executionContext, new CallbackArgumentsView(args));
+        }
+
+        [NovaSharpModuleMethod(Name = "require")]
+        private static LuaValue Require(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
+        {
+            Script script = executionContext.Script;
+            LuaValue moduleName = args.AsType(
                 executionContext,
                 0,
-                "__require_clr_impl",
+                "require",
                 DataType.String,
                 false
             );
+            LuaValue loaded = script.Registry.RawGet(RegistryLoadedTableKey);
+            if (loaded.Type != DataType.Table)
+            {
+                throw ScriptRuntimeException.IndexType(loaded);
+            }
 
-            // Check module access restrictions
-            CheckModuleAccess(s, v.String);
+            bool usesSentinel =
+                LuaVersionDefaults.Resolve(script.CompatibilityVersion)
+                == LuaCompatibilityVersion.Lua51;
+            Processor processor = executionContext.NativeInstructionBudgetProcessor;
+            LuaValue cached = TableIndexAccess.Get(executionContext, processor, loaded, moduleName);
+            if (cached.CastToBool())
+            {
+                if (usesSentinel && IsRequireSentinel(cached))
+                {
+                    throw new ScriptRuntimeException(
+                        "loop or previous error loading module '{0}'",
+                        moduleName.String
+                    );
+                }
 
-            LuaValue fn = s.RequireModule(v.String);
+                return cached;
+            }
 
-            return fn; // tail call to dofile
+            CheckModuleAccess(script, moduleName.String);
+
+            LuaValue loader = script.RequireModule(moduleName.String);
+            if (usesSentinel)
+            {
+                TableIndexAccess.Set(
+                    executionContext,
+                    processor,
+                    loaded,
+                    moduleName,
+                    RequireSentinel
+                );
+            }
+
+            LuaValue result = executionContext.Call(loader, moduleName).ToScalar();
+            if (!result.IsNil)
+            {
+                TableIndexAccess.Set(executionContext, processor, loaded, moduleName, result);
+            }
+
+            LuaValue loadedResult = TableIndexAccess.Get(
+                executionContext,
+                processor,
+                loaded,
+                moduleName
+            );
+            if (usesSentinel)
+            {
+                if (IsRequireSentinel(loadedResult))
+                {
+                    loadedResult = LuaValue.True;
+                    TableIndexAccess.Set(
+                        executionContext,
+                        processor,
+                        loaded,
+                        moduleName,
+                        loadedResult
+                    );
+                }
+            }
+            else if (loadedResult.IsNil)
+            {
+                loadedResult = LuaValue.True;
+                TableIndexAccess.Set(executionContext, processor, loaded, moduleName, loadedResult);
+            }
+
+            return loadedResult;
+        }
+
+        private static bool IsRequireSentinel(LuaValue value)
+        {
+            return value.HasSameReferenceIdentity(RequireSentinel);
         }
 
         private static LuaValue LoadFromStandardInput(Script script, Table globalContext)
@@ -753,35 +837,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             return script.LoadStream(stdin, globalContext, "stdin");
         }
-
-        /// <summary>
-        /// Lua implementation of `require` that defers to <c>__require_clr_impl</c> for actual
-        /// module resolution while preserving the standard `package.loaded` semantics.
-        /// </summary>
-        [NovaSharpModuleMethod(Name = "require")]
-        public const string REQUIRE =
-            @"
-function(modulename)
-	if (package == nil) then package = { }; end
-	if (package.loaded == nil) then package.loaded = { }; end
-
-	local m = package.loaded[modulename];
-
-	if (m ~= nil) then
-		return m;
-	end
-
-local func = __require_clr_impl(modulename);
-
-	local res = func(modulename);
-
-	if (res == nil) then
-		res = true;
-	end
-
-	package.loaded[modulename] = res;
-
-	return res;
-end";
     }
 }
