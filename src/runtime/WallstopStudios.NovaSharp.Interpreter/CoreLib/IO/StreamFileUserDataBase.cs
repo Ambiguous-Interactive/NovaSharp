@@ -28,6 +28,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <summary>AutoFlush mode applied when a deferred writer is created.</summary>
         private bool _autoFlush = true;
 
+        /// <summary>
+        /// Trailing high surrogate held back from an auto-flushed write so the next write can
+        /// complete the pair. StreamWriter.Flush() finalizes its encoder, unlike AutoFlush.
+        /// </summary>
+        private char? _pendingHighSurrogate;
+
         /// <summary>True when the userdata has been closed.</summary>
         protected bool _isClosed;
 
@@ -92,13 +98,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (_streamWriterInstance == null && !_isInputMode)
             {
-                // AutoFlush keeps the encoder state across automatic flushes (a manual Flush
-                // finalizes a pending surrogate pair) and performs the same construction-time
-                // flush the eager writer did.
-                _streamWriterInstance = new StreamWriter(_streamInstance)
-                {
-                    AutoFlush = _autoFlush,
-                };
+                // AutoFlush is applied per write instead of through the property: the property's
+                // setter flushes immediately and would add a flush the eager path did not perform.
+                _streamWriterInstance = new StreamWriter(_streamInstance);
             }
 
             return _streamWriterInstance;
@@ -287,7 +289,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
 
-            GetWriter().Write(textToWrite);
+            StreamWriter writer = GetWriter();
+            if (_autoFlush)
+            {
+                WritePreservingSurrogatePairs(writer, textToWrite);
+                writer.Flush();
+            }
+            else
+            {
+                writer.Write(textToWrite);
+            }
+        }
+
+        /// <summary>
+        /// Writes text while holding back a trailing high surrogate, so an automatic flush cannot
+        /// split a surrogate pair that the next write completes.
+        /// </summary>
+        private void WritePreservingSurrogatePairs(StreamWriter writer, string value)
+        {
+            string text = value;
+            if (_pendingHighSurrogate.HasValue)
+            {
+                text = _pendingHighSurrogate.Value + text;
+                _pendingHighSurrogate = null;
+            }
+
+            if (!string.IsNullOrEmpty(text) && char.IsHighSurrogate(text[text.Length - 1]))
+            {
+                _pendingHighSurrogate = text[text.Length - 1];
+                text = text.Substring(0, text.Length - 1);
+            }
+
+            writer.Write(text);
+        }
+
+        private void FlushPendingSurrogate(StreamWriter writer)
+        {
+            if (_pendingHighSurrogate.HasValue)
+            {
+                writer.Write(_pendingHighSurrogate.Value);
+                _pendingHighSurrogate = null;
+            }
         }
 
         /// <inheritdoc />
@@ -304,6 +346,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             if (_streamWriterInstance != null)
             {
+                FlushPendingSurrogate(_streamWriterInstance);
                 _streamWriterInstance.Dispose();
             }
 
@@ -329,6 +372,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 if (_streamWriterInstance != null)
                 {
+                    FlushPendingSurrogate(_streamWriterInstance);
                     _streamWriterInstance.Flush();
                 }
                 else if (!_isInputMode)
@@ -356,7 +400,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             try
             {
-                _streamWriterInstance?.Flush();
+                if (_streamWriterInstance != null)
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                    _streamWriterInstance.Flush();
+                }
 
                 if (whence != null)
                 {
@@ -410,16 +458,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     // backing stream); keep that for output buffered before the first write.
                     if (_streamWriterInstance != null)
                     {
-                        _streamWriterInstance.AutoFlush = true;
+                        FlushPendingSurrogate(_streamWriterInstance);
+                        _streamWriterInstance.Flush();
                     }
                     else if (!_isInputMode)
                     {
                         _streamInstance.Flush();
                     }
-                }
-                else if (_streamWriterInstance != null)
-                {
-                    _streamWriterInstance.AutoFlush = false;
                 }
 
                 _autoFlush = autoFlush;

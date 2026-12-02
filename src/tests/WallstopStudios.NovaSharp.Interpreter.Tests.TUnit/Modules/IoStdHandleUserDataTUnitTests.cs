@@ -212,6 +212,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task StdOutFlushesCapturedStreamAtConstruction(LuaCompatibilityVersion version)
+        {
+            using FlushTrackingStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+
+            // The eager StreamWriter flushed its captured stream when AutoFlush was enabled during
+            // construction; keep that for hosts that hand in buffered output.
+            await Assert.That(stdout.FlushCount).IsGreaterThan(0).ConfigureAwait(false);
+            GC.KeepAlive(script);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task UnreadableStdInFailsAtConstruction(LuaCompatibilityVersion version)
         {
             using WriteOnlyStream stdin = new();

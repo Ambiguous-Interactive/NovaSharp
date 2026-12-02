@@ -121,10 +121,11 @@ eager writer's construction flush: `CreateInputStream`/`CreateOutputStream`
 now reject null/unreadable/unwritable streams at the same point the eager
 `StreamReader`/`StreamWriter` did. A fifth round showed that a manual
 `StreamWriter.Flush()` after each write finalizes the encoder and corrupts
-surrogate pairs split across writes, so the deferred writer uses
-`StreamWriter.AutoFlush` (which keeps encoder state) and the construction flush
-happens when the writer is created; `setvbuf('no')` flushes host-buffered
-output before the first write. All paths are covered by all-version tests. The other nits were applied too: the `AdditionalData` getter
+surrogate pairs split across writes. The deferred writer now holds back a
+trailing high surrogate itself and flushes after each write, which preserves
+the eager handle's two-flush sequence (construction plus first write) and the
+encoder state; `setvbuf('no')` flushes host-buffered output before the first
+write. All paths are covered by all-version tests. The other nits were applied too: the `AdditionalData` getter
 reads the shared cell with `Volatile.Read`, and the retained gate samples 32
 scripts. The only remaining observable difference is the CLR error text when
 writing to a host-disposed standard stream.
@@ -132,9 +133,9 @@ writing to a host-disposed standard stream.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,655 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,660 passed, 0 failed.
 - Focused: `AllocationBaseline` 8/8 (new gate reports 94,824 B),
-  `CallbackFunction` 26/26, `IoStdHandleUserData` 125/125 and `File` 136/136.
+  `CallbackFunction` 26/26, `IoStdHandleUserData` 130/130 and `File` 136/136.
 - Full Lua corpus against reference Lua 5.1–5.5 (2,613 fixtures, 2,158
   extracted snippets):
   - 5.1: 1,055 match / 237 both-error / 0 mismatch
