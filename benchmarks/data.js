@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796166110397,
+  "lastUpdate": 1796188173095,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7198,6 +7198,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 828.848,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c9a0cd8a82f87e647a89895fbe9bc19b9b466572",
+          "message": "perf: borrow coroutine tuple storage on resume and yield paths (#282)\n\n## Summary\n\nRemoves the per-step coroutine resume allocations that are safe to\nremove. Resume\narguments and `coroutine.resume` status/result tuples now borrow\nprocessor-owned\nbuffers, so the single-value ping-pong path and direct three-argument\nresumes\nallocate 0 B after warmup. Multi-value yield results stay owned: they\nleave the\ncoroutine processor before the module consumes them, so borrowing them\nwould need\na cross-thread lease protocol. The three-value round trip drops from\n392.69 B to\n120.77 B.\n\nThe buffers are only reused when no value-stack slot references the\ntuple. Tuples\nthat can outlive the value stack are copied at the escape boundaries:\n`RET`\n(before close handlers), CLR-callback continuations, direct\n`Coroutine.Resume`,\n`coroutine.wrap`, `Processor.Call`/`CallChunk`, public\n`CallbackFunction.Invoke`,\n`Script.Call` direct CLR callbacks, `ScriptExecutionContext` direct CLR\ncalls, and\nCLR-callback-coroutine results. Dynamic host contexts and the public\nlegacy module\noverload always receive fresh tuples. Escaping tuples are copied\nrecursively so\nnested borrowed values cannot alias, with a bounded node budget for\ncyclic or\nheavily shared host-created tuples.\n\nOnly nil/boolean/number/void resume results borrow, so strings, tables,\nuserdata,\nfunctions, and threads are never pinned by the cache. Resume-argument\nbuffers are\ncleared when a coroutine suspends without a stack reference, dies,\nerrors, closes,\nis recycled, or when the main processor unwinds an outermost call.\nPre-entry\nresume failures release only unreferenced buffers, so a failed\nself-resume cannot\nclear the running coroutine's pending results. The cache is capped at 16\nbuffers.\n\nLua-visible behavior and public signatures are unchanged.\n\nFixes #279. Advances #108. Opens #281 for the next A5 script-retention\nslice.\n\n## Measurements\n\nSame machine and .NET 8 runtime, best of 12–16 stopwatch rounds over\n4,096\noperations after warmup and blocking collections. Baseline is a worktree\nat\n`106fb7af`.\n\n| Path | Before | After |\n| --- | ---: | ---: |\n| `luaResume0` (0 args, one-value yield) | 0.84–0.97 us / 88.34 B |\n0.78–1.40 us / 0.34 B |\n| `luaResume3` (3 args, three-value round trip) | 1.19–1.26 us / 392.69\nB | 0.88–1.16 us / 120.77 B |\n| `pingPong` producer/consumer loop | 0.94–0.95 us / 88.65 B | 0.76–0.88\nus / 0.65 B |\n| `directResume3` (multi-value result) | 0.45–0.48 us / 240.01 B |\n0.44–0.48 us / 120.01 B |\n\nThe residual sub-1 B/op on zero-budget paths is runtime bookkeeping\nacross the\nlong window; the allocation gates measure zero. Direct host resume of a\nmulti-value yield retains one escaped result tuple, as it must; a\nsingle-value\ndirect resume is 0 B.\n\n## Gates\n\n- `AllocationBaselineTUnitTests` tightens coroutine create from 17,600\nto 1,024 B/op,\ncoroutine resume from 48 to 0, and adds a 160 B/op three-value\nround-trip gate.\n- `MultiValueCoroutineRoundTripAvoidsResumeAndResultTupleAllocations`\ngates the Lua\n  path below 160 B/op (measured 120), and\n`DirectResumeWithArgumentsAvoidsResumeTupleAllocation` gates direct\n3-argument\n  resume at 0 B while asserting the coroutine observes the arguments.\n- Public host boundaries have regression tests that hold `Script.Call`,\n`ScriptExecutionContext.Call`, public-module, failure, direct, wrapped,\nand\n  CLR-callback-coroutine resume results across later resumes.\n- The nested-yield fixture covers self-resume while a prior resume\nresult is\npending, and new fixtures cover nested yields, success/failure in one\nlist,\nreturned/wrapped tuple retention with distinct values, and close-handler\n  reentry during return.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — clean, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full` — 16,608 passed, 0 failed.\n- Focused: `CoroutineModule` 436/436, `ProcessorCoroutineModule`\n125/125,\n  `AllocationBaseline` 7/7.\n- Full Lua corpus (2,606 fixtures) against Lua 5.1–5.5: 0 new\nmismatches. 5.4\n  keeps the two pre-existing mismatches recorded in sessions 230/240.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1\npackage builds.\n- `check-vm-hotpath-allocations.py` (13 allowlisted),\n`check-suppressions.py`,\nfixture metadata 6/6, `check-plan-hygiene.py`, and CSharpier all clean.",
+          "timestamp": "2026-12-01T21:04:18-08:00",
+          "tree_id": "518449fa6aa91ebae63f60067f4b0e302a9738b8",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/c9a0cd8a82f87e647a89895fbe9bc19b9b466572"
+        },
+        "date": 1796188172633,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 381.107,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 415.137,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 417.996,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 521.288,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 560.175,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 554.233,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 559.666,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 615.732,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 597.32,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 629.267,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 630.106,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 649.15,
             "unit": "ns",
             "extra": ""
           }
