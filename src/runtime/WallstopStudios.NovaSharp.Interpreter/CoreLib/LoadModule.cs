@@ -78,7 +78,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             package.Table.Set("config", LuaValue.NewString(cfg));
 
-            Table registry = globalTable.OwnerScript?.Registry;
+            Script ownerScript = globalTable.OwnerScript;
+            Table primaryGlobals = ownerScript?.Globals;
+            bool isPrimaryGlobals =
+                ownerScript != null
+                && (primaryGlobals == null || ReferenceEquals(globalTable, primaryGlobals));
+            Table registry = isPrimaryGlobals ? ownerScript.Registry : null;
             LuaValue loaded = registry?.RawGet(RegistryLoadedTableKey) ?? LuaValue.Nil;
 
             if (loaded.Type != DataType.Table)
@@ -86,7 +91,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 loaded = package.Table.RawGet("loaded");
                 if (loaded.Type != DataType.Table)
                 {
-                    loaded = LuaValue.NewTable(globalTable.OwnerScript);
+                    loaded = LuaValue.NewTable(ownerScript);
                 }
 
                 registry?.Set(RegistryLoadedTableKey, loaded);
@@ -114,7 +119,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             loadedTable.Set(moduleName, moduleValue);
 
             Script ownerScript = globalTable?.OwnerScript;
-            if (ownerScript == null || !ReferenceEquals(globalTable, ownerScript.Globals))
+            if (ownerScript == null)
+            {
+                return;
+            }
+
+            Table primaryGlobals = ownerScript.Globals;
+            if (primaryGlobals != null && !ReferenceEquals(globalTable, primaryGlobals))
             {
                 return;
             }

@@ -130,8 +130,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = new Script(version, CoreModulePresets.Complete);
             Table primaryMath = script.Globals.Get("math").Table;
+            Table primaryLoaded = script.Registry.RawGet("_LOADED").Table;
             Table alternateGlobals = new(script);
 
+            alternateGlobals.RegisterCoreModules(CoreModules.LoadMethods);
+            Table alternateLoaded = alternateGlobals.Get("package").Table.Get("loaded").Table;
             alternateGlobals.RegisterModuleType(typeof(MathModule));
 
             LuaValue registryMath = script.Registry.RawGet("_LOADED").Table.RawGet("math");
@@ -140,6 +143,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                 LuaValue.NewString("math")
             );
 
+            await Assert
+                .That(alternateLoaded)
+                .IsNotSameReferenceAs(primaryLoaded)
+                .ConfigureAwait(false);
             await Assert
                 .That(registryMath.Table)
                 .IsSameReferenceAs(primaryMath)

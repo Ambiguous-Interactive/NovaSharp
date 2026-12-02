@@ -129,9 +129,9 @@ A second review round added the remaining reference details:
 - `require` indexes a non-table registry `_LOADED` value through its metatable
   instead of rejecting it before the hook;
 - Lua 5.1 uses its reference 100-hop index limit while later profiles use 2000;
-- re-running `CoreModules.LoadMethods` preserves the existing registry cache,
-  and module registration on alternate globals cannot overwrite the primary
-  script's registry entries;
+- re-running `CoreModules.LoadMethods` preserves the existing registry cache;
+  alternate globals receive their own `package.loaded`, and module registration
+  there cannot overwrite the primary script's registry entries;
 - module loaders run through the library-callback path so their work shares the
   caller's sandbox instruction budget and cannot yield across the reference
   C-call boundary. Host `AutoYieldCounter` slicing intentionally does not apply
