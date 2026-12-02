@@ -148,10 +148,10 @@ Found 216 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 662: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
-  - line 226: missing XML docs for `EnterProtectedClrCall()`
-  - line 231: missing XML docs for `LeaveProtectedClrCall()`
-  - line 872: missing XML docs for `class CoroutineSelfCloseException`
-  - line 874: missing XML docs for `CloseError`
+  - line 227: missing XML docs for `EnterProtectedClrCall()`
+  - line 232: missing XML docs for `LeaveProtectedClrCall()`
+  - line 900: missing XML docs for `class CoroutineSelfCloseException`
+  - line 902: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 57: missing XML docs for `Options`
   - line 58: missing XML docs for `Limit`

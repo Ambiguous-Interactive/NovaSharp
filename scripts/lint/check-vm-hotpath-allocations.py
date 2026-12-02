@@ -147,7 +147,7 @@ ALLOWLIST = [
     AllowedMatch(
         "new-luavalue-array",
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorTupleLeases.cs",
-        "BorrowTuple",
+        "AllocateBorrowedTuple",
         re.compile(r"new\s+LuaValue\s*\[\s*length\s*\]"),
         "Tuple buffers are allocated once per arity and reused while no value-stack slot references them.",
     ),

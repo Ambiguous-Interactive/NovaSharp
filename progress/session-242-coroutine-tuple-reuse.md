@@ -44,18 +44,18 @@ so coroutine creation does not pay for them.
 
 ## Measurements
 
-Same machine, same .NET 8 runtime, best of 16 stopwatch rounds over 4,096 operations after
-warmup and blocking collections. Baseline is a worktree at `106fb7af`; after is this
+Same machine, same .NET 8 runtime, best of 12–16 stopwatch rounds over 4,096 operations
+after warmup and blocking collections. Baseline is a worktree at `106fb7af`; after is this
 branch. `luaResume0` resumes a coroutine that yields one value; `luaResume3` passes three
 values and yields three; `pingPong` is the producer/consumer loop from the benchmark;
 `directResume3` calls `Coroutine.ResumeValues(1, 2, 3)` from C#.
 
 | Path | Before | After |
 | --- | ---: | ---: |
-| `luaResume0` | 0.84–0.97 us / 88.34 B | 0.78–1.07 us / 0.34 B |
-| `luaResume3` | 1.19–1.26 us / 392.69 B | 0.88–0.96 us / 0.77 B |
-| `pingPong` | 0.94–0.95 us / 88.65 B | 0.76 us / 0.65 B |
-| `directResume3` (multi-value yield) | 0.45–0.48 us / 240.01 B | 0.44–0.45 us / 120.01 B |
+| `luaResume0` | 0.84–0.97 us / 88.34 B | 0.78–1.40 us / 0.34 B |
+| `luaResume3` | 1.19–1.26 us / 392.69 B | 0.88–1.16 us / 0.77 B |
+| `pingPong` | 0.94–0.95 us / 88.65 B | 0.76–0.88 us / 0.65 B |
+| `directResume3` (multi-value yield) | 0.45–0.48 us / 240.01 B | 0.44–0.48 us / 120.01 B |
 
 The remaining 0.3–0.8 B/op is runtime bookkeeping in the long measurement window; the
 allocation gates measure a total of zero across their windows. `directResume3` retains
@@ -65,26 +65,36 @@ single-value direct resume measures 0 B and the resume arguments themselves borr
 ## Performance work
 
 - `ProcessorTupleLeases.cs`: per-processor same-arity buffer list, value-stack liveness
-  scan, escape copy, recycle clearing, and retained-byte accounting.
-- `ProcessorCoroutines.cs`: resume-argument borrowing, yielded-value borrowing, and the
-  scoped `AllowBorrowedYieldResult` flag used by the coroutine module.
+  scan, escape copy, a 16-buffer cap for adversarial nesting, release of unreferenced
+  values at suspension/death/recycle, and retained-byte accounting.
+- `ProcessorCoroutines.cs`: resume-argument borrowing, yielded-value borrowing, the
+  scoped `AllowBorrowedYieldResult` flag used by the coroutine module, and death-time
+  release of pinned values.
 - `CoroutineModule.Resume` now accepts the execution context, builds the status tuple
-  into the caller processor's buffer, and flattens a trailing nested tuple with the same
-  shapes as before. Failure tuples use the same path.
-- Escape copies in `ExecRet`, the CLR-callback continuation path, `Processor.Call`,
-  `CallChunkCore`, `Script.Call` for direct CLR callbacks, `ScriptExecutionContext.Call`,
-  and public `CallbackFunction.Invoke`.
+  into the caller processor's buffer for VM dispatches, and flattens a trailing nested
+  tuple with the same shapes as before. Failure tuples use the same path. The public
+  legacy overload and dynamic host contexts always receive fresh tuples.
+- Escape copies cover `ExecRet`, the CLR-callback continuation path, `Processor.Call`,
+  `CallChunkCore`, `Script.Call` for direct CLR callbacks, public
+  `CallbackFunction.Invoke`, and `ScriptExecutionContext.CompleteDirectClrCall`.
 - `YieldRequest.CopyValuesTo` exposes the fixed-arity yield values for a buffer fill
   without materializing the request's array.
 - `ProcessorMemoryStatistics` includes borrowed-buffer bytes.
-- `scripts/lint/check-vm-hotpath-allocations.py` allowlists the two deliberate buffer
+- `scripts/lint/check-vm-hotpath-allocations.py` allowlists the deliberate buffer
   allocations with their liveness/escape justifications.
 
 ## Regression coverage
 
 - `NestedResumeAndYieldTuplesPreserveValues` (all Lua versions) covers pending resume
   tuples across nested yields, a successful and failed `coroutine.resume` in the same
-  argument list, and repeated three-value round trips.
+  argument list, repeated three-value round trips, keyed table storage, and a vararg
+  pack of resume results.
+- `PublicScriptCallResultsSurviveSubsequentResumes`,
+  `FailureResumeResultsSurviveSubsequentResumes`,
+  `PublicModuleResumeResultsSurviveSubsequentResumes`, and
+  `ContextCallResultsSurviveSubsequentResumes` hold public `Script.Call`,
+  `coroutine.resume` failure, public module, and `ScriptExecutionContext.Call`
+  results across later resumes.
 - `DirectResumeResultsSurviveSubsequentResumes` and
   `WrappedResumeResultsSurviveSubsequentResumes` prove returned multi-value tuples keep
   their values after later resumes reuse the internal buffers.
@@ -94,17 +104,37 @@ single-value direct resume measures 0 B and the resume arguments themselves borr
   with three arguments at 0 B and proves the coroutine observes the arguments.
 - `MultiValueCoroutineRoundTripAvoidsPerResumeTupleAllocation` gates the Lua
   `coroutine.resume`/`yield` round trip at under 32 B/op (measured 0).
+- `ResumeFlattensResultsAndReportsSuccess` now re-reads the first result after the
+  second resume in both coroutine-module suites.
 - `AllocationBaselineTUnitTests` tightens coroutine create from 17,600 to 1,024 B/op,
   coroutine resume from 48 to 0, and adds `CoroutineResumeMultiValue` at 0.
 - Three extracted fixtures (`NestedResumeAndYieldTuplesPreserveValues`,
   `ReturnedResumeTupleSurvivesCloseHandlerResume`,
   `WrappedResumeResultsSurviveSubsequentResumes`) join the corpus.
 
+## Review hardening
+
+An adversarial review reproduced a host-visible corruption through public
+`Script.Call(coroutine.resume, ...)`: the dynamic execution context was bound to the
+main processor, so `coroutine.resume` borrowed a result tuple that escaped to the host.
+The fix treats dynamic execution contexts as host-facing (always fresh), makes the public
+legacy `CoroutineModule.Resume` overload non-borrowing, and copies in
+`ScriptExecutionContext.CompleteDirectClrCall` before a direct CLR call result returns to
+a host callback. Regression tests hold `Script.Call`, public-module, failure, and
+`ScriptExecutionContext.Call` results across later resumes.
+
+The same review flagged value retention and adversarial buffer growth. Buffers are now
+cleared when a coroutine suspends without a stack reference, dies, errors, closes, is
+recycled, or when the main processor's outermost call unwinds with an empty value stack.
+The borrow cache is capped at 16 buffers; beyond it tuples are allocated normally. The
+liveness remarks now state the value-stack ownership precondition explicitly.
+
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,583 passed, 0 failed.
-- Focused: `CoroutineModule` 399/399, `AllocationBaseline` 7/7.
+- `./scripts/test/quick.sh --full` — 16,603 passed, 0 failed.
+- Focused: `CoroutineModule` 431/431, `ProcessorCoroutineModule` 125/125,
+  `AllocationBaseline` 7/7.
 - Full Lua corpus against reference Lua 5.1–5.5 (2,606 fixtures):
   - 5.1: 1,048 match / 237 both-error / 0 mismatch
   - 5.2: 838 / 179 / 0

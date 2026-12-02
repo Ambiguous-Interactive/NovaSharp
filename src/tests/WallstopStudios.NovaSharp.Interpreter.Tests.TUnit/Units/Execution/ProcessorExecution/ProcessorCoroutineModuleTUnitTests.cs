@@ -770,6 +770,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(second.Tuple[0].Boolean).IsTrue();
             await Assert.That(second.Tuple[1].Number).IsEqualTo(7d);
             await Assert.That(second.Tuple[2].Number).IsEqualTo(8d);
+
+            // The first result must not alias a reused resume/result tuple.
+            await Assert.That(first.Tuple[1].String).IsEqualTo("yielded");
+            await Assert.That(first.Tuple[2].Number).IsEqualTo(42d);
         }
 
         [global::TUnit.Core.Test]

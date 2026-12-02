@@ -948,6 +948,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (outermostLeave)
                 {
+                    if (_parent == null && _valueStack.Count == 0)
+                    {
+                        ClearBorrowedTupleBuffers();
+                    }
+
                     Volatile.Write(ref _owningThreadId, -1);
                 }
             }

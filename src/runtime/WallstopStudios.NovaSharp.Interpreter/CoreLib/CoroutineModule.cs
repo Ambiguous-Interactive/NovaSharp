@@ -159,13 +159,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
-            return Resume(executionContext, new CallbackArgumentsView(args));
+            return ResumeCore(
+                executionContext,
+                new CallbackArgumentsView(args),
+                allowBorrowedResult: false
+            );
         }
 
         [NovaSharpModuleMethod(Name = "resume")]
         private static LuaValue Resume(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
+        )
+        {
+            return ResumeCore(executionContext, args, allowBorrowedResult: true);
+        }
+
+        private static LuaValue ResumeCore(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            bool allowBorrowedResult
         )
         {
             LuaValue handle = args.AsType(0, "resume", DataType.Thread);
@@ -194,7 +207,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     }
                 }
 
-                return BuildResumeResult(executionContext, ret);
+                LuaValue result = BuildResumeResult(executionContext, ret, allowBorrowedResult);
+                if (
+                    processor != null
+                    && (
+                        !executionContext.HasProcessor
+                        || processor != executionContext.ActiveProcessor
+                    )
+                )
+                {
+                    processor.ReleaseBorrowedTuple(ret);
+                }
+
+                return result;
             }
             catch (ScriptRuntimeException ex)
             {
@@ -205,13 +230,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     version = ownerScript.CompatibilityVersion;
                 }
 
-                return BuildResumeFailure(executionContext, ex.GetCaughtErrorObject(version));
+                return BuildResumeFailure(
+                    executionContext,
+                    ex.GetCaughtErrorObject(version),
+                    allowBorrowedResult
+                );
             }
         }
 
         private static LuaValue BuildResumeResult(
             ScriptExecutionContext executionContext,
-            LuaValue ret
+            LuaValue ret,
+            bool allowBorrowedResult
         )
         {
             LuaValue[] tuple = ret.Type == DataType.Tuple ? ret.Tuple : null;
@@ -226,9 +256,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             if (
-                count >= 2
+                allowBorrowedResult
+                && count >= 2
                 && count <= Processor.MaxBorrowedTupleLength
                 && executionContext.HasProcessor
+                && !executionContext.IsDynamicExecution
             )
             {
                 LuaValue borrowed = executionContext.ActiveProcessor.BorrowTuple(count);
@@ -294,10 +326,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue BuildResumeFailure(
             ScriptExecutionContext executionContext,
-            LuaValue error
+            LuaValue error,
+            bool allowBorrowedResult
         )
         {
-            if (executionContext.HasProcessor)
+            if (
+                allowBorrowedResult
+                && executionContext.HasProcessor
+                && !executionContext.IsDynamicExecution
+            )
             {
                 LuaValue borrowed = executionContext.ActiveProcessor.BorrowTuple(2);
                 LuaValue[] buffer = borrowed.Tuple;

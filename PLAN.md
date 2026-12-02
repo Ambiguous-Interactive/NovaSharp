@@ -36,8 +36,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
    after warmup, `new Script()` retains less than 100 KiB (242 KiB after session
    241), coroutine create stays under 1 KiB (592 B after session 241), and
-   coroutine resume (including 0–4 arguments and multi-value yields) stays at
-   0 B after warmup.
+   Lua coroutine resume with 0–4 arguments or multi-value yields stays at 0 B
+   after warmup.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).

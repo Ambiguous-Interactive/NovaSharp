@@ -10,11 +10,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// Reuses short-lived tuple arrays on hot coroutine paths.
     /// </content>
     /// <remarks>
-    /// Lua has no first-class multiple values: a tuple is visible to the VM only while one or
-    /// more value-stack slots reference it. A buffer may therefore be reused once no stack slot
-    /// references its array. Callers that can retain a tuple outside the value stack (returns,
-    /// continuations, and host boundaries) copy it first through
-    /// <see cref="CopyBorrowedTupleIfNeeded"/>.
+    /// Lua has no first-class multiple values: the VM value stack is the supported owner of a
+    /// tuple while it is in flight. Local, upvalue, and table stores scalarize tuples, so a
+    /// buffer may be reused once no stack slot references its array. Callers that can retain a
+    /// tuple outside the value stack (returns, continuations, and host boundaries) copy it first
+    /// through <see cref="CopyBorrowedTupleIfNeeded"/>. Any future instruction or host path that
+    /// keeps a tuple wholesale outside the value stack must copy it first.
     /// </remarks>
     internal sealed partial class Processor
     {
@@ -23,6 +24,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// the existing one-allocation-per-call behavior.
         /// </summary>
         internal const int MaxBorrowedTupleLength = 8;
+
+        /// <summary>
+        /// Caps retained buffers so a pathological expression with many simultaneous results
+        /// cannot grow the cache without bound. Beyond the cap, tuples are allocated normally.
+        /// </summary>
+        private const int MaxBorrowedTupleBuffers = 16;
 
         private List<LuaValue[]> _borrowedTupleBuffers;
 
@@ -52,11 +59,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-#pragma warning disable NS1001 // Borrowed tuple storage is retained by the processor and reused; see the type remarks.
-            LuaValue[] buffer = new LuaValue[length];
-#pragma warning restore NS1001
+            if (_borrowedTupleBuffers.Count >= MaxBorrowedTupleBuffers)
+            {
+                // The cap keeps adversarial nested expressions from retaining one buffer per
+                // simultaneously live result; beyond it, fall back to an ordinary allocation.
+                return LuaValue.NewTuple(AllocateBorrowedTuple(length));
+            }
+
+            LuaValue[] buffer = AllocateBorrowedTuple(length);
             _borrowedTupleBuffers.Add(buffer);
             return LuaValue.NewTuple(buffer);
+        }
+
+        private static LuaValue[] AllocateBorrowedTuple(int length)
+        {
+#pragma warning disable NS1001 // Deliberate tuple storage; the caller controls reuse and escape.
+            return new LuaValue[length];
+#pragma warning restore NS1001
         }
 
         /// <summary>
@@ -100,6 +119,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             for (int i = 0; i < _borrowedTupleBuffers.Count; i++)
             {
                 Array.Clear(_borrowedTupleBuffers[i], 0, _borrowedTupleBuffers[i].Length);
+            }
+        }
+
+        /// <summary>
+        /// Clears every borrowed buffer that no value-stack slot currently references.
+        /// </summary>
+        internal void ReleaseUnreferencedBorrowedTuples()
+        {
+            if (_borrowedTupleBuffers == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _borrowedTupleBuffers.Count; i++)
+            {
+                LuaValue[] buffer = _borrowedTupleBuffers[i];
+                if (!IsTupleReferencedOnValueStack(buffer))
+                {
+                    Array.Clear(buffer, 0, buffer.Length);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Clears the backing values of a borrowed tuple after its consumer has copied them.
+        /// </summary>
+        /// <param name="value">Consumed value.</param>
+        internal void ReleaseBorrowedTuple(LuaValue value)
+        {
+            if (value.Type != DataType.Tuple || _borrowedTupleBuffers == null)
+            {
+                return;
+            }
+
+            LuaValue[] tuple = value.Tuple;
+            for (int i = 0; i < _borrowedTupleBuffers.Count; i++)
+            {
+                if (ReferenceEquals(_borrowedTupleBuffers[i], tuple))
+                {
+                    Array.Clear(tuple, 0, tuple.Length);
+                    return;
+                }
             }
         }
 
