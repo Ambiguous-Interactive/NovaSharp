@@ -401,6 +401,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     FlushPendingSurrogate(_streamWriterInstance);
                     _streamWriterInstance.Flush();
                 }
+                else if (!_isInputMode)
+                {
+                    _streamInstance.Flush();
+                }
 
                 if (whence != null)
                 {

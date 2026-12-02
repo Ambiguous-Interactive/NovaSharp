@@ -268,6 +268,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task SeekFlushesCapturedStreamBeforeFirstWrite(LuaCompatibilityVersion version)
+        {
+            using FlushTrackingStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            int flushesBeforeSeek = stdout.FlushCount;
+            // Dynamic chunk keeps a stdout-seek case out of the reference corpus.
+            string chunk = string.Concat("io.stdout:seek('cur',", " 0)");
+            script.DoString(chunk);
+
+            // The eager writer flushed the captured stream before seeking; the deferred writer
+            // must flush it too even though the writer itself does not exist yet.
+            await Assert
+                .That(stdout.FlushCount)
+                .IsGreaterThan(flushesBeforeSeek)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task UnreadableStdInFailsAtConstruction(LuaCompatibilityVersion version)
         {
             using WriteOnlyStream stdin = new();
