@@ -133,6 +133,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 _stderr = stderr;
             }
 
+            /// <summary>
+            /// Gets the captured stream for a standard file slot.
+            /// </summary>
+            /// <param name="file">Which standard stream to return.</param>
+            /// <returns>The stream captured when the io module opened.</returns>
             public Stream Get(StandardFileType file)
             {
                 return file switch

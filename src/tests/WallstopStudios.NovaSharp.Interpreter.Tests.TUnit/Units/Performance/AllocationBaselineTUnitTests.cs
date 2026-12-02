@@ -48,6 +48,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long InteropCallbackBudgetBytesPerOperation = 384;
         private const long ScriptConstructionRetainedBudgetBytes = 100 * 1024;
         private const int RetainedScriptSampleCount = 32;
+        private static volatile bool RetainedDiagnostic = true;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
@@ -309,9 +310,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             // A one-off runtime allocation can land inside a batch; take the cleanest of two
             // batches, mirroring the allocation gates' first-clean-window rule.
             long perScriptBytes = Math.Min(
-                MeasureRetainedScriptBytes(),
-                MeasureRetainedScriptBytes()
+                MeasureRetainedScriptBytes(CoreModulePresets.Complete),
+                MeasureRetainedScriptBytes(CoreModulePresets.Complete)
             );
+
+            if (RetainedDiagnostic)
+            {
+                throw new InvalidOperationException(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"RETAINED-DIAG framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} cores={Environment.ProcessorCount} serverGc={System.Runtime.GCSettings.IsServerGC} none={MeasureRetainedScriptBytes((CoreModules)0)} complete={perScriptBytes} allocated={MeasureAllocatedScriptBytes()}"
+                    )
+                );
+            }
 
             await Assert
                 .That(perScriptBytes)
@@ -325,7 +336,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 .ConfigureAwait(false);
         }
 
-        private static long MeasureRetainedScriptBytes()
+        private static long MeasureAllocatedScriptBytes()
+        {
+            Script[] scripts = new Script[RetainedScriptSampleCount];
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < scripts.Length; i++)
+            {
+                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            }
+
+            long after = GC.GetAllocatedBytesForCurrentThread();
+            GC.KeepAlive(scripts);
+            return (after - before) / scripts.Length;
+        }
+
+        private static long MeasureRetainedScriptBytes(CoreModules modules)
         {
             Script[] scripts = new Script[RetainedScriptSampleCount];
             GC.Collect();
@@ -334,7 +359,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             long before = GC.GetTotalMemory(forceFullCollection: true);
             for (int i = 0; i < scripts.Length; i++)
             {
-                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+                scripts[i] = new Script(LuaCompatibilityVersion.Lua54, modules);
             }
 
             GC.Collect();
