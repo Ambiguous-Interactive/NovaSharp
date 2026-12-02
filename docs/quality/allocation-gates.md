@@ -35,6 +35,22 @@ shared pool. The suite includes a deterministic regression that resets a
 per-thread scope-rental counter after warmup and asserts 512 Lua calls perform
 zero scope rentals.
 
+## Retained-state gate
+
+`ScriptConstructionRetainsLessThanTheA5Budget` samples the managed heap before
+and after creating 16 `new Script(LuaVersion.Lua54, CoreModulePresets.Complete)`
+instances. It takes the cleaner of two batches and asserts the per-script delta
+is below the Phase A5 target of 100 KiB. Use retained bytes for this budget
+instead of `GC.GetAllocatedBytesForCurrentThread`: construction allocates about
+165 KiB per script but most of it is temporary parser/module-registration
+garbage, and the gate is about what a live script keeps.
+
+Session 243 removed the three retained owners that kept `new Script()` at
+242,496 B: the per-`ByteCode` `LoopTracker` pre-sized 16,384 loop slots
+(131,072 B), one `CallbackFunction.SharedState` per registered callback
+(8,784 B), and the eagerly created standard `io` handles with their buffered
+reader/writer state (7,872 B). The measured retained delta is 93,696 B.
+
 `AllocationGateFlagsDeliberateAllocations` is the negative control. It measures
 a deliberate `new byte[1024]` per operation and then a single 40-byte
 allocation spread across 512 operations. The second case rounds to 0 B/op but

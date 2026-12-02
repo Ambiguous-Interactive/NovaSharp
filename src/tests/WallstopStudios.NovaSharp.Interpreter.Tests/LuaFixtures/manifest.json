@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2151,
+  "total_snippets": 2152,
   "novasharp_only": 524,
-  "comparable": 1627,
+  "comparable": 1628,
   "by_version": {
-    "5.1": 1049,
-    "5.2": 767,
-    "5.3": 1015,
-    "5.4": 1130,
-    "5.5": 1179
+    "5.1": 1050,
+    "5.2": 768,
+    "5.3": 1016,
+    "5.4": 1131,
+    "5.5": 1180
   },
   "snippets": [
     {
@@ -23936,6 +23936,20 @@
       "path": "CoroutineModuleTUnitTests/WrappedResumeResultsSurviveSubsequentResumes.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2618",
       "test": "CoroutineModuleTUnitTests.WrappedResumeResultsSurviveSubsequentResumes",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoStdHandleUserDataTUnitTests/StdHandlesResolveOnFirstAccess.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoStdHandleUserDataTUnitTests.cs:71",
+      "test": "IoStdHandleUserDataTUnitTests.StdHandlesResolveOnFirstAccess",
       "lua_versions": [
         "5.1",
         "5.2",

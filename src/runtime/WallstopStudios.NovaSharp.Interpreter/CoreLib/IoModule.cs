@@ -51,22 +51,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             meta.Set(Metamethods.Index, index);
             ioTable.MetaTable = meta;
-
-            SetStandardFile(
-                globalTable.OwnerScript,
-                StandardFileType.StdIn,
-                globalTable.OwnerScript.Options.Stdin
-            );
-            SetStandardFile(
-                globalTable.OwnerScript,
-                StandardFileType.StdOut,
-                globalTable.OwnerScript.Options.Stdout
-            );
-            SetStandardFile(
-                globalTable.OwnerScript,
-                StandardFileType.StdErr,
-                globalTable.OwnerScript.Options.Stderr
-            );
         }
 
         private static LuaValue __index_callback(
@@ -111,42 +95,55 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 #pragma warning restore RS0030
         }
 
+        private static string StandardFileKey(StandardFileType file)
+        {
+            return "853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file);
+        }
+
+        /// <summary>
+        /// Returns the standard file userdata for a stream slot, materializing it on first use.
+        /// </summary>
+        /// <remarks>
+        /// The wrapper owns buffered reader/writer state (about 2 KiB each), so creating all three
+        /// standard handles eagerly charges every script for IO it may never touch. Reference Lua
+        /// creates them when the <c>io</c> library opens; deferring to the first handle access keeps
+        /// the same observable behavior while dropping that retained state.
+        /// </remarks>
         private static LuaValue GetStandardFile(Script s, StandardFileType file)
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
             Table r = s.Registry;
+            string key = StandardFileKey(file);
 
-            LuaValue ff = r.Get(
-                "853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file)
-            );
-            return ff;
-        }
+            LuaValue ff = r.Get(key);
+            if (!ff.IsNil)
+            {
+                return ff;
+            }
 
-        private static void SetStandardFile(Script s, StandardFileType file, Stream optionsStream)
-        {
-            s = ModuleArgumentValidation.RequireScript(s, nameof(s));
-            Table r = s.Registry;
+            Stream optionsStream = file switch
+            {
+                StandardFileType.StdIn => s.Options.Stdin,
+                StandardFileType.StdOut => s.Options.Stdout,
+                StandardFileType.StdErr => s.Options.Stderr,
+                _ => null,
+            };
 
-            optionsStream = optionsStream ?? Script.GlobalOptions.Platform.GetStandardStream(file);
+            optionsStream ??= Script.GlobalOptions.Platform.GetStandardStream(file);
             optionsStream ??= Stream.Null;
 
-            FileUserDataBase udb = null;
-
-            if (file == StandardFileType.StdIn)
-            {
-                udb = StandardIoFileUserDataBase.CreateInputStream(optionsStream);
-            }
-            else
-            {
-                udb = StandardIoFileUserDataBase.CreateOutputStream(optionsStream);
-            }
+            FileUserDataBase udb =
+                file == StandardFileType.StdIn
+                    ? StandardIoFileUserDataBase.CreateInputStream(optionsStream)
+                    : StandardIoFileUserDataBase.CreateOutputStream(optionsStream);
 
             if (!UserData.TryCreate(s, udb, out LuaValue handle))
             {
                 throw new InvalidOperationException("Failed to create standard IO userdata.");
             }
 
-            r.Set("853BEAAF298648839E2C99D005E1DF94_STD_" + GetStandardFileName(file), handle);
+            r.Set(key, handle);
+            return handle;
         }
 
         private static FileUserDataBase GetDefaultFile(

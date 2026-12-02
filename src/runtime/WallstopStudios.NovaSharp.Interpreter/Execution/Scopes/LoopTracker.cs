@@ -27,8 +27,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
     internal class LoopTracker
     {
         /// <summary>
-        /// Gets the stack of loop descriptors, pre-sized large enough for complex Lua chunks.
+        /// Gets the stack of loop descriptors. The stack starts empty and grows on demand:
+        /// nesting depth is tiny for real chunks, and every <see cref="ByteCode"/> would
+        /// otherwise retain a 128 KiB backing array for the script's lifetime.
         /// </summary>
-        public FastStack<ILoop> Loops { get; } = new(16384);
+        public FastStack<ILoop> Loops { get; } = new(0);
     }
 }

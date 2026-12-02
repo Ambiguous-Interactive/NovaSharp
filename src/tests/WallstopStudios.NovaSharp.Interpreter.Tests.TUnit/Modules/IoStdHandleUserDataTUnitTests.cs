@@ -65,6 +65,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task StdHandlesResolveOnFirstAccess(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local stdin, stdout, stderr = io.stdin, io.stdout, io.stderr
+                return stdin == io.stdin,
+                    stdout == io.stdout,
+                    stderr == io.stderr,
+                    stdin ~= stdout and stdout ~= stderr and stdin ~= stderr,
+                    io.input() == stdin,
+                    io.output() == stdout
+                "
+            );
+
+            for (int i = 0; i < 6; i++)
+            {
+                await Assert.That(result.Tuple[i].Boolean).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task StdOutIsFileUserDataHandle(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);

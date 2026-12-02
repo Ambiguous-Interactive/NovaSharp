@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private static InteropAccessMode DefaultAccessModeValue = InteropAccessMode.LazyOptimized;
         private readonly ScriptFunctionCallbackView _argumentViewCallback;
         private readonly ScriptFunctionCallbackViewNoContext _argumentViewNoContextCallback;
-        private readonly SharedState _sharedState;
+        private SharedState _sharedState;
         private Func<ScriptExecutionContext, CallbackArguments, LuaValue> _clrCallback;
         private ConditionalWeakTable<Script, CallbackFunction> _scriptBindings;
 
@@ -70,7 +70,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _clrCallback = callBack;
             Name = name;
             OwnerScript = ownerScript;
-            _sharedState = sharedState ?? new SharedState();
+            _sharedState = sharedState;
         }
 
         private CallbackFunction(
@@ -88,7 +88,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _argumentViewCallback = callBack;
             Name = name;
             OwnerScript = ownerScript;
-            _sharedState = sharedState ?? new SharedState();
+            _sharedState = sharedState;
         }
 
         private CallbackFunction(
@@ -106,7 +106,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _argumentViewNoContextCallback = callBack;
             Name = name;
             OwnerScript = ownerScript;
-            _sharedState = sharedState ?? new SharedState();
+            _sharedState = sharedState;
         }
 
         /// <summary>
@@ -200,9 +200,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private CallbackFunction CreateScriptBinding(Script ownerScript)
         {
+            // Promote this callback to a shared cell first so future stores on either side of
+            // the binding stay visible to the other.
+            SharedState sharedState = EnsureSharedState();
             if (_argumentViewCallback != null)
             {
-                return new CallbackFunction(ownerScript, _argumentViewCallback, Name, _sharedState);
+                return new CallbackFunction(ownerScript, _argumentViewCallback, Name, sharedState);
             }
 
             if (_argumentViewNoContextCallback != null)
@@ -211,11 +214,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     ownerScript,
                     _argumentViewNoContextCallback,
                     Name,
-                    _sharedState
+                    sharedState
                 );
             }
 
-            return new CallbackFunction(ownerScript, ClrCallback, Name, _sharedState);
+            return new CallbackFunction(ownerScript, ClrCallback, Name, sharedState);
         }
 
         internal bool HasArgumentViewCallback
@@ -1303,8 +1306,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public object AdditionalData
         {
-            get { return _sharedState.AdditionalData; }
-            set { _sharedState.AdditionalData = value; }
+            get { return _sharedState?.AdditionalData; }
+            set { EnsureSharedState().AdditionalData = value; }
+        }
+
+        /// <summary>
+        /// Returns the shared state cell, creating it on first use.
+        /// </summary>
+        /// <remarks>
+        /// The cell exists so script-bound clones share additional data with the callback they
+        /// were derived from. Module callbacks are never rebound, so they skip the allocation
+        /// until something actually stores additional data on them.
+        /// </remarks>
+        private SharedState EnsureSharedState()
+        {
+            SharedState state = Volatile.Read(ref _sharedState);
+            if (state != null)
+            {
+                return state;
+            }
+
+            SharedState created = new();
+            return Interlocked.CompareExchange(ref _sharedState, created, null) ?? created;
         }
 
         /// <summary>
