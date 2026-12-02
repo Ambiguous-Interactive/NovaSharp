@@ -134,6 +134,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task FlushReachesCapturedStreamBeforeFirstWrite(
+            LuaCompatibilityVersion version
+        )
+        {
+            using FlushTrackingStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            script.DoString("io.flush()");
+
+            // The writer is deferred, but flush must still reach the captured stream so host
+            // output buffered before the first Lua write is not stranded.
+            await Assert.That(stdout.FlushCount).IsGreaterThan(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task SetvbufBeforeFirstWriteControlsDeferredWriterFlushing(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream stdout = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stdout = stdout,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            LuaValue flush = script.DoString(
+                "io.stdout:setvbuf('full') io.write('buffered') return io.flush"
+            );
+            long beforeFlush = stdout.Length;
+            script.Call(flush);
+            long afterFlush = stdout.Length;
+
+            // 'full' must reach the deferred writer: nothing is written until flush, then the
+            // eight buffered characters land in the captured stream.
+            await Assert.That(beforeFlush).IsEqualTo(0L).ConfigureAwait(false);
+            await Assert.That(afterFlush).IsEqualTo(8L).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task StdOutIsFileUserDataHandle(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);
@@ -358,6 +404,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             });
 
             await Assert.That(exception.Message).Contains(messagePart).ConfigureAwait(false);
+        }
+
+        private sealed class FlushTrackingStream : MemoryStream
+        {
+            internal int FlushCount { get; private set; }
+
+            public override void Flush()
+            {
+                FlushCount++;
+                base.Flush();
+            }
         }
     }
 }

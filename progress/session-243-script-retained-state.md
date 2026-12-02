@@ -77,7 +77,7 @@ script's bytecode buffer.
   samples live managed bytes around 32 retained scripts and fails above
   102,400 B/script, and also fails above 200 KiB allocated per construction.
   On `c9a0cd8a` it reports 242,582 B retained and 314,753 B allocated; this
-  branch reports 94,072 B retained and 165,616 B allocated on Linux x64.
+  branch reports 94,824 B retained and 166,858 B allocated on Linux x64.
 - `CallbackFunctionTUnitTests.BindToScriptSharesAdditionalDataWrittenAfterBinding`
   proves a write through the unbound callback after a script binding is still
   visible to the bound clone, which is the behavior the lazy shared cell must
@@ -111,28 +111,32 @@ A second review round showed that deferring the handles themselves broke
 now created at module open again and only their `StreamReader`/`StreamWriter`
 buffers are deferred (`InitializeDeferred` plus lazy factories in
 `StreamFileUserDataBase`); `StdHandlesRemainAccessibleAfterHostDisposesStream`
-locks that behavior. The other nits were applied too: the `AdditionalData`
-getter reads the shared cell with `Volatile.Read`, and the retained gate
-samples 32 scripts. The only remaining observable difference is the CLR error
-text when writing to a host-disposed standard stream.
+locks that behavior. A third round found that `io.flush()` returned success
+without flushing the captured stream while the writer was still deferred, and
+that `Setvbuf` did not store its mode before the first write. `Flush` now
+flushes the backing stream when no writer exists, `Setvbuf` stores the mode and
+applies it to the deferred writer, and both paths are covered by all-version
+tests. The other nits were applied too: the `AdditionalData` getter reads the
+shared cell with `Volatile.Read`, and the retained gate samples 32 scripts.
+The only remaining observable difference is the CLR error text when writing to
+a host-disposed standard stream.
 
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean build, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,625 passed, 0 failed.
-- Focused: `AllocationBaseline` 8/8 (new gate reports 94,072 B),
-  `CallbackFunction` 26/26, `IoStdHandleUserData` 95/95 on all Lua
-  versions.
-- Full Lua corpus against reference Lua 5.1–5.5 (2,609 fixtures, 2,154
+- `./scripts/test/quick.sh --full` — 16,635 passed, 0 failed.
+- Focused: `AllocationBaseline` 8/8 (new gate reports 94,824 B),
+  `CallbackFunction` 26/26, `IoStdHandleUserData` 105/105 and `File` 136/136.
+- Full Lua corpus against reference Lua 5.1–5.5 (2,611 fixtures, 2,156
   extracted snippets):
-  - 5.1: 1,051 match / 237 both-error / 0 mismatch
-  - 5.2: 841 / 179 / 0
-  - 5.3: 1,025 / 293 / 0
-  - 5.4: 1,146 / 302 / 2 (pre-existing local-reference
+  - 5.1: 1,053 match / 237 both-error / 0 mismatch
+  - 5.2: 843 / 179 / 0
+  - 5.3: 1,027 / 293 / 0
+  - 5.4: 1,148 / 302 / 2 (pre-existing local-reference
     `OperationsUseVersionedIndexingAndLength` and
     `GenericForClosingValueFollowsLexicalExitOrder` cases; CI builds Lua 5.4
     from source and does not reproduce them, as in sessions 241 and 242)
-  - 5.5: 1,199 / 314 / 0
+  - 5.5: 1,201 / 314 / 0
 - `bash scripts/packaging/build-unity-package.sh` — the netstandard2.1 Unity
   package builds.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean (12

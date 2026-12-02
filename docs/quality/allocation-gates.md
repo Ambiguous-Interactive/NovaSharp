@@ -48,7 +48,8 @@ garbage, and the gate is about what a live script keeps.
 Live bytes are `GCMemoryInfo.HeapSizeBytes - GCMemoryInfo.FragmentedBytes`, not
 `GC.GetTotalMemory(forceFullCollection: true)`. On arm64 macOS the latter
 tracks the spanned heap range: the same build measured 262,922 B/script there
-and 94,072 B/script on Linux. Heap size minus fragmentation measured the same
+and 94,072 B/script on Linux for the same build. Heap size minus fragmentation
+measured the same
 build at 89,197 B (macOS arm64), 93,897 B (Linux x64), and 84,386 B (Windows
 x64) for the earlier deferred-handle variant; the committed eager-handle
 design measures 94,824 B on Linux x64 and stays under the budget on all three

@@ -327,6 +327,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 {
                     _streamWriterInstance.Flush();
                 }
+                else if (!_isInputMode)
+                {
+                    // The writer is created lazily; still honor flush requests for output that a
+                    // host buffered in the captured stream before the first Lua write.
+                    _streamInstance.Flush();
+                }
             }
             catch (ScriptRuntimeException)
             {
@@ -393,9 +399,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             try
             {
+                _autoFlush = mode == "no" || mode == "line";
                 if (_streamWriterInstance != null)
                 {
-                    _streamWriterInstance.AutoFlush = mode == "no" || mode == "line";
+                    _streamWriterInstance.AutoFlush = _autoFlush;
                 }
             }
             catch (ScriptRuntimeException)
