@@ -118,22 +118,31 @@ An adversarial review reproduced a host-visible corruption through public
 `Script.Call(coroutine.resume, ...)`: the dynamic execution context was bound to the
 main processor, so `coroutine.resume` borrowed a result tuple that escaped to the host.
 The fix treats dynamic execution contexts as host-facing (always fresh), makes the public
-legacy `CoroutineModule.Resume` overload non-borrowing, and copies in
+legacy `CoroutineModule.Resume` overload non-borrowing, copies in
 `ScriptExecutionContext.CompleteDirectClrCall` before a direct CLR call result returns to
-a host callback. Regression tests hold `Script.Call`, public-module, failure, and
-`ScriptExecutionContext.Call` results across later resumes.
+a host callback, and copies CLR-callback-coroutine results in `Coroutine.ResumeValues`.
+Regression tests hold `Script.Call`, public-module, failure, `ScriptExecutionContext.Call`,
+and CLR-callback-coroutine results across later resumes or main-processor unwinding.
 
-The same review flagged value retention and adversarial buffer growth. Buffers are now
-cleared when a coroutine suspends without a stack reference, dies, errors, closes, is
-recycled, or when the main processor's outermost call unwinds with an empty value stack.
-The borrow cache is capped at 16 buffers; beyond it tuples are allocated normally. The
-liveness remarks now state the value-stack ownership precondition explicitly.
+A second review pass found that a failed self-resume could clear live buffers on a running
+coroutine. Pre-entry resume failures now release only unreferenced buffers; death-time
+clearing runs only after the coroutine actually started. The nested-yield fixture covers
+self-resume while a prior resume result is pending.
+
+The same review flagged value retention and adversarial buffer growth. Result buffers now
+borrow only nil/boolean/number/string/void values, so tables, userdata, functions, and
+threads are never pinned by the cache; yield buffers are released after the module copies
+them. Buffers are cleared when a coroutine suspends without a stack reference, dies,
+errors, closes, is recycled, or when the main processor's outermost call unwinds with an
+empty value stack. The borrow cache is capped at 16 buffers, and escaping tuples are copied
+recursively so nested borrowed values cannot alias. The liveness remarks state the
+value-stack ownership precondition explicitly.
 
 ## Verification
 
 - `./scripts/build/quick.sh --all` — clean, 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,603 passed, 0 failed.
-- Focused: `CoroutineModule` 431/431, `ProcessorCoroutineModule` 125/125,
+- `./scripts/test/quick.sh --full` — 16,608 passed, 0 failed.
+- Focused: `CoroutineModule` 436/436, `ProcessorCoroutineModule` 125/125,
   `AllocationBaseline` 7/7.
 - Full Lua corpus against reference Lua 5.1–5.5 (2,606 fixtures):
   - 5.1: 1,048 match / 237 both-error / 0 mismatch

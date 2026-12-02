@@ -2546,6 +2546,17 @@ return first, second
                 local completed, result = coroutine.resume(coroutine.create(five))
                 assert(completed == true and result == 5)
 
+                local selfCoroutine
+                selfCoroutine = coroutine.create(function()
+                    local function sink(a, b) coroutine.yield('sink', a, b) end
+                    local inner = coroutine.create(function() coroutine.yield(7) end)
+                    sink(coroutine.resume(inner), coroutine.resume(selfCoroutine))
+                    return 'done'
+                end)
+                local selfOk, tag, resumeOk, resumeErr = coroutine.resume(selfCoroutine)
+                assert(selfOk and tag == 'sink')
+                assert(resumeOk == true and resumeErr == false)
+
                 return true
                 "
             );
@@ -2562,22 +2573,39 @@ return first, second
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue factory = script.Call(
                 script.LoadString(
-                    "return function() while true do coroutine.yield(1, 2, 3) end end"
+                    "return function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end"
                 )
             );
             Coroutine coroutine = script.CreateCoroutineValue(factory).Coroutine;
 
-            LuaValue first = coroutine.Resume();
-            LuaValue second = coroutine.Resume();
-            LuaValue third = coroutine.Resume();
+            LuaValue first = coroutine.ResumeValues(
+                LuaValue.NewNumber(1),
+                LuaValue.NewNumber(2),
+                LuaValue.NewNumber(3)
+            );
+            LuaValue second = coroutine.ResumeValues(
+                LuaValue.NewNumber(4),
+                LuaValue.NewNumber(5),
+                LuaValue.NewNumber(6)
+            );
+            LuaValue third = coroutine.ResumeValues(
+                LuaValue.NewNumber(7),
+                LuaValue.NewNumber(8),
+                LuaValue.NewNumber(9)
+            );
 
             await Assert.That(first.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(first.Tuple.Length).IsEqualTo(3).ConfigureAwait(false);
             await Assert.That(first.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
             await Assert.That(first.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
             await Assert.That(first.Tuple[2].Number).IsEqualTo(3d).ConfigureAwait(false);
-            await Assert.That(second.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert.That(third.Tuple[2].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(4d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(5d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[2].Number).IsEqualTo(6d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[0].Number).IsEqualTo(7d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[1].Number).IsEqualTo(8d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[2].Number).IsEqualTo(9d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -2589,24 +2617,28 @@ return first, second
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue take = script.DoString(
                 @"
-                local wrapped = coroutine.wrap(function()
-                    while true do coroutine.yield(1, 2, 3) end
+                local wrapped = coroutine.wrap(function(a, b, c)
+                    while true do a, b, c = coroutine.yield(a, b, c) end
                 end)
-                return function() return wrapped() end
+                return function(n) return wrapped(n, n + 1, n + 2) end
                 "
             );
 
-            LuaValue first = script.Call(take);
-            LuaValue second = script.Call(take);
-            LuaValue third = script.Call(take);
+            LuaValue first = script.Call(take, 1);
+            LuaValue second = script.Call(take, 4);
+            LuaValue third = script.Call(take, 7);
 
             await Assert.That(first.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(first.Tuple.Length).IsEqualTo(3).ConfigureAwait(false);
             await Assert.That(first.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
             await Assert.That(first.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
             await Assert.That(first.Tuple[2].Number).IsEqualTo(3d).ConfigureAwait(false);
-            await Assert.That(second.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
-            await Assert.That(third.Tuple[2].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(4d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(5d).ConfigureAwait(false);
+            await Assert.That(second.Tuple[2].Number).IsEqualTo(6d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[0].Number).IsEqualTo(7d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[1].Number).IsEqualTo(8d).ConfigureAwait(false);
+            await Assert.That(third.Tuple[2].Number).IsEqualTo(9d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -2636,6 +2668,18 @@ return first, second
 
                 local ok, value = run()
                 assert(ok and value == 'inner')
+
+                local function runNamed()
+                    local guard <close> = setmetatable({}, {
+                        __close = function()
+                            assert(coroutine.resume(other))
+                        end,
+                    })
+                    return 'prefix', coroutine.resume(inner)
+                end
+
+                local prefix, nestedOk, nestedValue = runNamed()
+                assert(prefix == 'prefix' and nestedOk and nestedValue == 'inner')
                 return true
                 "
             );
@@ -2758,6 +2802,47 @@ return first, second
             await Assert.That(first.Tuple[2].Number).IsEqualTo(2d).ConfigureAwait(false);
             await Assert.That(first.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
             await Assert.That(second.Tuple[1].Number).IsEqualTo(4d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ClrCallbackCoroutineResumeResultsAreOwned(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue proxyValue = script.Call(
+                script.LoadString("return coroutine.create(coroutine.resume)")
+            );
+            Coroutine proxy = proxyValue.Coroutine;
+            LuaValue captured = LuaValue.Nil;
+
+            script.Globals["host_clr_resume_probe"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    captured = proxy.ResumeValues(
+                        context,
+                        new[]
+                        {
+                            args[0],
+                            LuaValue.NewNumber(1),
+                            LuaValue.NewNumber(2),
+                            LuaValue.NewNumber(3),
+                        }
+                    );
+                    return captured;
+                }
+            );
+
+            script.Call(
+                script.LoadString(
+                    "host_clr_resume_probe(coroutine.create(function(a, b, c) "
+                        + "while true do a, b, c = coroutine.yield(a, b, c) end end))"
+                )
+            );
+
+            await Assert.That(captured.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[2].Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(captured.Tuple[3].Number).IsEqualTo(3d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

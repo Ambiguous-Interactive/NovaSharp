@@ -23909,7 +23909,7 @@
     },
     {
       "path": "CoroutineModuleTUnitTests/ReturnedResumeTupleSurvivesCloseHandlerResume.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2582",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2619",
       "test": "CoroutineModuleTUnitTests.ReturnedResumeTupleSurvivesCloseHandlerResume",
       "lua_versions": [
         "5.4",
@@ -23919,9 +23919,9 @@
       "expects_error": false
     },
     {
-      "path": "CoroutineModuleTUnitTests/WrappedResumeResultsSurviveSubsequentResumes.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2553",
-      "test": "CoroutineModuleTUnitTests.WrappedResumeResultsSurviveSubsequentResumes",
+      "path": "CoroutineModuleTUnitTests/NestedResumeAndYieldTuplesPreserveValues.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2514",
+      "test": "CoroutineModuleTUnitTests.NestedResumeAndYieldTuplesPreserveValues",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -23933,9 +23933,9 @@
       "expects_error": false
     },
     {
-      "path": "CoroutineModuleTUnitTests/NestedResumeAndYieldTuplesPreserveValues.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2494",
-      "test": "CoroutineModuleTUnitTests.NestedResumeAndYieldTuplesPreserveValues",
+      "path": "CoroutineModuleTUnitTests/WrappedResumeResultsSurviveSubsequentResumes.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2618",
+      "test": "CoroutineModuleTUnitTests.WrappedResumeResultsSurviveSubsequentResumes",
       "lua_versions": [
         "5.1",
         "5.2",

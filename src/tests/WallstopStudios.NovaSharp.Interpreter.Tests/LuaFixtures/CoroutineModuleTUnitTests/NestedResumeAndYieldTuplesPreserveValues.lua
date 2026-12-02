@@ -1,7 +1,7 @@
 -- @lua-versions: 5.1+
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2494
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoroutineModuleTUnitTests.cs:2514
 -- @test: CoroutineModuleTUnitTests.NestedResumeAndYieldTuplesPreserveValues
 local seen
                 local function sink(a, b) seen = { a, b } end
@@ -35,5 +35,16 @@ local seen
                 assert(packed.n == 2 and packed[1] == true and packed[2] == 5)
                 local completed, result = coroutine.resume(coroutine.create(five))
                 assert(completed == true and result == 5)
+
+                local selfCoroutine
+                selfCoroutine = coroutine.create(function()
+                    local function sink(a, b) coroutine.yield('sink', a, b) end
+                    local inner = coroutine.create(function() coroutine.yield(7) end)
+                    sink(coroutine.resume(inner), coroutine.resume(selfCoroutine))
+                    return 'done'
+                end)
+                local selfOk, tag, resumeOk, resumeErr = coroutine.resume(selfCoroutine)
+                assert(selfOk and tag == 'sink')
+                assert(resumeOk == true and resumeErr == false)
 
                 return true

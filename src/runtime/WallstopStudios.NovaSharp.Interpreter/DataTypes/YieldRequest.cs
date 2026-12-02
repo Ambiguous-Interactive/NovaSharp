@@ -157,6 +157,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Gets whether any carried value is itself a tuple.
+        /// </summary>
+        internal bool ContainsTupleValue
+        {
+            get
+            {
+                if (_returnValues != null)
+                {
+                    for (int i = 0; i < _count; i++)
+                    {
+                        if (_returnValues[i].Type == DataType.Tuple)
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+
+                return (_count > 0 && _arg0.Type == DataType.Tuple)
+                    || (_count > 1 && _arg1.Type == DataType.Tuple)
+                    || (_count > 2 && _arg2.Type == DataType.Tuple)
+                    || (_count > 3 && _arg3.Type == DataType.Tuple);
+            }
+        }
+
+        /// <summary>
         /// Copies the carried values into a destination buffer of at least <see cref="Count"/> slots.
         /// </summary>
         /// <param name="destination">Destination buffer.</param>

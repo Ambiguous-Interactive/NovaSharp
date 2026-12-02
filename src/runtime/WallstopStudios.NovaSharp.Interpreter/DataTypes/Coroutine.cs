@@ -486,6 +486,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 LuaValue ret = _clrCallback.HasArgumentViewCallback
                     ? _clrCallback.InvokeArgumentViewSpan(context, args)
                     : _clrCallback.InvokeLegacySpan(context, args);
+                // The callback may return a borrowed coroutine-module tuple to this public host
+                // boundary; copy it before the owning processor can reuse the storage.
+                ret = context.ActiveProcessor.CopyBorrowedTupleIfNeeded(ret);
                 MarkClrCallbackAsDead();
                 return ret;
             }

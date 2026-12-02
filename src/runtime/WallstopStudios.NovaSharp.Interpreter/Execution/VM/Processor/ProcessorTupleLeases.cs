@@ -82,7 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Copies a borrowed tuple before it can outlive the value stack or cross a host boundary.
         /// </summary>
         /// <param name="value">Candidate value.</param>
-        /// <returns>The original value, or a fresh tuple when the value is borrowed.</returns>
+        /// <returns>The original value, or a fresh tuple tree when the value borrows storage.</returns>
         internal LuaValue CopyBorrowedTupleIfNeeded(LuaValue value)
         {
             if (value.Type != DataType.Tuple || _borrowedTupleBuffers == null)
@@ -90,20 +90,61 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return value;
             }
 
+            if (!ContainsBorrowedTuple(value))
+            {
+                return value;
+            }
+
+            return CopyEscapingTuple(value);
+        }
+
+        private LuaValue CopyEscapingTuple(LuaValue value)
+        {
             LuaValue[] tuple = value.Tuple;
+#pragma warning disable NS1001 // Escaping borrowed tuples must own their storage; this is the escape boundary.
+            LuaValue[] copy = new LuaValue[tuple.Length];
+#pragma warning restore NS1001
+            for (int i = 0; i < tuple.Length; i++)
+            {
+                LuaValue element = tuple[i];
+                copy[i] =
+                    element.Type == DataType.Tuple ? CopyBorrowedTupleIfNeeded(element) : element;
+            }
+
+            return LuaValue.NewTuple(copy);
+        }
+
+        private bool ContainsBorrowedTuple(LuaValue value)
+        {
+            LuaValue[] tuple = value.Tuple;
+            if (IsBorrowedTupleArray(tuple))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < tuple.Length; i++)
+            {
+                LuaValue element = tuple[i];
+                if (element.Type == DataType.Tuple && ContainsBorrowedTuple(element))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsBorrowedTupleArray(LuaValue[] tuple)
+        {
             for (int i = 0; i < _borrowedTupleBuffers.Count; i++)
             {
                 if (ReferenceEquals(_borrowedTupleBuffers[i], tuple))
                 {
-#pragma warning disable NS1001 // Escaping borrowed tuples must own their storage; this is the escape boundary.
-                    LuaValue[] copy = new LuaValue[tuple.Length];
-#pragma warning restore NS1001
-                    Array.Copy(tuple, copy, tuple.Length);
-                    return LuaValue.NewTuple(copy);
+                    return true;
                 }
             }
 
-            return value;
+            return false;
         }
 
         /// <summary>

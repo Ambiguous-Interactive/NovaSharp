@@ -332,7 +332,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private LuaValue CreateYieldTuple(YieldRequest request)
         {
-            if (request.Count >= 2 && request.Count <= 4)
+            if (request.Count >= 2 && request.Count <= 4 && !request.ContainsTupleValue)
             {
                 LuaValue tuple = BorrowTuple(request.Count);
                 request.CopyValuesTo(tuple.Tuple);
@@ -364,6 +364,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (count <= MaxBorrowedTupleLength)
             {
+                for (int i = 0; i < count; i++)
+                {
+                    if (args[i].Type == DataType.Tuple)
+                    {
+                        // Borrowed buffers never nest tuples; nested values must keep their
+                        // existing escaped shape.
+                        _valueStack.Push(args.ToTuple());
+                        return;
+                    }
+                }
+
                 LuaValue tuple = BorrowTuple(count);
                 LuaValue[] buffer = tuple.Tuple;
                 for (int i = 0; i < count; i++)
@@ -490,9 +501,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         LuaVersionDefaults.Resolve(_script.CompatibilityVersion)
                     );
                     _lastCloseFailed = true;
+                    ReleaseBorrowedTuplesOnDeath();
+                }
+                else
+                {
+                    // A resume that failed before entering the coroutine (for example, a
+                    // self-resume of a running coroutine) must not clear live buffers.
+                    ReleaseUnreferencedBorrowedTuples();
                 }
 
-                ReleaseBorrowedTuplesOnDeath();
                 throw;
             }
             catch (CoroutineSelfCloseException selfCloseException)
@@ -562,7 +579,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 // Unhandled exception - move to dead
                 _state = CoroutineState.Dead;
-                ClearBorrowedTupleBuffers();
+                if (executionStarted)
+                {
+                    ClearBorrowedTupleBuffers();
+                }
+                else
+                {
+                    ReleaseUnreferencedBorrowedTuples();
+                }
+
                 throw;
             }
             finally

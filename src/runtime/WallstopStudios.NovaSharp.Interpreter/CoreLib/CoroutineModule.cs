@@ -261,6 +261,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 && count <= Processor.MaxBorrowedTupleLength
                 && executionContext.HasProcessor
                 && !executionContext.IsDynamicExecution
+                && CanBorrowResumeResult(ret)
             )
             {
                 LuaValue borrowed = executionContext.ActiveProcessor.BorrowTuple(count);
@@ -324,6 +325,56 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
         }
 
+        /// <summary>
+        /// Determines whether a resume result may use borrowed storage without retaining Lua
+        /// objects that participate in garbage-collection/finalizer semantics.
+        /// </summary>
+        private static bool CanBorrowResumeResult(LuaValue ret)
+        {
+            if (ret.Type != DataType.Tuple)
+            {
+                return IsBorrowableResumeValue(ret);
+            }
+
+            LuaValue[] tuple = ret.Tuple;
+            for (int i = 0; i < tuple.Length; i++)
+            {
+                LuaValue value = tuple[i];
+                if ((i == tuple.Length - 1) && (value.Type == DataType.Tuple))
+                {
+                    LuaValue[] nested = value.Tuple;
+                    for (int nestedIndex = 0; nestedIndex < nested.Length; nestedIndex++)
+                    {
+                        if (!IsBorrowableResumeValue(nested[nestedIndex]))
+                        {
+                            return false;
+                        }
+                    }
+                }
+                else if (!IsBorrowableResumeValue(value))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool IsBorrowableResumeValue(LuaValue value)
+        {
+            switch (value.Type)
+            {
+                case DataType.Nil:
+                case DataType.Boolean:
+                case DataType.Number:
+                case DataType.String:
+                case DataType.Void:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         private static LuaValue BuildResumeFailure(
             ScriptExecutionContext executionContext,
             LuaValue error,
@@ -334,6 +385,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 allowBorrowedResult
                 && executionContext.HasProcessor
                 && !executionContext.IsDynamicExecution
+                && IsBorrowableResumeValue(error)
             )
             {
                 LuaValue borrowed = executionContext.ActiveProcessor.BorrowTuple(2);
