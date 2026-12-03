@@ -170,13 +170,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 int index = Count;
                 ReturnedAt[index] = SharedPoolRegistry.Clock.GetTimestamp();
                 RetainedScopeBytesBySlot[index] = scopeBytes;
-                RetainedScopeBytes += scopeBytes;
                 Items[index] = item;
 
                 // Count moves last, so it never includes a slot whose frame or metadata is only
                 // partially published. An abort before this write leaves the frame just outside the
                 // visible range, where rent ignores it and the next trim clears it.
                 Count = index + 1;
+                RetainedScopeBytes += scopeBytes;
 
                 long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
                 if (retainedBytes > PeakRetainedBytes)
@@ -317,22 +317,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 trimmedCount++;
                 trimmedScopeBytes += RetainedScopeBytesBySlot[index];
 
-                // Read the last frame, clear its slot while it is still visible, then move it into
-                // the removed slot and only then shrink the range. An abort at any point leaves at
-                // most one visible reference and never strands a reference outside Count.
+                if (index == last)
+                {
+                    Count = last;
+                    Items[last] = null;
+                    ReturnedAt[last] = 0L;
+                    RetainedScopeBytesBySlot[last] = 0;
+                    continue;
+                }
+
+                // Hide the destination and the tail until the move is complete. If a thread abort
+                // interrupts the move, every affected slot is outside the visible range, so no
+                // frame can be observed with another frame's metadata.
                 CallStackItem movedItem = Items[last];
                 long movedReturnedAt = ReturnedAt[last];
                 int movedScopeBytes = RetainedScopeBytesBySlot[last];
-                Count = last;
+                Count = index;
+                Items[index] = movedItem;
+                ReturnedAt[index] = movedReturnedAt;
+                RetainedScopeBytesBySlot[index] = movedScopeBytes;
                 Items[last] = null;
                 ReturnedAt[last] = 0L;
                 RetainedScopeBytesBySlot[last] = 0;
-                if (index != last)
-                {
-                    Items[index] = movedItem;
-                    ReturnedAt[index] = movedReturnedAt;
-                    RetainedScopeBytesBySlot[index] = movedScopeBytes;
-                }
+                Count = last;
             }
 
             long keptScopeBytes = 0L;

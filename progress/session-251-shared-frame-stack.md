@@ -26,10 +26,11 @@ preallocated stack:
   retention grows.
 - Thread aborts are safe by ordering. `Count` only moves after the slots it
   describes are consistent: return publishes frame and metadata before
-  incrementing `Count`; rent removes the frame and shrinks `Count` before
-  clearing its slot; idle trim reads the source frame, shrinks `Count`, then
-  moves and clears slots; critical trim zeroes `Count` and then clears the whole
-  array. An abort can only leave a reference outside `Count`, which rent ignores
+  incrementing `Count`, then adds scope bytes; rent removes the frame and shrinks
+  `Count` before clearing its slot; idle trim hides the destination and tail
+  (`Count = index`) while it moves the last frame and its metadata, then
+  republishes (`Count = last`); critical trim zeroes `Count` and then clears the
+  whole array. An abort can only leave a reference outside `Count`, which rent ignores
   and the next trim purges; `Count` never includes an empty slot. Retained scope
   bytes are recomputed from visible slots in statistics and trims, healing
   interrupted accounting. Return timestamps are taken under the lock.
