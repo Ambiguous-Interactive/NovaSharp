@@ -1040,6 +1040,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Drops spare call frames retained by this coroutine's processor so an explicit critical
+        /// or memory-pressure trim can release them. Active frames are untouched.
+        /// </summary>
+        internal void TrimRetainedCallFramesForMemoryStatistics()
+        {
+            if (Type == CoroutineType.Coroutine && _processor != null)
+            {
+                _processor.TrimRetainedCallFrames();
+            }
+        }
+
+        /// <summary>
         /// Gets approximate retained bytes for this coroutine's backing VM stacks.
         /// </summary>
         internal long GetEstimatedRetainedBytesForMemoryStatistics()

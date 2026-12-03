@@ -149,7 +149,7 @@ Found 217 undocumented public/internal type declarations.
   - line 266: missing XML docs for `GetStatistics()`
   - line 296: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 662: missing XML docs for `CallLibraryFunction()`
+  - line 669: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 220: missing XML docs for `EnterProtectedClrCall()`
   - line 225: missing XML docs for `LeaveProtectedClrCall()`
@@ -195,12 +195,12 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
   - line 622: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 641: missing XML docs for `BeginDefaultOptionsScope()`
-  - line 749: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2593: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2596: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5140: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5148: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5275: missing XML docs for `Dispose()`
+  - line 771: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
+  - line 2615: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2618: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5162: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5170: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5297: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

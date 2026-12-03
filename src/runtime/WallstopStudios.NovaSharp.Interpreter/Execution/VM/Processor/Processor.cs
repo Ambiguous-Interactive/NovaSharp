@@ -20,6 +20,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
+        private const int MaxRetainedCallFrames = 64;
+        private CallStackItem[] _retainedCallFrames;
+        private int _retainedCallFrameCount;
         private List<Processor> _coroutinesStack;
 
         private Table _globalTable;
@@ -427,6 +430,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             _valueStack = recycleProcessor._valueStack;
             _executionStack = recycleProcessor._executionStack;
+            _retainedCallFrames = recycleProcessor._retainedCallFrames;
+            _retainedCallFrameCount = recycleProcessor._retainedCallFrameCount;
+            recycleProcessor._retainedCallFrames = null;
+            recycleProcessor._retainedCallFrameCount = 0;
 
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
@@ -1046,8 +1053,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             while (_executionStack.Count > 0)
             {
-                CallStackItemPool.Return(_executionStack.Pop());
+                ReturnCallFrame(_executionStack.Pop());
             }
+
+            DrainRetainedCallFrames();
         }
     }
 }

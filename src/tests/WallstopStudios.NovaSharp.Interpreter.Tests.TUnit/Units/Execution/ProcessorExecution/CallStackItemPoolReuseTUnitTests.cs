@@ -7,6 +7,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
@@ -94,6 +96,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(result.Tuple[0].Number).IsEqualTo(0d).ConfigureAwait(false);
             await Assert.That(result.Tuple[1].Number).IsEqualTo(1000d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ActiveCallRetainsAndTrimsSpareFrames(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            int retainedDuringCall = -1;
+            int retainedAfterTrim = -1;
+            script.Globals.Set(
+                "probe",
+                LuaValue.NewCallback(
+                    script,
+                    (context, args) =>
+                    {
+                        Processor processor = script.GetMainProcessorForTests();
+                        retainedDuringCall = processor.RetainedCallFrameCountForTests;
+                        script.TrimMemory(PoolTrimLevel.Critical);
+                        retainedAfterTrim = processor.RetainedCallFrameCountForTests;
+                        return LuaValue.Nil;
+                    },
+                    "probe"
+                )
+            );
+
+            LuaValue result = script.DoString(
+                @"
+                local function recurse(n)
+                    if n == 0 then return 0 end
+                    local value = recurse(n - 1)
+                    if n == 32 then probe() end
+                    return value + 1
+                end
+                return recurse(64)
+                "
+            );
+
+            await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(retainedDuringCall).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert.That(retainedDuringCall).IsLessThanOrEqualTo(64).ConfigureAwait(false);
+            await Assert.That(retainedAfterTrim).IsEqualTo(0).ConfigureAwait(false);
         }
     }
 }

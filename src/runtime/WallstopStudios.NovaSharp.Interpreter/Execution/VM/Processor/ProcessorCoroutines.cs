@@ -621,7 +621,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                             finally
                             {
-                                CallStackItemPool.Return(frame);
+                                ReturnCallFrame(frame);
                             }
                         }
 
@@ -801,7 +801,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
 
                     _closeUnwindBoundaryDepth = previousBoundaryDepth;
-                    CallStackItemPool.Return(frame);
+                    ReturnCallFrame(frame);
                 }
             }
 
@@ -887,7 +887,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     finally
                     {
-                        CallStackItemPool.Return(frame);
+                        ReturnCallFrame(frame);
                     }
                 }
             }

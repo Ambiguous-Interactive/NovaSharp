@@ -795,7 +795,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             CallbackFunction errorHandler = csi.ErrorHandler;
                             SourceRef sourceRef = GetCurrentSourceRef(instructionPtr);
                             CallStackItemFlags returnFlags = csi.Flags;
-                            CallStackItemPool.Return(csi);
+                            ReturnCallFrame(csi);
                             returnedToPool = true;
 
                             // Use pooled array for error handler invocation
@@ -829,7 +829,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
                         if (!returnedToPool)
                         {
-                            CallStackItemPool.Return(csi);
+                            ReturnCallFrame(csi);
                         }
                     }
                 }
@@ -2352,12 +2352,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallStackItem xs = _executionStack.Pop();
             if (vstackguard != xs.BasePointer)
             {
-                CallStackItemPool.Return(xs);
+                ReturnCallFrame(xs);
                 throw new InternalErrorException("StackGuard violation");
             }
 
             int returnAddress = xs.ReturnAddress;
-            CallStackItemPool.Return(xs);
+            ReturnCallFrame(xs);
             return returnAddress;
         }
 
@@ -2753,7 +2753,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         // only carry its error handler forward as a fallback.
                         _valueStack.Push(ret);
                         CallbackFunction continuationErrorHandler = frame.ErrorHandler;
-                        CallStackItemPool.Return(_executionStack.Pop());
+                        ReturnCallFrame(_executionStack.Pop());
                         return InternalCheckForTailRequests(
                             instructionPtr,
                             allowTailCallFrameReuse,
@@ -2785,7 +2785,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 CallbackFunction frameContinuation = frame.Continuation;
                 CallbackFunction frameErrorHandler = frame.ErrorHandler;
-                CallStackItemPool.Return(_executionStack.Pop());
+                ReturnCallFrame(_executionStack.Pop());
 
                 return InternalCheckForTailRequests(
                     instructionPtr,
@@ -3082,7 +3082,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                CallStackItemPool.Return(csi);
+                ReturnCallFrame(csi);
             }
         }
 
@@ -3163,7 +3163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                CallStackItemPool.Return(csi);
+                ReturnCallFrame(csi);
             }
 
             if (continuation != null)
@@ -4533,7 +4533,91 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw ScriptRuntimeException.StackOverflow();
             }
 
+            int retainedCount = _retainedCallFrameCount;
+            if (retainedCount > 0)
+            {
+                int index = retainedCount - 1;
+                _retainedCallFrameCount = index;
+                CallStackItem[] retained = _retainedCallFrames;
+                CallStackItem frame = retained[index];
+                retained[index] = null;
+                return frame;
+            }
+
             return CallStackItemPool.Rent();
+        }
+
+        /// <summary>
+        /// Returns a call frame to this processor's bounded local cache. Frames returned while the
+        /// execution stack is empty are drained to the process-wide pool so retention stays visible
+        /// to engine statistics between top-level calls.
+        /// </summary>
+        private void ReturnCallFrame(CallStackItem frame)
+        {
+            if (frame == null)
+            {
+                return;
+            }
+
+            if (_executionStack.Count == 0)
+            {
+                DrainRetainedCallFrames();
+                CallStackItemPool.Return(frame);
+                return;
+            }
+
+            CallStackItem[] retained = _retainedCallFrames;
+            if (retained == null)
+            {
+                retained = new CallStackItem[MaxRetainedCallFrames];
+                _retainedCallFrames = retained;
+            }
+
+            int count = _retainedCallFrameCount;
+            if (count < retained.Length)
+            {
+                frame.Reset();
+                retained[count] = frame;
+                _retainedCallFrameCount = count + 1;
+                return;
+            }
+
+            CallStackItemPool.Return(frame);
+        }
+
+        private void DrainRetainedCallFrames()
+        {
+            CallStackItem[] retained = _retainedCallFrames;
+            if (retained == null)
+            {
+                return;
+            }
+
+            int count = _retainedCallFrameCount;
+            for (int i = 0; i < count; i++)
+            {
+                CallStackItem frame = retained[i];
+                retained[i] = null;
+                CallStackItemPool.Return(frame);
+            }
+
+            _retainedCallFrameCount = 0;
+        }
+
+        /// <summary>
+        /// Drops every spare frame held by this processor back to the shared pool.
+        /// </summary>
+        internal void TrimRetainedCallFrames()
+        {
+            DrainRetainedCallFrames();
+        }
+
+        /// <summary>
+        /// Gets the number of spare frames currently retained by this processor.
+        /// </summary>
+        internal int RetainedCallFrameCountForTests
+        {
+            get { return _retainedCallFrameCount; }
         }
 
         /// <summary>
