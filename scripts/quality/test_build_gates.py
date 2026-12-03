@@ -546,10 +546,14 @@ def parse_public_api_methods(text: str) -> list[tuple[str, int, bool]]:
             continue
 
         group = signature[:open_paren].strip()
-        for modifier in modifiers:
-            if group.startswith(modifier):
-                group = group[len(modifier) :]
-                break
+        stripped_modifier = True
+        while stripped_modifier:
+            stripped_modifier = False
+            for modifier in modifiers:
+                if group.startswith(modifier):
+                    group = group[len(modifier) :].strip()
+                    stripped_modifier = True
+                    break
         parameters = split_api_parameters(signature[open_paren + 1 : close_paren])
         has_optional = any(re.search(r"\s=\s", parameter) for parameter in parameters)
         methods.append((group, len(parameters), has_optional))
