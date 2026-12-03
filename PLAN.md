@@ -31,8 +31,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    retains 80,998 B after the loop-stack, callback-state, lazy-`io`-handle, and
    native-`require` reductions (#281, #286).
    Ordinary calls no longer rent pooled block-close state, and the ordinary
-   return/scope fast paths moved `fib(30)` from 1,255 ms to 731 ms and Hanoi
-   from 17.6 ms to 9.9 ms, leaving 13.0x and 13.7x NLua gaps.
+   return/scope fast paths moved `fib(30)` from the 765 ms #289 baseline to
+   731 ms and Hanoi from 11.0 ms to 9.9 ms (cumulative from 1,255 ms and
+   17.6 ms), leaving 13.0x and 13.7x NLua gaps.
    Profile a compact hot/cold frame split before renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
