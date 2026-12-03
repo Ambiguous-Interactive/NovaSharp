@@ -26,9 +26,11 @@ local-scope clearing from every ordinary call.
    synchronizing the fast path. Idle trim applies immediately to the calling
    thread's window and is deferred to the owning thread for other live caches.
 2. Retained-frame statistics are summed from per-cache window counters in
-   `GetStatistics`; each window carries a high-water mark so the reported peak is
-   not limited to the moments when statistics happen to be sampled. This keeps
-   the memory-statistics contract while removing hot-path counters.
+   `GetStatistics`; each window carries a high-water mark so a burst that ends
+   before a statistics sample is still visible for that window. The process-wide
+   peak is updated when `GetStatistics` runs, so a burst that is entirely
+   trimmed before any sample can be missed; the statistics contract remains
+   approximate.
 3. A critical trim retires each cache window rather than waiting for in-flight
    operations. A thread paused inside one `Rent`/`Return` can hold its retired
    window until that operation resumes; the window is bounded, is never returned
