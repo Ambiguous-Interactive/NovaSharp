@@ -151,6 +151,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task NextComparisonDoesNotAliasPendingResults(LuaCompatibilityVersion version)
+        {
+            Script script = new(version);
+            LuaValue result = script.DoString(
+                @"
+                local t = { 10, 20 }
+                local equal = next(t) == next(t, 1)
+                print(equal)
+                return equal
+            "
+            );
+
+            await Assert.That(result.Boolean).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task NextReturnTupleIsOwnedAtHostBoundary(LuaCompatibilityVersion version)
+        {
+            Script script = new(version);
+            LuaValue factory = script.LoadString(
+                @"
+                local t = { 10, 20 }
+                return function(cursor)
+                    return next(t, cursor)
+                end
+            "
+            );
+            LuaValue nextFn = script.Call(factory);
+
+            LuaValue first = script.Call(nextFn, LuaValue.Nil);
+            LuaValue second = script.Call(nextFn, LuaValue.FromNumber(1));
+
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(20).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task NextPairsSurviveEscapingCallBoundaries(LuaCompatibilityVersion version)
         {
             Script script = new(version);
