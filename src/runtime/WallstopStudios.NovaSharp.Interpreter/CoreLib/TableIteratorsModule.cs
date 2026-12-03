@@ -304,7 +304,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new ScriptRuntimeException("invalid key to 'next'");
             }
 
-            if (!executionContext.HasProcessor)
+            if (!executionContext.HasProcessor || executionContext.IsDynamicExecution)
             {
                 return LuaValue.NewTuple(pair.Key, pair.Value);
             }

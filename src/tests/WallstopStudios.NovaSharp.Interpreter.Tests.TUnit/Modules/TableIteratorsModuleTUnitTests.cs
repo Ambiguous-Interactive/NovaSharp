@@ -107,12 +107,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             table.Table.Set(2, LuaValue.NewNumber(20));
 
             LuaValue first = script.Call(next, table);
-            LuaValue firstKey = first.Tuple[0];
-            LuaValue firstValue = first.Tuple[1];
-            LuaValue second = script.Call(next, table, firstKey);
+            LuaValue second = script.Call(next, table, first.Tuple[0]);
 
-            await Assert.That(firstKey.Number).IsEqualTo(1).ConfigureAwait(false);
-            await Assert.That(firstValue.Number).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(10).ConfigureAwait(false);
             await Assert.That(second.Tuple[0].Number).IsEqualTo(2).ConfigureAwait(false);
             await Assert.That(second.Tuple[1].Number).IsEqualTo(20).ConfigureAwait(false);
         }
