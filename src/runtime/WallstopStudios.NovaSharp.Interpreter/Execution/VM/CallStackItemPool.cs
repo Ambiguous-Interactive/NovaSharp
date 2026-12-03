@@ -115,6 +115,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public static CallStackItem Rent()
         {
             CallStackItem item = null;
+            // Defer thread aborts while the stack is mutated, so a partially applied update can
+            // never duplicate or lose a pooled frame.
+            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -136,6 +139,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
+
+                Thread.EndCriticalRegion();
             }
 
             return item ?? new CallStackItem();
@@ -157,6 +162,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int scopeBytes = GetRetainedLocalScopeBytes(item);
             long returnedAt = SharedPoolRegistry.Clock.GetTimestamp();
 
+            // Defer thread aborts while the stack is mutated, so a partially applied update can
+            // never duplicate or lose a pooled frame.
+            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -186,6 +194,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
+
+                Thread.EndCriticalRegion();
             }
         }
 
@@ -210,6 +220,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolStatistics GetStatistics()
         {
+            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -235,11 +246,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
+
+                Thread.EndCriticalRegion();
             }
         }
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
+            // Defer thread aborts for the whole drain; an idle trim moves entries, and a half
+            // applied move could leave the same frame in two slots.
+            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -253,6 +269,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
+
+                Thread.EndCriticalRegion();
             }
         }
 

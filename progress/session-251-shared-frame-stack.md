@@ -24,9 +24,12 @@ preallocated stack:
   interleave, a critical trim always drains everything, retained counts and
   scope bytes are exact at observation time, and the peak is recorded whenever
   retention grows.
-- Thread aborts are safe: the lock is released by exception unwinding, and an
-  abandoned frame simply is not retained. There is no claimed-but-unpublished
-  slot, no sequence wrap, and no head-of-line blocking.
+- Thread aborts are safe: each locked mutation runs inside an explicit
+  `Thread.BeginCriticalRegion`/`EndCriticalRegion` pair, so an abort cannot
+  interrupt an idle-trim move and leave one frame in two slots. The lock is
+  released by exception unwinding, and an abandoned frame simply is not retained.
+  There is no claimed-but-unpublished slot, no sequence wrap, and no head-of-line
+  blocking.
 - Critical and expired-idle trims count discarded frames in `DroppedCount`, as
   before.
 - `MaxPoolSize` is internal so tests can assert the cap.

@@ -146,8 +146,8 @@ Found 217 undocumented public/internal type declarations.
   - line 57: missing XML docs for `RecordLocalScopeRentalForTests()`
   - line 85: missing XML docs for `GetStatistics()`
   - line 90: missing XML docs for `Trim()`
-  - line 211: missing XML docs for `GetStatistics()`
-  - line 241: missing XML docs for `Trim()`
+  - line 221: missing XML docs for `GetStatistics()`
+  - line 254: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 662: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
