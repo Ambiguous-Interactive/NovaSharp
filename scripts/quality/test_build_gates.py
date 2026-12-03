@@ -498,9 +498,44 @@ def split_api_parameters(parameters: str) -> list[str]:
     return [part for part in parts if part]
 
 
-def parse_public_api_methods(text: str) -> list[tuple[str, int, bool]]:
+def find_return_arrow(line: str) -> int:
+    """Find the return-type separator outside quotes and parameter lists."""
+    depth = 0
+    quote: str | None = None
+    index = 0
+    while index < len(line) - 3:
+        character = line[index]
+        if quote is not None:
+            if character == quote and (index == 0 or line[index - 1] != "\\"):
+                quote = None
+        elif character in "\"'":
+            quote = character
+        elif character in "<([{":
+            depth += 1
+        elif character in ">)]}":
+            depth -= 1
+        elif depth == 0 and line.startswith(" -> ", index):
+            return index
+        index += 1
+    return -1
+
+
+def removed_public_api_lines(text: str) -> set[str]:
+    """Return signatures removed by `*REMOVED*` entries in an API file."""
+    removed: set[str] = set()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("*REMOVED*"):
+            removed.add(line[len("*REMOVED*") :].strip())
+    return removed
+
+
+def parse_public_api_methods(
+    text: str, removed_signatures: set[str] | None = None
+) -> list[tuple[str, int, bool]]:
     """Return (group, parameter count, has optional parameter) for method lines."""
     methods: list[tuple[str, int, bool]] = []
+    removed_signatures = removed_signatures or set()
     modifiers = (
         "static ",
         "abstract ",
@@ -516,7 +551,9 @@ def parse_public_api_methods(text: str) -> list[tuple[str, int, bool]]:
         line = raw_line.strip()
         if not line or line.startswith("#") or line.startswith("*REMOVED*"):
             continue
-        arrow = line.find(" -> ")
+        if line in removed_signatures:
+            continue
+        arrow = find_return_arrow(line)
         if arrow < 0:
             continue
         signature = line[:arrow]
@@ -565,7 +602,8 @@ def optional_parameter_shape_violations(
 ) -> list[str]:
     """Find optional-parameter shape violations in groups that contain new API."""
     groups: dict[str, list[tuple[int, bool, bool]]] = {}
-    for group, count, optional in parse_public_api_methods(shipped_text):
+    removed = removed_public_api_lines(unshipped_text)
+    for group, count, optional in parse_public_api_methods(shipped_text, removed):
         groups.setdefault(group, []).append((count, optional, False))
     for group, count, optional in parse_public_api_methods(unshipped_text):
         groups.setdefault(group, []).append((count, optional, True))
@@ -762,6 +800,20 @@ class PublicApiTests(unittest.TestCase):
             "Probe\nstatic Probe.Run(int value) -> void\n", accepted_unshipped
         )
         self.assertEqual([], accepted)
+
+        removed_and_replaced = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run(int value = 0) -> void\n",
+            "*REMOVED*static Probe.Run(int value = 0) -> void\n"
+            "static Probe.Run(int value, int other = 0) -> void\n",
+        )
+        self.assertEqual([], removed_and_replaced)
+
+        arrow_in_default = optional_parameter_shape_violations(
+            'Probe\nstatic Probe.Run(string value = "a -> b") -> void\n',
+            "static Probe.Run(string value, int other) -> void\n",
+        )
+        self.assertEqual(1, len(arrow_in_default))
+        self.assertIn("optional overload is not the widest", arrow_in_default[0])
 
     def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
         api_root = (
