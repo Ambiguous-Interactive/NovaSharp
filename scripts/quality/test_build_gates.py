@@ -471,6 +471,16 @@ internal static class Probe
             self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
 
+def is_escaped(text: str, index: int) -> bool:
+    """Return whether the character at index follows an odd run of backslashes."""
+    backslashes = 0
+    index -= 1
+    while index >= 0 and text[index] == "\\":
+        backslashes += 1
+        index -= 1
+    return backslashes % 2 == 1
+
+
 def split_api_parameters(parameters: str) -> list[str]:
     """Split a PublicAPI parameter list without breaking generic or default values."""
     if not parameters.strip():
@@ -482,7 +492,7 @@ def split_api_parameters(parameters: str) -> list[str]:
     quote: str | None = None
     for index, character in enumerate(parameters):
         if quote is not None:
-            if character == quote and (index == 0 or parameters[index - 1] != "\\"):
+            if character == quote and not is_escaped(parameters, index):
                 quote = None
             continue
         if character in "\"'":
@@ -506,7 +516,7 @@ def find_return_arrow(line: str) -> int:
     while index < len(line) - 3:
         character = line[index]
         if quote is not None:
-            if character == quote and (index == 0 or line[index - 1] != "\\"):
+            if character == quote and not is_escaped(line, index):
                 quote = None
         elif character in "\"'":
             quote = character
@@ -577,7 +587,7 @@ def parse_public_api_methods(
         for index in range(open_paren, len(signature)):
             character = signature[index]
             if quote is not None:
-                if character == quote and (index == 0 or signature[index - 1] != "\\"):
+                if character == quote and not is_escaped(signature, index):
                     quote = None
                 continue
             if character in "\"'":
@@ -838,6 +848,15 @@ class PublicApiTests(unittest.TestCase):
             "static Probe.Run<T>(int value = 0) -> void\n",
         )
         self.assertEqual([], different_arity)
+
+        escaped_backslash_default = optional_parameter_shape_violations(
+            'Probe\nstatic Probe.Run(string value = "\\\\") -> void\n',
+            "static Probe.Run(string value, int other) -> void\n",
+        )
+        self.assertEqual(1, len(escaped_backslash_default))
+        self.assertIn(
+            "optional overload is not the widest", escaped_backslash_default[0]
+        )
 
     def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
         api_root = (
