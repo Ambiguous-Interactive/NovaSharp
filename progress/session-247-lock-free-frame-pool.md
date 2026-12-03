@@ -25,18 +25,25 @@ local-scope clearing from every ordinary call.
    `Interlocked.Exchange`, preserving the process-wide trim contract without
    synchronizing the fast path. Idle trim applies immediately to the calling
    thread's window and is deferred to the owning thread for other live caches.
-2. Retained-frame statistics are summed from per-cache counters in
-   `GetStatistics`; `PeakRetainedBytes` is updated from that snapshot. This keeps
-   the public memory-statistics contract while removing the hot-path counters.
-3. `ExecBeginFn` no longer clears a retained `LocalScope` that
+2. Retained-frame statistics are summed from per-cache window counters in
+   `GetStatistics`; each window carries a high-water mark so the reported peak is
+   not limited to the moments when statistics happen to be sampled. This keeps
+   the memory-statistics contract while removing hot-path counters.
+3. A critical trim retires each cache window rather than waiting for in-flight
+   operations. A thread paused inside one `Rent`/`Return` can hold its retired
+   window until that operation resumes; the window is bounded, is never returned
+   to the reusable pool, and is documented in the type remarks. Blocking
+   `TrimMemory` on arbitrary worker scheduling would be worse than this bounded
+   transient.
+4. `ExecBeginFn` no longer clears a retained `LocalScope` that
    `CallStackItem.Reset` already cleared, and no longer performs the block-close
    cleanup at function entry. Both operations were no-ops for ordinary frames
    after the #289 block-close fast path.
-4. `OpCode.Ret` fast-paths ordinary values: it skips `CloseAllPendingBlocks`
+5. `OpCode.Ret` fast-paths ordinary values: it skips `CloseAllPendingBlocks`
    when no blocks are pending and skips the tail-request dispatcher when the
    returned value is neither a tail-call nor yield request. Operator-result
    adjustment is still applied when the call carries `SingleOperatorResult`.
-5. The instruction loop only tracks `executedInstructions` when auto-yield,
+6. The instruction loop only tracks `executedInstructions` when auto-yield,
    sandbox instruction fuel, or sandbox memory checks need it. Plain execution
    now has one predictable branch instead of an increment and three checks per
    instruction.

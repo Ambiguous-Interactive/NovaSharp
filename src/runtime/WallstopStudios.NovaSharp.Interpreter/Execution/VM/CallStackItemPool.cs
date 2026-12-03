@@ -19,8 +19,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// Each thread owns a private window. <see cref="Rent"/> and <see cref="Return"/> touch only the
     /// calling thread's window, so they take no lock and perform no model-wide accounting. A
     /// critical trim swaps every cache window with an empty one, which preserves the process-wide
-    /// trim contract without synchronizing the fast path. Idle trim applies immediately to the
-    /// calling thread's window and is deferred to the owning thread for other live caches.
+    /// trim contract without synchronizing the fast path. A thread paused inside a rent/return may
+    /// briefly hold its retired window; the window is bounded, is never returned to the reusable
+    /// pool, and becomes unreachable when that operation completes. Idle trim applies immediately
+    /// to the calling thread's window and is deferred to the owning thread for other live caches.
     /// </para>
     /// </remarks>
     internal static class CallStackItemPool
@@ -86,6 +88,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             internal readonly Stack<PoolEntry> _items = new(16);
             internal int _count;
             internal int _scopeBytes;
+            internal int _peakCount;
+            internal int _peakScopeBytes;
         }
 
         private sealed class CallStackCache
@@ -190,6 +194,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
                 window._count++;
                 window._scopeBytes += scopeBytes;
+                if (window._count > window._peakCount)
+                {
+                    window._peakCount = window._count;
+                }
+                if (window._scopeBytes > window._peakScopeBytes)
+                {
+                    window._peakScopeBytes = window._scopeBytes;
+                }
                 return;
             }
 
@@ -219,16 +231,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             int retainedCount = 0;
             int retainedScopeBytes = 0;
+            long peakBytes = 0L;
             CallStackCache[] caches = SnapshotCaches();
             for (int i = 0; i < caches.Length; i++)
             {
                 PoolWindow window = Volatile.Read(ref caches[i]._window);
                 retainedCount += Volatile.Read(ref window._count);
                 retainedScopeBytes += Volatile.Read(ref window._scopeBytes);
+                peakBytes +=
+                    ((long)Volatile.Read(ref window._peakCount) * EstimatedItemBytes)
+                    + Volatile.Read(ref window._peakScopeBytes);
             }
 
             long retainedBytes = ((long)retainedCount * EstimatedItemBytes) + retainedScopeBytes;
-            UpdatePeak(ref PeakRetainedBytes, retainedBytes);
+            UpdatePeak(ref PeakRetainedBytes, Math.Max(retainedBytes, peakBytes));
             return new PoolStatistics(
                 nameof(CallStackItemPool),
                 retainedCount,
