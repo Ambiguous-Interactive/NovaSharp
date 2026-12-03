@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2169,
+  "total_snippets": 2170,
   "novasharp_only": 524,
-  "comparable": 1645,
+  "comparable": 1646,
   "by_version": {
-    "5.1": 1066,
-    "5.2": 784,
-    "5.3": 1032,
-    "5.4": 1148,
-    "5.5": 1197
+    "5.1": 1067,
+    "5.2": 785,
+    "5.3": 1033,
+    "5.4": 1149,
+    "5.5": 1198
   },
   "snippets": [
     {
@@ -24185,6 +24185,20 @@
       "path": "CallStackItemPoolReuseTUnitTests/RepeatedCallsKeepCapturedLocalsIsolated.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:23",
       "test": "CallStackItemPoolReuseTUnitTests.RepeatedCallsKeepCapturedLocalsIsolated",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "NonTailCallFastPathTUnitTests/NonTailCallsPreserveArgumentsResultsAndFallbacks.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/NonTailCallFastPathTUnitTests.cs:25",
+      "test": "NonTailCallFastPathTUnitTests.NonTailCallsPreserveArgumentsResultsAndFallbacks",
       "lua_versions": [
         "5.1",
         "5.2",

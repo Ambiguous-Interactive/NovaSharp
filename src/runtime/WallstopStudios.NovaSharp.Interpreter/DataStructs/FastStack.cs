@@ -68,6 +68,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
             _headIdx += size;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void EnsureCapacity(int requiredCapacity)
         {
             if (requiredCapacity <= _storage.Length)

@@ -4,6 +4,7 @@ namespace NovaSharp
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
     using System.Globalization;
+    using System.Runtime.CompilerServices;
     using System.Runtime.InteropServices;
     using System.Text;
     using Cysharp.Text;
@@ -451,6 +452,7 @@ namespace NovaSharp
         /// <summary>
         /// Creates a value initialized to the specified number as a float subtype.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static LuaValue NewNumber(double num)
         {
             return new LuaValue(DataType.Number, LuaNumber.FromDouble(num));
@@ -478,6 +480,7 @@ namespace NovaSharp
         /// <summary>
         /// Creates a value initialized to the specified <see cref="LuaNumber"/>.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static LuaValue NewNumber(LuaNumber num)
         {
             return new LuaValue(DataType.Number, num);
@@ -1787,6 +1790,7 @@ namespace NovaSharp
         /// <summary>
         /// Converts a tuple to a scalar value. If it's already a scalar value, this function returns "this".
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue ToScalar()
         {
             if (Type != DataType.Tuple)

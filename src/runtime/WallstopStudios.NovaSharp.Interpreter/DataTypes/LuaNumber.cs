@@ -758,6 +758,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Integer + Integer = Integer (with wrapping overflow per Lua spec).
         /// Otherwise, result is Float.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static LuaNumber Add(LuaNumber a, LuaNumber b)
         {
             if (a.IsInteger && b.IsInteger)
@@ -773,6 +774,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Integer - Integer = Integer (with wrapping overflow per Lua spec).
         /// Otherwise, result is Float.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static LuaNumber Subtract(LuaNumber a, LuaNumber b)
         {
             if (a.IsInteger && b.IsInteger)
