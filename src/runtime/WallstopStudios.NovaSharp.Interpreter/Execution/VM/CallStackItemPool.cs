@@ -17,8 +17,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// The pool is a bounded process-wide LIFO backed by a fixed array allocated once with the type,
     /// so steady-state rent/return cycles allocate nothing. A short user-space spin lock guards the
     /// array; trims take the same lock, so critical and idle trims cannot interleave and statistics
-    /// observe one consistent state. If a thread is aborted while holding the lock, the normal
-    /// exception unwinding releases it, and an abandoned frame simply is not retained.
+    /// observe one consistent state. Mutations shrink the visible range before clearing or moving
+    /// slots, so a thread abort can only make a frame invisible, never visible twice; an abandoned
+    /// frame is simply not retained.
     /// </para>
     /// <para>
     /// Usage pattern with automatic cleanup:
@@ -34,7 +35,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </remarks>
     internal static class CallStackItemPool
     {
-        internal const int MaxPoolSize = 64;
+        internal const int MaxPoolSize = 256;
         internal const int MaxRetainedLocalScopeSize = 16;
         private const int EstimatedItemBytes = 128;
         private const int EstimatedValueSlotBytes = 48;
@@ -115,9 +116,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public static CallStackItem Rent()
         {
             CallStackItem item = null;
-            // Defer thread aborts while the stack is mutated, so a partially applied update can
-            // never duplicate or lose a pooled frame.
-            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -139,8 +137,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
-
-                Thread.EndCriticalRegion();
             }
 
             return item ?? new CallStackItem();
@@ -162,9 +158,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int scopeBytes = GetRetainedLocalScopeBytes(item);
             long returnedAt = SharedPoolRegistry.Clock.GetTimestamp();
 
-            // Defer thread aborts while the stack is mutated, so a partially applied update can
-            // never duplicate or lose a pooled frame.
-            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -194,8 +187,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
-
-                Thread.EndCriticalRegion();
             }
         }
 
@@ -220,7 +211,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolStatistics GetStatistics()
         {
-            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -246,16 +236,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
-
-                Thread.EndCriticalRegion();
             }
         }
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
-            // Defer thread aborts for the whole drain; an idle trim moves entries, and a half
-            // applied move could leave the same frame in two slots.
-            Thread.BeginCriticalRegion();
             bool lockTaken = false;
             try
             {
@@ -269,8 +254,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PoolLock.Exit();
                 }
-
-                Thread.EndCriticalRegion();
             }
         }
 
@@ -278,15 +261,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             int trimmedCount = Count;
             long trimmedScopeBytes = RetainedScopeBytes;
-            for (int i = 0; i < Count; i++)
+
+            // Shrink the visible range before clearing slots. If a thread abort interrupts the
+            // clear loop, the remaining references are invisible and can never be rented twice.
+            Count = 0;
+            RetainedScopeBytes = 0L;
+            for (int i = 0; i < trimmedCount; i++)
             {
                 Items[i] = null;
                 ReturnedAt[i] = 0L;
                 RetainedScopeBytesBySlot[i] = 0;
             }
 
-            Count = 0;
-            RetainedScopeBytes = 0L;
             DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,
@@ -298,36 +284,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             long now = SharedPoolRegistry.Clock.GetTimestamp();
             long idleTimeoutTicks = SharedPoolRegistry.Clock.ToTimestampTicks(IdleTimeout);
-            int keptCount = 0;
             int trimmedCount = 0;
             long trimmedScopeBytes = 0L;
-            for (int i = 0; i < Count; i++)
+            int index = 0;
+            while (index < Count)
             {
-                if (now - ReturnedAt[i] >= idleTimeoutTicks)
+                if (now - ReturnedAt[index] < idleTimeoutTicks)
                 {
-                    trimmedCount++;
-                    trimmedScopeBytes += RetainedScopeBytesBySlot[i];
-                    Items[i] = null;
-                    ReturnedAt[i] = 0L;
-                    RetainedScopeBytesBySlot[i] = 0;
+                    index++;
                     continue;
                 }
 
-                if (keptCount != i)
+                int last = Count - 1;
+                int removedScopeBytes = RetainedScopeBytesBySlot[index];
+                trimmedCount++;
+                trimmedScopeBytes += removedScopeBytes;
+                RetainedScopeBytes -= removedScopeBytes;
+
+                // Remove the visible range entry before moving the last frame into its slot. If a
+                // thread abort interrupts the move, neither the removed frame nor the moved frame
+                // is visible twice: the source slot already sits outside [0, Count).
+                Count = last;
+                if (index != last)
                 {
-                    Items[keptCount] = Items[i];
-                    ReturnedAt[keptCount] = ReturnedAt[i];
-                    RetainedScopeBytesBySlot[keptCount] = RetainedScopeBytesBySlot[i];
-                    Items[i] = null;
-                    ReturnedAt[i] = 0L;
-                    RetainedScopeBytesBySlot[i] = 0;
+                    Items[index] = Items[last];
+                    ReturnedAt[index] = ReturnedAt[last];
+                    RetainedScopeBytesBySlot[index] = RetainedScopeBytesBySlot[last];
                 }
 
-                keptCount++;
+                Items[last] = null;
+                ReturnedAt[last] = 0L;
+                RetainedScopeBytesBySlot[last] = 0;
             }
 
-            Count = keptCount;
-            RetainedScopeBytes -= trimmedScopeBytes;
             DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,

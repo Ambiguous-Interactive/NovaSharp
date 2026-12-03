@@ -15,21 +15,20 @@ green for Tests, Benchmarks, CSharpier, and Pages.
 Replace the lock-based per-thread frame cache with a bounded process-wide
 preallocated stack:
 
-- 64 frame slots, their return timestamps, and their retained scope sizes are
+- 256 frame slots, their return timestamps, and their retained scope sizes are
   fixed arrays allocated once with the type. Steady-state rent/return allocates
-  nothing.
+  nothing; the cap covers four concurrent 64-frame call depths.
 - A `SpinLock` guards the stack. Rent/return are a short enter/take-or-push/exit
   sequence with no kernel contention; trims and statistics take the same lock.
 - Because trims and statistics share the lock, critical and idle trims cannot
   interleave, a critical trim always drains everything, retained counts and
   scope bytes are exact at observation time, and the peak is recorded whenever
   retention grows.
-- Thread aborts are safe: each locked mutation runs inside an explicit
-  `Thread.BeginCriticalRegion`/`EndCriticalRegion` pair, so an abort cannot
-  interrupt an idle-trim move and leave one frame in two slots. The lock is
-  released by exception unwinding, and an abandoned frame simply is not retained.
-  There is no claimed-but-unpublished slot, no sequence wrap, and no head-of-line
-  blocking.
+- Thread aborts are safe by ordering: rent, return, and both trims shrink the
+  visible range before clearing or moving slots, so an abort can only make a
+  frame invisible, never visible twice. The lock is released by exception
+  unwinding, and an abandoned frame simply is not retained. There is no
+  claimed-but-unpublished slot, no sequence wrap, and no head-of-line blocking.
 - Critical and expired-idle trims count discarded frames in `DroppedCount`, as
   before.
 - `MaxPoolSize` is internal so tests can assert the cap.
