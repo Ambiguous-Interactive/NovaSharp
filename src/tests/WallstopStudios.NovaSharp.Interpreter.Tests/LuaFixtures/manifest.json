@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2171,
+  "total_snippets": 2172,
   "novasharp_only": 524,
-  "comparable": 1647,
+  "comparable": 1648,
   "by_version": {
-    "5.1": 1068,
-    "5.2": 786,
-    "5.3": 1034,
-    "5.4": 1150,
-    "5.5": 1199
+    "5.1": 1069,
+    "5.2": 787,
+    "5.3": 1035,
+    "5.4": 1151,
+    "5.5": 1200
   },
   "snippets": [
     {
@@ -24213,6 +24213,20 @@
       "path": "YieldDispatchFastPathTUnitTests/YieldBoundariesAcrossCallsLoopsAndReturns.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/YieldDispatchFastPathTUnitTests.cs:22",
       "test": "YieldDispatchFastPathTUnitTests.YieldBoundariesAcrossCallsLoopsAndReturns",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallArgumentLayoutFastPathTUnitTests/FixedVarargAndTailCallLayoutsRemainCorrect.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallArgumentLayoutFastPathTUnitTests.cs:23",
+      "test": "CallArgumentLayoutFastPathTUnitTests.FixedVarargAndTailCallLayoutsRemainCorrect",
       "lua_versions": [
         "5.1",
         "5.2",
