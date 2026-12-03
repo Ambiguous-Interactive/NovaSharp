@@ -252,6 +252,7 @@ NovaSharp.LuaTable.Set(System.Int32 key, NovaSharp.LuaValue value) -> System.Voi
 NovaSharp.LuaTable.Set(System.String key, NovaSharp.LuaValue value) -> System.Void
 NovaSharp.LuaTable.SetMetatable(NovaSharp.LuaTable metatable) -> System.Void
 NovaSharp.LuaTable.ToValue() -> NovaSharp.LuaValue
+NovaSharp.LuaTable.TryGetNext(NovaSharp.LuaValue key, out NovaSharp.LuaValue nextKey, out NovaSharp.LuaValue value) -> System.Boolean
 NovaSharp.LuaValue
 NovaSharp.LuaValue.AsBoolean() -> System.Boolean
 NovaSharp.LuaValue.AsCoroutine() -> NovaSharp.LuaCoroutine

@@ -60,6 +60,47 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Advances a Lua <c>next</c> traversal cursor without allocating an iteration snapshot.
+        /// </summary>
+        /// <param name="key">
+        /// The current cursor, or <see cref="LuaValue.Nil"/> to start a traversal.
+        /// </param>
+        /// <param name="nextKey">
+        /// The next non-nil key, or <see cref="LuaValue.Nil"/> once the traversal is exhausted.
+        /// </param>
+        /// <param name="value">The value associated with <paramref name="nextKey"/>.</param>
+        /// <returns>
+        /// <c>true</c> while <paramref name="key"/> is nil or a live key of this table;
+        /// <c>false</c> when <paramref name="key"/> is not a valid traversal cursor.
+        /// </returns>
+        /// <remarks>
+        /// Table mutation during traversal follows Lua <c>next</c> semantics: existing fields may
+        /// be cleared, but assigning to a new field makes the cursor behavior undefined.
+        /// </remarks>
+        public bool TryGetNext(LuaValue key, out LuaValue nextKey, out LuaValue value)
+        {
+            _script.ThrowIfDisposed();
+            try
+            {
+                LuaValue cursor = key.ToDynValue(_script);
+                if (_table.TryNextKey(cursor, out TablePair pair))
+                {
+                    nextKey = LuaValue.Wrap(_script, pair.Key);
+                    value = LuaValue.Wrap(_script, pair.Value);
+                    return true;
+                }
+            }
+            catch (InterpreterException exception)
+            {
+                throw LuaException.Wrap(exception);
+            }
+
+            nextKey = LuaValue.Nil;
+            value = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
         /// Gets a value by string key.
         /// </summary>
         public LuaValue Get(string key)

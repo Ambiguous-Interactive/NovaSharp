@@ -7,6 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -86,14 +87,76 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             await Assert
                 .That(allocated / (double)callsPerProbe)
-                .IsLessThan(200.0)
+                .IsLessThan(32.0)
                 .Because(
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"next should not allocate legacy CallbackArguments wrappers; measured {allocated} B"
+                        $"next should reuse its traversal tuple and avoid legacy CallbackArguments wrappers; measured {allocated} B"
                     )
                 )
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DirectNextCallsCopyBorrowedTraversalPairs(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue next = script.Globals.Get("next");
+            LuaValue table = LuaValue.NewTable(script);
+            table.Table.Set(1, LuaValue.NewNumber(10));
+            table.Table.Set(2, LuaValue.NewNumber(20));
+
+            LuaValue first = script.Call(next, table);
+            LuaValue second = script.Call(next, table, first.Tuple[0]);
+
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(20).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task PublicNextOverloadReturnsOwnedPairs(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue table = LuaValue.NewTable(script);
+            table.Table.Set(1, LuaValue.NewNumber(10));
+            table.Table.Set(2, LuaValue.NewNumber(20));
+
+            LuaValue first = LuaValue.Nil;
+            LuaValue second = LuaValue.Nil;
+            LuaValue probe = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    LuaValue current = args[0];
+                    first = TableIteratorsModule.Next(
+                        context,
+                        new CallbackArguments(new[] { current, LuaValue.Nil }, isMethodCall: false)
+                    );
+                    second = TableIteratorsModule.Next(
+                        context,
+                        new CallbackArguments(
+                            new[] { current, first.Tuple[0] },
+                            isMethodCall: false
+                        )
+                    );
+                    return LuaValue.True;
+                },
+                "probe"
+            );
+            script.Globals.Set("probe", probe);
+            script.Globals.Set("table", table);
+
+            // LoadString rather than DoString: this probe needs live CLR state and cannot be
+            // extracted as a standalone comparison fixture.
+            script.Call(script.LoadString("probe(table)"));
+
+            await Assert.That(first.Tuple[0].Number).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(first.Tuple[1].Number).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(20).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

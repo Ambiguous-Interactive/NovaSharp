@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2175,
+  "total_snippets": 2177,
   "novasharp_only": 524,
-  "comparable": 1651,
+  "comparable": 1653,
   "by_version": {
-    "5.1": 1072,
-    "5.2": 790,
-    "5.3": 1038,
-    "5.4": 1154,
-    "5.5": 1203
+    "5.1": 1074,
+    "5.2": 792,
+    "5.3": 1040,
+    "5.4": 1156,
+    "5.5": 1205
   },
   "snippets": [
     {
@@ -24269,6 +24269,34 @@
       "path": "CallStackItemPoolReuseTUnitTests/ConcurrentTrimDoesNotCorruptActiveCall.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:191",
       "test": "CallStackItemPoolReuseTUnitTests.ConcurrentTrimDoesNotCorruptActiveCall",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableNextContractTUnitTests/NextPairsSurviveEscapingCallBoundaries.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/TableNextContractTUnitTests.cs:198",
+      "test": "TableNextContractTUnitTests.NextPairsSurviveEscapingCallBoundaries",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableNextContractTUnitTests/NextComparisonDoesNotAliasPendingResults.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/TableNextContractTUnitTests.cs:157",
+      "test": "TableNextContractTUnitTests.NextComparisonDoesNotAliasPendingResults",
       "lua_versions": [
         "5.1",
         "5.2",

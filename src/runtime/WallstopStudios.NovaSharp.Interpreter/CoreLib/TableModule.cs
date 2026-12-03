@@ -180,13 +180,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     processor.ChargeSandboxInstruction();
                 }
 
-                TablePair? next = table.NextKey(key);
-                if (!next.HasValue)
+                if (!table.TryNextKey(key, out TablePair pair))
                 {
                     throw new ScriptRuntimeException("invalid key to 'next'");
                 }
 
-                TablePair pair = next.Value;
                 key = pair.Key;
                 if (key.IsNil)
                 {

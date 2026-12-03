@@ -287,7 +287,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 nameof(executionContext)
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Next(executionContext, new CallbackArgumentsView(args));
+            // This public overload can be called by host code that retains the result, so it
+            // must not expose a processor-owned pair that a later traversal can overwrite.
+            return Next(
+                executionContext,
+                new CallbackArgumentsView(args),
+                allowBorrowedTuple: false
+            );
         }
 
         [NovaSharpModuleMethod(Name = "next")]
@@ -296,19 +302,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
+            return Next(executionContext, args, allowBorrowedTuple: true);
+        }
+
+        private static LuaValue Next(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            bool allowBorrowedTuple
+        )
+        {
             LuaValue table = args.AsType(0, "next", DataType.Table);
             LuaValue index = args[1];
 
-            TablePair? pair = table.Table.NextKey(index);
-
-            if (pair.HasValue)
-            {
-                return LuaValue.NewTuple(pair.Value.Key, pair.Value.Value);
-            }
-            else
+            if (!table.Table.TryNextKey(index, out TablePair pair))
             {
                 throw new ScriptRuntimeException("invalid key to 'next'");
             }
+
+            if (
+                !allowBorrowedTuple
+                || !executionContext.HasProcessor
+                || executionContext.IsDynamicExecution
+            )
+            {
+                return LuaValue.NewTuple(pair.Key, pair.Value);
+            }
+
+            // The VM consumes traversal pairs immediately or copies them at escaping call
+            // boundaries, so a borrowed pair avoids one two-element array per next() call.
+            LuaValue tuple = executionContext.ActiveProcessor.BorrowTuple(2);
+            tuple.Tuple[0] = pair.Key;
+            tuple.Tuple[1] = pair.Value;
+            return tuple;
         }
 
         // __next_i (table [, index])

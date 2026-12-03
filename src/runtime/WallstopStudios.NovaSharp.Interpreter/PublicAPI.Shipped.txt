@@ -594,7 +594,6 @@ WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.Keys.get -> System.Collect
 WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.Length.get -> int
 WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.MetaTable.get -> WallstopStudios.NovaSharp.Interpreter.DataTypes.Table
 WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.MetaTable.set -> void
-WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.NextKey(NovaSharp.LuaValue v) -> WallstopStudios.NovaSharp.Interpreter.DataTypes.TablePair?
 WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.OwnerScript.get -> WallstopStudios.NovaSharp.Interpreter.Script
 WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.Pairs.get -> System.Collections.Generic.IEnumerable<WallstopStudios.NovaSharp.Interpreter.DataTypes.TablePair>
 WallstopStudios.NovaSharp.Interpreter.DataTypes.Table.RawGet(System.ReadOnlySpan<object> keys) -> NovaSharp.LuaValue
