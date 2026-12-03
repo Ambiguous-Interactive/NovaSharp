@@ -149,7 +149,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             script.Globals.Set("probe", probe);
             script.Globals.Set("table", table);
 
-            script.DoString("probe(table)");
+            // LoadString rather than DoString: this probe needs live CLR state and cannot be
+            // extracted as a standalone comparison fixture.
+            script.Call(script.LoadString("probe(table)"));
 
             await Assert.That(first.Tuple[0].Number).IsEqualTo(1).ConfigureAwait(false);
             await Assert.That(first.Tuple[1].Number).IsEqualTo(10).ConfigureAwait(false);
