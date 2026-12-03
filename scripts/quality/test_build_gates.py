@@ -390,8 +390,10 @@ class GateWiringTests(unittest.TestCase):
         self.assertIn("BannedSymbols.txt", infrastructure_additional_files)
 
         editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
-        for rule in ("RS0016", "RS0017", "RS0030"):
+        for rule in ("RS0016", "RS0017", "RS0026", "RS0027", "RS0030"):
             self.assertIn(f"dotnet_diagnostic.{rule}.severity = error", editorconfig)
+        for rule in ("RS0036", "RS0041"):
+            self.assertIn(f"dotnet_diagnostic.{rule}.severity = none", editorconfig)
 
 
 class BannedApiTests(unittest.TestCase):
@@ -469,6 +471,299 @@ internal static class Probe
             self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
 
+def is_escaped(text: str, index: int) -> bool:
+    """Return whether the character at index follows an odd run of backslashes."""
+    backslashes = 0
+    index -= 1
+    while index >= 0 and text[index] == "\\":
+        backslashes += 1
+        index -= 1
+    return backslashes % 2 == 1
+
+
+def split_api_parameters(parameters: str) -> list[str]:
+    """Split a PublicAPI parameter list without breaking generic or default values."""
+    if not parameters.strip():
+        return []
+
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    quote: str | None = None
+    for index, character in enumerate(parameters):
+        if quote is not None:
+            if character == quote and not is_escaped(parameters, index):
+                quote = None
+            continue
+        if character in "\"'":
+            quote = character
+        elif character in "<([{":
+            depth += 1
+        elif character in ">)]}":
+            depth -= 1
+        elif character == "," and depth == 0:
+            parts.append(parameters[start:index].strip())
+            start = index + 1
+    parts.append(parameters[start:].strip())
+    return [part for part in parts if part]
+
+
+def find_return_arrow(line: str) -> int:
+    """Find the return-type separator outside quotes and parameter lists."""
+    depth = 0
+    quote: str | None = None
+    index = 0
+    while index < len(line) - 3:
+        character = line[index]
+        if quote is not None:
+            if character == quote and not is_escaped(line, index):
+                quote = None
+        elif character in "\"'":
+            quote = character
+        elif character in "<([{":
+            depth += 1
+        elif character in ">)]}":
+            depth -= 1
+        elif depth == 0 and line.startswith(" -> ", index):
+            return index
+        index += 1
+    return -1
+
+
+def removed_public_api_lines(text: str) -> set[str]:
+    """Return signatures removed by `*REMOVED*` entries in an API file."""
+    removed: set[str] = set()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("*REMOVED*"):
+            removed.add(line[len("*REMOVED*") :].strip())
+    return removed
+
+
+def strip_api_modifiers(group: str) -> str:
+    """Remove leading C# modifiers from an API member prefix."""
+    modifiers = (
+        "static ",
+        "abstract ",
+        "virtual ",
+        "sealed ",
+        "override ",
+        "readonly ",
+        "new ",
+        "extern ",
+        "unsafe ",
+    )
+    group = group.strip()
+    stripped_modifier = True
+    while stripped_modifier:
+        stripped_modifier = False
+        for modifier in modifiers:
+            if group.startswith(modifier):
+                group = group[len(modifier) :].strip()
+                stripped_modifier = True
+                break
+    return group
+
+
+def api_method_arity(group: str) -> int:
+    """Count the generic parameters declared on the member portion of an API group."""
+    depth = 0
+    last_dot = -1
+    for index, character in enumerate(group):
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth -= 1
+        elif character == "." and depth == 0:
+            last_dot = index
+    member = group[last_dot + 1 :]
+    start = member.find("<")
+    if start < 0:
+        return 0
+    depth = 0
+    commas = 0
+    has_parameter = False
+    for character in member[start:]:
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth -= 1
+            if depth == 0:
+                break
+        elif character == "," and depth == 1:
+            commas += 1
+        elif depth == 1 and not character.isspace():
+            has_parameter = True
+    return commas + 1 if has_parameter else 0
+
+
+def normalize_type_parameters(group: str) -> str:
+    """Replace generic parameter names with positional slots while keeping arity."""
+
+    def replace(match: re.Match[str]) -> str:
+        parameters = [parameter.strip() for parameter in match.group(1).split(",")]
+        return "<" + ",".join("#" for _ in parameters) + ">"
+
+    return re.sub(r"<([^<>]*)>", replace, group)
+
+
+def normalize_api_group(group: str) -> str:
+    """Group overloads by declaring type (with arity) and bare member name."""
+    depth = 0
+    last_dot = -1
+    for index, character in enumerate(group):
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth -= 1
+        elif character == "." and depth == 0:
+            last_dot = index
+
+    if last_dot < 0:
+        return normalize_type_parameters(group)
+
+    declaring_type = normalize_type_parameters(group[:last_dot])
+    member = group[last_dot + 1 :]
+    generic_start = member.find("<")
+    if generic_start >= 0:
+        member = member[:generic_start]
+    return f"{declaring_type}.{member}"
+
+
+def parse_public_api_methods(
+    text: str, removed_signatures: set[str] | None = None
+) -> list[tuple[str, int, tuple[str, ...], bool]]:
+    """Return (group, generic arity, parameters, has optional parameter)."""
+    methods: list[tuple[str, int, tuple[str, ...], bool]] = []
+    removed_signatures = removed_signatures or set()
+    seen_indexers: set[tuple[str, tuple[str, ...]]] = set()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line.startswith("*REMOVED*"):
+            continue
+        if line in removed_signatures:
+            continue
+        arrow = find_return_arrow(line)
+        if arrow < 0:
+            continue
+        signature = line[:arrow]
+        first_paren = signature.find("(")
+        member_prefix = signature if first_paren < 0 else signature[:first_paren]
+        indexer_marker = ".this["
+        indexer_start = member_prefix.find(indexer_marker)
+        if indexer_start >= 0:
+            open_bracket = indexer_start + len(".this")
+            depth = 0
+            quote: str | None = None
+            close_bracket = -1
+            for index in range(open_bracket, len(signature)):
+                character = signature[index]
+                if quote is not None:
+                    if character == quote and not is_escaped(signature, index):
+                        quote = None
+                    continue
+                if character in "\"'":
+                    quote = character
+                elif character == "[":
+                    depth += 1
+                elif character == "]":
+                    depth -= 1
+                    if depth == 0:
+                        close_bracket = index
+                        break
+            if close_bracket < 0:
+                continue
+            group = normalize_api_group(strip_api_modifiers(signature[:open_bracket]))
+            parameters = split_api_parameters(
+                signature[open_bracket + 1 : close_bracket]
+            )
+            indexer_key = (group, tuple(parameters))
+            if indexer_key in seen_indexers:
+                continue
+            seen_indexers.add(indexer_key)
+            has_optional = any(
+                re.search(r"\s=\s", parameter) for parameter in parameters
+            )
+            methods.append((group, 0, tuple(parameters), has_optional))
+            continue
+
+        open_paren = signature.find("(")
+        if open_paren < 0:
+            continue
+
+        depth = 0
+        quote: str | None = None
+        close_paren = -1
+        for index in range(open_paren, len(signature)):
+            character = signature[index]
+            if quote is not None:
+                if character == quote and not is_escaped(signature, index):
+                    quote = None
+                continue
+            if character in "\"'":
+                quote = character
+            elif character == "(":
+                depth += 1
+            elif character == ")":
+                depth -= 1
+                if depth == 0:
+                    close_paren = index
+                    break
+        if close_paren < 0:
+            continue
+
+        group_prefix = strip_api_modifiers(signature[:open_paren])
+        method_arity = api_method_arity(group_prefix)
+        group = normalize_api_group(group_prefix)
+        parameters = split_api_parameters(signature[open_paren + 1 : close_paren])
+        has_optional = any(re.search(r"\s=\s", parameter) for parameter in parameters)
+        methods.append((group, method_arity, tuple(parameters), has_optional))
+    return methods
+
+
+def optional_parameter_shape_violations(
+    shipped_text: str, unshipped_text: str
+) -> list[str]:
+    """Find optional-parameter shape violations in groups that contain new API."""
+    combined: dict[tuple[str, int, tuple[str, ...]], tuple[str, bool, bool]] = {}
+    removed = removed_public_api_lines(unshipped_text)
+    for text, removed_signatures, is_unshipped in (
+        (shipped_text, removed, False),
+        (unshipped_text, None, True),
+    ):
+        for group, arity, parameters, optional in parse_public_api_methods(
+            text, removed_signatures
+        ):
+            key = (group, arity, parameters)
+            previous = combined.get(key)
+            if previous is None:
+                combined[key] = (group, optional, is_unshipped)
+            else:
+                combined[key] = (
+                    group,
+                    previous[1] or optional,
+                    previous[2] or is_unshipped,
+                )
+
+    groups: dict[str, list[tuple[int, bool, bool]]] = {}
+    for (group, _, parameters), (_, optional, is_unshipped) in combined.items():
+        groups.setdefault(group, []).append((len(parameters), optional, is_unshipped))
+
+    violations: list[str] = []
+    for group, methods in sorted(groups.items()):
+        if not any(is_unshipped for _, _, is_unshipped in methods):
+            continue
+        optional_methods = [method for method in methods if method[1]]
+        if not optional_methods:
+            continue
+        widest = max(count for count, _, _ in methods)
+        if len(optional_methods) > 1:
+            violations.append(f"{group}: multiple optional-parameter overloads")
+        elif any(count < widest for count, _, _ in optional_methods):
+            violations.append(f"{group}: optional overload is not the widest")
+    return violations
+
+
 class PublicApiTests(unittest.TestCase):
     def test_unshipped_addition_and_removal_are_reported(self) -> None:
         with tempfile.TemporaryDirectory(prefix="novasharp-public-api-") as directory:
@@ -527,6 +822,243 @@ class PublicApiTests(unittest.TestCase):
             removed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
             self.assertNotEqual(0, removed.returncode)
             self.assertIn("RS0017", removed.stdout + removed.stderr)
+
+    def test_optional_parameter_shape_rules(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="novasharp-api-shape-") as directory:
+            root = Path(directory)
+            shipped = root / "PublicAPI.Shipped.txt"
+            unshipped = root / "PublicAPI.Unshipped.txt"
+            shipped.write_text("", encoding="utf-8")
+            unshipped.write_text("", encoding="utf-8")
+            (root / "Probe.csproj").write_text(
+                f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="{PUBLIC_API_VERSION}" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+</Project>
+""",
+                encoding="utf-8",
+            )
+            source = root / "Probe.cs"
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value = 0) { }
+    public static void Run(int value = 0, int other = 0) { }
+}
+""",
+                encoding="utf-8",
+            )
+            multiple_optional = run_dotnet(
+                ["build", "Probe.csproj", "--nologo", "-v:quiet"], root
+            )
+            self.assertNotEqual(0, multiple_optional.returncode)
+            self.assertIn("RS0026", multiple_optional.stdout + multiple_optional.stderr)
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value = 0) { }
+    public static void Run(int value, int other) { }
+}
+""",
+                encoding="utf-8",
+            )
+            optional_not_widest = run_dotnet(
+                ["build", "Probe.csproj", "--nologo", "-v:quiet"], root
+            )
+            self.assertNotEqual(0, optional_not_widest.returncode)
+            self.assertIn("RS0027", optional_not_widest.stdout + optional_not_widest.stderr)
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value) { }
+    public static void Run(int value, int other = 0) { }
+}
+""",
+                encoding="utf-8",
+            )
+            unshipped.write_text(
+                "Probe\n"
+                "static Probe.Run(int value) -> void\n"
+                "static Probe.Run(int value, int other = 0) -> void\n",
+                encoding="utf-8",
+            )
+            accepted = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+            self.assertEqual(0, accepted.returncode, accepted.stdout + accepted.stderr)
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value = 0) { }
+    public static void Run(int value = 0, int other = 0) { }
+}
+""",
+                encoding="utf-8",
+            )
+            unshipped.write_text("", encoding="utf-8")
+            shipped.write_text(
+                "Probe\n"
+                "static Probe.Run(int value = 0) -> void\n"
+                "static Probe.Run(int value = 0, int other = 0) -> void\n",
+                encoding="utf-8",
+            )
+            grandfathered = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+            self.assertEqual(
+                0, grandfathered.returncode, grandfathered.stdout + grandfathered.stderr
+            )
+
+    def test_nullable_api_tracking_stays_disabled_until_cutover(self) -> None:
+        props = (REPO_ROOT / "Directory.Build.props").read_text(encoding="utf-8")
+        self.assertIn("<Nullable>disable</Nullable>", props)
+
+        public_projects = [
+            project
+            for project in (REPO_ROOT / "src").rglob("*.csproj")
+            if "/obj/" not in project.as_posix()
+            and "/bin/" not in project.as_posix()
+            and "PublicApiAnalyzers" in project.read_text(encoding="utf-8")
+        ]
+        self.assertTrue(public_projects)
+        for project in public_projects:
+            result = run_dotnet(
+                [
+                    "msbuild",
+                    str(project),
+                    "-getProperty:Nullable",
+                    "-nologo",
+                    "-v:quiet",
+                ],
+                REPO_ROOT,
+            )
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertEqual("disable", result.stdout.strip().splitlines()[-1])
+
+        api_root = (
+            REPO_ROOT / "src" / "runtime" / "WallstopStudios.NovaSharp.Interpreter"
+        )
+        for name in ("PublicAPI.Shipped.txt", "PublicAPI.Unshipped.txt"):
+            contents = (api_root / name).read_text(encoding="utf-8")
+            self.assertNotIn("#nullable enable", contents)
+            self.assertNotIn("#nullable restore", contents)
+
+    def test_mixed_shipped_and_unshipped_overload_shape_is_rejected(self) -> None:
+        shipped = "Probe\nstatic Probe.Run(int value = 0) -> void\n"
+        unshipped = "static Probe.Run(int value, int other) -> void\n"
+        violations = optional_parameter_shape_violations(shipped, unshipped)
+        self.assertEqual(1, len(violations))
+        self.assertIn("optional overload is not the widest", violations[0])
+
+        accepted_unshipped = "static Probe.Run(int value, int other = 0) -> void\n"
+        accepted = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run(int value) -> void\n", accepted_unshipped
+        )
+        self.assertEqual([], accepted)
+
+        removed_and_replaced = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run(int value = 0) -> void\n",
+            "*REMOVED*static Probe.Run(int value = 0) -> void\n"
+            "static Probe.Run(int value, int other = 0) -> void\n",
+        )
+        self.assertEqual([], removed_and_replaced)
+
+        arrow_in_default = optional_parameter_shape_violations(
+            'Probe\nstatic Probe.Run(string value = "a -> b") -> void\n',
+            "static Probe.Run(string value, int other) -> void\n",
+        )
+        self.assertEqual(1, len(arrow_in_default))
+        self.assertIn("optional overload is not the widest", arrow_in_default[0])
+
+        generic_names = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run<U>(int value, int other) -> void\n",
+            "static Probe.Run<T>(int value = 0) -> void\n",
+        )
+        self.assertEqual(1, len(generic_names))
+        self.assertIn("optional overload is not the widest", generic_names[0])
+
+        different_method_arity = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run<T, U>(int value, int other) -> void\n",
+            "static Probe.Run<T>(int value = 0) -> void\n",
+        )
+        self.assertEqual(1, len(different_method_arity))
+        self.assertIn("optional overload is not the widest", different_method_arity[0])
+
+        same_parameters_different_arity = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run<T>(int value = 0) -> void\n",
+            "static Probe.Run<T, U>(int value = 0) -> void\n",
+        )
+        self.assertEqual(1, len(same_parameters_different_arity))
+        self.assertIn(
+            "multiple optional-parameter overloads",
+            same_parameters_different_arity[0],
+        )
+
+        different_declaring_type_arity = optional_parameter_shape_violations(
+            "Namespace.Probe<T, U>.Run(int value, int other) -> void\n",
+            "Namespace.Probe<T>.Run(int value = 0) -> void\n",
+        )
+        self.assertEqual([], different_declaring_type_arity)
+
+        escaped_backslash_default = optional_parameter_shape_violations(
+            'Probe\nstatic Probe.Run(string value = "\\\\") -> void\n',
+            "static Probe.Run(string value, int other) -> void\n",
+        )
+        self.assertEqual(1, len(escaped_backslash_default))
+        self.assertIn(
+            "optional overload is not the widest", escaped_backslash_default[0]
+        )
+
+        indexer_bypass = optional_parameter_shape_violations(
+            "Probe.this[int value = 0].get -> object\n"
+            "Probe.this[int value = 0].set -> void\n",
+            "Probe.this[int value, int other].get -> object\n"
+            "Probe.this[int value, int other].set -> void\n",
+        )
+        self.assertEqual(1, len(indexer_bypass))
+        self.assertIn("optional overload is not the widest", indexer_bypass[0])
+
+        accepted_indexer = optional_parameter_shape_violations(
+            "Probe.this[int value].get -> object\n",
+            "Probe.this[int value, int other = 0].get -> object\n",
+        )
+        self.assertEqual([], accepted_indexer)
+
+        virtual_indexer = optional_parameter_shape_violations(
+            "virtual Probe.this[int value = 0].get -> object\n",
+            "Probe.this[int value, int other].get -> object\n",
+        )
+        self.assertEqual(1, len(virtual_indexer))
+        self.assertIn("optional overload is not the widest", virtual_indexer[0])
+
+        indexer_accessor_addition = optional_parameter_shape_violations(
+            "Probe.this[int value = 0].get -> object\n",
+            "Probe.this[int value = 0].set -> void\n",
+        )
+        self.assertEqual([], indexer_accessor_addition)
+
+        indexer_marker_in_default = optional_parameter_shape_violations(
+            'Probe\nstatic Probe.Run(string value = ".this[") -> void\n',
+            "static Probe.Run(string value, int other) -> void\n",
+        )
+        self.assertEqual(1, len(indexer_marker_in_default))
+        self.assertIn("optional overload is not the widest", indexer_marker_in_default[0])
+
+    def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
+        api_root = (
+            REPO_ROOT / "src" / "runtime" / "WallstopStudios.NovaSharp.Interpreter"
+        )
+        shipped = (api_root / "PublicAPI.Shipped.txt").read_text(encoding="utf-8")
+        unshipped = (api_root / "PublicAPI.Unshipped.txt").read_text(encoding="utf-8")
+        self.assertEqual([], optional_parameter_shape_violations(shipped, unshipped))
 
 
 class MeziantouAnalyzerTests(unittest.TestCase):
