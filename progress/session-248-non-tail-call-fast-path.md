@@ -58,8 +58,8 @@ steps.
   multi-value arguments/results, callable-table fallback, CLR-callback fallback,
   and nested Lua calls; its extracted fixture matches reference Lua 5.1–5.5.
 - Existing sandbox recursion tests cover the non-tail sandbox depth check.
-- Full Lua corpus (2,624 fixtures): 5.1 1,065 / 237 both-error / 0 mismatch;
-  5.2 855 / 179 / 0; 5.3 1,039 / 293 / 0; 5.4 1,161 / 302 / 2; 5.5 1,214 / 314 / 0.
+- Full Lua corpus (2,625 fixtures): 5.1 1,066 / 237 both-error / 0 mismatch;
+  5.2 856 / 179 / 0; 5.3 1,040 / 293 / 0; 5.4 1,162 / 302 / 2; 5.5 1,215 / 314 / 0.
   The two 5.4 mismatches are the pre-existing local-reference cases; every
   profile reports zero new or changed both-error entries.
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity package
