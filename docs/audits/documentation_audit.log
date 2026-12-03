@@ -149,8 +149,8 @@ Found 220 undocumented public/internal type declarations.
   - line 104: missing XML docs for `ScopeBytes`
   - line 114: missing XML docs for `GetStatistics()`
   - line 119: missing XML docs for `Trim()`
-  - line 281: missing XML docs for `GetStatistics()`
-  - line 310: missing XML docs for `Trim()`
+  - line 305: missing XML docs for `GetStatistics()`
+  - line 334: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 662: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs

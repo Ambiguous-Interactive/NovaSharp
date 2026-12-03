@@ -24,9 +24,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             CallStackItemPool.Trim(PoolTrimLevel.Critical);
 
             // Seed the ring so the workers exercise concurrent dequeue, not only allocation.
-            for (int i = 0; i < CallStackItemPool.MaxPoolSize; i++)
+            CallStackItem[] seed = new CallStackItem[CallStackItemPool.MaxPoolSize];
+            for (int i = 0; i < seed.Length; i++)
             {
-                CallStackItemPool.Return(CallStackItemPool.Rent());
+                seed[i] = CallStackItemPool.Rent();
+            }
+
+            for (int i = 0; i < seed.Length; i++)
+            {
+                CallStackItemPool.Return(seed[i]);
             }
 
             CallStackItem[][] rented = new CallStackItem[Workers][];

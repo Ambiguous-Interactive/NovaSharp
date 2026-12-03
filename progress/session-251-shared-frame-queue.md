@@ -22,8 +22,10 @@ multi-producer/multi-consumer ring:
   no `ConcurrentQueue` segment allocation.
 - `TryEnqueue` reports a full ring; the returning frame is dropped and counted.
 - Trims are host-only and serialized, so an idle trim can never hold frames
-  across a critical trim. Both drain through the same ring protocol; critical
-  trim always leaves the ring empty.
+  across a critical trim. Each drain is bounded to the 64 ring slots, and a trim
+  briefly waits for a producer that paused between claiming and publishing a
+  slot, so a critical trim cannot report success while a published frame sits
+  behind an unpublished slot.
 - Critical and expired-idle trims count discarded frames in `DroppedCount`, as
   before. Idle trim re-enqueues recent frames; if a concurrent return refills the
   ring first, the leftover frame is released and counted.

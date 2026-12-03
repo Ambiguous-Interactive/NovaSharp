@@ -218,6 +218,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        private static bool TryDequeueForTrim(out PoolEntry entry)
+        {
+            // A producer can pause between claiming a position and publishing the slot. Trims are
+            // host-invoked, so briefly wait for such a producer instead of reporting the ring empty
+            // while a published frame sits behind the unpublished slot.
+            for (int attempt = 0; attempt < 1024; attempt++)
+            {
+                if (TryDequeue(out entry))
+                {
+                    return true;
+                }
+
+                if (Volatile.Read(ref EnqueuePosition) == Volatile.Read(ref DequeuePosition))
+                {
+                    return false;
+                }
+
+                Thread.SpinWait(1);
+            }
+
+            entry = default;
+            return false;
+        }
+
         private static bool TryDequeue(out PoolEntry entry)
         {
             int position = Volatile.Read(ref DequeuePosition);
@@ -320,8 +344,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             int trimmedCount = 0;
             long trimmedScopeBytes = 0L;
-            while (TryDequeue(out PoolEntry entry))
+            for (int remaining = MaxPoolSize; remaining > 0; remaining--)
             {
+                if (!TryDequeueForTrim(out PoolEntry entry))
+                {
+                    break;
+                }
+
                 trimmedCount++;
                 trimmedScopeBytes += entry.ScopeBytes;
             }
@@ -344,8 +373,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             List<PoolEntry> kept = new();
             int trimmedCount = 0;
             long trimmedScopeBytes = 0L;
-            while (TryDequeue(out PoolEntry entry))
+            for (int remaining = MaxPoolSize; remaining > 0; remaining--)
             {
+                if (!TryDequeueForTrim(out PoolEntry entry))
+                {
+                    break;
+                }
+
                 if (now - entry.ReturnedAt >= idleTimeoutTicks)
                 {
                     trimmedCount++;
