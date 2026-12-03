@@ -398,13 +398,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                             break;
                         case OpCode.Call:
+                            if (IsTailCallReturnSite(instructionPtr))
+                            {
+                                instructionPtr = InternalExecCall(
+                                    i.NumVal,
+                                    instructionPtr,
+                                    null,
+                                    null,
+                                    false,
+                                    i.Name,
+                                    allowTailCallFrameReuse: true
+                                );
+                            }
+                            else
+                            {
+                                instructionPtr = InternalExecCallLuaNoTail(
+                                    i.NumVal,
+                                    instructionPtr,
+                                    i.Name
+                                );
+                            }
+
+                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+
+                            if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                            {
+                                goto return_to_native_code;
+                            }
+
+                            break;
                         case OpCode.ThisCall:
                             instructionPtr = InternalExecCall(
                                 i.NumVal,
                                 instructionPtr,
                                 null,
                                 null,
-                                i.OpCode == OpCode.ThisCall,
+                                true,
                                 i.Name,
                                 allowTailCallFrameReuse: true
                             );
@@ -2455,6 +2484,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     AssignLocal(instruction.SymbolList[i], argsList[i].ToScalar());
                 }
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int InternalExecCallLuaNoTail(int argsCount, int instructionPtr, string debugText)
+        {
+            LuaValue fn = _valueStack.Peek(argsCount);
+            if (fn.Type != DataType.Function)
+            {
+                return InternalExecCall(
+                    argsCount,
+                    instructionPtr,
+                    null,
+                    null,
+                    false,
+                    debugText,
+                    allowTailCallFrameReuse: false
+                );
+            }
+
+            CheckSandboxCallStackDepth();
+            SourceRef callingSourceRef = GetCurrentSourceRef(instructionPtr - 1);
+            _valueStack.Push(LuaValue.FromNumber(argsCount));
+            CallStackItem frame = RentCallFrame();
+            frame.BasePointer = _valueStack.Count;
+            frame.ReturnAddress = instructionPtr;
+            frame.DebugEntryPoint = fn.Function.EntryPointByteCodeLocation;
+            frame.CallingSourceRef = callingSourceRef;
+            frame.ClosureScope = fn.Function.ClosureContext;
+            frame.Function = fn;
+            _executionStack.Push(frame);
+            return frame.DebugEntryPoint;
         }
 
         private int InternalExecCall(
