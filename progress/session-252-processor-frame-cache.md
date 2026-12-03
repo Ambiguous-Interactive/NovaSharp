@@ -55,8 +55,10 @@ Same-run NLua comparison on the same probes:
 
 `LuaEngine.GetMemoryStatistics` includes local cache capacity and retained
 frames; critical trim drops the cache before the shared-pool trim. One-result
-call allocation remains 0 B and `new Script()` retention is unchanged because
-the cache array is allocated lazily on the first nested return.
+call allocation remains 0 B. Each processor preallocates a 256 B frame-reference
+array with its construction, so `new Script()` retention stays under the 90 KiB
+gate and coroutine-create allocation measured 896 B/op against its 1,024 B
+budget.
 
 ## Remaining gap
 
