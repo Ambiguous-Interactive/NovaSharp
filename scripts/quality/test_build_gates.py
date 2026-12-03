@@ -565,6 +565,38 @@ def strip_api_modifiers(group: str) -> str:
     return group
 
 
+def api_method_arity(group: str) -> int:
+    """Count the generic parameters declared on the member portion of an API group."""
+    depth = 0
+    last_dot = -1
+    for index, character in enumerate(group):
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth -= 1
+        elif character == "." and depth == 0:
+            last_dot = index
+    member = group[last_dot + 1 :]
+    start = member.find("<")
+    if start < 0:
+        return 0
+    depth = 0
+    commas = 0
+    has_parameter = False
+    for character in member[start:]:
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth -= 1
+            if depth == 0:
+                break
+        elif character == "," and depth == 1:
+            commas += 1
+        elif depth == 1 and not character.isspace():
+            has_parameter = True
+    return commas + 1 if has_parameter else 0
+
+
 def normalize_type_parameters(group: str) -> str:
     """Replace generic parameter names with positional slots while keeping arity."""
 
@@ -600,9 +632,9 @@ def normalize_api_group(group: str) -> str:
 
 def parse_public_api_methods(
     text: str, removed_signatures: set[str] | None = None
-) -> list[tuple[str, tuple[str, ...], bool]]:
-    """Return (group, parameters, has optional parameter) for method lines."""
-    methods: list[tuple[str, tuple[str, ...], bool]] = []
+) -> list[tuple[str, int, tuple[str, ...], bool]]:
+    """Return (group, generic arity, parameters, has optional parameter)."""
+    methods: list[tuple[str, int, tuple[str, ...], bool]] = []
     removed_signatures = removed_signatures or set()
     seen_indexers: set[tuple[str, tuple[str, ...]]] = set()
     for raw_line in text.splitlines():
@@ -650,7 +682,7 @@ def parse_public_api_methods(
             has_optional = any(
                 re.search(r"\s=\s", parameter) for parameter in parameters
             )
-            methods.append((group, tuple(parameters), has_optional))
+            methods.append((group, 0, tuple(parameters), has_optional))
             continue
 
         open_paren = signature.find("(")
@@ -678,10 +710,12 @@ def parse_public_api_methods(
         if close_paren < 0:
             continue
 
-        group = normalize_api_group(strip_api_modifiers(signature[:open_paren]))
+        group_prefix = strip_api_modifiers(signature[:open_paren])
+        method_arity = api_method_arity(group_prefix)
+        group = normalize_api_group(group_prefix)
         parameters = split_api_parameters(signature[open_paren + 1 : close_paren])
         has_optional = any(re.search(r"\s=\s", parameter) for parameter in parameters)
-        methods.append((group, tuple(parameters), has_optional))
+        methods.append((group, method_arity, tuple(parameters), has_optional))
     return methods
 
 
@@ -689,16 +723,16 @@ def optional_parameter_shape_violations(
     shipped_text: str, unshipped_text: str
 ) -> list[str]:
     """Find optional-parameter shape violations in groups that contain new API."""
-    combined: dict[tuple[str, tuple[str, ...]], tuple[str, bool, bool]] = {}
+    combined: dict[tuple[str, int, tuple[str, ...]], tuple[str, bool, bool]] = {}
     removed = removed_public_api_lines(unshipped_text)
     for text, removed_signatures, is_unshipped in (
         (shipped_text, removed, False),
         (unshipped_text, None, True),
     ):
-        for group, parameters, optional in parse_public_api_methods(
+        for group, arity, parameters, optional in parse_public_api_methods(
             text, removed_signatures
         ):
-            key = (group, parameters)
+            key = (group, arity, parameters)
             previous = combined.get(key)
             if previous is None:
                 combined[key] = (group, optional, is_unshipped)
@@ -710,7 +744,7 @@ def optional_parameter_shape_violations(
                 )
 
     groups: dict[str, list[tuple[int, bool, bool]]] = {}
-    for (group, parameters), (_, optional, is_unshipped) in combined.items():
+    for (group, _, parameters), (_, optional, is_unshipped) in combined.items():
         groups.setdefault(group, []).append((len(parameters), optional, is_unshipped))
 
     violations: list[str] = []
@@ -933,6 +967,16 @@ class PublicApiTests(unittest.TestCase):
         )
         self.assertEqual(1, len(different_method_arity))
         self.assertIn("optional overload is not the widest", different_method_arity[0])
+
+        same_parameters_different_arity = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run<T>(int value = 0) -> void\n",
+            "static Probe.Run<T, U>(int value = 0) -> void\n",
+        )
+        self.assertEqual(1, len(same_parameters_different_arity))
+        self.assertIn(
+            "multiple optional-parameter overloads",
+            same_parameters_different_arity[0],
+        )
 
         different_declaring_type_arity = optional_parameter_shape_violations(
             "Namespace.Probe<T, U>.Run(int value, int other) -> void\n",
