@@ -76,8 +76,11 @@ CallbackArguments)` overload is host-callable with a VM-bound context and could
 return a borrowed pair. That overload now forces an owned pair; the private
 module callback keeps the borrowed pair. A probe callback calls the public
 overload twice with the VM-bound context and asserts the first pair is stable.
-The Unity job also now declares `contents: read`, and the varargs fixture forces
-an intervening traversal before reading the incoming pair.
+The Unity job also now declares `contents: read`, disables checkout credential
+persistence, and the varargs fixture forces an intervening traversal before
+reading the incoming pair. The Unity gate stays in this PR because the session
+objective combines host API, Unity compatibility, and performance, and the gate
+is the only PR-level proof that the netstandard2.1 package still builds.
 
 ## Verification
 
