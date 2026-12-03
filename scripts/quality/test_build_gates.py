@@ -471,6 +471,116 @@ internal static class Probe
             self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
 
+def split_api_parameters(parameters: str) -> list[str]:
+    """Split a PublicAPI parameter list without breaking generic or default values."""
+    if not parameters.strip():
+        return []
+
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    quote: str | None = None
+    for index, character in enumerate(parameters):
+        if quote is not None:
+            if character == quote and (index == 0 or parameters[index - 1] != "\\"):
+                quote = None
+            continue
+        if character in "\"'":
+            quote = character
+        elif character in "<([{":
+            depth += 1
+        elif character in ">)]}":
+            depth -= 1
+        elif character == "," and depth == 0:
+            parts.append(parameters[start:index].strip())
+            start = index + 1
+    parts.append(parameters[start:].strip())
+    return [part for part in parts if part]
+
+
+def parse_public_api_methods(text: str) -> list[tuple[str, int, bool]]:
+    """Return (group, parameter count, has optional parameter) for method lines."""
+    methods: list[tuple[str, int, bool]] = []
+    modifiers = (
+        "static ",
+        "abstract ",
+        "virtual ",
+        "sealed ",
+        "override ",
+        "readonly ",
+        "new ",
+        "extern ",
+        "unsafe ",
+    )
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line.startswith("*REMOVED*"):
+            continue
+        arrow = line.find(" -> ")
+        if arrow < 0:
+            continue
+        signature = line[:arrow]
+        open_paren = signature.find("(")
+        if open_paren < 0:
+            continue
+
+        depth = 0
+        quote: str | None = None
+        close_paren = -1
+        for index in range(open_paren, len(signature)):
+            character = signature[index]
+            if quote is not None:
+                if character == quote and (index == 0 or signature[index - 1] != "\\"):
+                    quote = None
+                continue
+            if character in "\"'":
+                quote = character
+            elif character == "(":
+                depth += 1
+            elif character == ")":
+                depth -= 1
+                if depth == 0:
+                    close_paren = index
+                    break
+        if close_paren < 0:
+            continue
+
+        group = signature[:open_paren].strip()
+        for modifier in modifiers:
+            if group.startswith(modifier):
+                group = group[len(modifier) :]
+                break
+        parameters = split_api_parameters(signature[open_paren + 1 : close_paren])
+        has_optional = any(re.search(r"\s=\s", parameter) for parameter in parameters)
+        methods.append((group, len(parameters), has_optional))
+    return methods
+
+
+def optional_parameter_shape_violations(
+    shipped_text: str, unshipped_text: str
+) -> list[str]:
+    """Find optional-parameter shape violations in groups that contain new API."""
+    groups: dict[str, list[tuple[int, bool, bool]]] = {}
+    for group, count, optional in parse_public_api_methods(shipped_text):
+        groups.setdefault(group, []).append((count, optional, False))
+    for group, count, optional in parse_public_api_methods(unshipped_text):
+        groups.setdefault(group, []).append((count, optional, True))
+
+    violations: list[str] = []
+    for group, methods in sorted(groups.items()):
+        if not any(is_unshipped for _, _, is_unshipped in methods):
+            continue
+        optional_methods = [method for method in methods if method[1]]
+        if not optional_methods:
+            continue
+        widest = max(count for count, _, _ in methods)
+        if len(optional_methods) > 1:
+            violations.append(f"{group}: multiple optional-parameter overloads")
+        elif any(count < widest for count, _, _ in optional_methods):
+            violations.append(f"{group}: optional overload is not the widest")
+    return violations
+
+
 class PublicApiTests(unittest.TestCase):
     def test_unshipped_addition_and_removal_are_reported(self) -> None:
         with tempfile.TemporaryDirectory(prefix="novasharp-public-api-") as directory:
@@ -635,6 +745,27 @@ class PublicApiTests(unittest.TestCase):
             contents = (api_root / name).read_text(encoding="utf-8")
             self.assertNotIn("#nullable enable", contents)
             self.assertNotIn("#nullable restore", contents)
+
+    def test_mixed_shipped_and_unshipped_overload_shape_is_rejected(self) -> None:
+        shipped = "Probe\nstatic Probe.Run(int value = 0) -> void\n"
+        unshipped = "static Probe.Run(int value, int other) -> void\n"
+        violations = optional_parameter_shape_violations(shipped, unshipped)
+        self.assertEqual(1, len(violations))
+        self.assertIn("optional overload is not the widest", violations[0])
+
+        accepted_unshipped = "static Probe.Run(int value, int other = 0) -> void\n"
+        accepted = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run(int value) -> void\n", accepted_unshipped
+        )
+        self.assertEqual([], accepted)
+
+    def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
+        api_root = (
+            REPO_ROOT / "src" / "runtime" / "WallstopStudios.NovaSharp.Interpreter"
+        )
+        shipped = (api_root / "PublicAPI.Shipped.txt").read_text(encoding="utf-8")
+        unshipped = (api_root / "PublicAPI.Unshipped.txt").read_text(encoding="utf-8")
+        self.assertEqual([], optional_parameter_shape_violations(shipped, unshipped))
 
 
 class MeziantouAnalyzerTests(unittest.TestCase):

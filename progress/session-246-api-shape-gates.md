@@ -56,13 +56,14 @@ authority.
   new severities; a positive control builds an unshipped probe that asserts
   RS0026, another that asserts RS0027, a correctly shaped addition that passes,
   and a shipped overload pair that is grandfathered. A second control locks the
-  nullable-off decision.
+  nullable-off decision. A combined shipped+unshipped parser also rejects a new
+  wider overload that would otherwise bypass the shipped grandfathering.
 - `PLAN.md`: the completed #261 item is removed from the Wave 1 follow-ups.
 
 ## Verification
 
-- `python3 scripts/quality/test_build_gates.py PublicApiTests` — 3/3 passed;
-  full gate suite 13/13 passed.
+- `python3 scripts/quality/test_build_gates.py PublicApiTests` — 5/5 passed;
+  full gate suite 15/15 passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors; no existing shipped
   API triggers RS0026/RS0027.
 - `./scripts/quality/analyzer-report.sh` — 16 analyzer assemblies, 53.9s

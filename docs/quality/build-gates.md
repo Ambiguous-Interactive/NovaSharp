@@ -92,6 +92,10 @@ The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
   overloads must put optional parameters on the most-parameter overload and must
   not add two optional-parameter overloads of the same name. Positive controls
   assert both diagnostics and a correctly shaped addition.
+- The gate also validates the combined shipped and unshipped API files for any
+  method group touched by a new API line. Adding a wider overload to a shipped
+  optional-parameter overload therefore cannot bypass `RS0027`; the mixed
+  shipped/unshipped case has a regression control.
 - `RS0036` and `RS0041` are explicitly rejected for the current surface and set
   to `none`. Enabling nullable-reference tracking would require annotating the
   full shipped file and every public signature; that is a dedicated API rewrite,
