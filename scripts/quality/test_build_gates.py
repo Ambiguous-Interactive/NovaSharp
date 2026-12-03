@@ -579,6 +579,7 @@ def parse_public_api_methods(
     """Return (group, parameter count, has optional parameter) for method lines."""
     methods: list[tuple[str, int, bool]] = []
     removed_signatures = removed_signatures or set()
+    seen_indexers: set[tuple[str, tuple[str, ...]]] = set()
     modifiers = (
         "static ",
         "abstract ",
@@ -600,6 +601,44 @@ def parse_public_api_methods(
         if arrow < 0:
             continue
         signature = line[:arrow]
+        indexer_marker = ".this["
+        indexer_start = signature.find(indexer_marker)
+        if indexer_start >= 0:
+            open_bracket = indexer_start + len(".this")
+            depth = 0
+            quote: str | None = None
+            close_bracket = -1
+            for index in range(open_bracket, len(signature)):
+                character = signature[index]
+                if quote is not None:
+                    if character == quote and not is_escaped(signature, index):
+                        quote = None
+                    continue
+                if character in "\"'":
+                    quote = character
+                elif character == "[":
+                    depth += 1
+                elif character == "]":
+                    depth -= 1
+                    if depth == 0:
+                        close_bracket = index
+                        break
+            if close_bracket < 0:
+                continue
+            group = normalize_api_group(signature[:open_bracket])
+            parameters = split_api_parameters(
+                signature[open_bracket + 1 : close_bracket]
+            )
+            indexer_key = (group, tuple(parameters))
+            if indexer_key in seen_indexers:
+                continue
+            seen_indexers.add(indexer_key)
+            has_optional = any(
+                re.search(r"\s=\s", parameter) for parameter in parameters
+            )
+            methods.append((group, len(parameters), has_optional))
+            continue
+
         open_paren = signature.find("(")
         if open_paren < 0:
             continue
@@ -887,6 +926,21 @@ class PublicApiTests(unittest.TestCase):
         self.assertIn(
             "optional overload is not the widest", escaped_backslash_default[0]
         )
+
+        indexer_bypass = optional_parameter_shape_violations(
+            "Probe.this[int value = 0].get -> object\n"
+            "Probe.this[int value = 0].set -> void\n",
+            "Probe.this[int value, int other].get -> object\n"
+            "Probe.this[int value, int other].set -> void\n",
+        )
+        self.assertEqual(1, len(indexer_bypass))
+        self.assertIn("optional overload is not the widest", indexer_bypass[0])
+
+        accepted_indexer = optional_parameter_shape_violations(
+            "Probe.this[int value].get -> object\n",
+            "Probe.this[int value, int other = 0].get -> object\n",
+        )
+        self.assertEqual([], accepted_indexer)
 
     def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
         api_root = (
