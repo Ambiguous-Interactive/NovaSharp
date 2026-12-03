@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796284018830,
+  "lastUpdate": 1796289194876,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7774,6 +7774,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 369.443,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a920dc22174f0533d7c0a20eb7e9bade66534006",
+          "message": "perf: fast-path non-tail Lua calls and inline hot accessors (#293)\n\n## Summary\n\nA5 call-path slice on top of #292.\n\n- Add `InternalExecCallLuaNoTail` for ordinary `OpCode.Call` sites whose\nnext instruction is not a one-value `Ret`. It handles the common\nLua-function case directly (sandbox depth check, source ref, argument\ncount, frame rent, hot frame fields) and falls back to\n`InternalExecCall` for tail-call sites, `ThisCall`, callbacks,\nmetamethod calls, and non-function values.\n- Mark `LuaValue.ToScalar`, both `NovaSharp.LuaValue.NewNumber`\noverloads, `LuaNumber.Add`, `LuaNumber.Subtract`, and\n`FastStack.EnsureCapacity` as aggressively inlined. These are called\nfrom every arithmetic/call-stack operation.\n- Add an all-version C# regression test and extracted Lua fixture\ncovering multi-value arguments/results, callable-table fallback,\nCLR-callback fallback, and nested Lua calls. Existing sandbox recursion\ntests cover the non-tail depth check.\n\nNo Lua-visible behavior changed: tail-call reuse, close handling, error\ndecoration, debugger frames, and sandbox stack limits still use the\nexisting paths.\n\n## Measurements\n\nThese timings are the combined result of the call-path change and the\ninlining hints; no isolated attribution is claimed.\n\nSame-run interleaved `best-of-five` probes, baseline worktree at\n`8407e3cd`:\n\n| Scenario | Baseline | After | Speedup |\n| --- | ---: | ---: | ---: |\n| `fib(30)` | 691–698 ms | 630–638 ms | ~1.09x |\n| Tower of Hanoi | 10.3–11.2 ms | 9.66–10.07 ms | ~1.06x |\n\nBenchmarkDotNet `FibonacciRecursive`: `730,848,328 ns` → `649,544,659\nns`; same-run NLua `53,794,369 ns`, moving **13.6x → 12.1x**.\n`TowerOfHanoi`: `9,911,089 ns` → `8,912,139 ns` versus NLua `736,183\nns`, moving **13.5x → 12.1x**.\n\nThe A5 2–3x NLua exit gate remains open; interpreter dispatch and\ninstruction/object indirection now dominate.\n\n## Verification\n\n- `./scripts/test/quick.sh --full` — 16,759 passed, 0 failed.\n- Focused ScriptCall, TailCall, Processor, Coroutine, ErrorHandling,\nDebug, and Close suites — 3,546 passed.\n- `NonTailCallFastPathTUnitTests` 5/5; extracted fixture matches\nreference Lua 5.1–5.5.\n- Full Lua corpus (2,625 fixtures): 5.1 1,066/237/0; 5.2 856/179/0; 5.3\n1,040/293/0; 5.4 1,162/302/2 (pre-existing local-reference cases); 5.5\n1,215/314/0; zero new/changed both-error entries.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage built.\n- CSharpier, VM hot-path allocation lint, suppression lint, plan\nhygiene, and pre-commit — clean.\n\nSession evidence: `progress/session-248-non-tail-call-fast-path.md`.",
+          "timestamp": "2026-12-03T01:07:09-08:00",
+          "tree_id": "3023051db0ceb4da0a90965606511f65167a9665",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/a920dc22174f0533d7c0a20eb7e9bade66534006"
+        },
+        "date": 1796289194420,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 276.222,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 323.248,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 317.824,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 428.901,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 474.544,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 469.594,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 464.757,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 543.225,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 567.354,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 497.889,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 571.68,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 576.654,
             "unit": "ns",
             "extra": ""
           }
