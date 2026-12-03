@@ -1,8 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
-    using System.Collections.Generic;
-    using System.Runtime.CompilerServices;
     using System.Threading;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
@@ -14,6 +12,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// Every function call in the interpreter creates a new <see cref="CallStackItem"/> for tracking
     /// locals, closures, error handlers, and debugging information. This pool reuses these objects
     /// to avoid heap allocations on each call.
+    /// </para>
+    /// <para>
+    /// The pool is a bounded process-wide LIFO backed by a fixed array allocated once with the type,
+    /// so steady-state rent/return cycles allocate nothing. A short user-space spin lock guards the
+    /// array; trims take the same lock, so critical and idle trims cannot interleave and statistics
+    /// observe one consistent state. Mutations shrink the visible range before clearing or moving
+    /// slots, so a thread abort can only make a frame invisible, never visible twice; an abandoned
+    /// frame is simply not retained.
     /// </para>
     /// <para>
     /// Usage pattern with automatic cleanup:
@@ -29,15 +35,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </remarks>
     internal static class CallStackItemPool
     {
-        private const int MaxPoolSize = 64;
+        internal const int MaxPoolSize = 256;
         internal const int MaxRetainedLocalScopeSize = 16;
         private const int EstimatedItemBytes = 128;
         private const int EstimatedValueSlotBytes = 48;
         private const int LocalScopeHeaderBytes = 24;
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
-
-        [ThreadStatic]
-        private static CallStackCache ThreadLocalPool;
 
         [ThreadStatic]
         private static long LocalScopeRentalCount;
@@ -58,37 +61,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         private static readonly Action<CallStackItem> ReturnToPool = item => Return(item);
-        private static readonly object CacheRegistrySyncRoot = new();
-        private static readonly List<WeakReference<CallStackCache>> Caches = new();
-        private static long TrimEpoch;
+        private static readonly CallStackItem[] Items = new CallStackItem[MaxPoolSize];
+        private static readonly long[] ReturnedAt = new long[MaxPoolSize];
+        private static readonly int[] RetainedScopeBytesBySlot = new int[MaxPoolSize];
+        private static SpinLock PoolLock = new(enableThreadOwnerTracking: false);
+        private static int Count;
+        private static long RetainedScopeBytes;
         private static long TrimCount;
         private static long DroppedCount;
-        private static long RetainedBytes;
         private static long PeakRetainedBytes;
 
         static CallStackItemPool()
         {
             SharedPoolRegistry.Register(new CallStackItemPoolTrimTarget());
-        }
-
-        private readonly struct PoolEntry
-        {
-            internal PoolEntry(CallStackItem item, long returnedAt)
-            {
-                Item = item;
-                ReturnedAt = returnedAt;
-            }
-
-            internal CallStackItem Item { get; }
-
-            internal long ReturnedAt { get; }
-        }
-
-        private sealed class CallStackCache
-        {
-            internal readonly object _syncRoot = new();
-            internal readonly Stack<PoolEntry> _pool = new(16);
-            internal long _observedTrimEpoch;
         }
 
         private sealed class CallStackItemPoolTrimTarget : IPoolTrimTarget
@@ -107,21 +92,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 return CallStackItemPool.Trim(level);
             }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static CallStackCache GetPool()
-        {
-            CallStackCache cache = ThreadLocalPool;
-            if (cache == null)
-            {
-                cache = new CallStackCache();
-                Volatile.Write(ref cache._observedTrimEpoch, Volatile.Read(ref TrimEpoch));
-                ThreadLocalPool = cache;
-                RegisterCache(cache);
-            }
-            ApplyPendingTrim(cache);
-            return cache;
         }
 
         /// <summary>
@@ -143,22 +113,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Always pair with <see cref="Return"/> to avoid memory leaks.
         /// Prefer using the <see cref="Get(out CallStackItem)"/> method with a using statement instead.
         /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static CallStackItem Rent()
         {
-            CallStackCache cache = GetPool();
-            lock (cache._syncRoot)
+            CallStackItem item = null;
+            int rentedIndex = -1;
+            bool completed = false;
+            bool lockTaken = false;
+            try
             {
-                if (cache._pool.Count > 0)
+                PoolLock.Enter(ref lockTaken);
+                if (Count > 0)
                 {
-                    PoolEntry entry = cache._pool.Pop();
-                    RemoveRetainedItem();
-                    RemoveRetainedLocalScope(entry.Item);
-                    return entry.Item;
+                    int index = Count - 1;
+                    rentedIndex = index;
+                    item = Items[index];
+                    Count = index;
+                    Items[index] = null;
+                    ReturnedAt[index] = 0L;
+                    RetainedScopeBytes -= RetainedScopeBytesBySlot[index];
+                    RetainedScopeBytesBySlot[index] = 0;
+                }
+
+                completed = true;
+            }
+            finally
+            {
+                if (lockTaken)
+                {
+                    if (!completed && rentedIndex >= 0 && rentedIndex >= Count)
+                    {
+                        // The slot is already outside the visible range; drop its reference and
+                        // heal accounting instead of leaving the frame retained until a trim.
+                        Items[rentedIndex] = null;
+                        ReturnedAt[rentedIndex] = 0L;
+                        RetainedScopeBytesBySlot[rentedIndex] = 0;
+                        ReconcileRetainedBytesLocked();
+                    }
+
+                    PoolLock.Exit();
                 }
             }
 
-            return new CallStackItem();
+            return item ?? new CallStackItem();
         }
 
         /// <summary>
@@ -174,19 +170,78 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             item.Reset();
 
-            CallStackCache cache = GetPool();
-            lock (cache._syncRoot)
+            int scopeBytes = GetRetainedLocalScopeBytes(item);
+            int publishedIndex = -1;
+            bool completed = false;
+
+            bool lockTaken = false;
+            try
             {
-                if (cache._pool.Count < MaxPoolSize)
+                PoolLock.Enter(ref lockTaken);
+                if (Count >= MaxPoolSize)
                 {
-                    cache._pool.Push(new PoolEntry(item, SharedPoolRegistry.Clock.GetTimestamp()));
-                    AddRetainedItem();
-                    AddRetainedLocalScope(item);
+                    DroppedCount++;
                     return;
                 }
+
+                int index = Count;
+                publishedIndex = index;
+                ReturnedAt[index] = SharedPoolRegistry.Clock.GetTimestamp();
+                RetainedScopeBytesBySlot[index] = scopeBytes;
+                Items[index] = item;
+
+                // Count moves last, so it never includes a slot whose frame or metadata is only
+                // partially published. An abort before this write leaves the frame just outside the
+                // visible range, where rent ignores it and the next trim clears it.
+                Count = index + 1;
+                RetainedScopeBytes += scopeBytes;
+
+                long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
+                if (retainedBytes > PeakRetainedBytes)
+                {
+                    PeakRetainedBytes = retainedBytes;
+                }
+
+                completed = true;
+            }
+            finally
+            {
+                if (lockTaken)
+                {
+                    if (!completed && publishedIndex >= 0)
+                    {
+                        if (publishedIndex >= Count)
+                        {
+                            // The frame never became visible; drop its reference immediately.
+                            Items[publishedIndex] = null;
+                            ReturnedAt[publishedIndex] = 0L;
+                            RetainedScopeBytesBySlot[publishedIndex] = 0;
+                        }
+                        else
+                        {
+                            ReconcileRetainedBytesLocked();
+                        }
+                    }
+
+                    PoolLock.Exit();
+                }
+            }
+        }
+
+        private static void ReconcileRetainedBytesLocked()
+        {
+            long retainedScopeBytes = 0L;
+            for (int i = 0; i < Count; i++)
+            {
+                retainedScopeBytes += RetainedScopeBytesBySlot[i];
             }
 
-            Interlocked.Increment(ref DroppedCount);
+            RetainedScopeBytes = retainedScopeBytes;
+            long retainedBytes = ((long)Count * EstimatedItemBytes) + retainedScopeBytes;
+            if (retainedBytes > PeakRetainedBytes)
+            {
+                PeakRetainedBytes = retainedBytes;
+            }
         }
 
         private static long EstimateLocalScopeBytes(int length)
@@ -194,7 +249,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return LocalScopeHeaderBytes + ((long)length * EstimatedValueSlotBytes);
         }
 
-        private static long GetRetainedLocalScopeBytes(CallStackItem item)
+        private static int GetRetainedLocalScopeBytes(CallStackItem item)
         {
             if (
                 item.LocalScope == null
@@ -202,215 +257,178 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 || item.LocalScope.Length > MaxRetainedLocalScopeSize
             )
             {
-                return 0L;
+                return 0;
             }
 
-            return EstimateLocalScopeBytes(item.LocalScope.Length);
-        }
-
-        private static void AddRetainedLocalScope(CallStackItem item)
-        {
-            long scopeBytes = GetRetainedLocalScopeBytes(item);
-            if (scopeBytes == 0L)
-            {
-                return;
-            }
-
-            long bytes = Interlocked.Add(ref RetainedBytes, scopeBytes);
-            UpdatePeak(ref PeakRetainedBytes, bytes);
-        }
-
-        private static void RemoveRetainedLocalScope(CallStackItem item)
-        {
-            long scopeBytes = GetRetainedLocalScopeBytes(item);
-            if (scopeBytes != 0L)
-            {
-                Interlocked.Add(ref RetainedBytes, -scopeBytes);
-            }
+            return (int)EstimateLocalScopeBytes(item.LocalScope.Length);
         }
 
         internal static PoolStatistics GetStatistics()
         {
-            int retainedCount = 0;
-            long retainedBytes = 0L;
-            CallStackCache[] caches = SnapshotCaches();
-            for (int i = 0; i < caches.Length; i++)
+            bool lockTaken = false;
+            try
             {
-                CallStackCache cache = caches[i];
-                ApplyPendingTrim(cache);
-                lock (cache._syncRoot)
+                PoolLock.Enter(ref lockTaken);
+
+                // Recompute scope bytes from the visible slots so an aborted mutation can never
+                // leave the retained-byte estimate permanently skewed.
+                ReconcileRetainedBytesLocked();
+                long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
+
+                return new PoolStatistics(
+                    nameof(CallStackItemPool),
+                    Count,
+                    retainedBytes,
+                    PeakRetainedBytes,
+                    TrimCount,
+                    DroppedCount
+                );
+            }
+            finally
+            {
+                if (lockTaken)
                 {
-                    retainedCount += cache._pool.Count;
-                    foreach (PoolEntry entry in cache._pool)
-                    {
-                        retainedBytes += GetRetainedLocalScopeBytes(entry.Item);
-                    }
+                    PoolLock.Exit();
                 }
             }
-
-            retainedBytes += (long)retainedCount * EstimatedItemBytes;
-            return new PoolStatistics(
-                nameof(CallStackItemPool),
-                retainedCount,
-                retainedBytes,
-                Volatile.Read(ref PeakRetainedBytes),
-                Volatile.Read(ref TrimCount),
-                Volatile.Read(ref DroppedCount)
-            );
         }
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
-            Interlocked.Increment(ref TrimCount);
-            if (level == PoolTrimLevel.Critical)
+            int countBefore = -1;
+            bool completed = false;
+            bool lockTaken = false;
+            try
             {
-                Interlocked.Increment(ref TrimEpoch);
+                PoolLock.Enter(ref lockTaken);
+                TrimCount++;
+                countBefore = Count;
+                PoolTrimResult result =
+                    level == PoolTrimLevel.Idle ? TrimIdleLocked() : TrimCriticalLocked();
+                completed = true;
+                return result;
             }
-
-            CallStackCache[] caches = SnapshotCaches();
-            int trimmedCount = 0;
-            long releasedBytes = 0L;
-            long now = SharedPoolRegistry.Clock.GetTimestamp();
-
-            for (int i = 0; i < caches.Length; i++)
+            finally
             {
-                PoolTrimResult result = TrimCache(caches[i], level, now);
-                trimmedCount += result.TrimmedCount;
-                releasedBytes += result.EstimatedReleasedBytes;
-            }
+                if (lockTaken)
+                {
+                    if (countBefore >= 0)
+                    {
+                        // Both the completed and interrupted paths record drops exactly once from
+                        // the same baseline; Count decreases by one per removed frame.
+                        DroppedCount += countBefore - Count;
+                    }
 
-            return new PoolTrimResult(trimmedCount, releasedBytes);
+                    if (!completed)
+                    {
+                        PurgeHiddenSlotsLocked();
+                        ReconcileRetainedBytesLocked();
+                    }
+
+                    PoolLock.Exit();
+                }
+            }
         }
 
-        private static PoolTrimResult TrimCache(CallStackCache cache, PoolTrimLevel level, long now)
+        private static void PurgeHiddenSlotsLocked()
         {
-            int trimmedCount = 0;
-            long releasedScopeBytes = 0L;
-            long idleTimeoutTicks = SharedPoolRegistry.Clock.ToTimestampTicks(IdleTimeout);
-
-            lock (cache._syncRoot)
+            for (int i = Count; i < MaxPoolSize; i++)
             {
-                if (cache._pool.Count == 0)
-                {
-                    Volatile.Write(ref cache._observedTrimEpoch, Volatile.Read(ref TrimEpoch));
-                    return PoolTrimResult.Empty;
-                }
+                Items[i] = null;
+                ReturnedAt[i] = 0L;
+                RetainedScopeBytesBySlot[i] = 0;
+            }
+        }
 
-                if (level != PoolTrimLevel.Idle)
-                {
-                    while (cache._pool.Count > 0)
-                    {
-                        PoolEntry entry = cache._pool.Pop();
-                        releasedScopeBytes += GetRetainedLocalScopeBytes(entry.Item);
-                        RemoveRetainedLocalScope(entry.Item);
-                        trimmedCount++;
-                        RemoveRetainedItem();
-                        Interlocked.Increment(ref DroppedCount);
-                    }
+        private static PoolTrimResult TrimCriticalLocked()
+        {
+            int trimmedCount = Count;
+            long trimmedScopeBytes = 0L;
+            for (int i = 0; i < trimmedCount; i++)
+            {
+                trimmedScopeBytes += RetainedScopeBytesBySlot[i];
+            }
 
-                    Volatile.Write(ref cache._observedTrimEpoch, Volatile.Read(ref TrimEpoch));
-                    return new PoolTrimResult(
-                        trimmedCount,
-                        ((long)trimmedCount * EstimatedItemBytes) + releasedScopeBytes
-                    );
-                }
+            Count = 0;
+            RetainedScopeBytes = 0L;
 
-                Stack<PoolEntry> kept = new(cache._pool.Count);
-                while (cache._pool.Count > 0)
-                {
-                    PoolEntry entry = cache._pool.Pop();
-                    bool trim = now - entry.ReturnedAt >= idleTimeoutTicks;
-                    if (trim)
-                    {
-                        releasedScopeBytes += GetRetainedLocalScopeBytes(entry.Item);
-                        RemoveRetainedLocalScope(entry.Item);
-                        trimmedCount++;
-                        RemoveRetainedItem();
-                        Interlocked.Increment(ref DroppedCount);
-                    }
-                    else
-                    {
-                        kept.Push(entry);
-                    }
-                }
-
-                while (kept.Count > 0)
-                {
-                    cache._pool.Push(kept.Pop());
-                }
-
-                Volatile.Write(ref cache._observedTrimEpoch, Volatile.Read(ref TrimEpoch));
+            // Clear the whole array, not only the former visible range, so references stranded by
+            // an interrupted rent, return, or idle move are purged by the next transfer too.
+            for (int i = 0; i < MaxPoolSize; i++)
+            {
+                Items[i] = null;
+                ReturnedAt[i] = 0L;
+                RetainedScopeBytesBySlot[i] = 0;
             }
 
             return new PoolTrimResult(
                 trimmedCount,
-                ((long)trimmedCount * EstimatedItemBytes) + releasedScopeBytes
+                ((long)trimmedCount * EstimatedItemBytes) + trimmedScopeBytes
             );
         }
 
-        private static void ApplyPendingTrim(CallStackCache cache)
+        private static PoolTrimResult TrimIdleLocked()
         {
-            long epoch = Volatile.Read(ref TrimEpoch);
-            if (Volatile.Read(ref cache._observedTrimEpoch) == epoch)
+            long now = SharedPoolRegistry.Clock.GetTimestamp();
+            long idleTimeoutTicks = SharedPoolRegistry.Clock.ToTimestampTicks(IdleTimeout);
+            int trimmedCount = 0;
+            long trimmedScopeBytes = 0L;
+            int index = 0;
+            while (index < Count)
             {
-                return;
-            }
-
-            TrimCache(cache, PoolTrimLevel.Critical, SharedPoolRegistry.Clock.GetTimestamp());
-        }
-
-        private static void RegisterCache(CallStackCache cache)
-        {
-            lock (CacheRegistrySyncRoot)
-            {
-                Caches.Add(new WeakReference<CallStackCache>(cache));
-            }
-        }
-
-        private static CallStackCache[] SnapshotCaches()
-        {
-            lock (CacheRegistrySyncRoot)
-            {
-                List<CallStackCache> caches = new(Caches.Count);
-                for (int i = Caches.Count - 1; i >= 0; i--)
+                if (now - ReturnedAt[index] < idleTimeoutTicks)
                 {
-                    WeakReference<CallStackCache> weakReference = Caches[i];
-                    if (weakReference.TryGetTarget(out CallStackCache cache))
-                    {
-                        caches.Add(cache);
-                    }
-                    else
-                    {
-                        Caches.RemoveAt(i);
-                    }
+                    index++;
+                    continue;
                 }
 
-                return caches.ToArray();
-            }
-        }
+                int last = Count - 1;
+                trimmedCount++;
+                trimmedScopeBytes += RetainedScopeBytesBySlot[index];
 
-        private static void AddRetainedItem()
-        {
-            long bytes = Interlocked.Add(ref RetainedBytes, EstimatedItemBytes);
-            UpdatePeak(ref PeakRetainedBytes, bytes);
-        }
-
-        private static void RemoveRetainedItem()
-        {
-            Interlocked.Add(ref RetainedBytes, -EstimatedItemBytes);
-        }
-
-        private static void UpdatePeak(ref long target, long value)
-        {
-            long snapshot;
-            do
-            {
-                snapshot = Volatile.Read(ref target);
-                if (value <= snapshot)
+                if (index == last)
                 {
-                    return;
+                    Count = last;
+                    Items[last] = null;
+                    ReturnedAt[last] = 0L;
+                    RetainedScopeBytesBySlot[last] = 0;
+                    continue;
                 }
-            } while (Interlocked.CompareExchange(ref target, value, snapshot) != snapshot);
+
+                // Hide the destination and the tail until the move is complete. If a thread abort
+                // interrupts the move, every affected slot is outside the visible range, so no
+                // frame can be observed with another frame's metadata.
+                CallStackItem movedItem = Items[last];
+                long movedReturnedAt = ReturnedAt[last];
+                int movedScopeBytes = RetainedScopeBytesBySlot[last];
+                Count = index;
+                Items[index] = movedItem;
+                ReturnedAt[index] = movedReturnedAt;
+                RetainedScopeBytesBySlot[index] = movedScopeBytes;
+                Items[last] = null;
+                ReturnedAt[last] = 0L;
+                RetainedScopeBytesBySlot[last] = 0;
+                Count = last;
+            }
+
+            long keptScopeBytes = 0L;
+            for (int i = 0; i < Count; i++)
+            {
+                keptScopeBytes += RetainedScopeBytesBySlot[i];
+            }
+
+            for (int i = Count; i < MaxPoolSize; i++)
+            {
+                Items[i] = null;
+                ReturnedAt[i] = 0L;
+                RetainedScopeBytesBySlot[i] = 0;
+            }
+
+            RetainedScopeBytes = keptScopeBytes;
+            return new PoolTrimResult(
+                trimmedCount,
+                ((long)trimmedCount * EstimatedItemBytes) + trimmedScopeBytes
+            );
         }
     }
 }
