@@ -295,7 +295,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
-            int countBefore = 0;
+            int countBefore = -1;
             bool completed = false;
             bool lockTaken = false;
             try
@@ -305,7 +305,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 countBefore = Count;
                 PoolTrimResult result =
                     level == PoolTrimLevel.Idle ? TrimIdleLocked() : TrimCriticalLocked();
-                DroppedCount += result.TrimmedCount;
                 completed = true;
                 return result;
             }
@@ -313,9 +312,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (lockTaken)
                 {
+                    if (countBefore >= 0)
+                    {
+                        // Both the completed and interrupted paths record drops exactly once from
+                        // the same baseline; Count decreases by one per removed frame.
+                        DroppedCount += countBefore - Count;
+                    }
+
                     if (!completed)
                     {
-                        DroppedCount += countBefore - Count;
                         PurgeHiddenSlotsLocked();
                         ReconcileRetainedBytesLocked();
                     }
