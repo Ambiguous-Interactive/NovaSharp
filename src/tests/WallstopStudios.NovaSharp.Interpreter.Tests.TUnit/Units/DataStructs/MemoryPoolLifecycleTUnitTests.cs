@@ -554,6 +554,58 @@ return recurse(80)
         }
 
         [Test]
+        public async Task CallStackItemPoolIdleTrimKeepsRecentFrames()
+        {
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+            CallStackItem first = CallStackItemPool.Rent();
+            CallStackItemPool.Return(first);
+
+            PoolTrimResult idle = CallStackItemPool.Trim(PoolTrimLevel.Idle);
+            CallStackItem reused = CallStackItemPool.Rent();
+            bool reusedFirst = ReferenceEquals(reused, first);
+            CallStackItemPool.Return(reused);
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+
+            await Assert.That(idle.TrimmedCount).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(reusedFirst).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task CallStackItemPoolCriticalTrimRequestAppliesToWorkerCacheOnNextAccess()
+        {
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+            using ManualResetEventSlim returned = new(false);
+            using ManualResetEventSlim trimmed = new(false);
+            CallStackItem first = null;
+            CallStackItem second = null;
+
+            Task worker = Task.Run(() =>
+            {
+                first = CallStackItemPool.Rent();
+                CallStackItemPool.Return(first);
+                returned.Set();
+                if (!trimmed.Wait(TimeSpan.FromSeconds(10)))
+                {
+                    throw new TimeoutException("Timed out waiting for the frame trim request.");
+                }
+
+                second = CallStackItemPool.Rent();
+                CallStackItemPool.Return(second);
+            });
+
+            bool returnedInTime = returned.Wait(TimeSpan.FromSeconds(10));
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+            trimmed.Set();
+            Task completed = await Task.WhenAny(worker, Task.Delay(TimeSpan.FromSeconds(10)))
+                .ConfigureAwait(false);
+
+            await Assert.That(returnedInTime).IsTrue().ConfigureAwait(false);
+            await Assert.That(ReferenceEquals(completed, worker)).IsTrue().ConfigureAwait(false);
+            await worker.ConfigureAwait(false);
+            await Assert.That(second).IsNotSameReferenceAs(first).ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task SystemArrayPoolDropsArraysOverByteCap()
         {
             PoolStatistics before = SystemArrayPool<int>.GetStatistics();

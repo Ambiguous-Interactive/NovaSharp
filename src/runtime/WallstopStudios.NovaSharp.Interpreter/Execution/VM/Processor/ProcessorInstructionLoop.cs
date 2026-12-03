@@ -234,6 +234,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 (AutoYieldCounter > 0) && _canYield && (State != CoroutineState.Main);
             bool shouldYieldToCaller = false;
             bool hasSandboxMemoryLimit = sandbox.HasMemoryLimit;
+            bool trackInstructionBudget =
+                canAutoYield || hasSandboxInstructionLimit || hasSandboxMemoryLimit;
             long sandboxMaxMemoryBytes = sandbox.MaxMemoryBytes;
             AllocationTracker allocationTracker = _script.AllocationTracker;
             const int MemoryCheckInterval = 1024;
@@ -252,37 +254,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ListenDebugger(i, instructionPtr);
                     }
 
-                    ++executedInstructions;
-
-                    if (canAutoYield && executedInstructions > AutoYieldCounter)
+                    if (trackInstructionBudget)
                     {
-                        _savedInstructionPtr = instructionPtr;
-                        return LuaValue.NewForcedYieldReq();
-                    }
+                        ++executedInstructions;
 
-                    if (hasSandboxInstructionLimit && ChargeSandboxInstruction())
-                    {
-                        // Keep the existing VM counter reset independent of native work units.
-                        executedInstructions = 0;
-                    }
-
-                    // Check sandbox memory limit (less frequently to reduce overhead)
-                    if (
-                        hasSandboxMemoryLimit
-                        && (executedInstructions & (MemoryCheckInterval - 1)) == 0
-                    )
-                    {
-                        long currentMemory = allocationTracker.CurrentBytes;
-                        if (currentMemory > sandboxMaxMemoryBytes)
+                        if (canAutoYield && executedInstructions > AutoYieldCounter)
                         {
-                            Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
-                            if (callback == null || !callback(_script, currentMemory))
+                            _savedInstructionPtr = instructionPtr;
+                            return LuaValue.NewForcedYieldReq();
+                        }
+
+                        if (hasSandboxInstructionLimit && ChargeSandboxInstruction())
+                        {
+                            // Keep the existing VM counter reset independent of native work units.
+                            executedInstructions = 0;
+                        }
+
+                        // Check sandbox memory limit (less frequently to reduce overhead)
+                        if (
+                            hasSandboxMemoryLimit
+                            && (executedInstructions & (MemoryCheckInterval - 1)) == 0
+                        )
+                        {
+                            long currentMemory = allocationTracker.CurrentBytes;
+                            if (currentMemory > sandboxMaxMemoryBytes)
                             {
-                                throw new SandboxViolationException(
-                                    SandboxViolationType.MemoryLimitExceeded,
-                                    sandboxMaxMemoryBytes,
-                                    currentMemory
-                                );
+                                Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
+                                if (callback == null || !callback(_script, currentMemory))
+                                {
+                                    throw new SandboxViolationException(
+                                        SandboxViolationType.MemoryLimitExceeded,
+                                        sandboxMaxMemoryBytes,
+                                        currentMemory
+                                    );
+                                }
                             }
                         }
                     }
@@ -2144,6 +2149,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             cur.DebugSymbols = i.SymbolList;
             ValueSlot[] localScope = cur.LocalScope;
+            // Retained scopes are cleared by CallStackItem.Reset when their frame is returned
+            // to the pool, and oversized scopes are returned to the shared pool with
+            // clearArray: true, so a matching retained scope is already zeroed.
             if (localScope == null || localScope.Length < i.NumVal)
             {
                 if (localScope != null)
@@ -2154,14 +2162,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 localScope = SystemArrayPool<ValueSlot>.Rent(i.NumVal);
                 CallStackItemPool.RecordLocalScopeRentalForTests();
             }
-            else
-            {
-                Array.Clear(localScope, 0, localScope.Length);
-            }
 
             cur.LocalScope = localScope;
-
-            ClearBlockData(i, instructionPtr);
 
             // Only frames with to-be-closed locals need block-close bookkeeping. Ordinary
             // functions (the overwhelming majority of calls) must not rent and return pooled
@@ -2987,12 +2989,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // caller frame), so borrowed storage must be copied before any of those can happen.
             returnValue = CopyBorrowedTupleIfNeeded(returnValue);
 
-            CloseAllPendingBlocks(
-                csi,
-                LuaValue.Nil,
-                instructionPtr,
-                decorateCloseErrorsBeforeUnwind: true
-            );
+            if (csi.BlocksToClose != null)
+            {
+                CloseAllPendingBlocks(
+                    csi,
+                    LuaValue.Nil,
+                    instructionPtr,
+                    decorateCloseErrorsBeforeUnwind: true
+                );
+            }
 
             CallStackItem popped = PopToBasePointer();
             System.Diagnostics.Debug.Assert(object.ReferenceEquals(csi, popped));
@@ -3015,10 +3020,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     _valueStack.Push(returnValue);
 
-                    if (
-                        continuation == null
-                        || returnValue.Type is DataType.TailCallRequest or DataType.YieldRequest
-                    )
+                    if (returnValue.Type is DataType.TailCallRequest or DataType.YieldRequest)
                     {
                         retpoint = InternalCheckForTailRequests(
                             retpoint,
@@ -3027,6 +3029,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             discardResult: csi.DiscardResult,
                             outerCannotYield: frameCannotYield
                         );
+                    }
+                    else if (
+                        continuation == null
+                        && (returnFlags & CallStackItemFlags.SingleOperatorResult) != 0
+                    )
+                    {
+                        _valueStack.Set(0, AdjustCallResult(returnValue, returnFlags));
                     }
                 }
             }
