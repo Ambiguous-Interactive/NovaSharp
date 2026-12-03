@@ -71,8 +71,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         // Host-only; serializes idle and critical trims so a critical trim always sees every frame
         // that a concurrent idle trim decided to keep.
         private static readonly object TrimSyncRoot = new();
-        private static int EnqueuePosition;
-        private static int DequeuePosition;
+        private static long EnqueuePosition;
+        private static long DequeuePosition;
         private static long TrimCount;
         private static long DroppedCount;
         private static long PeakRetainedBytes;
@@ -85,7 +85,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private struct Slot
         {
             internal PoolEntry _entry;
-            internal int _sequence;
+            internal long _sequence;
         }
 
         private readonly struct PoolEntry
@@ -184,12 +184,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private static bool TryEnqueue(CallStackItem item, long returnedAt, int scopeBytes)
         {
-            int position = Volatile.Read(ref EnqueuePosition);
+            long position = Volatile.Read(ref EnqueuePosition);
             while (true)
             {
-                int index = position & SlotMask;
-                int sequence = Volatile.Read(ref Slots[index]._sequence);
-                int difference = unchecked(sequence - position);
+                int index = (int)(position & SlotMask);
+                long sequence = Volatile.Read(ref Slots[index]._sequence);
+                long difference = unchecked(sequence - position);
                 if (difference == 0)
                 {
                     if (
@@ -220,10 +220,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private static bool TryDequeueForTrim(out PoolEntry entry)
         {
-            // A producer can pause between claiming a position and publishing the slot. Trims are
-            // host-invoked, so briefly wait for such a producer instead of reporting the ring empty
-            // while a published frame sits behind the unpublished slot.
-            for (int attempt = 0; attempt < 1024; attempt++)
+            // A producer can pause between claiming a position and publishing the slot. Its critical
+            // section only stores the entry and a volatile sequence, so wait it out (yielding to the
+            // scheduler after a short spin) instead of reporting the ring empty while published
+            // frames sit behind the unpublished slot. This matches the old cache lock, which also
+            // waited for an in-flight return before a trim could report completion.
+            SpinWait spin = default;
+            while (true)
             {
                 if (TryDequeue(out entry))
                 {
@@ -235,21 +238,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return false;
                 }
 
-                Thread.SpinWait(1);
+                spin.SpinOnce();
             }
-
-            entry = default;
-            return false;
         }
 
         private static bool TryDequeue(out PoolEntry entry)
         {
-            int position = Volatile.Read(ref DequeuePosition);
+            long position = Volatile.Read(ref DequeuePosition);
             while (true)
             {
-                int index = position & SlotMask;
-                int sequence = Volatile.Read(ref Slots[index]._sequence);
-                int difference = unchecked(sequence - (position + 1));
+                int index = (int)(position & SlotMask);
+                long sequence = Volatile.Read(ref Slots[index]._sequence);
+                long difference = unchecked(sequence - (position + 1));
                 if (difference == 0)
                 {
                     if (
@@ -304,18 +304,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolStatistics GetStatistics()
         {
-            int enqueuePosition = Volatile.Read(ref EnqueuePosition);
-            int dequeuePosition = Volatile.Read(ref DequeuePosition);
-            int retainedCount = unchecked(enqueuePosition - dequeuePosition);
-            if (retainedCount < 0 || retainedCount > MaxPoolSize)
+            long enqueuePosition = Volatile.Read(ref EnqueuePosition);
+            long dequeuePosition = Volatile.Read(ref DequeuePosition);
+            long retained = unchecked(enqueuePosition - dequeuePosition);
+            if (retained < 0 || retained > MaxPoolSize)
             {
-                retainedCount = Math.Min(Math.Max(retainedCount, 0), MaxPoolSize);
+                retained = Math.Min(Math.Max(retained, 0L), MaxPoolSize);
             }
 
+            int retainedCount = (int)retained;
             long retainedScopeBytes = 0L;
             for (int i = 0; i < retainedCount; i++)
             {
-                int index = unchecked(dequeuePosition + i) & SlotMask;
+                int index = (int)(unchecked(dequeuePosition + i) & SlotMask);
                 retainedScopeBytes += Slots[index]._entry.ScopeBytes;
             }
 
