@@ -24281,7 +24281,7 @@
     },
     {
       "path": "TableNextContractTUnitTests/NextPairsSurviveEscapingCallBoundaries.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/TableNextContractTUnitTests.cs:157",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/TableNextContractTUnitTests.cs:198",
       "test": "TableNextContractTUnitTests.NextPairsSurviveEscapingCallBoundaries",
       "lua_versions": [
         "5.1",
