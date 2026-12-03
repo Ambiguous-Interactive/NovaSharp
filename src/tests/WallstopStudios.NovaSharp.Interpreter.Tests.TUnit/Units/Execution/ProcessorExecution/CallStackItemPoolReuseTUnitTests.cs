@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -13,6 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// Guards the pooled call-frame lifecycle: repeated calls must not leak local scopes or
     /// captured upvalues between frames.
     /// </summary>
+    [global::TUnit.Core.NotInParallel(nameof(SharedPoolRegistry))]
     public sealed class CallStackItemPoolReuseTUnitTests
     {
         [global::TUnit.Core.Test]
@@ -64,31 +66,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
                 @"
-                local function descend(depth, ...)
-                    local count = select('#', ...)
-                    local first = ...
-                    local offset = depth
+                local function build(depth, marker)
+                    local value = marker + depth
+                    local closure = function() return value, depth end
                     if depth == 0 then
-                        return function() return count, (first or 0) + offset end
+                        return closure, 1
                     end
-                    return descend(depth - 1, depth, first)
+                    local inner, count = build(depth - 1, marker + depth)
+                    local innerValue, innerDepth = inner()
+                    assert(innerDepth == depth - 1, 'captured depth')
+                    return closure, count + (innerValue == value and 0 or 1)
                 end
 
-                local total, sum = 0, 0
+                local mismatches, total = 0, 0
                 for i = 1, 50 do
-                    local f = descend(20, i)
-                    local count, value = f()
+                    local outer, count = build(20, i)
+                    local value, depth = outer()
+                    mismatches = mismatches + (value == i + 20 and 0 or 1)
+                    mismatches = mismatches + (depth == 20 and 0 or 1)
                     total = total + count
-                    sum = sum + value
                 end
 
-                return total, sum
+                return mismatches, total
                 "
             );
 
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
-            await Assert.That(result.Tuple[0].Number).IsEqualTo(100d).ConfigureAwait(false);
-            await Assert.That(result.Tuple[1].Number).IsEqualTo(50d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].Number).IsEqualTo(0d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1000d).ConfigureAwait(false);
         }
     }
 }

@@ -1,24 +1,27 @@
 -- @lua-versions: 5.1+
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:65
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:67
 -- @test: CallStackItemPoolReuseTUnitTests.DeepRecursionVarargsAndCapturedClosuresKeepFramesIsolated
-local function descend(depth, ...)
-                    local count = select('#', ...)
-                    local first = ...
-                    local offset = depth
+local function build(depth, marker)
+                    local value = marker + depth
+                    local closure = function() return value, depth end
                     if depth == 0 then
-                        return function() return count, (first or 0) + offset end
+                        return closure, 1
                     end
-                    return descend(depth - 1, depth, first)
+                    local inner, count = build(depth - 1, marker + depth)
+                    local innerValue, innerDepth = inner()
+                    assert(innerDepth == depth - 1, 'captured depth')
+                    return closure, count + (innerValue == value and 0 or 1)
                 end
 
-                local total, sum = 0, 0
+                local mismatches, total = 0, 0
                 for i = 1, 50 do
-                    local f = descend(20, i)
-                    local count, value = f()
+                    local outer, count = build(20, i)
+                    local value, depth = outer()
+                    mismatches = mismatches + (value == i + 20 and 0 or 1)
+                    mismatches = mismatches + (depth == 20 and 0 or 1)
                     total = total + count
-                    sum = sum + value
                 end
 
-                return total, sum
+                return mismatches, total
