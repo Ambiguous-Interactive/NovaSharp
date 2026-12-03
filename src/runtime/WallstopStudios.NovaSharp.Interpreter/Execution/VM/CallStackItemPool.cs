@@ -295,14 +295,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
+            int countBefore = 0;
             bool completed = false;
             bool lockTaken = false;
             try
             {
                 PoolLock.Enter(ref lockTaken);
                 TrimCount++;
+                countBefore = Count;
                 PoolTrimResult result =
                     level == PoolTrimLevel.Idle ? TrimIdleLocked() : TrimCriticalLocked();
+                DroppedCount += result.TrimmedCount;
                 completed = true;
                 return result;
             }
@@ -312,6 +315,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (!completed)
                     {
+                        DroppedCount += countBefore - Count;
                         PurgeHiddenSlotsLocked();
                         ReconcileRetainedBytesLocked();
                     }
@@ -352,7 +356,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 RetainedScopeBytesBySlot[i] = 0;
             }
 
-            DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,
                 ((long)trimmedCount * EstimatedItemBytes) + trimmedScopeBytes
@@ -417,7 +420,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             RetainedScopeBytes = keptScopeBytes;
-            DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,
                 ((long)trimmedCount * EstimatedItemBytes) + trimmedScopeBytes
