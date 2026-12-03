@@ -287,13 +287,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 nameof(executionContext)
             );
             args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Next(executionContext, new CallbackArgumentsView(args));
+            // This public overload can be called by host code that retains the result, so it
+            // must not expose a processor-owned pair that a later traversal can overwrite.
+            return Next(
+                executionContext,
+                new CallbackArgumentsView(args),
+                allowBorrowedTuple: false
+            );
         }
 
         [NovaSharpModuleMethod(Name = "next")]
         private static LuaValue Next(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
+        )
+        {
+            return Next(executionContext, args, allowBorrowedTuple: true);
+        }
+
+        private static LuaValue Next(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            bool allowBorrowedTuple
         )
         {
             LuaValue table = args.AsType(0, "next", DataType.Table);
@@ -304,7 +319,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new ScriptRuntimeException("invalid key to 'next'");
             }
 
-            if (!executionContext.HasProcessor || executionContext.IsDynamicExecution)
+            if (
+                !allowBorrowedTuple
+                || !executionContext.HasProcessor
+                || executionContext.IsDynamicExecution
+            )
             {
                 return LuaValue.NewTuple(pair.Key, pair.Value);
             }

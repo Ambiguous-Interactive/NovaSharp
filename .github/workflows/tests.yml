@@ -239,6 +239,8 @@ jobs:
 
   unity-package:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

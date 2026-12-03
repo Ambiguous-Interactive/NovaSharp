@@ -71,6 +71,14 @@ dynamic execution context and bypasses the VM's borrowed-tuple copy boundaries.
 the borrowed pair only for VM-dispatched calls. The test now asserts the first
 tuple after the second call and fails against the borrowed host path.
 
+The review also noted that the public `Next(ScriptExecutionContext,
+CallbackArguments)` overload is host-callable with a VM-bound context and could
+return a borrowed pair. That overload now forces an owned pair; the private
+module callback keeps the borrowed pair. A probe callback calls the public
+overload twice with the VM-bound context and asserts the first pair is stable.
+The Unity job also now declares `contents: read`, and the varargs fixture forces
+an intervening traversal before reading the incoming pair.
+
 ## Verification
 
 - Focused TUnit: `TryNextKey` 15/15, `TableNextContract` 57/57,

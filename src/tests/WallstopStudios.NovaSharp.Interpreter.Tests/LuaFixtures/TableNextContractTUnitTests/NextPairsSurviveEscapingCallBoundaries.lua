@@ -20,6 +20,12 @@ local function check()
                     end
 
                     local function collect(...)
+                        -- Force an intervening traversal before the incoming pair is read.
+                        local probeKey, probeValue = next(t, 1)
+                        if probeKey ~= 2 or probeValue ~= 20 then
+                            return 0, probeKey, probeValue
+                        end
+
                         return select('#', ...), select(1, ...), select(2, ...)
                     end
 
