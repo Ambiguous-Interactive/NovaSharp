@@ -24,14 +24,14 @@ preallocated stack:
   interleave, a critical trim always drains everything, retained counts and
   scope bytes are exact at observation time, and the peak is recorded whenever
   retention grows.
-- Thread aborts are safe by ordering. Rent clears the slot before shrinking
-  `Count`; return publishes the frame reference last; critical trim clears slots
-  while they are still inside the visible range before zeroing `Count`; idle trim
-  reads and clears the source slot while it is visible, moves it, then shrinks
-  `Count`. An abort can at most leave a null slot inside the range (rent treats
-  it as empty) or a frame that the next trim clears; no reference is stranded
-  outside `Count` and no frame is reachable twice. Retained scope bytes are
-  recomputed from the visible slots in statistics and trims, healing any
+- Thread aborts are safe by ordering. `Count` only moves after the slots it
+  describes are consistent: return publishes frame and metadata before
+  incrementing `Count`; rent removes the frame and shrinks `Count` before
+  clearing its slot; idle trim reads the source frame, shrinks `Count`, then
+  moves and clears slots; critical trim zeroes `Count` and then clears the whole
+  array. An abort can only leave a reference outside `Count`, which rent ignores
+  and the next trim purges; `Count` never includes an empty slot. Retained scope
+  bytes are recomputed from visible slots in statistics and trims, healing
   interrupted accounting. Return timestamps are taken under the lock.
 - Critical and expired-idle trims count discarded frames in `DroppedCount`, as
   before.

@@ -124,11 +124,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     int index = Count - 1;
                     item = Items[index];
+                    Count = index;
                     Items[index] = null;
                     ReturnedAt[index] = 0L;
                     RetainedScopeBytes -= RetainedScopeBytesBySlot[index];
                     RetainedScopeBytesBySlot[index] = 0;
-                    Count = index;
                 }
             }
             finally
@@ -168,15 +168,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int index = Count;
-                Count++;
                 ReturnedAt[index] = SharedPoolRegistry.Clock.GetTimestamp();
                 RetainedScopeBytesBySlot[index] = scopeBytes;
                 RetainedScopeBytes += scopeBytes;
-
-                // Publish the reference last. An abort before this write leaves a null slot that
-                // rent treats as empty and the next trim clears; no reference is left outside the
-                // visible range.
                 Items[index] = item;
+
+                // Count moves last, so it never includes a slot whose frame or metadata is only
+                // partially published. An abort before this write leaves the frame just outside the
+                // visible range, where rent ignores it and the next trim clears it.
+                Count = index + 1;
 
                 long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
                 if (retainedBytes > PeakRetainedBytes)
@@ -274,20 +274,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             int trimmedCount = Count;
             long trimmedScopeBytes = 0L;
-
-            // Clear while the slots are still inside the visible range. If a thread abort
-            // interrupts the loop, the surviving references remain reachable by the next trim
-            // instead of being stranded outside Count.
             for (int i = 0; i < trimmedCount; i++)
             {
                 trimmedScopeBytes += RetainedScopeBytesBySlot[i];
+            }
+
+            Count = 0;
+            RetainedScopeBytes = 0L;
+
+            // Clear the whole array, not only the former visible range, so references stranded by
+            // an interrupted rent, return, or idle move are purged by the next transfer too.
+            for (int i = 0; i < MaxPoolSize; i++)
+            {
                 Items[i] = null;
                 ReturnedAt[i] = 0L;
                 RetainedScopeBytesBySlot[i] = 0;
             }
 
-            Count = 0;
-            RetainedScopeBytes = 0L;
             DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,
@@ -320,6 +323,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 CallStackItem movedItem = Items[last];
                 long movedReturnedAt = ReturnedAt[last];
                 int movedScopeBytes = RetainedScopeBytesBySlot[last];
+                Count = last;
                 Items[last] = null;
                 ReturnedAt[last] = 0L;
                 RetainedScopeBytesBySlot[last] = 0;
@@ -329,14 +333,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     ReturnedAt[index] = movedReturnedAt;
                     RetainedScopeBytesBySlot[index] = movedScopeBytes;
                 }
-
-                Count = last;
             }
 
             long keptScopeBytes = 0L;
             for (int i = 0; i < Count; i++)
             {
                 keptScopeBytes += RetainedScopeBytesBySlot[i];
+            }
+
+            for (int i = Count; i < MaxPoolSize; i++)
+            {
+                Items[i] = null;
+                ReturnedAt[i] = 0L;
+                RetainedScopeBytesBySlot[i] = 0;
             }
 
             RetainedScopeBytes = keptScopeBytes;
