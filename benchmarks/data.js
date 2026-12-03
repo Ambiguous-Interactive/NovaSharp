@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796272068523,
+  "lastUpdate": 1796284018830,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7678,6 +7678,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 691.571,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8407e3cdc1f39bad63be19e6deb5cc4582b62ac5",
+          "message": "perf: trim ordinary call-frame work without weakening pool trim (#292)\n\n## Summary\n\nA5 ordinary-call slice. The lock-free frame-pool experiments were\nmeasured and rejected because they weakened process-wide trim or\nstatistics semantics; the accepted changes remove other per-call work\nwhile keeping `CallStackItemPool` trim-safe.\n\nRejected experiments:\n- Owner-only deferred trim kept `fib(30)` fast but left 1,882 frames\nretained after a process-wide critical trim in the existing\ndeep-recursion test.\n- Atomically swapped per-thread windows preserved the trim result but\nleft retired windows reachable by in-flight `Rent`/`Return` operations\nand made process-wide peak statistics sampled/inflated. Neither is safe\nenough to ship.\n\nAccepted changes:\n- Stop clearing a retained `LocalScope` that `CallStackItem.Reset`\nalready cleared; stop the no-op block-close cleanup at function entry.\n- Fast-path ordinary returns: skip pending-close cleanup when no blocks\nexist and skip the tail-request dispatcher unless the value is a\ntail-call or yield request. Operator-result adjustment remains.\n- Track `executedInstructions` only when auto-yield or sandbox\nfuel/memory checks need it.\n\n#290 remains open for the compact hot/cold frame layout or a future\ntrim-exact pool design.\n\n## Measurements\n\nSame-run interleaved `best-of-five` probes, baseline worktree at\n`db4380d0`:\n\n| Scenario | Baseline | After | Speedup |\n| --- | ---: | ---: | ---: |\n| `fib(30)` | 739–775 ms | 684–714 ms | ~1.08x |\n| Tower of Hanoi | 11.4–12.3 ms | 10.3–11.8 ms | ~1.06x |\n\nBenchmarkDotNet `FibonacciRecursive`: `765,013,114 ns` after #289 →\n`730,848,328 ns`; same-run NLua `56,155,060 ns`, moving **13.8x →\n13.0x**. `TowerOfHanoi`: `11,029,688 ns` → `9,911,089 ns` versus NLua\n`722,554 ns`, moving **14.2x → 13.7x**.\n\nThe A5 2–3x NLua exit gate remains open; interpreter dispatch and\ninstruction/object indirection now dominate.\n\n## Verification\n\n- `./scripts/test/quick.sh --full` — 16,759 passed, 0 failed.\n- New `CallStackItemPoolIdleTrimKeepsRecentFrames`, cross-thread\ncritical-trim, and all-version captured-local reuse coverage.\n- New fixture matched reference Lua 5.1–5.5.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage built.\n- Full Lua corpus: 5.1 1,065/237/0; 5.2 855/179/0; 5.3 1,039/293/0; 5.4\n1,161/302/2 (pre-existing local-reference cases); 5.5 1,214/314/0; zero\nnew/changed both-error entries.\n- CSharpier, VM hot-path allocation lint, suppression lint, fixture\nmetadata, plan hygiene, and pre-commit — clean.\n\nSession evidence: `progress/session-247-ordinary-call-fast-path.md`.",
+          "timestamp": "2026-12-02T23:41:26-08:00",
+          "tree_id": "33e82cae664ef05de43f6aed7439d458f5a66b94",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/8407e3cdc1f39bad63be19e6deb5cc4582b62ac5"
+        },
+        "date": 1796284018346,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 188.547,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 211.798,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 211.654,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 285.219,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 327.297,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 317.481,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 305.625,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 351.798,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 338.514,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 328.64,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 370.954,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 369.443,
             "unit": "ns",
             "extra": ""
           }
