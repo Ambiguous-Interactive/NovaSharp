@@ -237,6 +237,27 @@ jobs:
           path: artifacts/test-results
           if-no-files-found: error
 
+  unity-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: 'src/**/packages.lock.json'
+      - name: Build netstandard2.1 Unity package
+        run: bash scripts/packaging/build-unity-package.sh
+        shell: bash
+      - name: Upload Unity package
+        uses: actions/upload-artifact@v7
+        with:
+          name: unity-package-pr
+          path: artifacts/unity/
+          retention-days: 7
+
   lint-autofix:
     needs: lint
     if: ${{ always() && github.event_name == 'pull_request' && needs.lint.result == 'failure' && github.event.pull_request.head.repo.fork == false }}

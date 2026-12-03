@@ -140,6 +140,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task TryGetNextTraversesTablesWithoutSnapshots(LuaCompatibilityVersion version)
+        {
+            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            using LuaEngine lua = LuaEngine.Create(options);
+            LuaTable table = lua.CreateTable();
+            table["first"] = 1;
+            table["second"] = 2;
+            table[3] = 3;
+
+            int count = 0;
+            long sum = 0;
+            LuaValue cursor = LuaValue.Nil;
+            while (table.TryGetNext(cursor, out LuaValue key, out LuaValue value))
+            {
+                if (key.IsNil)
+                {
+                    break;
+                }
+
+                count++;
+                sum += value.AsInteger();
+                cursor = key;
+            }
+
+            bool rejected = table.TryGetNext(LuaValue.FromString("missing"), out _, out _);
+            await Assert.That(count).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(sum).IsEqualTo(6L).ConfigureAwait(false);
+            await Assert.That(rejected).IsFalse().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CoroutineResumesYieldedValuesAcrossAllVersions(
             LuaCompatibilityVersion version
         )

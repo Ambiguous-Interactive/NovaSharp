@@ -115,6 +115,10 @@ asserts RS0017.
 
 - Pull requests run the offline positive controls in the `analyzer-report` job;
   the network-dependent audit fixture is skipped there.
+- The `unity-package` job builds the netstandard2.1 UPM package on every pull
+  request and uploads it. Editor, IL2CPP player, and WebGL execution evidence
+  still requires a licensed Unity runner
+  ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
 - The weekly `NuGet audit` workflow runs the full audit positive control and the
   blocking audit for the whole solution, including `LuaBatchRunner`. It is
   intentionally separate from pull-request CI.

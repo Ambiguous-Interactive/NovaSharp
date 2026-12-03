@@ -299,16 +299,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue table = args.AsType(0, "next", DataType.Table);
             LuaValue index = args[1];
 
-            TablePair? pair = table.Table.NextKey(index);
-
-            if (pair.HasValue)
-            {
-                return LuaValue.NewTuple(pair.Value.Key, pair.Value.Value);
-            }
-            else
+            if (!table.Table.TryNextKey(index, out TablePair pair))
             {
                 throw new ScriptRuntimeException("invalid key to 'next'");
             }
+
+            if (!executionContext.HasProcessor)
+            {
+                return LuaValue.NewTuple(pair.Key, pair.Value);
+            }
+
+            // The VM consumes traversal pairs immediately or copies them at escaping call
+            // boundaries, so a borrowed pair avoids one two-element array per next() call.
+            LuaValue tuple = executionContext.ActiveProcessor.BorrowTuple(2);
+            tuple.Tuple[0] = pair.Key;
+            tuple.Tuple[1] = pair.Value;
+            return tuple;
         }
 
         // __next_i (table [, index])

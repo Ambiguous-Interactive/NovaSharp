@@ -968,13 +968,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Returns the next pair from a value
+        /// Advances a traversal cursor and reports whether the cursor was valid.
         /// </summary>
+        /// <param name="v">
+        /// The current cursor, or <see cref="LuaValue.Nil"/> to start a traversal.
+        /// </param>
+        /// <param name="pair">
+        /// The next non-nil pair, or <see cref="TablePair.Nil"/> once the traversal is exhausted.
+        /// Undefined when the method returns <c>false</c>.
+        /// </param>
         /// <returns>
-        /// The next non-nil pair, <see cref="TablePair.Nil"/> once the traversal is exhausted, or
-        /// <c>null</c> when <paramref name="v"/> is not a key of this table.
+        /// <c>true</c> while <paramref name="v"/> is nil or a live key of this table;
+        /// <c>false</c> when <paramref name="v"/> is not a valid cursor.
         /// </returns>
-        public TablePair? NextKey(LuaValue v)
+        internal bool TryNextKey(LuaValue v, out TablePair pair)
         {
             int arrayIndex;
             int nodeIndex;
@@ -985,17 +992,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
             else if (!TryLocateKey(v, out arrayIndex, out nodeIndex))
             {
-                return null;
+                pair = TablePair.Nil;
+                return false;
             }
 
-            return _storage.TryAdvance(
-                ref arrayIndex,
-                ref nodeIndex,
-                skipNilValues: true,
-                out TablePair pair
-            )
-                ? pair
-                : TablePair.Nil;
+            if (_storage.TryAdvance(ref arrayIndex, ref nodeIndex, skipNilValues: true, out pair))
+            {
+                return true;
+            }
+
+            pair = TablePair.Nil;
+            return true;
         }
 
         /// <summary>

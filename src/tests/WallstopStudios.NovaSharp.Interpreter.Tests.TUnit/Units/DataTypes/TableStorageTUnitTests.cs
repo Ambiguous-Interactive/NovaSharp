@@ -141,14 +141,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             table.Set("a", LuaValue.NewNumber(1));
             table.Set("b", LuaValue.NewNumber(2));
 
-            TablePair? beforeRemoval = table.NextKey(LuaValue.NewString("a"));
-            await Assert.That(beforeRemoval.HasValue).IsTrue().ConfigureAwait(false);
-            await Assert.That(beforeRemoval.Value.Key.String).IsEqualTo("b").ConfigureAwait(false);
+            bool hasBeforeRemoval = table.TryNextKey(
+                LuaValue.NewString("a"),
+                out TablePair beforeRemoval
+            );
+            await Assert.That(hasBeforeRemoval).IsTrue().ConfigureAwait(false);
+            await Assert.That(beforeRemoval.Key.String).IsEqualTo("b").ConfigureAwait(false);
 
             table.Remove("a");
 
             await Assert
-                .That(table.NextKey(LuaValue.NewString("a")).HasValue)
+                .That(table.TryNextKey(LuaValue.NewString("a"), out _))
                 .IsFalse()
                 .ConfigureAwait(false);
         }
@@ -165,13 +168,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             table.Set(2, LuaValue.Nil);
             table.Set("hash-nil", LuaValue.Nil);
 
-            TablePair? next = table.NextKey(LuaValue.NewNumber(2));
+            bool hasNext = table.TryNextKey(LuaValue.NewNumber(2), out TablePair next);
             bool foundArrayNil = table.TryRawGet(2, out LuaValue arrayNil);
             bool foundHashNil = table.TryRawGet("hash-nil", out LuaValue hashNil);
             bool foundMissing = table.TryRawGet("missing", out LuaValue missing);
 
-            await Assert.That(next.HasValue).IsTrue().ConfigureAwait(false);
-            await Assert.That(next.Value.Key.Number).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(hasNext).IsTrue().ConfigureAwait(false);
+            await Assert.That(next.Key.Number).IsEqualTo(3).ConfigureAwait(false);
             await Assert.That(foundArrayNil).IsTrue().ConfigureAwait(false);
             await Assert.That(arrayNil.IsNil).IsTrue().ConfigureAwait(false);
             await Assert.That(foundHashNil).IsTrue().ConfigureAwait(false);

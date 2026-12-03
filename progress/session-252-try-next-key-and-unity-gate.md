@@ -1,0 +1,95 @@
+# Session 252 — TryNextKey API and PR Unity package gate
+
+Issues: [#203](https://github.com/Ambiguous-Interactive/NovaSharp/issues/203),
+[#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294).
+
+## Inventory and baseline
+
+`gh api .../issues?state=open&per_page=100&page=1` returned 72 non-PR issues and
+page 2 returned `0`, so the inventory is pagination-exhausted. PR
+[#297](https://github.com/Ambiguous-Interactive/NovaSharp/pull/297) was the only
+open pull request; it carried the shared preallocated call-frame stack from
+session 251. Its macOS test lane and the Lua comparison report completed green,
+CodeRabbit had approved, and the branch merged as `a15525ff`. Main CI was green
+for Tests, Benchmarks, CSharpier, and Pages on that commit.
+
+Gameplay-impact ranking keeps Lua-visible semantics first, then host traversal
+API shape, then Unity package validation. Issue #203 was the smallest
+falsifiable API + performance slice available without weakening Lua behavior.
+
+## Slice
+
+- Replaced the nullable `Table.NextKey` return with the internal
+  `TryNextKey(LuaValue, out TablePair)` contract. The three Lua states remain
+  distinct: an invalid cursor returns `false`, an exhausted traversal returns
+  `true` with `TablePair.Nil`, and a live pair returns `true`.
+- Added the public facade `LuaTable.TryGetNext(LuaValue key, out LuaValue
+  nextKey, out LuaValue value)` so host traversal no longer depends on the
+  legacy nullable `Table` surface or a snapshot allocation.
+- Updated `next`, Lua 5.1 `table.foreach`, and the internal table tests to the
+  boolean contract, and removed `Table.NextKey` from the shipped public API.
+- `next` now fills a processor-owned borrowed pair from
+  `Processor.BorrowTuple(2)` instead of allocating a two-element tuple array per
+  call. Escaping pairs are copied by the existing direct-call, return, vararg,
+  constructor, coroutine, and protected-call boundaries.
+- Added a PR CI job that builds the netstandard2.1 Unity package and uploads it,
+  closing the gap where the UPM package was only built during publishing.
+
+No Lua-visible behavior changed. The borrowed pair reuses the same
+processor-owned tuple lease already used by coroutine resume values and is
+copied at every escaping boundary.
+
+## Measurements
+
+`next` traversal probe (384-entry table, 200 full traversals, 153,600 `next`
+calls per run, same process, best-of-five, Linux x64):
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Allocated bytes per run | 13,703,288 B | 168,888 B |
+| Best elapsed time | 56.4–57.6 ms | 56.4–60.0 ms |
+
+BenchmarkDotNet `TableNextTraversal` (same branch; host load varied between the
+before/after runs, so timing is not claimed as a win):
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Allocated bytes per operation | 236,256 B | 168,584 B |
+| Mean | 402–471 us (run-dependent) | 402–408 us |
+
+The allocation reduction is the durable result: one 2-element tuple array per
+`next` call is gone, while the call path still copies the pair before it can
+escape.
+
+## Verification
+
+- Focused TUnit: `TryNextKey` 15/15, `TableNextContract` 57/57,
+  `TableIteratorsModule` 11/11, facade `TryGetNext` 5/5, direct host `next`
+  copy 5/5, allocation probe 1/1.
+- New fixture
+  `TableNextContractTUnitTests/NextPairsSurviveEscapingCallBoundaries.lua`
+  matches reference Lua 5.1–5.5 and covers assignment, table constructor,
+  varargs, Lua return, table store, coroutine create/wrap, `pcall`, and
+  `xpcall` boundaries.
+- `./scripts/test/quick.sh --full` — 16,796 passed, 0 failed (including the
+  hot-path allocation budgets).
+- Lua corpus, all profiles: 5.1 1,070 match / 237 both-error / 0 mismatch;
+  5.2 860 / 179 / 0; 5.3 1,044 / 293 / 0; 5.4 1,166 / 302 / 2 (the two
+  pre-existing local-reference mismatches); 5.5 1,219 / 314 / 0. Every profile
+  gained exactly the new fixture and reported zero new or changed both-error
+  entries.
+- `python3 scripts/quality/test_build_gates.py` — 15/15 passed, including the
+  public API positive controls.
+- `actionlint .github/workflows/tests.yml` — clean.
+- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity package
+  built.
+- VM hot-path allocation lint and CSharpier — clean.
+
+## Remaining gap
+
+Unity editor, IL2CPP player, and WebGL execution evidence still requires a
+licensed Unity runner or CI secrets ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
+The PR gate now proves the package still builds; it does not prove player
+execution. The A5 throughput gate remains far open; the 2–3x NLua target needs
+the compact frame and packed-instruction work, not another allocation-only
+change.

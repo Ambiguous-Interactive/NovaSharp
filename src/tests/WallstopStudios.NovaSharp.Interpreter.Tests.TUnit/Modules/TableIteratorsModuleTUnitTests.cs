@@ -86,14 +86,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             await Assert
                 .That(allocated / (double)callsPerProbe)
-                .IsLessThan(200.0)
+                .IsLessThan(32.0)
                 .Because(
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"next should not allocate legacy CallbackArguments wrappers; measured {allocated} B"
+                        $"next should reuse its traversal tuple and avoid legacy CallbackArguments wrappers; measured {allocated} B"
                     )
                 )
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DirectNextCallsCopyBorrowedTraversalPairs(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue next = script.Globals.Get("next");
+            LuaValue table = LuaValue.NewTable(script);
+            table.Table.Set(1, LuaValue.NewNumber(10));
+            table.Table.Set(2, LuaValue.NewNumber(20));
+
+            LuaValue first = script.Call(next, table);
+            LuaValue firstKey = first.Tuple[0];
+            LuaValue firstValue = first.Tuple[1];
+            LuaValue second = script.Call(next, table, firstKey);
+
+            await Assert.That(firstKey.Number).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(firstValue.Number).IsEqualTo(10).ConfigureAwait(false);
+            await Assert.That(second.Tuple[0].Number).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(second.Tuple[1].Number).IsEqualTo(20).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

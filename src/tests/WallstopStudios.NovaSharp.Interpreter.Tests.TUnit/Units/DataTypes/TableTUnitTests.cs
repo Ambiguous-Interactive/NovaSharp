@@ -137,28 +137,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task NextKeySkipsNilEntriesAndHandlesTermination(
+        public async Task TryNextKeySkipsNilEntriesAndHandlesTermination(
             LuaCompatibilityVersion version
         )
         {
-            Table table = new(new Script());
+            Table table = new(new Script(version));
             table.Set("first", LuaValue.Nil);
             table.Set("second", LuaValue.NewNumber(2));
             table.Set(3, LuaValue.NewNumber(3));
 
-            TablePair? first = table.NextKey(LuaValue.Nil);
-            await Assert.That(first.HasValue).IsTrue().ConfigureAwait(false);
-            await Assert.That(first.Value.Key.String).IsEqualTo("second").ConfigureAwait(false);
+            bool hasFirst = table.TryNextKey(LuaValue.Nil, out TablePair first);
+            await Assert.That(hasFirst).IsTrue().ConfigureAwait(false);
+            await Assert.That(first.Key.String).IsEqualTo("second").ConfigureAwait(false);
 
-            TablePair? second = table.NextKey(first.Value.Key);
-            await Assert.That(second.HasValue).IsTrue().ConfigureAwait(false);
-            await Assert.That(second.Value.Key.Number).IsEqualTo(3).ConfigureAwait(false);
+            bool hasSecond = table.TryNextKey(first.Key, out TablePair second);
+            await Assert.That(hasSecond).IsTrue().ConfigureAwait(false);
+            await Assert.That(second.Key.Number).IsEqualTo(3).ConfigureAwait(false);
 
-            TablePair? tail = table.NextKey(second.Value.Key);
+            bool hasTail = table.TryNextKey(second.Key, out TablePair tail);
+            await Assert.That(hasTail).IsTrue().ConfigureAwait(false);
             await Assert.That(tail).IsEqualTo(TablePair.Nil).ConfigureAwait(false);
 
-            TablePair? missing = table.NextKey(LuaValue.NewString("missing"));
-            await Assert.That(missing).IsNull().ConfigureAwait(false);
+            bool hasMissing = table.TryNextKey(LuaValue.NewString("missing"), out _);
+            await Assert.That(hasMissing).IsFalse().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -167,14 +168,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task NextKeyReturnsNullWhenKeyUnknown(LuaCompatibilityVersion version)
+        public async Task TryNextKeyReturnsFalseWhenKeyUnknown(LuaCompatibilityVersion version)
         {
-            Table table = new(new Script());
+            Table table = new(new Script(version));
             table.Set(1, LuaValue.NewNumber(1));
 
-            TablePair? unknown = table.NextKey(LuaValue.NewNumber(999));
+            bool hasUnknown = table.TryNextKey(LuaValue.NewNumber(999), out _);
 
-            await Assert.That(unknown).IsNull().ConfigureAwait(false);
+            await Assert.That(hasUnknown).IsFalse().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -183,7 +184,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task NextKeyHandlesNonIntegralNumberKeys(LuaCompatibilityVersion version)
+        public async Task TryNextKeyHandlesNonIntegralNumberKeys(LuaCompatibilityVersion version)
         {
             Script script = new(version);
             Table table = new(script);
@@ -191,10 +192,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             table.Set(fractionalKey, LuaValue.NewString("head"));
             table.Set("tail", LuaValue.NewNumber(7));
 
-            TablePair? next = table.NextKey(fractionalKey);
+            bool hasNext = table.TryNextKey(fractionalKey, out TablePair next);
 
-            await Assert.That(next.HasValue).IsTrue().ConfigureAwait(false);
-            await Assert.That(next.Value.Key.String).IsEqualTo("tail").ConfigureAwait(false);
+            await Assert.That(hasNext).IsTrue().ConfigureAwait(false);
+            await Assert.That(next.Key.String).IsEqualTo("tail").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
