@@ -647,8 +647,10 @@ def parse_public_api_methods(
         if arrow < 0:
             continue
         signature = line[:arrow]
+        first_paren = signature.find("(")
+        member_prefix = signature if first_paren < 0 else signature[:first_paren]
         indexer_marker = ".this["
-        indexer_start = signature.find(indexer_marker)
+        indexer_start = member_prefix.find(indexer_marker)
         if indexer_start >= 0:
             open_bracket = indexer_start + len(".this")
             depth = 0
@@ -1020,6 +1022,13 @@ class PublicApiTests(unittest.TestCase):
             "Probe.this[int value = 0].set -> void\n",
         )
         self.assertEqual([], indexer_accessor_addition)
+
+        indexer_marker_in_default = optional_parameter_shape_violations(
+            'Probe\nstatic Probe.Run(string value = ".this[") -> void\n',
+            "static Probe.Run(string value, int other) -> void\n",
+        )
+        self.assertEqual(1, len(indexer_marker_in_default))
+        self.assertIn("optional overload is not the widest", indexer_marker_in_default[0])
 
     def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
         api_root = (
