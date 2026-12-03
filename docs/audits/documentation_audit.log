@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 220 undocumented public/internal type declarations.
+Found 219 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -142,15 +142,14 @@ Found 220 undocumented public/internal type declarations.
   - line 69: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
   - line 71: missing XML docs for `SetErrorHandlerBeforeUnwind()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItemPool.cs
-  - line 48: missing XML docs for `ResetLocalScopeRentalCountForTests()`
-  - line 53: missing XML docs for `RecordLocalScopeRentalForTests()`
-  - line 79: missing XML docs for `Item`
-  - line 81: missing XML docs for `ReturnedAt`
-  - line 83: missing XML docs for `ScopeBytes`
-  - line 108: missing XML docs for `GetStatistics()`
-  - line 113: missing XML docs for `Trim()`
-  - line 230: missing XML docs for `GetStatistics()`
-  - line 258: missing XML docs for `Trim()`
+  - line 50: missing XML docs for `ResetLocalScopeRentalCountForTests()`
+  - line 55: missing XML docs for `RecordLocalScopeRentalForTests()`
+  - line 82: missing XML docs for `Item`
+  - line 84: missing XML docs for `ReturnedAt`
+  - line 101: missing XML docs for `GetStatistics()`
+  - line 106: missing XML docs for `Trim()`
+  - line 232: missing XML docs for `GetStatistics()`
+  - line 262: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 662: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
