@@ -540,6 +540,31 @@ def removed_public_api_lines(text: str) -> set[str]:
     return removed
 
 
+def strip_api_modifiers(group: str) -> str:
+    """Remove leading C# modifiers from an API member prefix."""
+    modifiers = (
+        "static ",
+        "abstract ",
+        "virtual ",
+        "sealed ",
+        "override ",
+        "readonly ",
+        "new ",
+        "extern ",
+        "unsafe ",
+    )
+    group = group.strip()
+    stripped_modifier = True
+    while stripped_modifier:
+        stripped_modifier = False
+        for modifier in modifiers:
+            if group.startswith(modifier):
+                group = group[len(modifier) :].strip()
+                stripped_modifier = True
+                break
+    return group
+
+
 def normalize_type_parameters(group: str) -> str:
     """Replace generic parameter names with positional slots while keeping arity."""
 
@@ -575,22 +600,11 @@ def normalize_api_group(group: str) -> str:
 
 def parse_public_api_methods(
     text: str, removed_signatures: set[str] | None = None
-) -> list[tuple[str, int, bool]]:
-    """Return (group, parameter count, has optional parameter) for method lines."""
-    methods: list[tuple[str, int, bool]] = []
+) -> list[tuple[str, tuple[str, ...], bool]]:
+    """Return (group, parameters, has optional parameter) for method lines."""
+    methods: list[tuple[str, tuple[str, ...], bool]] = []
     removed_signatures = removed_signatures or set()
     seen_indexers: set[tuple[str, tuple[str, ...]]] = set()
-    modifiers = (
-        "static ",
-        "abstract ",
-        "virtual ",
-        "sealed ",
-        "override ",
-        "readonly ",
-        "new ",
-        "extern ",
-        "unsafe ",
-    )
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or line.startswith("*REMOVED*"):
@@ -625,7 +639,7 @@ def parse_public_api_methods(
                         break
             if close_bracket < 0:
                 continue
-            group = normalize_api_group(signature[:open_bracket])
+            group = normalize_api_group(strip_api_modifiers(signature[:open_bracket]))
             parameters = split_api_parameters(
                 signature[open_bracket + 1 : close_bracket]
             )
@@ -636,7 +650,7 @@ def parse_public_api_methods(
             has_optional = any(
                 re.search(r"\s=\s", parameter) for parameter in parameters
             )
-            methods.append((group, len(parameters), has_optional))
+            methods.append((group, tuple(parameters), has_optional))
             continue
 
         open_paren = signature.find("(")
@@ -664,19 +678,10 @@ def parse_public_api_methods(
         if close_paren < 0:
             continue
 
-        group = signature[:open_paren].strip()
-        stripped_modifier = True
-        while stripped_modifier:
-            stripped_modifier = False
-            for modifier in modifiers:
-                if group.startswith(modifier):
-                    group = group[len(modifier) :].strip()
-                    stripped_modifier = True
-                    break
-        group = normalize_api_group(group)
+        group = normalize_api_group(strip_api_modifiers(signature[:open_paren]))
         parameters = split_api_parameters(signature[open_paren + 1 : close_paren])
         has_optional = any(re.search(r"\s=\s", parameter) for parameter in parameters)
-        methods.append((group, len(parameters), has_optional))
+        methods.append((group, tuple(parameters), has_optional))
     return methods
 
 
@@ -684,12 +689,29 @@ def optional_parameter_shape_violations(
     shipped_text: str, unshipped_text: str
 ) -> list[str]:
     """Find optional-parameter shape violations in groups that contain new API."""
-    groups: dict[str, list[tuple[int, bool, bool]]] = {}
+    combined: dict[tuple[str, tuple[str, ...]], tuple[str, bool, bool]] = {}
     removed = removed_public_api_lines(unshipped_text)
-    for group, count, optional in parse_public_api_methods(shipped_text, removed):
-        groups.setdefault(group, []).append((count, optional, False))
-    for group, count, optional in parse_public_api_methods(unshipped_text):
-        groups.setdefault(group, []).append((count, optional, True))
+    for text, removed_signatures, is_unshipped in (
+        (shipped_text, removed, False),
+        (unshipped_text, None, True),
+    ):
+        for group, parameters, optional in parse_public_api_methods(
+            text, removed_signatures
+        ):
+            key = (group, parameters)
+            previous = combined.get(key)
+            if previous is None:
+                combined[key] = (group, optional, is_unshipped)
+            else:
+                combined[key] = (
+                    group,
+                    previous[1] or optional,
+                    previous[2] or is_unshipped,
+                )
+
+    groups: dict[str, list[tuple[int, bool, bool]]] = {}
+    for (group, parameters), (_, optional, is_unshipped) in combined.items():
+        groups.setdefault(group, []).append((len(parameters), optional, is_unshipped))
 
     violations: list[str] = []
     for group, methods in sorted(groups.items()):
@@ -941,6 +963,19 @@ class PublicApiTests(unittest.TestCase):
             "Probe.this[int value, int other = 0].get -> object\n",
         )
         self.assertEqual([], accepted_indexer)
+
+        virtual_indexer = optional_parameter_shape_violations(
+            "virtual Probe.this[int value = 0].get -> object\n",
+            "Probe.this[int value, int other].get -> object\n",
+        )
+        self.assertEqual(1, len(virtual_indexer))
+        self.assertIn("optional overload is not the widest", virtual_indexer[0])
+
+        indexer_accessor_addition = optional_parameter_shape_violations(
+            "Probe.this[int value = 0].get -> object\n",
+            "Probe.this[int value = 0].set -> void\n",
+        )
+        self.assertEqual([], indexer_accessor_addition)
 
     def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
         api_root = (
