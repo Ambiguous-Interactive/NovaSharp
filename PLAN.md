@@ -18,9 +18,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    green for two weeks.
    Close the Wave 1 follow-ups in the same pass: tighten the analyzer time
    budget from CI measurements
-   ([#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259)),
-   adopt the nullable and optional-parameter API-shape rules
-   ([#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261)), and
+   ([#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259)) and
    add NS1002/NS1003/NS1004
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in

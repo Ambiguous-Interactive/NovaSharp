@@ -390,8 +390,10 @@ class GateWiringTests(unittest.TestCase):
         self.assertIn("BannedSymbols.txt", infrastructure_additional_files)
 
         editorconfig = (REPO_ROOT / ".editorconfig").read_text(encoding="utf-8")
-        for rule in ("RS0016", "RS0017", "RS0030"):
+        for rule in ("RS0016", "RS0017", "RS0026", "RS0027", "RS0030"):
             self.assertIn(f"dotnet_diagnostic.{rule}.severity = error", editorconfig)
+        for rule in ("RS0036", "RS0041"):
+            self.assertIn(f"dotnet_diagnostic.{rule}.severity = none", editorconfig)
 
 
 class BannedApiTests(unittest.TestCase):
@@ -527,6 +529,112 @@ class PublicApiTests(unittest.TestCase):
             removed = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
             self.assertNotEqual(0, removed.returncode)
             self.assertIn("RS0017", removed.stdout + removed.stderr)
+
+    def test_optional_parameter_shape_rules(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="novasharp-api-shape-") as directory:
+            root = Path(directory)
+            shipped = root / "PublicAPI.Shipped.txt"
+            unshipped = root / "PublicAPI.Unshipped.txt"
+            shipped.write_text("", encoding="utf-8")
+            unshipped.write_text("", encoding="utf-8")
+            (root / "Probe.csproj").write_text(
+                f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="{PUBLIC_API_VERSION}" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+</Project>
+""",
+                encoding="utf-8",
+            )
+            source = root / "Probe.cs"
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value = 0) { }
+    public static void Run(int value = 0, int other = 0) { }
+}
+""",
+                encoding="utf-8",
+            )
+            multiple_optional = run_dotnet(
+                ["build", "Probe.csproj", "--nologo", "-v:quiet"], root
+            )
+            self.assertNotEqual(0, multiple_optional.returncode)
+            self.assertIn("RS0026", multiple_optional.stdout + multiple_optional.stderr)
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value = 0) { }
+    public static void Run(int value, int other) { }
+}
+""",
+                encoding="utf-8",
+            )
+            optional_not_widest = run_dotnet(
+                ["build", "Probe.csproj", "--nologo", "-v:quiet"], root
+            )
+            self.assertNotEqual(0, optional_not_widest.returncode)
+            self.assertIn("RS0027", optional_not_widest.stdout + optional_not_widest.stderr)
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value) { }
+    public static void Run(int value, int other = 0) { }
+}
+""",
+                encoding="utf-8",
+            )
+            unshipped.write_text(
+                "Probe\n"
+                "static Probe.Run(int value) -> void\n"
+                "static Probe.Run(int value, int other = 0) -> void\n",
+                encoding="utf-8",
+            )
+            accepted = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+            self.assertEqual(0, accepted.returncode, accepted.stdout + accepted.stderr)
+
+            source.write_text(
+                """public static class Probe
+{
+    public static void Run(int value = 0) { }
+    public static void Run(int value = 0, int other = 0) { }
+}
+""",
+                encoding="utf-8",
+            )
+            unshipped.write_text("", encoding="utf-8")
+            shipped.write_text(
+                "Probe\n"
+                "static Probe.Run(int value = 0) -> void\n"
+                "static Probe.Run(int value = 0, int other = 0) -> void\n",
+                encoding="utf-8",
+            )
+            grandfathered = run_dotnet(["build", "Probe.csproj", "--nologo", "-v:quiet"], root)
+            self.assertEqual(
+                0, grandfathered.returncode, grandfathered.stdout + grandfathered.stderr
+            )
+
+    def test_nullable_api_tracking_stays_disabled_until_cutover(self) -> None:
+        props = (REPO_ROOT / "Directory.Build.props").read_text(encoding="utf-8")
+        self.assertIn("<Nullable>disable</Nullable>", props)
+
+        api_root = (
+            REPO_ROOT / "src" / "runtime" / "WallstopStudios.NovaSharp.Interpreter"
+        )
+        for name in ("PublicAPI.Shipped.txt", "PublicAPI.Unshipped.txt"):
+            contents = (api_root / name).read_text(encoding="utf-8")
+            self.assertNotIn("#nullable enable", contents)
+            self.assertNotIn("#nullable restore", contents)
 
 
 class MeziantouAnalyzerTests(unittest.TestCase):

@@ -82,9 +82,23 @@ The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
   because NovaSharp is pre-adoption.
 - The public projects keep `Nullable` disabled, so the `?` entries in the
   shipped file are value-type `Nullable<T>` signatures, not nullable-reference
-  annotations. Optional-parameter shape rules (`RS0026`, `RS0027`) are not
-  adopted yet; nullable tracking can be revisited in
-  [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261).
+  annotations.
+
+### API shape decisions
+
+- `RS0026` and `RS0027` are adopted at `error` for new unshipped APIs.
+  `PublicApiAnalyzers` only evaluates optional-parameter shapes while the API is
+  unshipped, so the existing pre-adoption overloads are grandfathered. New
+  overloads must put optional parameters on the most-parameter overload and must
+  not add two optional-parameter overloads of the same name. Positive controls
+  assert both diagnostics and a correctly shaped addition.
+- `RS0036` and `RS0041` are explicitly rejected for the current surface and set
+  to `none`. Enabling nullable-reference tracking would require annotating the
+  full shipped file and every public signature; that is a dedicated API rewrite,
+  not a gate flip, and the projects keep `Nullable` disabled. The decision is
+  recorded in
+  [#261](https://github.com/Ambiguous-Interactive/NovaSharp/issues/261) and must
+  be revisited before any nullable cutover.
 
 The positive control builds a probe with an empty API baseline and asserts
 RS0016, then a declared addition passes, and a removed symbol with a stale line
