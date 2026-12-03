@@ -1,4 +1,4 @@
-# Session 252 — TryNextKey API and PR Unity package gate
+# Session 253 — TryNextKey API and PR Unity package gate
 
 Issues: [#203](https://github.com/Ambiguous-Interactive/NovaSharp/issues/203),
 [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294).
@@ -49,17 +49,27 @@ calls per run, same process, best-of-five, Linux x64):
 | Allocated bytes per run | 13,703,288 B | 168,888 B |
 | Best elapsed time | 56.4–57.6 ms | 56.4–60.0 ms |
 
-BenchmarkDotNet `TableNextTraversal` (same branch; host load varied between the
-before/after runs, so timing is not claimed as a win):
+BenchmarkDotNet `TableNextTraversal` on the rebased base (`f0981266`) and this
+branch in separate runs on the same host:
 
 | Metric | Before | After |
 | --- | ---: | ---: |
 | Allocated bytes per operation | 236,256 B | 168,584 B |
-| Mean | 402–471 us (run-dependent) | 402–408 us |
+| Mean | 381,748 ns | 375,443 ns |
 
 The allocation reduction is the durable result: one 2-element tuple array per
 `next` call is gone, while the call path still copies the pair before it can
 escape.
+
+## Review follow-up
+
+The automated review caught that the direct-host-call test snapshotted the
+first tuple's elements before the second call, so it could not observe buffer
+reuse. Holding the tuple itself exposed a real hole: `Script.Call` builds a
+dynamic execution context and bypasses the VM's borrowed-tuple copy boundaries.
+`next` now allocates an owned pair for `IsDynamicExecution` contexts and keeps
+the borrowed pair only for VM-dispatched calls. The test now asserts the first
+tuple after the second call and fails against the borrowed host path.
 
 ## Verification
 
@@ -71,13 +81,13 @@ escape.
   matches reference Lua 5.1–5.5 and covers assignment, table constructor,
   varargs, Lua return, table store, coroutine create/wrap, `pcall`, and
   `xpcall` boundaries.
-- `./scripts/test/quick.sh --full` — 16,796 passed, 0 failed (including the
-  hot-path allocation budgets).
-- Lua corpus, all profiles: 5.1 1,070 match / 237 both-error / 0 mismatch;
-  5.2 860 / 179 / 0; 5.3 1,044 / 293 / 0; 5.4 1,166 / 302 / 2 (the two
-  pre-existing local-reference mismatches); 5.5 1,219 / 314 / 0. Every profile
-  gained exactly the new fixture and reported zero new or changed both-error
-  entries.
+- `./scripts/test/quick.sh --full` after rebasing onto `f0981266` — 16,802
+  passed, 0 failed (including the hot-path allocation budgets).
+- Lua corpus after rebasing: 5.1 1,072 match / 237 both-error / 0 mismatch;
+  5.2 862 / 179 / 0; 5.3 1,046 / 293 / 0; 5.4 1,168 / 302 / 2 (the two
+  pre-existing local-reference mismatches); 5.5 1,221 / 314 / 0. Every profile
+  gained the new fixture plus the two fixtures merged from `f0981266` and
+  reported zero new or changed both-error entries.
 - `python3 scripts/quality/test_build_gates.py` — 15/15 passed, including the
   public API positive controls.
 - `actionlint .github/workflows/tests.yml` — clean.
