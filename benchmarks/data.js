@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796289194876,
+  "lastUpdate": 1796293112898,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7870,6 +7870,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 576.654,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "810279065c48661817b4364b2657df64371cf2c3",
+          "message": "perf: dispatch yields directly from opcode handlers (#295)\n\n## Summary\n\nA5 dispatch slice on top of #293.\n\n- Remove the per-instruction `shouldYieldToCaller` flag and the\npost-switch branch that ran for every instruction.\n- Yield-capable opcodes now `goto yield_to_calling_coroutine` directly\nwhen their handler returns `YieldSpecialTrap`; other negative sentinels\nstill use the existing `return_to_native_code` path.\n- Opcodes that cannot yield lose the flag assignment and bottom branch\nentirely.\n\nNo instruction semantics changed; the same yield boundary is taken for\nthe same handlers.\n\n## Measurements\n\nSame-run interleaved `best-of-five` probes, baseline worktree at\n`a920dc22`:\n\n| Scenario | Baseline | After | Speedup |\n| --- | ---: | ---: | ---: |\n| `fib(30)` | 682–689 ms | 628–659 ms | ~1.08x |\n| Tower of Hanoi | 10.24–10.64 ms | 9.34–9.95 ms | ~1.08x |\n\nBenchmarkDotNet, same worktree baseline: `FibonacciRecursive`\n`711,753,836 ns` → `641,163,650 ns`; NLua `54,174,587 ns` / `53,544,644\nns`, moving **13.1x → 12.0x**. `TowerOfHanoi` `9,802,554 ns` →\n`9,247,201 ns` (1.06x absolute); the NLua Hanoi row varied from `732,746\nns` to `897,538 ns` between runs, so the absolute NovaSharp comparison\nis the reliable signal there.\n\nThe A5 2–3x NLua exit gate remains open.\n\n## Verification\n\n- `./scripts/test/quick.sh --full` — 16,769 passed, 0 failed.\n- Focused Coroutine, TailCall, ScriptCall, Processor, Debug,\nErrorHandling, and Close suites — 3,551 passed.\n- New `YieldDispatchFastPathTUnitTests` (Lua 5.1–5.5) plus extracted\nfixture; matches reference Lua 5.1–5.5.\n- Full Lua corpus (2,626 fixtures): 5.1 1,067/237/0; 5.2 857/179/0; 5.3\n1,041/293/0; 5.4 1,163/302/2 (pre-existing local-reference cases); 5.5\n1,216/314/0; zero new/changed both-error entries.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage built.\n- CSharpier, VM hot-path allocation lint, suppression lint, plan\nhygiene, and pre-commit — clean.\n\nUnity Mono/IL2CPP/WebGL execution remains blocked on a licensed Unity\nrunner; #294 tracks the missing credentials. Session evidence:\n`progress/session-249-direct-yield-dispatch.md`.",
+          "timestamp": "2026-12-03T02:13:10-08:00",
+          "tree_id": "9367a3129fa02276fcdd1019995a4e0459fe0239",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/810279065c48661817b4364b2657df64371cf2c3"
+        },
+        "date": 1796293112386,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 303.557,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 331.234,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 335.107,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 479.027,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 530.648,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 497.46,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 494.452,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 552.732,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 556.157,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 518.429,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 612.923,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 608.639,
             "unit": "ns",
             "extra": ""
           }
