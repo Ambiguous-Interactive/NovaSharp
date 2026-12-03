@@ -232,7 +232,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             long executedInstructions = 0;
             bool canAutoYield =
                 (AutoYieldCounter > 0) && _canYield && (State != CoroutineState.Main);
-            bool shouldYieldToCaller = false;
             bool hasSandboxMemoryLimit = sandbox.HasMemoryLimit;
             bool trackInstructionBudget =
                 canAutoYield || hasSandboxInstructionLimit || hasSandboxMemoryLimit;
@@ -246,7 +245,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 while (true)
                 {
-                    shouldYieldToCaller = false;
                     Instruction i = _rootChunk.Code[instructionPtr];
 
                     if (_debug.DebuggerAttached != null)
@@ -314,87 +312,138 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             break;
                         case OpCode.Add:
                             instructionPtr = ExecAdd(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Concat:
                             instructionPtr = ExecConcat(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Neg:
                             instructionPtr = ExecNeg(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Sub:
                             instructionPtr = ExecSub(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Mul:
                             instructionPtr = ExecMul(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Div:
                             instructionPtr = ExecDiv(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Mod:
                             instructionPtr = ExecMod(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.FloorDiv:
                             instructionPtr = ExecFloorDiv(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Power:
                             instructionPtr = ExecPower(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.BitAnd:
                             instructionPtr = ExecBitAnd(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.BitOr:
                             instructionPtr = ExecBitOr(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.BitXor:
                             instructionPtr = ExecBitXor(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Eq:
                             instructionPtr = ExecEq(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.LessEq:
                             instructionPtr = ExecLessEq(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Less:
                             instructionPtr = ExecLess(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Len:
                             instructionPtr = ExecLen(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.BitNot:
                             instructionPtr = ExecBitNot(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Call:
@@ -419,7 +468,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 );
                             }
 
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
                             {
@@ -437,7 +489,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 i.Name,
                                 allowTailCallFrameReuse: true
                             );
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
                             {
@@ -453,12 +508,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             break;
                         case OpCode.ShiftLeft:
                             instructionPtr = ExecShiftLeft(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.ShiftRight:
                             instructionPtr = ExecShiftRight(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.CNot:
@@ -467,7 +528,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         case OpCode.JfOrPop:
                         case OpCode.JtOrPop:
                             instructionPtr = ExecShortCircuitingOperator(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.JNil:
@@ -479,17 +543,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                     instructionPtr = i.NumVal;
                                 }
                             }
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Jf:
                             instructionPtr = JumpBool(i, false, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Jump:
                             instructionPtr = i.NumVal;
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.MkTuple:
@@ -523,7 +596,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             break;
                         case OpCode.Ret:
                             instructionPtr = ExecRet(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
                             {
@@ -536,12 +612,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             break;
                         case OpCode.JFor:
                             instructionPtr = ExecJFor(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.ForPrep:
                             instructionPtr = ExecForPrep(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.NewTable:
@@ -590,14 +672,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         case OpCode.IndexN:
                         case OpCode.IndexL:
                             instructionPtr = ExecIndex(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.IndexSet:
                         case OpCode.IndexSetN:
                         case OpCode.IndexSetL:
                             instructionPtr = ExecIndexSet(i, instructionPtr);
-                            shouldYieldToCaller = instructionPtr == YieldSpecialTrap;
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
 
                             break;
                         case OpCode.Invalid:
@@ -608,11 +696,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             throw new NotImplementedException(
                                 ZString.Concat("Execution for ", i.OpCode, " not implemented yet!")
                             );
-                    }
-
-                    if (shouldYieldToCaller)
-                    {
-                        goto yield_to_calling_coroutine;
                     }
                 }
 
