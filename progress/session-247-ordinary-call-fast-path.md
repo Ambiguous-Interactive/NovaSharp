@@ -88,6 +88,11 @@ next steps.
 
 - `./scripts/test/quick.sh --full` — 16,759 passed, 0 failed.
 - New fixture matched reference Lua 5.1–5.5 in the scoped comparison.
-- Full Lua corpus is pending.
-- Unity package, CSharpier, fixture metadata, plan hygiene, and pre-commit are
-  pending.
+- Full Lua corpus (2,624 fixtures): 5.1 1,065 / 237 both-error / 0 mismatch;
+  5.2 855 / 179 / 0; 5.3 1,039 / 293 / 0; 5.4 1,161 / 302 / 2; 5.5 1,214 / 314 / 0.
+  The two 5.4 mismatches are the pre-existing local-reference cases; every
+  profile reports zero new or changed both-error entries.
+- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity package
+  built with the interpreter and companion assemblies.
+- CSharpier, VM hot-path allocation lint, suppression lint, fixture metadata,
+  plan hygiene, and pre-commit — clean.
