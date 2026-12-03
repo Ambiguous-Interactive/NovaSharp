@@ -530,6 +530,16 @@ def removed_public_api_lines(text: str) -> set[str]:
     return removed
 
 
+def normalize_type_parameters(group: str) -> str:
+    """Replace generic parameter names with positional slots while keeping arity."""
+
+    def replace(match: re.Match[str]) -> str:
+        parameters = [parameter.strip() for parameter in match.group(1).split(",")]
+        return "<" + ",".join("#" for _ in parameters) + ">"
+
+    return re.sub(r"<([^<>]*)>", replace, group)
+
+
 def parse_public_api_methods(
     text: str, removed_signatures: set[str] | None = None
 ) -> list[tuple[str, int, bool]]:
@@ -591,6 +601,7 @@ def parse_public_api_methods(
                     group = group[len(modifier) :].strip()
                     stripped_modifier = True
                     break
+        group = normalize_type_parameters(group)
         parameters = split_api_parameters(signature[open_paren + 1 : close_paren])
         has_optional = any(re.search(r"\s=\s", parameter) for parameter in parameters)
         methods.append((group, len(parameters), has_optional))
@@ -814,6 +825,19 @@ class PublicApiTests(unittest.TestCase):
         )
         self.assertEqual(1, len(arrow_in_default))
         self.assertIn("optional overload is not the widest", arrow_in_default[0])
+
+        generic_names = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run<U>(int value, int other) -> void\n",
+            "static Probe.Run<T>(int value = 0) -> void\n",
+        )
+        self.assertEqual(1, len(generic_names))
+        self.assertIn("optional overload is not the widest", generic_names[0])
+
+        different_arity = optional_parameter_shape_violations(
+            "Probe\nstatic Probe.Run<T, U>(int value, int other) -> void\n",
+            "static Probe.Run<T>(int value = 0) -> void\n",
+        )
+        self.assertEqual([], different_arity)
 
     def test_committed_api_files_have_no_optional_parameter_shape_violations(self) -> None:
         api_root = (
