@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
+    using System.Threading;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -19,22 +20,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 IntPtr.Size
                 + ((long)_valueStack.Capacity * PoolElementSize<LuaValue>.EstimatedBytes);
             long executionStackBytes = IntPtr.Size + ((long)_executionStack.Capacity * 128L);
-            long retainedFrameBytes = 0L;
-            if (_retainedCallFrames != null)
+            return valueStackBytes
+                + executionStackBytes
+                + GetEstimatedRetainedCallFrameBytes()
+                + GetEstimatedBorrowedTupleBytes();
+        }
+
+        /// <summary>
+        /// Gets the approximate retained bytes for spare call frames held by this processor.
+        /// </summary>
+        private long GetEstimatedRetainedCallFrameBytes()
+        {
+            CallStackItem[] retained = Volatile.Read(ref _retainedCallFrames);
+            if (retained == null)
             {
-                retainedFrameBytes = IntPtr.Size + ((long)_retainedCallFrames.Length * IntPtr.Size);
-                for (int i = 0; i < _retainedCallFrameCount; i++)
+                return 0L;
+            }
+
+            bool lockTaken = false;
+            _retainedCallFrameLock.Enter(ref lockTaken);
+            try
+            {
+                long bytes = IntPtr.Size + ((long)retained.Length * IntPtr.Size);
+                int count = Volatile.Read(ref _retainedCallFrameCount);
+                for (int i = 0; i < count; i++)
                 {
-                    CallStackItem frame = _retainedCallFrames[i];
-                    retainedFrameBytes +=
+                    CallStackItem frame = Volatile.Read(ref retained[i]);
+                    if (frame == null)
+                    {
+                        continue;
+                    }
+
+                    bytes +=
                         CallStackItemPool.EstimatedItemBytes
                         + CallStackItemPool.GetRetainedLocalScopeBytes(frame);
                 }
+
+                return bytes;
             }
-            return valueStackBytes
-                + executionStackBytes
-                + retainedFrameBytes
-                + GetEstimatedBorrowedTupleBytes();
+            finally
+            {
+                if (lockTaken)
+                {
+                    _retainedCallFrameLock.Exit();
+                }
+            }
         }
     }
 }

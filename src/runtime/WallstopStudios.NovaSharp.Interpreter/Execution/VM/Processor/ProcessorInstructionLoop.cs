@@ -4526,6 +4526,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// leaked on the (pcall-catchable) overflow path. The subsequent push then cannot exceed the ceiling.
         /// </summary>
         /// <returns>A pooled call frame the caller must push and eventually return.</returns>
+        /// <summary>
+        /// Rents a frame from the processor-local cache without taking the publication lock.
+        /// Returns publish a slot before incrementing the count under
+        /// <see cref="_retainedCallFrameLock"/>; trims claim slots with
+        /// <see cref="Interlocked.Exchange{T}(ref T, T)"/>. A rent that loses a slot race sees
+        /// null and falls back to the shared pool, so a frame is never handed out twice.
+        /// </summary>
         private CallStackItem RentCallFrame()
         {
             int maxCapacity = _executionStack.MaxCapacity;
@@ -4534,15 +4541,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw ScriptRuntimeException.StackOverflow();
             }
 
-            int retainedCount = _retainedCallFrameCount;
-            if (retainedCount > 0)
+            CallStackItem[] retained = Volatile.Read(ref _retainedCallFrames);
+            while (retained != null)
             {
-                int index = retainedCount - 1;
-                _retainedCallFrameCount = index;
-                CallStackItem[] retained = _retainedCallFrames;
-                CallStackItem frame = retained[index];
-                retained[index] = null;
-                return frame;
+                int retainedCount = Volatile.Read(ref _retainedCallFrameCount);
+                if (retainedCount <= 0)
+                {
+                    break;
+                }
+
+                if (
+                    Interlocked.CompareExchange(
+                        ref _retainedCallFrameCount,
+                        retainedCount - 1,
+                        retainedCount
+                    ) != retainedCount
+                )
+                {
+                    continue;
+                }
+
+                CallStackItem frame = Interlocked.Exchange(ref retained[retainedCount - 1], null);
+                if (frame != null)
+                {
+                    return frame;
+                }
+
+                // A concurrent trim claimed this slot; try the next retained frame.
             }
 
             return CallStackItemPool.Rent();
@@ -4567,62 +4592,78 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
-            CallStackItem[] retained = _retainedCallFrames;
-            if (retained == null)
+            bool lockTaken = false;
+            _retainedCallFrameLock.Enter(ref lockTaken);
+            try
             {
-                retained = new CallStackItem[MaxRetainedCallFrames];
-                _retainedCallFrames = retained;
-            }
+                CallStackItem[] retained = _retainedCallFrames;
+                if (retained == null)
+                {
+                    retained = new CallStackItem[MaxRetainedCallFrames];
+                    Volatile.Write(ref _retainedCallFrames, retained);
+                }
 
-            int count = _retainedCallFrameCount;
-            if (count < retained.Length)
+                int count = _retainedCallFrameCount;
+                if (count < retained.Length)
+                {
+                    frame.Reset();
+                    Volatile.Write(ref retained[count], frame);
+                    Volatile.Write(ref _retainedCallFrameCount, count + 1);
+                    return;
+                }
+            }
+            finally
             {
-                frame.Reset();
-                retained[count] = frame;
-                _retainedCallFrameCount = count + 1;
-                return;
+                if (lockTaken)
+                {
+                    _retainedCallFrameLock.Exit();
+                }
             }
 
             CallStackItemPool.Return(frame);
         }
 
+        /// <summary>
+        /// Drains cached frames while holding the publication lock. Returns are excluded by the
+        /// lock; rents may still claim individual slots, and the losing side of each atomic
+        /// exchange simply observes null.
+        /// </summary>
         private void DrainRetainedCallFrames()
         {
-            CallStackItem[] retained = _retainedCallFrames;
+            CallStackItem[] retained = Volatile.Read(ref _retainedCallFrames);
             if (retained == null)
             {
                 return;
             }
 
-            int count = _retainedCallFrameCount;
-            for (int i = 0; i < count; i++)
+            bool lockTaken = false;
+            _retainedCallFrameLock.Enter(ref lockTaken);
+            try
             {
-                CallStackItem frame = retained[i];
-                retained[i] = null;
-                CallStackItemPool.Return(frame);
+                int count = Interlocked.Exchange(ref _retainedCallFrameCount, 0);
+                for (int i = 0; i < count; i++)
+                {
+                    CallStackItem frame = Interlocked.Exchange(ref retained[i], null);
+                    if (frame != null)
+                    {
+                        CallStackItemPool.Return(frame);
+                    }
+                }
             }
-
-            _retainedCallFrameCount = 0;
+            finally
+            {
+                if (lockTaken)
+                {
+                    _retainedCallFrameLock.Exit();
+                }
+            }
         }
 
         /// <summary>
         /// Drops every spare frame held by this processor back to the shared pool.
         /// </summary>
-        /// <remarks>
-        /// A host trim can run on a different thread than an active engine. Spare frames are only
-        /// touched when no other thread owns the processor; an executing processor drains its own
-        /// cache when the top-level call returns, so skipping here cannot strand frames.
-        /// </remarks>
         internal void TrimRetainedCallFrames()
         {
-            if (
-                Volatile.Read(ref _executionNesting) > 0
-                && Volatile.Read(ref _owningThreadId) != GetThreadId()
-            )
-            {
-                return;
-            }
-
             DrainRetainedCallFrames();
         }
 
@@ -4631,7 +4672,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal int RetainedCallFrameCountForTests
         {
-            get { return _retainedCallFrameCount; }
+            get { return Volatile.Read(ref _retainedCallFrameCount); }
         }
 
         /// <summary>

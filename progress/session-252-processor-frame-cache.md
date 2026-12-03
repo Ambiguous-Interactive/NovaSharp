@@ -17,6 +17,11 @@ Keep a bounded processor-local LIFO of spare `CallStackItem` frames:
 - `Processor` owns up to 64 retained frames. `RentCallFrame` takes from the local
   cache before touching `CallStackItemPool`; `ReturnCallFrame` resets and caches
   frames while the processor still has parent frames.
+- Rents are lock-free: the count is decremented by CAS and each slot is claimed
+  with `Interlocked.Exchange`. Returns publish a slot before incrementing the
+  count under a per-processor `SpinLock`; trims and statistics take the same
+  lock, skip slots claimed by concurrent rents, and can therefore run safely
+  while a processor is executing on another thread.
 - When the execution stack becomes empty (a top-level Lua call returns), the
   spare frames are drained back to the process-wide pool. Retention therefore
   stays visible to `CallStackItemPool` statistics between host calls.
@@ -64,9 +69,12 @@ instructions remain the next measured steps.
 
 - `./scripts/test/quick.sh --full` — 16,786 passed, 0 failed.
 - New `CallStackItemPoolReuseTUnitTests.ActiveCallRetainsAndTrimsSpareFrames`
-  runs on Lua 5.1–5.5, asserts a non-zero processor cache during unwind and a
-  zero cache after `TrimMemory(Critical)`, and its extracted NovaSharp-only
-  fixture passes.
+  runs on Lua 5.1–5.5, asserts a non-zero processor cache during unwind, a
+  zero cache and lower retained bytes after `TrimMemory(Critical)`, and its
+  extracted NovaSharp-only fixture passes.
+- `ConcurrentTrimDoesNotCorruptActiveCall` runs a trimmer on another thread
+  while a 256-deep recursive call unwinds and verifies the result; 10/10
+  repeated local runs passed.
 - `MemoryPoolLifecycleTUnitTests` 27/27, `CallStackItemPoolConcurrencyTUnitTests`
   2/2, and `AllocationBaselineTUnitTests` 8/8 passed.
 - `CallStackItemPoolReuseTUnitTests` 15/15 passed across Lua 5.1–5.5.

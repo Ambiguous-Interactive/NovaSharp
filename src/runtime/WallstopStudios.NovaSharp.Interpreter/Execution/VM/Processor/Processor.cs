@@ -23,6 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private const int MaxRetainedCallFrames = 64;
         private CallStackItem[] _retainedCallFrames;
         private int _retainedCallFrameCount;
+        private SpinLock _retainedCallFrameLock = new(enableThreadOwnerTracking: false);
         private List<Processor> _coroutinesStack;
 
         private Table _globalTable;

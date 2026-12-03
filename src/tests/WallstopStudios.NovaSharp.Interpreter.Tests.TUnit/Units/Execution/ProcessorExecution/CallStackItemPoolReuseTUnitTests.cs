@@ -1,6 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution
 {
-    using System;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -11,6 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -105,7 +106,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         {
             Script script = new(version, CoreModulePresets.Complete);
             int retainedDuringCall = -1;
-            int retainedAfterForeignTrim = -1;
             int retainedAfterTrim = -1;
             long retainedBytesBeforeTrim = -1;
             long retainedBytesAfterTrim = -1;
@@ -117,21 +117,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                     {
                         Processor processor = script.GetMainProcessorForTests();
                         retainedDuringCall = processor.RetainedCallFrameCountForTests;
-
-                        int currentThreadId = Environment.CurrentManagedThreadId;
-                        int foreignThreadId =
-                            currentThreadId == int.MaxValue ? int.MinValue : currentThreadId + 1;
-                        processor.SetThreadOwnershipStateForTests(
-                            foreignThreadId,
-                            executionNesting: 1
-                        );
-                        script.TrimMemory(PoolTrimLevel.Critical);
-                        retainedAfterForeignTrim = processor.RetainedCallFrameCountForTests;
-
-                        processor.SetThreadOwnershipStateForTests(
-                            currentThreadId,
-                            executionNesting: 1
-                        );
                         retainedBytesBeforeTrim = script
                             .GetMemoryStatistics()
                             .EstimatedRetainedBytes;
@@ -161,15 +146,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
             await Assert.That(retainedDuringCall).IsGreaterThan(0).ConfigureAwait(false);
             await Assert.That(retainedDuringCall).IsLessThanOrEqualTo(64).ConfigureAwait(false);
-            await Assert
-                .That(retainedAfterForeignTrim)
-                .IsEqualTo(retainedDuringCall)
-                .ConfigureAwait(false);
             await Assert.That(retainedAfterTrim).IsEqualTo(0).ConfigureAwait(false);
             await Assert
                 .That(retainedBytesAfterTrim)
                 .IsLessThan(retainedBytesBeforeTrim)
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ConcurrentTrimDoesNotCorruptActiveCall()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            Processor processor = script.GetMainProcessorForTests();
+            using ManualResetEventSlim started = new(false);
+            using ManualResetEventSlim stop = new(false);
+            Task trimmer = Task.Run(() =>
+            {
+                started.Wait();
+                while (!stop.IsSet)
+                {
+                    processor.TrimRetainedCallFrames();
+                }
+            });
+            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+            {
+                started.Set();
+                stop.Set();
+                trimmer.GetAwaiter().GetResult();
+            });
+            script.Globals.Set(
+                "startTrimmer",
+                LuaValue.NewCallback(
+                    script,
+                    (context, args) =>
+                    {
+                        started.Set();
+                        return LuaValue.Nil;
+                    },
+                    "startTrimmer"
+                )
+            );
+
+            LuaValue result = script.DoString(
+                @"
+                local function recurse(n)
+                    if n == 0 then return 0 end
+                    local value = recurse(n - 1)
+                    if n == 128 then startTrimmer() end
+                    return value + 1
+                end
+                return recurse(256)
+                "
+            );
+
+            await Assert.That(result.AsInteger()).IsEqualTo(256).ConfigureAwait(false);
         }
     }
 }
