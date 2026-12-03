@@ -122,13 +122,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 PoolLock.Enter(ref lockTaken);
                 if (Count > 0)
                 {
-                    Count--;
-                    int index = Count;
+                    int index = Count - 1;
                     item = Items[index];
                     Items[index] = null;
                     ReturnedAt[index] = 0L;
                     RetainedScopeBytes -= RetainedScopeBytesBySlot[index];
                     RetainedScopeBytesBySlot[index] = 0;
+                    Count = index;
                 }
             }
             finally
@@ -156,7 +156,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             item.Reset();
 
             int scopeBytes = GetRetainedLocalScopeBytes(item);
-            long returnedAt = SharedPoolRegistry.Clock.GetTimestamp();
 
             bool lockTaken = false;
             try
@@ -169,11 +168,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int index = Count;
-                Items[index] = item;
-                ReturnedAt[index] = returnedAt;
+                Count++;
+                ReturnedAt[index] = SharedPoolRegistry.Clock.GetTimestamp();
                 RetainedScopeBytesBySlot[index] = scopeBytes;
                 RetainedScopeBytes += scopeBytes;
-                Count++;
+
+                // Publish the reference last. An abort before this write leaves a null slot that
+                // rent treats as empty and the next trim clears; no reference is left outside the
+                // visible range.
+                Items[index] = item;
 
                 long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
                 if (retainedBytes > PeakRetainedBytes)
@@ -215,7 +218,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             try
             {
                 PoolLock.Enter(ref lockTaken);
-                long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
+
+                // Recompute scope bytes from the visible slots so an aborted mutation can never
+                // leave the retained-byte estimate permanently skewed.
+                long retainedScopeBytes = 0L;
+                for (int i = 0; i < Count; i++)
+                {
+                    retainedScopeBytes += RetainedScopeBytesBySlot[i];
+                }
+
+                RetainedScopeBytes = retainedScopeBytes;
+                long retainedBytes = ((long)Count * EstimatedItemBytes) + retainedScopeBytes;
                 if (retainedBytes > PeakRetainedBytes)
                 {
                     PeakRetainedBytes = retainedBytes;
@@ -260,19 +273,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static PoolTrimResult TrimCriticalLocked()
         {
             int trimmedCount = Count;
-            long trimmedScopeBytes = RetainedScopeBytes;
+            long trimmedScopeBytes = 0L;
 
-            // Shrink the visible range before clearing slots. If a thread abort interrupts the
-            // clear loop, the remaining references are invisible and can never be rented twice.
-            Count = 0;
-            RetainedScopeBytes = 0L;
+            // Clear while the slots are still inside the visible range. If a thread abort
+            // interrupts the loop, the surviving references remain reachable by the next trim
+            // instead of being stranded outside Count.
             for (int i = 0; i < trimmedCount; i++)
             {
+                trimmedScopeBytes += RetainedScopeBytesBySlot[i];
                 Items[i] = null;
                 ReturnedAt[i] = 0L;
                 RetainedScopeBytesBySlot[i] = 0;
             }
 
+            Count = 0;
+            RetainedScopeBytes = 0L;
             DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,
@@ -296,27 +311,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int last = Count - 1;
-                int removedScopeBytes = RetainedScopeBytesBySlot[index];
                 trimmedCount++;
-                trimmedScopeBytes += removedScopeBytes;
-                RetainedScopeBytes -= removedScopeBytes;
+                trimmedScopeBytes += RetainedScopeBytesBySlot[index];
 
-                // Remove the visible range entry before moving the last frame into its slot. If a
-                // thread abort interrupts the move, neither the removed frame nor the moved frame
-                // is visible twice: the source slot already sits outside [0, Count).
-                Count = last;
-                if (index != last)
-                {
-                    Items[index] = Items[last];
-                    ReturnedAt[index] = ReturnedAt[last];
-                    RetainedScopeBytesBySlot[index] = RetainedScopeBytesBySlot[last];
-                }
-
+                // Read the last frame, clear its slot while it is still visible, then move it into
+                // the removed slot and only then shrink the range. An abort at any point leaves at
+                // most one visible reference and never strands a reference outside Count.
+                CallStackItem movedItem = Items[last];
+                long movedReturnedAt = ReturnedAt[last];
+                int movedScopeBytes = RetainedScopeBytesBySlot[last];
                 Items[last] = null;
                 ReturnedAt[last] = 0L;
                 RetainedScopeBytesBySlot[last] = 0;
+                if (index != last)
+                {
+                    Items[index] = movedItem;
+                    ReturnedAt[index] = movedReturnedAt;
+                    RetainedScopeBytesBySlot[index] = movedScopeBytes;
+                }
+
+                Count = last;
             }
 
+            long keptScopeBytes = 0L;
+            for (int i = 0; i < Count; i++)
+            {
+                keptScopeBytes += RetainedScopeBytesBySlot[i];
+            }
+
+            RetainedScopeBytes = keptScopeBytes;
             DroppedCount += trimmedCount;
             return new PoolTrimResult(
                 trimmedCount,

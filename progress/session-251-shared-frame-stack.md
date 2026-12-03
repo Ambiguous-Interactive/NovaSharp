@@ -24,11 +24,15 @@ preallocated stack:
   interleave, a critical trim always drains everything, retained counts and
   scope bytes are exact at observation time, and the peak is recorded whenever
   retention grows.
-- Thread aborts are safe by ordering: rent, return, and both trims shrink the
-  visible range before clearing or moving slots, so an abort can only make a
-  frame invisible, never visible twice. The lock is released by exception
-  unwinding, and an abandoned frame simply is not retained. There is no
-  claimed-but-unpublished slot, no sequence wrap, and no head-of-line blocking.
+- Thread aborts are safe by ordering. Rent clears the slot before shrinking
+  `Count`; return publishes the frame reference last; critical trim clears slots
+  while they are still inside the visible range before zeroing `Count`; idle trim
+  reads and clears the source slot while it is visible, moves it, then shrinks
+  `Count`. An abort can at most leave a null slot inside the range (rent treats
+  it as empty) or a frame that the next trim clears; no reference is stranded
+  outside `Count` and no frame is reachable twice. Retained scope bytes are
+  recomputed from the visible slots in statistics and trims, healing any
+  interrupted accounting. Return timestamps are taken under the lock.
 - Critical and expired-idle trims count discarded frames in `DroppedCount`, as
   before.
 - `MaxPoolSize` is internal so tests can assert the cap.
