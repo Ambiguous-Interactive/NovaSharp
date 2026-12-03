@@ -146,8 +146,8 @@ Found 217 undocumented public/internal type declarations.
   - line 58: missing XML docs for `RecordLocalScopeRentalForTests()`
   - line 86: missing XML docs for `GetStatistics()`
   - line 91: missing XML docs for `Trim()`
-  - line 266: missing XML docs for `GetStatistics()`
-  - line 296: missing XML docs for `Trim()`
+  - line 270: missing XML docs for `GetStatistics()`
+  - line 300: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 669: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
@@ -156,22 +156,22 @@ Found 217 undocumented public/internal type declarations.
   - line 903: missing XML docs for `class CoroutineSelfCloseException`
   - line 905: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
-  - line 57: missing XML docs for `Options`
-  - line 58: missing XML docs for `Limit`
-  - line 59: missing XML docs for `Executed`
-  - line 83: missing XML docs for `ReturnAddress`
-  - line 85: missing XML docs for `ErrorHandler`
-  - line 87: missing XML docs for `Continuation`
-  - line 89: missing XML docs for `ErrorHandlerBeforeUnwind`
-  - line 91: missing XML docs for `HasErrorHandlerBeforeUnwind`
-  - line 93: missing XML docs for `ReturnFlags`
-  - line 104: missing XML docs for `HasActiveSandboxInstructionBudget`
-  - line 106: missing XML docs for `EnterNativeInstructionBudget()`
-  - line 124: missing XML docs for `struct NativeInstructionBudgetScope`
-  - line 133: missing XML docs for `Dispose()`
-  - line 142: missing XML docs for `ChargeSandboxInstruction()`
-  - line 2472: missing XML docs for `Count`
-  - line 4087: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 58: missing XML docs for `Options`
+  - line 59: missing XML docs for `Limit`
+  - line 60: missing XML docs for `Executed`
+  - line 84: missing XML docs for `ReturnAddress`
+  - line 86: missing XML docs for `ErrorHandler`
+  - line 88: missing XML docs for `Continuation`
+  - line 90: missing XML docs for `ErrorHandlerBeforeUnwind`
+  - line 92: missing XML docs for `HasErrorHandlerBeforeUnwind`
+  - line 94: missing XML docs for `ReturnFlags`
+  - line 105: missing XML docs for `HasActiveSandboxInstructionBudget`
+  - line 107: missing XML docs for `EnterNativeInstructionBudget()`
+  - line 125: missing XML docs for `struct NativeInstructionBudgetScope`
+  - line 134: missing XML docs for `Dispose()`
+  - line 143: missing XML docs for `ChargeSandboxInstruction()`
+  - line 2473: missing XML docs for `Count`
+  - line 4088: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`

@@ -19,12 +19,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 IntPtr.Size
                 + ((long)_valueStack.Capacity * PoolElementSize<LuaValue>.EstimatedBytes);
             long executionStackBytes = IntPtr.Size + ((long)_executionStack.Capacity * 128L);
-            long retainedFrameBytes =
-                _retainedCallFrames == null
-                    ? 0L
-                    : IntPtr.Size
-                        + ((long)_retainedCallFrames.Length * IntPtr.Size)
-                        + (_retainedCallFrameCount * 128L);
+            long retainedFrameBytes = 0L;
+            if (_retainedCallFrames != null)
+            {
+                retainedFrameBytes = IntPtr.Size + ((long)_retainedCallFrames.Length * IntPtr.Size);
+                for (int i = 0; i < _retainedCallFrameCount; i++)
+                {
+                    CallStackItem frame = _retainedCallFrames[i];
+                    retainedFrameBytes +=
+                        CallStackItemPool.EstimatedItemBytes
+                        + CallStackItemPool.GetRetainedLocalScopeBytes(frame);
+                }
+            }
             return valueStackBytes
                 + executionStackBytes
                 + retainedFrameBytes

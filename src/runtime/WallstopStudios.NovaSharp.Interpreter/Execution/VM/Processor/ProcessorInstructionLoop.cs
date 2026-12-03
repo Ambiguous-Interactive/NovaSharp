@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
+    using System.Threading;
     using global::NovaSharp;
     using Cysharp.Text;
     using Debugging;
@@ -4607,8 +4608,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Drops every spare frame held by this processor back to the shared pool.
         /// </summary>
+        /// <remarks>
+        /// A host trim can run on a different thread than an active engine. Spare frames are only
+        /// touched when no other thread owns the processor; an executing processor drains its own
+        /// cache when the top-level call returns, so skipping here cannot strand frames.
+        /// </remarks>
         internal void TrimRetainedCallFrames()
         {
+            if (
+                Volatile.Read(ref _executionNesting) > 0
+                && Volatile.Read(ref _owningThreadId) != GetThreadId()
+            )
+            {
+                return;
+            }
+
             DrainRetainedCallFrames();
         }
 

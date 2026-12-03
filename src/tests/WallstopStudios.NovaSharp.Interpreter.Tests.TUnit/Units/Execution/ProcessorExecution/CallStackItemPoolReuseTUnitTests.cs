@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution
 {
+    using System;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -104,7 +105,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         {
             Script script = new(version, CoreModulePresets.Complete);
             int retainedDuringCall = -1;
+            int retainedAfterForeignTrim = -1;
             int retainedAfterTrim = -1;
+            long retainedBytesBeforeTrim = -1;
+            long retainedBytesAfterTrim = -1;
             script.Globals.Set(
                 "probe",
                 LuaValue.NewCallback(
@@ -113,8 +117,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                     {
                         Processor processor = script.GetMainProcessorForTests();
                         retainedDuringCall = processor.RetainedCallFrameCountForTests;
+
+                        int currentThreadId = Environment.CurrentManagedThreadId;
+                        int foreignThreadId =
+                            currentThreadId == int.MaxValue ? int.MinValue : currentThreadId + 1;
+                        processor.SetThreadOwnershipStateForTests(
+                            foreignThreadId,
+                            executionNesting: 1
+                        );
+                        script.TrimMemory(PoolTrimLevel.Critical);
+                        retainedAfterForeignTrim = processor.RetainedCallFrameCountForTests;
+
+                        processor.SetThreadOwnershipStateForTests(
+                            currentThreadId,
+                            executionNesting: 1
+                        );
+                        retainedBytesBeforeTrim = script
+                            .GetMemoryStatistics()
+                            .EstimatedRetainedBytes;
                         script.TrimMemory(PoolTrimLevel.Critical);
                         retainedAfterTrim = processor.RetainedCallFrameCountForTests;
+                        retainedBytesAfterTrim = script
+                            .GetMemoryStatistics()
+                            .EstimatedRetainedBytes;
                         return LuaValue.Nil;
                     },
                     "probe"
@@ -136,7 +161,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
             await Assert.That(retainedDuringCall).IsGreaterThan(0).ConfigureAwait(false);
             await Assert.That(retainedDuringCall).IsLessThanOrEqualTo(64).ConfigureAwait(false);
+            await Assert
+                .That(retainedAfterForeignTrim)
+                .IsEqualTo(retainedDuringCall)
+                .ConfigureAwait(false);
             await Assert.That(retainedAfterTrim).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(retainedBytesAfterTrim)
+                .IsLessThan(retainedBytesBeforeTrim)
+                .ConfigureAwait(false);
         }
     }
 }

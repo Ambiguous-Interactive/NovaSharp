@@ -37,7 +37,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     {
         internal const int MaxPoolSize = 256;
         internal const int MaxRetainedLocalScopeSize = 16;
-        private const int EstimatedItemBytes = 128;
+        internal const int EstimatedItemBytes = 128;
         private const int EstimatedValueSlotBytes = 48;
         private const int LocalScopeHeaderBytes = 24;
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
@@ -249,7 +249,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return LocalScopeHeaderBytes + ((long)length * EstimatedValueSlotBytes);
         }
 
-        private static int GetRetainedLocalScopeBytes(CallStackItem item)
+        /// <summary>
+        /// Gets the estimated retained bytes for a frame's small local-scope array, or zero when
+        /// the frame has no retained scope.
+        /// </summary>
+        internal static int GetRetainedLocalScopeBytes(CallStackItem item)
         {
             if (
                 item.LocalScope == null
