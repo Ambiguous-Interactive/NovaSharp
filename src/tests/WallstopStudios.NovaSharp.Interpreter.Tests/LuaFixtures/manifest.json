@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2168,
+  "total_snippets": 2169,
   "novasharp_only": 524,
-  "comparable": 1644,
+  "comparable": 1645,
   "by_version": {
-    "5.1": 1065,
-    "5.2": 783,
-    "5.3": 1031,
-    "5.4": 1147,
-    "5.5": 1196
+    "5.1": 1066,
+    "5.2": 784,
+    "5.3": 1032,
+    "5.4": 1148,
+    "5.5": 1197
   },
   "snippets": [
     {
@@ -24175,6 +24175,20 @@
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorBlockScopeFastPathTUnitTests.cs:72",
       "test": "ProcessorBlockScopeFastPathTUnitTests.NestedBlocksWithoutClosersPreserveEnclosingCloseScope",
       "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/RepeatedCallsKeepCapturedLocalsIsolated.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:23",
+      "test": "CallStackItemPoolReuseTUnitTests.RepeatedCallsKeepCapturedLocalsIsolated",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
         "5.4",
         "5.5"
       ],
