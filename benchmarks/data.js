@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796262228457,
+  "lastUpdate": 1796272068523,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -7582,6 +7582,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 384.129,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "db4380d00f0a7a351f315e83a0ed2d0bdbaf02a8",
+          "message": "quality: adopt optional-parameter API shape gates (#291)\n\n## Summary\n\nCloses #261 by recording explicit API-shape decisions and enforcing the\noptional-parameter rules that can be adopted without a nullable cutover.\n\n- Adopt `RS0026` and `RS0027` at `error`. PublicApiAnalyzers only\nevaluates these shapes while an API is unshipped, so the existing\npre-adoption surface is grandfathered; new public APIs must not add two\noptional-parameter overloads, and optional parameters must sit on the\nwidest overload.\n- Reject `RS0036`/`RS0041` for the current surface and set them to\n`none`. The public projects keep `<Nullable>disable</Nullable>` and the\n2,646-line shipped file is oblivious; a nullable cutover is a dedicated\nAPI rewrite, not a gate flip. The rationale is recorded in\n`docs/quality/build-gates.md`.\n- Add positive controls in `scripts/quality/test_build_gates.py` for\nRS0026, RS0027, a correctly shaped unshipped addition, a grandfathered\nshipped pair, and the nullable-off decision.\n- Remove the completed #261 item from `PLAN.md`.\n\nNo runtime, Lua behavior, or public API signature changed.\n\n## Verification\n\n- `python3 scripts/quality/test_build_gates.py` — 13/13 passed;\n`PublicApiTests` 3/3.\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors; no shipped\nAPI triggers the new rules.\n- `./scripts/test/quick.sh --full` — 16,752 passed, 0 failed.\n- `./scripts/quality/analyzer-report.sh` — 16 analyzers, 53.9s analyzer\ntime, 66.5s build (81% share), manifest check passed against the 263,000\nms budget.\n- `scripts/quality/test_analyzer_manifest.py` — 34/34 passed.\n- `tools/test_lua_fixture_metadata.py` — 6/6 passed.\n- CSharpier, plan hygiene, and pre-commit — clean.\n\nSession evidence: `progress/session-246-api-shape-gates.md`.",
+          "timestamp": "2026-12-02T20:22:00-08:00",
+          "tree_id": "5d4b36da11997c36899ee008f98dae0b6c6072d5",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/db4380d00f0a7a351f315e83a0ed2d0bdbaf02a8"
+        },
+        "date": 1796272068025,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 321.524,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 360.109,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 346.802,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 474.524,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 543.799,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 523.906,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 519.322,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 578.549,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 580.613,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 547.143,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 618.084,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 691.571,
             "unit": "ns",
             "extra": ""
           }
