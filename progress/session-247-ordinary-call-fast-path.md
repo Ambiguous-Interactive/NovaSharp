@@ -59,12 +59,15 @@ branch.
 | Tower of Hanoi | 11.4–12.3 ms | 10.3–11.8 ms | ~1.06x |
 
 `loop_add` and `call_leaf` probes also improved by roughly 5% and 8%
-respectively. BenchmarkDotNet numbers are pending.
+respectively. BenchmarkDotNet `FibonacciRecursive` moved from `765,013,114 ns`
+after #289 to `730,848,328 ns`; same-run NLua was `56,155,060 ns`, so the ratio
+moved from 13.8x to **13.0x**. `TowerOfHanoi` moved from `11,029,688 ns` to
+`9,911,089 ns` against NLua `722,554 ns`, from 14.2x to **13.7x**.
 
 ## Remaining gap
 
 The improvement is small and the A5 2–3x NLua exit gate remains far open.
-`fib(30)` and Hanoi remain above 12x NLua. The dominant remaining costs are
+`fib(30)` and Hanoi remain around 13x NLua. The dominant remaining costs are
 interpreter dispatch and instruction/object indirection; the compact hot/cold
 frame layout, A2 packed instructions, and the gated A8 register-VM study are the
 next steps.
