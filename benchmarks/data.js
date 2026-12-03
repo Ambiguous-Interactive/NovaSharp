@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796296799605,
+  "lastUpdate": 1796319469474,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -8062,6 +8062,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 579.029,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a15525ffb6aae440969dc073920678ff64637be9",
+          "message": "perf: share one preallocated call-frame stack (#297)\n\n## Summary\n\nA5 call-frame slice on top of #296.\n\n- Replace the lock-based per-thread `CallStackItem` cache with a bounded\nprocess-wide preallocated stack.\n- 64 frame slots, return timestamps, and retained scope sizes are fixed\narrays allocated once with the type; steady-state rent/return allocates\nnothing.\n- A `SpinLock` guards the stack. Rent/return are a short\nenter/take-or-push/exit sequence; trims and statistics take the same\nlock.\n- Critical and idle trims cannot interleave, statistics observe one\nexact state, the retained peak is recorded on every retention increase,\nand a critical trim always drains everything.\n- Thread aborts are safe: the lock is released by exception unwinding\nand an abandoned frame simply is not retained. No\nclaimed-but-unpublished slots, sequence wrap, head-of-line blocking, or\nsegment allocation.\n- Trimmed frames are counted in `DroppedCount`.\n- `CallStackItem` reset, local-scope retention, and every Lua-visible\nbehavior are unchanged.\n\n## Measurements\n\nSame-run interleaved `best-of-five` probes, baseline worktree at\n`06c0cda3`:\n\n| Scenario | Baseline | After | Speedup |\n| --- | ---: | ---: | ---: |\n| `fib(30)` | 588–600 ms | 527–555 ms | ~1.10x |\n| Tower of Hanoi | 8.97–9.12 ms | 8.33–8.69 ms | ~1.07x |\n\nBenchmarkDotNet (same-run NLua):\n\n- `FibonacciRecursive`: `607,033,550 ns` → `554,726,425 ns`; NLua\n`52,667,104 ns`, **11.4x → 10.5x**.\n- `TowerOfHanoi`: `9,107,052 ns` → `7,679,494 ns`; NLua `710,710 ns`,\n**11.7x → 10.8x**.\n\n`GC.GetAllocatedBytesForCurrentThread()` over a 200,000-call Lua loop:\n**0.00 B/call** on baseline and on the shared stack.\n\nAn intermediate lock-free ring revision reached 517–530 ms / 8.21–8.66\nms, but could not make trims abort-safe or keep statistics consistent\nunder concurrent producers. The SpinLock design trades about 3% of fib\nthroughput for those guarantees.\n\nThe A5 2–3x NLua exit gate remains open; interpreter dispatch and\ninstruction/object indirection still dominate.\n\n## Review follow-up\n\n- Trim races, bounded trims, unpublished-slot drains, and abort safety\nare structurally resolved by one lock around the fixed stack.\n- `ConcurrentQueue` segment allocation is gone; 0 B/call confirmed.\n- Statistics snapshot one exact state under the lock; the peak is\nrecorded on every retention increase.\n- Trimmed frames are counted as drops again.\n- Added\n`CallStackItemPoolReuseTUnitTests.DeepRecursionVarargsAndCapturedClosuresKeepFramesIsolated`\n(non-tail recursion, distinct captured closures invoked after deeper\nframes return) and regenerated the fixture/manifest.\n- `CallStackItemPoolReuseTUnitTests` now shares the `SharedPoolRegistry`\nparallelization key; the concurrency test seeds all 64 slots and no\nlonger leaves a background trimmer.\n\n## Verification\n\n- `./scripts/test/quick.sh --full` — 16,781 passed, 0 failed.\n- New `CallStackItemPoolConcurrencyTUnitTests` covers seeded concurrent\nrentals and bounded rent/return under repeated idle+critical trims.\n- New fixture matches reference Lua 5.1–5.5.\n- Full Lua corpus (2,628 fixtures): 5.1 1,069/237/0; 5.2 859/179/0; 5.3\n1,043/293/0; 5.4 1,165/302/2 (pre-existing local-reference cases); 5.5\n1,218/314/0; zero new/changed both-error entries.\n- Unity netstandard2.1 package builds; VM hot-path allocation lint,\nsuppression lint, plan hygiene, CSharpier, and pre-commit clean.\n\nUnity Mono/IL2CPP/WebGL execution remains blocked on a licensed runner\n(#294). Session evidence: `progress/session-251-shared-frame-stack.md`.",
+          "timestamp": "2026-12-03T09:32:23-08:00",
+          "tree_id": "ac4bd8b255331c58eeb37052239b14e38e7564f7",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/a15525ffb6aae440969dc073920678ff64637be9"
+        },
+        "date": 1796319469050,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 151.612,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 178.792,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 182.245,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 241.81,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 262.994,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 267.405,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 258.708,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 295.266,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 294.917,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 270.034,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 328.951,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 320.157,
             "unit": "ns",
             "extra": ""
           }
