@@ -812,10 +812,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int argCount = PushAdjustedArguments(args);
-                _valueStack.Push(LuaValue.FromNumber(argCount)); // func args count
 
                 CallStackItem frame = RentCallFrame();
-                frame.BasePointer = _valueStack.Count;
+                frame.BasePointer = _valueStack.Count - argCount - 1;
+                frame.ArgumentCount = argCount;
                 frame.DebugEntryPoint = function.Function.EntryPointByteCodeLocation;
                 frame.ReturnAddress = -1;
                 frame.ClosureScope = function.Function.ClosureContext;
@@ -848,10 +848,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             try
             {
                 _valueStack.Push(LuaValue.Void);
-                _valueStack.Push(LuaValue.FromNumber(0));
 
                 CallStackItem frame = RentCallFrame();
-                frame.BasePointer = _valueStack.Count;
+                frame.BasePointer = _valueStack.Count - 1;
+                frame.ArgumentCount = 0;
                 frame.DebugEntryPoint = entryPointAddress;
                 frame.ReturnAddress = -1;
                 frame.ClosureScope = closureScope;

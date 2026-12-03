@@ -784,12 +784,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         {
                             instructionPtr = csi.ReturnAddress;
 
-                            if (csi.ClrFunction == null)
-                            {
-                                int argscnt = (int)(_valueStack.Pop().Number);
-                                _valueStack.RemoveLast(argscnt + 1);
-                            }
-                            else if (!csi.CallInputsConsumed)
+                            if (csi.ClrFunction != null && !csi.CallInputsConsumed)
                             {
                                 // CLR frames keep their function and argument inputs on the value
                                 // stack until the callback returns normally. An error handler resumes
@@ -826,17 +821,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         if ((csi.Flags & CallStackItemFlags.EntryPoint) != 0)
                         {
-                            // Mirror the normal-return cleanup: a Lua EntryPoint frame keeps its CLR entry
-                            // layout (function slot + argument count) below the base pointer, which
-                            // PopToBasePointer does not crop. Remove it before leaving the VM or a CLR
-                            // caller that catches this error (e.g. a pcall CLR target) is left with orphaned
-                            // value-stack slots.
-                            if (csi.ClrFunction == null)
-                            {
-                                int argscnt = (int)(_valueStack.Pop().Number);
-                                _valueStack.RemoveLast(argscnt + 1);
-                            }
-
                             activeException.Rethrow();
                             throw;
                         }
@@ -2516,10 +2500,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private void ExecArgs(Instruction instruction)
         {
-            int numargs = (int)_valueStack.Peek(0).Number;
+            int numargs = _executionStack.Peek().ArgumentCount;
 
             // unpacks last tuple arguments to simplify a lot of code down under
-            VmCallArguments argsList = CreateArgsViewForFunctionCall(numargs, 1);
+            VmCallArguments argsList = CreateArgsViewForFunctionCall(numargs, 0);
 
             for (int i = 0; i < instruction.SymbolList.Length; i++)
             {
@@ -2588,9 +2572,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             CheckSandboxCallStackDepth();
             SourceRef callingSourceRef = GetCurrentSourceRef(instructionPtr - 1);
-            _valueStack.Push(LuaValue.FromNumber(argsCount));
             CallStackItem frame = RentCallFrame();
-            frame.BasePointer = _valueStack.Count;
+            frame.BasePointer = _valueStack.Count - argsCount - 1;
+            frame.ArgumentCount = argsCount;
             frame.ReturnAddress = instructionPtr;
             frame.DebugEntryPoint = fn.Function.EntryPointByteCodeLocation;
             frame.CallingSourceRef = callingSourceRef;
@@ -2835,11 +2819,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     effectiveDiscardResult |= reuseState.DiscardResult;
                 }
 
-                // Push arguments before renting so a value-stack overflow throws with nothing rented; the
-                // rent then only happens once both the value and execution stacks are known to have room.
-                _valueStack.Push(LuaValue.FromNumber(argsCount));
+                // BasePointer points at the function slot; RET crops the function and argument slots.
                 CallStackItem frame = RentCallFrame();
-                frame.BasePointer = _valueStack.Count;
+                frame.BasePointer = _valueStack.Count - argsCount - 1;
+                frame.ArgumentCount = argsCount;
                 frame.ReturnAddress = instructionPtr;
                 frame.DebugEntryPoint = fn.Function.EntryPointByteCodeLocation;
                 frame.CallingSourceRef = callingSourceRef;
@@ -3087,8 +3070,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     csi.Flags & TailCallReuseFlags,
                     csi.DiscardResult
                 );
-                int argscnt = (int)(_valueStack.Pop().Number);
-                _valueStack.RemoveLast(argscnt + 1);
+                // PopToBasePointer already removed the function and argument slots.
 
                 // Re-push all cur args and func ptr
                 for (int i = argsCount; i >= 0; i--)
@@ -3156,9 +3138,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             try
             {
-                int argscnt = (int)(_valueStack.Pop().Number);
-                _valueStack.RemoveLast(argscnt + 1);
-
                 if (!discardResult)
                 {
                     _valueStack.Push(returnValue);
