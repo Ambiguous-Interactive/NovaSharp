@@ -116,6 +116,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public static CallStackItem Rent()
         {
             CallStackItem item = null;
+            int rentedIndex = -1;
+            bool completed = false;
             bool lockTaken = false;
             try
             {
@@ -123,6 +125,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (Count > 0)
                 {
                     int index = Count - 1;
+                    rentedIndex = index;
                     item = Items[index];
                     Count = index;
                     Items[index] = null;
@@ -130,11 +133,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     RetainedScopeBytes -= RetainedScopeBytesBySlot[index];
                     RetainedScopeBytesBySlot[index] = 0;
                 }
+
+                completed = true;
             }
             finally
             {
                 if (lockTaken)
                 {
+                    if (!completed && rentedIndex >= 0 && rentedIndex >= Count)
+                    {
+                        // The slot is already outside the visible range; drop its reference and
+                        // heal accounting instead of leaving the frame retained until a trim.
+                        Items[rentedIndex] = null;
+                        ReturnedAt[rentedIndex] = 0L;
+                        RetainedScopeBytesBySlot[rentedIndex] = 0;
+                        ReconcileRetainedBytesLocked();
+                    }
+
                     PoolLock.Exit();
                 }
             }
@@ -280,19 +295,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
+            bool completed = false;
             bool lockTaken = false;
             try
             {
                 PoolLock.Enter(ref lockTaken);
                 TrimCount++;
-                return level == PoolTrimLevel.Idle ? TrimIdleLocked() : TrimCriticalLocked();
+                PoolTrimResult result =
+                    level == PoolTrimLevel.Idle ? TrimIdleLocked() : TrimCriticalLocked();
+                completed = true;
+                return result;
             }
             finally
             {
                 if (lockTaken)
                 {
+                    if (!completed)
+                    {
+                        PurgeHiddenSlotsLocked();
+                        ReconcileRetainedBytesLocked();
+                    }
+
                     PoolLock.Exit();
                 }
+            }
+        }
+
+        private static void PurgeHiddenSlotsLocked()
+        {
+            for (int i = Count; i < MaxPoolSize; i++)
+            {
+                Items[i] = null;
+                ReturnedAt[i] = 0L;
+                RetainedScopeBytesBySlot[i] = 0;
             }
         }
 
