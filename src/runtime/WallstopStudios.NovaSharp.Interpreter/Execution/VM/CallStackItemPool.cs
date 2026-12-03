@@ -156,6 +156,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             item.Reset();
 
             int scopeBytes = GetRetainedLocalScopeBytes(item);
+            int publishedIndex = -1;
+            bool completed = false;
 
             bool lockTaken = false;
             try
@@ -168,6 +170,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int index = Count;
+                publishedIndex = index;
                 ReturnedAt[index] = SharedPoolRegistry.Clock.GetTimestamp();
                 RetainedScopeBytesBySlot[index] = scopeBytes;
                 Items[index] = item;
@@ -183,13 +186,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     PeakRetainedBytes = retainedBytes;
                 }
+
+                completed = true;
             }
             finally
             {
                 if (lockTaken)
                 {
+                    if (!completed && publishedIndex >= 0)
+                    {
+                        if (publishedIndex >= Count)
+                        {
+                            // The frame never became visible; drop its reference immediately.
+                            Items[publishedIndex] = null;
+                            ReturnedAt[publishedIndex] = 0L;
+                            RetainedScopeBytesBySlot[publishedIndex] = 0;
+                        }
+                        else
+                        {
+                            ReconcileRetainedBytesLocked();
+                        }
+                    }
+
                     PoolLock.Exit();
                 }
+            }
+        }
+
+        private static void ReconcileRetainedBytesLocked()
+        {
+            long retainedScopeBytes = 0L;
+            for (int i = 0; i < Count; i++)
+            {
+                retainedScopeBytes += RetainedScopeBytesBySlot[i];
+            }
+
+            RetainedScopeBytes = retainedScopeBytes;
+            long retainedBytes = ((long)Count * EstimatedItemBytes) + retainedScopeBytes;
+            if (retainedBytes > PeakRetainedBytes)
+            {
+                PeakRetainedBytes = retainedBytes;
             }
         }
 
@@ -221,18 +257,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 // Recompute scope bytes from the visible slots so an aborted mutation can never
                 // leave the retained-byte estimate permanently skewed.
-                long retainedScopeBytes = 0L;
-                for (int i = 0; i < Count; i++)
-                {
-                    retainedScopeBytes += RetainedScopeBytesBySlot[i];
-                }
-
-                RetainedScopeBytes = retainedScopeBytes;
-                long retainedBytes = ((long)Count * EstimatedItemBytes) + retainedScopeBytes;
-                if (retainedBytes > PeakRetainedBytes)
-                {
-                    PeakRetainedBytes = retainedBytes;
-                }
+                ReconcileRetainedBytesLocked();
+                long retainedBytes = ((long)Count * EstimatedItemBytes) + RetainedScopeBytes;
 
                 return new PoolStatistics(
                     nameof(CallStackItemPool),
