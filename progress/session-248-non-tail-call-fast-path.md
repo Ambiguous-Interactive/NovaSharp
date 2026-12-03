@@ -37,9 +37,9 @@ alternating rounds. Baseline is a clean worktree at `8407e3cd`.
 | Tower of Hanoi | 10.3–11.2 ms | 9.66–10.07 ms | ~1.06x |
 
 BenchmarkDotNet `FibonacciRecursive`: main `730,848,328 ns` → `649,544,659 ns`;
-same-run NLua `53,794,369 ns`, moving the ratio from 13.0x to **12.1x**.
+same-run NLua `53,794,369 ns`, moving the ratio from 13.6x to **12.1x**.
 `TowerOfHanoi`: main `9,911,089 ns` → `8,912,139 ns`; same-run NLua
-`736,183 ns`, moving from 13.7x to **12.1x**.
+`736,183 ns`, moving from 13.5x to **12.1x**.
 
 ## Remaining gap
 
@@ -54,6 +54,10 @@ steps.
 - `./scripts/test/quick.sh --full` — 16,759 passed, 0 failed.
 - Focused ScriptCall, TailCall, Processor, Coroutine, ErrorHandling, Debug, and
   Close suites — 3,546 tests passed.
+- New `NonTailCallFastPathTUnitTests` runs on Lua 5.1–5.5 and covers
+  multi-value arguments/results, callable-table fallback, CLR-callback fallback,
+  and nested Lua calls; its extracted fixture matches reference Lua 5.1–5.5.
+- Existing sandbox recursion tests cover the non-tail sandbox depth check.
 - Full Lua corpus (2,624 fixtures): 5.1 1,065 / 237 both-error / 0 mismatch;
   5.2 855 / 179 / 0; 5.3 1,039 / 293 / 0; 5.4 1,161 / 302 / 2; 5.5 1,214 / 314 / 0.
   The two 5.4 mismatches are the pre-existing local-reference cases; every
