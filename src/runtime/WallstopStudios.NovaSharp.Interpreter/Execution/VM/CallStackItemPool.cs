@@ -40,6 +40,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal const int EstimatedItemBytes = 128;
         private const int EstimatedValueSlotBytes = 48;
         private const int LocalScopeHeaderBytes = 24;
+        internal const int MaxRetainedLocalScopeBytes =
+            LocalScopeHeaderBytes + (MaxRetainedLocalScopeSize * EstimatedValueSlotBytes);
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
 
         [ThreadStatic]

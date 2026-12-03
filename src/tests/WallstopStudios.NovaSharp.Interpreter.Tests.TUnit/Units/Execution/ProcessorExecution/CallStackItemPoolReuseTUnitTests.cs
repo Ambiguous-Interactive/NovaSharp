@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution
 {
+    using System;
     using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -160,13 +161,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
             Processor processor = script.GetMainProcessorForTests();
             using ManualResetEventSlim started = new(false);
+            using ManualResetEventSlim trimmed = new(false);
             using ManualResetEventSlim stop = new(false);
+            bool trimmedWhileActive = false;
             Task trimmer = Task.Run(() =>
             {
                 started.Wait();
                 while (!stop.IsSet)
                 {
                     processor.TrimRetainedCallFrames();
+                    trimmed.Set();
                 }
             });
             using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
@@ -182,6 +186,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                     (context, args) =>
                     {
                         started.Set();
+                        trimmedWhileActive = trimmed.Wait(TimeSpan.FromSeconds(10));
                         return LuaValue.Nil;
                     },
                     "startTrimmer"
@@ -209,6 +214,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             );
 
             await Assert.That(result.AsInteger()).IsEqualTo(256).ConfigureAwait(false);
+            await Assert.That(trimmedWhileActive).IsTrue().ConfigureAwait(false);
         }
     }
 }

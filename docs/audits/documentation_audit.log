@@ -142,12 +142,12 @@ Found 217 undocumented public/internal type declarations.
   - line 69: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
   - line 71: missing XML docs for `SetErrorHandlerBeforeUnwind()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItemPool.cs
-  - line 53: missing XML docs for `ResetLocalScopeRentalCountForTests()`
-  - line 58: missing XML docs for `RecordLocalScopeRentalForTests()`
-  - line 86: missing XML docs for `GetStatistics()`
-  - line 91: missing XML docs for `Trim()`
-  - line 270: missing XML docs for `GetStatistics()`
-  - line 300: missing XML docs for `Trim()`
+  - line 55: missing XML docs for `ResetLocalScopeRentalCountForTests()`
+  - line 60: missing XML docs for `RecordLocalScopeRentalForTests()`
+  - line 88: missing XML docs for `GetStatistics()`
+  - line 93: missing XML docs for `Trim()`
+  - line 272: missing XML docs for `GetStatistics()`
+  - line 302: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 673: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs

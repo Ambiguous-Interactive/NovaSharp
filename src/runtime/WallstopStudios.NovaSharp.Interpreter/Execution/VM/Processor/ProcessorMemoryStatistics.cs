@@ -43,19 +43,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 long bytes = IntPtr.Size + ((long)retained.Length * IntPtr.Size);
                 int count = Volatile.Read(ref _retainedCallFrameCount);
-                for (int i = 0; i < count; i++)
-                {
-                    CallStackItem frame = Volatile.Read(ref retained[i]);
-                    if (frame == null)
-                    {
-                        continue;
-                    }
 
-                    bytes +=
+                // Do not inspect rented frames: a concurrent rent can change LocalScope.
+                // Count the largest retained scope for every cached frame instead, which
+                // is a safe upper bound for this approximate diagnostic.
+                bytes +=
+                    (long)count
+                    * (
                         CallStackItemPool.EstimatedItemBytes
-                        + CallStackItemPool.GetRetainedLocalScopeBytes(frame);
-                }
-
+                        + CallStackItemPool.MaxRetainedLocalScopeBytes
+                    );
                 return bytes;
             }
             finally
