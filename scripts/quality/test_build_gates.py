@@ -921,6 +921,28 @@ class PublicApiTests(unittest.TestCase):
         props = (REPO_ROOT / "Directory.Build.props").read_text(encoding="utf-8")
         self.assertIn("<Nullable>disable</Nullable>", props)
 
+        public_projects = [
+            project
+            for project in (REPO_ROOT / "src").rglob("*.csproj")
+            if "/obj/" not in project.as_posix()
+            and "/bin/" not in project.as_posix()
+            and "PublicApiAnalyzers" in project.read_text(encoding="utf-8")
+        ]
+        self.assertTrue(public_projects)
+        for project in public_projects:
+            result = run_dotnet(
+                [
+                    "msbuild",
+                    str(project),
+                    "-getProperty:Nullable",
+                    "-nologo",
+                    "-v:quiet",
+                ],
+                REPO_ROOT,
+            )
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertEqual("disable", result.stdout.strip().splitlines()[-1])
+
         api_root = (
             REPO_ROOT / "src" / "runtime" / "WallstopStudios.NovaSharp.Interpreter"
         )
