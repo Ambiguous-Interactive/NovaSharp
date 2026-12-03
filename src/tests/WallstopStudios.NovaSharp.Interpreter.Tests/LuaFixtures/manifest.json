@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2166,
+  "total_snippets": 2168,
   "novasharp_only": 524,
-  "comparable": 1642,
+  "comparable": 1644,
   "by_version": {
-    "5.1": 1064,
-    "5.2": 782,
-    "5.3": 1030,
-    "5.4": 1145,
-    "5.5": 1194
+    "5.1": 1065,
+    "5.2": 783,
+    "5.3": 1031,
+    "5.4": 1147,
+    "5.5": 1196
   },
   "snippets": [
     {
@@ -24150,6 +24150,31 @@
         "5.1",
         "5.2",
         "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorBlockScopeFastPathTUnitTests/NestedBlocksKeepPerCallLocalStateIsolated.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorBlockScopeFastPathTUnitTests.cs:23",
+      "test": "ProcessorBlockScopeFastPathTUnitTests.NestedBlocksKeepPerCallLocalStateIsolated",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorBlockScopeFastPathTUnitTests/NestedBlocksWithoutClosersPreserveEnclosingCloseScope.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorBlockScopeFastPathTUnitTests.cs:72",
+      "test": "ProcessorBlockScopeFastPathTUnitTests.NestedBlocksWithoutClosersPreserveEnclosingCloseScope",
+      "lua_versions": [
         "5.4",
         "5.5"
       ],

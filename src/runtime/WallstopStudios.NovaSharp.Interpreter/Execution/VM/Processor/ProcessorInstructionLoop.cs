@@ -999,9 +999,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ClearBlockData(i, instructionPtr);
 
-            CallStackItem stackframe = _executionStack.Peek();
+            SymbolRef[] closers = i.SymbolList;
+            if (closers == null || closers.Length == 0)
+            {
+                return;
+            }
 
-            SymbolRef[] closers = i.SymbolList ?? Array.Empty<SymbolRef>();
+            CallStackItem stackframe = _executionStack.Peek();
 
             if (stackframe.BlocksToClose == null)
             {
@@ -1015,31 +1019,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             stackframe.BlocksToClose.Add(closersList);
 
-            if (closers.Length > 0)
+            if (stackframe.ToBeClosedIndices == null)
             {
-                if (stackframe.ToBeClosedIndices == null)
-                {
-                    stackframe.ToBeClosedIndices = HashSetPool<int>.Rent();
-                }
+                stackframe.ToBeClosedIndices = HashSetPool<int>.Rent();
+            }
 
-                foreach (SymbolRef sym in closers)
-                {
-                    stackframe.ToBeClosedIndices.Add(sym.IndexValue);
-                }
+            foreach (SymbolRef sym in closers)
+            {
+                stackframe.ToBeClosedIndices.Add(sym.IndexValue);
             }
         }
 
         private void ExecLeave(Instruction i, int instructionPtr)
         {
             CallStackItem stackframe = _executionStack.Peek();
-            CloseCurrentBlock(stackframe, LuaValue.Nil, instructionPtr);
+            SymbolRef[] closers = i.SymbolList;
+            if (closers != null && closers.Length > 0)
+            {
+                CloseCurrentBlock(stackframe, LuaValue.Nil, instructionPtr);
+            }
+
             ClearBlockData(i, instructionPtr);
         }
 
         private void ExecExit(Instruction i, int instructionPtr)
         {
             CallStackItem stackframe = _executionStack.Peek();
-            CloseCurrentBlock(stackframe, LuaValue.Nil, instructionPtr);
+            SymbolRef[] closers = i.SymbolList;
+            if (closers != null && closers.Length > 0)
+            {
+                CloseCurrentBlock(stackframe, LuaValue.Nil, instructionPtr);
+            }
+
             ClearBlockData(i, instructionPtr);
         }
 
@@ -2152,11 +2163,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             ClearBlockData(i, instructionPtr);
 
-            if (cur.BlocksToClose == null)
+            // Only frames with to-be-closed locals need block-close bookkeeping. Ordinary
+            // functions (the overwhelming majority of calls) must not rent and return pooled
+            // lists, sets, or lock their per-thread pools on every call.
+            SymbolRef[] symbols = i.SymbolList;
+            int rootBlockLastIndex = i.NumVal2;
+            List<SymbolRef> rootClosers = null;
+
+            if (symbols != null && symbols.Length > 0 && rootBlockLastIndex >= 0)
             {
-                cur.BlocksToClose = ListPool<List<SymbolRef>>.Rent();
+                foreach (SymbolRef symbol in symbols)
+                {
+                    if (
+                        symbol != null
+                        && symbol.IsToBeClosed
+                        && symbol.IndexValue <= rootBlockLastIndex
+                    )
+                    {
+                        rootClosers ??= ListPool<SymbolRef>.Rent();
+                        rootClosers.Add(symbol);
+                    }
+                }
             }
-            else
+
+            if (cur.BlocksToClose != null)
             {
                 // Return all inner lists before clearing the outer list
                 foreach (List<SymbolRef> innerList in cur.BlocksToClose)
@@ -2164,65 +2194,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     ListPool<SymbolRef>.Return(innerList);
                 }
                 cur.BlocksToClose.Clear();
-            }
 
-            if (cur.ToBeClosedIndices == null)
-            {
-                cur.ToBeClosedIndices = HashSetPool<int>.Rent();
-            }
-            else
-            {
-                cur.ToBeClosedIndices.Clear();
-            }
-
-            SymbolRef[] symbols = i.SymbolList;
-
-            if (symbols == null || symbols.Length == 0)
-            {
-                return;
-            }
-
-            int rootBlockLastIndex = i.NumVal2;
-            if (rootBlockLastIndex < 0)
-            {
-                return;
-            }
-
-            List<SymbolRef> rootClosers = null;
-
-            foreach (SymbolRef symbol in symbols)
-            {
-                if (
-                    symbol != null
-                    && symbol.IsToBeClosed
-                    && symbol.IndexValue <= rootBlockLastIndex
-                )
-                {
-                    rootClosers ??= ListPool<SymbolRef>.Rent();
-                    rootClosers.Add(symbol);
-                    cur.ToBeClosedIndices.Add(symbol.IndexValue);
-                }
-            }
-
-            if (rootClosers != null && rootClosers.Count > 0)
-            {
-                cur.BlocksToClose.Add(rootClosers);
-            }
-            else
-            {
-                // Return unused pooled list if we allocated one but it's empty
-                ListPool<SymbolRef>.Return(rootClosers);
-                if (cur.BlocksToClose.Count == 0)
+                if (rootClosers == null)
                 {
                     ListPool<List<SymbolRef>>.Return(cur.BlocksToClose);
                     cur.BlocksToClose = null;
                 }
             }
-
-            if (cur.ToBeClosedIndices.Count == 0)
+            else if (rootClosers != null)
             {
-                HashSetPool<int>.Return(cur.ToBeClosedIndices);
-                cur.ToBeClosedIndices = null;
+                cur.BlocksToClose = ListPool<List<SymbolRef>>.Rent();
+            }
+
+            if (rootClosers != null)
+            {
+                cur.BlocksToClose.Add(rootClosers);
+
+                if (cur.ToBeClosedIndices == null)
+                {
+                    cur.ToBeClosedIndices = HashSetPool<int>.Rent();
+                }
+                else
+                {
+                    cur.ToBeClosedIndices.Clear();
+                }
+
+                foreach (SymbolRef symbol in rootClosers)
+                {
+                    cur.ToBeClosedIndices.Add(symbol.IndexValue);
+                }
+            }
+            else
+            {
+                ListPool<SymbolRef>.Return(rootClosers);
+                if (cur.ToBeClosedIndices != null)
+                {
+                    cur.ToBeClosedIndices.Clear();
+                    HashSetPool<int>.Return(cur.ToBeClosedIndices);
+                    cur.ToBeClosedIndices = null;
+                }
             }
         }
 

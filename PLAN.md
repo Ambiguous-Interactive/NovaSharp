@@ -31,13 +31,13 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    storage; multi-value round trips keep one owned yield tuple (#279).
    `new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete)`
    retains 80,998 B after the loop-stack, callback-state, lazy-`io`-handle, and
-   native-`require` reductions ([#281](https://github.com/Ambiguous-Interactive/NovaSharp/issues/281),
-   [#286](https://github.com/Ambiguous-Interactive/NovaSharp/issues/286)).
+   native-`require` reductions (#281, #286).
+   Ordinary calls with no to-be-closed locals no longer rent pooled block-close
+   state; `fib(30)` fell from 1,255 ms to 765 ms and Hanoi from 17.6 ms to
+   11.0 ms, leaving 13.8x and 14.2x NLua gaps.
    Profile a compact hot/cold frame split before renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
-   Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B
-   after warmup, `new Script()` retains less than 90 KiB (81 KiB after session
-   244), coroutine create stays under 1 KiB (592 B after session 241), and
-   Lua coroutine resume with 0–4 arguments stays at 0 B after warmup.
+   Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
+   `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).

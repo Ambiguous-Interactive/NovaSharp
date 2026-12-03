@@ -6,7 +6,7 @@ All inspected files/types follow naming expectations (PascalCase for types/metho
 
 ## Namespace Prefix Summary
 
-- WallstopStudios.NovaSharp: 803 (93.05% of 863)
-- NovaSharp: 27 (3.13% of 863)
-- <other>: 33 (3.82% of 863)
-- <total>: 863
+- WallstopStudios.NovaSharp: 802 (93.04% of 862)
+- NovaSharp: 27 (3.13% of 862)
+- <other>: 33 (3.83% of 862)
+- <total>: 862
