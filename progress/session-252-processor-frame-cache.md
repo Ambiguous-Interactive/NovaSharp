@@ -14,7 +14,7 @@ change owns only the processor frame lifecycle.
 
 Keep a bounded processor-local LIFO of spare `CallStackItem` frames:
 
-- `Processor` owns up to 64 retained frames. `RentCallFrame` takes from the local
+- `Processor` owns up to 32 retained frames (allocated with the processor, outside the opcode path). `RentCallFrame` takes from the local
   cache before touching `CallStackItemPool`; `ReturnCallFrame` resets and caches
   frames while the processor still has parent frames.
 - Rents are lock-free: the count is decremented by CAS and each slot is claimed
@@ -33,7 +33,7 @@ Keep a bounded processor-local LIFO of spare `CallStackItem` frames:
   retention, tail-call reuse, coroutine unwind, and close handling are unchanged.
 
 This removes the uncontended `SpinLock`/clock/accounting sequence from all but
-the first frame rent of a top-level call and overflow beyond 64 frames.
+the first frame rent of a top-level call and overflow beyond 32 frames.
 
 ## Measurements
 

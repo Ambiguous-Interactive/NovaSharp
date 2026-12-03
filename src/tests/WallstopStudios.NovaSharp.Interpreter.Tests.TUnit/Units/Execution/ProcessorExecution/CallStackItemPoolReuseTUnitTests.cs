@@ -133,6 +133,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             LuaValue result = script.DoString(
                 @"
+                local probe = probe or function() end
                 local function recurse(n)
                     if n == 0 then return 0 end
                     local value = recurse(n - 1)
@@ -145,7 +146,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
             await Assert.That(retainedDuringCall).IsGreaterThan(0).ConfigureAwait(false);
-            await Assert.That(retainedDuringCall).IsLessThanOrEqualTo(64).ConfigureAwait(false);
+            await Assert.That(retainedDuringCall).IsLessThanOrEqualTo(32).ConfigureAwait(false);
             await Assert.That(retainedAfterTrim).IsEqualTo(0).ConfigureAwait(false);
             await Assert
                 .That(retainedBytesAfterTrim)
@@ -189,10 +190,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             LuaValue result = script.DoString(
                 @"
+                local startTrimmer = startTrimmer or function() end
+                local function touch(n)
+                    if n == 0 then return 0 end
+                    return touch(n - 1)
+                end
                 local function recurse(n)
                     if n == 0 then return 0 end
                     local value = recurse(n - 1)
-                    if n == 128 then startTrimmer() end
+                    if n == 128 then
+                        startTrimmer()
+                        touch(32)
+                    end
                     return value + 1
                 end
                 return recurse(256)

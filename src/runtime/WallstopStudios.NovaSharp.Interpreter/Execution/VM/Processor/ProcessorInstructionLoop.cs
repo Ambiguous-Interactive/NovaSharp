@@ -4592,17 +4592,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
+            CallStackItem[] retained = _retainedCallFrames;
+            if (retained == null)
+            {
+                CallStackItemPool.Return(frame);
+                return;
+            }
+
             bool lockTaken = false;
             _retainedCallFrameLock.Enter(ref lockTaken);
             try
             {
-                CallStackItem[] retained = _retainedCallFrames;
-                if (retained == null)
-                {
-                    retained = new CallStackItem[MaxRetainedCallFrames];
-                    Volatile.Write(ref _retainedCallFrames, retained);
-                }
-
                 int count = _retainedCallFrameCount;
                 if (count < retained.Length)
                 {

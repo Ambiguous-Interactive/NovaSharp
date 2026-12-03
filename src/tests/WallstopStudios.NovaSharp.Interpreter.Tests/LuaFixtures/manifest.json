@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
   "total_snippets": 2175,
-  "novasharp_only": 526,
-  "comparable": 1649,
+  "novasharp_only": 524,
+  "comparable": 1651,
   "by_version": {
-    "5.1": 1070,
-    "5.2": 788,
-    "5.3": 1036,
-    "5.4": 1152,
-    "5.5": 1201
+    "5.1": 1072,
+    "5.2": 790,
+    "5.3": 1038,
+    "5.4": 1154,
+    "5.5": 1203
   },
   "snippets": [
     {
@@ -24253,18 +24253,30 @@
     },
     {
       "path": "CallStackItemPoolReuseTUnitTests/ActiveCallRetainsAndTrimsSpareFrames.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:124",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:134",
       "test": "CallStackItemPoolReuseTUnitTests.ActiveCallRetainsAndTrimsSpareFrames",
-      "lua_versions": [],
-      "novasharp_only": true,
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     },
     {
       "path": "CallStackItemPoolReuseTUnitTests/ConcurrentTrimDoesNotCorruptActiveCall.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:190",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:191",
       "test": "CallStackItemPoolReuseTUnitTests.ConcurrentTrimDoesNotCorruptActiveCall",
-      "lua_versions": [],
-      "novasharp_only": true,
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     }
   ]
