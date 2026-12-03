@@ -54,5 +54,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(result.Tuple[0].Number).IsEqualTo(6050d).ConfigureAwait(false);
             await Assert.That(result.Tuple[1].Number).IsEqualTo(7050d).ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DeepRecursionVarargsAndCapturedClosuresKeepFramesIsolated(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local function descend(depth, ...)
+                    local count = select('#', ...)
+                    local first = ...
+                    local offset = depth
+                    if depth == 0 then
+                        return function() return count, (first or 0) + offset end
+                    end
+                    return descend(depth - 1, depth, first)
+                end
+
+                local total, sum = 0, 0
+                for i = 1, 50 do
+                    local f = descend(20, i)
+                    local count, value = f()
+                    total = total + count
+                    sum = sum + value
+                end
+
+                return total, sum
+                "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].Number).IsEqualTo(100d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(50d).ConfigureAwait(false);
+        }
     }
 }

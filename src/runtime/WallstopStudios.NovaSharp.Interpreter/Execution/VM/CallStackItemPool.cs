@@ -1,7 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Threading;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -16,9 +15,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// to avoid heap allocations on each call.
     /// </para>
     /// <para>
-    /// The pool is a bounded process-wide <see cref="ConcurrentQueue{T}"/>. Rent/Return are lock-free
-    /// and trim operations drain the queue immediately, so critical/idle trim keeps its process-wide
-    /// contract without a thread-local window or a Monitor lock.
+    /// The pool is a bounded process-wide multi-producer/multi-consumer ring. Slots are allocated
+    /// once with the type, so steady-state rent/return cycles allocate nothing. Trim operations
+    /// drain the ring immediately and are serialized with each other, so a critical trim can never
+    /// race an idle trim and leave retained frames behind.
     /// </para>
     /// <para>
     /// Usage pattern with automatic cleanup:
@@ -39,6 +39,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private const int EstimatedItemBytes = 128;
         private const int EstimatedValueSlotBytes = 48;
         private const int LocalScopeHeaderBytes = 24;
+        private const int SlotMask = MaxPoolSize - 1;
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
 
         [ThreadStatic]
@@ -60,8 +61,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         private static readonly Action<CallStackItem> ReturnToPool = item => Return(item);
-        private static readonly ConcurrentQueue<PoolEntry> Pool = new();
-        private static int RetainedCount;
+
+        // Bounded MPMC ring (Vyukov). Like every lock-free ring, a producer claims a position and
+        // publishes the slot through its sequence number; a consumer claims a position and releases
+        // the slot for the next lap. Positions and sequences wrap after int.MaxValue operations and
+        // are compared as unchecked differences, so wrapping stays correct.
+        private static readonly Slot[] Slots = CreateSlots();
+
+        // Host-only; serializes idle and critical trims so a critical trim always sees every frame
+        // that a concurrent idle trim decided to keep.
+        private static readonly object TrimSyncRoot = new();
+        private static int EnqueuePosition;
+        private static int DequeuePosition;
         private static long TrimCount;
         private static long DroppedCount;
         private static long PeakRetainedBytes;
@@ -69,6 +80,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         static CallStackItemPool()
         {
             SharedPoolRegistry.Register(new CallStackItemPoolTrimTarget());
+        }
+
+        private struct Slot
+        {
+            internal PoolEntry _entry;
+            internal int _sequence;
         }
 
         private readonly struct PoolEntry
@@ -105,6 +122,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        private static Slot[] CreateSlots()
+        {
+            Slot[] slots = new Slot[MaxPoolSize];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                slots[i]._sequence = i;
+            }
+
+            return slots;
+        }
+
         /// <summary>
         /// Gets a pooled <see cref="CallStackItem"/> and outputs it for immediate use.
         /// </summary>
@@ -126,9 +154,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </remarks>
         public static CallStackItem Rent()
         {
-            if (Pool.TryDequeue(out PoolEntry entry))
+            if (TryDequeue(out PoolEntry entry))
             {
-                Interlocked.Decrement(ref RetainedCount);
                 return entry.Item;
             }
 
@@ -148,19 +175,88 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             item.Reset();
 
-            // Reserve a slot before enqueueing so concurrent returns can never exceed the cap.
-            int reserved = Interlocked.Increment(ref RetainedCount);
-            if (reserved <= MaxPoolSize)
+            int scopeBytes = GetRetainedLocalScopeBytes(item);
+            if (!TryEnqueue(item, SharedPoolRegistry.Clock.GetTimestamp(), scopeBytes))
             {
-                int scopeBytes = GetRetainedLocalScopeBytes(item);
-                Pool.Enqueue(
-                    new PoolEntry(item, SharedPoolRegistry.Clock.GetTimestamp(), scopeBytes)
-                );
-                return;
+                Interlocked.Increment(ref DroppedCount);
             }
+        }
 
-            Interlocked.Decrement(ref RetainedCount);
-            Interlocked.Increment(ref DroppedCount);
+        private static bool TryEnqueue(CallStackItem item, long returnedAt, int scopeBytes)
+        {
+            int position = Volatile.Read(ref EnqueuePosition);
+            while (true)
+            {
+                int index = position & SlotMask;
+                int sequence = Volatile.Read(ref Slots[index]._sequence);
+                int difference = unchecked(sequence - position);
+                if (difference == 0)
+                {
+                    if (
+                        Interlocked.CompareExchange(
+                            ref EnqueuePosition,
+                            unchecked(position + 1),
+                            position
+                        ) == position
+                    )
+                    {
+                        Slots[index]._entry = new PoolEntry(item, returnedAt, scopeBytes);
+                        Volatile.Write(ref Slots[index]._sequence, unchecked(position + 1));
+                        return true;
+                    }
+
+                    position = Volatile.Read(ref EnqueuePosition);
+                }
+                else if (difference < 0)
+                {
+                    return false;
+                }
+                else
+                {
+                    position = Volatile.Read(ref EnqueuePosition);
+                }
+            }
+        }
+
+        private static bool TryDequeue(out PoolEntry entry)
+        {
+            int position = Volatile.Read(ref DequeuePosition);
+            while (true)
+            {
+                int index = position & SlotMask;
+                int sequence = Volatile.Read(ref Slots[index]._sequence);
+                int difference = unchecked(sequence - (position + 1));
+                if (difference == 0)
+                {
+                    if (
+                        Interlocked.CompareExchange(
+                            ref DequeuePosition,
+                            unchecked(position + 1),
+                            position
+                        ) == position
+                    )
+                    {
+                        entry = Slots[index]._entry;
+                        Slots[index]._entry = default;
+                        Volatile.Write(
+                            ref Slots[index]._sequence,
+                            unchecked(position + MaxPoolSize)
+                        );
+                        return true;
+                    }
+
+                    position = Volatile.Read(ref DequeuePosition);
+                }
+                else if (difference < 0)
+                {
+                    entry = default;
+                    return false;
+                }
+                else
+                {
+                    position = Volatile.Read(ref DequeuePosition);
+                }
+            }
         }
 
         private static long EstimateLocalScopeBytes(int length)
@@ -184,12 +280,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolStatistics GetStatistics()
         {
-            PoolEntry[] entries = Pool.ToArray();
-            int retainedCount = entries.Length;
-            long retainedScopeBytes = 0L;
-            for (int i = 0; i < entries.Length; i++)
+            int enqueuePosition = Volatile.Read(ref EnqueuePosition);
+            int dequeuePosition = Volatile.Read(ref DequeuePosition);
+            int retainedCount = unchecked(enqueuePosition - dequeuePosition);
+            if (retainedCount < 0 || retainedCount > MaxPoolSize)
             {
-                retainedScopeBytes += entries[i].ScopeBytes;
+                retainedCount = Math.Min(Math.Max(retainedCount, 0), MaxPoolSize);
+            }
+
+            long retainedScopeBytes = 0L;
+            for (int i = 0; i < retainedCount; i++)
+            {
+                int index = unchecked(dequeuePosition + i) & SlotMask;
+                retainedScopeBytes += Slots[index]._entry.ScopeBytes;
             }
 
             long retainedBytes = ((long)retainedCount * EstimatedItemBytes) + retainedScopeBytes;
@@ -206,15 +309,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal static PoolTrimResult Trim(PoolTrimLevel level)
         {
-            Interlocked.Increment(ref TrimCount);
-            return level == PoolTrimLevel.Idle ? TrimIdle() : TrimCritical();
+            lock (TrimSyncRoot)
+            {
+                Interlocked.Increment(ref TrimCount);
+                return level == PoolTrimLevel.Idle ? TrimIdle() : TrimCritical();
+            }
         }
 
         private static PoolTrimResult TrimCritical()
         {
             int trimmedCount = 0;
             long trimmedScopeBytes = 0L;
-            while (Pool.TryDequeue(out PoolEntry entry))
+            while (TryDequeue(out PoolEntry entry))
             {
                 trimmedCount++;
                 trimmedScopeBytes += entry.ScopeBytes;
@@ -222,7 +328,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (trimmedCount > 0)
             {
-                Interlocked.Add(ref RetainedCount, -trimmedCount);
+                Interlocked.Add(ref DroppedCount, trimmedCount);
             }
 
             return new PoolTrimResult(
@@ -238,7 +344,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             List<PoolEntry> kept = new();
             int trimmedCount = 0;
             long trimmedScopeBytes = 0L;
-            while (Pool.TryDequeue(out PoolEntry entry))
+            while (TryDequeue(out PoolEntry entry))
             {
                 if (now - entry.ReturnedAt >= idleTimeoutTicks)
                 {
@@ -253,12 +359,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             for (int i = 0; i < kept.Count; i++)
             {
-                Pool.Enqueue(kept[i]);
+                PoolEntry entry = kept[i];
+                if (!TryEnqueue(entry.Item, entry.ReturnedAt, entry.ScopeBytes))
+                {
+                    // A concurrent return can refill the ring while kept entries are re-enqueued.
+                    // Those frames are still released rather than retained.
+                    trimmedCount++;
+                    trimmedScopeBytes += entry.ScopeBytes;
+                }
             }
 
             if (trimmedCount > 0)
             {
-                Interlocked.Add(ref RetainedCount, -trimmedCount);
+                Interlocked.Add(ref DroppedCount, trimmedCount);
             }
 
             return new PoolTrimResult(

@@ -23,6 +23,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             const int FramesPerWorker = 32;
             CallStackItemPool.Trim(PoolTrimLevel.Critical);
 
+            // Seed the ring so the workers exercise concurrent dequeue, not only allocation.
+            for (int i = 0; i < CallStackItemPool.MaxPoolSize; i++)
+            {
+                CallStackItemPool.Return(CallStackItemPool.Rent());
+            }
+
             CallStackItem[][] rented = new CallStackItem[Workers][];
             using Barrier barrier = new(Workers);
             Task[] tasks = new Task[Workers];
@@ -89,10 +95,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         public async Task ConcurrentRentReturnWithTrimsKeepsFramesUsable()
         {
             const int Workers = 4;
-            const int Iterations = 2_000;
+            const int Iterations = 20_000;
             CallStackItemPool.Trim(PoolTrimLevel.Critical);
 
-            using CancellationTokenSource stop = new();
             Task[] workers = new Task[Workers];
             for (int worker = 0; worker < Workers; worker++)
             {
@@ -115,19 +120,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 });
             }
 
-            Task trimmer = Task.Run(() =>
+            Task allWorkers = Task.WhenAll(workers);
+            while (!allWorkers.IsCompleted)
             {
-                while (!stop.IsCancellationRequested)
-                {
-                    CallStackItemPool.Trim(PoolTrimLevel.Idle);
-                    CallStackItemPool.Trim(PoolTrimLevel.Critical);
-                    Thread.Sleep(1);
-                }
-            });
+                CallStackItemPool.Trim(PoolTrimLevel.Idle);
+                CallStackItemPool.Trim(PoolTrimLevel.Critical);
+                await Task.Delay(1).ConfigureAwait(false);
+            }
 
-            await Task.WhenAll(workers).ConfigureAwait(false);
-            await stop.CancelAsync().ConfigureAwait(false);
-            await trimmer.ConfigureAwait(false);
+            await allWorkers.ConfigureAwait(false);
 
             PoolStatistics after = CallStackItemPool.GetStatistics();
             await Assert
@@ -151,6 +152,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             }
 
             CallStackItemPool.Trim(PoolTrimLevel.Critical);
+            PoolStatistics drained = CallStackItemPool.GetStatistics();
+            await Assert.That(drained.RetainedCount).IsEqualTo(0).ConfigureAwait(false);
         }
     }
 }

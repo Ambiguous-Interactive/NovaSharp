@@ -32,8 +32,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    native-`require` reductions (#281, #286).
    Ordinary calls no longer rent pooled block-close state; the non-tail call
    path, inlining, direct yield dispatch, marker-free argument frames, and the
-   lock-free shared frame queue moved `fib(30)` from 1,255 ms to 555 ms and Hanoi
-   from 17.6 ms to 7.7 ms, leaving fib at 10.4x and Hanoi at 10.7x NLua.
+   lock-free shared frame ring moved `fib(30)` from 1,255 ms to 520 ms and Hanoi
+   from 17.6 ms to 7.8 ms, leaving fib at 9.9x and Hanoi at 10.8x NLua.
    Profile a compact hot/cold frame split before renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
