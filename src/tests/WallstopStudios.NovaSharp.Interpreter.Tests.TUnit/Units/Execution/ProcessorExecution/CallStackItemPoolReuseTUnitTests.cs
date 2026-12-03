@@ -1,5 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution
 {
+    using System;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -7,7 +9,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -94,6 +99,122 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(result.Tuple[0].Number).IsEqualTo(0d).ConfigureAwait(false);
             await Assert.That(result.Tuple[1].Number).IsEqualTo(1000d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ActiveCallRetainsAndTrimsSpareFrames(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            int retainedDuringCall = -1;
+            int retainedAfterTrim = -1;
+            long retainedBytesBeforeTrim = -1;
+            long retainedBytesAfterTrim = -1;
+            script.Globals.Set(
+                "probe",
+                LuaValue.NewCallback(
+                    script,
+                    (context, args) =>
+                    {
+                        Processor processor = script.GetMainProcessorForTests();
+                        retainedDuringCall = processor.RetainedCallFrameCountForTests;
+                        retainedBytesBeforeTrim = script
+                            .GetMemoryStatistics()
+                            .EstimatedRetainedBytes;
+                        script.TrimMemory(PoolTrimLevel.Critical);
+                        retainedAfterTrim = processor.RetainedCallFrameCountForTests;
+                        retainedBytesAfterTrim = script
+                            .GetMemoryStatistics()
+                            .EstimatedRetainedBytes;
+                        return LuaValue.Nil;
+                    },
+                    "probe"
+                )
+            );
+
+            LuaValue result = script.DoString(
+                @"
+                local probe = probe or function() end
+                local function recurse(n)
+                    if n == 0 then return 0 end
+                    local value = recurse(n - 1)
+                    if n == 32 then probe() end
+                    return value + 1
+                end
+                return recurse(64)
+                "
+            );
+
+            await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(retainedDuringCall).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert.That(retainedDuringCall).IsLessThanOrEqualTo(32).ConfigureAwait(false);
+            await Assert.That(retainedAfterTrim).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(retainedBytesAfterTrim)
+                .IsLessThan(retainedBytesBeforeTrim)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ConcurrentTrimDoesNotCorruptActiveCall()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            Processor processor = script.GetMainProcessorForTests();
+            using ManualResetEventSlim started = new(false);
+            using ManualResetEventSlim trimmed = new(false);
+            using ManualResetEventSlim stop = new(false);
+            bool trimmedWhileActive = false;
+            Task trimmer = Task.Run(() =>
+            {
+                started.Wait();
+                while (!stop.IsSet)
+                {
+                    processor.TrimRetainedCallFrames();
+                    trimmed.Set();
+                }
+            });
+            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+            {
+                started.Set();
+                stop.Set();
+                trimmer.GetAwaiter().GetResult();
+            });
+            script.Globals.Set(
+                "startTrimmer",
+                LuaValue.NewCallback(
+                    script,
+                    (context, args) =>
+                    {
+                        started.Set();
+                        trimmedWhileActive = trimmed.Wait(TimeSpan.FromSeconds(10));
+                        return LuaValue.Nil;
+                    },
+                    "startTrimmer"
+                )
+            );
+
+            LuaValue result = script.DoString(
+                @"
+                local startTrimmer = startTrimmer or function() end
+                local function touch(n)
+                    if n == 0 then return 0 end
+                    return touch(n - 1)
+                end
+                local function recurse(n)
+                    if n == 0 then return 0 end
+                    local value = recurse(n - 1)
+                    if n == 128 then
+                        startTrimmer()
+                        touch(32)
+                    end
+                    return value + 1
+                end
+                return recurse(256)
+                "
+            );
+
+            await Assert.That(result.AsInteger()).IsEqualTo(256).ConfigureAwait(false);
+            await Assert.That(trimmedWhileActive).IsTrue().ConfigureAwait(false);
         }
     }
 }

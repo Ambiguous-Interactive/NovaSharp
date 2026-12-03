@@ -698,9 +698,31 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 {
                     _compilationCache.Clear();
                 }
+
+                _mainProcessor.TrimRetainedCallFrames();
+                TrimCoroutineRetainedCallFrames();
             }
 
             return SharedPoolRegistry.Trim(level);
+        }
+
+        private void TrimCoroutineRetainedCallFrames()
+        {
+            lock (_coroutinesForMemoryStatisticsSyncRoot)
+            {
+                for (int i = _coroutinesForMemoryStatistics.Count - 1; i >= 0; i--)
+                {
+                    WeakReference<Coroutine> reference = _coroutinesForMemoryStatistics[i];
+                    if (reference.TryGetTarget(out Coroutine coroutine))
+                    {
+                        coroutine.TrimRetainedCallFramesForMemoryStatistics();
+                    }
+                    else
+                    {
+                        _coroutinesForMemoryStatistics.RemoveAt(i);
+                    }
+                }
+            }
         }
 
         /// <summary>

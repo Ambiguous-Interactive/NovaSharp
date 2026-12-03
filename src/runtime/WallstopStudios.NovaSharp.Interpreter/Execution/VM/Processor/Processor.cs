@@ -20,6 +20,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
+        private const int MaxRetainedCallFrames = 32;
+        private CallStackItem[] _retainedCallFrames;
+        private int _retainedCallFrameCount;
+        private SpinLock _retainedCallFrameLock = new(enableThreadOwnerTracking: false);
         private List<Processor> _coroutinesStack;
 
         private Table _globalTable;
@@ -384,6 +388,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 VmStackDefaults.ExecutionStackInitialCapacity,
                 script.Options.MaxVmCallStackSize
             );
+            _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _coroutinesStack = new List<Processor>();
 
             _debug = new DebugContext();
@@ -410,6 +415,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 VmStackDefaults.ExecutionStackInitialCapacity,
                 parentProcessor._executionStack.MaxCapacity
             );
+            _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
             _globalTable = parentProcessor._globalTable;
@@ -427,6 +433,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             _valueStack = recycleProcessor._valueStack;
             _executionStack = recycleProcessor._executionStack;
+            _retainedCallFrames = recycleProcessor._retainedCallFrames
+                ?? new CallStackItem[MaxRetainedCallFrames];
+            _retainedCallFrameCount = recycleProcessor._retainedCallFrameCount;
+            recycleProcessor._retainedCallFrames = null;
+            recycleProcessor._retainedCallFrameCount = 0;
 
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
@@ -1046,8 +1057,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             while (_executionStack.Count > 0)
             {
-                CallStackItemPool.Return(_executionStack.Pop());
+                ReturnCallFrame(_executionStack.Pop());
             }
+
+            DrainRetainedCallFrames();
         }
     }
 }
