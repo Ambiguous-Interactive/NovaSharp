@@ -1,7 +1,7 @@
 -- @lua-versions: 5.3, 5.4, 5.5
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:566
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:564
 -- @test: StringPackModuleTUnitTests.PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes
 -- Compatibility notes: Test targets Lua 5.3+; Lua 5.3+: string.pack (5.3+)
 local function hex(value)
@@ -17,7 +17,6 @@ local function hex(value)
                 end
 
                 return hex(string.pack('J', -1)),
-                    hex(string.pack('L', -1)),
                     hex(string.pack('T', -1)),
                     hex(string.pack('I8', -1)),
                     hex(string.pack('i8', -1)),

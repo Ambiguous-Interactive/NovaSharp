@@ -1,6 +1,6 @@
 -- @lua-versions: 5.3, 5.4, 5.5
 -- @novasharp-only: false
--- @expects-error: false
+-- @expects-error: true
 -- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:516
 -- @test: StringPackModuleTUnitTests.UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload
 -- Compatibility notes: Test targets Lua 5.3+; Lua 5.3+: math.type (5.3+); Lua 5.3+: math.maxinteger (5.3+); Lua 5.3+: math.mininteger (5.3+); Lua 5.3+: string.pack (5.3+); Lua 5.3+: string.unpack (5.3+)
@@ -17,10 +17,9 @@ local specs = {
 
                 local maxInteger = string.unpack('j', string.pack('j', math.maxinteger))
                 local minInteger = string.unpack('j', string.pack('j', math.mininteger))
-                local signedLong = string.unpack('l', string.pack('l', math.mininteger))
-                local unsignedLong = string.unpack('L', string.pack('L', -1))
-                local unsignedSize = string.unpack('T', string.pack('T', -1))
+                local unsignedInteger = string.unpack('J', string.pack('J', -1))
+                local explicitWide = string.unpack('i8', string.pack('i8', math.mininteger))
                 local bigEndian = string.unpack('>j', string.pack('>j', math.maxinteger))
                 local littleEndianJ = string.unpack('<J', string.pack('<J', math.mininteger))
-                return failures, maxInteger, minInteger, signedLong, unsignedLong,
-                    unsignedSize, bigEndian, littleEndianJ
+                return failures, maxInteger, minInteger, unsignedInteger, explicitWide,
+                    bigEndian, littleEndianJ

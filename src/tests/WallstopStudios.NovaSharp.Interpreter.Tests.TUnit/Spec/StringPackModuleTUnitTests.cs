@@ -528,13 +528,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
 
                 local maxInteger = string.unpack('j', string.pack('j', math.maxinteger))
                 local minInteger = string.unpack('j', string.pack('j', math.mininteger))
-                local signedLong = string.unpack('l', string.pack('l', math.mininteger))
-                local unsignedLong = string.unpack('L', string.pack('L', -1))
-                local unsignedSize = string.unpack('T', string.pack('T', -1))
+                local unsignedInteger = string.unpack('J', string.pack('J', -1))
+                local explicitWide = string.unpack('i8', string.pack('i8', math.mininteger))
                 local bigEndian = string.unpack('>j', string.pack('>j', math.maxinteger))
                 local littleEndianJ = string.unpack('<J', string.pack('<J', math.mininteger))
-                return failures, maxInteger, minInteger, signedLong, unsignedLong,
-                    unsignedSize, bigEndian, littleEndianJ
+                return failures, maxInteger, minInteger, unsignedInteger, explicitWide,
+                    bigEndian, littleEndianJ
                 "
             );
 
@@ -542,11 +541,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
             await Assert.That(tuple[0].AsInteger()).IsEqualTo(0);
             await Assert.That(tuple[1].AsInteger()).IsEqualTo(long.MaxValue);
             await Assert.That(tuple[2].AsInteger()).IsEqualTo(long.MinValue);
-            await Assert.That(tuple[3].AsInteger()).IsEqualTo(long.MinValue);
-            await Assert.That(tuple[4].AsInteger()).IsEqualTo(-1L);
-            await Assert.That(tuple[5].AsInteger()).IsEqualTo(-1L);
-            await Assert.That(tuple[6].AsInteger()).IsEqualTo(long.MaxValue);
-            await Assert.That(tuple[7].AsInteger()).IsEqualTo(long.MinValue);
+            await Assert.That(tuple[3].AsInteger()).IsEqualTo(-1L);
+            await Assert.That(tuple[4].AsInteger()).IsEqualTo(long.MinValue);
+            await Assert.That(tuple[5].AsInteger()).IsEqualTo(long.MaxValue);
+            await Assert.That(tuple[6].AsInteger()).IsEqualTo(long.MinValue);
             await Assert.That(tuple[1].LuaNumber.IsInteger).IsTrue();
             await Assert.That(tuple[2].LuaNumber.IsInteger).IsTrue();
         }
@@ -578,7 +576,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 end
 
                 return hex(string.pack('J', -1)),
-                    hex(string.pack('L', -1)),
                     hex(string.pack('T', -1)),
                     hex(string.pack('I8', -1)),
                     hex(string.pack('i8', -1)),
@@ -601,10 +598,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
             await Assert.That(tuple[1].String).IsEqualTo(allOnes8);
             await Assert.That(tuple[2].String).IsEqualTo(allOnes8);
             await Assert.That(tuple[3].String).IsEqualTo(allOnes8);
-            await Assert.That(tuple[4].String).IsEqualTo(allOnes8);
-            await Assert.That(tuple[5].String).IsEqualTo(allOnes16);
-            await Assert.That(tuple[6].String).IsEqualTo(lowOnesHighZeros);
-            for (int index = 7; index <= 11; index++)
+            await Assert.That(tuple[4].String).IsEqualTo(allOnes16);
+            await Assert.That(tuple[5].String).IsEqualTo(lowOnesHighZeros);
+            for (int index = 6; index <= 10; index++)
             {
                 await Assert.That(tuple[index].CastToBool()).IsTrue();
             }

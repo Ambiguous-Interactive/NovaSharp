@@ -47,7 +47,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
     [NovaSharpModule(Namespace = "string")]
     internal static class StringPackModule
     {
-        // Native sizes for platform-dependent types
+        // Native sizes for platform-dependent types.
+        //
+        // Reference Lua derives these from the host C ABI, so 'l'/'L' are 4 bytes on
+        // Windows and 8 bytes on 64-bit Unix. NovaSharp targets a single .NET/Unity
+        // runtime where `long` and `size_t` are always 64-bit, so 'l'/'L'/'T' stay
+        // deterministic across operating systems. Scripts that need a fixed width
+        // should use 'j'/'J' or an explicit 'i[n]'/'I[n]'.
         private const int NativeShortSize = sizeof(short);
         private const int NativeLongSize = sizeof(long);
         private const int NativeIntSize = sizeof(int);

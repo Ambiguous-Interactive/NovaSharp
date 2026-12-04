@@ -24380,30 +24380,6 @@
       "expects_error": false
     },
     {
-      "path": "StringPackModuleTUnitTests/PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:566",
-      "test": "StringPackModuleTUnitTests.PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes",
-      "lua_versions": [
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "StringPackModuleTUnitTests/UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:516",
-      "test": "StringPackModuleTUnitTests.UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload",
-      "lua_versions": [
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "StringPackModuleTUnitTests/UnpackWideIntegerFieldsEnforceExtensionBytes.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:624",
       "test": "StringPackModuleTUnitTests.UnpackWideIntegerFieldsEnforceExtensionBytes",
@@ -24438,6 +24414,30 @@
       ],
       "novasharp_only": false,
       "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:564",
+      "test": "StringPackModuleTUnitTests.PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:516",
+      "test": "StringPackModuleTUnitTests.UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
     }
   ]
 }
