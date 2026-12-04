@@ -4293,13 +4293,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (obj.Type == DataType.Table)
                 {
-                    if (!isMultiIndex)
+                    if (
+                        !isMultiIndex
+                        && obj.Table.TrySetExistingValue(
+                            idx,
+                            value,
+                            i.HasValue ? i.StringKeyHash : -1
+                        )
+                    )
                     {
-                        if (!obj.Table.GetValue(idx).IsNil)
-                        {
-                            obj.Table.SetValue(idx, value);
-                            return instructionPtr;
-                        }
+                        return instructionPtr;
                     }
 
                     h = GetMetamethodRaw(obj, Metamethods.NewIndex);
@@ -4402,7 +4405,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (!isMultiIndex)
                     {
-                        LuaValue v = obj.Table.GetValue(idx);
+                        LuaValue v;
+                        if (i.HasValue && i.StringKeyHash >= 0 && idx.Type == DataType.String)
+                        {
+                            if (
+                                !obj.Table.TryRawGetStringHashed(idx.String, i.StringKeyHash, out v)
+                            )
+                            {
+                                v = obj.Table.GetValue(idx);
+                            }
+                        }
+                        else
+                        {
+                            v = obj.Table.GetValue(idx);
+                        }
 
                         if (!v.IsNil)
                         {

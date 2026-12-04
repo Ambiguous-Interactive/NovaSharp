@@ -34,7 +34,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    path, inlining, direct yield dispatch, marker-free argument frames, the
    shared frame stack, and a processor-local cache moved `fib(30)` from
    1,255 ms to 504–507 ms and Hanoi to 7.3–7.7 ms, leaving fib at ~9.1x and
-   Hanoi at ~9.2x NLua in same-run probes.
+   Hanoi at ~9.2x NLua. Cached field-key hashes and one-lookup existing writes
+   improved same-run `NBody` and field-write probes by ~20% and ~33%.
    Profile a compact hot/cold frame split before renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.

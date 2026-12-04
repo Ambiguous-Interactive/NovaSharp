@@ -219,6 +219,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Tries to get the value stored under the string <paramref name="key"/> using a hash
+        /// computed once for a compiled instruction's literal key.
+        /// </summary>
+        public bool TryGetStringHashed(string key, int hash, out LuaValue value)
+        {
+            int node = FindStringHashed(key, hash);
+            if (node >= 0)
+            {
+                value = _nodes[node].value;
+                return true;
+            }
+
+            value = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Computes the string-key hash used by this store so compiled instructions can cache it.
+        /// </summary>
+        internal static int ComputeStringHash(string key)
+        {
+            return HashString(key);
+        }
+
+        /// <summary>
         /// Tries to get the value stored under an arbitrary <paramref name="key"/> that is neither a
         /// string nor a positive integer.
         /// </summary>
@@ -270,6 +295,120 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             InsertNew(HashInt(key), LuaValue.FromNumber(key), value, key);
+            previous = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Updates the value stored under the positive integer <paramref name="key"/> when the entry
+        /// currently holds a non-nil value, without inserting a new entry.
+        /// </summary>
+        /// <returns>
+        /// <c>true</c> when an existing non-nil entry was updated. A missing entry, or an entry whose
+        /// value is nil, leaves the store unchanged and reports <c>false</c> so Lua's
+        /// <c>__newindex</c> path can run.
+        /// </returns>
+        public bool TrySetIntExisting(int key, LuaValue value, out LuaValue previous)
+        {
+            LuaValue[] array = _array;
+            if (array != null && (uint)(key - 1) < (uint)array.Length)
+            {
+                int slot = key - 1;
+                if (!IsArraySlotOccupied(slot))
+                {
+                    previous = LuaValue.Nil;
+                    return false;
+                }
+
+                previous = array[slot];
+                if (previous.IsNil)
+                {
+                    return false;
+                }
+
+                array[slot] = value;
+                return true;
+            }
+
+            int node = FindInt(key);
+            if (node >= 0)
+            {
+                previous = _nodes[node].value;
+                if (previous.IsNil)
+                {
+                    return false;
+                }
+
+                _nodes[node].value = value;
+                return true;
+            }
+
+            previous = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Updates the value stored under the string <paramref name="key"/> when the entry currently
+        /// holds a non-nil value, without inserting a new entry.
+        /// </summary>
+        public bool TrySetStringExisting(string key, LuaValue value, out LuaValue previous)
+        {
+            if (_buckets == null)
+            {
+                previous = LuaValue.Nil;
+                return false;
+            }
+
+            return TrySetStringExistingHashed(key, HashString(key), value, out previous);
+        }
+
+        /// <summary>
+        /// Updates the value stored under the string <paramref name="key"/> when the entry currently
+        /// holds a non-nil value, using a hash computed once for a compiled instruction's literal key.
+        /// </summary>
+        public bool TrySetStringExistingHashed(
+            string key,
+            int hash,
+            LuaValue value,
+            out LuaValue previous
+        )
+        {
+            int node = FindStringHashed(key, hash);
+            if (node >= 0)
+            {
+                previous = _nodes[node].value;
+                if (previous.IsNil)
+                {
+                    return false;
+                }
+
+                _nodes[node].value = value;
+                return true;
+            }
+
+            previous = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Updates the value stored under an arbitrary Lua key when the entry currently holds a
+        /// non-nil value, without inserting a new entry.
+        /// </summary>
+        public bool TrySetValueExisting(LuaValue key, LuaValue value, out LuaValue previous)
+        {
+            int node = FindValue(key);
+            if (node >= 0)
+            {
+                previous = _nodes[node].value;
+                if (previous.IsNil)
+                {
+                    return false;
+                }
+
+                _nodes[node].value = value;
+                return true;
+            }
+
             previous = LuaValue.Nil;
             return false;
         }
@@ -544,13 +683,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private int FindString(string key)
         {
+            if (_buckets == null)
+            {
+                return -1;
+            }
+
+            return FindStringHashed(key, HashString(key));
+        }
+
+        private int FindStringHashed(string key, int hash)
+        {
             int[] buckets = _buckets;
             if (buckets == null)
             {
                 return -1;
             }
 
-            int hash = HashString(key);
             Node[] nodes = _nodes;
             for (int i = buckets[hash & (buckets.Length - 1)] - 1; i >= 0; i = nodes[i].next)
             {

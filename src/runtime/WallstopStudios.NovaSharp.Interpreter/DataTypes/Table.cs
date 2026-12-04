@@ -475,6 +475,149 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Updates the value associated with an existing non-nil table entry without inserting a new
+        /// entry. This is the VM's raw-write fast path: a <c>false</c> result means the key is absent
+        /// (or holds nil), so the caller must run Lua's <c>__newindex</c> resolution before writing.
+        /// </summary>
+        /// <param name="key">The key to update.</param>
+        /// <param name="value">The value to store.</param>
+        /// <returns><c>true</c> when an existing non-nil entry was updated.</returns>
+        internal bool TrySetExistingValue(LuaValue key, LuaValue value)
+        {
+            return TrySetExistingValue(key, value, stringKeyHash: -1);
+        }
+
+        /// <summary>
+        /// Updates an existing non-nil table entry, reusing the hash of a compiled string-key
+        /// instruction when one is available.
+        /// </summary>
+        internal bool TrySetExistingValue(LuaValue key, LuaValue value, int stringKeyHash)
+        {
+            if (key.IsNilOrNan())
+            {
+                return false;
+            }
+
+            bool valueNeedsOwnershipCheck = NeedsOwnershipCheck(value);
+
+            if (key.Type == DataType.String)
+            {
+                if (valueNeedsOwnershipCheck && !HasExistingStringEntry(key.String, stringKeyHash))
+                {
+                    return false;
+                }
+
+                if (valueNeedsOwnershipCheck)
+                {
+                    this.CheckScriptOwnership(value);
+                }
+
+                bool updated =
+                    stringKeyHash >= 0
+                        ? _storage.TrySetStringExistingHashed(
+                            key.String,
+                            stringKeyHash,
+                            value,
+                            out LuaValue previousHashed
+                        )
+                        : _storage.TrySetStringExisting(key.String, value, out previousHashed);
+                if (!updated && stringKeyHash >= 0)
+                {
+                    // The hash is an internal optimization; a stale or mismatched hash must not
+                    // turn an existing entry into a __newindex call.
+                    updated = _storage.TrySetStringExisting(key.String, value, out previousHashed);
+                }
+
+                if (updated)
+                {
+                    OnEntryWritten(true, previousHashed, value, false, 0, -1);
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (key.Type == DataType.Number)
+            {
+                int idx = GetIntegralKey(key.Number);
+
+                if (idx > 0)
+                {
+                    if (valueNeedsOwnershipCheck && !HasExistingIntEntry(idx))
+                    {
+                        return false;
+                    }
+
+                    if (valueNeedsOwnershipCheck)
+                    {
+                        this.CheckScriptOwnership(value);
+                    }
+
+                    if (_storage.TrySetIntExisting(idx, value, out LuaValue previousInt))
+                    {
+                        OnEntryWritten(true, previousInt, value, true, idx, -1);
+                        return true;
+                    }
+
+                    return false;
+                }
+
+                key = NormalizeNumericHashKey(key);
+            }
+
+            // Reference keys can cross script boundaries, so probe first: a missing key must
+            // reach __newindex without an ownership validation that the old path deferred to
+            // the eventual raw write.
+            if (!HasExistingValueEntry(key))
+            {
+                return false;
+            }
+
+            this.CheckScriptOwnership(key);
+            if (valueNeedsOwnershipCheck)
+            {
+                this.CheckScriptOwnership(value);
+            }
+
+            if (_storage.TrySetValueExisting(key, value, out LuaValue previousValue))
+            {
+                OnEntryWritten(true, previousValue, value, false, 0, -1);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool NeedsOwnershipCheck(LuaValue value)
+        {
+            return value.Type == DataType.Tuple || value.ScriptPrivateResource != null;
+        }
+
+        private bool HasExistingStringEntry(string key, int stringKeyHash)
+        {
+            bool found =
+                stringKeyHash >= 0
+                    ? _storage.TryGetStringHashed(key, stringKeyHash, out LuaValue existing)
+                    : _storage.TryGetString(key, out existing);
+            if (!found && stringKeyHash >= 0)
+            {
+                found = _storage.TryGetString(key, out existing);
+            }
+
+            return found && !existing.IsNil;
+        }
+
+        private bool HasExistingIntEntry(int key)
+        {
+            return _storage.TryGetInt(key, out LuaValue existing) && !existing.IsNil;
+        }
+
+        private bool HasExistingValueEntry(LuaValue key)
+        {
+            return _storage.TryGetValue(key, out LuaValue existing) && !existing.IsNil;
+        }
+
+        /// <summary>
         /// Sets the value associated with the specified key.
         /// </summary>
         /// <param name="key">The key.</param>
@@ -602,6 +745,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             return _storage.TryGetString(key, out value);
+        }
+
+        /// <summary>
+        /// Tries to get the value associated with a compiled string literal key using its
+        /// precomputed table hash.
+        /// </summary>
+        internal bool TryRawGetStringHashed(string key, int hash, out LuaValue value)
+        {
+            if (key == null)
+            {
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            return _storage.TryGetStringHashed(key, hash, out value);
         }
 
         /// <summary>
