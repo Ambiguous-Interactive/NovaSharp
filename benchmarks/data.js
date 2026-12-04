@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796337046951,
+  "lastUpdate": 1796345943354,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -8350,6 +8350,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 425.543,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b166fb3f18b684712895606766aba3bbc36ac60f",
+          "message": "perf: sort plain numeric tables through a pooled snapshot (#208) (#301)\n\n## Summary\n\n- Lua 5.3+ keeps the live indexed `table.sort` whenever a hook can\nobserve the sequence: a comparator, a table metatable, or an active\nsandbox instruction budget.\n- For a plain table whose elements in `1..#t` are all numbers and whose\nlength is between 16 and 4,096, `table.sort` now copies the values into\na pooled snapshot, runs the same PUC partition sequence, and writes the\nresult back. The same algorithm preserves equal-value ordering, mixed\ninteger/float representations, signed zero, and NaN while avoiding a\ntable lookup per comparison.\n- Non-numeric tables and tables with metatables fail the scan and use\nthe existing live path unchanged. The sandbox path stays live so\ninstruction accounting is identical; a new test trips the budget through\na 64-element plain numeric sort.\n- Removes the completed throughput item from `PLAN.md`.\n\nCloses #208.\n\n## Measurements\n\nSame host, Linux x64, pinned CPU, Release CLI, five alternating runs.\nWorkload: 256 sorts of freshly generated 2,048-element integer tables.\n\n| Workload | Main `d2b2d6d2` median | This branch median | Change |\n| --- | ---: | ---: | ---: |\n| Random integer tables | 0.500 s | 0.305 s | -39% |\n| Pre-sorted integer tables | 0.251 s | 0.202 s | -19% |\n| Custom comparator | 4.76–5.40 s | 3.55–5.32 s | unchanged within noise\n|\n\nAllocation probe over 10,000 calls: both main and this branch report\n`96.00 B/op` for the generic host call boundary (`noop` baseline) and\n`0.00 B/op` additional allocation for `table.sort`. The pooled snapshot\nadds no per-sort allocation after warmup.\n\n## Testing\n\n- `./scripts/test/quick.sh --full` — 16,826 passed, 0 failed (Linux\nx64).\n- Focused TUnit: `TableSort` 22/22 and `SandboxTableSort` 3/3.\n- Lua corpus, no new mismatches and no new/changed both-error entries:\n  - 5.1: 1,073 match / 237 both-error / 0 mismatch\n  - 5.2: 863 / 179 / 0\n  - 5.3: 1,049 / 293 / 0\n- 5.4: 1,171 / 302 / 2 (the two pre-existing local-reference mismatches\nin\n`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`\nand\n`ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`)\n  - 5.5: 1,224 / 314 / 0\n- `python3 scripts/quality/test_build_gates.py` — 15/15 passed.\n- CSharpier check and `bash ./scripts/dev/pre-commit.sh` — clean.\n- New fixtures run against reference Lua 5.3, 5.4, and 5.5; outputs\ninclude equal integer/float pairs, signed zero, integers above 2^53, and\nNaN.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` — 0\nwarnings, 0 errors.\n- VM hot-path allocation lint, CSharpier, Markdown lint, and pre-commit\nall clean.\n\n## Checklist\n\n- [x] Updated `PLAN.md` by removing the completed plain-sort throughput\nitem; the design and measurements live in\n`progress/session-254-plain-sort-fast-path.md`.\n- [x] No helper scripts were added or changed.\n- [x] Local verification commands and results are listed above.\n- [ ] PR CI is pending on push; will be watched to green.\n- [ ] Sticky benchmark and Lua comparison comments will be reviewed when\nCI updates them.",
+          "timestamp": "2026-12-03T16:46:00-08:00",
+          "tree_id": "f4d7c556e24746e162d7ba7f4131321b93453e4f",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/b166fb3f18b684712895606766aba3bbc36ac60f"
+        },
+        "date": 1796345942864,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 256.226,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 307.208,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 302.444,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 400.88,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 480.068,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 478.073,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 439.923,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 500.816,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 502.839,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 479.445,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 556.826,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 552.396,
             "unit": "ns",
             "extra": ""
           }
