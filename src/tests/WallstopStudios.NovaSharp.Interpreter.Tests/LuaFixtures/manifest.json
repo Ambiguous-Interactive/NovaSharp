@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2188,
-  "novasharp_only": 525,
+  "total_snippets": 2189,
+  "novasharp_only": 526,
   "comparable": 1663,
   "by_version": {
     "5.1": 1076,
@@ -24381,7 +24381,7 @@
     },
     {
       "path": "StringPackModuleTUnitTests/UnpackWideIntegerFieldsEnforceExtensionBytes.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:624",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:637",
       "test": "StringPackModuleTUnitTests.UnpackWideIntegerFieldsEnforceExtensionBytes",
       "lua_versions": [
         "5.3",
@@ -24393,14 +24393,10 @@
     },
     {
       "path": "StringPackModuleTUnitTests/UnpackLengthPrefixedStringRejectsWrappedLength.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:660",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:682",
       "test": "StringPackModuleTUnitTests.UnpackLengthPrefixedStringRejectsWrappedLength",
-      "lua_versions": [
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
+      "lua_versions": [],
+      "novasharp_only": true,
       "expects_error": false
     },
     {
@@ -24417,7 +24413,7 @@
     },
     {
       "path": "StringPackModuleTUnitTests/PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:564",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:566",
       "test": "StringPackModuleTUnitTests.PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes",
       "lua_versions": [
         "5.3",
@@ -24438,6 +24434,18 @@
       ],
       "novasharp_only": false,
       "expects_error": true
+    },
+    {
+      "path": "StringPackModuleTUnitTests/PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:744",
+      "test": "StringPackModuleTUnitTests.PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
     }
   ]
 }

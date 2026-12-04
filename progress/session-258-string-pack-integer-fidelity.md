@@ -58,17 +58,26 @@ Measured against `lua5.3`, `lua5.4`, and `lua5.5` on this host.
   rejected for `i`/`I`/`s`/`!`, `c0` stays legal, `X` validates its source option
   (including rejecting `c`), and alignments must be powers of two.
 - Lua 5.3 accepts an unterminated `z` value (reads to the end of the data); Lua
-  5.4+ keeps reporting `unfinished string for format 'z'`.
-- Argument errors use reference Lua's wording (`got nil` for `luaL_check*`,
-  `bad argument #2 to 'pack' (...)` for range failures, `missing size for format
-  option 'c'`, `data string too short`, `unfinished string for format 'z'`).
+  5.4+ keeps reporting `unfinished string for format 'z'`, and both validate the
+  cursor before searching so repeated `z` fields cannot leak a CLR exception.
+- Argument errors use reference Lua's wording and name the *current* argument
+  (`got nil` for `luaL_check*`, `bad argument #N to 'pack' (...)` for range and
+  string failures, `missing size for format option 'c'`, `data string too short`,
+  `unfinished string for format 'z'`).
+- Numerals follow `getnum`, so an oversized size leaves trailing digits as format
+  options instead of wrapping, and `packsize` rejects accumulator overflow with
+  `format result too large`.
+- `CheckAvailable` compares against the remaining length instead of adding, so a
+  `2^31-1` `s4` prefix reports `data string too short` rather than overflowing.
+- Native `long`/`size_t` stay 64-bit on every host (documented in
+  `StringPackModule`); the fixtures therefore assert only fixed-width formats.
 
 ## Verification
 
 - Red→green: the four new TUnit tests reported **12 failures** on unmodified
   `f5fd7c75` and pass on the branch.
-- `./scripts/test/quick.sh` — **16,884 passed, 0 failed**.
-- Focused `StringPackModule` — 81/81 across Lua 5.3/5.4/5.5.
+- `./scripts/test/quick.sh` — **16,887 passed, 0 failed**.
+- Focused `StringPackModule` — 84/84 across Lua 5.3/5.4/5.5.
 - Lua corpus with reference interpreters and `--enforce` semantics:
   - 5.1: 1,075 match / 237 both-error / **0 mismatch**
   - 5.2: 865 / 179 / **0**
@@ -89,11 +98,13 @@ Measured against `lua5.3`, `lua5.4`, and `lua5.5` on this host.
 
 ## Remaining
 
-- One Lua 5.3 divergence remains deliberately unmatched: reference 5.3 reports
+- Two divergences remain deliberately unmatched: reference 5.3 reports
   `string.unpack("s")` with a `0xFFFFFFFFFFFFFFFF` length prefix as
-  `memory allocation error: block too big`, while NovaSharp reports
-  `bad argument #2 to 'unpack' (data string too short)`. Emulating a host
-  allocation failure is not desirable, so the clearer diagnostic stays.
+  `memory allocation error: block too big` (NovaSharp reports
+  `bad argument #2 to 'unpack' (data string too short)`), and Lua 5.5 widened its
+  format numeral limit beyond NovaSharp's int-sized format buffers. Emulating a
+  host allocation failure is not desirable, and the 5.3/5.4 numeral contract is
+  matched exactly.
 - The A5 frame-lifecycle experiment from #307 is not the remaining throughput
   cost; packed instruction/chunk storage (A2) remains the next measured step.
 

@@ -178,11 +178,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'c': // Fixed-size string
                     {
                         int size = ParseRequiredSize(fmt, ref i);
+                        int argumentIndex = argIndex;
                         string str = GetStringArg(args, argIndex++, "pack");
                         if (str.Length > size)
                         {
                             throw ScriptRuntimeException.BadArgument(
-                                1,
+                                argumentIndex,
                                 "pack",
                                 "string longer than given size"
                             );
@@ -200,11 +201,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'z': // Zero-terminated string
                     {
+                        int argumentIndex = argIndex;
                         string str = GetStringArg(args, argIndex++, "pack");
                         if (ContainsNullChar(str))
                         {
                             throw ScriptRuntimeException.BadArgument(
-                                1,
+                                argumentIndex,
                                 "pack",
                                 "string contains zeros"
                             );
@@ -219,11 +221,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     {
                         int size = ParseOptionalSize(fmt, ref i, NativeSizeT);
                         ValidateIntegerSize(size);
+                        int argumentIndex = argIndex;
                         string str = GetStringArg(args, argIndex++, "pack");
                         long length = str.Length;
                         if (size < LuaIntegerSize && (ulong)length >= (1UL << (size * 8)))
                         {
-                            throw new ScriptRuntimeException(
+                            throw ScriptRuntimeException.BadArgument(
+                                argumentIndex,
+                                "pack",
                                 "string length does not fit in given size"
                             );
                         }
@@ -421,7 +426,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'z': // Zero-terminated string
                     {
-                        int nullPos = data.IndexOf('\0', pos);
+                        if (pos > data.Length)
+                        {
+                            throw ScriptRuntimeException.BadArgument(
+                                1,
+                                "unpack",
+                                "data string too short"
+                            );
+                        }
+
+                        int nullPos = pos < data.Length ? data.IndexOf('\0', pos) : -1;
+                        string value;
                         if (nullPos < 0)
                         {
                             if (requireZeroTerminator)
@@ -433,13 +448,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                                 );
                             }
 
-                            nullPos = data.Length;
+                            // Lua 5.3 reads an unterminated field to the end of the data and
+                            // advances one past it, so a following field reports a short data
+                            // string instead of reading stale bytes.
+                            value = data.Substring(pos);
+                            pos = data.Length + 1;
                         }
+                        else
+                        {
+                            value = data.Substring(pos, nullPos - pos);
+                            pos = nullPos + 1;
+                        }
+
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewString(
-                            data.Substring(pos, nullPos - pos)
-                        );
-                        pos = nullPos + 1;
+                        resultsBuffer[resultCount++] = LuaValue.NewString(value);
                         break;
                     }
 
@@ -596,26 +618,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'b':
                     case 'B':
-                        size += 1;
+                        size = AddFormatSize(size, 1, 0, "packsize");
                         break;
 
                     case 'h':
                     case 'H':
-                        size += NativeShortSize;
+                        size = AddFormatSize(size, NativeShortSize, 0, "packsize");
                         break;
 
                     case 'l':
                     case 'L':
-                        size += NativeLongSize;
+                        size = AddFormatSize(size, NativeLongSize, 0, "packsize");
                         break;
 
                     case 'j':
                     case 'J':
-                        size += LuaIntegerSize;
+                        size = AddFormatSize(size, LuaIntegerSize, 0, "packsize");
                         break;
 
                     case 'T':
-                        size += NativeSizeT;
+                        size = AddFormatSize(size, NativeSizeT, 0, "packsize");
                         break;
 
                     case 'i':
@@ -623,27 +645,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     {
                         int intSize = ParseOptionalSize(fmt, ref i, NativeIntSize);
                         ValidateIntegerSize(intSize);
-                        size += intSize;
+                        size = AddFormatSize(size, intSize, 0, "packsize");
                         break;
                     }
 
                     case 'f':
-                        size += 4;
+                        size = AddFormatSize(size, 4, 0, "packsize");
                         break;
 
                     case 'd':
                     case 'n':
-                        size += 8;
+                        size = AddFormatSize(size, 8, 0, "packsize");
                         break;
 
                     case 'c':
                     {
                         int strSize = ParseRequiredSize(fmt, ref i);
-                        size += strSize;
+                        size = AddFormatSize(size, strSize, 0, "packsize");
                         break;
                     }
 
-                    case 'z':
                     case 's':
                     {
                         // Parse the width first so an out-of-range size reports the same
@@ -658,8 +679,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         );
                     }
 
+                    case 'z':
+                        // 'z' has no width operand; a following digit is the next option.
+                        throw ScriptRuntimeException.BadArgument(
+                            0,
+                            "packsize",
+                            "variable-length format"
+                        );
+
                     case 'x':
-                        size += 1;
+                        size = AddFormatSize(size, 1, 0, "packsize");
                         break;
 
                     case 'X':
@@ -667,7 +696,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         int alignSize = ParseAlignmentSource(fmt, ref i, "packsize");
                         int alignment = ComputeAlignment(alignSize, maxAlignment, size, "packsize");
                         int padding = (alignment - (size % alignment)) % alignment;
-                        size += padding;
+                        size = AddFormatSize(size, padding, 0, "packsize");
                         break;
                     }
 
@@ -748,6 +777,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         )
         {
             int requiredSize = writePos + needed;
+            if (requiredSize < 0)
+            {
+                throw ScriptRuntimeException.BadArgument(0, "pack", "format result too large");
+            }
+
             if (requiredSize <= capacity)
             {
                 return;
@@ -819,13 +853,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return size;
         }
 
+        /// <summary>
+        /// Accumulates a pack/packsize contribution, mirroring reference Lua's
+        /// <c>totalsize &lt;= MAXSIZE - size</c> guard so an oversized format cannot wrap.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int AddFormatSize(int total, int size, int alignment, string funcName)
+        {
+            int contribution = size + alignment;
+            if (contribution < 0 || total > int.MaxValue - contribution)
+            {
+                throw ScriptRuntimeException.BadArgument(0, funcName, "format result too large");
+            }
+
+            return total + contribution;
+        }
+
         private static int ParseNumeral(string fmt, ref int index, ref bool hasDigits)
         {
+            const int MaxNumeral = (int.MaxValue - 9) / 10;
             int size = 0;
             while (index + 1 < fmt.Length && char.IsDigit(fmt[index + 1]))
             {
                 hasDigits = true;
                 size = (size * 10) + (fmt[++index] - '0');
+                if (size > MaxNumeral)
+                {
+                    // Reference Lua's getnum stops accumulating at this point and lets the
+                    // remaining digits be read as format options, which reports the first
+                    // stray digit instead of silently wrapping this size.
+                    break;
+                }
             }
 
             return size;
@@ -916,11 +974,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             bool littleEndian
         )
         {
+            int argumentIndex = argIndex;
             long value = GetIntegerArg(args, argIndex, "pack");
             argIndex++;
 
             bool isUnsigned = IsUnsignedFormatOption(format);
-            ValidatePackRange(value, size, isUnsigned);
+            ValidatePackRange(value, size, isUnsigned, argumentIndex);
 
             EnsureCapacity(ref buffer, ref capacity, writePos, size);
             WriteInteger(
@@ -933,8 +992,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             );
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ValidatePackRange(long value, int size, bool isUnsigned)
+        private static void ValidatePackRange(
+            long value,
+            int size,
+            bool isUnsigned,
+            int argumentIndex
+        )
         {
             if (isUnsigned)
             {
@@ -948,8 +1011,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                 if (value < 0 || (ulong)value >= (1UL << (size * 8)))
                 {
-                    throw new ScriptRuntimeException(
-                        "bad argument #2 to 'pack' (unsigned overflow)"
+                    throw ScriptRuntimeException.BadArgument(
+                        argumentIndex,
+                        "pack",
+                        "unsigned overflow"
                     );
                 }
 
@@ -964,7 +1029,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             long limit = 1L << ((size * 8) - 1);
             if (value < -limit || value >= limit)
             {
-                throw new ScriptRuntimeException("bad argument #2 to 'pack' (integer overflow)");
+                throw ScriptRuntimeException.BadArgument(argumentIndex, "pack", "integer overflow");
             }
         }
 
@@ -1159,7 +1224,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ThrowIfUnavailable(string data, int pos, int needed)
         {
-            if ((uint)pos > (uint)data.Length || pos + needed > data.Length)
+            // Compare against the remaining length rather than adding, so a huge
+            // length prefix cannot overflow into a negative "available" value.
+            if ((uint)pos > (uint)data.Length || needed < 0 || needed > data.Length - pos)
             {
                 throw ScriptRuntimeException.BadArgument(1, "unpack", "data string too short");
             }

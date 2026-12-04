@@ -532,6 +532,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 local explicitWide = string.unpack('i8', string.pack('i8', math.mininteger))
                 local bigEndian = string.unpack('>j', string.pack('>j', math.maxinteger))
                 local littleEndianJ = string.unpack('<J', string.pack('<J', math.mininteger))
+                print('subtype', failures, maxInteger, minInteger, unsignedInteger,
+                    explicitWide, bigEndian, littleEndianJ)
                 return failures, maxInteger, minInteger, unsignedInteger, explicitWide,
                     bigEndian, littleEndianJ
                 "
@@ -575,6 +577,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                     return not pcall(fn)
                 end
 
+                local results = {
+                    hex(string.pack('J', -1)),
+                    hex(string.pack('T', -1)),
+                    hex(string.pack('I8', -1)),
+                    hex(string.pack('i8', -1)),
+                    hex(string.pack('i16', -1)),
+                    hex(string.pack('I16', -1)),
+                    tostring(rejected(function() return string.pack('B', -1) end)),
+                    tostring(rejected(function() return string.pack('H', -1) end)),
+                    tostring(rejected(function() return string.pack('I4', -1) end)),
+                    tostring(rejected(function() return string.pack('b', 128) end)),
+                    tostring(rejected(function() return string.pack('i4', 2147483648) end)),
+                }
+
+                print('pack', table.concat(results, '|'))
                 return hex(string.pack('J', -1)),
                     hex(string.pack('T', -1)),
                     hex(string.pack('I8', -1)),
@@ -626,6 +643,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                     return not pcall(string.unpack, spec, data)
                 end
 
+                local results = {
+                    string.unpack('I16', ff8 .. z8),
+                    string.unpack('i16', ff8 .. ff8),
+                    tostring(rejected('i16', ff8 .. z8)),
+                    tostring(rejected('I16', ff8 .. ff8)),
+                    tostring(rejected('I16', ff8 .. z8:sub(2) .. string.char(1))),
+                }
+
+                print('wide', table.concat(results, '|'))
                 return string.unpack('I16', ff8 .. z8),
                     string.unpack('i16', ff8 .. ff8),
                     rejected('i16', ff8 .. z8),
@@ -659,6 +685,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 local ok, message = pcall(string.unpack, 's', huge)
                 local wide = string.rep(string.char(255), 16) .. 'abc'
                 local wideOk, wideMessage = pcall(string.unpack, 's16', wide)
+                print('length', ok, message, wideOk, wideMessage)
                 return ok, message, wideOk, wideMessage
                 "
             );
@@ -701,6 +728,58 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
             {
                 await Assert.That(tuple[1].String).IsEqualTo("abc");
             }
+        }
+
+        /// <summary>
+        /// Guards the format-parsing and diagnostic fixes found in review of #310: overflow-safe
+        /// numerals, per-argument error indices, and cursor safety for repeated <c>z</c> fields.
+        /// </summary>
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local function describe(fn, needle)
+                    local ok, value = pcall(fn)
+                    if ok then return 'ok' end
+                    return tostring(string.find(tostring(value), needle, 1, true) ~= nil)
+                end
+
+                -- Not printed: Lua 5.5 widened the numeral limit beyond NovaSharp's
+                -- int-sized format buffers, so the value is asserted per version in C#.
+                local cOverflowOk = pcall(string.packsize, 'c4294967296')
+                print('z0', describe(function() return string.packsize('z0') end, 'variable-length'))
+                print('bb', describe(function() return string.pack('bb', 0, 128) end, '#3'))
+                print('bB', describe(function() return string.pack('bB', 0, -1) end, '#3'))
+                print('bc1', describe(function() return string.pack('bc1', 0, 'xx') end, '#3'))
+                print('bz', describe(function() return string.pack('bz', 0, 'a\0b') end, '#3'))
+                print('s1', describe(function() return string.pack('s1', string.rep('a', 256)) end, '#2'))
+
+                local zzOk, zzMessage = pcall(string.unpack, 'zz', 'abc')
+                local s4Ok, s4Message = pcall(string.unpack, 's4', string.char(255, 255, 255, 127) .. 'abc')
+                local zzNeedle = _VERSION == 'Lua 5.3' and 'data string too short' or 'unfinished string'
+                print(
+                    'cursors',
+                    tostring(zzOk),
+                    tostring(string.find(tostring(zzMessage), zzNeedle, 1, true) ~= nil),
+                    tostring(s4Ok),
+                    tostring(string.find(tostring(s4Message), 'data string too short', 1, true) ~= nil)
+                )
+                return zzOk, s4Ok, cOverflowOk
+                "
+            );
+
+            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            await Assert.That(tuple[0].CastToBool()).IsFalse();
+            await Assert.That(tuple[1].CastToBool()).IsFalse();
+
+            // NovaSharp keeps int-sized format buffers on every profile, so an
+            // overflowing numeral is rejected even where Lua 5.5's size_t accepts it.
+            await Assert.That(tuple[2].CastToBool()).IsFalse();
         }
     }
 }

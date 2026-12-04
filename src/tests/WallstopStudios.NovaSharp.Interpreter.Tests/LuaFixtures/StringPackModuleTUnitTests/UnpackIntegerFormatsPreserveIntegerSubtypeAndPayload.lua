@@ -21,5 +21,7 @@ local specs = {
                 local explicitWide = string.unpack('i8', string.pack('i8', math.mininteger))
                 local bigEndian = string.unpack('>j', string.pack('>j', math.maxinteger))
                 local littleEndianJ = string.unpack('<J', string.pack('<J', math.mininteger))
+                print('subtype', failures, maxInteger, minInteger, unsignedInteger,
+                    explicitWide, bigEndian, littleEndianJ)
                 return failures, maxInteger, minInteger, unsignedInteger, explicitWide,
                     bigEndian, littleEndianJ
