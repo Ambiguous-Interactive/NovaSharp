@@ -1,7 +1,7 @@
 -- @lua-versions: 5.3, 5.4, 5.5
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:744
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:745
 -- @test: StringPackModuleTUnitTests.PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals
 -- Compatibility notes: Test targets Lua 5.3+; Lua 5.3+: string.pack (5.3+); Lua 5.3+: string.packsize (5.3+)
 local function describe(fn, needle)
@@ -10,9 +10,8 @@ local function describe(fn, needle)
                     return tostring(string.find(tostring(value), needle, 1, true) ~= nil)
                 end
 
-                -- Not printed: Lua 5.5 widened the numeral limit beyond NovaSharp's
-                -- int-sized format buffers, so the value is asserted per version in C#.
-                local cOverflowOk = pcall(string.packsize, 'c4294967296')
+                local cHugeOk, cHugeValue = pcall(string.packsize, 'c4294967296')
+                print('c-huge', tostring(cHugeOk), tostring(cHugeOk and cHugeValue or 'rejected'))
                 print('z0', describe(function() return string.packsize('z0') end, 'variable-length'))
                 print('bb', describe(function() return string.pack('bb', 0, 128) end, '#3'))
                 print('bB', describe(function() return string.pack('bB', 0, -1) end, '#3'))
@@ -30,4 +29,4 @@ local function describe(fn, needle)
                     tostring(s4Ok),
                     tostring(string.find(tostring(s4Message), 'data string too short', 1, true) ~= nil)
                 )
-                return zzOk, s4Ok, cOverflowOk
+                return zzOk, s4Ok, cHugeOk, cHugeValue

@@ -92,6 +92,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             int writePos = 0;
             int capacity = buffer.Length;
 
+            bool wideNumerals =
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                >= LuaCompatibilityVersion.Lua55;
             int argIndex = 1;
             bool littleEndian = BitConverter.IsLittleEndian; // Default to native
             int maxAlignment = DefaultAlignment;
@@ -115,7 +118,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         break;
 
                     case '!':
-                        maxAlignment = ParseOptionalSize(fmt, ref i, DefaultAlignment);
+                        maxAlignment = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            DefaultAlignment,
+                            wideNumerals
+                        );
                         break;
 
                     case 'b': // Signed byte
@@ -142,7 +150,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'i': // Signed int with optional size
                     case 'I': // Unsigned int with optional size
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize);
+                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize, wideNumerals);
                         ValidateIntegerSize(size);
                         PackInteger(
                             args,
@@ -177,7 +185,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'c': // Fixed-size string
                     {
-                        int size = ParseRequiredSize(fmt, ref i);
+                        long longSize = ParseRequiredSize(fmt, ref i, wideNumerals);
+                        if (longSize > int.MaxValue)
+                        {
+                            throw ScriptRuntimeException.BadArgument(
+                                0,
+                                "pack",
+                                "format result too large"
+                            );
+                        }
+
+                        int size = (int)longSize;
                         int argumentIndex = argIndex;
                         string str = GetStringArg(args, argIndex++, "pack");
                         if (str.Length > size)
@@ -219,7 +237,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 's': // Length-prefixed string
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT);
+                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals);
                         ValidateIntegerSize(size);
                         int argumentIndex = argIndex;
                         string str = GetStringArg(args, argIndex++, "pack");
@@ -245,8 +263,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'X': // Alignment padding
                     {
-                        int alignSize = ParseAlignmentSource(fmt, ref i, "pack");
-                        int alignment = ComputeAlignment(alignSize, maxAlignment, writePos, "pack");
+                        int alignSize = ParseAlignmentSource(fmt, ref i, "pack", wideNumerals);
+                        int alignment = ComputeAlignment(alignSize, maxAlignment, "pack");
                         int padding = (alignment - (writePos % alignment)) % alignment;
                         EnsureCapacity(ref buffer, ref capacity, writePos, padding);
                         for (int p = 0; p < padding; p++)
@@ -332,9 +350,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             int maxAlignment = DefaultAlignment;
             // Lua 5.3 reads a 'z' string to the end of the data when no terminator is
             // present; 5.4+ raises "unfinished string for format 'z'".
-            bool requireZeroTerminator =
-                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
-                >= LuaCompatibilityVersion.Lua54;
+            LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
+            bool requireZeroTerminator = resolvedVersion >= LuaCompatibilityVersion.Lua54;
+            bool wideNumerals = resolvedVersion >= LuaCompatibilityVersion.Lua55;
 
             for (int i = 0; i < fmt.Length; i++)
             {
@@ -355,7 +375,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         break;
 
                     case '!':
-                        maxAlignment = ParseOptionalSize(fmt, ref i, DefaultAlignment);
+                        maxAlignment = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            DefaultAlignment,
+                            wideNumerals
+                        );
                         break;
 
                     case 'b': // Signed byte
@@ -381,7 +406,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'i': // Signed int with optional size
                     case 'I': // Unsigned int with optional size
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize);
+                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize, wideNumerals);
                         ValidateIntegerSize(size);
                         CheckAvailable(data, pos, size);
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
@@ -414,7 +439,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'c': // Fixed-size string
                     {
-                        int size = ParseRequiredSize(fmt, ref i);
+                        long longSize = ParseRequiredSize(fmt, ref i, wideNumerals);
+                        if (longSize > int.MaxValue)
+                        {
+                            throw ScriptRuntimeException.BadArgument(
+                                1,
+                                "unpack",
+                                "data string too short"
+                            );
+                        }
+
+                        int size = (int)longSize;
                         CheckAvailable(data, pos, size);
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
                         resultsBuffer[resultCount++] = LuaValue.NewString(
@@ -467,7 +502,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 's': // Length-prefixed string
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT);
+                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals);
                         ValidateIntegerSize(size);
                         CheckAvailable(data, pos, size);
 
@@ -499,8 +534,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'X': // Alignment skip
                     {
-                        int alignSize = ParseAlignmentSource(fmt, ref i, "unpack");
-                        int alignment = ComputeAlignment(alignSize, maxAlignment, pos, "unpack");
+                        int alignSize = ParseAlignmentSource(fmt, ref i, "unpack", wideNumerals);
+                        int alignment = ComputeAlignment(alignSize, maxAlignment, "unpack");
                         int padding = (alignment - (pos % alignment)) % alignment;
                         CheckAvailable(data, pos, padding);
                         pos += padding;
@@ -597,7 +632,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             LuaValue fmtArg = args.AsType(executionContext, 0, "packsize", DataType.String, false);
             string fmt = fmtArg.String;
 
-            int size = 0;
+            bool wideNumerals =
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                >= LuaCompatibilityVersion.Lua55;
+            long size = 0;
             int maxAlignment = DefaultAlignment;
 
             for (int i = 0; i < fmt.Length; i++)
@@ -613,7 +651,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         break;
 
                     case '!':
-                        maxAlignment = ParseOptionalSize(fmt, ref i, DefaultAlignment);
+                        maxAlignment = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            DefaultAlignment,
+                            wideNumerals
+                        );
                         break;
 
                     case 'b':
@@ -643,7 +686,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'i':
                     case 'I':
                     {
-                        int intSize = ParseOptionalSize(fmt, ref i, NativeIntSize);
+                        int intSize = ParseOptionalSize(fmt, ref i, NativeIntSize, wideNumerals);
                         ValidateIntegerSize(intSize);
                         size = AddFormatSize(size, intSize, 0, "packsize");
                         break;
@@ -660,7 +703,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'c':
                     {
-                        int strSize = ParseRequiredSize(fmt, ref i);
+                        long strSize = ParseRequiredSize(fmt, ref i, wideNumerals);
                         size = AddFormatSize(size, strSize, 0, "packsize");
                         break;
                     }
@@ -670,7 +713,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         // Parse the width first so an out-of-range size reports the same
                         // "integral size" error reference Lua raises before packsize
                         // rejects the variable-length format.
-                        int prefixSize = ParseOptionalSize(fmt, ref i, NativeSizeT);
+                        int prefixSize = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals);
                         _ = prefixSize;
                         throw ScriptRuntimeException.BadArgument(
                             0,
@@ -693,9 +736,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'X':
                     {
-                        int alignSize = ParseAlignmentSource(fmt, ref i, "packsize");
-                        int alignment = ComputeAlignment(alignSize, maxAlignment, size, "packsize");
-                        int padding = (alignment - (size % alignment)) % alignment;
+                        int alignSize = ParseAlignmentSource(fmt, ref i, "packsize", wideNumerals);
+                        int alignment = ComputeAlignment(alignSize, maxAlignment, "packsize");
+                        int padding = (int)((alignment - (size % alignment)) % alignment);
                         size = AddFormatSize(size, padding, 0, "packsize");
                         break;
                     }
@@ -711,7 +754,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 }
             }
 
-            return LuaValue.NewNumber(size);
+            return LuaValue.NewInteger(size);
         }
 
         #region Helper Methods
@@ -824,27 +867,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// are read as a raw value, then <see cref="ValidateIntegerSize"/> applies the
         /// <c>[1,16]</c> limit. A missing numeral means "use the default".
         /// </summary>
-        private static int ParseOptionalSize(string fmt, ref int index, int defaultSize)
+        private static int ParseOptionalSize(
+            string fmt,
+            ref int index,
+            int defaultSize,
+            bool wideNumerals
+        )
         {
             bool hasDigits = false;
-            int size = ParseNumeral(fmt, ref index, ref hasDigits);
+            long size = ParseNumeral(fmt, ref index, ref hasDigits, wideNumerals);
             if (!hasDigits)
             {
                 return defaultSize;
             }
 
-            ValidateIntegerSize(size);
-            return size;
+            if (size > int.MaxValue)
+            {
+                throw ScriptRuntimeException.BadArgument(0, "pack", "format result too large");
+            }
+
+            ValidateIntegerSize((int)size);
+            return (int)size;
         }
 
         /// <summary>
         /// Parses the <c>c</c> size, mirroring reference Lua's <c>getnum(fmt, -1)</c>.
         /// Unlike the width-bearing options, <c>c0</c> is legal.
         /// </summary>
-        private static int ParseRequiredSize(string fmt, ref int index)
+        private static long ParseRequiredSize(string fmt, ref int index, bool wideNumerals)
         {
             bool hasDigits = false;
-            int size = ParseNumeral(fmt, ref index, ref hasDigits);
+            long size = ParseNumeral(fmt, ref index, ref hasDigits, wideNumerals);
             if (!hasDigits)
             {
                 throw new ScriptRuntimeException("missing size for format option 'c'");
@@ -858,10 +911,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// <c>totalsize &lt;= MAXSIZE - size</c> guard so an oversized format cannot wrap.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int AddFormatSize(int total, int size, int alignment, string funcName)
+        private static long AddFormatSize(long total, long size, int alignment, string funcName)
         {
-            int contribution = size + alignment;
-            if (contribution < 0 || total > int.MaxValue - contribution)
+            long contribution = size + alignment;
+            if (contribution < 0 || total > long.MaxValue - contribution)
             {
                 throw ScriptRuntimeException.BadArgument(0, funcName, "format result too large");
             }
@@ -869,19 +922,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return total + contribution;
         }
 
-        private static int ParseNumeral(string fmt, ref int index, ref bool hasDigits)
+        private static long ParseNumeral(
+            string fmt,
+            ref int index,
+            ref bool hasDigits,
+            bool wideNumerals
+        )
         {
-            const int MaxNumeral = (int.MaxValue - 9) / 10;
-            int size = 0;
+            // Mirrors reference Lua's getnum do-while: consume a digit, then stop when the
+            // accumulated value exceeds the profile's numeral limit so the remaining digits
+            // are read as format options. Lua 5.3/5.4 cap at (INT_MAX - 9) / 10; Lua 5.5's
+            // size_t limit maps onto the long range that NovaSharp's format sizes use.
+            long maxNumeral = wideNumerals ? (long.MaxValue - 9) / 10 : (int.MaxValue - 9) / 10;
+            long size = 0;
             while (index + 1 < fmt.Length && char.IsDigit(fmt[index + 1]))
             {
                 hasDigits = true;
-                size = (size * 10) + (fmt[++index] - '0');
-                if (size > MaxNumeral)
+                int digit = fmt[++index] - '0';
+                if (size > (long.MaxValue - digit) / 10)
                 {
-                    // Reference Lua's getnum stops accumulating at this point and lets the
-                    // remaining digits be read as format options, which reports the first
-                    // stray digit instead of silently wrapping this size.
+                    break;
+                }
+
+                size = (size * 10) + digit;
+                if (size > maxNumeral)
+                {
                     break;
                 }
             }
@@ -1253,7 +1318,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// reference validation in <c>getdetails</c>: a <c>c</c> option or a zero-size
         /// option cannot supply alignment.
         /// </summary>
-        private static int ParseAlignmentSource(string fmt, ref int index, string funcName)
+        private static int ParseAlignmentSource(
+            string fmt,
+            ref int index,
+            string funcName,
+            bool wideNumerals
+        )
         {
             if (index + 1 >= fmt.Length)
             {
@@ -1274,7 +1344,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 );
             }
 
-            int alignSize = GetAlignmentSize(alignOp, fmt, ref index, funcName);
+            int alignSize = GetAlignmentSize(alignOp, fmt, ref index, funcName, wideNumerals);
             if (alignSize <= 0)
             {
                 throw ScriptRuntimeException.BadArgument(
@@ -1291,12 +1361,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Enforces the reference alignment rules: clamp to the header maximum, reject
         /// non-power-of-two alignments, and report the padding needed to reach the boundary.
         /// </summary>
-        private static int ComputeAlignment(
-            int alignSize,
-            int maxAlignment,
-            int currentOffset,
-            string funcName
-        )
+        private static int ComputeAlignment(int alignSize, int maxAlignment, string funcName)
         {
             if (alignSize <= 1)
             {
@@ -1316,13 +1381,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return alignment;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int GetAlignmentSize(char op, string fmt, ref int index)
-        {
-            return GetAlignmentSize(op, fmt, ref index, "packsize");
-        }
-
-        private static int GetAlignmentSize(char op, string fmt, ref int index, string funcName)
+        private static int GetAlignmentSize(
+            char op,
+            string fmt,
+            ref int index,
+            string funcName,
+            bool wideNumerals
+        )
         {
             switch (op)
             {
@@ -1342,7 +1407,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     return NativeSizeT;
                 case 'i':
                 case 'I':
-                    return ParseOptionalSize(fmt, ref index, NativeIntSize);
+                    return ParseOptionalSize(fmt, ref index, NativeIntSize, wideNumerals);
                 case 'f':
                     return 4;
                 case 'd':

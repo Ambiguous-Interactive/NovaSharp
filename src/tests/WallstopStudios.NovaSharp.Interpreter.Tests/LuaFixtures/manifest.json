@@ -24401,7 +24401,7 @@
     },
     {
       "path": "StringPackModuleTUnitTests/UnpackZeroTerminatedStringWithoutTerminatorFollowsVersion.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:690",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:713",
       "test": "StringPackModuleTUnitTests.UnpackZeroTerminatedStringWithoutTerminatorFollowsVersion",
       "lua_versions": [
         "5.3",
@@ -24433,11 +24433,11 @@
         "5.5"
       ],
       "novasharp_only": false,
-      "expects_error": true
+      "expects_error": false
     },
     {
       "path": "StringPackModuleTUnitTests/PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:744",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:745",
       "test": "StringPackModuleTUnitTests.PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals",
       "lua_versions": [
         "5.3",

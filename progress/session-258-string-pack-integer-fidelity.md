@@ -64,9 +64,10 @@ Measured against `lua5.3`, `lua5.4`, and `lua5.5` on this host.
   (`got nil` for `luaL_check*`, `bad argument #N to 'pack' (...)` for range and
   string failures, `missing size for format option 'c'`, `data string too short`,
   `unfinished string for format 'z'`).
-- Numerals follow `getnum`, so an oversized size leaves trailing digits as format
-  options instead of wrapping, and `packsize` rejects accumulator overflow with
-  `format result too large`.
+- Numerals follow `getnum`: Lua 5.3/5.4 stop at `(INT_MAX - 9) / 10` and leave
+  trailing digits as format options, Lua 5.5 accumulates into the `long` range,
+  and `packsize` returns an integer total with a `format result too large`
+  overflow guard.
 - `CheckAvailable` compares against the remaining length instead of adding, so a
   `2^31-1` `s4` prefix reports `data string too short` rather than overflowing.
 - Native `long`/`size_t` stay 64-bit on every host (documented in
@@ -98,13 +99,11 @@ Measured against `lua5.3`, `lua5.4`, and `lua5.5` on this host.
 
 ## Remaining
 
-- Two divergences remain deliberately unmatched: reference 5.3 reports
+- One divergence remains deliberately unmatched: reference 5.3 reports
   `string.unpack("s")` with a `0xFFFFFFFFFFFFFFFF` length prefix as
-  `memory allocation error: block too big` (NovaSharp reports
-  `bad argument #2 to 'unpack' (data string too short)`), and Lua 5.5 widened its
-  format numeral limit beyond NovaSharp's int-sized format buffers. Emulating a
-  host allocation failure is not desirable, and the 5.3/5.4 numeral contract is
-  matched exactly.
+  `memory allocation error: block too big`, while NovaSharp reports
+  `bad argument #2 to 'unpack' (data string too short)`. Emulating a host
+  allocation failure is not desirable, so the clearer diagnostic stays.
 - The A5 frame-lifecycle experiment from #307 is not the remaining throughput
   cost; packed instruction/chunk storage (A2) remains the next measured step.
 

@@ -713,6 +713,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
             LuaValue result = script.DoString(
                 @"
                 local ok, valueOrMessage = pcall(string.unpack, 'z', 'abc')
+                print('z-unterminated', tostring(ok), tostring(ok and valueOrMessage or 'error'))
                 return ok, valueOrMessage
                 "
             );
@@ -749,9 +750,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                     return tostring(string.find(tostring(value), needle, 1, true) ~= nil)
                 end
 
-                -- Not printed: Lua 5.5 widened the numeral limit beyond NovaSharp's
-                -- int-sized format buffers, so the value is asserted per version in C#.
-                local cOverflowOk = pcall(string.packsize, 'c4294967296')
+                local cHugeOk, cHugeValue = pcall(string.packsize, 'c4294967296')
+                print('c-huge', tostring(cHugeOk), tostring(cHugeOk and cHugeValue or 'rejected'))
                 print('z0', describe(function() return string.packsize('z0') end, 'variable-length'))
                 print('bb', describe(function() return string.pack('bb', 0, 128) end, '#3'))
                 print('bB', describe(function() return string.pack('bB', 0, -1) end, '#3'))
@@ -769,7 +769,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                     tostring(s4Ok),
                     tostring(string.find(tostring(s4Message), 'data string too short', 1, true) ~= nil)
                 )
-                return zzOk, s4Ok, cOverflowOk
+                return zzOk, s4Ok, cHugeOk, cHugeValue
                 "
             );
 
@@ -777,9 +777,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
             await Assert.That(tuple[0].CastToBool()).IsFalse();
             await Assert.That(tuple[1].CastToBool()).IsFalse();
 
-            // NovaSharp keeps int-sized format buffers on every profile, so an
-            // overflowing numeral is rejected even where Lua 5.5's size_t accepts it.
-            await Assert.That(tuple[2].CastToBool()).IsFalse();
+            // Lua 5.5 widened the format numeral limit; 5.3 and 5.4 reject it.
+            bool wideNumerals = version >= LuaCompatibilityVersion.Lua55;
+            await Assert.That(tuple[2].CastToBool()).IsEqualTo(wideNumerals);
+            if (wideNumerals)
+            {
+                await Assert.That(tuple[3].AsInteger()).IsEqualTo(4294967296L);
+            }
         }
     }
 }
