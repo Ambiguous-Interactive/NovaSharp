@@ -32,8 +32,10 @@ between tests or future internal pool consumers.
   high-water clear for function frames. `BeginFn` turns `-1` into the function's
   slot count (including the valid zero-local case).
 - Added `ResetClearsManuallyPopulatedScopeWhenNoBeginFnRan` for the reset
-  contract and `ManualFrameResetKeepsDebugLocalsNil` for the pool + Lua
-  `debug.getlocal` path, with an extracted Lua fixture.
+  contract, `ManualFrameResetKeepsDebugLocalsNil` for the pool + Lua
+  `debug.getlocal` injection path, and
+  `DebugGetLocalReportsInScopeNilLocal` for a reference-valid executable fixture
+  that prints and returns the in-scope local name/value.
 
 The normalized call path is unchanged: normal functions still clear only the
 used prefix and the measured `fib(30)` / Hanoi times are unchanged.
@@ -42,7 +44,7 @@ used prefix and the measured `fib(30)` / Hanoi times are unchanged.
 
 - Friend-assembly probe against the fix branch:
   `same=True active=False value=nil`; `debug.getlocal(1,1) returns: x nil`.
-- `./scripts/test/quick.sh` — **16,864 passed, 0 failed**.
+- `./scripts/test/quick.sh` — **16,869 passed, 0 failed**.
 - Focused `CallStackItemPool` — 20/20.
 - Same-host pinned CPU probe: `fib(30)` 376.7–377.2 ms, 1,000 × `move(4)`
   Hanoi 5.37–5.40 ms; unchanged from #306.
@@ -54,8 +56,8 @@ used prefix and the measured `fib(30)` / Hanoi times are unchanged.
   - 5.4: 1,174 / 302 / 2 — the two pre-existing mismatches reproduce on
     unmodified `main`.
   - 5.5: 1,227 / 314 / 0
-  The new fixture runs under reference Lua 5.1–5.5 and NovaSharp with matching
-  empty output and exit code 0.
+  The new `DebugGetLocalReportsInScopeNilLocal` fixture prints `x nil` under
+  reference Lua 5.1–5.5 and NovaSharp, with exit code 0.
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity package
   built.
 - `dotnet tool run csharpier check .` and `bash ./scripts/dev/pre-commit.sh` —

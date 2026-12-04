@@ -24366,9 +24366,9 @@
       "expects_error": false
     },
     {
-      "path": "CallStackItemPoolReuseTUnitTests/ManualFrameResetKeepsDebugLocalsNil.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:45",
-      "test": "CallStackItemPoolReuseTUnitTests.ManualFrameResetKeepsDebugLocalsNil",
+      "path": "CallStackItemPoolReuseTUnitTests/DebugGetLocalReportsInScopeNilLocal.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:81",
+      "test": "CallStackItemPoolReuseTUnitTests.DebugGetLocalReportsInScopeNilLocal",
       "lua_versions": [
         "5.1",
         "5.2",

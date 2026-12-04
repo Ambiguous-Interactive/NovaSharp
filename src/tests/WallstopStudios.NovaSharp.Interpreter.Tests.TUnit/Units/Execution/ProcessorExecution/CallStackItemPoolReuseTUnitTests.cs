@@ -43,10 +43,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         {
             Script script = new(CoreModulePresets.Complete);
             LuaValue function = script.DoString(
-                @"return function()
-                    if false then local x = 1 end
-                    return debug.getlocal(1, 1)
-                end"
+                string.Concat(
+                    "return function()\n",
+                    "    if false then local x = 1 end\n",
+                    "    return debug.getlocal(1, 1)\n",
+                    "end\n"
+                )
             );
 
             Processor processor = script.GetMainProcessorForTests();
@@ -58,6 +60,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             processor.ClearCallStackForTests();
 
             LuaValue result = function.Function.Call();
+
+            // The out-of-scope local's reported name is a separate debugger divergence;
+            // this test only guards that the stale active value does not escape the pool.
+            if (result.Type == DataType.Tuple)
+            {
+                await Assert.That(result.Tuple[1].IsNil).IsTrue().ConfigureAwait(false);
+            }
+            else
+            {
+                await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DebugGetLocalReportsInScopeNilLocal(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"local function probe()
+                    local x
+                    return debug.getlocal(1, 1)
+                end
+                local name, value = probe()
+                print(name, value)
+                return name, value"
+            );
 
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(result.Tuple[0].String).IsEqualTo("x").ConfigureAwait(false);
