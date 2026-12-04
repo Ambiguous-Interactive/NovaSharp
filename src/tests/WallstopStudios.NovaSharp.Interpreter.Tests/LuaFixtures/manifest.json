@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2182,
+  "total_snippets": 2183,
   "novasharp_only": 525,
-  "comparable": 1657,
+  "comparable": 1658,
   "by_version": {
-    "5.1": 1075,
-    "5.2": 793,
-    "5.3": 1044,
-    "5.4": 1160,
-    "5.5": 1209
+    "5.1": 1076,
+    "5.2": 794,
+    "5.3": 1045,
+    "5.4": 1161,
+    "5.5": 1210
   },
   "snippets": [
     {
@@ -24358,6 +24358,20 @@
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/LuaValueTUnitTests.cs:78",
       "test": "LuaValueTUnitTests.LuaNumericPayloadsSurviveFunctionAndTableRoundTrips",
       "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/ManualFrameResetKeepsDebugLocalsNil.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:45",
+      "test": "CallStackItemPoolReuseTUnitTests.ManualFrameResetKeepsDebugLocalsNil",
+      "lua_versions": [
+        "5.1",
+        "5.2",
         "5.3",
         "5.4",
         "5.5"
