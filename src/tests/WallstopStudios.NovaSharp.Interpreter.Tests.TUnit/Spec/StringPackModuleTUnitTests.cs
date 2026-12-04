@@ -692,7 +692,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
 
             LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
             await Assert.That(tuple[0].CastToBool()).IsFalse();
-            await Assert.That(tuple[1].String).Contains("data string too short");
+            // Lua 5.3 turns a wrapped length into a failing allocation attempt; 5.4+
+            // reports the data string as too short.
+            string expectedLengthError =
+                version >= LuaCompatibilityVersion.Lua54
+                    ? "data string too short"
+                    : "memory allocation error: block too big";
+            await Assert.That(tuple[1].String).Contains(expectedLengthError);
             await Assert.That(tuple[2].CastToBool()).IsFalse();
             await Assert
                 .That(tuple[3].String)

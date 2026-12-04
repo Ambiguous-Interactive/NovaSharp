@@ -99,11 +99,12 @@ Measured against `lua5.3`, `lua5.4`, and `lua5.5` on this host.
 
 ## Remaining
 
-- One divergence remains deliberately unmatched: reference 5.3 reports
-  `string.unpack("s")` with a `0xFFFFFFFFFFFFFFFF` length prefix as
-  `memory allocation error: block too big`, while NovaSharp reports
-  `bad argument #2 to 'unpack' (data string too short)`. Emulating a host
-  allocation failure is not desirable, so the clearer diagnostic stays.
+- Lua 5.3's wrapped `s` length prefix (`0xFFFFFFFFFFFFFFFF`) reproduces the
+  reference `memory allocation error: block too big`; 5.4+ keeps
+  `bad argument #2 to 'unpack' (data string too short)`.
+- Lua 5.5 renders an out-of-range width as `integral size (-2147483648)`
+  because the reference casts `size_t` through `int`; NovaSharp reports the
+  true value (`integral size (2147483648)`). The error kind and limits match.
 - The A5 frame-lifecycle experiment from #307 is not the remaining throughput
   cost; packed instruction/chunk storage (A2) remains the next measured step.
 

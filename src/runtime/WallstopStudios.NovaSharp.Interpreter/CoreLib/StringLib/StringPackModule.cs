@@ -532,6 +532,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         long length = ReadLengthPrefix(data, ref pos, size, littleEndian);
                         if (length < 0 || length > int.MaxValue)
                         {
+                            if (length < 0 && !requireZeroTerminator)
+                            {
+                                // Lua 5.3 turns a wrapped length prefix into a failing
+                                // allocation attempt; 5.4+ reports the shorter data string.
+                                throw new ScriptRuntimeException(
+                                    "memory allocation error: block too big"
+                                );
+                            }
+
                             throw ScriptRuntimeException.BadArgument(
                                 1,
                                 "unpack",
