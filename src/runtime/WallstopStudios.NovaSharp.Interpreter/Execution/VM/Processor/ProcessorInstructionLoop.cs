@@ -596,6 +596,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ExecArgs(i);
                             break;
                         case OpCode.Ret:
+                            if (TryFastReturn(i, out int fastReturnPoint))
+                            {
+                                if (fastReturnPoint < 0)
+                                {
+                                    goto return_to_native_code;
+                                }
+
+                                instructionPtr = fastReturnPoint;
+                                continue;
+                            }
+
                             instructionPtr = ExecRet(i, instructionPtr);
                             if (instructionPtr == YieldSpecialTrap)
                             {
@@ -3085,6 +3096,61 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 ReturnCallFrame(csi);
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryFastReturn(Instruction i, out int returnPoint)
+        {
+            returnPoint = 0;
+            if (i.NumVal > 1)
+            {
+                return false;
+            }
+
+            CallStackItem csi = _executionStack.Peek();
+            if (
+                (csi.Flags & (OperatorCallFlags | CallStackItemFlags.CannotYield)) != 0
+                || csi.BlocksToClose != null
+                || csi.Continuation != null
+                || csi.ErrorHandler != null
+                || csi.DiscardResult
+            )
+            {
+                return false;
+            }
+
+            LuaValue returnValue;
+            if (i.NumVal == 0)
+            {
+                returnValue = LuaValue.Void;
+            }
+            else
+            {
+                returnValue = _valueStack.Peek();
+                if (
+                    returnValue.Type
+                    is DataType.Tuple
+                        or DataType.YieldRequest
+                        or DataType.TailCallRequest
+                )
+                {
+                    return false;
+                }
+
+                _valueStack.Pop();
+            }
+
+            int retpoint = csi.ReturnAddress;
+            _executionStack.Pop();
+            if (csi.BasePointer >= 0)
+            {
+                _valueStack.CropAtCount(csi.BasePointer);
+            }
+
+            _valueStack.Push(returnValue);
+            ReturnCallFrame(csi);
+            returnPoint = retpoint;
+            return true;
         }
 
         private int ExecRet(Instruction i, int instructionPtr)
