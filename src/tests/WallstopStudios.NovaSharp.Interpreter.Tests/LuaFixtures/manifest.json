@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2177,
+  "total_snippets": 2179,
   "novasharp_only": 524,
-  "comparable": 1653,
+  "comparable": 1655,
   "by_version": {
     "5.1": 1074,
     "5.2": 792,
-    "5.3": 1040,
-    "5.4": 1156,
-    "5.5": 1205
+    "5.3": 1042,
+    "5.4": 1158,
+    "5.5": 1207
   },
   "snippets": [
     {
@@ -24300,6 +24300,30 @@
       "lua_versions": [
         "5.1",
         "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableSortTUnitTests/SortPlainNumericSnapshotPreservesOrderingAndTypes.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/TableSortTUnitTests.cs:97",
+      "test": "TableSortTUnitTests.SortPlainNumericSnapshotPreservesOrderingAndTypes",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableSortTUnitTests/SortPlainNumericSnapshotMatchesLivePathForEqualValues.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/TableSortTUnitTests.cs:149",
+      "test": "TableSortTUnitTests.SortPlainNumericSnapshotMatchesLivePathForEqualValues",
+      "lua_versions": [
         "5.3",
         "5.4",
         "5.5"
