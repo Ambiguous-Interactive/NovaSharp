@@ -122,7 +122,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                             fmt,
                             ref i,
                             DefaultAlignment,
-                            wideNumerals
+                            wideNumerals,
+                            "pack"
                         );
                         break;
 
@@ -150,8 +151,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'i': // Signed int with optional size
                     case 'I': // Unsigned int with optional size
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize, wideNumerals);
-                        ValidateIntegerSize(size);
+                        int size = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            NativeIntSize,
+                            wideNumerals,
+                            "pack"
+                        );
+                        ValidateIntegerSize(size, "pack");
                         PackInteger(
                             args,
                             ref argIndex,
@@ -237,8 +244,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 's': // Length-prefixed string
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals);
-                        ValidateIntegerSize(size);
+                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals, "pack");
+                        ValidateIntegerSize(size, "pack");
                         int argumentIndex = argIndex;
                         string str = GetStringArg(args, argIndex++, "pack");
                         long length = str.Length;
@@ -379,7 +386,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                             fmt,
                             ref i,
                             DefaultAlignment,
-                            wideNumerals
+                            wideNumerals,
+                            "unpack"
                         );
                         break;
 
@@ -406,8 +414,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'i': // Signed int with optional size
                     case 'I': // Unsigned int with optional size
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize, wideNumerals);
-                        ValidateIntegerSize(size);
+                        int size = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            NativeIntSize,
+                            wideNumerals,
+                            "unpack"
+                        );
+                        ValidateIntegerSize(size, "unpack");
                         CheckAvailable(data, pos, size);
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
                         resultsBuffer[resultCount++] = CreateUnpackedInteger(
@@ -502,8 +516,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 's': // Length-prefixed string
                     {
-                        int size = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals);
-                        ValidateIntegerSize(size);
+                        int size = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            NativeSizeT,
+                            wideNumerals,
+                            "unpack"
+                        );
+                        ValidateIntegerSize(size, "unpack");
                         CheckAvailable(data, pos, size);
 
                         // Reference Lua reads the prefix with unpackInt, so a width wider than
@@ -655,7 +675,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                             fmt,
                             ref i,
                             DefaultAlignment,
-                            wideNumerals
+                            wideNumerals,
+                            "packsize"
                         );
                         break;
 
@@ -686,8 +707,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     case 'i':
                     case 'I':
                     {
-                        int intSize = ParseOptionalSize(fmt, ref i, NativeIntSize, wideNumerals);
-                        ValidateIntegerSize(intSize);
+                        int intSize = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            NativeIntSize,
+                            wideNumerals,
+                            "packsize"
+                        );
+                        ValidateIntegerSize(intSize, "packsize");
                         size = AddFormatSize(size, intSize, 0, "packsize");
                         break;
                     }
@@ -713,7 +740,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         // Parse the width first so an out-of-range size reports the same
                         // "integral size" error reference Lua raises before packsize
                         // rejects the variable-length format.
-                        int prefixSize = ParseOptionalSize(fmt, ref i, NativeSizeT, wideNumerals);
+                        int prefixSize = ParseOptionalSize(
+                            fmt,
+                            ref i,
+                            NativeSizeT,
+                            wideNumerals,
+                            "packsize"
+                        );
                         _ = prefixSize;
                         throw ScriptRuntimeException.BadArgument(
                             0,
@@ -871,7 +904,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             string fmt,
             ref int index,
             int defaultSize,
-            bool wideNumerals
+            bool wideNumerals,
+            string funcName
         )
         {
             bool hasDigits = false;
@@ -881,12 +915,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 return defaultSize;
             }
 
-            if (size > int.MaxValue)
-            {
-                throw ScriptRuntimeException.BadArgument(0, "pack", "format result too large");
-            }
-
-            ValidateIntegerSize((int)size);
+            ValidateIntegerSize(size, funcName);
             return (int)size;
         }
 
@@ -955,11 +984,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ValidateIntegerSize(int size)
+        private static void ValidateIntegerSize(long size, string funcName)
         {
             if (size < 1 || size > MaxStringPackSize)
             {
-                throw new ScriptRuntimeException(
+                throw ScriptRuntimeException.BadArgument(
+                    0,
+                    funcName,
                     ZString.Concat(
                         "integral size (",
                         size,
@@ -1407,7 +1438,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     return NativeSizeT;
                 case 'i':
                 case 'I':
-                    return ParseOptionalSize(fmt, ref index, NativeIntSize, wideNumerals);
+                    return ParseOptionalSize(fmt, ref index, NativeIntSize, wideNumerals, "None");
                 case 'f':
                     return 4;
                 case 'd':
