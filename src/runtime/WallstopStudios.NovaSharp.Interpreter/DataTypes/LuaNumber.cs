@@ -721,6 +721,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return candidate - 'A' + 10;
         }
 
+        /// <summary>
+        /// Gets the raw 64-bit payload used by the compact <c>LuaValue</c> representation.
+        /// </summary>
+        internal long RawBits => _integer;
+
+        /// <summary>
+        /// Reconstructs a number from a raw 64-bit payload and its subtype flag.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static LuaNumber FromRawBits(long bits, bool isInteger)
+        {
+            return new LuaNumber(bits, isInteger);
+        }
+
         private LuaNumber(long integerValue, bool isInteger)
         {
             // Note: Due to struct layout, we must initialize both fields

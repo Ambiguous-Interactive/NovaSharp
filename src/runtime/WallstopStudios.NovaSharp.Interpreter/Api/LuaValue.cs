@@ -22,34 +22,40 @@ namespace NovaSharp
     /// <remarks>
     /// Values are immutable once constructed. Mutable storage lives in the VM's local/upvalue
     /// slots instead, so a value can be shared freely (pushed on the value stack, used as a table
-    /// key, embedded in an instruction literal) without defensive copying.
+    /// key, embedded in an instruction literal) without defensive copying. Number payloads and
+    /// their integer/float subtype are stored inline, keeping the struct at 24 bytes on 64-bit
+    /// targets.
     /// </remarks>
     [StructLayout(LayoutKind.Auto)]
     public readonly struct LuaValue : IEquatable<LuaValue>
     {
-        private readonly LuaNumber _number;
+        private readonly long _numberBits;
         private readonly object _object;
         private readonly DataType _type;
+        private readonly bool _isInteger;
 
         private LuaValue(DataType type)
         {
             _type = type;
-            _number = default;
+            _numberBits = 0;
             _object = null;
+            _isInteger = false;
         }
 
         private LuaValue(DataType type, LuaNumber number)
         {
             _type = type;
-            _number = number;
+            _numberBits = number.RawBits;
             _object = null;
+            _isInteger = number.IsInteger;
         }
 
         private LuaValue(DataType type, object reference)
         {
             _type = type;
-            _number = default;
+            _numberBits = 0;
             _object = reference;
+            _isInteger = false;
         }
 
         /// <summary>
@@ -153,7 +159,12 @@ namespace NovaSharp
         /// </summary>
         internal double Number
         {
-            get { return _number.ToDouble; }
+            get
+            {
+                return _isInteger
+                    ? (double)_numberBits
+                    : BitConverter.Int64BitsToDouble(_numberBits);
+            }
         }
 
         /// <summary>
@@ -162,7 +173,7 @@ namespace NovaSharp
         /// </summary>
         internal LuaNumber LuaNumber
         {
-            get { return _number; }
+            get { return LuaNumber.FromRawBits(_numberBits, _isInteger); }
         }
 
         /// <summary>
@@ -171,7 +182,7 @@ namespace NovaSharp
         /// </summary>
         internal bool IsInteger
         {
-            get { return _type == DataType.Number && _number.IsInteger; }
+            get { return _type == DataType.Number && _isInteger; }
         }
 
         /// <summary>
@@ -180,7 +191,7 @@ namespace NovaSharp
         /// </summary>
         internal bool IsFloat
         {
-            get { return _type == DataType.Number && _number.IsFloat; }
+            get { return _type == DataType.Number && !_isInteger; }
         }
 
         /// <summary>
@@ -292,18 +303,19 @@ namespace NovaSharp
         {
             if (_type == DataType.Number)
             {
-                if (_number.IsInteger)
+                LuaNumber number = LuaNumber;
+                if (number.IsInteger)
                 {
-                    return _number.AsInteger;
+                    return number.AsInteger;
                 }
 
-                if (_number.TryToInteger(out long integer))
+                if (number.TryToInteger(out long integer))
                 {
                     return integer;
                 }
 
                 // Negative zero converts to zero like math.tointeger
-                double floatValue = _number.AsFloat;
+                double floatValue = number.AsFloat;
                 if (floatValue == 0.0)
                 {
                     return 0;
