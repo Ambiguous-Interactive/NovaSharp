@@ -108,6 +108,15 @@ Measured against `lua5.3`, `lua5.4`, and `lua5.5` on this host.
 - The A5 frame-lifecycle experiment from #307 is not the remaining throughput
   cost; packed instruction/chunk storage (A2) remains the next measured step.
 
+## Deferred
+
+`PLAN.md` was not changed in this PR: its queue edits are kept here instead so
+the session PR stays scoped to the runtime fix. Session 258's measured result is
+that `CallStackItem.Reset` and the retention lock move `fib(30)` by at most ~1%,
+so A2 packed instruction/chunk storage is the next measured A5 step rather than
+the rejected full inline-frame experiment. The corpus extractor heuristics listed
+below also belong in a future PLAN refresh.
+
 ## Follow-ups
 
 - [#300](https://github.com/Ambiguous-Interactive/NovaSharp/issues/300) and
