@@ -17,12 +17,12 @@ local function hex(value)
                 end
 
                 local results = {
-                    hex(string.pack('J', -1)),
-                    hex(string.pack('T', -1)),
-                    hex(string.pack('I8', -1)),
-                    hex(string.pack('i8', -1)),
-                    hex(string.pack('i16', -1)),
-                    hex(string.pack('I16', -1)),
+                    hex(string.pack('<J', -1)),
+                    hex(string.pack('<T', -1)),
+                    hex(string.pack('<I8', -1)),
+                    hex(string.pack('<i8', -1)),
+                    hex(string.pack('<i16', -1)),
+                    hex(string.pack('<I16', -1)),
                     tostring(rejected(function() return string.pack('B', -1) end)),
                     tostring(rejected(function() return string.pack('H', -1) end)),
                     tostring(rejected(function() return string.pack('I4', -1) end)),
@@ -31,12 +31,12 @@ local function hex(value)
                 }
 
                 print('pack', table.concat(results, '|'))
-                return hex(string.pack('J', -1)),
-                    hex(string.pack('T', -1)),
-                    hex(string.pack('I8', -1)),
-                    hex(string.pack('i8', -1)),
-                    hex(string.pack('i16', -1)),
-                    hex(string.pack('I16', -1)),
+                return hex(string.pack('<J', -1)),
+                    hex(string.pack('<T', -1)),
+                    hex(string.pack('<I8', -1)),
+                    hex(string.pack('<i8', -1)),
+                    hex(string.pack('<i16', -1)),
+                    hex(string.pack('<I16', -1)),
                     rejected(function() return string.pack('B', -1) end),
                     rejected(function() return string.pack('H', -1) end),
                     rejected(function() return string.pack('I4', -1) end),

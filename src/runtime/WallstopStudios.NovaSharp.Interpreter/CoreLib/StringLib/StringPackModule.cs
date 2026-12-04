@@ -682,26 +682,56 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'b':
                     case 'B':
-                        size = AddFormatSize(size, 1, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            1,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'h':
                     case 'H':
-                        size = AddFormatSize(size, NativeShortSize, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            NativeShortSize,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'l':
                     case 'L':
-                        size = AddFormatSize(size, NativeLongSize, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            NativeLongSize,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'j':
                     case 'J':
-                        size = AddFormatSize(size, LuaIntegerSize, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            LuaIntegerSize,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'T':
-                        size = AddFormatSize(size, NativeSizeT, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            NativeSizeT,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'i':
@@ -715,23 +745,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                             "packsize"
                         );
                         ValidateIntegerSize(intSize, "packsize");
-                        size = AddFormatSize(size, intSize, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            intSize,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
                     }
 
                     case 'f':
-                        size = AddFormatSize(size, 4, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            4,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'd':
                     case 'n':
-                        size = AddFormatSize(size, 8, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            8,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'c':
                     {
                         long strSize = ParseRequiredSize(fmt, ref i, wideNumerals);
-                        size = AddFormatSize(size, strSize, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            strSize,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
                     }
 
@@ -764,7 +818,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         );
 
                     case 'x':
-                        size = AddFormatSize(size, 1, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            1,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
 
                     case 'X':
@@ -772,7 +832,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         int alignSize = ParseAlignmentSource(fmt, ref i, "packsize", wideNumerals);
                         int alignment = ComputeAlignment(alignSize, maxAlignment, "packsize");
                         int padding = (int)((alignment - (size % alignment)) % alignment);
-                        size = AddFormatSize(size, padding, 0, "packsize");
+                        size = AddFormatSize(
+                            size,
+                            padding,
+                            0,
+                            wideNumerals ? long.MaxValue : int.MaxValue,
+                            "packsize"
+                        );
                         break;
                     }
 
@@ -940,10 +1006,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// <c>totalsize &lt;= MAXSIZE - size</c> guard so an oversized format cannot wrap.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static long AddFormatSize(long total, long size, int alignment, string funcName)
+        private static long AddFormatSize(
+            long total,
+            long size,
+            int alignment,
+            long maxTotal,
+            string funcName
+        )
         {
             long contribution = size + alignment;
-            if (contribution < 0 || total > long.MaxValue - contribution)
+            if (contribution < 0 || total > maxTotal - contribution)
             {
                 throw ScriptRuntimeException.BadArgument(0, funcName, "format result too large");
             }
@@ -1368,6 +1440,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             char alignOp = fmt[++index];
             if (alignOp == 'c')
             {
+                // Reference Lua parses the following option through getoption, so a
+                // missing 'c' size is reported before the alignment source is rejected.
+                _ = ParseRequiredSize(fmt, ref index, wideNumerals);
                 throw ScriptRuntimeException.BadArgument(
                     0,
                     funcName,
@@ -1438,7 +1513,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     return NativeSizeT;
                 case 'i':
                 case 'I':
-                    return ParseOptionalSize(fmt, ref index, NativeIntSize, wideNumerals, "None");
+                    return ParseOptionalSize(fmt, ref index, NativeIntSize, wideNumerals, funcName);
                 case 'f':
                     return 4;
                 case 'd':

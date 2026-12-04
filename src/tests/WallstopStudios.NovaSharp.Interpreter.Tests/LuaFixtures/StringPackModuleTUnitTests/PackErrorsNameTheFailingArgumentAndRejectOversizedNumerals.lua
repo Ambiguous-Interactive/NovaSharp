@@ -31,5 +31,5 @@ local function describe(fn, needle)
                     tostring(string.find(tostring(s4Message), 'data string too short', 1, true) ~= nil)
                 )
                 return zzOk, s4Ok, cHugeOk, cHugeValue,
-                    z0 ~= 'false', bb ~= 'false', bB ~= 'false',
-                    bc1 ~= 'false', bz ~= 'false', s1 ~= 'false'
+                    z0 == 'true', bb == 'true', bB == 'true',
+                    bc1 == 'true', bz == 'true', s1 == 'true'

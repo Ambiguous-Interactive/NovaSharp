@@ -12,16 +12,16 @@ local ff8 = string.rep(string.char(255), 8)
                 end
 
                 local results = {
-                    string.unpack('I16', ff8 .. z8),
-                    string.unpack('i16', ff8 .. ff8),
-                    tostring(rejected('i16', ff8 .. z8)),
-                    tostring(rejected('I16', ff8 .. ff8)),
-                    tostring(rejected('I16', ff8 .. z8:sub(2) .. string.char(1))),
+                    string.unpack('<I16', ff8 .. z8),
+                    string.unpack('<i16', ff8 .. ff8),
+                    tostring(rejected('<i16', ff8 .. z8)),
+                    tostring(rejected('<I16', ff8 .. ff8)),
+                    tostring(rejected('<I16', ff8 .. z8:sub(2) .. string.char(1))),
                 }
 
                 print('wide', table.concat(results, '|'))
-                return string.unpack('I16', ff8 .. z8),
-                    string.unpack('i16', ff8 .. ff8),
-                    rejected('i16', ff8 .. z8),
-                    rejected('I16', ff8 .. ff8),
-                    rejected('I16', ff8 .. z8:sub(2) .. string.char(1))
+                return string.unpack('<I16', ff8 .. z8),
+                    string.unpack('<i16', ff8 .. ff8),
+                    rejected('<i16', ff8 .. z8),
+                    rejected('<I16', ff8 .. ff8),
+                    rejected('<I16', ff8 .. z8:sub(2) .. string.char(1))

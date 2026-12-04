@@ -578,12 +578,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 end
 
                 local results = {
-                    hex(string.pack('J', -1)),
-                    hex(string.pack('T', -1)),
-                    hex(string.pack('I8', -1)),
-                    hex(string.pack('i8', -1)),
-                    hex(string.pack('i16', -1)),
-                    hex(string.pack('I16', -1)),
+                    hex(string.pack('<J', -1)),
+                    hex(string.pack('<T', -1)),
+                    hex(string.pack('<I8', -1)),
+                    hex(string.pack('<i8', -1)),
+                    hex(string.pack('<i16', -1)),
+                    hex(string.pack('<I16', -1)),
                     tostring(rejected(function() return string.pack('B', -1) end)),
                     tostring(rejected(function() return string.pack('H', -1) end)),
                     tostring(rejected(function() return string.pack('I4', -1) end)),
@@ -592,12 +592,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 }
 
                 print('pack', table.concat(results, '|'))
-                return hex(string.pack('J', -1)),
-                    hex(string.pack('T', -1)),
-                    hex(string.pack('I8', -1)),
-                    hex(string.pack('i8', -1)),
-                    hex(string.pack('i16', -1)),
-                    hex(string.pack('I16', -1)),
+                return hex(string.pack('<J', -1)),
+                    hex(string.pack('<T', -1)),
+                    hex(string.pack('<I8', -1)),
+                    hex(string.pack('<i8', -1)),
+                    hex(string.pack('<i16', -1)),
+                    hex(string.pack('<I16', -1)),
                     rejected(function() return string.pack('B', -1) end),
                     rejected(function() return string.pack('H', -1) end),
                     rejected(function() return string.pack('I4', -1) end),
@@ -644,19 +644,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 end
 
                 local results = {
-                    string.unpack('I16', ff8 .. z8),
-                    string.unpack('i16', ff8 .. ff8),
-                    tostring(rejected('i16', ff8 .. z8)),
-                    tostring(rejected('I16', ff8 .. ff8)),
-                    tostring(rejected('I16', ff8 .. z8:sub(2) .. string.char(1))),
+                    string.unpack('<I16', ff8 .. z8),
+                    string.unpack('<i16', ff8 .. ff8),
+                    tostring(rejected('<i16', ff8 .. z8)),
+                    tostring(rejected('<I16', ff8 .. ff8)),
+                    tostring(rejected('<I16', ff8 .. z8:sub(2) .. string.char(1))),
                 }
 
                 print('wide', table.concat(results, '|'))
-                return string.unpack('I16', ff8 .. z8),
-                    string.unpack('i16', ff8 .. ff8),
-                    rejected('i16', ff8 .. z8),
-                    rejected('I16', ff8 .. ff8),
-                    rejected('I16', ff8 .. z8:sub(2) .. string.char(1))
+                return string.unpack('<I16', ff8 .. z8),
+                    string.unpack('<i16', ff8 .. ff8),
+                    rejected('<i16', ff8 .. z8),
+                    rejected('<I16', ff8 .. ff8),
+                    rejected('<I16', ff8 .. z8:sub(2) .. string.char(1))
                 "
             );
 
@@ -771,8 +771,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                     tostring(string.find(tostring(s4Message), 'data string too short', 1, true) ~= nil)
                 )
                 return zzOk, s4Ok, cHugeOk, cHugeValue,
-                    z0 ~= 'false', bb ~= 'false', bB ~= 'false',
-                    bc1 ~= 'false', bz ~= 'false', s1 ~= 'false'
+                    z0 == 'true', bb == 'true', bB == 'true',
+                    bc1 == 'true', bz == 'true', s1 == 'true'
                 "
             );
 
