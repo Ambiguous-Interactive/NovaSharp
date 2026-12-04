@@ -353,6 +353,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TrySetStringExisting(string key, LuaValue value, out LuaValue previous)
         {
+            if (_buckets == null)
+            {
+                previous = LuaValue.Nil;
+                return false;
+            }
+
             return TrySetStringExistingHashed(key, HashString(key), value, out previous);
         }
 
@@ -677,6 +683,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private int FindString(string key)
         {
+            if (_buckets == null)
+            {
+                return -1;
+            }
+
             return FindStringHashed(key, HashString(key));
         }
 
