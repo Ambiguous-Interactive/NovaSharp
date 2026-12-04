@@ -12,29 +12,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     {
         // Lua 5.3 and later expose reads and writes during partitioning, including through
         // comparator side effects. Keep the sequence live and the swap order observable.
+        // A buffer is used only when no hook can observe the intermediate state; it runs the
+        // same partition sequence so equal-value ordering still matches the live path.
         private readonly struct IndexedTableSort
         {
             private readonly ScriptExecutionContext _context;
             private readonly TableSequence _sequence;
             private readonly LuaValue _comparator;
+            private readonly LuaValue[] _buffer;
 
             public IndexedTableSort(
                 ScriptExecutionContext context,
                 TableSequence sequence,
                 LuaValue comparator
             )
+                : this(context, sequence, comparator, buffer: null) { }
+
+            public IndexedTableSort(
+                ScriptExecutionContext context,
+                TableSequence sequence,
+                LuaValue comparator,
+                LuaValue[] buffer
+            )
             {
                 _context = context;
                 _sequence = sequence;
                 _comparator = comparator;
+                _buffer = buffer;
             }
 
             public void Sort(int lower, int upper, uint pivotSeed)
             {
                 while (lower < upper)
                 {
-                    LuaValue lowValue = _sequence.Get(lower);
-                    LuaValue highValue = _sequence.Get(upper);
+                    LuaValue lowValue = Get(lower);
+                    LuaValue highValue = Get(upper);
                     if (Less(highValue, lowValue))
                     {
                         Swap(lower, lowValue, upper, highValue);
@@ -47,15 +59,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     }
 
                     int middle = ChoosePivot(lower, upper, pivotSeed);
-                    LuaValue middleValue = _sequence.Get(middle);
-                    lowValue = _sequence.Get(lower);
+                    LuaValue middleValue = Get(middle);
+                    lowValue = Get(lower);
                     if (Less(middleValue, lowValue))
                     {
                         Swap(middle, middleValue, lower, lowValue);
                     }
                     else
                     {
-                        highValue = _sequence.Get(upper);
+                        highValue = Get(upper);
                         if (Less(highValue, middleValue))
                         {
                             Swap(middle, middleValue, upper, highValue);
@@ -67,8 +79,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         return;
                     }
 
-                    LuaValue pivot = _sequence.Get(middle);
-                    Swap(middle, pivot, upper - 1, _sequence.Get(upper - 1));
+                    LuaValue pivot = Get(middle);
+                    Swap(middle, pivot, upper - 1, Get(upper - 1));
                     int partition = Partition(lower, upper, pivot);
 
                     // Recurse into the smaller interval and iterate over the larger one.
@@ -116,7 +128,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 int right = upper - 1;
                 while (true)
                 {
-                    LuaValue leftValue = _sequence.Get(++left);
+                    LuaValue leftValue = Get(++left);
                     while (Less(leftValue, pivot))
                     {
                         if (left == upper - 1)
@@ -124,10 +136,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                             throw new ScriptRuntimeException("invalid order function for sorting");
                         }
 
-                        leftValue = _sequence.Get(++left);
+                        leftValue = Get(++left);
                     }
 
-                    LuaValue rightValue = _sequence.Get(--right);
+                    LuaValue rightValue = Get(--right);
                     while (Less(pivot, rightValue))
                     {
                         if (right < left)
@@ -135,7 +147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                             throw new ScriptRuntimeException("invalid order function for sorting");
                         }
 
-                        rightValue = _sequence.Get(--right);
+                        rightValue = Get(--right);
                     }
 
                     if (right < left)
@@ -158,10 +170,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         .CastToBool();
             }
 
+            private LuaValue Get(int index)
+            {
+                return _buffer == null ? _sequence.Get(index) : _buffer[index - 1];
+            }
+
+            private void Set(int index, LuaValue value)
+            {
+                if (_buffer == null)
+                {
+                    _sequence.Set(index, value);
+                }
+                else
+                {
+                    _buffer[index - 1] = value;
+                }
+            }
+
             private void Swap(int first, LuaValue firstValue, int second, LuaValue secondValue)
             {
-                _sequence.Set(first, secondValue);
-                _sequence.Set(second, firstValue);
+                Set(first, secondValue);
+                Set(second, firstValue);
             }
         }
     }

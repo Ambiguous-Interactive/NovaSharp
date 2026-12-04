@@ -368,7 +368,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             if (indexed)
             {
                 TableSequence sequence = new(executionContext, processor, vlist, raw: false);
-                new IndexedTableSort(executionContext, sequence, lt).Sort(1, end, 0);
+                if (
+                    !TrySortPlainNumberSnapshot(
+                        executionContext,
+                        processor,
+                        vlist,
+                        lt,
+                        end,
+                        sequence
+                    )
+                )
+                {
+                    new IndexedTableSort(executionContext, sequence, lt).Sort(1, end, 0);
+                }
+
                 return LuaValue.Void;
             }
 
@@ -401,6 +414,64 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
                 return LuaValue.Void;
             }
+        }
+
+        private const int MinPlainNumberSortSnapshot = 16;
+        private const int MaxPlainNumberSortSnapshot = 4096;
+
+        /// <summary>
+        /// Sorts a plain numeric table through a pooled snapshot when no hook can observe the
+        /// intermediate sequence. The same partition algorithm keeps equal-value ordering
+        /// identical to the live path, while avoiding a table lookup per comparison.
+        /// </summary>
+        private static bool TrySortPlainNumberSnapshot(
+            ScriptExecutionContext executionContext,
+            Processor processor,
+            LuaValue vlist,
+            LuaValue comparator,
+            int end,
+            TableSequence sequence
+        )
+        {
+            if (
+                !comparator.IsNil
+                || vlist.Type != DataType.Table
+                || vlist.Table.MetaTable != null
+                || processor.HasActiveSandboxInstructionBudget
+                || end < MinPlainNumberSortSnapshot
+                || end > MaxPlainNumberSortSnapshot
+            )
+            {
+                return false;
+            }
+
+            using (SystemArrayPool<LuaValue>.Get(end, clearOnReturn: false, out LuaValue[] values))
+            {
+                Table table = vlist.Table;
+                for (int i = 0; i < end; i++)
+                {
+                    LuaValue value = table.Get(i + 1);
+                    if (value.Type != DataType.Number)
+                    {
+                        return false;
+                    }
+
+                    values[i] = value;
+                }
+
+                new IndexedTableSort(executionContext, sequence, comparator, values).Sort(
+                    1,
+                    end,
+                    0
+                );
+
+                for (int i = 0; i < end; i++)
+                {
+                    table.Set(i + 1, values[i]);
+                }
+            }
+
+            return true;
         }
 
         private static int SortComparer(

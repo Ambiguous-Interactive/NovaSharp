@@ -47,11 +47,11 @@ Found 217 undocumented public/internal type declarations.
   - line 79: missing XML docs for `GetMetamethodDispatcher()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableModule.cs
   - line 39: missing XML docs for `Compare()`
-  - line 707: missing XML docs for `Get()`
-  - line 724: missing XML docs for `Set()`
+  - line 778: missing XML docs for `Get()`
+  - line 795: missing XML docs for `Set()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableModuleSort.cs
   - line 11: missing XML docs for `class TableModule`
-  - line 32: missing XML docs for `Sort()`
+  - line 44: missing XML docs for `Sort()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/Utf8Module.cs
   - line 34: missing XML docs for `Strict`
   - line 36: missing XML docs for `Lax`
