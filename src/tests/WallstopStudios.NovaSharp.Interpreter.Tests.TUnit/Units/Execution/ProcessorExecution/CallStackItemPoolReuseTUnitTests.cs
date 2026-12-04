@@ -10,6 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
@@ -22,6 +23,76 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     [global::TUnit.Core.NotInParallel(nameof(SharedPoolRegistry))]
     public sealed class CallStackItemPoolReuseTUnitTests
     {
+        [global::TUnit.Core.Test]
+        public async Task ResetClearsManuallyPopulatedScopeWhenNoBeginFnRan()
+        {
+            CallStackItem frame = new()
+            {
+                LocalScope = new[] { new ValueSlot(LuaValue.FromString("secret")) },
+            };
+
+            frame.Reset();
+
+            await Assert.That(frame.LocalScope[0].IsActive).IsFalse().ConfigureAwait(false);
+            await Assert.That(frame.LocalScope[0].Value.IsNil).IsTrue().ConfigureAwait(false);
+            await Assert.That(frame.LocalScopeClearCount).IsLessThan(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ManualFrameResetKeepsDebugLocalsNil()
+        {
+            Script script = new(CoreModulePresets.Complete);
+            LuaValue function = script.DoString(
+                string.Concat(
+                    "return function()\n",
+                    "    if false then local x = 1 end\n",
+                    "    return debug.getlocal(1, 1)\n",
+                    "end\n"
+                )
+            );
+
+            Processor processor = script.GetMainProcessorForTests();
+            processor.TrimRetainedCallFrames();
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+            CallStackItem manual = new() { LocalScope = new ValueSlot[16] };
+            manual.LocalScope[0] = new ValueSlot(LuaValue.FromString("secret"));
+            processor.PushCallStackFrameForTests(manual);
+            processor.ClearCallStackForTests();
+
+            LuaValue result = function.Function.Call();
+
+            // The out-of-scope local's reported name is a separate debugger divergence;
+            // this test only guards that the stale active value does not escape the pool.
+            if (result.Type == DataType.Tuple)
+            {
+                await Assert.That(result.Tuple[1].IsNil).IsTrue().ConfigureAwait(false);
+            }
+            else
+            {
+                await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DebugGetLocalReportsInScopeNilLocal(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"local function probe()
+                    local x
+                    return debug.getlocal(1, 1)
+                end
+                local name, value = probe()
+                print(name, value)
+                return name, value"
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].String).IsEqualTo("x").ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].IsNil).IsTrue().ConfigureAwait(false);
+        }
+
         [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task RepeatedCallsKeepCapturedLocalsIsolated(LuaCompatibilityVersion version)
