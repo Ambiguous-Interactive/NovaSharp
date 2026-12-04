@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796345943354,
+  "lastUpdate": 1796357952121,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -8446,6 +8446,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 552.396,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "049f45b2a939bc3f627e11ad0be894d4a4945d70",
+          "message": "perf: cache compiled string field hashes and reuse existing-entry writes (#304)\n\n## Summary\n\n- Cache the table hash for a compiled string index on `Instruction` when\nthe opcode is an `Index`/`IndexSet` form.\n- Reuse that hash in `TableStorage` probes and existing-entry updates.\n- Add a VM fast path that updates an existing non-nil table entry in one\nlookup before `__newindex` resolution. Absent and nil-valued keys still\nreach `__newindex`; reference-valued writes probe and validate first so\ncross-script ownership errors keep their old ordering.\n- No public API change. The chunk format is unchanged; the hash is\nrecomputed on binary load.\n\nCloses #302.\n\n## Measurements\n\nSame host, Release build, separate baseline and patched worktrees,\nalternating rounds, CPU time rather than wall time. Each value is 300\nexecutions of the unmodified comparison `NBody` scenario or a six-field\nread/write loop.\n\n| Scenario | Baseline CPU ms | Patched CPU ms | Change |\n| --- | ---: | ---: | ---: |\n| `NBody` (5 runs) | 738.3–906.9 | 591.0–636.2 | **20.0% faster**\n(best-of) |\n| Field read/write loop (3 runs) | 20,515.9–21,103.6 | 13,689.0–14,213.5\n| **33.3% faster** (best-of) |\n\nEvery patched round beat its paired baseline round. Allocated bytes per\nrun were unchanged (`7,113.9 B` for `NBody`; `1,121.9 B` for the field\nloop). Integer-key `TableIntFillIter` and `TableMutation` probes stayed\nwithin noise.\n\n## Testing\n\n- `./scripts/test/quick.sh --full` — **16,838 passed, 0 failed**.\n- Focused TUnit: `TableStorageTUnitTests` 76/76, `MetatableTUnitTests`\n96/96, `ProcessorBinaryDumpTUnitTests` 56/56, `TableTUnitTests` 646/646.\n- Lua corpus with `--enforce`: 5.1 1,074/237/0; 5.2 864/179/0; 5.3\n1,050/293/0; 5.4 1,172/304/2 (the two pre-existing local-reference\ncases); 5.5 1,225/314/0. Zero new/changed both-error entries. The new\nmetamethod fixture prints `nil|missing=3,existing=4` under reference Lua\n5.1–5.5 and NovaSharp 5.1–5.5.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage built.\n- `dotnet tool run csharpier check .` — 867 files clean.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n\n## Follow-up\n\nThe review confirmed a pre-existing Lua 5.1 divergence: nil/NaN table\nindices reach `__newindex` instead of raising before the metamethod.\nThis slice intentionally preserves that behavior; it is tracked in #303\nfor a version-gated parity fix.\n\n## Analyzer Coverage\n\n- [x] `./scripts/build/quick.sh --all` during pre-push (0 warnings, 0\nerrors)\n- [x] Full TUnit suite and focused suites above\n- [x] Lua corpus and Unity package build",
+          "timestamp": "2026-12-03T20:13:46-08:00",
+          "tree_id": "96b152dab1bf2b7242a82827747c3feef80e5466",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/049f45b2a939bc3f627e11ad0be894d4a4945d70"
+        },
+        "date": 1796357951770,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 201.15,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 240.655,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 235.731,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 324.983,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 377.38,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 372.166,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 348.286,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 395.697,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 395.023,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 369.6,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 443.109,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 427.865,
             "unit": "ns",
             "extra": ""
           }
