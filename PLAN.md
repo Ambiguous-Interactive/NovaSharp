@@ -21,8 +21,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259)) and
    add NS1002/NS1003/NS1004
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
-1. Advance Phase A5 call paths in
-   [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
+1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete the remaining CoreLib registrations and keep hot call/return/yield
    paths free of exception-driven control flow.
    Coroutine resume arguments and status tuples now borrow processor-owned
@@ -30,13 +29,14 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    `new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete)`
    retains 80,998 B after the loop-stack, callback-state, lazy-`io`-handle, and
    native-`require` reductions (#281, #286).
-   Ordinary calls no longer rent pooled block-close state; the non-tail call
-   path, inlining, direct yield dispatch, marker-free argument frames, the
-   shared frame stack, and a processor-local cache moved `fib(30)` from
-   1,255 ms to 504–507 ms and Hanoi to 7.3–7.7 ms, leaving fib at ~9.1x and
-   Hanoi at ~9.2x NLua. Cached field-key hashes and one-lookup existing writes
-   improved same-run `NBody` and field-write probes by ~20% and ~33%.
-   Profile a compact hot/cold frame split before renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
+   The non-tail call path, inlining, direct yield dispatch, marker-free argument
+   frames, the shared frame stack, a processor-local cache, a 24-byte `LuaValue`,
+   and high-water local-scope clearing moved `fib(30)` from 1,255 ms to
+   377–382 ms and 1,000 × `move(4)` Hanoi to 5.35–5.46 ms (fib ~7.2x, Hanoi
+   ~7.7x NLua).
+   Frame reset/return bookkeeping is now the largest removable per-call cost;
+   profile the compact hot/cold frame or a depth-owned frame array before
+   renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
 1. Close the post-`LuaValue` table measurements in
@@ -55,8 +55,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    [yieldable close handlers](https://github.com/Ambiguous-Interactive/NovaSharp/issues/169),
    then close the remaining
    [coroutine-close audit cases](https://github.com/Ambiguous-Interactive/NovaSharp/issues/229).
-1. A1d: benchmark `LuaValue` copy/layout and measured inlining or `in`/`ref`
-   changes; retain only demonstrated wins.
+1. A1d: measure remaining `LuaValue` copy sites and `in`/`ref` call-site changes;
+   retain only demonstrated wins. The 24-byte value layout landed in session 256.
 1. A2: pack instructions and constants into contiguous chunk storage, version the
    binary format, and prove round-trip and rejection behavior with chunk memory at
    least 4x smaller plus a measurable branch-heavy dispatch win.

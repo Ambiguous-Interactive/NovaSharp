@@ -111,9 +111,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public ValueSlot[] LocalScope { get; set; }
 
         /// <summary>
-        /// Number of leading <see cref="LocalScope"/> slots owned by the active function.
+        /// Number of leading <see cref="LocalScope"/> slots used since the scope was last cleared.
+        /// Tail-call frame reuse can run several functions on one scope, so this tracks the high
+        /// water mark rather than only the active function's slot count.
         /// </summary>
-        internal int LocalScopeCount { get; set; }
+        internal int LocalScopeClearCount { get; set; }
 
         /// <summary>
         /// Closure context captured by the function.
@@ -163,7 +165,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 else
                 {
-                    int clearCount = LocalScopeCount;
+                    int clearCount = LocalScopeClearCount;
                     if (clearCount > LocalScope.Length)
                     {
                         clearCount = LocalScope.Length;
@@ -176,7 +178,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-            LocalScopeCount = 0;
+            LocalScopeClearCount = 0;
             ClosureScope = null;
             Flags = default;
             if (BlocksToClose != null)

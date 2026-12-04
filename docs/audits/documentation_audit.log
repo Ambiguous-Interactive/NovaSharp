@@ -170,8 +170,8 @@ Found 217 undocumented public/internal type declarations.
   - line 125: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 134: missing XML docs for `Dispose()`
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
-  - line 2473: missing XML docs for `Count`
-  - line 4088: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 2488: missing XML docs for `Count`
+  - line 4158: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`
