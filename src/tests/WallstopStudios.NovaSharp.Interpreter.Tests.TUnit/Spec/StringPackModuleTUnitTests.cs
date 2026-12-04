@@ -675,5 +675,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 .That(tuple[3].String)
                 .Contains("16-byte integer does not fit into Lua Integer");
         }
+
+        /// <summary>
+        /// Lua 5.3 reads an unterminated <c>z</c> string to the end of the data; Lua 5.4+
+        /// reports "unfinished string for format 'z'".
+        /// </summary>
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task UnpackZeroTerminatedStringWithoutTerminatorFollowsVersion(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local ok, valueOrMessage = pcall(string.unpack, 'z', 'abc')
+                return ok, valueOrMessage
+                "
+            );
+
+            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            bool requiresTerminator = version >= LuaCompatibilityVersion.Lua54;
+            await Assert.That(tuple[0].CastToBool()).IsEqualTo(!requiresTerminator);
+            if (requiresTerminator)
+            {
+                await Assert.That(tuple[1].String).Contains("unfinished string for format 'z'");
+            }
+            else
+            {
+                await Assert.That(tuple[1].String).IsEqualTo("abc");
+            }
+        }
     }
 }

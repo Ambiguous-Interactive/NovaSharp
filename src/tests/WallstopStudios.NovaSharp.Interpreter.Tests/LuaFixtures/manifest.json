@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2187,
+  "total_snippets": 2188,
   "novasharp_only": 525,
-  "comparable": 1662,
+  "comparable": 1663,
   "by_version": {
     "5.1": 1076,
     "5.2": 794,
-    "5.3": 1049,
-    "5.4": 1165,
-    "5.5": 1214
+    "5.3": 1050,
+    "5.4": 1166,
+    "5.5": 1215
   },
   "snippets": [
     {
@@ -24419,6 +24419,18 @@
       "path": "StringPackModuleTUnitTests/UnpackLengthPrefixedStringRejectsWrappedLength.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:660",
       "test": "StringPackModuleTUnitTests.UnpackLengthPrefixedStringRejectsWrappedLength",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/UnpackZeroTerminatedStringWithoutTerminatorFollowsVersion.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:690",
+      "test": "StringPackModuleTUnitTests.UnpackZeroTerminatedStringWithoutTerminatorFollowsVersion",
       "lua_versions": [
         "5.3",
         "5.4",

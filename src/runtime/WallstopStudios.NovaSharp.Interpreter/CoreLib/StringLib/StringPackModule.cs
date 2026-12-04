@@ -319,6 +319,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
             bool littleEndian = BitConverter.IsLittleEndian;
             int maxAlignment = DefaultAlignment;
+            // Lua 5.3 reads a 'z' string to the end of the data when no terminator is
+            // present; 5.4+ raises "unfinished string for format 'z'".
+            bool requireZeroTerminator =
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                >= LuaCompatibilityVersion.Lua54;
 
             for (int i = 0; i < fmt.Length; i++)
             {
@@ -413,11 +418,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         int nullPos = data.IndexOf('\0', pos);
                         if (nullPos < 0)
                         {
-                            throw ScriptRuntimeException.BadArgument(
-                                1,
-                                "unpack",
-                                "unfinished string for format 'z'"
-                            );
+                            if (requireZeroTerminator)
+                            {
+                                throw ScriptRuntimeException.BadArgument(
+                                    1,
+                                    "unpack",
+                                    "unfinished string for format 'z'"
+                                );
+                            }
+
+                            nullPos = data.Length;
                         }
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
                         resultsBuffer[resultCount++] = LuaValue.NewString(
