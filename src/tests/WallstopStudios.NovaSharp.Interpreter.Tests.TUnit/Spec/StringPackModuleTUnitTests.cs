@@ -363,7 +363,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             await Assert.That(tuple[0].Number).IsEqualTo(30);
             await Assert.That(tuple[1].Number).IsEqualTo(10);
             await Assert.That(tuple[2].Number).IsEqualTo(20);
@@ -539,7 +539,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             await Assert.That(tuple[0].AsInteger()).IsEqualTo(0);
             await Assert.That(tuple[1].AsInteger()).IsEqualTo(long.MaxValue);
             await Assert.That(tuple[2].AsInteger()).IsEqualTo(long.MinValue);
@@ -606,7 +606,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             string allOnes8 = "ff ff ff ff ff ff ff ff";
             string allOnes16 = string.Join(" ", System.Linq.Enumerable.Repeat("ff", 16));
             string lowOnesHighZeros = "ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00";
@@ -660,7 +660,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             await Assert.That(tuple[0].AsInteger()).IsEqualTo(-1L);
             await Assert.That(tuple[1].AsInteger()).IsEqualTo(-1L);
             await Assert.That(tuple[2].CastToBool()).IsTrue();
@@ -690,7 +690,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             await Assert.That(tuple[0].CastToBool()).IsFalse();
             // Lua 5.3 turns a wrapped length into a failing allocation attempt; 5.4+
             // reports the data string as too short.
@@ -724,7 +724,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             bool requiresTerminator = version >= LuaCompatibilityVersion.Lua54;
             await Assert.That(tuple[0].CastToBool()).IsEqualTo(!requiresTerminator);
             if (requiresTerminator)
@@ -782,7 +782,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
                 "
             );
 
-            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            LuaValue[] tuple = GetTuple(result);
             await Assert.That(tuple[0].CastToBool()).IsFalse();
             await Assert.That(tuple[1].CastToBool()).IsFalse();
 
@@ -798,6 +798,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
             {
                 await Assert.That(tuple[index].CastToBool()).IsTrue();
             }
+        }
+
+        private static LuaValue[] GetTuple(LuaValue result)
+        {
+            LuaValue[] tuple = result.Tuple;
+            return tuple == null ? System.Array.Empty<LuaValue>() : tuple;
         }
     }
 }
