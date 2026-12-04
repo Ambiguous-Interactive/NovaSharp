@@ -2272,6 +2272,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             cur.LocalScope = localScope;
+            cur.LocalScopeCount = i.NumVal;
 
             // Only frames with to-be-closed locals need block-close bookkeeping. Ordinary
             // functions (the overwhelming majority of calls) must not rent and return pooled

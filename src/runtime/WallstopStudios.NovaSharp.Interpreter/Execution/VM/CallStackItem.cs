@@ -111,6 +111,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public ValueSlot[] LocalScope { get; set; }
 
         /// <summary>
+        /// Number of leading <see cref="LocalScope"/> slots owned by the active function.
+        /// </summary>
+        internal int LocalScopeCount { get; set; }
+
+        /// <summary>
         /// Closure context captured by the function.
         /// </summary>
         public ClosureContext ClosureScope { get; set; }
@@ -158,9 +163,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 else
                 {
-                    Array.Clear(LocalScope, 0, LocalScope.Length);
+                    int clearCount = LocalScopeCount;
+                    if (clearCount > LocalScope.Length)
+                    {
+                        clearCount = LocalScope.Length;
+                    }
+
+                    if (clearCount > 0)
+                    {
+                        Array.Clear(LocalScope, 0, clearCount);
+                    }
                 }
             }
+
+            LocalScopeCount = 0;
             ClosureScope = null;
             Flags = default;
             if (BlocksToClose != null)
