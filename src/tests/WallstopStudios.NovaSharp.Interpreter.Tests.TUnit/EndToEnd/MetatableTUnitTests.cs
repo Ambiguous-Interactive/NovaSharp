@@ -165,6 +165,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task MetatableNewIndexOnlySeesAbsentOrNilEntries(
+            LuaCompatibilityVersion version
+        )
+        {
+            string script =
+                @"
+                local writes = {}
+                local t = setmetatable({ existing = 1 }, {
+                    __newindex = function(_, key, value)
+                        writes[#writes + 1] = key .. '=' .. tostring(value)
+                    end
+                })
+                t.existing = 2
+                t.missing = 3
+                t.existing = nil
+                t.existing = 4
+                local result = tostring(t.existing) .. '|' .. table.concat(writes, ',')
+                print(result)
+                return result
+                ";
+
+            LuaValue result = new Script(version, CoreModulePresets.Complete).DoString(script);
+            await EndToEndDynValueAssert
+                .ExpectAsync(result, "nil|missing=3,existing=4")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task MetatableIndexAndSetIndexBounce(LuaCompatibilityVersion version)
         {
             string script =

@@ -193,6 +193,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task IndexInstructionRecomputesStringKeyHashAfterBinaryLoad()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54);
+            Instruction instruction = new(null)
+            {
+                OpCode = OpCode.IndexN,
+                Name = "base",
+                Value = LuaValue.NewString("field"),
+            };
+            int expectedHash = TableStorage.ComputeStringHash("field");
+
+            await Assert
+                .That(instruction.StringKeyHash)
+                .IsEqualTo(expectedHash)
+                .ConfigureAwait(false);
+
+            using MemoryStream stream = new();
+            using (BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true))
+            {
+                instruction.WriteBinary(
+                    writer,
+                    baseAddress: 0,
+                    new System.Collections.Generic.Dictionary<SymbolRef, int>()
+                );
+            }
+
+            stream.Position = 0;
+            Instruction restored;
+            using (BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true))
+            {
+                restored = Instruction.ReadBinary(
+                    chunkRef: null,
+                    reader,
+                    baseAddress: 0,
+                    script.Globals,
+                    Array.Empty<SymbolRef>()
+                );
+            }
+
+            await Assert.That(restored.OpCode).IsEqualTo(OpCode.IndexN).ConfigureAwait(false);
+            await Assert.That(restored.StringKeyHash).IsEqualTo(expectedHash).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task UndumpRestoresLiteralValues(LuaCompatibilityVersion version)
         {

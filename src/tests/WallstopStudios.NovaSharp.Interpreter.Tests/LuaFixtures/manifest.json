@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2179,
-  "novasharp_only": 524,
-  "comparable": 1655,
+  "total_snippets": 2181,
+  "novasharp_only": 525,
+  "comparable": 1656,
   "by_version": {
-    "5.1": 1074,
-    "5.2": 792,
-    "5.3": 1042,
-    "5.4": 1158,
-    "5.5": 1207
+    "5.1": 1075,
+    "5.2": 793,
+    "5.3": 1043,
+    "5.4": 1159,
+    "5.5": 1208
   },
   "snippets": [
     {
@@ -24329,6 +24329,28 @@
         "5.5"
       ],
       "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "MetatableTUnitTests/MetatableNewIndexOnlySeesAbsentOrNilEntries.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/MetatableTUnitTests.cs:189",
+      "test": "MetatableTUnitTests.MetatableNewIndexOnlySeesAbsentOrNilEntries",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableTUnitTests/NewIndexReceivesForeignValueWithoutOwnershipError.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/TableTUnitTests.cs:247",
+      "test": "TableTUnitTests.NewIndexReceivesForeignValueWithoutOwnershipError",
+      "lua_versions": [],
+      "novasharp_only": true,
       "expects_error": false
     }
   ]

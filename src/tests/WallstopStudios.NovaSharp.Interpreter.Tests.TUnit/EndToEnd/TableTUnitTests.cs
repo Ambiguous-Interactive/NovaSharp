@@ -234,6 +234,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task NewIndexReceivesForeignValueWithoutOwnershipError(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script scriptA = new Script(version, CoreModulePresets.Complete);
+            LuaValue foreignTable = LuaValue.NewTable(scriptA);
+
+            Script scriptB = new Script(version, CoreModulePresets.Complete);
+            scriptB.Globals["foreign"] = LuaValue.NewCallback((_, _) => foreignTable);
+
+            LuaValue result = scriptB.DoString(
+                @"
+                local seen = nil
+                local t = setmetatable({}, { __newindex = function(_, _, value) seen = value end })
+                t.missing = foreign()
+                return tostring(rawequal(seen, foreign()))
+                "
+            );
+
+            await EndToEndDynValueAssert.ExpectAsync(result, "true").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task TableIPairsStopsAfterBreak(LuaCompatibilityVersion version)
         {
             string code =

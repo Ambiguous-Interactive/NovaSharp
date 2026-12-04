@@ -16,11 +16,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal class Instruction
     {
         private LuaValue _value;
+        private OpCode _opCode;
 
         /// <summary>
         /// Gets or sets the operation code executed by the VM for this instruction.
         /// </summary>
-        internal OpCode OpCode { get; set; }
+        internal OpCode OpCode
+        {
+            get { return _opCode; }
+            set
+            {
+                _opCode = value;
+                if (HasValue && _value.Type == DataType.String)
+                {
+                    StringKeyHash = IsIndexingOpCode(value)
+                        ? TableStorage.ComputeStringHash(_value.String)
+                        : -1;
+                }
+            }
+        }
 
         /// <summary>
         /// Gets or sets the primary symbol operand referenced by the instruction.
@@ -47,7 +61,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 _value = value;
                 HasValue = true;
+                StringKeyHash =
+                    value.Type == DataType.String && IsIndexingOpCode(OpCode)
+                        ? TableStorage.ComputeStringHash(value.String)
+                        : -1;
             }
+        }
+
+        private static bool IsIndexingOpCode(OpCode opCode)
+        {
+            return opCode
+                is OpCode.Index
+                    or OpCode.IndexN
+                    or OpCode.IndexL
+                    or OpCode.IndexSet
+                    or OpCode.IndexSetN
+                    or OpCode.IndexSetL;
         }
 
         /// <summary>
@@ -55,6 +84,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <see cref="Value"/> because nil is a valid literal operand.
         /// </summary>
         internal bool HasValue { get; private set; }
+
+        /// <summary>
+        /// Gets the precomputed table hash when <see cref="Value"/> is a string literal, or
+        /// <c>-1</c> when the instruction has no string key.
+        /// </summary>
+        internal int StringKeyHash { get; private set; } = -1;
 
         /// <summary>
         /// Gets or sets the primary numeric operand (register index, jump target, etc.).

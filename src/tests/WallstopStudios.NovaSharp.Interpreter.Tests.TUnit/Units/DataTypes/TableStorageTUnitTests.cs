@@ -620,6 +620,106 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [global::TUnit.Core.Test]
+        public async Task ExistingEntryFastPathDistinguishesPresentAbsentAndNilEntries()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54);
+            Table table = new(script);
+            table.Set(1, LuaValue.NewNumber(10));
+            table.Set(1000, LuaValue.NewNumber(100));
+            table.Set("field", LuaValue.NewString("value"));
+            table.Set("nilfield", LuaValue.Nil);
+
+            await Assert
+                .That(table.TrySetExistingValue(1, LuaValue.NewNumber(11)))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.TrySetExistingValue(1000, LuaValue.NewNumber(101)))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.TrySetExistingValue("field", LuaValue.NewString("next")))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.TrySetExistingValue(LuaValue.NewNumber(1.0), LuaValue.NewNumber(12)))
+                .IsTrue()
+                .ConfigureAwait(false);
+
+            // A stored nil is indistinguishable from an absent entry for Lua writes.
+            await Assert
+                .That(table.TrySetExistingValue("nilfield", LuaValue.NewString("blocked")))
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.TrySetExistingValue("missing", LuaValue.NewString("blocked")))
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.TrySetExistingValue(2000, LuaValue.NewString("blocked")))
+                .IsFalse()
+                .ConfigureAwait(false);
+
+            int fieldHash = TableStorage.ComputeStringHash("field");
+            await Assert
+                .That(
+                    table.TrySetExistingValue(
+                        LuaValue.NewString("field"),
+                        LuaValue.NewString("hashed"),
+                        fieldHash
+                    )
+                )
+                .IsTrue()
+                .ConfigureAwait(false);
+
+            await Assert.That(table.RawGet(1).Number).IsEqualTo(12).ConfigureAwait(false);
+            await Assert.That(table.RawGet(1000).Number).IsEqualTo(101).ConfigureAwait(false);
+            await Assert
+                .That(table.RawGet("field").String)
+                .IsEqualTo("hashed")
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.TryRawGet("nilfield", out LuaValue nilValue))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(nilValue.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
+            await Assert.That(table.TryRawGet("missing", out _)).IsFalse().ConfigureAwait(false);
+            await Assert.That(table.TryRawGet(2000, out _)).IsFalse().ConfigureAwait(false);
+
+            await Assert
+                .That(table.TryRawGetStringHashed("field", fieldHash, out LuaValue value))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(value.String).IsEqualTo("hashed").ConfigureAwait(false);
+            await Assert
+                .That(
+                    table.TryRawGetStringHashed(
+                        "missing",
+                        TableStorage.ComputeStringHash("missing"),
+                        out _
+                    )
+                )
+                .IsFalse()
+                .ConfigureAwait(false);
+
+            // A mis-keyed hash is an internal slow-path miss, never a semantic change.
+            await Assert
+                .That(
+                    table.TrySetExistingValue(
+                        LuaValue.NewString("field"),
+                        LuaValue.NewString("fallback"),
+                        TableStorage.ComputeStringHash("other")
+                    )
+                )
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert
+                .That(table.RawGet("field").String)
+                .IsEqualTo("fallback")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task ManyCollidingStringKeysStayIndividuallyAddressable(
             LuaCompatibilityVersion version
