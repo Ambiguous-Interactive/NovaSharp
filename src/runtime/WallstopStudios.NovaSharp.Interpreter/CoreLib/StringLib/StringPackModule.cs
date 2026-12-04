@@ -110,117 +110,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case '!':
                         maxAlignment = ParseOptionalSize(fmt, ref i, DefaultAlignment);
-                        if (maxAlignment < 1 || maxAlignment > 16)
-                        {
-                            throw new ScriptRuntimeException("alignment must be between 1 and 16");
-                        }
                         break;
 
                     case 'b': // Signed byte
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        ValidateSignedRange(value, 1);
-                        EnsureCapacity(ref buffer, ref capacity, writePos, 1);
-                        buffer[writePos++] = (byte)(sbyte)value;
-                        break;
-                    }
-
                     case 'B': // Unsigned byte
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        ValidateUnsignedRange(value, 1);
-                        EnsureCapacity(ref buffer, ref capacity, writePos, 1);
-                        buffer[writePos++] = (byte)value;
-                        break;
-                    }
-
                     case 'h': // Signed short (native)
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        ValidateSignedRange(value, NativeShortSize);
-                        EnsureCapacity(ref buffer, ref capacity, writePos, NativeShortSize);
-                        WriteInteger(buffer, ref writePos, value, NativeShortSize, littleEndian);
-                        break;
-                    }
-
                     case 'H': // Unsigned short (native)
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        ValidateUnsignedRange(value, NativeShortSize);
-                        EnsureCapacity(ref buffer, ref capacity, writePos, NativeShortSize);
-                        WriteInteger(buffer, ref writePos, value, NativeShortSize, littleEndian);
-                        break;
-                    }
-
                     case 'l': // Signed long (native)
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        EnsureCapacity(ref buffer, ref capacity, writePos, NativeLongSize);
-                        WriteInteger(buffer, ref writePos, value, NativeLongSize, littleEndian);
-                        break;
-                    }
-
                     case 'L': // Unsigned long (native)
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        EnsureCapacity(ref buffer, ref capacity, writePos, NativeLongSize);
-                        WriteInteger(buffer, ref writePos, value, NativeLongSize, littleEndian);
-                        break;
-                    }
-
                     case 'j': // lua_Integer
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        EnsureCapacity(ref buffer, ref capacity, writePos, LuaIntegerSize);
-                        WriteInteger(buffer, ref writePos, value, LuaIntegerSize, littleEndian);
-                        break;
-                    }
-
                     case 'J': // lua_Unsigned
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        EnsureCapacity(ref buffer, ref capacity, writePos, LuaIntegerSize);
-                        WriteInteger(buffer, ref writePos, value, LuaIntegerSize, littleEndian);
-                        break;
-                    }
-
                     case 'T': // size_t
-                    {
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        if (value < 0)
-                        {
-                            throw new ScriptRuntimeException(
-                                ZString.Concat(
-                                    "bad argument #",
-                                    argIndex,
-                                    " to 'pack' (unsigned overflow)"
-                                )
-                            );
-                        }
-                        EnsureCapacity(ref buffer, ref capacity, writePos, NativeSizeT);
-                        WriteInteger(buffer, ref writePos, value, NativeSizeT, littleEndian);
+                        PackInteger(
+                            args,
+                            ref argIndex,
+                            c,
+                            buffer: ref buffer,
+                            capacity: ref capacity,
+                            writePos: ref writePos,
+                            size: GetFixedFormatSize(c),
+                            littleEndian
+                        );
                         break;
-                    }
 
                     case 'i': // Signed int with optional size
-                    {
-                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize);
-                        ValidateIntegerSize(size);
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        ValidateSignedRange(value, size);
-                        EnsureCapacity(ref buffer, ref capacity, writePos, size);
-                        WriteInteger(buffer, ref writePos, value, size, littleEndian);
-                        break;
-                    }
-
                     case 'I': // Unsigned int with optional size
                     {
                         int size = ParseOptionalSize(fmt, ref i, NativeIntSize);
                         ValidateIntegerSize(size);
-                        long value = GetIntegerArg(args, argIndex++, "pack");
-                        ValidateUnsignedRange(value, size);
-                        EnsureCapacity(ref buffer, ref capacity, writePos, size);
-                        WriteInteger(buffer, ref writePos, value, size, littleEndian);
+                        PackInteger(
+                            args,
+                            ref argIndex,
+                            c,
+                            buffer: ref buffer,
+                            capacity: ref capacity,
+                            writePos: ref writePos,
+                            size,
+                            littleEndian
+                        );
                         break;
                     }
 
@@ -244,11 +171,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'c': // Fixed-size string
                     {
-                        int size = ParseRequiredSize(fmt, ref i, "pack");
+                        int size = ParseRequiredSize(fmt, ref i);
                         string str = GetStringArg(args, argIndex++, "pack");
                         if (str.Length > size)
                         {
-                            throw new ScriptRuntimeException("string longer than given size");
+                            throw ScriptRuntimeException.BadArgument(
+                                1,
+                                "pack",
+                                "string longer than given size"
+                            );
                         }
                         EnsureCapacity(ref buffer, ref capacity, writePos, size);
                         WriteStringBytes(buffer, ref writePos, str);
@@ -266,7 +197,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         string str = GetStringArg(args, argIndex++, "pack");
                         if (ContainsNullChar(str))
                         {
-                            throw new ScriptRuntimeException("string contains zeros");
+                            throw ScriptRuntimeException.BadArgument(
+                                1,
+                                "pack",
+                                "string contains zeros"
+                            );
                         }
                         EnsureCapacity(ref buffer, ref capacity, writePos, str.Length + 1);
                         WriteStringBytes(buffer, ref writePos, str);
@@ -280,7 +215,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         ValidateIntegerSize(size);
                         string str = GetStringArg(args, argIndex++, "pack");
                         long length = str.Length;
-                        ValidateUnsignedRange(length, size);
+                        if (size < LuaIntegerSize && (ulong)length >= (1UL << (size * 8)))
+                        {
+                            throw new ScriptRuntimeException(
+                                "string length does not fit in given size"
+                            );
+                        }
                         EnsureCapacity(ref buffer, ref capacity, writePos, size + str.Length);
                         WriteInteger(buffer, ref writePos, length, size, littleEndian);
                         WriteStringBytes(buffer, ref writePos, str);
@@ -294,13 +234,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'X': // Alignment padding
                     {
-                        if (i + 1 >= fmt.Length)
-                        {
-                            throw new ScriptRuntimeException("invalid format option 'X'");
-                        }
-                        char alignOp = fmt[++i];
-                        int alignSize = GetAlignmentSize(alignOp, fmt, ref i);
-                        int alignment = Math.Min(alignSize, maxAlignment);
+                        int alignSize = ParseAlignmentSource(fmt, ref i, "pack");
+                        int alignment = ComputeAlignment(alignSize, maxAlignment, writePos, "pack");
                         int padding = (alignment - (writePos % alignment)) % alignment;
                         EnsureCapacity(ref buffer, ref capacity, writePos, padding);
                         for (int p = 0; p < padding; p++)
@@ -408,93 +343,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         break;
 
                     case 'b': // Signed byte
-                        CheckAvailable(data, pos, 1);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber((sbyte)data[pos++]);
-                        break;
-
                     case 'B': // Unsigned byte
-                        CheckAvailable(data, pos, 1);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber((byte)data[pos++]);
-                        break;
-
                     case 'h': // Signed short
-                        CheckAvailable(data, pos, NativeShortSize);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadSignedInteger(data, ref pos, NativeShortSize, littleEndian)
-                        );
-                        break;
-
                     case 'H': // Unsigned short
-                        CheckAvailable(data, pos, NativeShortSize);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadUnsignedInteger(data, ref pos, NativeShortSize, littleEndian)
-                        );
-                        break;
-
                     case 'l': // Signed long
-                        CheckAvailable(data, pos, NativeLongSize);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadSignedInteger(data, ref pos, NativeLongSize, littleEndian)
-                        );
-                        break;
-
                     case 'L': // Unsigned long
-                        CheckAvailable(data, pos, NativeLongSize);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadUnsignedInteger(data, ref pos, NativeLongSize, littleEndian)
-                        );
-                        break;
-
                     case 'j': // lua_Integer
-                        CheckAvailable(data, pos, LuaIntegerSize);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadSignedInteger(data, ref pos, LuaIntegerSize, littleEndian)
-                        );
-                        break;
-
                     case 'J': // lua_Unsigned
-                        CheckAvailable(data, pos, LuaIntegerSize);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadUnsignedInteger(data, ref pos, LuaIntegerSize, littleEndian)
-                        );
-                        break;
-
                     case 'T': // size_t
-                        CheckAvailable(data, pos, NativeSizeT);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadUnsignedInteger(data, ref pos, NativeSizeT, littleEndian)
+                        ReadUnpackedInteger(
+                            c,
+                            data,
+                            ref pos,
+                            littleEndian,
+                            ref resultsBuffer,
+                            ref resultCount,
+                            ref resultsCapacity
                         );
                         break;
 
                     case 'i': // Signed int with optional size
-                    {
-                        int size = ParseOptionalSize(fmt, ref i, NativeIntSize);
-                        ValidateIntegerSize(size);
-                        CheckAvailable(data, pos, size);
-                        EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadSignedInteger(data, ref pos, size, littleEndian)
-                        );
-                        break;
-                    }
-
                     case 'I': // Unsigned int with optional size
                     {
                         int size = ParseOptionalSize(fmt, ref i, NativeIntSize);
                         ValidateIntegerSize(size);
                         CheckAvailable(data, pos, size);
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
-                        resultsBuffer[resultCount++] = LuaValue.NewNumber(
-                            ReadUnsignedInteger(data, ref pos, size, littleEndian)
+                        resultsBuffer[resultCount++] = CreateUnpackedInteger(
+                            data,
+                            ref pos,
+                            size,
+                            littleEndian,
+                            c == 'I'
                         );
                         break;
                     }
@@ -518,7 +398,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'c': // Fixed-size string
                     {
-                        int size = ParseRequiredSize(fmt, ref i, "unpack");
+                        int size = ParseRequiredSize(fmt, ref i);
                         CheckAvailable(data, pos, size);
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
                         resultsBuffer[resultCount++] = LuaValue.NewString(
@@ -533,7 +413,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         int nullPos = data.IndexOf('\0', pos);
                         if (nullPos < 0)
                         {
-                            throw new ScriptRuntimeException("unfinished string for format 'z'");
+                            throw ScriptRuntimeException.BadArgument(
+                                1,
+                                "unpack",
+                                "unfinished string for format 'z'"
+                            );
                         }
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
                         resultsBuffer[resultCount++] = LuaValue.NewString(
@@ -548,10 +432,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         int size = ParseOptionalSize(fmt, ref i, NativeSizeT);
                         ValidateIntegerSize(size);
                         CheckAvailable(data, pos, size);
-                        long length = ReadUnsignedInteger(data, ref pos, size, littleEndian);
-                        if (length > int.MaxValue)
+
+                        // Reference Lua reads the prefix with unpackInt, so a width wider than
+                        // lua_Integer is rejected before the (int) cast could wrap it into a
+                        // bogus in-range length.
+                        long length = ReadLengthPrefix(data, ref pos, size, littleEndian);
+                        if (length < 0 || length > int.MaxValue)
                         {
-                            throw new ScriptRuntimeException("string length overflow");
+                            throw ScriptRuntimeException.BadArgument(
+                                1,
+                                "unpack",
+                                "data string too short"
+                            );
                         }
                         CheckAvailable(data, pos, (int)length);
                         EnsureResultsCapacity(ref resultsBuffer, resultCount, ref resultsCapacity);
@@ -569,13 +461,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'X': // Alignment skip
                     {
-                        if (i + 1 >= fmt.Length)
-                        {
-                            throw new ScriptRuntimeException("invalid format option 'X'");
-                        }
-                        char alignOp = fmt[++i];
-                        int alignSize = GetAlignmentSize(alignOp, fmt, ref i);
-                        int alignment = Math.Min(alignSize, maxAlignment);
+                        int alignSize = ParseAlignmentSource(fmt, ref i, "unpack");
+                        int alignment = ComputeAlignment(alignSize, maxAlignment, pos, "unpack");
                         int padding = (alignment - (pos % alignment)) % alignment;
                         CheckAvailable(data, pos, padding);
                         pos += padding;
@@ -735,14 +622,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'c':
                     {
-                        int strSize = ParseRequiredSize(fmt, ref i, "packsize");
+                        int strSize = ParseRequiredSize(fmt, ref i);
                         size += strSize;
                         break;
                     }
 
                     case 'z':
                     case 's':
-                        throw new ScriptRuntimeException("variable-length format");
+                    {
+                        // Parse the width first so an out-of-range size reports the same
+                        // "integral size" error reference Lua raises before packsize
+                        // rejects the variable-length format.
+                        int prefixSize = ParseOptionalSize(fmt, ref i, NativeSizeT);
+                        _ = prefixSize;
+                        throw ScriptRuntimeException.BadArgument(
+                            0,
+                            "packsize",
+                            "variable-length format"
+                        );
+                    }
 
                     case 'x':
                         size += 1;
@@ -750,13 +648,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
                     case 'X':
                     {
-                        if (i + 1 >= fmt.Length)
-                        {
-                            throw new ScriptRuntimeException("invalid format option 'X'");
-                        }
-                        char alignOp = fmt[++i];
-                        int alignSize = GetAlignmentSize(alignOp, fmt, ref i);
-                        int alignment = Math.Min(alignSize, maxAlignment);
+                        int alignSize = ParseAlignmentSource(fmt, ref i, "packsize");
+                        int alignment = ComputeAlignment(alignSize, maxAlignment, size, "packsize");
                         int padding = (alignment - (size % alignment)) % alignment;
                         size += padding;
                         break;
@@ -876,30 +769,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             capacity = newSize;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <summary>
+        /// Parses an optional decimal size, mirroring reference Lua's <c>getnum</c>: digits
+        /// are read as a raw value, then <see cref="ValidateIntegerSize"/> applies the
+        /// <c>[1,16]</c> limit. A missing numeral means "use the default".
+        /// </summary>
         private static int ParseOptionalSize(string fmt, ref int index, int defaultSize)
         {
-            int size = 0;
-            while (index + 1 < fmt.Length && char.IsDigit(fmt[index + 1]))
+            bool hasDigits = false;
+            int size = ParseNumeral(fmt, ref index, ref hasDigits);
+            if (!hasDigits)
             {
-                size = size * 10 + (fmt[++index] - '0');
+                return defaultSize;
             }
-            return size == 0 ? defaultSize : size;
+
+            ValidateIntegerSize(size);
+            return size;
         }
 
-        private static int ParseRequiredSize(string fmt, ref int index, string funcName)
+        /// <summary>
+        /// Parses the <c>c</c> size, mirroring reference Lua's <c>getnum(fmt, -1)</c>.
+        /// Unlike the width-bearing options, <c>c0</c> is legal.
+        /// </summary>
+        private static int ParseRequiredSize(string fmt, ref int index)
+        {
+            bool hasDigits = false;
+            int size = ParseNumeral(fmt, ref index, ref hasDigits);
+            if (!hasDigits)
+            {
+                throw new ScriptRuntimeException("missing size for format option 'c'");
+            }
+
+            return size;
+        }
+
+        private static int ParseNumeral(string fmt, ref int index, ref bool hasDigits)
         {
             int size = 0;
             while (index + 1 < fmt.Length && char.IsDigit(fmt[index + 1]))
             {
-                size = size * 10 + (fmt[++index] - '0');
+                hasDigits = true;
+                size = (size * 10) + (fmt[++index] - '0');
             }
-            if (size == 0)
-            {
-                throw new ScriptRuntimeException(
-                    ZString.Concat("missing size for format option 'c' in '", funcName, "'")
-                );
-            }
+
             return size;
         }
 
@@ -920,41 +832,224 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             }
         }
 
+        /// <summary>
+        /// Resolves the fixed byte width for a single-character integer format option.
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ValidateSignedRange(long value, int byteCount)
+        private static int GetFixedFormatSize(char format)
         {
-            if (byteCount >= 8)
+            switch (format)
             {
-                return; // 8 bytes can hold any long
-            }
-            long min = -(1L << (byteCount * 8 - 1));
-            long max = (1L << (byteCount * 8 - 1)) - 1;
-            if (value < min || value > max)
-            {
-                throw new ScriptRuntimeException("integer overflow");
+                case 'b':
+                case 'B':
+                    return 1;
+                case 'h':
+                case 'H':
+                    return NativeShortSize;
+                case 'l':
+                case 'L':
+                    return NativeLongSize;
+                case 'j':
+                case 'J':
+                    return LuaIntegerSize;
+                case 'T':
+                    return NativeSizeT;
+                default:
+                    throw new InternalErrorException(
+                        "Unexpected fixed-width integer format option"
+                    );
             }
         }
 
+        /// <summary>
+        /// Gets whether an integer format option packs an unsigned value.
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ValidateUnsignedRange(long value, int byteCount)
+        private static bool IsUnsignedFormatOption(char format)
         {
-            if (value < 0)
+            // 'B' (unsigned byte), 'H' (unsigned short), 'L' (unsigned long),
+            // 'J' (lua_Unsigned), 'T' (size_t), and 'I[n]' share the unsigned path.
+            return format == 'B'
+                || format == 'H'
+                || format == 'L'
+                || format == 'J'
+                || format == 'T'
+                || format == 'I';
+        }
+
+        /// <summary>
+        /// Packs one integer field with Lua's exact range checks and bit pattern.
+        /// </summary>
+        /// <remarks>
+        /// Lua encodes signed fields (<c>b</c>, <c>h</c>, <c>i</c>, <c>l</c>, <c>j</c>) by checking
+        /// <c>-(1 &lt;&lt; (8 * size - 1)) &lt;= n &lt; (1 &lt;&lt; (8 * size - 1))</c> only when the
+        /// field is narrower than <c>lua_Integer</c>, then writing the value's two's-complement
+        /// bytes. Unsigned fields (<c>B</c>, <c>H</c>, <c>I</c>, <c>L</c>, <c>J</c>, <c>T</c>) check
+        /// <c>(lua_Unsigned)n &lt; (1 &lt;&lt; (8 * size))</c> only when narrower than
+        /// <c>lua_Integer</c>; a full-width field therefore accepts any <c>lua_Integer</c>,
+        /// including negatives, and preserves its exact bit pattern.
+        /// </remarks>
+        private static void PackInteger(
+            CallbackArguments args,
+            ref int argIndex,
+            char format,
+            ref byte[] buffer,
+            ref int capacity,
+            ref int writePos,
+            int size,
+            bool littleEndian
+        )
+        {
+            long value = GetIntegerArg(args, argIndex, "pack");
+            argIndex++;
+
+            bool isUnsigned = IsUnsignedFormatOption(format);
+            ValidatePackRange(value, size, isUnsigned);
+
+            EnsureCapacity(ref buffer, ref capacity, writePos, size);
+            WriteInteger(
+                buffer,
+                ref writePos,
+                value,
+                size,
+                littleEndian,
+                signExtend: !isUnsigned && value < 0
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ValidatePackRange(long value, int size, bool isUnsigned)
+        {
+            if (isUnsigned)
             {
-                throw new ScriptRuntimeException("unsigned overflow");
+                // Lua compares the value cast to lua_Unsigned against 1 << (8 * size)
+                // only when the field is narrower than lua_Integer. A full-width field
+                // accepts every lua_Integer and keeps its two's-complement bytes.
+                if (size >= LuaIntegerSize)
+                {
+                    return;
+                }
+
+                if (value < 0 || (ulong)value >= (1UL << (size * 8)))
+                {
+                    throw new ScriptRuntimeException(
+                        "bad argument #2 to 'pack' (unsigned overflow)"
+                    );
+                }
+
+                return;
             }
-            if (byteCount >= 8)
+
+            if (size >= LuaIntegerSize)
             {
-                return; // 8 bytes can hold any positive long
+                return;
             }
-            long max = (1L << (byteCount * 8)) - 1;
-            if (value > max)
+
+            long limit = 1L << ((size * 8) - 1);
+            if (value < -limit || value >= limit)
             {
-                throw new ScriptRuntimeException("unsigned overflow");
+                throw new ScriptRuntimeException("bad argument #2 to 'pack' (integer overflow)");
             }
+        }
+
+        /// <summary>
+        /// Reads one fixed-width unpacked integer as a Lua integer value.
+        /// </summary>
+        private static void ReadUnpackedInteger(
+            char format,
+            string data,
+            ref int pos,
+            bool littleEndian,
+            ref LuaValue[] results,
+            ref int resultCount,
+            ref int resultsCapacity
+        )
+        {
+            int size = GetFixedFormatSize(format);
+            CheckAvailable(data, pos, size);
+            EnsureResultsCapacity(ref results, resultCount, ref resultsCapacity);
+            results[resultCount++] = CreateUnpackedInteger(
+                data,
+                ref pos,
+                size,
+                littleEndian,
+                format == 'T' || IsUnsignedFormatOption(format)
+            );
+        }
+
+        /// <summary>
+        /// Reads <paramref name="size"/> bytes as a Lua integer, matching the reference
+        /// <c>unpackint</c> rules for sign extension and out-of-range rejection.
+        /// </summary>
+        private static LuaValue CreateUnpackedInteger(
+            string data,
+            ref int pos,
+            int size,
+            bool littleEndian,
+            bool isUnsigned = false
+        )
+        {
+            CheckAvailable(data, pos, size);
+
+            ulong value = 0;
+            int limit = size < 8 ? size : 8;
+            for (int significance = 0; significance < limit; significance++)
+            {
+                int offset = littleEndian ? significance : (size - 1 - significance);
+                value |= (ulong)(byte)data[pos + offset] << (significance * 8);
+            }
+
+            pos += size;
+
+            if (size < 8)
+            {
+                if (isUnsigned)
+                {
+                    return LuaValue.FromInteger(unchecked((long)value));
+                }
+
+                // Sign-extend a signed field narrower than lua_Integer.
+                int shift = (8 - size) * 8;
+                return LuaValue.FromInteger(unchecked((long)value << shift) >> shift);
+            }
+
+            // Fields at least lua_Integer wide must have a pure sign/zero extension in
+            // every octet above the low 64 bits, exactly as reference Lua's unpackint.
+            byte extension = 0;
+            if (!isUnsigned && (value & 0x8000000000000000UL) != 0)
+            {
+                extension = 0xFF;
+            }
+
+            for (int index = 8; index < size; index++)
+            {
+                byte octet = littleEndian
+                    ? (byte)data[pos - size + index]
+                    : (byte)data[pos - size + (size - 1 - index)];
+                if (octet != extension)
+                {
+                    throw new ScriptRuntimeException(
+                        ZString.Concat(size, "-byte integer does not fit into Lua Integer")
+                    );
+                }
+            }
+
+            return LuaValue.FromInteger(unchecked((long)value));
         }
 
         private static long GetIntegerArg(CallbackArguments args, int index, string funcName)
         {
+            // Reference Lua reads these arguments with luaL_checkinteger, which reports a
+            // missing argument as "got nil" rather than "got no value".
+            if (index >= args.Count)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    index,
+                    funcName,
+                    "number expected, got nil"
+                );
+            }
+
             LuaValue arg = args.AsType(index, funcName, DataType.Number, false);
             LuaNumber num = arg.LuaNumber;
 
@@ -1024,6 +1119,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static string GetStringArg(CallbackArguments args, int index, string funcName)
         {
+            // Reference Lua reads pack strings with luaL_checklstring, which reports a
+            // missing argument as "got nil" rather than "got no value".
+            if (index >= args.Count)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    index,
+                    funcName,
+                    "string expected, got nil"
+                );
+            }
+
             LuaValue arg = args.AsType(index, funcName, DataType.String, false);
             return arg.String;
         }
@@ -1031,9 +1137,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void CheckAvailable(string data, int pos, int needed)
         {
-            if (pos + needed > data.Length)
+            ThrowIfUnavailable(data, pos, needed);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ThrowIfUnavailable(string data, int pos, int needed)
+        {
+            if ((uint)pos > (uint)data.Length || pos + needed > data.Length)
             {
-                throw new ScriptRuntimeException("data string too short");
+                throw ScriptRuntimeException.BadArgument(1, "unpack", "data string too short");
             }
         }
 
@@ -1053,8 +1165,81 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return false;
         }
 
+        /// <summary>
+        /// Reads the option following <c>X</c> and returns its alignment, mirroring the
+        /// reference validation in <c>getdetails</c>: a <c>c</c> option or a zero-size
+        /// option cannot supply alignment.
+        /// </summary>
+        private static int ParseAlignmentSource(string fmt, ref int index, string funcName)
+        {
+            if (index + 1 >= fmt.Length)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    0,
+                    funcName,
+                    "invalid next option for option 'X'"
+                );
+            }
+
+            char alignOp = fmt[++index];
+            if (alignOp == 'c')
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    0,
+                    funcName,
+                    "invalid next option for option 'X'"
+                );
+            }
+
+            int alignSize = GetAlignmentSize(alignOp, fmt, ref index, funcName);
+            if (alignSize <= 0)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    0,
+                    funcName,
+                    "invalid next option for option 'X'"
+                );
+            }
+
+            return alignSize;
+        }
+
+        /// <summary>
+        /// Enforces the reference alignment rules: clamp to the header maximum, reject
+        /// non-power-of-two alignments, and report the padding needed to reach the boundary.
+        /// </summary>
+        private static int ComputeAlignment(
+            int alignSize,
+            int maxAlignment,
+            int currentOffset,
+            string funcName
+        )
+        {
+            if (alignSize <= 1)
+            {
+                return 1;
+            }
+
+            int alignment = Math.Min(alignSize, maxAlignment);
+            if ((alignment & (alignment - 1)) != 0)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    0,
+                    funcName,
+                    "format asks for alignment not power of 2"
+                );
+            }
+
+            return alignment;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetAlignmentSize(char op, string fmt, ref int index)
+        {
+            return GetAlignmentSize(op, fmt, ref index, "packsize");
+        }
+
+        private static int GetAlignmentSize(char op, string fmt, ref int index, string funcName)
         {
             switch (op)
             {
@@ -1082,7 +1267,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     return 8;
                 default:
                     throw new ScriptRuntimeException(
-                        ZString.Concat("invalid format option 'X", op, "'")
+                        ZString.Concat("invalid format option '", op, "'")
                     );
             }
         }
@@ -1090,29 +1275,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// <summary>
         /// Writes an integer value to the buffer in the specified endianness.
         /// </summary>
+        /// <remarks>
+        /// Matches reference Lua's <c>packint</c>: the value is shifted right as an unsigned
+        /// 64-bit quantity so octets above the eighth are zero, then signed formats wider than
+        /// <c>lua_Integer</c> overwrite those extra octets with <c>0xFF</c> to sign-extend.
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WriteInteger(
             byte[] buffer,
             ref int writePos,
             long value,
             int byteCount,
-            bool littleEndian
+            bool littleEndian,
+            bool signExtend = false
         )
         {
-            if (littleEndian)
+            ulong bits = unchecked((ulong)value);
+            for (int b = 0; b < byteCount; b++)
             {
-                for (int b = 0; b < byteCount; b++)
+                byte octet = b < 8 ? (byte)(bits >> (b * 8)) : (byte)0;
+                int offset = littleEndian ? b : (byteCount - 1 - b);
+                buffer[writePos + offset] = octet;
+            }
+
+            if (signExtend && byteCount > 8)
+            {
+                for (int b = 8; b < byteCount; b++)
                 {
-                    buffer[writePos++] = (byte)(value >> (b * 8));
+                    int offset = littleEndian ? b : (byteCount - 1 - b);
+                    buffer[writePos + offset] = 0xFF;
                 }
             }
-            else
-            {
-                for (int b = byteCount - 1; b >= 0; b--)
-                {
-                    buffer[writePos++] = (byte)(value >> (b * 8));
-                }
-            }
+
+            writePos += byteCount;
         }
 
         /// <summary>
@@ -1302,6 +1497,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// Reads an <c>s</c>/<c>I</c>-style unsigned length prefix that must fit a Lua integer.
+        /// </summary>
+        private static long ReadLengthPrefix(string data, ref int pos, int size, bool littleEndian)
+        {
+            CheckAvailable(data, pos, size);
+
+            ulong value = 0;
+            int limit = size < 8 ? size : 8;
+            for (int significance = 0; significance < limit; significance++)
+            {
+                int offset = littleEndian ? significance : (size - 1 - significance);
+                value |= (ulong)(byte)data[pos + offset] << (significance * 8);
+            }
+
+            for (int significance = 8; significance < size; significance++)
+            {
+                int offset = littleEndian ? significance : (size - 1 - significance);
+                if ((byte)data[pos + offset] != 0)
+                {
+                    throw new ScriptRuntimeException(
+                        ZString.Concat(size, "-byte integer does not fit into Lua Integer")
+                    );
+                }
+            }
+
+            pos += size;
+            return unchecked((long)value);
         }
 
         /// <summary>

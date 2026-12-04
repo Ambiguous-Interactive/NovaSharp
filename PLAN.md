@@ -24,19 +24,14 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete the remaining CoreLib registrations and keep hot call/return/yield
    paths free of exception-driven control flow.
-   Coroutine resume arguments and status tuples now borrow processor-owned
-   storage; multi-value round trips keep one owned yield tuple (#279).
-   `new Script(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete)`
-   retains 80,998 B after the loop-stack, callback-state, lazy-`io`-handle, and
-   native-`require` reductions (#281, #286).
-   The non-tail call path, inlining, direct yield dispatch, marker-free argument
-   frames, the shared frame stack, a processor-local cache, a 24-byte `LuaValue`,
-   and high-water local-scope clearing moved `fib(30)` from 1,255 ms to
-   377–382 ms and 1,000 × `move(4)` Hanoi to 5.35–5.46 ms (fib ~7.2x, Hanoi
-   ~7.7x NLua).
-   Frame reset/return bookkeeping is now the largest removable per-call cost;
-   profile the compact hot/cold frame or a depth-owned frame array before
-   renewing the rejected full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
+   `fib(30)` is 377–382 ms and 1,000 × `move(4)` Hanoi 5.35–5.46 ms (~7.2x and
+   ~7.7x NLua) after the non-tail call path, direct yield dispatch, marker-free
+   argument frames, processor-local frame cache, and 24-byte `LuaValue`; retained
+   `new Script(Lua54, Complete)` state is 80,998 B (#279, #281, #286).
+   Session 258 bisected `CallStackItem.Reset` and the retention lock; each moves
+   `fib(30)` by at most ~1%, so A2 packed instruction/chunk storage is the next
+   measured step, not the rejected full
+   [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
 1. Close the post-`LuaValue` table measurements in
@@ -117,4 +112,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Maintenance backlog: complete TUnit data-driving migration and numeric
    conversion boundary audits; consolidate repeated error-message and module-name
    literals incrementally when touched; harden the Phase A0 baseline against
-   compile-P95 runner noise with a multi-run median capture.
+   compile-P95 runner noise with a multi-run median capture. Fix the corpus
+   extractor's `@expects-error`/`@novasharp-only` heuristics that still infer
+   from unrelated context ([#300](https://github.com/Ambiguous-Interactive/NovaSharp/issues/300),
+   [#223](https://github.com/Ambiguous-Interactive/NovaSharp/issues/223)) and its
+   single-letter injected-variable false positive
+   ([#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99)).

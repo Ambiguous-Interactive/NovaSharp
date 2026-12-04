@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2183,
+  "total_snippets": 2187,
   "novasharp_only": 525,
-  "comparable": 1658,
+  "comparable": 1662,
   "by_version": {
     "5.1": 1076,
     "5.2": 794,
-    "5.3": 1045,
-    "5.4": 1161,
-    "5.5": 1210
+    "5.3": 1049,
+    "5.4": 1165,
+    "5.5": 1214
   },
   "snippets": [
     {
@@ -24372,6 +24372,54 @@
       "lua_versions": [
         "5.1",
         "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:566",
+      "test": "StringPackModuleTUnitTests.PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:516",
+      "test": "StringPackModuleTUnitTests.UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/UnpackWideIntegerFieldsEnforceExtensionBytes.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:624",
+      "test": "StringPackModuleTUnitTests.UnpackWideIntegerFieldsEnforceExtensionBytes",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringPackModuleTUnitTests/UnpackLengthPrefixedStringRejectsWrappedLength.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:660",
+      "test": "StringPackModuleTUnitTests.UnpackLengthPrefixedStringRejectsWrappedLength",
+      "lua_versions": [
         "5.3",
         "5.4",
         "5.5"

@@ -501,5 +501,179 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
 
             await Assert.That(exception.Message).Contains("contains zeros");
         }
+
+        /// <summary>
+        /// Guards issue #308: every integer format must unpack to Lua's integer subtype with
+        /// the exact two's-complement payload, including values outside the double-exact range.
+        /// </summary>
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task UnpackIntegerFormatsPreserveIntegerSubtypeAndPayload(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local specs = {
+                    'b', 'B', 'h', 'H', 'l', 'L', 'j', 'J', 'T',
+                    'i1', 'i2', 'i4', 'i8', 'I1', 'I2', 'I4', 'I8'
+                }
+                local failures = 0
+                for _, spec in ipairs(specs) do
+                    local packed = string.pack(spec, 1)
+                    local value = string.unpack(spec, packed)
+                    if math.type(value) ~= 'integer' then failures = failures + 1 end
+                end
+
+                local maxInteger = string.unpack('j', string.pack('j', math.maxinteger))
+                local minInteger = string.unpack('j', string.pack('j', math.mininteger))
+                local signedLong = string.unpack('l', string.pack('l', math.mininteger))
+                local unsignedLong = string.unpack('L', string.pack('L', -1))
+                local unsignedSize = string.unpack('T', string.pack('T', -1))
+                local bigEndian = string.unpack('>j', string.pack('>j', math.maxinteger))
+                local littleEndianJ = string.unpack('<J', string.pack('<J', math.mininteger))
+                return failures, maxInteger, minInteger, signedLong, unsignedLong,
+                    unsignedSize, bigEndian, littleEndianJ
+                "
+            );
+
+            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            await Assert.That(tuple[0].AsInteger()).IsEqualTo(0);
+            await Assert.That(tuple[1].AsInteger()).IsEqualTo(long.MaxValue);
+            await Assert.That(tuple[2].AsInteger()).IsEqualTo(long.MinValue);
+            await Assert.That(tuple[3].AsInteger()).IsEqualTo(long.MinValue);
+            await Assert.That(tuple[4].AsInteger()).IsEqualTo(-1L);
+            await Assert.That(tuple[5].AsInteger()).IsEqualTo(-1L);
+            await Assert.That(tuple[6].AsInteger()).IsEqualTo(long.MaxValue);
+            await Assert.That(tuple[7].AsInteger()).IsEqualTo(long.MinValue);
+            await Assert.That(tuple[1].LuaNumber.IsInteger).IsTrue();
+            await Assert.That(tuple[2].LuaNumber.IsInteger).IsTrue();
+        }
+
+        /// <summary>
+        /// Guards the pack-side half of issue #308: Lua only range-checks integer fields
+        /// narrower than <c>lua_Integer</c>, so full-width unsigned formats accept negative
+        /// values and keep their two's-complement bytes.
+        /// </summary>
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task PackFullWidthFormatsAcceptNegativeValuesAndKeepBytes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local function hex(value)
+                    local parts = {}
+                    for i = 1, #value do
+                        parts[#parts + 1] = string.format('%02x', value:byte(i))
+                    end
+                    return table.concat(parts, ' ')
+                end
+
+                local function rejected(fn)
+                    return not pcall(fn)
+                end
+
+                return hex(string.pack('J', -1)),
+                    hex(string.pack('L', -1)),
+                    hex(string.pack('T', -1)),
+                    hex(string.pack('I8', -1)),
+                    hex(string.pack('i8', -1)),
+                    hex(string.pack('i16', -1)),
+                    hex(string.pack('I16', -1)),
+                    rejected(function() return string.pack('B', -1) end),
+                    rejected(function() return string.pack('H', -1) end),
+                    rejected(function() return string.pack('I4', -1) end),
+                    rejected(function() return string.pack('b', 128) end),
+                    rejected(function() return string.pack('i4', 2147483648) end)
+                "
+            );
+
+            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            string allOnes8 = "ff ff ff ff ff ff ff ff";
+            string allOnes16 = string.Join(" ", System.Linq.Enumerable.Repeat("ff", 16));
+            string lowOnesHighZeros = "ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00";
+
+            await Assert.That(tuple[0].String).IsEqualTo(allOnes8);
+            await Assert.That(tuple[1].String).IsEqualTo(allOnes8);
+            await Assert.That(tuple[2].String).IsEqualTo(allOnes8);
+            await Assert.That(tuple[3].String).IsEqualTo(allOnes8);
+            await Assert.That(tuple[4].String).IsEqualTo(allOnes8);
+            await Assert.That(tuple[5].String).IsEqualTo(allOnes16);
+            await Assert.That(tuple[6].String).IsEqualTo(lowOnesHighZeros);
+            for (int index = 7; index <= 11; index++)
+            {
+                await Assert.That(tuple[index].CastToBool()).IsTrue();
+            }
+        }
+
+        /// <summary>
+        /// Guards issue #308's wide-field rules: <c>unpack</c> rejects values wider than
+        /// <c>lua_Integer</c> unless every extra octet is the required sign/zero extension.
+        /// </summary>
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task UnpackWideIntegerFieldsEnforceExtensionBytes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local ff8 = string.rep(string.char(255), 8)
+                local z8 = string.rep(string.char(0), 8)
+
+                local function rejected(spec, data)
+                    return not pcall(string.unpack, spec, data)
+                end
+
+                return string.unpack('I16', ff8 .. z8),
+                    string.unpack('i16', ff8 .. ff8),
+                    rejected('i16', ff8 .. z8),
+                    rejected('I16', ff8 .. ff8),
+                    rejected('I16', ff8 .. z8:sub(2) .. string.char(1))
+                "
+            );
+
+            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            await Assert.That(tuple[0].AsInteger()).IsEqualTo(-1L);
+            await Assert.That(tuple[1].AsInteger()).IsEqualTo(-1L);
+            await Assert.That(tuple[2].CastToBool()).IsTrue();
+            await Assert.That(tuple[3].CastToBool()).IsTrue();
+            await Assert.That(tuple[4].CastToBool()).IsTrue();
+        }
+
+        /// <summary>
+        /// Guards the <c>s</c> length-prefix path against CLR exceptions from a wrapped
+        /// length; reference Lua reports the data string as too short.
+        /// </summary>
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task UnpackLengthPrefixedStringRejectsWrappedLength(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local huge = string.rep(string.char(255), 8) .. 'abc'
+                local ok, message = pcall(string.unpack, 's', huge)
+                local wide = string.rep(string.char(255), 16) .. 'abc'
+                local wideOk, wideMessage = pcall(string.unpack, 's16', wide)
+                return ok, message, wideOk, wideMessage
+                "
+            );
+
+            LuaValue[] tuple = result.Tuple ?? System.Array.Empty<LuaValue>();
+            await Assert.That(tuple[0].CastToBool()).IsFalse();
+            await Assert.That(tuple[1].String).Contains("data string too short");
+            await Assert.That(tuple[2].CastToBool()).IsFalse();
+            await Assert
+                .That(tuple[3].String)
+                .Contains("16-byte integer does not fit into Lua Integer");
+        }
     }
 }
