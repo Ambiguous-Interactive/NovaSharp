@@ -22,7 +22,9 @@ namespace NovaSharp
     /// <remarks>
     /// Values are immutable once constructed. Mutable storage lives in the VM's local/upvalue
     /// slots instead, so a value can be shared freely (pushed on the value stack, used as a table
-    /// key, embedded in an instruction literal) without defensive copying.
+    /// key, embedded in an instruction literal) without defensive copying. Number payloads and
+    /// their integer/float subtype are stored inline, keeping the struct at 24 bytes on 64-bit
+    /// targets.
     /// </remarks>
     [StructLayout(LayoutKind.Auto)]
     public readonly struct LuaValue : IEquatable<LuaValue>
