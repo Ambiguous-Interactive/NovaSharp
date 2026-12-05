@@ -49,7 +49,11 @@ every Unity consumer paid for them and could collide with host-provided copies.
   ZString.
 - Extended `ModManifestTUnitTests` with a parsing matrix covering comments,
   key casing, unknown values of every JSON type, escapes/unicode, duplicate
-  keys, BOM streams, malformed documents, and the depth limit.
+  keys, BOM streams, malformed documents, and the depth limit. Review follow-ups
+  added strict UTF-8 decoding (invalid bytes and UTF-16 BOMs are rejected),
+  surrogate-pair validation, CR-terminated line comments, U+2028/U+2029
+  rejection, comment-free `name:` separators, `null` trailing-content
+  diagnostics, root-inclusive depth counting, and the 1 MiB stream cap.
 - Updated the `PLAN.md` B2 bullet with the new payload budget.
 
 ## Measurements
@@ -76,8 +80,8 @@ The remaining payload is the interpreter, infrastructure, ZString, and ZString's
 
 ## Verification
 
-- `./scripts/test/quick.sh` — **16,895 passed, 0 failed**.
-- Focused `ModManifest` 34/34 and `RuntimeDependencySurface` 1/1.
+- `./scripts/test/quick.sh` — **16,905 passed, 0 failed**.
+- Focused `ModManifest` 44/44 and `RuntimeDependencySurface` 1/1.
 - Interpreter assembly references: `netstandard`,
   `WallstopStudios.NovaSharp.Interpreter.Infrastructure`, `ZString` only.
 - `bash scripts/packaging/build-unity-package.sh` — package built; runtime folder

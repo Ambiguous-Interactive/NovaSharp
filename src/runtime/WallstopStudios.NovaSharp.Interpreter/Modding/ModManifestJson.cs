@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     using System.IO;
     using System.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
     /// <summary>
     /// Minimal strict JSON reader for <c>mod.json</c> manifests.
@@ -26,6 +27,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     internal static class ModManifestJson
     {
         private const int MaxDepth = 64;
+        private const int MaxManifestBytes = 1024 * 1024;
+        private const int InitialStreamBufferBytes = 4096;
+
+        // Rejects invalid byte sequences instead of substituting U+FFFD, so a corrupt
+        // manifest cannot silently rename a mod.
+        private static readonly UTF8Encoding StrictUtf8 = new(
+            encoderShouldEmitUTF8Identifier: false,
+            throwOnInvalidBytes: true
+        );
 
         /// <summary>
         /// Parses a manifest from JSON text, throwing <see cref="ArgumentException"/> when the
@@ -51,14 +61,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 throw new ArgumentNullException(nameof(stream));
             }
 
-            using StreamReader reader = new(
-                stream,
-                Encoding.UTF8,
-                detectEncodingFromByteOrderMarks: true,
-                bufferSize: 4096,
-                leaveOpen: true
-            );
-            string text = reader.ReadToEnd();
+            byte[] bytes = ReadBounded(stream);
+            int offset = HasUtf8Bom(bytes) ? 3 : 0;
+
+            string text;
+            try
+            {
+                text = StrictUtf8.GetString(bytes, offset, bytes.Length - offset);
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new InvalidDataException("Manifest JSON is not valid UTF-8.");
+            }
+
             if (string.IsNullOrWhiteSpace(text))
             {
                 throw new InvalidDataException("Manifest JSON resolved to an empty document.");
@@ -67,11 +82,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             return new Reader(text).ReadManifest();
         }
 
+        private static bool HasUtf8Bom(byte[] bytes)
+        {
+            return bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        }
+
+        private static byte[] ReadBounded(Stream stream)
+        {
+            int capacity = InitialStreamBufferBytes;
+            byte[] buffer = new byte[capacity];
+            int length = 0;
+
+            while (true)
+            {
+                if (length == buffer.Length)
+                {
+                    int nextCapacity = buffer.Length * 2;
+                    if (nextCapacity > MaxManifestBytes)
+                    {
+                        nextCapacity = MaxManifestBytes;
+                    }
+
+                    if (nextCapacity == buffer.Length)
+                    {
+                        throw new InvalidDataException("Manifest JSON exceeds the 1 MiB limit.");
+                    }
+
+                    Array.Resize(ref buffer, nextCapacity);
+                }
+
+                int read = stream.Read(buffer, length, buffer.Length - length);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                length += read;
+            }
+
+            if (length != buffer.Length)
+            {
+                Array.Resize(ref buffer, length);
+            }
+
+            return buffer;
+        }
+
         private sealed class Reader
         {
             private readonly string _text;
             private int _index;
-            private int _depth;
+            private int _depth = 1;
 
             internal Reader(string text)
             {
@@ -90,9 +151,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 SkipTrivia();
                 if (Peek() == 'n')
                 {
-                    // Matches the previous serializer contract: a top-level null document
-                    // resolves to no manifest rather than a syntax error.
+                    // Matches the previous serializer contract: a bare null document resolves
+                    // to no manifest, while trailing content after it stays a syntax error.
                     ReadLiteral("null");
+                    SkipTrivia();
+                    if (_index != _text.Length)
+                    {
+                        throw Error("unexpected trailing content");
+                    }
+
                     throw new InvalidDataException("Manifest JSON resolved to an empty document.");
                 }
 
@@ -108,7 +175,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                     {
                         SkipTrivia();
                         ManifestKey key = ReadKey();
-                        SkipTrivia();
+                        SkipWhitespace();
                         Expect(':');
                         SkipTrivia();
 
@@ -391,7 +458,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                             builder.Append('\t');
                             break;
                         case 'u':
-                            builder.Append((char)ReadHexQuad());
+                            AppendDecodedCodePoint(builder);
                             break;
                         default:
                             throw Error("invalid escape sequence");
@@ -443,7 +510,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                         case 't':
                             break;
                         case 'u':
-                            ReadHexQuad();
+                            ValidateDecodedCodePoint();
                             break;
                         default:
                             throw Error("invalid escape sequence");
@@ -451,6 +518,70 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 }
 
                 throw Error("unterminated string");
+            }
+
+            private void AppendDecodedCodePoint(StringBuilder builder)
+            {
+                int codePoint = ReadHexQuad();
+                if (codePoint >= 0xD800 && codePoint <= 0xDBFF)
+                {
+                    if (
+                        _index + 1 >= _text.Length
+                        || _text[_index] != '\\'
+                        || _text[_index + 1] != 'u'
+                    )
+                    {
+                        throw Error("unpaired high surrogate escape");
+                    }
+
+                    _index += 2;
+                    int low = ReadHexQuad();
+                    if (low < 0xDC00 || low > 0xDFFF)
+                    {
+                        throw Error("unpaired high surrogate escape");
+                    }
+
+                    builder.Append((char)codePoint);
+                    builder.Append((char)low);
+                    return;
+                }
+
+                if (codePoint >= 0xDC00 && codePoint <= 0xDFFF)
+                {
+                    throw Error("unpaired low surrogate escape");
+                }
+
+                builder.Append((char)codePoint);
+            }
+
+            private void ValidateDecodedCodePoint()
+            {
+                int codePoint = ReadHexQuad();
+                if (codePoint >= 0xD800 && codePoint <= 0xDBFF)
+                {
+                    if (
+                        _index + 1 >= _text.Length
+                        || _text[_index] != '\\'
+                        || _text[_index + 1] != 'u'
+                    )
+                    {
+                        throw Error("unpaired high surrogate escape");
+                    }
+
+                    _index += 2;
+                    int low = ReadHexQuad();
+                    if (low < 0xDC00 || low > 0xDFFF)
+                    {
+                        throw Error("unpaired high surrogate escape");
+                    }
+
+                    return;
+                }
+
+                if (codePoint >= 0xDC00 && codePoint <= 0xDFFF)
+                {
+                    throw Error("unpaired low surrogate escape");
+                }
             }
 
             private int ReadHexQuad()
@@ -541,7 +672,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 {
                     SkipTrivia();
                     SkipString();
-                    SkipTrivia();
+                    SkipWhitespace();
                     Expect(':');
                     SkipTrivia();
                     SkipValue();
@@ -680,23 +811,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 _index += literal.Length;
             }
 
+            private void SkipWhitespace()
+            {
+                while (_index < _text.Length && IsJsonWhitespace(_text[_index]))
+                {
+                    _index++;
+                }
+            }
+
+            private static bool IsJsonWhitespace(char character)
+            {
+                return character == ' '
+                    || character == '\t'
+                    || character == '\r'
+                    || character == '\n';
+            }
+
             private void SkipTrivia()
             {
                 while (_index < _text.Length)
                 {
-                    char character = _text[_index];
-                    if (
-                        character == ' '
-                        || character == '\t'
-                        || character == '\r'
-                        || character == '\n'
-                    )
+                    if (IsJsonWhitespace(_text[_index]))
                     {
                         _index++;
                         continue;
                     }
 
-                    if (character != '/')
+                    if (_text[_index] != '/')
                     {
                         return;
                     }
@@ -713,9 +854,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                         while (_index < _text.Length)
                         {
                             char commentChar = _text[_index];
-                            if (commentChar == '\n')
+                            if (commentChar == '\r' || commentChar == '\n')
                             {
                                 break;
+                            }
+
+                            if (commentChar == '\u2028' || commentChar == '\u2029')
+                            {
+                                throw Error("invalid line separator in comment");
                             }
 
                             _index++;
@@ -738,6 +884,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                             _index += 2;
                             closed = true;
                             break;
+                        }
+
+                        if (_text[_index] == '\u2028' || _text[_index] == '\u2029')
+                        {
+                            throw Error("invalid line separator in comment");
                         }
 
                         _index++;

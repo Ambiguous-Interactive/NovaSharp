@@ -374,5 +374,159 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
             await Assert.That(manifest).IsNull().ConfigureAwait(false);
             await Assert.That(error).Contains("nesting depth").ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseRejectsCommentsBetweenNameAndColon()
+        {
+            bool parsed = ModManifest.TryParse(
+                "{ \"name\" /* note */ : \"mod\" }",
+                out ModManifest manifest,
+                out string error
+            );
+
+            await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+            await Assert.That(manifest).IsNull().ConfigureAwait(false);
+            await Assert.That(error).IsNotNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseEndsLineCommentsAtCarriageReturn()
+        {
+            ModManifest manifest = ModManifest.Parse("// leading note\r{ \"name\": \"mod\" }");
+
+            await Assert.That(manifest.Name).IsEqualTo("mod").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseRejectsUnicodeLineSeparatorsInComments()
+        {
+            string[] invalid =
+            {
+                "// note\u2028{ \"name\": \"mod\" }",
+                "// note\u2029{ \"name\": \"mod\" }",
+                "/* note\u2028 */ { \"name\": \"mod\" }",
+            };
+
+            foreach (string json in invalid)
+            {
+                bool parsed = ModManifest.TryParse(
+                    json,
+                    out ModManifest manifest,
+                    out string error
+                );
+                await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+                await Assert.That(manifest).IsNull().ConfigureAwait(false);
+                await Assert.That(error).Contains("separator").ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseRejectsUnpairedSurrogateEscapes()
+        {
+            string[] invalid =
+            {
+                "{ \"name\": \"\\uD800\" }",
+                "{ \"name\": \"\\uDC00\" }",
+                "{ \"name\": \"\\uD800x\" }",
+                "{ \"name\": \"\\uD800\\u0041\" }",
+            };
+
+            foreach (string json in invalid)
+            {
+                bool parsed = ModManifest.TryParse(
+                    json,
+                    out ModManifest manifest,
+                    out string error
+                );
+                await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+                await Assert.That(manifest).IsNull().ConfigureAwait(false);
+                await Assert.That(error).Contains("surrogate").ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseAcceptsPairedSurrogateEscapes()
+        {
+            ModManifest manifest = ModManifest.Parse("{ \"name\": \"\\uD83D\\uDE00\" }");
+
+            await Assert.That(manifest.Name).IsEqualTo("\U0001F600").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseDistinguishesBareNullFromNullWithTrailingContent()
+        {
+            bool bareParsed = ModManifest.TryParse("null", out _, out string bareError);
+            await Assert.That(bareParsed).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(bareError)
+                .IsEqualTo("Manifest JSON resolved to an empty document.")
+                .ConfigureAwait(false);
+
+            bool trailingParsed = ModManifest.TryParse("null {}", out _, out string trailingError);
+            await Assert.That(trailingParsed).IsFalse().ConfigureAwait(false);
+            await Assert.That(trailingError).Contains("trailing").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseCountsTheRootObjectTowardTheDepthLimit()
+        {
+            string atLimit =
+                "{ \"name\": \"d\", \"meta\": " + new string('[', 63) + new string(']', 63) + " }";
+            string overLimit =
+                "{ \"name\": \"d\", \"meta\": " + new string('[', 64) + new string(']', 64) + " }";
+
+            await Assert
+                .That(ModManifest.TryParse(atLimit, out ModManifest manifest, out _))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(manifest.Name).IsEqualTo("d").ConfigureAwait(false);
+
+            await Assert
+                .That(ModManifest.TryParse(overLimit, out ModManifest rejected, out string error))
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert.That(rejected).IsNull().ConfigureAwait(false);
+            await Assert.That(error).Contains("nesting depth").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadRejectsUtf16ByteOrderMarks()
+        {
+            byte[] preamble = Encoding.Unicode.GetPreamble();
+            byte[] body = Encoding.Unicode.GetBytes("{ \"name\": \"utf16\" }");
+            byte[] payload = new byte[preamble.Length + body.Length];
+            Array.Copy(preamble, 0, payload, 0, preamble.Length);
+            Array.Copy(body, 0, payload, preamble.Length, body.Length);
+            using MemoryStream stream = new(payload);
+
+            Assert.Throws<InvalidDataException>(() => ModManifest.Load(stream));
+            await Task.CompletedTask.ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadRejectsInvalidUtf8()
+        {
+            byte[] prefix = Encoding.UTF8.GetBytes("{ \"name\": \"");
+            byte[] suffix = Encoding.UTF8.GetBytes("\" }");
+            byte[] payload = new byte[prefix.Length + 1 + suffix.Length];
+            Array.Copy(prefix, 0, payload, 0, prefix.Length);
+            payload[prefix.Length] = 0xFF;
+            Array.Copy(suffix, 0, payload, prefix.Length + 1, suffix.Length);
+            using MemoryStream stream = new(payload);
+
+            Assert.Throws<InvalidDataException>(() => ModManifest.Load(stream));
+            await Task.CompletedTask.ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadRejectsOversizedStreams()
+        {
+            byte[] payload = new byte[(1024 * 1024) + 1];
+            payload[0] = (byte)'{';
+            using MemoryStream stream = new(payload);
+
+            Assert.Throws<InvalidDataException>(() => ModManifest.Load(stream));
+            await Task.CompletedTask.ConfigureAwait(false);
+        }
     }
 }
