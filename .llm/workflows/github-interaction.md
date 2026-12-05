@@ -56,6 +56,10 @@ rather than fixing an outage.
 - Prefer one consolidated pull request per session. Do not open stacked pull
   requests for one slice.
 - Do not trigger reviewers or rerun workflows unless the task requires it.
+- Review bots skip oversized pull requests. CodeRabbit posts "Review skipped:
+  Too many files" above 150 changed files. A skip produces no review to address.
+  Say so in the PR, and rely on the remaining reviewers and an independent
+  sub-agent review of the full diff.
 - Never rewrite shared history, force-push, or change repository or organization
   settings without an explicit request.
 

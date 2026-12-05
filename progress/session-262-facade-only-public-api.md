@@ -122,11 +122,46 @@ setter. The review also found three error-text differences from reference Lua
 that were already on `main`. They are filed as
 [#334](https://github.com/Ambiguous-Interactive/NovaSharp/issues/334).
 
+A third review, scoped to that fix, found no change to sandbox guarantees. It
+ran every limit kind and access denial directly and nested once and twice.
+It did find three small defects and one suspicion, all fixed:
+
+- A host that threw `new LuaRuntimeException("config invalid", ex.InnerException)`
+  lost its own message to the inner error's message. Facade exceptions now
+  record whether an engine translated them (`TranslatedFrom`), so only
+  translated exceptions are unwrapped.
+- A sandbox violation from another engine reached this engine as its own
+  violation, with the other engine's limit. Only this engine's violations should
+  stay violations; another engine's violation, like its other errors, should
+  carry only the message. The first fix for this is superseded below.
+- The new `SandboxViolationException` constructor had split another
+  constructor's XML docs.
+- The cross-engine fixture passed even without its host callbacks. It now
+  checks that they are registered, and it also covers a foreign string error and
+  a foreign sandbox violation.
+
+`CallbackHostExceptionKeepsHostMessage` and the extended
+`CallbackDoesNotPassAnotherEnginesErrorValue` fail on the previous commit (10
+failures) and pass with the fix.
+
+A fourth review found that the first engine-boundary fix was incomplete. The
+interpreter exception recorded its script only at four `Script` entry guards.
+Coroutine resume, `CreateCoroutine`, and direct calls to CLR functions skip
+those guards, so the same engine's violation became a runtime error there. The
+facade now records the translating engine instead: `LuaException.Wrap` takes
+the engine's script and stores it as `TranslatedBy`, and `EntryScript` is gone.
+`CallbackKeepsNestedSandboxViolation` now runs its fixture through
+`LuaEngine.Call`, a coroutine resume, and a second callback. It fails on the
+previous commit ("Expected LuaSandboxException but got LuaRuntimeException") and
+passes with the fix. The same review reconciled the `--no-build` guidance with
+`docs/build-optimization-report.md` and moved the reviewer file-limit fact into
+the GitHub interaction workflow.
+
 ## Verification
 
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full`: 17,013 passed, 0 failed, after the second
-  review's fixes (17,003 before them). The RemoteDebugger TUnit suite: 74
+- `./scripts/test/quick.sh --full`: 17,018 passed, 0 failed, after the third
+  review's fixes (17,003 before the review fixes). The RemoteDebugger TUnit suite: 74
   passed, 0 failed.
 - The first full run had 28 failures: 16 generator tests (the CS0122 regression
   above), 8 Unity loader and platform-detection tests plus 1 visibility test
@@ -145,9 +180,17 @@ that were already on `main`. They are filed as
   `CallbackPropagatesNestedCallErrorValue`,
   `CallbackPropagatesNestedRuntimeErrorUnchanged` (`pcall`, a Lua wrapper,
   `xpcall`, and `coroutine.resume`), `CallbackDoesNotPassAnotherEnginesErrorValue`,
-  `CallbackNestedSyntaxErrorOmitsCompatibilitySuffix`, and
-  `CallbackKeepsNestedSandboxViolation`. Regenerating the corpus changed nothing
-  else.
+  `CallbackNestedSyntaxErrorOmitsCompatibilitySuffix`,
+  `CallbackKeepsNestedSandboxViolation`, and
+  `CallbackHostExceptionKeepsHostMessage`. Regenerating the corpus changed
+  nothing else.
+
+## Review tooling
+
+At review time the PR changed 577 files. CodeRabbit skipped it because that is
+over its 150-file limit, and Cursor Bugbot is not enabled for the team. Neither
+left a review to address. The OpenAI review and four adversarial sub-agent
+reviews covered the diff instead.
 
 ## Remaining
 

@@ -53,7 +53,12 @@ Optimized script for fast iterative test execution with filtering support.
 
 ### Performance Tips
 
-1. **Use `--no-build`** when iterating on test logic without code changes
+1. **Use `--no-build`** only when nothing changed since the last test build.
+   After changing runtime code, drop `--no-build`: the default mode rebuilds the
+   interpreter and copies it into the cached test output.
+   `./scripts/build/quick.sh` alone does not refresh that copy, so a
+   `--no-build` run after it silently tests the old interpreter, which
+   invalidates red/green checks.
 1. **Use specific filters** to run fewer tests for faster feedback
 1. **Tests auto-parallelize** via TUnit for maximum throughput
 

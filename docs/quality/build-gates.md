@@ -83,7 +83,10 @@ The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
 `NovaSharpFacadeSmokeTUnitTests` reflection check.
 
 - Add new public API lines to `PublicAPI.Unshipped.txt`; the analyzer's RS0016
-  code fix can add one symbol or the whole surface from an IDE.
+  code fix can add one symbol or the whole surface from an IDE. Without an IDE,
+  `dotnet format analyzers <project>.csproj --diagnostics RS0016 --severity warn`
+  writes every missing entry to `PublicAPI.Unshipped.txt`; review the lines
+  before moving them to the shipped file.
 - Remove deleted lines with the `*REMOVED*` prefix in `PublicAPI.Unshipped.txt`
   when maintaining a release, or update the shipped baseline in the same change
   because NovaSharp is pre-adoption.
