@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
 
     [ScriptGlobalOptionsIsolation]
     [UserDataIsolation]
-    public sealed class ClrToScriptConversionsTUnitTests
+    internal sealed class ClrToScriptConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TryObjectToTrivialDynValueCoversPrimitives()

@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// Guards the ordinary block-scope fast path: nested blocks without to-be-closed locals must
     /// neither retain pooled close state nor disturb an enclosing block that does have closers.
     /// </summary>
-    public sealed class ProcessorBlockScopeFastPathTUnitTests
+    internal sealed class ProcessorBlockScopeFastPathTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

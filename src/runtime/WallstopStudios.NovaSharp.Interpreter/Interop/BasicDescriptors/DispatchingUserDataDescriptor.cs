@@ -22,7 +22,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// Metamethods are also by default dispatched to operator overloads and other similar methods - see
     /// <see cref="MetaIndex"/> .
     /// </summary>
-    public abstract class DispatchingUserDataDescriptor
+    internal abstract class DispatchingUserDataDescriptor
         : IUserDataDescriptorTryAccess,
             IOptimizableDescriptor
     {

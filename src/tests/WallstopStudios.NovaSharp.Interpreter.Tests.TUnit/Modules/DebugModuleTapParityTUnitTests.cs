@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
     [ScriptGlobalOptionsIsolation]
     [UserDataIsolation]
-    public sealed class DebugModuleTapParityTUnitTests
+    internal sealed class DebugModuleTapParityTUnitTests
     {
         private static Script CreateScript(LuaCompatibilityVersion version)
         {

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.REPL
     /// <summary>
     /// This class provides a simple REPL interpreter ready to be reused in a simple way.
     /// </summary>
-    public class ReplInterpreter
+    internal class ReplInterpreter
     {
         private Script _script;
         private string _currentCommand = string.Empty;

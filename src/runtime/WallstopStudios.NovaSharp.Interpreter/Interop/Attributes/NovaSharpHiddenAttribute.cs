@@ -14,5 +14,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
         Inherited = true,
         AllowMultiple = false
     )]
-    public sealed class NovaSharpHiddenAttribute : Attribute { }
+    internal sealed class NovaSharpHiddenAttribute : Attribute { }
 }

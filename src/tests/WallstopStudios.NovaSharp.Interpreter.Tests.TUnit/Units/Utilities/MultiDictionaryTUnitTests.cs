@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
-    public sealed class MultiDictionaryTUnitTests
+    internal sealed class MultiDictionaryTUnitTests
     {
         private static readonly int[] AlphaValues = { 1, 2 };
 

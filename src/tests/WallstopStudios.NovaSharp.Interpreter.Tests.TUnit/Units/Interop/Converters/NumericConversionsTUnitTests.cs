@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Converters;
 
-    public sealed class NumericConversionsTUnitTests
+    internal sealed class NumericConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DoubleToTypeConvertsToRequestedNumericType()

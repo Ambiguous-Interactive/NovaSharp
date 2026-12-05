@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// Hosts (CLI, Unity, debugger bridges, etc.) can call these helpers before instantiating scripts so
     /// the correct Lua profile is baked into the ScriptOptions.
     /// </summary>
-    public static class ModManifestCompatibility
+    internal static class ModManifestCompatibility
     {
         /// <summary>
         /// Attempts to apply compatibility metadata by locating a <c>mod.json</c> beside the specified script.

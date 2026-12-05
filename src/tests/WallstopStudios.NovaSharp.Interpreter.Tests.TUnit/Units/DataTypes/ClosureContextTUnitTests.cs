@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
 
-    public sealed class ClosureContextTUnitTests
+    internal sealed class ClosureContextTUnitTests
     {
         private static readonly string[] ExpectedSymbols = { "alpha", "beta" };
 

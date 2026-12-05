@@ -31,7 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     ///   <item>Write the test method using <see cref="LuaFixtureHelper"/></item>
     /// </list>
     /// </remarks>
-    public sealed class StringModuleFixtureBasedTUnitTests
+    internal sealed class StringModuleFixtureBasedTUnitTests
     {
         /// <summary>
         /// Tests string.byte using a fixture file.

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
     /// <summary>
     /// Member descriptor which allows to define new members which behave similarly to class instance members
     /// </summary>
-    public class ObjectCallbackMemberDescriptor : FunctionMemberDescriptorBase
+    internal class ObjectCallbackMemberDescriptor : FunctionMemberDescriptorBase
     {
         private readonly Func<
             object,

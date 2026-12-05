@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     /// <summary>
     /// A static class offering properties for autodetection of system/platform details
     /// </summary>
-    public static class PlatformAutoDetector
+    internal static class PlatformAutoDetector
     {
         private const int RunningOnAotUnknown = -1;
         private const int RunningOnAotFalse = 0;

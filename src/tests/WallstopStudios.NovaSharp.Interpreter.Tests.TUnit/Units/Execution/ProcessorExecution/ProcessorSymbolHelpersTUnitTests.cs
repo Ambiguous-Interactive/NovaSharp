@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
-    public sealed class ProcessorSymbolHelpersTUnitTests
+    internal sealed class ProcessorSymbolHelpersTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task FindSymbolByNameFallsBackToGlobalWhenStackEmpty()

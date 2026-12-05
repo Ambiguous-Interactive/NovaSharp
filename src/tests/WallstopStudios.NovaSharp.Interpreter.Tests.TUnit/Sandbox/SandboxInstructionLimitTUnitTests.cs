@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     /// <summary>
     /// Tests for <see cref="SandboxOptions"/> instruction limits.
     /// </summary>
-    public sealed class SandboxInstructionLimitTUnitTests
+    internal sealed class SandboxInstructionLimitTUnitTests
     {
         [Test]
         [AllLuaVersions]

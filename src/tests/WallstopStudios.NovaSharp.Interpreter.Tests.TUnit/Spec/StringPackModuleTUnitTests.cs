@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// Tests for Lua 5.3+ string.pack, string.unpack, and string.packsize functions.
     /// These functions provide binary serialization/deserialization capabilities.
     /// </summary>
-    public sealed class StringPackModuleTUnitTests : LuaSpecTestBase
+    internal sealed class StringPackModuleTUnitTests : LuaSpecTestBase
     {
         [Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]

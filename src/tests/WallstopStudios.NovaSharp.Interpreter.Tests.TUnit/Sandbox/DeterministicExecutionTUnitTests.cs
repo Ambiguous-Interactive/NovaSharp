@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     /// Tests for deterministic execution mode using <see cref="DeterministicRandomProvider"/>
     /// and <see cref="DeterministicTimeProvider"/>.
     /// </summary>
-    public sealed class DeterministicExecutionTUnitTests
+    internal sealed class DeterministicExecutionTUnitTests
     {
         // DeterministicRandomProvider Unit Tests
 

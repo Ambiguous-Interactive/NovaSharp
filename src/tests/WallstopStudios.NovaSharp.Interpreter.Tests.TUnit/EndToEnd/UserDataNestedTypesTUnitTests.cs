@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class UserDataNestedTypesTUnitTests
+    internal sealed class UserDataNestedTypesTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]
@@ -176,7 +176,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         }
     }
 
-    public sealed class SomeType
+    internal sealed class SomeType
     {
         private readonly string _instanceLabel;
 
@@ -242,7 +242,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         }
     }
 
-    public readonly struct VSomeType : IEquatable<VSomeType>
+    internal readonly struct VSomeType : IEquatable<VSomeType>
     {
         [SuppressMessage(
             "Design",

@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// <summary>
     /// Standard descriptor for userdata types.
     /// </summary>
-    public class StandardUserDataDescriptor : DispatchingUserDataDescriptor, IWireableDescriptor
+    internal class StandardUserDataDescriptor : DispatchingUserDataDescriptor, IWireableDescriptor
     {
         /// <summary>
         /// Gets the interop access mode this descriptor uses for members access

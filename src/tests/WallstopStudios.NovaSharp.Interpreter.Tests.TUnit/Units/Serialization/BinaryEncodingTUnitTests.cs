@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Serialization
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
 
-    public sealed class BinaryEncodingTUnitTests
+    internal sealed class BinaryEncodingTUnitTests
     {
         private readonly BinaryEncoding _encoding = new();
         private static readonly byte[] ExpectedDestinationBytes = { 1, 2, 3 };

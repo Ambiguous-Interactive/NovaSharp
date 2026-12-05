@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Serialization
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO;
 
-    public sealed class BinDumpStreamTUnitTests
+    internal sealed class BinDumpStreamTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task BinaryWriterPreservesSignedIntegers()

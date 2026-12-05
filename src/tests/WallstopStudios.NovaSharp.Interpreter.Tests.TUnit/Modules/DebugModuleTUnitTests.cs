@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class DebugModuleTUnitTests
+    internal sealed class DebugModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

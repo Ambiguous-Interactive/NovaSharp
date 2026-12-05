@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies
     /// <summary>
     /// Interface for managing how to handle
     /// </summary>
-    public interface IRegistrationPolicy
+    internal interface IRegistrationPolicy
     {
         /// <summary>
         /// Called to handle the registration or deregistration of a type descriptor. Must return the type descriptor to be registered, or null to remove the registration.

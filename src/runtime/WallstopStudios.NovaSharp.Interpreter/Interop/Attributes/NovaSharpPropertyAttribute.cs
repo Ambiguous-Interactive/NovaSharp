@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
     /// Marks a property as a configuration property
     /// </summary>
     [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = true)]
-    public sealed class NovaSharpPropertyAttribute : Attribute
+    internal sealed class NovaSharpPropertyAttribute : Attribute
     {
         /// <summary>
         /// The metamethod name (like '__div', '__ipairs', etc.)

@@ -26,7 +26,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// NovaSharp now correctly reports the Lua version via _VERSION (e.g., "Lua 5.5") based on
     /// the active compatibility mode, matching the official Lua interpreter behavior.
     /// </remarks>
-    public sealed class Lua55SpecTUnitTests : LuaSpecTestBase
+    internal sealed class Lua55SpecTUnitTests : LuaSpecTestBase
     {
         // ========================================
         // Version Detection Tests

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class Utf8ModuleTUnitTests
+    internal sealed class Utf8ModuleTUnitTests
     {
         // Tests that UTF8 is unavailable in pre-5.3 versions
         [global::TUnit.Core.Test]

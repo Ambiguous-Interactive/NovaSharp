@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Hardwire
     /// <summary>
     /// High-level orchestrator that converts Lua dump tables into hardwired source code files.
     /// </summary>
-    public class HardwireGenerator
+    internal class HardwireGenerator
     {
         private readonly HardwireCodeGenerationContext _context;
         private readonly HardwireCodeGenerationLanguage _language;

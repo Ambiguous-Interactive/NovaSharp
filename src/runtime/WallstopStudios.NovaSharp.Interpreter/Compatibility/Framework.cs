@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
     /// Provides access to the platform-specific <see cref="FrameworkBase"/> implementation that
     /// NovaSharp should use for reflection and type-system queries at runtime.
     /// </summary>
-    public static class Framework
+    internal static class Framework
     {
         private static readonly FrameworkCurrent CurrentFramework = new();
 

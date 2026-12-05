@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Generators
     /// <summary>
     /// Generates hardwired descriptors for standard userdata types.
     /// </summary>
-    public class StandardUserDataDescriptorGenerator : IHardwireGenerator
+    internal class StandardUserDataDescriptorGenerator : IHardwireGenerator
     {
         /// <inheritdoc />
         public string ManagedType => typeof(StandardUserDataDescriptor).FullName;

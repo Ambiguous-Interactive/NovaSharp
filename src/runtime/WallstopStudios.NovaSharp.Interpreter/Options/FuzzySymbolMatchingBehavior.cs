@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Options
     /// A flag that controls if/how symbols (method, property, userdata) are fuzzily matched when they do not exist. Flags can be combined for multiple checks.
     /// </summary>
     [Flags]
-    public enum FuzzySymbolMatchingBehavior
+    internal enum FuzzySymbolMatchingBehavior
     {
         /// <summary>No fuzzy matching is performed.</summary>
         [Obsolete("Prefer explicit FuzzySymbolMatchingBehavior combinations.", false)]

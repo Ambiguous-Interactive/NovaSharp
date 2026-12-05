@@ -3,7 +3,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
     /// <summary>
     /// Event payload describing a peer notification and optional text message.
     /// </summary>
-    public class Utf8TcpPeerEventArgs : EventArgs
+    internal class Utf8TcpPeerEventArgs : EventArgs
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="Utf8TcpPeerEventArgs"/> class.

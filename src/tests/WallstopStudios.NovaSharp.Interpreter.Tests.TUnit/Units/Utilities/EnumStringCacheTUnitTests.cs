@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using WallstopStudios.NovaSharp.Interpreter.Diagnostics;
     using WallstopStudios.NovaSharp.Interpreter.Platforms;
 
-    public sealed class EnumStringCacheTUnitTests
+    internal sealed class EnumStringCacheTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CachedNamesMatchEnumToStringForChangedPaths()

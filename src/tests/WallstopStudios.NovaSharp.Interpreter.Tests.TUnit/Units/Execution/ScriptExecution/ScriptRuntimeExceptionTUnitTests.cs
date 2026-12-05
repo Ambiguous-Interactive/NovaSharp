@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class ScriptRuntimeExceptionTUnitTests
+    internal sealed class ScriptRuntimeExceptionTUnitTests
     {
         // ====== Arithmetic exceptions ======
 

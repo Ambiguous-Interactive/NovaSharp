@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ModuleRegisterTUnitTests
+    internal sealed class ModuleRegisterTUnitTests
     {
         [global::TUnit.Core.Test]
         [Arguments(LuaCompatibilityVersion.Lua53)]

@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     /// <summary>
     /// Tests for <see cref="SandboxOptions"/> function and module restrictions.
     /// </summary>
-    public sealed class SandboxAccessRestrictionTUnitTests
+    internal sealed class SandboxAccessRestrictionTUnitTests
     {
         [Test]
         [AllLuaVersions]

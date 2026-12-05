@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Statement
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class AssignmentStatementTUnitTests
+    internal sealed class AssignmentStatementTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task LocalAssignmentAcceptsConstAndCloseAttributes()

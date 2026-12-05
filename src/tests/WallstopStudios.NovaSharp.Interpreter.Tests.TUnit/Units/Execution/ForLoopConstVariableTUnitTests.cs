@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// Covers Lua 5.4 const locals and the Lua 5.5 const for-loop control variables, which are
     /// compile-time write errors in the reference interpreters.
     /// </summary>
-    public sealed class ForLoopConstVariableTUnitTests
+    internal sealed class ForLoopConstVariableTUnitTests
     {
         [global::TUnit.Core.Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua55)]

@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
     /// excalated. This just uses a TcpListener and a Socket.
     /// This supports only GET method and basic (or no) authentication.
     /// </summary>
-    public class HttpServer : IDisposable
+    internal class HttpServer : IDisposable
     {
         private readonly Utf8TcpServer _server;
         private readonly Dictionary<string, List<string>> _httpData = new(StringComparer.Ordinal);

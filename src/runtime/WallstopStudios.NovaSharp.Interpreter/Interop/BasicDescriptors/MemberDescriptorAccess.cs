@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// Permissions for members access
     /// </summary>
     [Flags]
-    public enum MemberDescriptorAccess
+    internal enum MemberDescriptorAccess
     {
         [Obsolete("Prefer explicit MemberDescriptorAccess combinations.", false)]
         None = 0,

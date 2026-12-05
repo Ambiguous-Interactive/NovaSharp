@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Errors
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
 
-    public sealed class InterpreterExceptionTUnitTests
+    internal sealed class InterpreterExceptionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DecorateMessageUsesSourceReferenceWhenAvailable()

@@ -4,7 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData;
 
-    public sealed class AnonWrapperTUnitTests
+    internal sealed class AnonWrapperTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ParameterlessConstructorLeavesValueUnset()

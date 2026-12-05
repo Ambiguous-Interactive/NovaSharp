@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     /// Covers C-style flag ordering, empty precision, and exponent digit rules for finite
     /// <c>string.format</c> conversions.
     /// </summary>
-    public sealed class StringFormatFiniteTUnitTests
+    internal sealed class StringFormatFiniteTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

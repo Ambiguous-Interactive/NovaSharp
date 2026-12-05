@@ -26,7 +26,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ScriptLoadTUnitTests
+    internal sealed class ScriptLoadTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task FunctionDefinitionCompilationAvoidsDelegatePostDeclarationHooks()

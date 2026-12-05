@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     /// Reading a variable yields a snapshot that later assignments must never rewrite, while every
     /// closure over the same variable must keep observing the one shared cell.
     /// </summary>
-    public sealed class ValueSlotSemanticsTUnitTests
+    internal sealed class ValueSlotSemanticsTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

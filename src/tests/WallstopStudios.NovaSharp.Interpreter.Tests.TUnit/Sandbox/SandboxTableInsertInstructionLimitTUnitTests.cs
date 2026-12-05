@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
 
-    public sealed class SandboxTableInsertInstructionLimitTUnitTests
+    internal sealed class SandboxTableInsertInstructionLimitTUnitTests
     {
         private const long Limit = 64;
 

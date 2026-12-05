@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     /// <item>Lua 5.4+: <c>io.lines(filename)</c> returns quadruple (iterator, nil, nil, file_handle)</item>
     /// </list>
     /// </summary>
-    public sealed class IoLinesVersionParityTUnitTests
+    internal sealed class IoLinesVersionParityTUnitTests
     {
         [Test]
         [AllLuaVersions]

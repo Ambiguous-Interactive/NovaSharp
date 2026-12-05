@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// Provides an isolated container for loading, executing, and managing Lua mods
     /// with lifecycle hooks (load, unload, reload).
     /// </summary>
-    public class ModContainer : IModContainer, IModContainerObjectArguments
+    internal class ModContainer : IModContainer, IModContainerObjectArguments
     {
         private readonly object _stateLock = new object();
         private readonly List<string> _entryPoints;

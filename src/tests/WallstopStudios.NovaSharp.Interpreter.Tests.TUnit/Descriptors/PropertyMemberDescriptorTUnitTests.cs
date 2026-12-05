@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 
     [ScriptGlobalOptionsIsolation]
     [PlatformDetectorIsolation]
-    public sealed class PropertyMemberDescriptorTUnitTests
+    internal sealed class PropertyMemberDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

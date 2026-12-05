@@ -32,7 +32,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     /// This class implements a NovaSharp scripting session. Multiple Script objects can coexist in the same program but cannot share
     /// data among themselves unless some mechanism is put in place.
     /// </summary>
-    public class Script : IScriptPrivateResource
+    internal class Script : IScriptPrivateResource
     {
         /// <summary>
         /// The version of the NovaSharp engine

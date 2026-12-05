@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
-    public sealed class SliceDataStructsTUnitTests
+    internal sealed class SliceDataStructsTUnitTests
     {
         private static readonly string[] ExpectedStringSlice = { "b", "c" };
         private static readonly int[] ReversedSlice = { 40, 30, 20 };

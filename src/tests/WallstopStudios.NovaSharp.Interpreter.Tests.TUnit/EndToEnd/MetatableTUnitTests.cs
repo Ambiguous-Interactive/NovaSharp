@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class MetatableTUnitTests
+    internal sealed class MetatableTUnitTests
     {
         // Lua 5.2 introduced __ipairs, which the stock Lua 5.3 build retains.
         [global::TUnit.Core.Test]

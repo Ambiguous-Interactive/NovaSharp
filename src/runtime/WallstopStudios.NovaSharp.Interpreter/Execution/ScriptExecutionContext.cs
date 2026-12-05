@@ -29,7 +29,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         "CA1815:Override equals and operator equals on value types",
         Justification = "Execution contexts are dispatch handles; equality is never used."
     )]
-    public struct ScriptExecutionContext : IScriptPrivateResource
+    internal struct ScriptExecutionContext : IScriptPrivateResource
     {
         private readonly Processor _processor;
         private readonly CallbackFunction _callback;

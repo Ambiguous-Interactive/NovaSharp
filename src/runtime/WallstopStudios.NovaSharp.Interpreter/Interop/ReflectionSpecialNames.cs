@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Helps identifying a reflection special name
     /// </summary>
-    public enum ReflectionSpecialNameType
+    internal enum ReflectionSpecialNameType
     {
         [Obsolete("Use a specific ReflectionSpecialNameType.", false)]
         Unknown = 0,
@@ -45,7 +45,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Class helping identifying special names found with reflection
     /// </summary>
-    public struct ReflectionSpecialName : IEquatable<ReflectionSpecialName>
+    internal struct ReflectionSpecialName : IEquatable<ReflectionSpecialName>
     {
         /// <summary>
         /// Gets the category of special name discovered via reflection.

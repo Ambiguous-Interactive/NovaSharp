@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO;
 
-    public sealed class UndisposableStreamTUnitTests
+    internal sealed class UndisposableStreamTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DisposeAndCloseDoNotPropagateToInnerStream()

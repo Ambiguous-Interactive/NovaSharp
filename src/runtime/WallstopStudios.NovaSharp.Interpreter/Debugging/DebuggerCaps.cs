@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// Enumeration of capabilities for a debugger
     /// </summary>
     [Flags]
-    public enum DebuggerCaps
+    internal enum DebuggerCaps
     {
         [Obsolete("Prefer explicit DebuggerCaps combinations.", false)]
         None = 0,

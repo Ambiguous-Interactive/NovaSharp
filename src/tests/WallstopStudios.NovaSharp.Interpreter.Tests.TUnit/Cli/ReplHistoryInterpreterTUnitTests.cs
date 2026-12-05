@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.REPL;
 
-    public sealed class ReplHistoryInterpreterTUnitTests
+    internal sealed class ReplHistoryInterpreterTUnitTests
     {
         private const CoreModules MinimalScriptModules =
             CoreModules.Basic | CoreModules.GlobalConsts;

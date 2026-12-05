@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// can use to report memory usage. Enforcement is handled by the sandbox
     /// at configurable check points.
     /// </summary>
-    public sealed class AllocationTracker
+    internal sealed class AllocationTracker
     {
         private long _currentBytes;
         private long _peakBytes;
@@ -252,7 +252,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// <summary>
     /// An immutable snapshot of allocation tracker state at a point in time.
     /// </summary>
-    public readonly struct AllocationSnapshot : IEquatable<AllocationSnapshot>
+    internal readonly struct AllocationSnapshot : IEquatable<AllocationSnapshot>
     {
         /// <summary>
         /// Initializes a new <see cref="AllocationSnapshot"/>.

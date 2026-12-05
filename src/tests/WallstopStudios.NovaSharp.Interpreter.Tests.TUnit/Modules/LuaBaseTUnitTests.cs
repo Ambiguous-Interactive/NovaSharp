@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using static NovaSharp.Interpreter.LuaPort.LuaStateInterop.LuaBase;
 
-    public sealed class LuaBaseTUnitTests
+    internal sealed class LuaBaseTUnitTests
     {
         static LuaBaseTUnitTests()
         {

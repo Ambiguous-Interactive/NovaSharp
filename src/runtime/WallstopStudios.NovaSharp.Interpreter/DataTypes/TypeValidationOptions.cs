@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// Controls how <see cref="LuaValue" /> instances validate and coerce their underlying payload.
     /// </summary>
     [Flags]
-    public enum TypeValidationOptions
+    internal enum TypeValidationOptions
     {
         /// <summary>
         /// Default behaviour (mutable, not to-be-closed).

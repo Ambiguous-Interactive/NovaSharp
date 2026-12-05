@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class DynamicTUnitTests
+    internal sealed class DynamicTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

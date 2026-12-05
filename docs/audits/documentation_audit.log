@@ -132,7 +132,7 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
-  - line 107: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
+  - line 115: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 79: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs

@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of CLR fields
     /// </summary>
-    public class FieldMemberDescriptor
+    internal class FieldMemberDescriptor
         : IMemberDescriptor,
             IOptimizableDescriptor,
             IWireableDescriptor

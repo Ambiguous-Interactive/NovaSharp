@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Class implementing basic Lua functions (print, type, tostring, etc) as a NovaSharp module.
     /// </summary>
     [NovaSharpModule]
-    public static class BasicModule
+    internal static class BasicModule
     {
         [ThreadStatic]
         private static CallbackFunction ToStringContinuationCallback;

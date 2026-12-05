@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// <summary>
     /// Represents the metadata stored in a NovaSharp mod manifest (JSON).
     /// </summary>
-    public sealed class ModManifest
+    internal sealed class ModManifest
     {
         public ModManifest(string name, string version, LuaCompatibilityVersion? luaCompatibility)
         {

@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// purposes. Note that the ID is not assigned in a thread safe manner for speed reason, so the IDs
     /// are guaranteed to be unique only if everything is running on one thread at a time.
     /// </summary>
-    public class RefIdObject
+    internal class RefIdObject
     {
         private static int RefIdCounter;
         private readonly int _refId = ++RefIdCounter;

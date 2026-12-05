@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Statement
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class BreakStatementTUnitTests
+    internal sealed class BreakStatementTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

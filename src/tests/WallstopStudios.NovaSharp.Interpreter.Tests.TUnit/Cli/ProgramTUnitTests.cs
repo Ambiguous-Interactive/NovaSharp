@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
     [PlatformDetectorIsolation]
     [ScriptDefaultOptionsIsolation]
-    public sealed class ProgramTUnitTests
+    internal sealed class ProgramTUnitTests
     {
         private static readonly string[] HelpFlagArguments = { "-H" };
         private static readonly string[] ExecuteHelpCommandArguments = { "-X", "help" };

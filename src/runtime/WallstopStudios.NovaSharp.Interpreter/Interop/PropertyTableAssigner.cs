@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// This is a generic version of <see cref="PropertyTableAssigner"/>.
     /// </summary>
     /// <typeparam name="T">The type of the object.</typeparam>
-    public class PropertyTableAssigner<T> : IPropertyTableAssigner
+    internal class PropertyTableAssigner<T> : IPropertyTableAssigner
     {
         private readonly PropertyTableAssigner _internalAssigner;
 
@@ -95,7 +95,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// Properties must be decorated with the <see cref="NovaSharpPropertyAttribute"/>.
     /// See <see cref="PropertyTableAssigner{T}"/> for a generic compile time type-safe version.
     /// </summary>
-    public class PropertyTableAssigner : IPropertyTableAssigner
+    internal class PropertyTableAssigner : IPropertyTableAssigner
     {
         private readonly Type _type;
         private readonly Dictionary<string, PropertyInfo> _propertyMap = new(
@@ -337,7 +337,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Common interface for property assigners - basically used for sub-assigners
     /// </summary>
-    public interface IPropertyTableAssigner
+    internal interface IPropertyTableAssigner
     {
         /// <summary>
         /// Assigns the properties of the specified object without checking the type.

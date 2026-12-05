@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ErrorHandlingModuleTUnitTests
+    internal sealed class ErrorHandlingModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

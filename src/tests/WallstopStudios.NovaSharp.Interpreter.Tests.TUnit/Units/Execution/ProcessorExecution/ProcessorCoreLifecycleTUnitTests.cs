@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ProcessorCoreLifecycleTUnitTests
+    internal sealed class ProcessorCoreLifecycleTUnitTests
     {
         private static readonly TimeSpan WorkerJoinTimeout = TimeSpan.FromSeconds(10);
         private const int DeepNonTailCallFixtureDepth = 80;

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
     /// <summary>
     /// Member descriptor for indexer of array types
     /// </summary>
-    public class ArrayMemberDescriptor : ObjectCallbackMemberDescriptor, IWireableDescriptor
+    internal class ArrayMemberDescriptor : ObjectCallbackMemberDescriptor, IWireableDescriptor
     {
         private readonly bool _isSetter;
 

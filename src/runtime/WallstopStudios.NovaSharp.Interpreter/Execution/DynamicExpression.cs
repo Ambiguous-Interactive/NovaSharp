@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     /// <summary>
     /// Represents a dynamic expression in the script
     /// </summary>
-    public class DynamicExpression : IScriptPrivateResource
+    internal class DynamicExpression : IScriptPrivateResource
     {
         private readonly DynamicExprExpression _exp;
         private readonly LuaValue _constant;

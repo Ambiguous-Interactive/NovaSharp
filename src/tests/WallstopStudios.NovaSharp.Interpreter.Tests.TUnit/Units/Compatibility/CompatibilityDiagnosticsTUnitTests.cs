@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
 
-    public sealed class CompatibilityDiagnosticsTUnitTests
+    internal sealed class CompatibilityDiagnosticsTUnitTests
     {
         [global::TUnit.Core.Test]
         [Arguments(LuaCompatibilityVersion.Lua52)]

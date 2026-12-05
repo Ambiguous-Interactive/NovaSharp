@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class MetatableTUnitTests
+    internal sealed class MetatableTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [NotInParallel(nameof(SharedPoolRegistry))]
-    public sealed class MemoryPoolLifecycleTUnitTests
+    internal sealed class MemoryPoolLifecycleTUnitTests
     {
         [Test]
         public async Task GenericPoolIdleTrimUsesDeterministicClock()

@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     /// the host project already provides. The runtime is expected to reference only the BCL
     /// facade, its own infrastructure assembly, and ZString.
     /// </remarks>
-    public sealed class RuntimeDependencySurfaceTUnitTests
+    internal sealed class RuntimeDependencySurfaceTUnitTests
     {
         private static readonly HashSet<string> AllowedReferences = new(StringComparer.Ordinal)
         {

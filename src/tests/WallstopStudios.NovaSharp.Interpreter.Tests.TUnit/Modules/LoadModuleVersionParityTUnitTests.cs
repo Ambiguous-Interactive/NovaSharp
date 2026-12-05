@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     /// <item>Lua 5.2+: <c>loadstring</c> removed (use <c>load</c>)</item>
     /// </list>
     /// </summary>
-    public sealed class LoadModuleVersionParityTUnitTests
+    internal sealed class LoadModuleVersionParityTUnitTests
     {
         // =============================================================================
         // loadstring availability tests

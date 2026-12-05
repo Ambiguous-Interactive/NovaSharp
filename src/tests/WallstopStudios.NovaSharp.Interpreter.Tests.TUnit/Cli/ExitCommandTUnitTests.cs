@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using static NovaSharp.Interpreter.Tests.TUnit.Cli.CliTestHelpers;
 
     [PlatformDetectorIsolation]
-    public sealed class ExitCommandTUnitTests
+    internal sealed class ExitCommandTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task NameReturnsExit()

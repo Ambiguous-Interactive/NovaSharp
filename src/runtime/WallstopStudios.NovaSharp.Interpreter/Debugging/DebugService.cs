@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// Class providing services specific to debugger implementations.
     /// </summary>
     /// <seealso cref="NovaSharp.Interpreter.IScriptPrivateResource" />
-    public sealed class DebugService : IScriptPrivateResource
+    internal sealed class DebugService : IScriptPrivateResource
     {
         private readonly Processor _processor;
 

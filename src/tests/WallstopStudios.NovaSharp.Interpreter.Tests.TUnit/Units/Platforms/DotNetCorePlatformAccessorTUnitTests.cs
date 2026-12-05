@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Platforms
     using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class DotNetCorePlatformAccessorTUnitTests
+    internal sealed class DotNetCorePlatformAccessorTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments("rb", FileAccess.Read)]

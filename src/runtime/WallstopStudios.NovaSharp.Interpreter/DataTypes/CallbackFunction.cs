@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// This class wraps a CLR function
     /// </summary>
-    public sealed class CallbackFunction : RefIdObject, IScriptPrivateResource
+    internal sealed class CallbackFunction : RefIdObject, IScriptPrivateResource
     {
         private static InteropAccessMode DefaultAccessModeValue = InteropAccessMode.LazyOptimized;
         private readonly ScriptFunctionCallbackView _argumentViewCallback;

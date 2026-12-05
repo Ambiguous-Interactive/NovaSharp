@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class PropertyTableAssignerTUnitTests
+    internal sealed class PropertyTableAssignerTUnitTests
     {
         static PropertyTableAssignerTUnitTests()
         {

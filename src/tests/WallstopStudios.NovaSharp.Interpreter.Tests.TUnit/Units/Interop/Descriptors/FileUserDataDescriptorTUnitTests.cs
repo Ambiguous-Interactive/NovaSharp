@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     /// Tests for the <see cref="CoreLib.IO.FileUserDataDescriptor"/> wrapper
     /// that enforces Lua-style indexing semantics for file handles.
     /// </summary>
-    public sealed class FileUserDataDescriptorTUnitTests
+    internal sealed class FileUserDataDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConstructorThrowsWhenInnerDescriptorIsNull()

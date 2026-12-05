@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure;
 
-    public sealed class SystemHighResolutionClockTUnitTests
+    internal sealed class SystemHighResolutionClockTUnitTests
     {
         private const int MonotonicSampleCount = 100_000;
 

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility.Frameworks;
 
-    public sealed class FrameworkCurrentTUnitTests
+    internal sealed class FrameworkCurrentTUnitTests
     {
         private readonly FrameworkCurrent _framework = new();
 

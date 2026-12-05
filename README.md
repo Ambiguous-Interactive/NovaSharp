@@ -86,11 +86,11 @@ Use of the library is easy as:
 
 ```C#
 using NovaSharp;
-using WallstopStudios.NovaSharp.Interpreter;
 
 double NovaSharpFactorial()
 {
-	string script = @"    
+	using LuaEngine lua = LuaEngine.Create();
+	LuaValue res = lua.Run(@"
 		-- defines a factorial function
 		function fact (n)
 			if (n == 0) then
@@ -100,12 +100,13 @@ double NovaSharpFactorial()
 			end
 		end
 
-	return fact(5)";
-
-	LuaValue res = Script.RunString(script);
+	return fact(5)");
 	return res.AsNumber();
 }
 ```
+
+The root `NovaSharp` namespace is the whole host API. The
+`WallstopStudios.NovaSharp.Interpreter.*` namespaces are internal implementation.
 
 For more in-depth tutorials, samples, etc. please refer to https://www.moonsharp.org/getting_started.html
 

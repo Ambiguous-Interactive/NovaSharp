@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// Provides an allocation-conscious mod function call path for containers that can consume
     /// caller-owned object argument spans.
     /// </summary>
-    public interface IModContainerObjectArguments
+    internal interface IModContainerObjectArguments
     {
         /// <summary>
         /// Invokes a global function defined in this mod with caller-owned CLR object arguments.

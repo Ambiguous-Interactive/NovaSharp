@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
-    public sealed class ProcessorBitwiseAndReturnTUnitTests
+    internal sealed class ProcessorBitwiseAndReturnTUnitTests
     {
         [global::TUnit.Core.Test]
         public void ExecRetThrowsWhenReturningMoreThanOneValue()

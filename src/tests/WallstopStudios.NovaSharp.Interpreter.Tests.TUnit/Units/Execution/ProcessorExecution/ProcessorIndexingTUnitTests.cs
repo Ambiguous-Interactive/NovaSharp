@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
 
-    public sealed class ProcessorIndexingTUnitTests
+    internal sealed class ProcessorIndexingTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ExecIndexSetThrowsWhenUserDataDescriptorRejectsField()

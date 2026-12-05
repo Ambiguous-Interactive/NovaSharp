@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class ProcessorCoroutineApiTUnitTests
+    internal sealed class ProcessorCoroutineApiTUnitTests
     {
         private static readonly int[] YieldedValues = { 1, 2, 3 };
 

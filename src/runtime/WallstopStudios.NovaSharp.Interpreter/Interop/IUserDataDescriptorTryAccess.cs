@@ -7,5 +7,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// Presence-aware access is now part of <see cref="IUserDataDescriptor" /> itself. This alias
     /// remains so existing capability declarations continue to compile at the struct ABI boundary.
     /// </remarks>
-    public interface IUserDataDescriptorTryAccess : IUserDataDescriptor { }
+    internal interface IUserDataDescriptorTryAccess : IUserDataDescriptor { }
 }

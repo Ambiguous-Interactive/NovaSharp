@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// This particularly happens when running on AOT platforms like iOS.
     /// See also : <see cref="CallbackFunction"/> and <see cref="UserData"/> .
     /// </summary>
-    public enum InteropAccessMode
+    internal enum InteropAccessMode
     {
         /// <summary>
         /// Optimization is not performed and reflection is used every time to access members.

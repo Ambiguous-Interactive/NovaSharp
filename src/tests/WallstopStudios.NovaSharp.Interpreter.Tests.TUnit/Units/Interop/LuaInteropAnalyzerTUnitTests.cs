@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using Microsoft.CodeAnalysis.Diagnostics;
     using WallstopStudios.NovaSharp.Interop.Generator;
 
-    public sealed class LuaInteropAnalyzerTUnitTests
+    internal sealed class LuaInteropAnalyzerTUnitTests
     {
         private static readonly Lazy<MetadataReference[]> CachedMetadataReferences =
             new Lazy<MetadataReference[]>(CreateMetadataReferences);
@@ -28,7 +28,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember]
         public int Health { get; set; }
@@ -49,7 +49,7 @@ using NovaSharp;
         public string Hidden { get; set; }
     }
 
-    public enum Team
+    internal enum Team
     {
         Red,
         Blue,
@@ -72,7 +72,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public class PlayerApi
+    internal class PlayerApi
     {
         [LuaMember]
         public int Health { get; set; }
@@ -94,7 +94,7 @@ using NovaSharp;
 
 /*fixture*/ namespace Fixtures
 {
-    public class PlayerApi
+    internal class PlayerApi
     {
         [LuaMember]
         public int Health { get; set; }
@@ -116,7 +116,7 @@ using LuaExpose = NovaSharp.LuaMemberAttribute;
 
 /*fixture*/ namespace Fixtures
 {
-    public class PlayerApi
+    internal class PlayerApi
     {
         [LuaExpose]
         public int Health { get; set; }
@@ -139,7 +139,7 @@ using LuaExpose = NovaSharp.LuaMemberAttribute;
 
 /*fixture*/ namespace Fixtures
 {
-    public class PlayerApi
+    internal class PlayerApi
     {
         public int Health
         {
@@ -171,7 +171,7 @@ using LuaSkip = NovaSharp.LuaIgnoreAttribute;
 
 /*fixture*/ namespace Fixtures
 {
-    public class PlayerApi
+    internal class PlayerApi
     {
         [LuaIgnore]
         public int Hidden { get; set; }
@@ -198,7 +198,7 @@ using LuaSkip = NovaSharp.LuaIgnoreAttribute;
 
 /*fixture*/ namespace Fixtures
 {
-    public class PlayerApi
+    internal class PlayerApi
     {
         [LuaIgnore]
         [LuaMember]
@@ -225,7 +225,7 @@ using NovaSharp;
 
 /*fixture*/ namespace Fixtures
 {
-    public sealed class NumberBox
+    internal sealed class NumberBox
     {
         public NumberBox(int value)
         {
@@ -271,7 +271,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""value"")]
         public int Health { get; set; }
@@ -297,7 +297,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject("""")]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember]
         public int Health { get; set; }
@@ -324,7 +324,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""   "")]
         public int Health { get; set; }
@@ -351,7 +351,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember("""")]
         public int Health { get; set; }
@@ -378,7 +378,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember("""")]
         public DateTime Timestamp { get; set; }
@@ -414,7 +414,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMetamethod("""")]
         public string Describe()
@@ -444,7 +444,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMetamethod(LuaMetamethodKind.Custom)]
         public string Describe()
@@ -475,7 +475,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaIgnore]
         [LuaMember(""timestamp"")]
@@ -511,7 +511,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""timestamp"")]
         public DateTime Timestamp { get; set; }
@@ -538,14 +538,14 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""attach"")]
         public void Attach(ChildApi child) { }
     }
 
     [LuaObject]
-    public partial class ChildApi
+    internal partial class ChildApi
     {
         [LuaMember]
         public int Value { get; set; }
@@ -572,7 +572,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial struct CounterApi
+    internal partial struct CounterApi
     {
         private int _count;
 
@@ -606,7 +606,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMetamethod(LuaMetamethodKind.Add)]
         [LuaMetamethod(LuaMetamethodKind.Subtract)]
@@ -642,7 +642,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""byDate"")]
         public int this[DateTime timestamp]
@@ -677,7 +677,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""byIndex"")]
         public int this[int index]
@@ -710,7 +710,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""staticMethod"")]
         public static int StaticMethod()
@@ -750,7 +750,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""update"")]
         public void Update(ref int value) { }
@@ -777,7 +777,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         private static int Value;
 
@@ -813,7 +813,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         private static int Value;
 
@@ -841,7 +841,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         private static int Value;
 
@@ -881,7 +881,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         private static int Value;
 
@@ -914,7 +914,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember]
         public unsafe void Update(int* value) { }
@@ -937,7 +937,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi<T>
+    internal partial class PlayerApi<T>
     {
         [LuaMember]
         public int Health { get; set; }
@@ -965,7 +965,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMetamethod(LuaMetamethodKind.ToString)]
         public Task<int> LoadAsync()
@@ -996,7 +996,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""tick"")]
         public async void Tick()
@@ -1027,7 +1027,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""load"")]
         public Task<int> Load
@@ -1061,7 +1061,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember(""pending"")]
         public Task<int> pending;

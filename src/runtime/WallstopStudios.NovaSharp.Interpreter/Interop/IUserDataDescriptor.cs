@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Interface used by NovaSharp to access objects of a given type from scripts.
     /// </summary>
-    public interface IUserDataDescriptor
+    internal interface IUserDataDescriptor
     {
         /// <summary>
         /// Gets the name of the descriptor (usually, the name of the type described).

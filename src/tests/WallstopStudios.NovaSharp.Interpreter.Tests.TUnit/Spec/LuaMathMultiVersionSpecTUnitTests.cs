@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// <summary>
     /// Multi-version spec harness covering Lua 5.3+ math library additions (§6.7).
     /// </summary>
-    public sealed class LuaMathMultiVersionSpecTUnitTests : LuaSpecTestBase
+    internal sealed class LuaMathMultiVersionSpecTUnitTests : LuaSpecTestBase
     {
         [Test]
         [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]

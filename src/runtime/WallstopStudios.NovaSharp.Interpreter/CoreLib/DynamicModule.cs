@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Implements NovaSharp's `dynamic` module, enabling scripts to compile and execute Lua code
     /// strings at runtime (similar to <c>load</c> but optimized for short expressions).
     /// </summary>
-    public static class DynamicModule
+    internal static class DynamicModule
     {
         private class DynamicExpressionWrapper
         {

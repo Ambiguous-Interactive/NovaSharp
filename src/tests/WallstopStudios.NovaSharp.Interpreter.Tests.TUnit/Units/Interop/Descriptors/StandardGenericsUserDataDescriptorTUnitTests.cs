@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class StandardGenericsUserDataDescriptorTUnitTests
+    internal sealed class StandardGenericsUserDataDescriptorTUnitTests
     {
         static StandardGenericsUserDataDescriptorTUnitTests()
         {

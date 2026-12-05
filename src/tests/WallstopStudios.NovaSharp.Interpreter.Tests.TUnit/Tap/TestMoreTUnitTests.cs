@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Tap
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class TestMoreTUnitTests
+    internal sealed class TestMoreTUnitTests
     {
         private static readonly SemaphoreSlim TapSuiteGate = new(1, 1);
 

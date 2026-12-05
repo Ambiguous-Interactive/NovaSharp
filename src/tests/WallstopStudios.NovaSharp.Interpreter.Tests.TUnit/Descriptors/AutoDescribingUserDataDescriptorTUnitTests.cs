@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
 
-    public sealed class AutoDescribingUserDataDescriptorTUnitTests
+    internal sealed class AutoDescribingUserDataDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task NameAndTypeReflectConstructor()

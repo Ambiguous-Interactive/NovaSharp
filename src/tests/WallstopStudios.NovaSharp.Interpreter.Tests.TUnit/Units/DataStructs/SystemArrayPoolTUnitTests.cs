@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
     /// Tests for <see cref="SystemArrayPool{T}"/> which wraps <see cref="System.Buffers.ArrayPool{T}.Shared"/>
     /// with the project's <see cref="PooledResource{T}"/> disposal pattern.
     /// </summary>
-    public sealed class SystemArrayPoolTUnitTests
+    internal sealed class SystemArrayPoolTUnitTests
     {
         [Test]
         public async Task GetReturnsEmptyArrayForZeroLength()

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ProcessorCoroutineModuleTUnitTests
+    internal sealed class ProcessorCoroutineModuleTUnitTests
     {
         /// <summary>
         /// Tests that coroutine.running() returns nil from main in Lua 5.1.

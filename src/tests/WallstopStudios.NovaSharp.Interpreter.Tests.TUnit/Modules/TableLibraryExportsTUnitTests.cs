@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class TableLibraryExportsTUnitTests
+    internal sealed class TableLibraryExportsTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

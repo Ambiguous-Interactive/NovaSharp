@@ -24,7 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// captured upvalues between frames.
     /// </summary>
     [global::TUnit.Core.NotInParallel(nameof(SharedPoolRegistry))]
-    public sealed class CallStackItemPoolReuseTUnitTests
+    internal sealed class CallStackItemPoolReuseTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ResetClearsManuallyPopulatedScopeWhenNoBeginFnRan()

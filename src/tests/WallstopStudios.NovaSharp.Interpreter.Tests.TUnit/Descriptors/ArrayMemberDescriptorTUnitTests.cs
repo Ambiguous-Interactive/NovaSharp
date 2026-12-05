@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class ArrayMemberDescriptorTUnitTests
+    internal sealed class ArrayMemberDescriptorTUnitTests
     {
         [Test]
         public async Task PrepareForWiringWritesClassNameAndSetterFlag()

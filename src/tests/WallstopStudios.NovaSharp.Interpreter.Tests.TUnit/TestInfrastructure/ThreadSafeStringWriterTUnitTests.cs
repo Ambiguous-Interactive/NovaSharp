@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
     using global::TUnit.Core;
 
 #pragma warning disable TUnit0055 // Disabled to allow proper disposal in tests
-    public sealed class ThreadSafeStringWriterTUnitTests
+    internal sealed class ThreadSafeStringWriterTUnitTests
     {
         [Test]
         public async Task WriteCharIsThreadSafe()

@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     /// <summary>
     ///
     /// </summary>
-    public class LuaState
+    internal class LuaState
     {
         private readonly List<LuaValue> _stack;
 

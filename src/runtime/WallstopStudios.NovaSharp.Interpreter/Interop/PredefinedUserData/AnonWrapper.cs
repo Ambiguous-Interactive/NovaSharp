@@ -3,14 +3,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
     /// <summary>
     /// Internal type used by <see cref="AnonWrapper{T}"/> for registration
     /// </summary>
-    public class AnonWrapper { }
+    internal class AnonWrapper { }
 
     /// <summary>
     /// Wrapper which allows for easier management of userdata without registering a new userdata type - useful
     /// if a type which is not exposed to scripts but can be managed as a "black box" by scripts is desired.
     /// </summary>
     /// <typeparam name="T">The type to wrap</typeparam>
-    public class AnonWrapper<T> : AnonWrapper
+    internal class AnonWrapper<T> : AnonWrapper
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="AnonWrapper{T}"/> class.

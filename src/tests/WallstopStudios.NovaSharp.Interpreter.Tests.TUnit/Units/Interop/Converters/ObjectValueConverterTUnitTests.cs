@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Serialization;
 
-    public sealed class ObjectValueConverterTUnitTests
+    internal sealed class ObjectValueConverterTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task SerializeObjectToDynValueUsesCustomNullReplacement()

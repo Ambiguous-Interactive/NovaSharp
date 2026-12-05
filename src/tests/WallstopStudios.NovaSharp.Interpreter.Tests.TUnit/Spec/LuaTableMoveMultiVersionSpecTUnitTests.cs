@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// <summary>
     /// Multi-version spec harness for Lua 5.3+ §6.6 (table.move semantics and compatibility gating).
     /// </summary>
-    public sealed class LuaTableMoveMultiVersionSpecTUnitTests : LuaSpecTestBase
+    internal sealed class LuaTableMoveMultiVersionSpecTUnitTests : LuaSpecTestBase
     {
         [Test]
         [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]

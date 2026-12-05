@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Class implementing io Lua functions. Proper support requires a compatible IPlatformAccessor
     /// </summary>
     [NovaSharpModule(Namespace = "io")]
-    public static class IoModule
+    internal static class IoModule
     {
         /// <summary>
         /// Initializes Lua's <c>io</c> module (§6.8) by registering the file userdata, wiring the

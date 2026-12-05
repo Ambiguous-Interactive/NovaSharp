@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// Tests Lua version-specific random number generator behavior.
     /// Verifies that NovaSharp correctly uses LCG for Lua 5.1-5.3 and xoshiro256** for Lua 5.4+.
     /// </summary>
-    public sealed class LuaRandomParityTUnitTests : LuaSpecTestBase
+    internal sealed class LuaRandomParityTUnitTests : LuaSpecTestBase
     {
         // ========================================
         // Lua51RandomProvider Unit Tests

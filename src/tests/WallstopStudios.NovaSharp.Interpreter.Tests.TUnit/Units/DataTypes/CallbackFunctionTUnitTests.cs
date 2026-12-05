@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class CallbackFunctionTUnitTests
+    internal sealed class CallbackFunctionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConstructorThrowsWhenCallbackIsNull()

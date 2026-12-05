@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
     /// <summary>
     /// Class providing a simple descriptor for constant DynValues in userdata
     /// </summary>
-    public class DynValueMemberDescriptor : IMemberDescriptor, IWireableDescriptor
+    internal class DynValueMemberDescriptor : IMemberDescriptor, IWireableDescriptor
     {
         private readonly LuaValue _value;
 

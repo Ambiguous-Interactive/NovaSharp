@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using static NovaSharp.Interpreter.Tests.TUnit.Cli.CliTestHelpers;
 
     [PlatformDetectorIsolation]
-    public sealed class ShellCommandManagerTUnitTests
+    internal sealed class ShellCommandManagerTUnitTests
     {
         static ShellCommandManagerTUnitTests()
         {

@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class ConfigPropertyAssignerTUnitTests
+    internal sealed class ConfigPropertyAssignerTUnitTests
     {
         [SuppressMessage(
             "Performance",

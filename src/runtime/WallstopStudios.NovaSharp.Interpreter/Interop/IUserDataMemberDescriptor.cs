@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Interface used by standard descriptors to access members of a given type from scripts.
     /// </summary>
-    public interface IUserDataMemberDescriptor
+    internal interface IUserDataMemberDescriptor
     {
         /// <summary>
         /// Gets the name of the descriptor (usually, the name of the type described).

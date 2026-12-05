@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// A class representing a script coroutine
     /// </summary>
-    public class Coroutine : RefIdObject, IScriptPrivateResource
+    internal class Coroutine : RefIdObject, IScriptPrivateResource
     {
         // Estimated base memory overhead for a Coroutine (object header, fields, Processor reference).
         // Conservative estimate: object header (16-24 bytes) + fields + Processor with stacks.

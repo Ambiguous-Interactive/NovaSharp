@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// Interface for descriptors with the capability of being serialized
     /// for later hardwiring.
     /// </summary>
-    public interface IWireableDescriptor
+    internal interface IWireableDescriptor
     {
         /// <summary>
         /// Prepares the descriptor for hard-wiring.

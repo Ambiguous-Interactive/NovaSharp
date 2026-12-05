@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
     /// When NovaSharp is activated on Unity3D and the default script loader is used,
     /// scripts should be saved as .txt files in Assets/Resources/NovaSharp/Scripts.
     /// </summary>
-    public class UnityAssetsScriptLoader : ScriptLoaderBase
+    internal class UnityAssetsScriptLoader : ScriptLoaderBase
     {
         private const string LoaderInitializationErrorFormat =
             "Error initializing UnityScriptLoader : {0}";

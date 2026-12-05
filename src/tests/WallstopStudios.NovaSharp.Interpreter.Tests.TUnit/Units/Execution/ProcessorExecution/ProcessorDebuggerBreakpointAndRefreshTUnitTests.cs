@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using static ProcessorDebuggerTestHelpers;
     using ThrowingExpression = NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution.ProcessorDebuggerTestHelpers.ThrowingExpression;
 
-    public sealed class ProcessorDebuggerBreakpointAndRefreshTUnitTests
+    internal sealed class ProcessorDebuggerBreakpointAndRefreshTUnitTests
     {
         private static readonly int[] SingleLineOne = { 1 };
 

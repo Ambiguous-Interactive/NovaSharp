@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class TableInsertIndexedAccessTUnitTests
+    internal sealed class TableInsertIndexedAccessTUnitTests
     {
         [Test]
         [AllLuaVersions]

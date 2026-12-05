@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class ExtensionMethodsRegistryTUnitTests
+    internal sealed class ExtensionMethodsRegistryTUnitTests
     {
         [Test]
         public async Task GetExtensionMethodsChangeVersionIncrementsOnRegistration()
@@ -315,7 +315,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Extension methods for testing - must be at namespace level.
     /// </summary>
-    public static class ExtRegTestExtensions
+    internal static class ExtRegTestExtensions
     {
         public static int TestExtensionMethod(
             this ExtensionMethodsRegistryTUnitTests.ExtRegExtensibleTarget target
@@ -328,7 +328,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// More extension methods for testing multiple registrations.
     /// </summary>
-    public static class ExtRegMoreExtensions
+    internal static class ExtRegMoreExtensions
     {
         public static int AnotherExtension(
             this ExtensionMethodsRegistryTUnitTests.ExtRegExtensibleTarget target
@@ -341,7 +341,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Generic extension methods for testing.
     /// </summary>
-    public static class ExtRegGenericExtensions
+    internal static class ExtRegGenericExtensions
     {
         public static int GenericExtension<T>(this T target)
             where T : class
@@ -353,7 +353,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Extension methods for base types.
     /// </summary>
-    public static class ExtRegBaseTypeExtensions
+    internal static class ExtRegBaseTypeExtensions
     {
         public static int BaseExtension(
             this ExtensionMethodsRegistryTUnitTests.ExtRegBaseTarget target
@@ -366,7 +366,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Extension methods for interfaces.
     /// </summary>
-    public static class ExtRegInterfaceExtensions
+    internal static class ExtRegInterfaceExtensions
     {
         public static int InterfaceExtension(
             this ExtensionMethodsRegistryTUnitTests.IExtRegExtensibleInterface target
@@ -379,7 +379,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Generic extension methods for List types.
     /// </summary>
-    public static class ExtRegGenericListExtensions
+    internal static class ExtRegGenericListExtensions
     {
         public static int ListExtension<T>(this List<T> list)
         {
@@ -390,7 +390,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Generic extension method with no parameters (edge case).
     /// </summary>
-    public static class ExtRegNoParameterGenericExtensions
+    internal static class ExtRegNoParameterGenericExtensions
     {
         // Generic method with zero parameters - should be skipped during resolution
         [System.Diagnostics.CodeAnalysis.SuppressMessage(
@@ -407,7 +407,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Generic extension method with mismatched type arguments.
     /// </summary>
-    public static class ExtRegMismatchedGenericExtensions
+    internal static class ExtRegMismatchedGenericExtensions
     {
         // Method with two generic parameters but only one provided - InstantiateMethodInfo returns null
         public static int MismatchedGeneric<T, TValue>(this T target, TValue value)

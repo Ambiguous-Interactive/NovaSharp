@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData;
 
-    public sealed class ProcessorIteratorAndTableOpsTUnitTests
+    internal sealed class ProcessorIteratorAndTableOpsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ExecIterPrepUsesIteratorMetamethod()

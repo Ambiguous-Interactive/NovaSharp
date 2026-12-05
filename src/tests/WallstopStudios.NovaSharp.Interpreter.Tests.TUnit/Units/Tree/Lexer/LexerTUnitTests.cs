@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Lexer
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
 
-    public sealed class LexerTUnitTests
+    internal sealed class LexerTUnitTests
     {
         private static readonly (string Keyword, TokenType Type)[] ReservedKeywordCases = new[]
         {

@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
 
-    public sealed class RuntimeScopeFrameTUnitTests
+    internal sealed class RuntimeScopeFrameTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConstructorInitializesDebugSymbolsList()

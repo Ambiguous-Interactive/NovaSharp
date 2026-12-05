@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// Tests for the configurable VM stack ceiling that turns runaway recursion into a deterministic
     /// Lua <c>stack overflow</c> error instead of unbounded growth and host memory exhaustion.
     /// </summary>
-    public sealed class VmStackCeilingTUnitTests
+    internal sealed class VmStackCeilingTUnitTests
     {
         private static Script NewScript(
             LuaCompatibilityVersion version,

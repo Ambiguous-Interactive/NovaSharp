@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Tests;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class HardwiredMethodMemberDescriptorTUnitTests
+    internal sealed class HardwiredMethodMemberDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ExecuteUsesDefaultValueWhenArgumentMissing()

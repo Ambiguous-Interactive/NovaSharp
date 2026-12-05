@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// State of coroutines
     /// </summary>
-    public enum CoroutineState
+    internal enum CoroutineState
     {
         /// <summary>
         /// Legacy placeholder; prefer an explicit state.

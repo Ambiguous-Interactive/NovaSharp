@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
     /// that can be advanced programmatically, making it suitable for lockstep multiplayer,
     /// replays, and testing scenarios.
     /// </summary>
-    public sealed class DeterministicTimeProvider : ITimeProvider
+    internal sealed class DeterministicTimeProvider : ITimeProvider
     {
         /// <summary>
         /// Default starting time (2020-01-01 00:00:00 UTC).

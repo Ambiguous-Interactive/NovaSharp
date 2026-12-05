@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
     [PlatformDetectorIsolation]
     [ScriptDefaultOptionsIsolation]
-    public sealed class HardwireCommandTUnitTests
+    internal sealed class HardwireCommandTUnitTests
     {
         private static readonly SemaphoreSlim DumpLoaderSemaphore = new(1, 1);
 

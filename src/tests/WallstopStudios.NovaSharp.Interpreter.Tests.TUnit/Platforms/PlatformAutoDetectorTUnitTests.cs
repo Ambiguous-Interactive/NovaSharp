@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [PlatformDetectorIsolation]
-    public sealed class PlatformAutoDetectorTUnitTests
+    internal sealed class PlatformAutoDetectorTUnitTests
     {
         private enum AutoDetectionEntryPoint
         {

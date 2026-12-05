@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
     /// <summary>
     /// Tests for <see cref="DynValueArrayPool"/> allocation reduction pool.
     /// </summary>
-    public sealed class DynValueArrayPoolTUnitTests
+    internal sealed class DynValueArrayPoolTUnitTests
     {
         [Test]
         public async Task GetReturnsEmptyArrayForZeroLength()

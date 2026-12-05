@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class HardwiredDescriptorsTUnitTests
+    internal sealed class HardwiredDescriptorsTUnitTests
     {
         private TestHardwiredDescriptor _descriptor;
 

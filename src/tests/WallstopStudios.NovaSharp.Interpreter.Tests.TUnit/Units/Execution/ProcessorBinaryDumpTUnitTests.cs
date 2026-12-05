@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ProcessorBinaryDumpTUnitTests
+    internal sealed class ProcessorBinaryDumpTUnitTests
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
 

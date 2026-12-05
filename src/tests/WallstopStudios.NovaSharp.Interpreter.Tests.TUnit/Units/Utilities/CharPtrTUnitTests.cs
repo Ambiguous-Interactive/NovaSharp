@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop;
 
-    public sealed class CharPtrTUnitTests
+    internal sealed class CharPtrTUnitTests
     {
         private static readonly char[] FriendlyCharArray = new[] { 'A', 'B', 'C', '\0' };
         private static readonly byte[] FriendlyByteArray = new byte[] { (byte)'x', (byte)'y', 0 };

@@ -24,7 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class IoModuleTUnitTests
+    internal sealed class IoModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

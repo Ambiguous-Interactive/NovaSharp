@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility.Frameworks.Base
     /// Each supported target framework (classic CLR, .NET Core, WinRT, PCL, etc.) implements this
     /// contract by forwarding to the reflection primitives available on that platform.
     /// </remarks>
-    public abstract class FrameworkBase
+    internal abstract class FrameworkBase
     {
         /// <summary>
         /// Determines whether the provided string contains the specified character using the

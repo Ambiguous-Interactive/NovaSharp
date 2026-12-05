@@ -40,7 +40,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// DAP message payload used for error/info responses originating from the adapter.
     /// </summary>
-    public class Message
+    internal class Message
     {
         /// <summary>
         /// VS Code error identifier.
@@ -89,7 +89,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Represents an entry on the call stack reported back to VS Code.
     /// </summary>
-    public class StackFrame
+    internal class StackFrame
     {
         /// <summary>
         /// Unique identifier referencing the stack frame inside the adapter.
@@ -152,7 +152,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Describes a logical scope (locals, globals, etc.) used by VS Code when enumerating variables.
     /// </summary>
-    public class Scope
+    internal class Scope
     {
         /// <summary>
         /// Display name shown in the VS Code scopes pane.
@@ -183,7 +183,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Represents a single variable entry returned to VS Code.
     /// </summary>
-    public class Variable
+    internal class Variable
     {
         /// <summary>
         /// Variable name as rendered in VS Code.
@@ -214,7 +214,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Identifies an execution thread reported back to VS Code.
     /// </summary>
-    public class Thread
+    internal class Thread
     {
         /// <summary>
         /// Adapter-specific identifier for the thread or coroutine.
@@ -246,7 +246,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Represents the script file associated with a stack frame or breakpoint.
     /// </summary>
-    public class Source
+    internal class Source
     {
         /// <summary>
         /// File name shown in UI (no directory component).
@@ -287,7 +287,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Represents a breakpoint as acknowledged by the adapter.
     /// </summary>
-    public class Breakpoint
+    internal class Breakpoint
     {
         /// <summary>
         /// Indicates whether the breakpoint was successfully registered.
@@ -314,7 +314,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Signals that the adapter is ready to accept configuration requests.
     /// </summary>
-    public class InitializedEvent : ProtocolEvent
+    internal class InitializedEvent : ProtocolEvent
     {
         public InitializedEvent()
             : base("initialized") { }
@@ -323,7 +323,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Notifies VS Code that execution paused (breakpoint, step, exception, etc.).
     /// </summary>
-    public class StoppedEvent : ProtocolEvent
+    internal class StoppedEvent : ProtocolEvent
     {
         public StoppedEvent(int tid, string reasn, string txt = null)
             : base(
@@ -340,7 +340,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Indicates that the debuggee process terminated with an exit code.
     /// </summary>
-    public class ExitedEvent : ProtocolEvent
+    internal class ExitedEvent : ProtocolEvent
     {
         public ExitedEvent(int exCode)
             : base("exited", new { exitCode = exCode }) { }
@@ -349,7 +349,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Indicates that the debugging session has ended.
     /// </summary>
-    public class TerminatedEvent : ProtocolEvent
+    internal class TerminatedEvent : ProtocolEvent
     {
         public TerminatedEvent()
             : base("terminated") { }
@@ -358,7 +358,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Announces that a thread started or exited.
     /// </summary>
-    public class ThreadEvent : ProtocolEvent
+    internal class ThreadEvent : ProtocolEvent
     {
         public ThreadEvent(string reasn, int tid)
             : base("thread", new { reason = reasn, threadId = tid }) { }
@@ -367,7 +367,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Sends console output (stdout/stderr/custom channels) back to VS Code.
     /// </summary>
-    public class OutputEvent : ProtocolEvent
+    internal class OutputEvent : ProtocolEvent
     {
         public OutputEvent(string cat, string outpt)
             : base("output", new { category = cat, output = outpt }) { }
@@ -378,7 +378,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Advertises which DAP features the NovaSharp adapter implements.
     /// </summary>
-    public class Capabilities : ResponseBody
+    internal class Capabilities : ResponseBody
     {
         /// <summary>
         /// True when the adapter expects a configurationDone request.
@@ -410,7 +410,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Carries detailed error information for failed requests.
     /// </summary>
-    public class ErrorResponseBody : ResponseBody
+    internal class ErrorResponseBody : ResponseBody
     {
         /// <summary>
         /// Detailed adapter message describing why the request failed.
@@ -426,7 +426,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Response payload that transfers stack frames to VS Code.
     /// </summary>
-    public class StackTraceResponseBody : ResponseBody
+    internal class StackTraceResponseBody : ResponseBody
     {
         /// <summary>
         /// Stack frames returned to the client.
@@ -449,7 +449,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Response payload that lists scopes for the active stack frame.
     /// </summary>
-    public class ScopesResponseBody : ResponseBody
+    internal class ScopesResponseBody : ResponseBody
     {
         /// <summary>
         /// Scopes available for the selected stack frame.
@@ -472,7 +472,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Response payload that returns the variables for a scope or reference.
     /// </summary>
-    public class VariablesResponseBody : ResponseBody
+    internal class VariablesResponseBody : ResponseBody
     {
         /// <summary>
         /// Variables expanded for the requested reference.
@@ -495,7 +495,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Response payload that enumerates available threads.
     /// </summary>
-    public class ThreadsResponseBody : ResponseBody
+    internal class ThreadsResponseBody : ResponseBody
     {
         /// <summary>
         /// Threads currently being tracked by the adapter.
@@ -518,7 +518,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Response payload for Evaluate requests.
     /// </summary>
-    public class EvaluateResponseBody : ResponseBody
+    internal class EvaluateResponseBody : ResponseBody
     {
         /// <summary>
         /// Stringified evaluation result.
@@ -545,7 +545,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Response payload that confirms which breakpoints were registered.
     /// </summary>
-    public class SetBreakpointsResponseBody : ResponseBody
+    internal class SetBreakpointsResponseBody : ResponseBody
     {
         /// <summary>
         /// Mirrors the breakpoints acknowledged by the adapter.
@@ -570,7 +570,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Base class that implements the VS Code Debug Adapter Protocol request/response loop.
     /// </summary>
-    public abstract class DebugSession : ProtocolServer
+    internal abstract class DebugSession : ProtocolServer
     {
         private readonly bool _debuggerLinesStartAt1;
         private readonly bool _debuggerPathsAreUri;

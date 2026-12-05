@@ -22,7 +22,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// In Lua 5.4+, this coercion is provided by string metatable metamethods.
     /// The end result is the same ("10" + 1 == 11), but the mechanism differs.
     /// </remarks>
-    public sealed class StringArithmeticCoercionTUnitTests
+    internal sealed class StringArithmeticCoercionTUnitTests
     {
         #region String metatable metamethods availability
 

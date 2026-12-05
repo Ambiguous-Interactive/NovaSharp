@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.HardwiredDescriptors;
 
-    public sealed class HardwireParameterDescriptorTUnitTests
+    internal sealed class HardwireParameterDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConstructorMapsFlagsAndTypes()

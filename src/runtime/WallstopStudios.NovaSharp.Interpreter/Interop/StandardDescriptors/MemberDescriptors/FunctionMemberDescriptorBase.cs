@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
     /// <summary>
     /// Class providing easier marshalling of CLR functions
     /// </summary>
-    public abstract class FunctionMemberDescriptorBase : IOverloadableMemberDescriptor
+    internal abstract class FunctionMemberDescriptorBase : IOverloadableMemberDescriptor
     {
         /// <summary>
         /// Gets a value indicating whether the described method is static.

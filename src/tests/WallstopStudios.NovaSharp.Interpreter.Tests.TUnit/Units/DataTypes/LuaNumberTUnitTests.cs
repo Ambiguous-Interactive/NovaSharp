@@ -12,7 +12,7 @@ using WallstopStudios.NovaSharp.Interpreter.Errors;
 /// Tests cover integer/float discrimination, arithmetic operations, bitwise operations,
 /// comparison semantics, and Lua specification compliance.
 /// </summary>
-public sealed class LuaNumberTUnitTests
+internal sealed class LuaNumberTUnitTests
 {
     [Test]
     public async Task FromIntegerCreatesIntegerSubtype()

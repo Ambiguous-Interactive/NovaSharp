@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
     /// correct version-dependent behavior. For functions that exist across all versions
     /// but with different semantics, use <see cref="LuaNumberHelpers"/> validators instead.
     /// </remarks>
-    public static class LuaVersionGuard
+    internal static class LuaVersionGuard
     {
         /// <summary>
         /// Throws if the specified function is not available in the given Lua version.

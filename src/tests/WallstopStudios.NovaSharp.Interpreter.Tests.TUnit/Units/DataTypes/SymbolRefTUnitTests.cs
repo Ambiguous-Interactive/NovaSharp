@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class SymbolRefTUnitTests
+    internal sealed class SymbolRefTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GlobalSymbolSerializationRoundtrips()

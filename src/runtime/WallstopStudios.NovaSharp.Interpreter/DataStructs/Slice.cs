@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
     /// A struct-based enumerator for <see cref="Slice{T}"/> to avoid heap allocation during foreach iteration.
     /// </summary>
     /// <typeparam name="T">The type of elements in the slice.</typeparam>
-    public struct SliceEnumerator<T> : IEquatable<SliceEnumerator<T>>
+    internal struct SliceEnumerator<T> : IEquatable<SliceEnumerator<T>>
     {
         private readonly Slice<T> _slice;
         private int _index;

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class HotPathAllocationBehaviorTUnitTests
+    internal sealed class HotPathAllocationBehaviorTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

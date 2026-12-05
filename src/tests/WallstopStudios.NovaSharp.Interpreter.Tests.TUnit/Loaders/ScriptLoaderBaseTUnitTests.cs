@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
 
-    public sealed class ScriptLoaderBaseTUnitTests
+    internal sealed class ScriptLoaderBaseTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task UnpackStringPathsSplitsAndTrimsSegments()

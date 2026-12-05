@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
 
-    public sealed class DescriptorHelpersTests
+    internal sealed class DescriptorHelpersTests
     {
         private static readonly string[] ExpectedMetaNames = { "__index", "__len" };
 
@@ -890,6 +890,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         }
     }
 
+    // Must stay public: GetClrVisibility reports the CLR visibility of this fixture.
     public sealed class DescriptorHelpersPublicType { }
 
     internal sealed class DescriptorHelpersTestsInternalTopLevel

@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// <summary>
     /// Exception raised when a sandboxed script violates a configured limit.
     /// </summary>
-    public class SandboxViolationException : ScriptRuntimeException
+    internal class SandboxViolationException : ScriptRuntimeException
     {
         /// <summary>
         /// Initializes a new <see cref="SandboxViolationException"/> with no message.

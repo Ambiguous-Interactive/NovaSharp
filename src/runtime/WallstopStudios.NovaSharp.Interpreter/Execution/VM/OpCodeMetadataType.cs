@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// <summary>
     /// Describes metadata markers emitted alongside <see cref="OpCode.Meta"/> instructions.
     /// </summary>
-    public enum OpCodeMetadataType
+    internal enum OpCodeMetadataType
     {
         [Obsolete("Use a specific OpCodeMetadataType.", false)]
         Unknown = 0,

@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics
     /// <summary>
     /// A single object of this type exists for every script and gives access to performance statistics.
     /// </summary>
-    public class PerformanceStatistics
+    internal class PerformanceStatistics
     {
         private IPerformanceStopwatch[] _stopwatches = new IPerformanceStopwatch[
             (int)PerformanceCounter.LastValue

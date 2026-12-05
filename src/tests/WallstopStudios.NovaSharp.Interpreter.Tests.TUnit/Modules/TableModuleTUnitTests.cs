@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class TableModuleTUnitTests
+    internal sealed class TableModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

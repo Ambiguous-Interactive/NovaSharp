@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Serialization
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Serialization;
 
-    public sealed class SerializationExtensionsTUnitTests
+    internal sealed class SerializationExtensionsTUnitTests
     {
         private static readonly string[] LineSplitSeparator = { Environment.NewLine };
         private static readonly string[] ExpectedBodyLines =

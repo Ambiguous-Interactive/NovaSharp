@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// Tests centralized compatibility-version resolution through <see cref="LuaVersionDefaults"/>.
     /// Verifies consistent handling of <see cref="LuaCompatibilityVersion.Latest"/> across the codebase.
     /// </summary>
-    public sealed class LuaVersionDefaultsTUnitTests : LuaSpecTestBase
+    internal sealed class LuaVersionDefaultsTUnitTests : LuaSpecTestBase
     {
         // ========================================
         // LuaVersionDefaults.CurrentDefault Tests

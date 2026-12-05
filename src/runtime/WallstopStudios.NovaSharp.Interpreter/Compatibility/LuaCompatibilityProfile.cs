@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
     /// <summary>
     /// Describes language/library behaviors that change across Lua compatibility versions.
     /// </summary>
-    public sealed class LuaCompatibilityProfile
+    internal sealed class LuaCompatibilityProfile
     {
         private static readonly LuaCompatibilityProfile Lua51Profile = new(
             LuaCompatibilityVersion.Lua51,

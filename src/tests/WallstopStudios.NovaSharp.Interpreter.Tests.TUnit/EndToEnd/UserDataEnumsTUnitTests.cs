@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.Tests;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public enum SampleRating
+    internal enum SampleRating
     {
         None = 0,
         Uno = 1,
@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     }
 
     [Flags]
-    public enum SampleFlagSet
+    internal enum SampleFlagSet
     {
         None = 0,
         Uno = 1,
@@ -34,7 +34,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     }
 
     [UserDataIsolation]
-    public sealed class UserDataEnumsTUnitTests
+    internal sealed class UserDataEnumsTUnitTests
     {
         internal sealed class EnumOverloadsTestClass
         {

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Hard
     /// <summary>
     /// Hardwired descriptor that dispatches to a generated method body without reflection.
     /// </summary>
-    public abstract class HardwiredMethodMemberDescriptor : FunctionMemberDescriptorBase
+    internal abstract class HardwiredMethodMemberDescriptor : FunctionMemberDescriptorBase
     {
         /// <summary>
         /// Gets the explicit no-value result used by generated void method descriptors.

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class StringRangeTUnitTests
+    internal sealed class StringRangeTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task FromLuaRangeDefaultsStartAndEndWhenNil()

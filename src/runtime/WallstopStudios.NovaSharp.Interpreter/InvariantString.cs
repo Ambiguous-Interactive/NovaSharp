@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     /// <summary>
     /// Provides helper methods that convert strings using invariant culture only when casing changes are required.
     /// </summary>
-    public static class InvariantString
+    internal static class InvariantString
     {
         /// <summary>
         /// Converts <paramref name="value"/> to lower invariant, avoiding allocations when the string is already lowercase.

@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// <summary>
     /// Identifies the type of sandbox limit that was exceeded.
     /// </summary>
-    public enum SandboxViolationType
+    internal enum SandboxViolationType
     {
         /// <summary>
         /// Legacy placeholder; prefer an explicit violation type.

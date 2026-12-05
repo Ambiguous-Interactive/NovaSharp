@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// Flags describing how a symbol reference should behave (constness, to-be-closed variables, etc.).
     /// </summary>
     [Flags]
-    public enum SymbolRefAttributes
+    internal enum SymbolRefAttributes
     {
         /// <summary>
         /// Default behaviour (mutable, not to-be-closed).
@@ -32,7 +32,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// This class stores a possible l-value (that is a potential target of an assignment)
     /// </summary>
-    public class SymbolRef
+    internal class SymbolRef
     {
         private static readonly SymbolRef DefaultEnvSymbol = new()
         {

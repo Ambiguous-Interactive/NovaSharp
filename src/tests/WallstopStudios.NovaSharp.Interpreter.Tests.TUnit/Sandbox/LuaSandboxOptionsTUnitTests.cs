@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     using global::NovaSharp;
     using global::TUnit.Core;
 
-    public sealed class LuaSandboxOptionsTUnitTests
+    internal sealed class LuaSandboxOptionsTUnitTests
     {
         [Test]
         [Arguments(-1L, 0L)]

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     /// <summary>
     /// Selected acceptance tests extracted from the official Lua suite.
     /// </summary>
-    public sealed class LuaTestSuiteExtractTUnitTests
+    internal sealed class LuaTestSuiteExtractTUnitTests
     {
         [global::TUnit.Core.Test]
         public Task LuaSuiteCallsLocalFunctionRecursion()

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// Provides detailed, structured information about a sandbox violation.
     /// Use the <see cref="Kind"/> property to determine which detail properties are valid.
     /// </summary>
-    public readonly struct SandboxViolationDetails : IEquatable<SandboxViolationDetails>
+    internal readonly struct SandboxViolationDetails : IEquatable<SandboxViolationDetails>
     {
         /// <summary>
         /// Creates details for an instruction limit violation.

@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class FileSystemScriptLoaderTUnitTests
+    internal sealed class FileSystemScriptLoaderTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ScriptFileExistsNormalizesWhitespaceAndSeparators()
