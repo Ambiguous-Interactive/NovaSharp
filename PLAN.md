@@ -40,8 +40,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Finish the
    [B1 source-generator MVP](docs/proposals/roslyn-hardwire-generator.md): async
    suspension output, the NS0002 code fix after adapter contracts settle,
-   Hardwire retirement at parity, LuaLS stubs and docs derived from the runtime
-   `PublicAPI.Shipped.txt` inventories (#319, [gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
+   [Hardwire retirement](https://github.com/Ambiguous-Interactive/NovaSharp/issues/332),
+   LuaLS stubs and docs from the facade's `PublicAPI.Shipped.txt` ([gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
    and reflection-free trimmed-publish evidence.
 
 ## Next
@@ -84,10 +84,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    providers, hot reload, supply-chain controls, and a Unity mod-host sample;
    close the remaining [sandbox threat-model](docs/security/sandbox-threat-model.md)
    controls.
-1. B5/B6: converge the remaining public/runtime surface on the smallest coherent
-   root API, remove superseded APIs outright, and retarget the DAP server and VS
-   Code extension in the same cutover. Do not add compatibility layers,
-   deprecation windows, or a legacy API freeze.
+1. B5/B6: decide a facade API or removal for each internalized host capability
+   ([#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331)) and retarget
+   the VS Code extension, without compatibility layers or deprecation windows.
 1. A8: consider a side-by-side register VM only after A6 if measured compute is
    still more than 5x native Lua or call-heavy work remains more than 2x behind
    Lua-CSharp; evaluate the gated
