@@ -1,0 +1,46 @@
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.DeterministicRandomProvider() -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.DeterministicRandomProvider(int seed) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.DeterministicRandomProvider(long seedX, long seedY) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.DeterministicRandomProvider(long seedX, long seedY, bool allowSystemRandom) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.NextDouble() -> double
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.NextInt() -> int
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.NextInt(int maxValue) -> int
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.NextInt(int minValue, int maxValue) -> int
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.NextInt64() -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.NextLong(long minValue, long maxValue) -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.SeedX.get -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.SeedY.get -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.SetSeed(int seed) -> (long X, long Y)
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.SetSeed(long x, long y) -> (long X, long Y)
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.SetSeedFromSystemRandom() -> (long X, long Y)
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.Advance(System.TimeSpan duration) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.AdvanceMilliseconds(double milliseconds) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.AdvanceSeconds(double seconds) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.DeterministicTimeProvider() -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.DeterministicTimeProvider(System.DateTimeOffset startTime) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.GetUtcNow() -> System.DateTimeOffset
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.Reset(System.DateTimeOffset? time = null) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.SetTime(System.DateTimeOffset time) -> void
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IHighResolutionClock
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IHighResolutionClock.GetElapsedMilliseconds(long startTimestamp, long? endTimestamp = null) -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IHighResolutionClock.GetTimestamp() -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IHighResolutionClock.TimestampFrequency.get -> double
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.NextDouble() -> double
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.NextInt() -> int
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.NextInt(int maxValue) -> int
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.NextInt(int minValue, int maxValue) -> int
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.NextInt64() -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.NextLong(long minValue, long maxValue) -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.SeedX.get -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.SeedY.get -> long
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.SetSeed(int seed) -> (long X, long Y)
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.SetSeed(long x, long y) -> (long X, long Y)
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.IRandomProvider.SetSeedFromSystemRandom() -> (long X, long Y)
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.ITimeProvider
+WallstopStudios.NovaSharp.Interpreter.Infrastructure.ITimeProvider.GetUtcNow() -> System.DateTimeOffset
+const WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.DefaultSeedX = 42 -> long
+const WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicRandomProvider.DefaultSeedY = 0 -> long
+static readonly WallstopStudios.NovaSharp.Interpreter.Infrastructure.DeterministicTimeProvider.DefaultStartTime -> System.DateTimeOffset

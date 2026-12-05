@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO
     /// <summary>
     /// "Optimized" BinaryWriter which shares strings and use a dumb compression for integers
     /// </summary>
-    public class BinDumpBinaryWriter : BinaryWriter
+    internal class BinDumpBinaryWriter : BinaryWriter
     {
         private readonly Dictionary<string, int> _stringMap = new(System.StringComparer.Ordinal);
 

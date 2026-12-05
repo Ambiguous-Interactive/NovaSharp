@@ -39,7 +39,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
         "CA5394:Do not use insecure randomness",
         Justification = "Lua math.random is intentionally non-cryptographic per Lua documentation."
     )]
-    public sealed class Lua51RandomProvider : IRandomProvider
+    internal sealed class Lua51RandomProvider : IRandomProvider
     {
         // LCG parameters matching glibc's rand() implementation
         // These are the POSIX.1-2001 recommended values

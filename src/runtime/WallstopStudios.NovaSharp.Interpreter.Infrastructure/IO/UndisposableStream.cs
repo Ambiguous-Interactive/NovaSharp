@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO
         "CA2213:Disposable fields should be disposed",
         Justification = "Wrapper intentionally leaves the underlying stream open so nested readers/writers cannot close shared streams."
     )]
-    public class UndisposableStream : Stream
+    internal class UndisposableStream : Stream
     {
         private readonly Stream _stream;
 

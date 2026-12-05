@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
     /// <summary>
     /// Default implementation backed by <see cref="Stopwatch"/> for production use.
     /// </summary>
-    public sealed class SystemHighResolutionClock : IHighResolutionClock
+    internal sealed class SystemHighResolutionClock : IHighResolutionClock
     {
         /// <summary>
         /// Singleton instance for production use.
