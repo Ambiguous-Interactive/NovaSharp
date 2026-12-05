@@ -2,8 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
 {
     using System;
     using System.IO;
-    using System.Text.Json;
-    using System.Text.Json.Serialization;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
 
@@ -12,12 +10,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// </summary>
     public sealed class ModManifest
     {
-        private static readonly JsonSerializerOptions SerializerOptions = new()
-        {
-            PropertyNameCaseInsensitive = true,
-            ReadCommentHandling = JsonCommentHandling.Skip,
-        };
-
         public ModManifest(string name, string version, LuaCompatibilityVersion? luaCompatibility)
         {
             Name = name;
@@ -45,15 +37,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
         /// </summary>
         public static ModManifest Parse(string json)
         {
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                throw new ArgumentException("Manifest JSON cannot be empty.", nameof(json));
-            }
-
-            ManifestModel model = JsonSerializer.Deserialize<ManifestModel>(json, SerializerOptions)
-                ?? throw new InvalidDataException("Manifest JSON resolved to an empty document.");
-
-            return FromModel(model);
+            return ModManifestJson.Parse(json);
         }
 
         /// <summary>
@@ -61,17 +45,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
         /// </summary>
         public static ModManifest Load(Stream stream)
         {
-            if (stream == null)
-            {
-                throw new ArgumentNullException(nameof(stream));
-            }
-
-            ManifestModel model = JsonSerializer.Deserialize<ManifestModel>(
-                stream,
-                SerializerOptions
-            ) ?? throw new InvalidDataException("Manifest JSON resolved to an empty document.");
-
-            return FromModel(model);
+            return ModManifestJson.Load(stream);
         }
 
         /// <summary>
@@ -85,8 +59,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 error = null;
                 return true;
             }
-            catch (Exception ex)
-                when (ex is InvalidDataException || ex is JsonException || ex is ArgumentException)
+            catch (Exception ex) when (ex is InvalidDataException || ex is ArgumentException)
             {
                 manifest = null;
                 error = ex.Message;
@@ -143,71 +116,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             }
         }
 
-        private static ModManifest FromModel(ManifestModel model)
-        {
-            LuaCompatibilityVersion? compatibility = ParseCompatibility(model.LuaCompatibility);
-            return new ModManifest(model.Name, model.Version, compatibility);
-        }
-
-        private static LuaCompatibilityVersion? ParseCompatibility(string raw)
-        {
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                return null;
-            }
-
-            string candidate = raw.Trim();
-
-            if (Enum.TryParse(candidate, ignoreCase: true, out LuaCompatibilityVersion parsed))
-            {
-                return parsed;
-            }
-
-            string digitsOnly = ExtractDigits(candidate);
-
-            if (digitsOnly.Length == 0)
-            {
-                throw new InvalidDataException(
-                    ZString.Concat(
-                        "Unable to parse luaCompatibility value \"",
-                        raw,
-                        "\". Expected examples: \"Lua54\", \"5.4\", \"latest\"."
-                    )
-                );
-            }
-
-            string enumCandidate = "Lua" + digitsOnly;
-
-            if (Enum.TryParse(enumCandidate, ignoreCase: true, out parsed))
-            {
-                return parsed;
-            }
-
-            throw new InvalidDataException(
-                ZString.Concat(
-                    "Unable to parse luaCompatibility value \"",
-                    raw,
-                    "\". Expected examples: \"Lua54\", \"5.4\", \"latest\"."
-                )
-            );
-        }
-
-        private static string ExtractDigits(string value)
-        {
-            Span<char> buffer = stackalloc char[value.Length];
-            int idx = 0;
-
-            foreach (char c in value)
-            {
-                if (char.IsDigit(c))
-                {
-                    buffer[idx++] = c;
-                }
-            }
-
-            return new string(buffer.Slice(0, idx));
-        }
-
         private static LuaCompatibilityVersion Normalize(LuaCompatibilityVersion version)
         {
             // Use ResolveForHighest for forward-compatibility checks in manifests
@@ -239,27 +147,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             sb.Append(hostDisplay);
             sb.Append('.');
             return sb.ToString();
-        }
-
-        private sealed class ManifestModel
-        {
-            [JsonPropertyName("name")]
-            /// <summary>
-            /// Gets or sets the optional mod name parsed directly from JSON.
-            /// </summary>
-            public string Name { get; set; }
-
-            [JsonPropertyName("version")]
-            /// <summary>
-            /// Gets or sets the optional mod version parsed directly from JSON.
-            /// </summary>
-            public string Version { get; set; }
-
-            [JsonPropertyName("luaCompatibility")]
-            /// <summary>
-            /// Gets or sets the raw compatibility string (e.g., "Lua54", "5.4", "latest").
-            /// </summary>
-            public string LuaCompatibility { get; set; }
         }
     }
 }

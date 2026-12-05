@@ -241,5 +241,138 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
                 .ConfigureAwait(false);
             await Assert.That(warning).Contains("Lua 5.3").ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseAcceptsCommentsAndCaseInsensitiveKeys()
+        {
+            ModManifest manifest = ModManifest.Parse(
+                @"{
+                    // line comment
+                    ""NAME"": ""sample"",
+                    /* block
+                       comment */
+                    ""LuaCompatibility"": ""Lua53""
+                }"
+            );
+
+            await Assert.That(manifest.Name).IsEqualTo("sample").ConfigureAwait(false);
+            await Assert
+                .That(manifest.LuaCompatibility)
+                .IsEqualTo(LuaCompatibilityVersion.Lua53)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseSkipsUnknownPropertiesOfEveryJsonType()
+        {
+            ModManifest manifest = ModManifest.Parse(
+                @"{
+                    ""name"": ""sample"",
+                    ""enabled"": true,
+                    ""count"": -12.5e3,
+                    ""ratio"": 0,
+                    ""tags"": [""a"", 1, false, null, { ""nested"": [1, 2] }],
+                    ""meta"": { ""deep"": { ""deeper"": ""value"" }, ""empty"": {} },
+                    ""version"": ""2.0""
+                }"
+            );
+
+            await Assert.That(manifest.Name).IsEqualTo("sample").ConfigureAwait(false);
+            await Assert.That(manifest.Version).IsEqualTo("2.0").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseDecodesEscapesAndUnicode()
+        {
+            ModManifest manifest = ModManifest.Parse(
+                @"{ ""name"": ""tab\tquote\""slash\\solidus\/\u0041\u00e9"", ""version"": null }"
+            );
+
+            await Assert
+                .That(manifest.Name)
+                .IsEqualTo("tab\tquote\"slash\\solidus/A\u00e9")
+                .ConfigureAwait(false);
+            await Assert.That(manifest.Version).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseKeepsLastDuplicateKey()
+        {
+            ModManifest manifest = ModManifest.Parse(
+                @"{ ""name"": ""first"", ""NAME"": ""second"", ""version"": ""1"" }"
+            );
+
+            await Assert.That(manifest.Name).IsEqualTo("second").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadSkipsUtf8ByteOrderMark()
+        {
+            byte[] body = Encoding.UTF8.GetBytes(@"{ ""name"": ""bom"" }");
+            byte[] payload = new byte[body.Length + 3];
+            payload[0] = 0xEF;
+            payload[1] = 0xBB;
+            payload[2] = 0xBF;
+            Array.Copy(body, 0, payload, 3, body.Length);
+            using MemoryStream stream = new(payload);
+
+            ModManifest manifest = ModManifest.Load(stream);
+
+            await Assert.That(manifest.Name).IsEqualTo("bom").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseRejectsMalformedDocuments()
+        {
+            string[] invalid =
+            {
+                "{ \"name\": \"unterminated }",
+                "{ \"name\": \"a\", }",
+                "{ \"name\": 5 }",
+                "[1, 2, 3]",
+                "{ /* unterminated",
+                "{ \"name\": \"bad\\qescape\" }",
+                "{ \"name\": \"a\" } trailing",
+            };
+
+            foreach (string json in invalid)
+            {
+                bool parsed = ModManifest.TryParse(
+                    json,
+                    out ModManifest manifest,
+                    out string error
+                );
+                await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+                await Assert.That(manifest).IsNull().ConfigureAwait(false);
+                await Assert.That(error).IsNotNull().ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseRejectsDeeplyNestedDocuments()
+        {
+            StringBuilder builder = new("{ \"name\": \"deep\", \"meta\": ");
+            for (int depth = 0; depth < 100; depth++)
+            {
+                builder.Append('[');
+            }
+
+            for (int depth = 0; depth < 100; depth++)
+            {
+                builder.Append(']');
+            }
+
+            builder.Append(" }");
+
+            bool parsed = ModManifest.TryParse(
+                builder.ToString(),
+                out ModManifest manifest,
+                out string error
+            );
+
+            await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+            await Assert.That(manifest).IsNull().ConfigureAwait(false);
+            await Assert.That(error).Contains("nesting depth").ConfigureAwait(false);
+        }
     }
 }

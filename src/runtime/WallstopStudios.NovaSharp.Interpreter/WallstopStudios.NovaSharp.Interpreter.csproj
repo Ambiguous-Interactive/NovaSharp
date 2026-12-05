@@ -24,10 +24,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="CommunityToolkit.HighPerformance" />
         <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
-        <PackageReference Include="Microsoft.Extensions.ObjectPool" />
-        <PackageReference Include="System.Text.Json" />
         <PackageReference Include="ZString" />
     </ItemGroup>
 
