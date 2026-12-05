@@ -456,6 +456,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
                 await Assert.That(parsed).IsFalse().ConfigureAwait(false);
                 await Assert.That(manifest).IsNull().ConfigureAwait(false);
                 await Assert.That(error).Contains("surrogate").ConfigureAwait(false);
+                await Assert.That(error).Contains("character 11").ConfigureAwait(false);
             }
         }
 
@@ -563,8 +564,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
             Array.Copy(suffix, 0, payload, prefix.Length + 1, suffix.Length);
             using MemoryStream stream = new(payload);
 
-            Assert.Throws<InvalidDataException>(() => ModManifest.Load(stream));
-            await Task.CompletedTask.ConfigureAwait(false);
+            InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+                ModManifest.Load(stream)
+            );
+            await Assert.That(error.Message).Contains("character 11").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -630,6 +633,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
                 .Contains(
                     "character "
                         + (relativePosition + 3).ToString(CultureInfo.InvariantCulture)
+                        + ":"
+                )
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadCountsBomAndWhitespaceInReportedPosition()
+        {
+            string trimmed = "{ \"name\": 5 }";
+            bool parsed = ModManifest.TryParse(trimmed, out _, out string relativeError);
+            await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+
+            const string marker = "character ";
+            int start = relativeError.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+            int end = relativeError.IndexOf(':', start);
+            int relativePosition = int.Parse(
+                relativeError.AsSpan(start, end - start),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture
+            );
+
+            byte[] preamble = Encoding.UTF8.GetPreamble();
+            byte[] body = Encoding.UTF8.GetBytes(trimmed);
+            byte[] payload = new byte[preamble.Length + body.Length];
+            Array.Copy(preamble, payload, preamble.Length);
+            Array.Copy(body, 0, payload, preamble.Length, body.Length);
+            using MemoryStream stream = new(payload);
+
+            InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+                ModManifest.Load(stream)
+            );
+
+            await Assert
+                .That(error.Message)
+                .Contains(
+                    "character "
+                        + (relativePosition + 1).ToString(CultureInfo.InvariantCulture)
                         + ":"
                 )
                 .ConfigureAwait(false);

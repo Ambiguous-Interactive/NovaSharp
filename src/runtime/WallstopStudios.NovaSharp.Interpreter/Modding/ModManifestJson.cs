@@ -63,7 +63,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                     if (index + 1 >= text.Length || !char.IsLowSurrogate(text[index + 1]))
                     {
                         throw new InvalidDataException(
-                            "Manifest JSON contains an unpaired UTF-16 surrogate."
+                            "Manifest JSON contains an unpaired UTF-16 surrogate at character "
+                                + index.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                + "."
                         );
                     }
 
@@ -72,7 +74,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 else if (char.IsLowSurrogate(character))
                 {
                     throw new InvalidDataException(
-                        "Manifest JSON contains an unpaired UTF-16 surrogate."
+                        "Manifest JSON contains an unpaired UTF-16 surrogate at character "
+                            + index.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            + "."
                     );
                 }
             }
@@ -100,9 +104,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             {
                 text = StrictUtf8.GetString(bytes, 0, bytes.Length);
             }
-            catch (DecoderFallbackException)
+            catch (DecoderFallbackException exception)
             {
-                throw new InvalidDataException("Manifest JSON is not valid UTF-8.");
+                int character = skipped;
+                if (exception.Index > 0 && exception.Index <= bytes.Length)
+                {
+                    character += Encoding.UTF8.GetString(bytes, 0, exception.Index).Length;
+                }
+
+                throw new InvalidDataException(
+                    "Manifest JSON is not valid UTF-8 at character "
+                        + character.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + "."
+                );
             }
 
             if (string.IsNullOrWhiteSpace(text))
@@ -114,54 +128,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
         }
 
         /// <summary>
-        /// Consumes a UTF-8 BOM and leading JSON whitespace, returning the first
-        /// significant byte. Whitespace is dropped instead of buffered so a large
-        /// prefix does not become part of the document string; its length is
-        /// reported through <paramref name="skipped"/> so diagnostics still point
-        /// at the original stream position.
+        /// Consumes a UTF-8 BOM and leading JSON whitespace, returning the remaining
+        /// bytes of the first block that contains a significant byte. Whitespace is
+        /// dropped instead of buffered so a large prefix does not become part of the
+        /// document string; its character length is reported through
+        /// <paramref name="skipped"/> so diagnostics still point at the original stream.
         /// </summary>
         private static byte[] ReadFirstSignificantBytes(Stream stream, out int skipped)
         {
             skipped = 0;
-            bool firstByte = true;
+            byte[] block = new byte[InitialStreamBufferBytes];
+            int length = 0;
+            bool firstBlock = true;
 
             while (true)
             {
-                int value = stream.ReadByte();
-                if (value < 0)
+                int read = stream.Read(block, length, block.Length - length);
+                if (read <= 0)
                 {
                     return EmptyBytes;
                 }
 
-                if (firstByte)
+                length += read;
+
+                int start = 0;
+                if (firstBlock)
                 {
-                    firstByte = false;
-                    if (value == 0xEF)
+                    firstBlock = false;
+                    while (length < 3)
                     {
-                        int second = stream.ReadByte();
-                        int third = stream.ReadByte();
-                        if (second == 0xBB && third == 0xBF)
+                        int more = stream.Read(block, length, 3 - length);
+                        if (more <= 0)
                         {
-                            continue;
+                            break;
                         }
 
-                        if (second < 0 || third < 0)
-                        {
-                            throw new InvalidDataException("Manifest JSON is not valid UTF-8.");
-                        }
+                        length += more;
+                    }
 
-                        // Not a BOM. Keep the three bytes; strict decoding and the
-                        // parser decide whether this is valid UTF-8 and valid JSON.
-                        return new[] { (byte)value, (byte)second, (byte)third };
+                    if (length >= 3 && block[0] == 0xEF && block[1] == 0xBB && block[2] == 0xBF)
+                    {
+                        start = 3;
+                        skipped++;
                     }
                 }
 
-                if (!IsJsonWhitespaceByte(value))
+                for (int index = start; index < length; index++)
                 {
-                    return new[] { (byte)value };
+                    if (IsJsonWhitespaceByte(block[index]))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    byte[] buffered = new byte[length - index];
+                    Array.Copy(block, index, buffered, 0, buffered.Length);
+                    return buffered;
                 }
 
-                skipped++;
+                length = 0;
             }
         }
 

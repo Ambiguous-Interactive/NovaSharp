@@ -57,8 +57,8 @@ every Unity consumer paid for them and could collide with host-provided copies.
   rejection, comment-free `name:` separators, `null` trailing-content
   diagnostics, root-inclusive depth counting, unbounded stream reads (a
   >1 MiB manifest test prevents introducing a new cap, and a 2 MiB leading
-  whitespace prefix is discarded without buffering while its length is added
-  back to stream diagnostics), and unpaired surrogate
+  whitespace prefix is scanned in buffered blocks, discarded without buffering,
+  and counted in stream/UTF-8 diagnostics), and unpaired surrogate
   escapes inside skipped unknown values (still accepted, matching the previous
   serializer, which never decodes skipped values), raw unpaired UTF-16
   surrogates in `Parse` input (rejected, as the previous serializer's strict
@@ -93,8 +93,8 @@ The remaining payload is the interpreter, infrastructure, ZString, and ZString's
 
 ## Verification
 
-- `./scripts/test/quick.sh` — **16,912 passed, 0 failed**.
-- Focused `ModManifest` 50/50 and `RuntimeDependencySurface` 1/1.
+- `./scripts/test/quick.sh` — **16,913 passed, 0 failed**.
+- Focused `ModManifest` 51/51 and `RuntimeDependencySurface` 1/1.
 - Interpreter assembly references: `netstandard`,
   `WallstopStudios.NovaSharp.Interpreter.Infrastructure`, `ZString` only.
 - `bash scripts/packaging/build-unity-package.sh` — package built; runtime folder
