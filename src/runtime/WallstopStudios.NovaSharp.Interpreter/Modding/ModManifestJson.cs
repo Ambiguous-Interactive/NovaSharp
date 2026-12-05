@@ -97,15 +97,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             {
                 if (length == buffer.Length)
                 {
+                    if (buffer.Length == MaxManifestBytes)
+                    {
+                        // Probe for one more byte so a document exactly at the cap is
+                        // accepted while anything larger is still rejected.
+                        if (stream.ReadByte() >= 0)
+                        {
+                            throw new InvalidDataException(
+                                "Manifest JSON exceeds the 1 MiB limit."
+                            );
+                        }
+
+                        break;
+                    }
+
                     int nextCapacity = buffer.Length * 2;
                     if (nextCapacity > MaxManifestBytes)
                     {
                         nextCapacity = MaxManifestBytes;
-                    }
-
-                    if (nextCapacity == buffer.Length)
-                    {
-                        throw new InvalidDataException("Manifest JSON exceeds the 1 MiB limit.");
                     }
 
                     Array.Resize(ref buffer, nextCapacity);
@@ -510,7 +519,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                         case 't':
                             break;
                         case 'u':
-                            ValidateDecodedCodePoint();
+                            ReadHexQuad();
                             break;
                         default:
                             throw Error("invalid escape sequence");
@@ -552,36 +561,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 }
 
                 builder.Append((char)codePoint);
-            }
-
-            private void ValidateDecodedCodePoint()
-            {
-                int codePoint = ReadHexQuad();
-                if (codePoint >= 0xD800 && codePoint <= 0xDBFF)
-                {
-                    if (
-                        _index + 1 >= _text.Length
-                        || _text[_index] != '\\'
-                        || _text[_index + 1] != 'u'
-                    )
-                    {
-                        throw Error("unpaired high surrogate escape");
-                    }
-
-                    _index += 2;
-                    int low = ReadHexQuad();
-                    if (low < 0xDC00 || low > 0xDFFF)
-                    {
-                        throw Error("unpaired high surrogate escape");
-                    }
-
-                    return;
-                }
-
-                if (codePoint >= 0xDC00 && codePoint <= 0xDFFF)
-                {
-                    throw Error("unpaired low surrogate escape");
-                }
             }
 
             private int ReadHexQuad()

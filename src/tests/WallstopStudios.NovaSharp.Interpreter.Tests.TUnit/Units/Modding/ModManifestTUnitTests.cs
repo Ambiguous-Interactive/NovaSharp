@@ -528,5 +528,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
             Assert.Throws<InvalidDataException>(() => ModManifest.Load(stream));
             await Task.CompletedTask.ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseAcceptsUnpairedSurrogateEscapesInSkippedValues()
+        {
+            ModManifest manifest = ModManifest.Parse(
+                "{ \"name\": \"mod\", \"extra\": \"\\uD800\" }"
+            );
+            ModManifest nested = ModManifest.Parse(
+                "{ \"name\": \"mod\", \"extra\": { \"deep\": \"\\uDC00\" }, \"list\": [ \"\\uD800\" ] }"
+            );
+
+            await Assert.That(manifest.Name).IsEqualTo("mod").ConfigureAwait(false);
+            await Assert.That(nested.Name).IsEqualTo("mod").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadAcceptsStreamsExactlyAtTheSizeLimit()
+        {
+            const int limit = 1024 * 1024;
+            byte[] document = Encoding.UTF8.GetBytes("{ \"name\": \"limit\" }");
+            byte[] payload = new byte[limit];
+            Array.Copy(document, payload, document.Length);
+            for (int i = document.Length; i < payload.Length; i++)
+            {
+                payload[i] = (byte)' ';
+            }
+
+            using MemoryStream atLimit = new(payload);
+            ModManifest manifest = ModManifest.Load(atLimit);
+            await Assert.That(manifest.Name).IsEqualTo("limit").ConfigureAwait(false);
+
+            byte[] overLimit = new byte[limit + 1];
+            Array.Copy(payload, overLimit, limit);
+            overLimit[limit] = (byte)' ';
+            using MemoryStream tooLarge = new(overLimit);
+            Assert.Throws<InvalidDataException>(() => ModManifest.Load(tooLarge));
+            await Task.CompletedTask.ConfigureAwait(false);
+        }
     }
 }
