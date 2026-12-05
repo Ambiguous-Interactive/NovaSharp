@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796429719217,
+  "lastUpdate": 1796443638394,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -8926,6 +8926,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 450.985,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0bf52aba36f8fc4e3af45b48c67c1d4f4ceb816b",
+          "message": "chore: shrink the Unity runtime dependency surface (#312)\n\n## Summary\n\nThe interpreter declared four runtime package references, but two were\ncompletely unused and one was used only by the three-string mod\nmanifest:\n\n- `CommunityToolkit.HighPerformance` — **0** references anywhere in\n`src/`.\n- `Microsoft.Extensions.ObjectPool` — **0** references.\n- `System.Text.Json` — used only in `Modding/` (manifest parsing).\n\nAll of them, plus `System.Text.Json`'s `System.Text.Encodings.Web`,\n`System.IO.Pipelines`, and `Microsoft.Bcl.AsyncInterfaces` transitives,\nshipped inside the UPM package. That inflates every Unity build and can\ncollide with assemblies the host project already provides.\n\n## Changes\n\n- Removed the two unused package references from the interpreter project\nand `Directory.Packages.props`.\n- Replaced the manifest serializer with `Modding/ModManifestJson.cs`, a\nstrict, allocation-light reader that preserves the accepted contract\n(comments skipped, case-insensitive keys, unknown properties of any JSON\ntype ignored, duplicate keys last-wins, `null` string values) and\nrejects single quotes, trailing commas, unterminated strings/comments,\nbad escapes, trailing content, non-string known keys, and nesting above\n64 with positional diagnostics. Unknown values are validated without\nmaterializing strings; root keys are matched from a span.\n- Removed the three assemblies from the Unity runtime asmdef, refreshed\nthe NuGet lock files, and recorded ZString in\n`docs/ThirdPartyLicenses.md`.\n- Added `RuntimeDependencySurfaceTUnitTests`, a durable gate that fails\nif the interpreter references anything beyond `netstandard`, its\ninfrastructure assembly, and ZString.\n- Extended `ModManifestTUnitTests` with comments, key casing, unknown\nJSON types, escapes/unicode, duplicate keys, BOM streams, malformed\ninput, and depth coverage.\n- Refreshed the `PLAN.md` B2 bullet with the new payload budget (the A5\nrefresh from session 258 is already in `main`).\n\n## Measurements\n\nThe stream loader drops the UTF-8 BOM and leading JSON whitespace before\nallocating, so a large whitespace prefix no longer becomes part of the\ndocument string.\n\nManifest parse (same host, CPU time, representative manifest with\ncomments, escapes, and nested unknown values):\n\n| Metric | Before (`System.Text.Json`) | After |\n| --- | ---: | ---: |\n| CPU | 0.85 µs/op | **0.60–0.64 µs/op** |\n| Allocation | 256 B/op | **248 B/op** |\n| `new Script(Complete)` retained | 71,635 B | 71,635 B |\n\nUnity UPM runtime payload (`scripts/packaging/build-unity-package.sh`):\n\n| Metric | Before | After |\n| --- | ---: | ---: |\n| Runtime DLLs | 9 | **4** |\n| Runtime folder | 5,556 KB | **4,272 KB** |\n\nRemoved assemblies: `CommunityToolkit.HighPerformance`,\n`Microsoft.Extensions.ObjectPool`, `System.Text.Json`,\n`System.Text.Encodings.Web`, `System.IO.Pipelines`,\n`Microsoft.Bcl.AsyncInterfaces` (≈1.1 MB). The remaining payload is the\ninterpreter, infrastructure, ZString, and ZString's `Unsafe` dependency.\n\n## Verification\n\n- `./scripts/test/quick.sh` — **16,913 passed, 0 failed**.\n- Interpreter assembly references are exactly `netstandard`,\n`WallstopStudios.NovaSharp.Interpreter.Infrastructure`, and `ZString`\n(enforced by the new test).\n- Manifest parsing matrix 51/51; dependency-surface gates 2/2 (assembly\nreferences and `.csproj` package references).\n- Unity package builds; runtime folder contains only the 4 listed DLLs\nand the asmdef matches it.\n- Lua corpus 5.4/5.5 unchanged (1,179 / 1,232 matches; only the two\npre-existing 5.4 local-reference cases).\n- `dotnet tool run csharpier check .`, `python3\nscripts/quality/test_build_gates.py` (15/15), `python3\ntools/test_lua_fixture_metadata.py` (6/6), `bash\n./scripts/dev/pre-commit.sh` — clean.\n\n## Notes\n\n- Streaming the loader so an invalid prefix stops before buffering the\nwhole file is tracked in\n[#313](https://github.com/Ambiguous-Interactive/NovaSharp/issues/313);\nthis PR preserves the serializer's unlimited accepted size.\n- `docs/coverage/latest` still contains pre-change generated HTML that\nmentions the old `System.Text.Json` usings; it refreshes on the next\ncoverage run.\n- Unity Mono/IL2CPP/WebGL execution evidence (#294) is still blocked on\na licensed runner; this reduces what such a runner must load but does\nnot replace that evidence.\n\nSession record: `progress/session-259-unity-package-dependency-diet.md`.",
+          "timestamp": "2026-12-04T20:01:52-08:00",
+          "tree_id": "1213d069f377709b16d13abdfe97f58fdf63a243",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/0bf52aba36f8fc4e3af45b48c67c1d4f4ceb816b"
+        },
+        "date": 1796443638020,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 191.322,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 211.363,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 211.96,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 326.376,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 349.923,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 345.307,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 362.039,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 406.397,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 409.579,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 399.16,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 457.834,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 452.816,
             "unit": "ns",
             "extra": ""
           }
