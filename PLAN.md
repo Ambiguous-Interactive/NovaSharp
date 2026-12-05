@@ -30,7 +30,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    `LuaValue`; retained `new Script(Lua54, Complete)` state is 80,998 B.
    Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes); single-core
    probes voided Session 258's ≤1% bisects (the frame-cache lock was ~7%). Next:
-   loop dispatch (#314), the #307 frame experiments, then A2, not the rejected full
+   generic-for iteration (#320), the #307 frame experiments, then A2, not the full
    [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
@@ -40,8 +40,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Finish the
    [B1 source-generator MVP](docs/proposals/roslyn-hardwire-generator.md): async
    suspension output, the NS0002 code fix after adapter contracts settle,
-   Hardwire retirement at parity, LuaLS stubs, a single
-   [machine-readable API authority](docs/proposals/runtime-research-gates.md#machine-readable-api-authority),
+   Hardwire retirement at parity, LuaLS stubs and docs derived from the runtime
+   `PublicAPI.Shipped.txt` inventories (#319, [gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
    and reflection-free trimmed-publish evidence.
 
 ## Next
