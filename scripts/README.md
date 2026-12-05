@@ -27,7 +27,7 @@ For fast iterative development, use the quick build and test scripts:
 - `tests/` — Lua specification parity harnesses, the aggregate Lua comparison report renderer (`render-lua-comparison-report.py`), and test utilities.
 - `packaging/` — NuGet and Unity package builders (`build-unity-package.ps1` / `build-unity-package.sh`) that produce UPM-compatible packages. CI integration via `.github/workflows/nuget-publish.yml` handles NuGet.org and GitHub Packages publishing.
 - `ci/` — Repository health guards (e.g., README/link enforcement, GitHub Pages Liquid syntax) that run locally or in CI before builds/tests execute.
-- `dev/` — Local developer utilities, including the shared pre-commit hook installer/driver and GitHub CLI authentication helpers for either the current shell or every shell in the current container.
+- `dev/` — Local developer utilities, including the shared pre-commit hook installer/driver, the .NET SDK check the hooks run before any `dotnet` command (`check-dotnet-sdk.sh`), and GitHub CLI authentication helpers for either the current shell or every shell in the current container.
 - `branding/` — Guardrail scripts (e.g., `ensure-novasharp-branding.sh`) that prevent regressions to the legacy brand.
 - `lint/` — Static and deterministic behavior checks that enforce test isolation patterns, guard VM hot paths against new allocation traps, require rule IDs and justifications for C# suppressions, and keep developer tooling, the devcontainer lifecycle, and the AI-backend launcher contract aligned.
 - `modernization/` — One-off helpers such as `generate-moonsharp-audit.ps1` used during the modernization campaign.
