@@ -78,6 +78,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 _text = text;
             }
 
+            /// <summary>
+            /// Reads the root manifest object, skipping unknown properties.
+            /// </summary>
             internal ModManifest ReadManifest()
             {
                 string name = null;

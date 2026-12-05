@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 218 undocumented public/internal type declarations.
+Found 217 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -192,8 +192,6 @@ Found 218 undocumented public/internal type declarations.
   - line 61: missing XML docs for `Dispose()`
   - line 96: missing XML docs for `Clone()`
   - line 313: missing XML docs for `EnterIsolationScope()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/Modding/ModManifestJson.cs
-  - line 81: missing XML docs for `ReadManifest()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
   - line 622: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 641: missing XML docs for `BeginDefaultOptionsScope()`
