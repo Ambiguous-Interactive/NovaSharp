@@ -17,6 +17,9 @@ metadata:
 - Isolate environment variables, working directories, static state, ports, and
   filesystem artifacts.
 - Synchronize on state/events rather than sleeps.
+- When behavior depends on running on a different thread, start a dedicated
+  `Thread` and `Join` it. A waited `Task.Run` can be inlined onto the waiting
+  thread and silently exercise the same-thread path.
 - Avoid real networks in deterministic tests; model failures with controlled
   fakes. Bounded polling is allowed only for genuine external eventual
   consistency and must preserve diagnostics.

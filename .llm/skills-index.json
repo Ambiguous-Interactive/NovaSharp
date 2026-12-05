@@ -281,7 +281,7 @@
       "name": "deterministic-testing",
       "description": "Make NovaSharp tests deterministic and replayable. Use for randomness, time, ordering, concurrency, localization, filesystem or environment state, repeated execution, or flaky scheduling.",
       "file_path": ".llm/skills/deterministic-testing/SKILL.md",
-      "line_count": 44,
+      "line_count": 47,
       "category": "testing",
       "related": [
         "exhaustive-test-coverage",
@@ -346,7 +346,7 @@
       "name": "high-performance-csharp",
       "description": "Implement high-performance C# for NovaSharp while preserving Lua correctness. Use for hot paths, zero-allocation work, pooling, GC pressure, spans, string building, or runtime optimization.",
       "file_path": ".llm/skills/high-performance-csharp/SKILL.md",
-      "line_count": 120,
+      "line_count": 122,
       "category": "performance",
       "related": [
         "correctness-then-performance",

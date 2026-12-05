@@ -49,8 +49,8 @@ cache alone moved `fib(30)` by ~7%, not ~1%.
   before moving it. The claim and thread ownership follow their own entry count,
   so a host `IDebugger` that re-enters from `SignalExecutionEnded` (after
   `_executionNesting` already reached zero) cannot release them while the outer
-  leave is still running, and every claim runs inside a `finally` so a Unity
-  Mono thread abort cannot strand the cache claimed.
+  leave is still running, and the trimming claims (trim and coroutine recycle) run inside `finally`,
+  so a Unity Mono thread abort cannot leave the cache stuck mid-trim.
 - **Inline comparison coercion.** `ByteCode.EmitOperator` follows every `==`/`<`
   with `ToBool` and every `<=` with `CNot` (a marker for the reversed-`__lt`
   fallback). Only metamethod results need either. Comparisons decided without a
@@ -112,7 +112,7 @@ comparison change accounts for the rest and for most of the EightQueens gain.
   all pass.
 - Independent adversarial review (two passes) found no correctness defect in
   the comparison skip. In the frame cache it found a host-debugger re-entry
-  window and `Thread.Abort` gaps, both fixed and tested above. It confirmed
+  window and `Thread.Abort` gaps, both fixed (the re-entry fix is tested; the abort hardening cannot be exercised on .NET Core, which has no `Thread.Abort`). It confirmed
   instruction counts as host-visible, now documented on
   `SandboxOptions.MaxInstructions` and `Coroutine.AutoYieldCounter`.
 

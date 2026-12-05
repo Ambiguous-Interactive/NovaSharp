@@ -41,7 +41,9 @@ ______________________________________________________________________
 1. **Use `readonly struct`** for immutable value types
 1. **NEVER capture in closures** in hot paths - use static lambdas
 1. **NEVER use LINQ** in hot paths - use explicit loops
-1. **Always measure** with BenchmarkDotNet before/after
+1. **Always measure** with BenchmarkDotNet before/after; for ad-hoc CPU A/B probes follow
+   [CPU A/B Probes](../../../docs/Performance.md#cpu-ab-probes) (a single pinned core
+   keeps opcode helpers at Tier0 and voids the comparison)
 
 ______________________________________________________________________
 
