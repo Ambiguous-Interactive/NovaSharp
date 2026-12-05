@@ -122,46 +122,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         {
             Script script = new(version, CoreModulePresets.Complete);
             script.Options.CheckThreadAccess = true;
-            using ManualResetEventSlim insideCallback = new(false);
-            using ManualResetEventSlim release = new(false);
-            Task<LuaValue> owner = null;
-            // Disposed before the events: it releases the owner and waits for it, so the owner
-            // never waits on a disposed event even when an assertion fails early.
+            using CrossThreadOwner owner = new();
             using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
-            {
-                release.Set();
-                if (owner != null)
-                {
-                    ((IAsyncResult)owner).AsyncWaitHandle.WaitOne(WorkerJoinTimeout);
-                }
-
-                script.Options.CheckThreadAccess = false;
-            });
-            script.Globals["hold"] = LuaValue.NewCallback(
-                (ctx, args) =>
-                {
-                    insideCallback.Set();
-                    release.Wait(WorkerJoinTimeout);
-                    return LuaValue.Nil;
-                }
+                script.Options.CheckThreadAccess = false
             );
+            script.Globals["hold"] = LuaValue.NewCallback((ctx, args) => owner.Hold());
             LuaValue coroutineValue = script.CreateCoroutine(
                 script.LoadString("hold() coroutine.yield(1) return 2")
             );
             Coroutine coroutine = coroutineValue.Coroutine;
 
-            // A dedicated thread owns the processor while the callback blocks; a fault there
-            // surfaces when the test awaits the task.
-            owner = Task.Factory.StartNew(
-                () => coroutine.Resume(),
-                CancellationToken.None,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default
-            );
-            await Assert
-                .That(insideCallback.Wait(WorkerJoinTimeout))
-                .IsTrue()
-                .ConfigureAwait(false);
+            owner.Start(() => coroutine.Resume());
+            await Assert.That(owner.WaitInsideCallback()).IsTrue().ConfigureAwait(false);
 
             InvalidOperationException rejected = null;
             try
@@ -175,8 +147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             // The rejected entry claimed nothing, so it must not mark the running coroutine dead.
             CoroutineState stateAfterRejection = coroutine.State;
-            release.Set();
-            LuaValue firstResume = await owner.WaitAsync(WorkerJoinTimeout).ConfigureAwait(false);
+            LuaValue firstResume = await owner.ReleaseAsync().ConfigureAwait(false);
 
             await Assert.That(rejected).IsNotNull().ConfigureAwait(false);
             await Assert
@@ -190,6 +161,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(firstResume.AsInteger()).IsEqualTo(1).ConfigureAwait(false);
             // The owner released the processor, so this thread can finish the coroutine.
             await Assert.That(coroutine.Resume().AsInteger()).IsEqualTo(2).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Owns a processor from a dedicated thread while a host callback blocks. Disposal
+        /// releases the callback and disposes the events only after the owner has finished, so the
+        /// owner never waits on a disposed event, and always observes the owner's fault.
+        /// </summary>
+        private sealed class CrossThreadOwner : IDisposable
+        {
+            private readonly ManualResetEventSlim _insideCallback = new(false);
+            private readonly ManualResetEventSlim _release = new(false);
+            private Task<LuaValue> _owner;
+
+            public LuaValue Hold()
+            {
+                _insideCallback.Set();
+                _release.Wait(WorkerJoinTimeout);
+                return LuaValue.Nil;
+            }
+
+            public void Start(Func<LuaValue> resume)
+            {
+                _owner = Task.Factory.StartNew(
+                    resume,
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default
+                );
+            }
+
+            public bool WaitInsideCallback()
+            {
+                return _insideCallback.Wait(WorkerJoinTimeout);
+            }
+
+            public Task<LuaValue> ReleaseAsync()
+            {
+                _release.Set();
+                return _owner.WaitAsync(WorkerJoinTimeout);
+            }
+
+            public void Dispose()
+            {
+                _release.Set();
+                if (_owner != null)
+                {
+                    if (!((IAsyncResult)_owner).AsyncWaitHandle.WaitOne(WorkerJoinTimeout))
+                    {
+                        // The owner may still wait on the events; leave them to the finalizer.
+                        return;
+                    }
+
+                    // Observe a fault even when an earlier assertion failed first, so it cannot
+                    // resurface later as an unobserved task exception.
+                    _ = _owner.Exception;
+                }
+
+                _insideCallback.Dispose();
+                _release.Dispose();
+            }
         }
 
         private static void JoinWorker(Thread worker)
