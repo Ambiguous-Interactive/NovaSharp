@@ -7026,9 +7026,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "44eeb1cebdfe1618a33830dc3b959e72aa31d7b3dccca58d641413037b866b78",
-      "nova_error_sha256": "cc3cc6d021150609b3dc25f00ae820aaac04069b17b00766fa16ea1f0afad9eb",
+      "nova_error_sha256": "07284105f9d2f954469615e0bd0e9ddb3dbc4f16e19015e131ae926578e2fad4",
       "lua_error_excerpt": "lua: ...gPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:<line>: bad argument #1 to 'packsize' (variable-length format) | stack traceback: | \t[C]: in function 'string.pa...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:(7,0-27): variable-length format [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:(7,0-27): bad argument #1 to 'packsize' (variable-length format) [compatibility: Lua 5.3]"
     },
     {
       "file": "StringPackModuleTUnitTests/PackSizeVariableLengthError.lua",
@@ -7037,9 +7037,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "8f7265e03110905cbd74666f3f259ba8e8f538edcaf6245079ed5856c3325440",
-      "nova_error_sha256": "a6828171d2e6d65e27d78e1ad3eee35d1debb56c12ba2fc32a09771809775776",
+      "nova_error_sha256": "418289b277fa095654604e16825826fc6c0a00182d5e1314e7162d5e578030fb",
       "lua_error_excerpt": "lua: ...ringPackModuleTUnitTests/PackSizeVariableLengthError.lua:<line>: bad argument #1 to 'packsize' (variable-length format) | stack traceback: | \t[C]: in function 'string.pa...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeVariableLengthError.lua:(9,15-20): variable-length format [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeVariableLengthError.lua:(9,15-20): bad argument #1 to 'packsize' (variable-length format) [compatibility: Lua 5.3]"
     },
     {
       "file": "StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua",
@@ -7048,9 +7048,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "eca2d228daf1fd3300cb80711a6740c37243f5fe5c75febf1c21dbd799f9c005",
-      "nova_error_sha256": "2b1232eb602cf7a60d7a5eac285d0658d454484a693332796642b922648f808c",
+      "nova_error_sha256": "a37f24a253e03d91be09005522c6ff6bc89a4b82c0e37d6beacc9f2bd258e916",
       "lua_error_excerpt": "lua: ...kModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:<line>: bad argument #2 to 'pack' (string contains zeros) | stack traceback: | \t[C]: in function 'string.pack' |...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:(7,11-31): string contains zeros [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:(7,11-31): bad argument #2 to 'pack' (string contains zeros) [compatibility: Lua 5.3]"
     },
     {
       "file": "SyntaxErrorExceptionTUnitTests/RethrowWrapsExceptionWhenGlobalOptionEnabled.lua",
@@ -10331,9 +10331,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "44eeb1cebdfe1618a33830dc3b959e72aa31d7b3dccca58d641413037b866b78",
-      "nova_error_sha256": "e16c24ec6ffc2a2fa559c2483625fa6e875f557987e05afcbd5cec90592bf0e1",
+      "nova_error_sha256": "d77512c1e06a8b3ca4baca7d9c6402fc758c046e8f9883a298793d2cc91d8cab",
       "lua_error_excerpt": "lua: ...gPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:<line>: bad argument #1 to 'packsize' (variable-length format) | stack traceback: | \t[C]: in function 'string.pa...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:(7,0-27): variable-length format [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:(7,0-27): bad argument #1 to 'packsize' (variable-length format) [compatibility: Lua 5.4]"
     },
     {
       "file": "StringPackModuleTUnitTests/PackSizeVariableLengthError.lua",
@@ -10342,9 +10342,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "8f7265e03110905cbd74666f3f259ba8e8f538edcaf6245079ed5856c3325440",
-      "nova_error_sha256": "229fcdcd5e34cb05d551a1fe0d1f3e0fc8f1a28e4f09a7f65546f72afeafb5e1",
+      "nova_error_sha256": "56759d60fabd4870ea77e8250e2e62c57eafe355455b4d0ef58bc33c2ffe5edb",
       "lua_error_excerpt": "lua: ...ringPackModuleTUnitTests/PackSizeVariableLengthError.lua:<line>: bad argument #1 to 'packsize' (variable-length format) | stack traceback: | \t[C]: in function 'string.pa...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeVariableLengthError.lua:(9,15-20): variable-length format [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeVariableLengthError.lua:(9,15-20): bad argument #1 to 'packsize' (variable-length format) [compatibility: Lua 5.4]"
     },
     {
       "file": "StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua",
@@ -10353,9 +10353,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "eca2d228daf1fd3300cb80711a6740c37243f5fe5c75febf1c21dbd799f9c005",
-      "nova_error_sha256": "2905b621b7befc828003b8b3c4563508904ab10f728a48afdbedd0218cdf6ad7",
+      "nova_error_sha256": "fa1def0c87e4c2ffe2e8756321944ce931bde2014c82c63693434a629e204d1d",
       "lua_error_excerpt": "lua: ...kModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:<line>: bad argument #2 to 'pack' (string contains zeros) | stack traceback: | \t[C]: in function 'string.pack' |...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:(7,11-31): string contains zeros [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:(7,11-31): bad argument #2 to 'pack' (string contains zeros) [compatibility: Lua 5.4]"
     },
     {
       "file": "SyntaxErrorExceptionTUnitTests/RethrowWrapsExceptionWhenGlobalOptionEnabled.lua",
@@ -13702,9 +13702,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "1be7589516c19d3c427cdc94703206696d3e17dd40783fc0e191159ea1410562",
-      "nova_error_sha256": "10378bdcdc35185f5654641445a06bfca924acfcfe63bd2709b6d84a01263c60",
+      "nova_error_sha256": "9f7988d6e10fd8d1542309e8a87fc63939304818bed3cfc919c0c00e99d982f2",
       "lua_error_excerpt": "lua: ...gPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:<line>: bad argument #1 to 'packsize' (variable-length format) | stack traceback: | \t[C]: in field 'packsize' | ...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:(7,0-27): variable-length format [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeThrowsOnVariableLength.lua:(7,0-27): bad argument #1 to 'packsize' (variable-length format) [compatibility: Lua 5.5]"
     },
     {
       "file": "StringPackModuleTUnitTests/PackSizeVariableLengthError.lua",
@@ -13713,9 +13713,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "75c6ca87fddf4a7e8f54d76c93d485099f665718cd402db8eb7daf1898a4928f",
-      "nova_error_sha256": "19327fb8a9fb39fb3ae661a33e501af7f9604d0be41a68ff2aa83fcf1e20b4a7",
+      "nova_error_sha256": "b2e1ead7974e38e188471718526e0224c75e0f7320ff349533a8611bb30cbad7",
       "lua_error_excerpt": "lua: ...ringPackModuleTUnitTests/PackSizeVariableLengthError.lua:<line>: bad argument #1 to 'packsize' (variable-length format) | stack traceback: | \t[C]: in field 'packsize' | ...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeVariableLengthError.lua:(9,15-20): variable-length format [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/PackSizeVariableLengthError.lua:(9,15-20): bad argument #1 to 'packsize' (variable-length format) [compatibility: Lua 5.5]"
     },
     {
       "file": "StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua",
@@ -13724,9 +13724,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "d5d7936dfdd2a4e0e982a17f1b6851cb4c17380699a424eac6e41d5e9db0af14",
-      "nova_error_sha256": "fd6695f9aa10a31438564f8feeaabf134a35c64dea4df0fe63b5c31bf679d829",
+      "nova_error_sha256": "85ca372b4014b29e9df786c6fb6db02c35fa935746b84abaf9cc89921c19c146",
       "lua_error_excerpt": "lua: ...kModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:<line>: bad argument #2 to 'pack' (string contains zeros) | stack traceback: | \t[C]: in field 'pack' | \t...kModu...",
-      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:(7,11-31): string contains zeros [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "LuaFixtures/StringPackModuleTUnitTests/ZeroTerminatedStringWithNullThrows.lua:(7,11-31): bad argument #2 to 'pack' (string contains zeros) [compatibility: Lua 5.5]"
     },
     {
       "file": "SyntaxErrorExceptionTUnitTests/RethrowWrapsExceptionWhenGlobalOptionEnabled.lua",
