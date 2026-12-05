@@ -442,14 +442,15 @@ namespace NovaSharp
         /// <remarks>
         /// When a nested call on this engine failed, the new error carries that call's Lua error
         /// value, so it keeps unwinding unchanged, as it would through a Lua function. A nested
-        /// sandbox violation stays a sandbox violation with the same details, so it behaves as if
-        /// it had happened in this call. Values owned by another engine never cross into this one;
-        /// those errors, and errors the host raised itself, carry the message. Messages never
-        /// include the host-facing compatibility suffix.
+        /// sandbox violation on this engine stays a sandbox violation with the same details, so it
+        /// behaves as if it had happened in this call. Values and violations from another engine
+        /// never cross into this one; those errors carry only the message, and errors the host
+        /// created itself carry the host's message. Messages never include the host-facing
+        /// compatibility suffix.
         /// </remarks>
         private ScriptRuntimeException CreateCallbackError(LuaException exception)
         {
-            InterpreterException inner = exception.InnerException as InterpreterException;
+            InterpreterException inner = exception.TranslatedFrom;
             string message = exception.Message;
             if (inner != null)
             {
@@ -458,7 +459,10 @@ namespace NovaSharp
                     : inner.LuaDecoratedMessage;
             }
 
-            if (inner is SandboxViolationException violation)
+            if (
+                inner is SandboxViolationException violation
+                && ReferenceEquals(violation.EntryScript, _script)
+            )
             {
                 return new SandboxViolationException(message, violation.Details, exception)
                 {

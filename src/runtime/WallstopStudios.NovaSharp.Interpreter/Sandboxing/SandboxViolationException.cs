@@ -47,16 +47,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         }
 
         /// <summary>
-        /// Initializes a new <see cref="SandboxViolationException"/> with violation type and details.
-        /// </summary>
-        /// <param name="violationType">The type of sandbox limit exceeded.</param>
-        /// <param name="limit">The configured limit value.</param>
-        /// <param name="current">The current value when the limit was exceeded.</param>
-        /// <summary>
         /// Initializes a violation that re-raises <paramref name="details"/> with an already
         /// decorated <paramref name="message"/>, such as a nested call's violation surfacing
         /// through a host callback.
         /// </summary>
+        /// <param name="message">The decorated message Lua observes.</param>
+        /// <param name="details">The structured violation details.</param>
+        /// <param name="innerException">The exception that carried the original violation.</param>
         internal SandboxViolationException(
             string message,
             SandboxViolationDetails details,
@@ -67,6 +64,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
             Details = details;
         }
 
+        /// <summary>
+        /// Initializes a new <see cref="SandboxViolationException"/> with violation type and details.
+        /// </summary>
+        /// <param name="violationType">The type of sandbox limit exceeded.</param>
+        /// <param name="limit">The configured limit value.</param>
+        /// <param name="current">The current value when the limit was exceeded.</param>
         public SandboxViolationException(
             SandboxViolationType violationType,
             long limit,

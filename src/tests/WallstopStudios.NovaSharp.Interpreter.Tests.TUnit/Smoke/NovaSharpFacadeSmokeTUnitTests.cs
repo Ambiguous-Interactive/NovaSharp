@@ -133,17 +133,80 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         )
         {
             using LuaEngine lua = CreateEngine(version);
-            using LuaEngine other = CreateEngine(version);
-            other.Run("function thrower() error({ code = 7 }) end");
+            using LuaEngine other = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = ToLuaVersion(version),
+                    Sandbox = new LuaSandboxOptions { MaxInstructions = 10_000 },
+                }
+            );
+            other.Run(
+                "function thrower(kind) if kind == 'table' then error({ code = 7 }) end "
+                    + "error('foreign failure') end "
+                    + "function spin() while true do end end"
+            );
             LuaFunction foreignThrower = other.Globals["thrower"].AsFunction();
+            LuaFunction foreignSpin = other.Globals["spin"].AsFunction();
             lua.Globals["foreignRelay"] = lua.CreateCallback(
-                (context, args) => other.Call(foreignThrower),
+                (context, args) => other.Call(foreignThrower, args[0]),
                 "foreignRelay"
+            );
+            lua.Globals["foreignSpin"] = lua.CreateCallback(
+                (context, args) => other.Call(foreignSpin),
+                "foreignSpin"
             );
 
             LuaValue fixtureResult = RunCallbackFixture(lua);
+            LuaRuntimeException uncaughtSpin = Assert.Throws<LuaRuntimeException>(() =>
+                lua.Run("foreignSpin()")
+            );
 
             await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(uncaughtSpin.GetType())
+                .IsEqualTo(typeof(LuaRuntimeException))
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CallbackHostExceptionKeepsHostMessage(LuaCompatibilityVersion version)
+        {
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                Sandbox = new LuaSandboxOptions { MaxInstructions = 10_000 },
+            };
+            using LuaEngine lua = LuaEngine.Create(options);
+            lua.Globals["wrapNested"] = lua.CreateCallback(
+                (context, args) =>
+                {
+                    try
+                    {
+                        return context.Engine.Run(args[0].AsString(), "nestedchunk");
+                    }
+                    catch (LuaException exception)
+                    {
+                        throw new LuaRuntimeException("config invalid", exception.InnerException);
+                    }
+                },
+                "wrapNested"
+            );
+
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            LuaRuntimeException uncaughtViolation = Assert.Throws<LuaRuntimeException>(() =>
+                lua.Run("wrapNested('while true do end')")
+            );
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(uncaughtViolation.GetType())
+                .IsEqualTo(typeof(LuaRuntimeException))
+                .ConfigureAwait(false);
+            await Assert
+                .That(uncaughtViolation.Message)
+                .Contains("config invalid")
+                .ConfigureAwait(false);
         }
 
         [Test]

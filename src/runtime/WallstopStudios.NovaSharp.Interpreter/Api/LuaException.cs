@@ -42,6 +42,7 @@ namespace NovaSharp
         internal LuaException(string message, Exception innerException, InterpreterException source)
             : base(message, innerException)
         {
+            TranslatedFrom = source;
             DecoratedMessage = source?.DecoratedMessage ?? message ?? string.Empty;
             InstructionPointer = source?.InstructionPtr ?? -1;
             CallStack = CopyCallStack(source?.CallStack);
@@ -64,6 +65,12 @@ namespace NovaSharp
         /// Gets the interpreter-decorated message, including chunk/source context when available.
         /// </summary>
         public string DecoratedMessage { get; }
+
+        /// <summary>
+        /// Gets the interpreter exception this facade exception translates, or <c>null</c> when
+        /// a host created it.
+        /// </summary>
+        internal InterpreterException TranslatedFrom { get; }
 
         /// <summary>
         /// Gets the VM instruction pointer recorded for the failure, or -1 when unavailable.
