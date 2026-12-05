@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796443638394,
+  "lastUpdate": 1796456911957,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -9022,6 +9022,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 452.816,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2ba22ec9f124143b78edbb7859764aeae0ebd5a3",
+          "message": "perf: own the call-frame cache per entry and fold built-in comparison coercion (#316)\n\nCall path (A5):\n\n- Rent and return of a processor's spare call frames are plain array operations under a state word (idle, executing, trimming). The executing thread claims it once per outermost entry; this replaces a CompareExchange plus Exchange on every rent and a SpinLock on every return.\n- Cross-thread trims stay safe:\n  - An idle or suspended processor is drained immediately.\n  - The executing thread drains its own cache directly.\n  - A trim from another thread during execution leaves a request, honored at the next frame return or the last leave.\n- The claim and thread ownership follow their own entry count, so a host debugger that re-enters from SignalExecutionEnded cannot release them early. Trimming claims, and the entry claim together with its counters, run inside finally blocks, so a Unity Mono thread abort cannot leave the cache stuck mid-trim or split a claim from its hold. Rent and drains shrink the visible count before clearing slots, so an interrupted operation can only hide a frame. Recycling a coroutine processor hands frames over only from an idle cache and honors a trim request left while it was claimed.\n- Comparisons decided without a metamethod push their final boolean and skip the ToBool/CNot coercion the compiler emits after them. Debugger-attached execution keeps the coercion as its own instruction.\n- MaxInstructions and AutoYieldCounter docs now say that instruction counts follow the bytecode.\n\nSame-host, tiering-off A/B against main: fib(30) -9.1%, Hanoi -4.8%, EightQueens -12.1%, BinaryTrees -5.9%. Same session vs NLua: fib 5.8x, Hanoi 7.0x.\n\nMeasurement: docs/Performance.md documents a tiering-safe CPU A/B protocol. Single-core probes kept opcode helpers at Tier0 and voided Session 258's ≤1% bisects.\n\nDev tooling:\n- The pre-commit and pre-push hooks check the .NET SDK before running dotnet.\n- format_markdown --all and the TestHooks lint skip gitignored files.\n- compare-lua-outputs names every hard failure.\n\nRefs #108, #307. Follow-ups: #314, #315, #317, #318.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T23:42:58-08:00",
+          "tree_id": "ab286f8bbd0bea23468acaa7438abe27072052fd",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/2ba22ec9f124143b78edbb7859764aeae0ebd5a3"
+        },
+        "date": 1796456911448,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 181.441,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 208.99,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 209.354,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 303.043,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 328.397,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 326.745,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 341.222,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 394.899,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 386.158,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 384.775,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 443.714,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 432.249,
             "unit": "ns",
             "extra": ""
           }
