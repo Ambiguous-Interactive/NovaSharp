@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class TailCallTUnitTests
+    internal sealed class TailCallTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

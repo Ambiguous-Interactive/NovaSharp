@@ -7,7 +7,7 @@ NovaSharp is developed and tested in a modern .NET environment (netstandard2.1 /
 Target `netstandard2.1`, which is supported by Unity 2021+ (including IL2CPP players):
 
 ```powershell
-dotnet publish src/runtime/NovaSharp.Interpreter/NovaSharp.Interpreter.csproj `
+dotnet publish src/runtime/WallstopStudios.NovaSharp.Interpreter/WallstopStudios.NovaSharp.Interpreter.csproj `
     -c Release `
     -f netstandard2.1 `
     -o artifacts/unity/Interpreter
@@ -15,17 +15,17 @@ dotnet publish src/runtime/NovaSharp.Interpreter/NovaSharp.Interpreter.csproj `
 
 This produces:
 
-- `NovaSharp.Interpreter.dll` – core runtime (required)
-- `NovaSharp.Interpreter.pdb` – optional, include for better stack traces in development builds
-- `NovaSharp.Interpreter.xml` – optional XML documentation for IDE hints inside Unity
+- `WallstopStudios.NovaSharp.Interpreter.dll` – core runtime (required)
+- `WallstopStudios.NovaSharp.Interpreter.pdb` – optional, include for better stack traces in development builds
+- `WallstopStudios.NovaSharp.Interpreter.xml` – optional XML documentation for IDE hints inside Unity
 
 Repeat for companion assemblies that ship with the interpreter:
 
 ```powershell
-dotnet publish src/debuggers/NovaSharp.RemoteDebugger/NovaSharp.RemoteDebugger.csproj `
+dotnet publish src/debuggers/WallstopStudios.NovaSharp.RemoteDebugger/WallstopStudios.NovaSharp.RemoteDebugger.csproj `
     -c Release -f netstandard2.1 -o artifacts/unity/RemoteDebugger
 
-dotnet publish src/debuggers/NovaSharp.VsCodeDebugger/NovaSharp.VsCodeDebugger.csproj `
+dotnet publish src/debuggers/WallstopStudios.NovaSharp.VsCodeDebugger/WallstopStudios.NovaSharp.VsCodeDebugger.csproj `
     -c Release -f netstandard2.1 -o artifacts/unity/VsCodeDebugger
 ```
 
@@ -45,70 +45,52 @@ Assets/
 
 Copy the published DLLs into the matching folders:
 
-- `assets/Plugins/NovaSharp/Interpreter/` → `NovaSharp.Interpreter.dll` (+ optional PDB/XML)
-- `assets/Plugins/NovaSharp/Debugger/` → `NovaSharp.RemoteDebugger.dll`, `NovaSharp.VsCodeDebugger.dll`
+- `assets/Plugins/NovaSharp/Interpreter/` → `WallstopStudios.NovaSharp.Interpreter.dll` (+ optional PDB/XML)
+- `assets/Plugins/NovaSharp/Debugger/` → `WallstopStudios.NovaSharp.RemoteDebugger.dll`, `WallstopStudios.NovaSharp.VsCodeDebugger.dll`
 
 For IL2CPP builds, keep the PDBs out of the final player by leaving their `Inspector → Assembly Definition` settings unchecked, or omit them entirely once debugging is complete.
 
-### Apply Manifest Compatibility Before Spinning Up Scripts
+### Choose the Lua Version per Engine
 
-Mods that ship a `mod.json` next to their entry point can declare the Lua profile they require. Call the runtime helper before instantiating each `Script` so the correct modules are registered (Lua 5.2 vs 5.4 features, `warn`, `table.move`, etc.):
+Hosts use the root `NovaSharp` facade. Pick the Lua profile a mod needs through
+`LuaEngineOptions.Version` when you create its engine:
 
 ```csharp
-using NovaSharp.Interpreter;
-using NovaSharp.Interpreter.Loaders;
-using NovaSharp.Interpreter.Modding;
+using NovaSharp;
 using UnityEngine;
 
-string modRoot = Path.GetDirectoryName(entryPointPath); // e.g., Application.streamingAssetsPath + "/Mods/SampleMod"
-ScriptOptions baseOptions = new ScriptOptions(Script.DefaultOptions)
+LuaEngineOptions options = new LuaEngineOptions(LuaEngineOptions.Default)
 {
-    ScriptLoader = new FileSystemScriptLoader(),
+    Version = LuaVersion.Lua54,
+    Print = line => Debug.Log($"[NovaSharp] {line}"),
 };
 
-Script script = ModManifestCompatibility.CreateScriptFromDirectory(
-    modRoot,
-    CoreModulePresets.Complete,
-    baseOptions,
-    info => Debug.Log($"[NovaSharp] {info}"),
-    warning => Debug.LogWarning($"[NovaSharp] {warning}")
-);
-
-script.DoFile(entryPointPath);
+using LuaEngine lua = LuaEngine.Create(options);
+lua.Run(entryPointSource, "SampleMod");
 ```
 
-When no manifest is present, the helper returns the original options unchanged (it simply calls `TryApplyFromDirectory` under the hood), so it is safe to invoke for every mod load.
+The implementation namespaces (`WallstopStudios.NovaSharp.Interpreter.*`) are
+internal, so `mod.json` manifest helpers and the legacy `Script` API are not part
+of the host API.
 
 #### Remote Debugger Quick Start
 
-When hosting the remote debugger inside Unity (or any .NET game host), you can let the debugger service create and attach manifest-aware scripts directly:
+When hosting the remote debugger inside Unity (or any .NET game host), attach each
+engine you want to inspect:
 
 ```csharp
-using System.Diagnostics;
-using NovaSharp.Interpreter;
-using NovaSharp.Interpreter.Loaders;
-using NovaSharp.Interpreter.Modules;
-using NovaSharp.Interpreter.Modding;
-using NovaSharp.RemoteDebugger;
+using System;
+using NovaSharp;
 using UnityEngine;
+using WallstopStudios.NovaSharp.RemoteDebugger;
 
 RemoteDebuggerService debugger = new RemoteDebuggerService();
-ScriptOptions debugOptions = new ScriptOptions(Script.DefaultOptions)
-{
-    ScriptLoader = new FileSystemScriptLoader(),
-};
+LuaEngine lua = LuaEngine.Create();
 
-string modRoot = Path.GetDirectoryName(entryPointPath);
-Script script = debugger.AttachFromDirectory(
-    modRoot,
-    "Streaming Assets Mod",
-    CoreModulePresets.Complete,
-    debugOptions,
-    info => Debug.Log($"[NovaSharp] {info}"),
-    warning => Debug.LogWarning($"[NovaSharp] {warning}")
-);
+// Without freeRunAfterAttach, the first Run waits for a debugger client to connect.
+debugger.Attach(lua, "Streaming Assets Mod", freeRunAfterAttach: true);
 
-script.DoFile(entryPointPath);
+lua.Run(entryPointSource, "SampleMod");
 Uri debuggerUrl = debugger.HttpUrlStringLocalHost;
 if (debuggerUrl != null)
 {
@@ -116,7 +98,8 @@ if (debuggerUrl != null)
 }
 ```
 
-This keeps the debugger pipeline in sync with `mod.json` declarations while reusing the same sinks/logging you already expose for the general manifest helper.
+The VS Code server (`WallstopStudios.NovaSharp.VsCodeDebugger`) works the same way:
+`new NovaSharpVsCodeDebugServer().Start().Attach(lua, "SampleMod")`.
 
 ## 3. Reference the Assemblies
 

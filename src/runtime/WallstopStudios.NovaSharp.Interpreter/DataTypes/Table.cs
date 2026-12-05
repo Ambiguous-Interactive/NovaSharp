@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// A class representing a Lua table.
     /// </summary>
-    public class Table : RefIdObject, IScriptPrivateResource
+    internal class Table : RefIdObject, IScriptPrivateResource
     {
         // Estimated fixed cost of an empty Table: object header, field storage, and the empty
         // TableStorage. The array/node/bucket tables are accounted separately as they are allocated.

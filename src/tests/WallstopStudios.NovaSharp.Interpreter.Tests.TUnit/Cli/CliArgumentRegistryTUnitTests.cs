@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     /// <summary>
     /// Tests for <see cref="CliArgumentRegistry"/> and related CLI argument parsing infrastructure.
     /// </summary>
-    public sealed class CliArgumentRegistryTUnitTests
+    internal sealed class CliArgumentRegistryTUnitTests
     {
         // Static readonly arrays to satisfy CA1861
         private static readonly string[] SingleHelpArg = { "-H" };

@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// <summary>
     /// Shared helpers for spec-driven fixtures that execute against multiple Lua compatibility versions.
     /// </summary>
-    public abstract class LuaSpecTestBase
+    internal abstract class LuaSpecTestBase
     {
         /// <summary>
         /// Creates a script with the specified Lua version and core modules.

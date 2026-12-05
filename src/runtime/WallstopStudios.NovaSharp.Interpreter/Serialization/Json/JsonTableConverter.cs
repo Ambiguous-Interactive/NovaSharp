@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Serialization.Json
     /// 2) Null values are represented using a static userdata of type JsonNull
     /// 3) Do not use it when input cannot be entirely trusted
     /// </summary>
-    public static class JsonTableConverter
+    internal static class JsonTableConverter
     {
         /// <summary>
         /// Converts a table to a json string

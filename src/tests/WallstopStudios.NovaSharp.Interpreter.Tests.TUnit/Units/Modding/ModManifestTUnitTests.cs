@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class ModManifestTUnitTests
+    internal sealed class ModManifestTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ParseAcceptsNumericCompatibilityTokens()

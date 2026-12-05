@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     /// <summary>
     /// Exception for parser and lexer errors surfaced while compiling Lua chunks.
     /// </summary>
-    public class SyntaxErrorException : InterpreterException
+    internal class SyntaxErrorException : InterpreterException
     {
         /// <summary>
         /// Gets the lexer token that triggered the syntax failure (not serialized to keep payloads small).

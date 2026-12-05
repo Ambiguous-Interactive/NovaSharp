@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// <summary>
     /// Exercises coroutine yield boundaries as the VM dispatches calls, loop jumps, and returns.
     /// </summary>
-    public sealed class YieldDispatchFastPathTUnitTests
+    internal sealed class YieldDispatchFastPathTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

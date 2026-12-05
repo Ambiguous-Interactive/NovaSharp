@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
 
-    public sealed class ParameterDescriptorTUnitTests
+    internal sealed class ParameterDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConstructorFromParameterInfoAppliesMetadata()

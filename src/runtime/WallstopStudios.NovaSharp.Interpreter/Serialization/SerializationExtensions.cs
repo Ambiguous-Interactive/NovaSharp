@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Serialization
     /// <summary>
     /// Provides helpers that serialize Lua tables/values into Lua source-friendly string representations.
     /// </summary>
-    public static class SerializationExtensions
+    internal static class SerializationExtensions
     {
         /// <summary>
         /// Serializes a prime (ownerless) table into Lua syntax.

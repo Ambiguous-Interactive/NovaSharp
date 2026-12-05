@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
 
     [ScriptGlobalOptionsIsolation]
     [UserDataIsolation]
-    public sealed class FunctionMemberDescriptorBaseTUnitTests
+    internal sealed class FunctionMemberDescriptorBaseTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CreateCallbackDynValueFromMethodInfo()

@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     /// <summary>
     /// Tests for the script compilation cache feature.
     /// </summary>
-    public sealed class ScriptCompilationCacheTUnitTests
+    internal sealed class ScriptCompilationCacheTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
 
-    public sealed class LuaTypeExtensionsTUnitTests
+    internal sealed class LuaTypeExtensionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CanHaveTypeMetatablesHonorsThreshold()

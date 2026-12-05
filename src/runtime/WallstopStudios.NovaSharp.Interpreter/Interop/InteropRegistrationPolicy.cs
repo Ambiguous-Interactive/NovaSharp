@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// Provided mostly for compile-time backward compatibility with old code.
     /// See also : <see cref="IRegistrationPolicy"/> .
     /// </summary>
-    public static class InteropRegistrationPolicy
+    internal static class InteropRegistrationPolicy
     {
         /// <summary>
         /// The default registration policy used by NovaSharp unless explicitly replaced.

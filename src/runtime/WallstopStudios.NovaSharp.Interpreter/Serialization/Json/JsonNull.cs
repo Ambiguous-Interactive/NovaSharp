@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Serialization.Json
     /// <summary>
     /// UserData representing a null value in a table converted from JSON.
     /// </summary>
-    public sealed class JsonNull
+    internal sealed class JsonNull
     {
         /// <summary>
         /// Returns <c>true</c> so consumers can treat <see cref="JsonNull"/> instances like Lua <c>nil</c>.

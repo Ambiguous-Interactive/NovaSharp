@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class CoroutineModuleTUnitTests
+    internal sealed class CoroutineModuleTUnitTests
     {
         private static readonly OpCode[] SingleByteOpCodes = new OpCode[256];
         private static readonly OpCode[] MultiByteOpCodes = new OpCode[256];

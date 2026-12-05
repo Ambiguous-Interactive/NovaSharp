@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     /// Tests for Lua 5.1's setfenv and getfenv functions.
     /// These functions were removed in Lua 5.2+ (replaced by _ENV).
     /// </summary>
-    public sealed class SetFenvGetFenvTUnitTests
+    internal sealed class SetFenvGetFenvTUnitTests
     {
         private static Script CreateScript(
             LuaCompatibilityVersion version = LuaCompatibilityVersion.Lua54

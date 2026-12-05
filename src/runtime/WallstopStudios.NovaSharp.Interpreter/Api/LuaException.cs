@@ -3,6 +3,7 @@ namespace NovaSharp
     using System;
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
+    using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
@@ -18,6 +19,11 @@ namespace NovaSharp
     /// </summary>
     public class LuaException : Exception
     {
+#if !(PCL || ((!UNITY_EDITOR) && (ENABLE_DOTNET)) || NETFX_CORE)
+        [NonSerialized]
+#endif
+        private Script _translatedBy;
+
         /// <summary>
         /// Initializes a new <see cref="LuaException"/> without a message.
         /// </summary>
@@ -42,6 +48,7 @@ namespace NovaSharp
         internal LuaException(string message, Exception innerException, InterpreterException source)
             : base(message, innerException)
         {
+            TranslatedFrom = source;
             DecoratedMessage = source?.DecoratedMessage ?? message ?? string.Empty;
             InstructionPointer = source?.InstructionPtr ?? -1;
             CallStack = CopyCallStack(source?.CallStack);
@@ -66,6 +73,18 @@ namespace NovaSharp
         public string DecoratedMessage { get; }
 
         /// <summary>
+        /// Gets the interpreter exception this facade exception translates, or <c>null</c> when
+        /// a host created it.
+        /// </summary>
+        internal InterpreterException TranslatedFrom { get; }
+
+        /// <summary>
+        /// Gets the script of the engine that translated this exception at its host boundary, or
+        /// <c>null</c> when a host created it or no engine owns it.
+        /// </summary>
+        internal Script TranslatedBy => _translatedBy;
+
+        /// <summary>
         /// Gets the VM instruction pointer recorded for the failure, or -1 when unavailable.
         /// </summary>
         public int InstructionPointer { get; }
@@ -78,29 +97,32 @@ namespace NovaSharp
         /// <summary>
         /// Converts internal interpreter exception types to the root facade exception hierarchy.
         /// </summary>
-        internal static LuaException Wrap(InterpreterException exception)
+        internal static LuaException Wrap(InterpreterException exception, Script translatedBy)
         {
+            LuaException wrapped;
             if (exception is SandboxViolationException sandboxViolationException)
             {
-                return new LuaSandboxException(sandboxViolationException);
+                wrapped = new LuaSandboxException(sandboxViolationException);
             }
-
-            if (exception is SyntaxErrorException syntaxErrorException)
+            else if (exception is SyntaxErrorException syntaxErrorException)
             {
-                return new LuaSyntaxException(syntaxErrorException);
+                wrapped = new LuaSyntaxException(syntaxErrorException);
             }
-
-            if (exception is ScriptRuntimeException scriptRuntimeException)
+            else if (exception is ScriptRuntimeException scriptRuntimeException)
             {
-                return new LuaRuntimeException(scriptRuntimeException);
+                wrapped = new LuaRuntimeException(scriptRuntimeException);
             }
-
-            if (exception != null)
+            else if (exception != null)
             {
-                return new LuaException(exception);
+                wrapped = new LuaException(exception);
+            }
+            else
+            {
+                throw new ArgumentNullException(nameof(exception));
             }
 
-            throw new ArgumentNullException(nameof(exception));
+            wrapped._translatedBy = translatedBy;
+            return wrapped;
         }
 
         private static string CreateMessage(InterpreterException exception)

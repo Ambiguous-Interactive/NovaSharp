@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Tap
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class TapStdinHelperTUnitTests
+    internal sealed class TapStdinHelperTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ResolveInputPathFallsBackToRuntimeDirectory()

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Generators
     /// <summary>
     /// Generates hardwired descriptors for array members described in the Lua dump.
     /// </summary>
-    public class ArrayMemberDescriptorGenerator : IHardwireGenerator
+    internal class ArrayMemberDescriptorGenerator : IHardwireGenerator
     {
         /// <inheritdoc />
         public string ManagedType => typeof(ArrayMemberDescriptor).FullName;

@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// <summary>
     /// Specialized <see cref="IMemberDescriptor"/> for members supporting overloads resolution.
     /// </summary>
-    public interface IOverloadableMemberDescriptor : IMemberDescriptor
+    internal interface IOverloadableMemberDescriptor : IMemberDescriptor
     {
         /// <summary>
         /// Invokes the member from script.

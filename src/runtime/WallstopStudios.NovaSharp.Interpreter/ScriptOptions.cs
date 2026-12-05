@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     /// <summary>
     /// This class contains options to customize behaviour of Script objects.
     /// </summary>
-    public class ScriptOptions
+    internal class ScriptOptions
     {
         public ScriptOptions()
         {

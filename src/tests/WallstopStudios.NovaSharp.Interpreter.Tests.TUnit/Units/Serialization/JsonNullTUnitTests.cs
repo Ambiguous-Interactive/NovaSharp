@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Serialization
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Serialization.Json;
 
-    public sealed class JsonNullTUnitTests
+    internal sealed class JsonNullTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task IsNullAlwaysReturnsTrue()

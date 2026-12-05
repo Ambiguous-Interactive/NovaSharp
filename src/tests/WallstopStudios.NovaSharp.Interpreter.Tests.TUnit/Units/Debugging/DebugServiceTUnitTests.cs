@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Debugging
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class DebugServiceTUnitTests
+    internal sealed class DebugServiceTUnitTests
     {
         private const string SampleScript =
             @"

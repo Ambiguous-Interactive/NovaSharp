@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     /// <summary>
     /// An abstract class which offers basic services on top of IPlatformAccessor to provide easier implementation of platforms.
     /// </summary>
-    public abstract class PlatformAccessorBase : IPlatformAccessor
+    internal abstract class PlatformAccessorBase : IPlatformAccessor
     {
         /// <summary>
         /// Gets the platform name prefix

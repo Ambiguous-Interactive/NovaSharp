@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// Class wrapping a request to yield a coroutine
     /// </summary>
-    public class YieldRequest
+    internal class YieldRequest
     {
         /// <summary>
         /// The return values of the coroutine

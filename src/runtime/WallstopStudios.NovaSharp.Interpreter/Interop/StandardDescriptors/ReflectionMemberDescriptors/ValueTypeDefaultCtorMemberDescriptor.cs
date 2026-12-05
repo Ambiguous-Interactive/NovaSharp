@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Member descriptor for the default constructor of value types.
     /// </summary>
-    public class ValueTypeDefaultCtorMemberDescriptor
+    internal class ValueTypeDefaultCtorMemberDescriptor
         : IOverloadableMemberDescriptor,
             IWireableDescriptor
     {

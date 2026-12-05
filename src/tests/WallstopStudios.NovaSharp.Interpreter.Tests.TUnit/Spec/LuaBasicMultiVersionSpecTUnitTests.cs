@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// <summary>
     /// Spec harness for Lua basic library behaviours (§6.1), currently focused on tonumber base parsing.
     /// </summary>
-    public sealed class LuaBasicMultiVersionSpecTUnitTests : LuaSpecTestBase
+    internal sealed class LuaBasicMultiVersionSpecTUnitTests : LuaSpecTestBase
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using System.Globalization;
     using Cysharp.Text;
     using Debugging;
@@ -17,8 +18,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     /// Base type for every exception surfaced by the NovaSharp interpreter, providing call-stack metadata
     /// and helpers to decorate messages with script locations and compatibility context.
     /// </summary>
-    public class InterpreterException : Exception
+    [SuppressMessage(
+        "Design",
+        "CA1064:Exceptions should be public",
+        Justification = "Interpreter exceptions are implementation details; the NovaSharp facade translates them to the public LuaException hierarchy at every host boundary."
+    )]
+    internal class InterpreterException : Exception
     {
+        private string _decoratedMessage;
+
+        private string _luaDecoratedMessage;
+
         /// <summary>
         /// Initializes a new <see cref="InterpreterException"/> with no message or inner exception; hosts typically
         /// populate details later through <see cref="DecoratedMessage"/>.
@@ -87,7 +97,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
         /// <summary>
         /// Gets the decorated message (error message plus error location in script) if possible.
         /// </summary>
-        public string DecoratedMessage { get; internal set; }
+        public string DecoratedMessage
+        {
+            get => _decoratedMessage;
+            internal set
+            {
+                _decoratedMessage = value;
+                _luaDecoratedMessage = null;
+            }
+        }
+
+        /// <summary>
+        /// Gets the decorated message as Lua code observes it, without the host-facing
+        /// compatibility suffix that <see cref="AppendCompatibilityContext(Script)"/> adds.
+        /// </summary>
+        internal string LuaDecoratedMessage =>
+            _luaDecoratedMessage == null ? _decoratedMessage : _luaDecoratedMessage;
 
         /// <summary>
         /// Gets or sets a value indicating whether the message should skip decoration.
@@ -152,12 +177,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
             }
 
             LuaCompatibilityProfile profile = script.CompatibilityProfile;
+            string luaDecoratedMessage = DecoratedMessage;
             DecoratedMessage = ZString.Concat(
-                DecoratedMessage,
+                luaDecoratedMessage,
                 " [compatibility: ",
                 profile.DisplayName,
                 "]"
             );
+            _luaDecoratedMessage = luaDecoratedMessage;
         }
 
         private static string FormatInvariant(string format, object[] args)

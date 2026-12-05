@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class TableTUnitTests
+    internal sealed class TableTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// with a separate flag byte to track which subtype is active.
     /// </remarks>
     [StructLayout(LayoutKind.Explicit)]
-    public readonly struct LuaNumber : IEquatable<LuaNumber>, IComparable<LuaNumber>
+    internal readonly struct LuaNumber : IEquatable<LuaNumber>, IComparable<LuaNumber>
     {
         /// <summary>
         /// The 64-bit signed integer value when <see cref="IsInteger"/> is true.

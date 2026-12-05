@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// <summary>
     /// Tests for ZString-based string operations in LuaValue.
     /// </summary>
-    public sealed class DynValueZStringTUnitTests
+    internal sealed class DynValueZStringTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task NewConcatenatedStringConcatenatesTwoStrings()

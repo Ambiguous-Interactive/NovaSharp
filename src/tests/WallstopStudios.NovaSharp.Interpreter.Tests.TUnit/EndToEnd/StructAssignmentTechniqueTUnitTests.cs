@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class StructAssignmentTechniqueTUnitTests
+    internal sealed class StructAssignmentTechniqueTUnitTests
     {
         [SuppressMessage(
             "Performance",

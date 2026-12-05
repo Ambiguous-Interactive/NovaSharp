@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataStructs
     /// <summary>
     /// Tests for ZStringBuilder utility methods.
     /// </summary>
-    public sealed class ZStringBuilderTUnitTests
+    internal sealed class ZStringBuilderTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConcatTwoStringsReturnsExpected()

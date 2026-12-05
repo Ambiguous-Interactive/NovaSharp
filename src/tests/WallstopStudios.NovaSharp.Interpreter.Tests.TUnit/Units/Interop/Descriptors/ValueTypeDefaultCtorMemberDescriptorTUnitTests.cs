@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class ValueTypeDefaultCtorMemberDescriptorTUnitTests
+    internal sealed class ValueTypeDefaultCtorMemberDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConstructorRejectsReferenceTypes()

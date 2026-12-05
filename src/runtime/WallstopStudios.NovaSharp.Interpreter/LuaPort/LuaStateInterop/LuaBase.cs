@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     ///		using LUA_INTFRM_T = System.Int64;
     ///		using UNSIGNED_LUA_INTFRM_T = System.UInt64;
     /// </summary>
-    public static partial class LuaBase
+    internal static partial class LuaBase
     {
         internal const int LuaTypeNone = -1;
         internal const int LuaTypeNil = 0;

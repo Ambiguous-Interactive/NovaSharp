@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
     /// Enumerates the supported HTTP payload categories served by the debugger web host.
     /// The value determines the <c>Content-Type</c> header applied to each response.
     /// </summary>
-    public enum HttpResourceType
+    internal enum HttpResourceType
     {
         /// <summary>
         /// Legacy placeholder; prefer an explicit resource type.

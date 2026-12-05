@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
     /// <summary>
     /// A base implementation of IScriptLoader, offering resolution of module names.
     /// </summary>
-    public abstract class ScriptLoaderBase : IScriptLoader
+    internal abstract class ScriptLoaderBase : IScriptLoader
     {
         private static readonly char[] ModulePathSeparators = new[] { ';' };
         private static readonly IReadOnlyList<string> EmptyModulePaths = Array.Empty<string>();

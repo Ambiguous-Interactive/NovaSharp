@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// A class representing a script function
     /// </summary>
-    public class Closure : RefIdObject, IScriptPrivateResource
+    internal class Closure : RefIdObject, IScriptPrivateResource
     {
         // Estimated base memory overhead for an empty Closure (object header, fields, ClosureContext reference).
         // Conservative estimate: object header (16-24 bytes) + fields (int + refs) + ClosureContext overhead.

@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     /// <summary>
     /// Tests for <see cref="AllocationTracker"/> and memory limit sandbox features.
     /// </summary>
-    public sealed class SandboxMemoryLimitTUnitTests
+    internal sealed class SandboxMemoryLimitTUnitTests
     {
         [Test]
         [AllLuaVersions]

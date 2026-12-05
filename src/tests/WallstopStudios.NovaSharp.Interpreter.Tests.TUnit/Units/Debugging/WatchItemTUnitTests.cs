@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Debugging
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
 
-    public sealed class WatchItemTUnitTests
+    internal sealed class WatchItemTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ToStringIncludesAddressNameValueAndSymbol()

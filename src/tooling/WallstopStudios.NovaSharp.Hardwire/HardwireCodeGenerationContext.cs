@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Hardwire
     /// <summary>
     /// The context under which code is generated.
     /// </summary>
-    public sealed class HardwireCodeGenerationContext
+    internal sealed class HardwireCodeGenerationContext
     {
         /// <summary>
         /// Gets the compile unit.

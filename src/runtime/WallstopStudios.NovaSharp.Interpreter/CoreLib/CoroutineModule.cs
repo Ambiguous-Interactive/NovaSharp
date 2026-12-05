@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Implements Lua's coroutine library (§11.3) for creating, scheduling, and querying coroutines.
     /// </summary>
     [NovaSharpModule(Namespace = "coroutine")]
-    public static class CoroutineModule
+    internal static class CoroutineModule
     {
         /// <summary>
         /// Implements <c>coroutine.create</c>, producing a new coroutine that wraps the supplied function.

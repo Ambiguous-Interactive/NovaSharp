@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     using WallstopStudios.NovaSharp.Interpreter.Tree;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Expressions;
 
-    public sealed class ExprListExpressionTUnitTests
+    internal sealed class ExprListExpressionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CompileEmitsTupleWhenMultipleExpressions()

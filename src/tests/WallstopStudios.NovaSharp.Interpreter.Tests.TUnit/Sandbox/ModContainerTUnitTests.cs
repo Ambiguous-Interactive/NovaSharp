@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     /// <summary>
     /// Tests for the ModContainer and ModManager classes.
     /// </summary>
-    public sealed class ModContainerTUnitTests
+    internal sealed class ModContainerTUnitTests
     {
         // ═══════════════════════════════════════════════════════════════════════════════
         // ModLoadState Tests

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
     /// Marks a method as the handler of metamethods of a userdata type
     /// </summary>
     [AttributeUsage(AttributeTargets.Method, Inherited = true, AllowMultiple = true)]
-    public sealed class NovaSharpUserDataMetamethodAttribute : Attribute
+    internal sealed class NovaSharpUserDataMetamethodAttribute : Attribute
     {
         /// <summary>
         /// The metamethod name (like '__div', '__ipairs', etc.)

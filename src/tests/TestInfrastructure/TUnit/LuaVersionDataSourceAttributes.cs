@@ -127,7 +127,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public abstract class LuaVersionDataSourceAttributeBase : UntypedDataSourceGeneratorAttribute
+    internal abstract class LuaVersionDataSourceAttributeBase : UntypedDataSourceGeneratorAttribute
     {
         private readonly IReadOnlyList<LuaCompatibilityVersion> _versions;
 
@@ -158,14 +158,14 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class AllLuaVersionsAttribute : LuaVersionDataSourceAttributeBase
+    internal sealed class AllLuaVersionsAttribute : LuaVersionDataSourceAttributeBase
     {
         public AllLuaVersionsAttribute()
             : base(LuaVersionData.AllVersions) { }
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class LuaVersionsFromAttribute : LuaVersionDataSourceAttributeBase
+    internal sealed class LuaVersionsFromAttribute : LuaVersionDataSourceAttributeBase
     {
         public LuaVersionsFromAttribute(LuaCompatibilityVersion minimumVersion)
             : base(LuaVersionData.From(minimumVersion))
@@ -177,7 +177,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class LuaVersionsUntilAttribute : LuaVersionDataSourceAttributeBase
+    internal sealed class LuaVersionsUntilAttribute : LuaVersionDataSourceAttributeBase
     {
         public LuaVersionsUntilAttribute(LuaCompatibilityVersion maximumVersion)
             : base(LuaVersionData.Until(maximumVersion))
@@ -189,7 +189,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class LuaVersionRangeAttribute : LuaVersionDataSourceAttributeBase
+    internal sealed class LuaVersionRangeAttribute : LuaVersionDataSourceAttributeBase
     {
         public LuaVersionRangeAttribute(
             LuaCompatibilityVersion minimumVersion,

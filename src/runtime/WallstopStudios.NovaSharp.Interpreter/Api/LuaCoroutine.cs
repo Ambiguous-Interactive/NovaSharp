@@ -44,7 +44,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -63,7 +63,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -85,7 +85,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -111,7 +111,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -127,7 +127,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 

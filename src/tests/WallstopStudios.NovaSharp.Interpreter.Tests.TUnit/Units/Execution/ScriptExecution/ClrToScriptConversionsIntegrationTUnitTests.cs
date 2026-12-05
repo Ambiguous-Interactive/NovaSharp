@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class ClrToScriptConversionsTUnitTests
+    internal sealed class ClrToScriptConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TryObjectToTrivialDynValueCoversPrimitives()

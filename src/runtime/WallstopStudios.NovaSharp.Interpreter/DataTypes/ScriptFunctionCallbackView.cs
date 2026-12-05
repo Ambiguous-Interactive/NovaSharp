@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <param name="executionContext">The current script execution context.</param>
     /// <param name="args">The callback arguments.</param>
     /// <returns>The Lua value returned by the callback.</returns>
-    public delegate LuaValue ScriptFunctionCallbackView(
+    internal delegate LuaValue ScriptFunctionCallbackView(
         ScriptExecutionContext executionContext,
         CallbackArgumentsView args
     );
@@ -20,5 +20,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// </summary>
     /// <param name="args">The callback arguments.</param>
     /// <returns>The Lua value returned by the callback.</returns>
-    public delegate LuaValue ScriptFunctionCallbackViewNoContext(CallbackArgumentsView args);
+    internal delegate LuaValue ScriptFunctionCallbackViewNoContext(CallbackArgumentsView args);
 }

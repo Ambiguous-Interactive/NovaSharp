@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// Configures sandbox limits for script execution, including instruction ceilings,
     /// recursion depth, and module/function access restrictions.
     /// </summary>
-    public sealed class SandboxOptions
+    internal sealed class SandboxOptions
     {
         /// <summary>
         /// A shared instance with no limits applied (all execution paths permitted).

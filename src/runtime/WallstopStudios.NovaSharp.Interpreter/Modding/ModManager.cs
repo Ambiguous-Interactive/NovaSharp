@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// Manages a collection of mod containers, providing coordinated loading, unloading,
     /// and inter-mod communication capabilities.
     /// </summary>
-    public sealed class ModManager
+    internal sealed class ModManager
     {
         private readonly object _lock = new object();
         private readonly Dictionary<string, IModContainer> _mods;

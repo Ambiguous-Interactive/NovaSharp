@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// Minimal abstraction over the file-system operations needed to read <c>mod.json</c>.
     /// Hosts can inject custom implementations (virtual file systems, Unity assets, etc.).
     /// </summary>
-    public interface IModFileSystem
+    internal interface IModFileSystem
     {
         /// <summary>
         /// Returns <c>true</c> when the specified path points to an existing file.

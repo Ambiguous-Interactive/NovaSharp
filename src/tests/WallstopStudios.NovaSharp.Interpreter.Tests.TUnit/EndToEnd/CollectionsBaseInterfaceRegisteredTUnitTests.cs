@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class CollectionsBaseInterfaceRegisteredTUnitTests
+    internal sealed class CollectionsBaseInterfaceRegisteredTUnitTests
     {
         private sealed class RegCollItem
         {

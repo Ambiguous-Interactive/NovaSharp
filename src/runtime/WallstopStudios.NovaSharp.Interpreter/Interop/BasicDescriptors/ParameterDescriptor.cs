@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// <summary>
     /// Descriptor of parameters used in <see cref="IOverloadableMemberDescriptor"/> implementations.
     /// </summary>
-    public sealed class ParameterDescriptor : IWireableDescriptor
+    internal sealed class ParameterDescriptor : IWireableDescriptor
     {
         /// <summary>
         /// Gets the name of the parameter

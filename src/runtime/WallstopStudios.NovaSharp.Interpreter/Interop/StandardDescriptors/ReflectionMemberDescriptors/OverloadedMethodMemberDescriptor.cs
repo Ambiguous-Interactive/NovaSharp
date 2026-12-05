@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of overloaded CLR functions
     /// </summary>
-    public class OverloadedMethodMemberDescriptor
+    internal class OverloadedMethodMemberDescriptor
         : IOptimizableDescriptor,
             IMemberDescriptor,
             IWireableDescriptor

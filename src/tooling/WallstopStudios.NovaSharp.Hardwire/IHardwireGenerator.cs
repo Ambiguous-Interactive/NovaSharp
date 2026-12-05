@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Hardwire
     /// <summary>
     /// Interface to be implemented by all hardwire code generators
     /// </summary>
-    public interface IHardwireGenerator
+    internal interface IHardwireGenerator
     {
         /// <summary>
         /// Gets the type which is managed by this generator. Should be an exact match with the 'class' entry in the

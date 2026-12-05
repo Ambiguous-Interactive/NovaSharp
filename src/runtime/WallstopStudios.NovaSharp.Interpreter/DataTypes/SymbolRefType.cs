@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// Enumeration of the types of SymbolRef
     /// </summary>
-    public enum SymbolRefType
+    internal enum SymbolRefType
     {
         /// <summary>
         /// Legacy placeholder; prefer a concrete symbol type.

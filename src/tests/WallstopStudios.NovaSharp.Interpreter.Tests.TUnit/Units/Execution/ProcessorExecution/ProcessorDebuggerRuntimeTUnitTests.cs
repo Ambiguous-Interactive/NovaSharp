@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
     using static ProcessorDebuggerTestHelpers;
 
-    public sealed class ProcessorDebuggerRuntimeTUnitTests
+    internal sealed class ProcessorDebuggerRuntimeTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

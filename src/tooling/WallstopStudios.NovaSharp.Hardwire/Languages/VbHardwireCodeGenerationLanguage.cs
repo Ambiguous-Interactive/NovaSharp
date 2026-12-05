@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Languages
     /// <summary>
     /// Language helper that emits VB.NET source for hardwired descriptors.
     /// </summary>
-    public class VbHardwireCodeGenerationLanguage : HardwireCodeGenerationLanguage
+    internal class VbHardwireCodeGenerationLanguage : HardwireCodeGenerationLanguage
     {
         private readonly CodeDomProvider _codeDomProvider;
 

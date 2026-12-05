@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     /// <summary>
     /// Class providing the IPlatformAccessor interface for .NET Core builds
     /// </summary>
-    public class DotNetCorePlatformAccessor : PlatformAccessorBase
+    internal class DotNetCorePlatformAccessor : PlatformAccessorBase
     {
         /// <summary>
         /// Converts a Lua string access mode to a FileAccess enum

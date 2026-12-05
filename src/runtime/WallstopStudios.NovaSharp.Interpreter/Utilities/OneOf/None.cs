@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Utilities.OneOf
     /// <summary>
     /// Represents the absence of a value in a discriminated union.
     /// </summary>
-    public readonly struct None : IEquatable<None>
+    internal readonly struct None : IEquatable<None>
     {
         /// <summary>
         /// The default (and only) instance of <see cref="None"/>.

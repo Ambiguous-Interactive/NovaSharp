@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// Numeric <c>for</c> loop semantics verified against reference Lua 5.1-5.5, including
     /// zero-crossing ranges, integer boundaries, float ranges, and zero steps.
     /// </summary>
-    public sealed class NumericForLoopTUnitTests
+    internal sealed class NumericForLoopTUnitTests
     {
         private static readonly LuaCompatibilityVersion[] AllVersions =
         {

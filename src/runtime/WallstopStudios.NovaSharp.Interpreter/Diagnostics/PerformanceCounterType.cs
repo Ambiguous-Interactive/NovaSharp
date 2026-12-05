@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics
     /// <summary>
     /// Enumeration of unit of measures of the performance counters
     /// </summary>
-    public enum PerformanceCounterType
+    internal enum PerformanceCounterType
     {
         /// <summary>
         /// Legacy placeholder; prefer an explicit counter type.

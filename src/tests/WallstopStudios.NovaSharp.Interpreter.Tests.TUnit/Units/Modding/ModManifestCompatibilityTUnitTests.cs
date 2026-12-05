@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class ModManifestCompatibilityTUnitTests
+    internal sealed class ModManifestCompatibilityTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TryApplyFromScriptPathAppliesManifestAndLogsInfo()

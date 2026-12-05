@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Class implementing table Lua iterators (pairs, ipairs, next)
     /// </summary>
     [NovaSharpModule]
-    public static class TableIteratorsModule
+    internal static class TableIteratorsModule
     {
         private static readonly LuaValue PairsFunction = LuaValue.NewCallbackView(
             static (executionContext, args) => Pairs(executionContext, args),

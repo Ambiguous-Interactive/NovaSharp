@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
     /// Represents a resource served by the debugger HTTP host, including static binaries,
     /// textual payloads, or callbacks that generate responses on demand.
     /// </summary>
-    public class HttpResource
+    internal class HttpResource
     {
         /// <summary>
         /// Gets the MIME-oriented classification of the resource.

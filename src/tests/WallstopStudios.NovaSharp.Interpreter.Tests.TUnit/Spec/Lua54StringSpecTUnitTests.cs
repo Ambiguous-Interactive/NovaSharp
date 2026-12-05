@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// <summary>
     /// Spec-oriented acceptance tests derived from the Lua 5.4 reference manual (§6.4 String Manipulation).
     /// </summary>
-    public sealed class Lua54StringSpecTUnitTests
+    internal sealed class Lua54StringSpecTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task StringByteDefaultsToFirstCharacter()

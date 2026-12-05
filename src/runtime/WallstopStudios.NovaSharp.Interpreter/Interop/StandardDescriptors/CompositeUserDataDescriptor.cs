@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// Used, for example, for objects implementing multiple interfaces but for which no descriptor is
     /// specifically registered.
     /// </summary>
-    public class CompositeUserDataDescriptor : IUserDataDescriptorTryAccess
+    internal class CompositeUserDataDescriptor : IUserDataDescriptorTryAccess
     {
         private readonly IList<IUserDataDescriptor> _descriptors;
         private readonly Type _type;

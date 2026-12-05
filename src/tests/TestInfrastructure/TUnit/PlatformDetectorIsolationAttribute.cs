@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
         AllowMultiple = false,
         Inherited = true
     )]
-    public sealed class PlatformDetectorIsolationAttribute
+    internal sealed class PlatformDetectorIsolationAttribute
         : Attribute,
             ITestStartEventReceiver,
             ITestEndEventReceiver

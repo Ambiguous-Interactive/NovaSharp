@@ -36,3 +36,4 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyFileVersion("2.0.0.0")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Interpreter.Tests")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Interpreter.Tests.TUnit")]
+[assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Cli")]

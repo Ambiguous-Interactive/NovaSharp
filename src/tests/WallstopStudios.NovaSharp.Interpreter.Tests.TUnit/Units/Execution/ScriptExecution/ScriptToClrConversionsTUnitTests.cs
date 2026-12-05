@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class ScriptToClrConversionsTUnitTests
+    internal sealed class ScriptToClrConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DynValueToObjectUsesCustomConversionResult()

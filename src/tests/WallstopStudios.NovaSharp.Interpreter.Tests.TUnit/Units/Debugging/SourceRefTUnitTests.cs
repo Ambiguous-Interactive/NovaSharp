@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Debugging
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class SourceRefTUnitTests
+    internal sealed class SourceRefTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task FormatLocationSwitchesBetweenLuaAndDetailedFormats()

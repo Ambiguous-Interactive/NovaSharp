@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Class implementing time related Lua functions from the 'os' module.
     /// </summary>
     [NovaSharpModule(Namespace = "os")]
-    public static class OsTimeModule
+    internal static class OsTimeModule
     {
         private static readonly DateTime Epoch = new(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         private static readonly DateTime GlobalStartTimeUtc = SystemTimeProvider

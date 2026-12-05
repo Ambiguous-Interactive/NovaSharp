@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
 
-    public sealed class FastStackTUnitTests
+    internal sealed class FastStackTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DefaultMaxCapacityIsUnbounded()

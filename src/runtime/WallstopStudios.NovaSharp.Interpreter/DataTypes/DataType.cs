@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         "CA1720:Identifier contains type name",
         Justification = "Lua type names intentionally align with string semantics."
     )]
-    public enum DataType
+    internal enum DataType
     {
         // DO NOT MODIFY ORDER - IT'S SIGNIFICANT
 
@@ -88,7 +88,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// Extension methods to DataType
     /// </summary>
-    public static class LuaTypeExtensions
+    internal static class LuaTypeExtensions
     {
         internal const DataType MaxMetaTypes = DataType.Table;
         internal const DataType MaxConvertibleTypes = DataType.ClrFunction;

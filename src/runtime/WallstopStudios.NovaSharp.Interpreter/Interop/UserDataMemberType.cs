@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Identifies the kind of member exposed to Lua through a descriptor.
     /// </summary>
-    public enum UserDataMemberType
+    internal enum UserDataMemberType
     {
         [Obsolete("Use a specific UserDataMemberType.", false)]
         Unknown = 0,

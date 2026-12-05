@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 
     // Shared pool or JIT initialization from parallel tests can be charged to the measuring thread.
     [global::TUnit.Core.NotInParallel]
-    public sealed class PrecompiledRecursiveCallAllocationTUnitTests
+    internal sealed class PrecompiledRecursiveCallAllocationTUnitTests
     {
         private const long Fibonacci20CallPrologueBudgetBytesPerCall = 1L;
         private const long NonTailCurrentRedBudgetBytesPerCall = 2L * 1024L * 1024L;

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
     [PlatformDetectorIsolation]
-    public sealed class StandardIoFileUserDataBaseTUnitTests
+    internal sealed class StandardIoFileUserDataBaseTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CreateInputStreamSupportsLineReads()

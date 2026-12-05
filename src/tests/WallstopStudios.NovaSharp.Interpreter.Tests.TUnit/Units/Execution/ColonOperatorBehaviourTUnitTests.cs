@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class ColonOperatorBehaviourTUnitTests
+    internal sealed class ColonOperatorBehaviourTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

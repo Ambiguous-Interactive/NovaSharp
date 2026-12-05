@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class UserDataIsolationTUnitTests
+    internal sealed class UserDataIsolationTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task IsolationScopeRestoresRegisteredTypes()

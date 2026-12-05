@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         /// <summary>
         /// Class providing the IPlatformAccessor interface for standard full-feaured implementations.
         /// </summary>
-        public class StandardPlatformAccessor : PlatformAccessorBase
+        internal class StandardPlatformAccessor : PlatformAccessorBase
         {
             /// <inheritdoc/>
             public override void DefaultPrint(string content)
@@ -104,7 +104,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     /// <summary>
     /// Class providing the IPlatformAccessor interface for standard full-feaured implementations.
     /// </summary>
-    public class StandardPlatformAccessor : PlatformAccessorBase
+    internal class StandardPlatformAccessor : PlatformAccessorBase
     {
         /// <summary>
         /// Converts a Lua string access mode to a FileAccess enum

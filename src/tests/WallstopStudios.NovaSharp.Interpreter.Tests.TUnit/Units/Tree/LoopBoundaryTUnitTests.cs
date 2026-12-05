@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree
     using WallstopStudios.NovaSharp.Interpreter.Tree;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class LoopBoundaryTUnitTests
+    internal sealed class LoopBoundaryTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task IsBoundaryReturnsTrue()

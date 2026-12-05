@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
 
-    public sealed class BuildTimeScopeFrameTUnitTests
+    internal sealed class BuildTimeScopeFrameTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task PopBlockThrowsWhenStackUnderflows()

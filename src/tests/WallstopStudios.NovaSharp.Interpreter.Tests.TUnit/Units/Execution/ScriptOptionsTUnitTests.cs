@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     [ScriptGlobalOptionsIsolation]
     [ScriptDefaultOptionsIsolation]
     [PlatformDetectorIsolation]
-    public sealed class ScriptOptionsTUnitTests
+    internal sealed class ScriptOptionsTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

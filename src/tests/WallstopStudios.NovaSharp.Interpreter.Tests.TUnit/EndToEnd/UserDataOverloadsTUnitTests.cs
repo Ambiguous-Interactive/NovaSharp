@@ -51,7 +51,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     }
 
     [UserDataIsolation]
-    public sealed class UserDataOverloadsTUnitTests
+    internal sealed class UserDataOverloadsTUnitTests
     {
         private int _helperCallCount;
 

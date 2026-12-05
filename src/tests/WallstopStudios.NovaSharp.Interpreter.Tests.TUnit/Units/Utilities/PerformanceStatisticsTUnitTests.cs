@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class PerformanceStatisticsTUnitTests
+    internal sealed class PerformanceStatisticsTUnitTests
     {
         private const PerformanceCounter ExecutionCounter = PerformanceCounter.Execution;
 

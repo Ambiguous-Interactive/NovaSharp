@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// <summary>
     /// Class representing a reference to source code interval
     /// </summary>
-    public class SourceRef
+    internal class SourceRef
     {
         private static readonly SourceRef ClrLocation = new(0, 0, 0, 0, 0, false)
         {

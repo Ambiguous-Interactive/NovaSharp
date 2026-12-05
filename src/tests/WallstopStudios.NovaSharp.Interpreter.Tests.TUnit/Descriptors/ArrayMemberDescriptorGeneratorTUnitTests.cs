@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.MemberDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class ArrayMemberDescriptorGeneratorTUnitTests
+    internal sealed class ArrayMemberDescriptorGeneratorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GenerateWithoutParametersCreatesDescriptorClass()

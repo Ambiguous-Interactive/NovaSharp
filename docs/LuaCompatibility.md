@@ -16,7 +16,7 @@ Legend: ✅ parity, 🚧 partial/in-progress, ❌ missing, ⏸️ intentionally 
 
 ## Compatibility Modes
 
-NovaSharp now exposes a version selector so applications can pin script execution to a specific Lua baseline. The global entry point is `Script.GlobalOptions.CompatibilityVersion`, and per-script overrides live on `Script.Options.CompatibilityVersion`. Both default to `LuaCompatibilityVersion.Latest`, keeping behaviour aligned with the most recent NovaSharp target (Lua 5.4.x today). Future releases can introduce compatibility shims for Lua 5.5/5.3/5.2 features without forcing a wholesale migration—set the enum to the desired version before running scripts to opt in.
+Hosts pin script execution to a specific Lua baseline with `LuaEngineOptions.Version` (a `NovaSharp.LuaVersion`) when they create a `LuaEngine`. The engine maps it onto the internal `LuaCompatibilityVersion` profile that the runtime and tests use.
 
 ## Language Syntax & Semantics
 

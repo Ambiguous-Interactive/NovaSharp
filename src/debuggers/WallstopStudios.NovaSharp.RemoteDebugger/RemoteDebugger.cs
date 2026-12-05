@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
     using System.Globalization;
     using System.IO;
     using System.Text;
+    using global::NovaSharp;
     using Network;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
@@ -81,6 +82,24 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
         }
 
         /// <summary>
+        /// Attaches a Lua engine to the remote debugger service and starts listening for UI connections.
+        /// </summary>
+        /// <param name="engine">Engine to debug.</param>
+        /// <param name="scriptName">Display name shown inside debugger UIs.</param>
+        /// <param name="freeRunAfterAttach">
+        /// When <c>true</c>, the engine automatically resumes execution after the debugger acknowledges the attach.
+        /// </param>
+        public void Attach(LuaEngine engine, string scriptName, bool freeRunAfterAttach = false)
+        {
+            if (engine == null)
+            {
+                throw new ArgumentNullException(nameof(engine));
+            }
+
+            Attach(engine.Script, scriptName, freeRunAfterAttach);
+        }
+
+        /// <summary>
         /// Attaches a running script to the remote debugger service and starts listening for UI connections.
         /// </summary>
         /// <param name="s">Script instance to debug.</param>
@@ -88,7 +107,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
         /// <param name="freeRunAfterAttach">
         /// When <c>true</c>, the script automatically resumes execution after the debugger acknowledges the attach.
         /// </param>
-        public void Attach(Script s, string scriptName, bool freeRunAfterAttach = false)
+        internal void Attach(Script s, string scriptName, bool freeRunAfterAttach = false)
         {
             ThrowIfDisposed();
 
@@ -169,7 +188,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
         /// <param name="freeRunAfterAttach">
         /// When true, the debugger allows the script to continue running immediately after attachment.
         /// </param>
-        public Script AttachFromDirectory(
+        internal Script AttachFromDirectory(
             string modDirectory,
             string scriptName = null,
             CoreModules modules = default,

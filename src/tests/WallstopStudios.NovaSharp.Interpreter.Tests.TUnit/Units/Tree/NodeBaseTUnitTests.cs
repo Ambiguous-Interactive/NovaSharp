@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
     using TreeLexer = WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
 
-    public sealed class NodeBaseTUnitTests
+    internal sealed class NodeBaseTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CheckTokenTypeConsumesMatchingToken()

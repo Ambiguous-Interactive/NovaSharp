@@ -461,7 +461,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             _script.CallValues(_doubleArgFunction, _doubleDynValueArg);
 
         /// <summary>
-        /// Executes a global function handle resolved once through the public prepare API.
+        /// Executes a global function handle resolved once through the prepare API.
         /// </summary>
         [Benchmark(Description = "Execute Prepared Global Handle")]
         public LuaValue ExecutePreparedGlobalHandle() =>
@@ -482,28 +482,28 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             _boundGlobalHandle.ExecuteNumber(_arg1, _arg2, _arg3);
 
         /// <summary>
-        /// Executes a nested global function handle resolved once through the public prepare API.
+        /// Executes a nested global function handle resolved once through the prepare API.
         /// </summary>
         [Benchmark(Description = "Execute Prepared Nested Global Handle")]
         public LuaValue ExecutePreparedNestedGlobalHandle() =>
             _boundNestedGlobalHandle.ExecuteValues(_arg1, _arg2, _arg3);
 
         /// <summary>
-        /// Executes a six-argument global function handle resolved once through the public prepare API.
+        /// Executes a six-argument global function handle resolved once through the prepare API.
         /// </summary>
         [Benchmark(Description = "Execute Prepared 6-Arg Handle")]
         public LuaValue ExecutePreparedSixArgHandle() =>
             _boundSixArgHandle.ExecuteValues(_arg1, _arg2, _arg3, _arg4, _arg5, _arg6);
 
         /// <summary>
-        /// Executes a seven-argument global function handle resolved once through the public prepare API.
+        /// Executes a seven-argument global function handle resolved once through the prepare API.
         /// </summary>
         [Benchmark(Description = "Execute Prepared 7-Arg Handle")]
         public LuaValue ExecutePreparedSevenArgHandle() =>
             _boundSevenArgHandle.ExecuteValues(_arg1, _arg2, _arg3, _arg4, _arg5, _arg6, _arg7);
 
         /// <summary>
-        /// Executes a zero-argument global function handle resolved once through the public prepare API.
+        /// Executes a zero-argument global function handle resolved once through the prepare API.
         /// </summary>
         [Benchmark(Description = "Execute Prepared Zero-Arg Handle")]
         public LuaValue ExecutePreparedZeroArgHandle() => _boundZeroArgHandle.Execute();
@@ -546,37 +546,37 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             _boundDoubleArgHandle.ExecuteNumber(_doubleArg);
 
         /// <summary>
-        /// Resolves a top-level global function through the public prepare API.
+        /// Resolves a top-level global function through the prepare API.
         /// </summary>
         [Benchmark(Description = "Prepare Global Handle")]
-        public CompiledScript PrepareGlobalHandle() => _script.PrepareGlobalFunction("update");
+        public object PrepareGlobalHandle() => _script.PrepareGlobalFunction("update");
 
         /// <summary>
-        /// Resolves a nested global function through the fixed-key public prepare API.
+        /// Resolves a nested global function through the fixed-key prepare API.
         /// </summary>
         [Benchmark(Description = "Prepare Nested Global Fixed Handle")]
-        public CompiledScript PrepareNestedGlobalFixedHandle() =>
+        public object PrepareNestedGlobalFixedHandle() =>
             _script.PrepareGlobalFunction("api", "system", "update");
 
         /// <summary>
         /// Resolves a nested global function through the caller-owned array path prepare API.
         /// </summary>
         [Benchmark(Description = "Prepare Nested Global Array Path Handle")]
-        public CompiledScript PrepareNestedGlobalArrayPathHandle() =>
+        public object PrepareNestedGlobalArrayPathHandle() =>
             _script.PrepareGlobalFunctionPath(_nestedFunctionPath);
 
         /// <summary>
         /// Resolves a nested global function through the caller-owned span path prepare API.
         /// </summary>
         [Benchmark(Description = "Prepare Nested Global Span Path Handle")]
-        public CompiledScript PrepareNestedGlobalSpanPathHandle() =>
+        public object PrepareNestedGlobalSpanPathHandle() =>
             _script.PrepareGlobalFunctionPath(_nestedFunctionPath.AsSpan());
 
         /// <summary>
         /// Resolves a nested global function through a caller-owned path slice.
         /// </summary>
         [Benchmark(Description = "Prepare Nested Global Span Slice Path Handle")]
-        public CompiledScript PrepareNestedGlobalSpanSlicePathHandle() =>
+        public object PrepareNestedGlobalSpanSlicePathHandle() =>
             _script.PrepareGlobalFunctionPath(_paddedNestedFunctionPath.AsSpan(1, 3));
     }
 }

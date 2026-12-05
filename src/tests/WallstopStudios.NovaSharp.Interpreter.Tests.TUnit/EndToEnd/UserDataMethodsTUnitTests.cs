@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
     [UserDataIsolation]
     [ScriptGlobalOptionsIsolation]
-    public sealed class UserDataMethodsTUnitTests
+    internal sealed class UserDataMethodsTUnitTests
     {
         private static readonly int[] ScriptToClrIntArray = { 43, 78, 126, 14 };
 

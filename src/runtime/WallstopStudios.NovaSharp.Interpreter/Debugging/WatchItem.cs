@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// A watch item for the debugger to consume.
     /// Most properties make or not sense depending on the WatchType.
     /// </summary>
-    public class WatchItem
+    internal class WatchItem
     {
         /// <summary>
         /// Gets or sets the address of the item

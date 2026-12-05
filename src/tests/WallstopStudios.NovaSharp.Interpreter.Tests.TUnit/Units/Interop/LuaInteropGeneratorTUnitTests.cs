@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using Microsoft.CodeAnalysis.Emit;
     using WallstopStudios.NovaSharp.Interop.Generator;
 
-    public sealed class LuaInteropGeneratorTUnitTests
+    internal sealed class LuaInteropGeneratorTUnitTests
     {
         private static readonly Lazy<MetadataReference[]> CachedMetadataReferences =
             new Lazy<MetadataReference[]>(CreateMetadataReferences);
@@ -40,7 +40,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial struct CounterApi
+    internal partial struct CounterApi
     {
         [LuaMember]
         public int Count { get; set; }
@@ -63,7 +63,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial record SaveApi
+    internal partial record SaveApi
     {
         [LuaMember]
         public string Name { get; init; }
@@ -86,7 +86,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial record struct CounterRecordApi
+    internal partial record struct CounterRecordApi
     {
         [LuaMember]
         public int Count { get; init; }
@@ -109,7 +109,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public class PlayerApi
+    internal class PlayerApi
     {
         [LuaMember]
         public int Health { get; set; }
@@ -757,7 +757,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""player"")]
-    public partial class PlayerApi
+    internal partial class PlayerApi
     {
         [LuaMember]
         public int Health { get; set; }
@@ -783,7 +783,7 @@ using NovaSharp;
         }
     }
 
-    public enum Team
+    internal enum Team
     {
         Red = 1,
         Blue = 2,
@@ -798,7 +798,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class EnumApi
+    internal partial class EnumApi
     {
         [LuaMember]
         public SignedMode Mode { get; set; }
@@ -810,19 +810,19 @@ using NovaSharp;
         public SmallUnsignedMask SmallMask { get; set; }
     }
 
-    public enum SignedMode : long
+    internal enum SignedMode : long
     {
         Negative = -1,
         Min = long.MinValue,
     }
 
-    public enum UnsignedMask : ulong
+    internal enum UnsignedMask : ulong
     {
         Low = 4UL,
         High = 9223372036854775808UL,
     }
 
-    public enum SmallUnsignedMask : byte
+    internal enum SmallUnsignedMask : byte
     {
         Low = 1,
         High = 255,
@@ -837,7 +837,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class CollisionApi
+    internal partial class CollisionApi
     {
         [LuaMember]
         public First.Team FirstTeam { get; set; }
@@ -849,7 +849,7 @@ using NovaSharp;
 
 namespace Fixtures.First
 {
-    public enum Team
+    internal enum Team
     {
         Red = 1,
     }
@@ -857,7 +857,7 @@ namespace Fixtures.First
 
 namespace Fixtures.Second
 {
-    public enum Team
+    internal enum Team
     {
         Blue = 2,
     }
@@ -871,7 +871,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class MemberCollisionApi
+    internal partial class MemberCollisionApi
     {
         [LuaMember]
         public int Team { get; set; }
@@ -880,7 +880,7 @@ using NovaSharp;
         public Team Affiliation { get; set; }
     }
 
-    public enum Team
+    internal enum Team
     {
         Red = 1,
     }
@@ -894,7 +894,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject]
-    public partial class IgnoreApi
+    internal partial class IgnoreApi
     {
         [LuaMember]
         public IgnoredMode Ignored { get; set; }
@@ -904,12 +904,12 @@ using NovaSharp;
     }
 
     [LuaIgnore]
-    public enum IgnoredMode
+    internal enum IgnoredMode
     {
         Hidden = 1,
     }
 
-    public enum VisibleMode
+    internal enum VisibleMode
     {
         Shown = 1,
 
@@ -926,7 +926,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""keyword"")]
-    public partial class KeywordApi
+    internal partial class KeywordApi
     {
         [LuaMember(""event"")]
         public int @event()
@@ -944,7 +944,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""numbers"")]
-    public partial class NumberApi
+    internal partial class NumberApi
     {
         [LuaMember(""u32"")]
         public uint U32()
@@ -974,7 +974,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""callable"")]
-    public partial class CallableApi
+    internal partial class CallableApi
     {
         [LuaMember(""invoke"")]
         public LuaValue Invoke(LuaFunction function)
@@ -1010,7 +1010,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""counter"")]
-    public partial struct ReadonlyCounterApi
+    internal partial struct ReadonlyCounterApi
     {
         private int _count;
 
@@ -1035,7 +1035,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""duplicates"")]
-    public partial class DuplicateApi
+    internal partial class DuplicateApi
     {
         [LuaMember(""value"")]
         public int Value { get; set; }
@@ -1056,7 +1056,7 @@ using NovaSharp;
 /*fixture*/ namespace Fixtures
 {
     [LuaObject(""fields"")]
-    public partial class FieldApi
+    internal partial class FieldApi
     {
         [LuaMember(""Count"")]
         public int count;

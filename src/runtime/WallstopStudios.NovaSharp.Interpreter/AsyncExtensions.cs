@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     ///
     /// This type is supported only on .NET 4.x and .NET 4.x PCL targets.
     /// </summary>
-    public static class AsyncExtensions
+    internal static class AsyncExtensions
     {
         private static Task<T> ExecAsync<T>(Func<T> func)
         {

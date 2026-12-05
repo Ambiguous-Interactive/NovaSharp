@@ -191,4 +191,4 @@ The TUnit test project build time is primarily constrained by the source generat
 1. **Using test filtering** during development to avoid full rebuilds
 1. **Waiting for TUnit framework improvements** in incremental compilation
 
-The current build time of 60-90 seconds is acceptable for CI but may impact developer productivity. Using the `--no-build` flag when running tests after code changes that don't affect the test project is recommended.
+The current build time of 60-90 seconds is acceptable for CI but may impact developer productivity. After runtime changes that don't affect the test project, run tests without `--no-build` or `--full`: the default mode rebuilds only the interpreter and copies it into the cached test output. Reserve `--no-build` for reruns with no code changes, because it never refreshes that copy.

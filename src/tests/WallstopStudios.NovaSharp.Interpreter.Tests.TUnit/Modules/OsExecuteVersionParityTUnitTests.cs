@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     /// </list>
     /// </summary>
     [ScriptGlobalOptionsIsolation]
-    public sealed class OsExecuteVersionParityTUnitTests
+    internal sealed class OsExecuteVersionParityTUnitTests
     {
         // =============================================================================
         // Lua 5.1: os.execute returns exit status as number

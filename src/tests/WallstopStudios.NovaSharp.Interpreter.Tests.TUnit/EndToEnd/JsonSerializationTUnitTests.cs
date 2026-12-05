@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using Serialization.Json;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class JsonSerializationTUnitTests
+    internal sealed class JsonSerializationTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task JsonDeserialization()

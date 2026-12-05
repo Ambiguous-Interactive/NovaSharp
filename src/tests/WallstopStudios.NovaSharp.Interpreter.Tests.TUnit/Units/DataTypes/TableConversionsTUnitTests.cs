@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.Interop.Converters;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class TableConversionsTUnitTests
+    internal sealed class TableConversionsTUnitTests
     {
         private static readonly int[] ListIntExpectation = { 3, 4 };
         private static readonly int[] EnumerableIntExpectation = { 5, 6 };

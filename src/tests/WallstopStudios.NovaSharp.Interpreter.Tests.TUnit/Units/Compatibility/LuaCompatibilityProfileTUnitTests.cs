@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     using global::TUnit.Core;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
 
-    public sealed class LuaCompatibilityProfileTUnitTests
+    internal sealed class LuaCompatibilityProfileTUnitTests
     {
         [Test]
         public async Task ForVersionLua52ReturnsCorrectProfile()

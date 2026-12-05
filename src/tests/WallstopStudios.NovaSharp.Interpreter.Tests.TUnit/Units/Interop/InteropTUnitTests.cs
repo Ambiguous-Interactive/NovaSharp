@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class InteropTUnitTests
+    internal sealed class InteropTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConverterFromObjectCoversPrimitiveAndNullableCases()

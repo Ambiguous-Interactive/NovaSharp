@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         Inherited = false,
         AllowMultiple = false
     )]
-    public sealed class NovaSharpModuleMethodAttribute : Attribute
+    internal sealed class NovaSharpModuleMethodAttribute : Attribute
     {
         /// <summary>
         /// Initializes a module method whose Lua-visible names follow the standard variant rules.

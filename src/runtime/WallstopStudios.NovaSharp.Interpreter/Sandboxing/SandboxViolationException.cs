@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
     /// <summary>
     /// Exception raised when a sandboxed script violates a configured limit.
     /// </summary>
-    public class SandboxViolationException : ScriptRuntimeException
+    internal class SandboxViolationException : ScriptRuntimeException
     {
         /// <summary>
         /// Initializes a new <see cref="SandboxViolationException"/> with no message.
@@ -42,6 +42,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// <param name="details">The structured violation details.</param>
         public SandboxViolationException(SandboxViolationDetails details)
             : base(details.FormatMessage())
+        {
+            Details = details;
+        }
+
+        /// <summary>
+        /// Initializes a violation that re-raises <paramref name="details"/> with an already
+        /// decorated <paramref name="message"/>, such as a nested call's violation surfacing
+        /// through a host callback.
+        /// </summary>
+        /// <param name="message">The decorated message Lua observes.</param>
+        /// <param name="details">The structured violation details.</param>
+        /// <param name="innerException">The exception that carried the original violation.</param>
+        internal SandboxViolationException(
+            string message,
+            SandboxViolationDetails details,
+            Exception innerException
+        )
+            : base(message, innerException)
         {
             Details = details;
         }

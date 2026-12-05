@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class ProxyUserDataDescriptorTUnitTests
+    internal sealed class ProxyUserDataDescriptorTUnitTests
     {
         private static readonly string[] ExpectedMetaRequests = { "__tostring" };
 

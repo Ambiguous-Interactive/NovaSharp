@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
     /// <summary>
     /// Tests for <see cref="SandboxOptions"/> presets and general configuration.
     /// </summary>
-    public sealed class SandboxOptionsPresetTUnitTests
+    internal sealed class SandboxOptionsPresetTUnitTests
     {
         [Test]
         public async Task CreateRestrictivePresetHasCorrectDefaults()

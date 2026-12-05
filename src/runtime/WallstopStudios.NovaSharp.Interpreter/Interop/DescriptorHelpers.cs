@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// Helper extension methods used to simplify some parts of userdata descriptor implementations
     /// </summary>
-    public static class DescriptorHelpers
+    internal static class DescriptorHelpers
     {
         /// <summary>
         /// Determines whether a

@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using static NovaSharp.Interpreter.Tests.TUnit.Cli.CliTestHelpers;
 
-    public sealed class RunCommandTUnitTests
+    internal sealed class RunCommandTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ExecuteWithoutArgumentsShowsSyntax()

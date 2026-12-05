@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Tests;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class StandardUserDataDescriptorGeneratorTUnitTests
+    internal sealed class StandardUserDataDescriptorGeneratorTUnitTests
     {
         [global::TUnit.Core.Test]
         [NotInParallel(nameof(HardwireGeneratorRegistry))]

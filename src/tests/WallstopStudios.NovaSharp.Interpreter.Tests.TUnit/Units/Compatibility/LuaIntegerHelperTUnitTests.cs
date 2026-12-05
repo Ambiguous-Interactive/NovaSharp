@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
 
-    public sealed class LuaIntegerHelperTUnitTests
+    internal sealed class LuaIntegerHelperTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TryGetIntegerDoubleRejectsNonFiniteValues()

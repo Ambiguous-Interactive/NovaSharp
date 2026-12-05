@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// canonical `json.null` representation.
     /// </summary>
     [NovaSharpModule(Namespace = "json")]
-    public static class JsonModule
+    internal static class JsonModule
     {
         /// <summary>
         /// Parses a JSON string into a Lua table hierarchy using NovaSharp's JSON converter.

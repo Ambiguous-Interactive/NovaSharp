@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     using System;
     using lua_Integer = System.Int32;
 
-    public static partial class LuaBase
+    internal static partial class LuaBase
     {
         internal static lua_Integer MemoryCompare(CharPtr ptr1, CharPtr ptr2, uint size)
         {

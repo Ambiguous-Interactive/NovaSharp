@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Lexer
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
 
-    public sealed class LexerUtilsTUnitTests
+    internal sealed class LexerUtilsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ParseNumberReadsInvariantValue()

@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class CoroutineLifecycleTUnitTests
+    internal sealed class CoroutineLifecycleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

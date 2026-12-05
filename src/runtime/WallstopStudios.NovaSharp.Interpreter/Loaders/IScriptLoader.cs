@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
     ///
     /// It's recommended that no class implement IScriptLoader directly, and rather extend ScriptLoaderBase.
     /// </summary>
-    public interface IScriptLoader
+    internal interface IScriptLoader
     {
         /// <summary>
         /// Opens a file for reading the script code.

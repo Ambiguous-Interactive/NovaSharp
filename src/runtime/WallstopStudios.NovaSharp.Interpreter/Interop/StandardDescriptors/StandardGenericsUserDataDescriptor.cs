@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// <summary>
     /// Standard user data descriptor used to instantiate generics.
     /// </summary>
-    public class StandardGenericsUserDataDescriptor
+    internal class StandardGenericsUserDataDescriptor
         : IUserDataDescriptorTryAccess,
             IGeneratorUserDataDescriptor
     {

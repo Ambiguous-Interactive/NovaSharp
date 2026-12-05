@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// <summary>
     /// Class representing the source code of a given script
     /// </summary>
-    public class SourceCode : IScriptPrivateResource
+    internal class SourceCode : IScriptPrivateResource
     {
         /// <summary>
         /// Gets the name of the source code

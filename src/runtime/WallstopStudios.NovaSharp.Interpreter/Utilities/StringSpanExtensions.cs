@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Utilities
     /// <summary>
     /// Common string/span helpers shared across runtime components to avoid repeated trimming/normalization logic.
     /// </summary>
-    public static class StringSpanExtensions
+    internal static class StringSpanExtensions
     {
         /// <summary>
         /// Trims leading and trailing whitespace from the provided span without allocating.

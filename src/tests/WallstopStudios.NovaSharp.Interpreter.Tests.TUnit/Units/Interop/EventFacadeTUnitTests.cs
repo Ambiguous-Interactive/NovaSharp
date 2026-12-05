@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class EventFacadeTUnitTests
+    internal sealed class EventFacadeTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task AddAndRemoveCallbacksInvokeUnderlyingHandlers()

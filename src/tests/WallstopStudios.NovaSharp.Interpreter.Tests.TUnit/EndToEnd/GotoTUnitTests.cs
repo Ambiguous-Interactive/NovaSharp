@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     /// Tests for the goto statement, which was introduced in Lua 5.2.
     /// All tests target Lua 5.2+ only.
     /// </summary>
-    public sealed class GotoTUnitTests
+    internal sealed class GotoTUnitTests
     {
         [global::TUnit.Core.Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]

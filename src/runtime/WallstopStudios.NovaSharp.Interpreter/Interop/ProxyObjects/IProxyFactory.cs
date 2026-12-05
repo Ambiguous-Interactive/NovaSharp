@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.ProxyObjects
     /// <summary>
     /// Interface for proxy objects (type unsafe version)
     /// </summary>
-    public interface IProxyFactory
+    internal interface IProxyFactory
     {
         /// <summary>
         /// Takes an instance of a target object and returns a proxy object wrapping it
@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.ProxyObjects
     /// </summary>
     /// <typeparam name="TProxy">The type of the proxy.</typeparam>
     /// <typeparam name="TTarget">The type of the target.</typeparam>
-    public interface IProxyFactory<TProxy, TTarget> : IProxyFactory
+    internal interface IProxyFactory<TProxy, TTarget> : IProxyFactory
         where TProxy : class
         where TTarget : class
     {

@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class TablePairTUnitTests
+    internal sealed class TablePairTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task NilPropertyExposesSharedSentinel()

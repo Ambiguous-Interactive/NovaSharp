@@ -24,7 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Class implementing debug Lua functions. Support for the debug module is partial.
     /// </summary>
     [NovaSharpModule(Namespace = "debug")]
-    public static class DebugModule
+    internal static class DebugModule
     {
         private static readonly ConditionalWeakTable<object, DebugHookState> HookStates = new();
         private static readonly object DefaultHookKey = new();

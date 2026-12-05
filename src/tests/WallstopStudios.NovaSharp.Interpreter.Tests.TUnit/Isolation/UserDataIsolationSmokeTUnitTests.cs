@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Isolation
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class UserDataIsolationSmokeTUnitTests
+    internal sealed class UserDataIsolationSmokeTUnitTests
     {
         [SuppressMessage(
             "Performance",

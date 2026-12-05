@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
 
-    public sealed class EmbeddedResourcesScriptLoaderTUnitTests
+    internal sealed class EmbeddedResourcesScriptLoaderTUnitTests
     {
         private static readonly Assembly TestAssembly =
             typeof(EmbeddedResourcesScriptLoaderTUnitTests).Assembly;

@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// <summary>
     /// Event arguments for mod lifecycle events.
     /// </summary>
-    public class ModEventArgs : EventArgs
+    internal class ModEventArgs : EventArgs
     {
         /// <summary>
         /// Gets the mod container that raised the event.
@@ -32,7 +32,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// <summary>
     /// Event arguments for mod error events.
     /// </summary>
-    public sealed class ModErrorEventArgs : ModEventArgs
+    internal sealed class ModErrorEventArgs : ModEventArgs
     {
         /// <summary>
         /// Gets the exception that caused the error.

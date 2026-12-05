@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class HardwireCodeGenerationContextTUnitTests
+    internal sealed class HardwireCodeGenerationContextTUnitTests
     {
         private static readonly string[] ExpectedErrors = { "Failure 1" };
         private static readonly string[] ExpectedWarnings = { "Warning 2" };

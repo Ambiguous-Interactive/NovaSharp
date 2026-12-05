@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Utilities
     /// Values are lazily recomputed when the TTL expires on access.
     /// </summary>
     /// <typeparam name="T">The type of the cached value.</typeparam>
-    public sealed class TimedCache<T>
+    internal sealed class TimedCache<T>
     {
         private readonly Func<T> _valueProducer;
         private readonly IHighResolutionClock _clock;

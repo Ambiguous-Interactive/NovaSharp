@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
         Inherited = false,
         AllowMultiple = false
     )]
-    public sealed class NovaSharpUserDataAttribute : Attribute
+    internal sealed class NovaSharpUserDataAttribute : Attribute
     {
         /// <summary>
         /// The interop access mode

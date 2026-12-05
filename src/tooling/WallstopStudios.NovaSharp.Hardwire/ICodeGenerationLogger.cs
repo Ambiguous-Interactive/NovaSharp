@@ -3,7 +3,7 @@ namespace WallstopStudios.NovaSharp.Hardwire
     /// <summary>
     /// Logging abstraction consumed by the hardwire generator while emitting source code.
     /// </summary>
-    public interface ICodeGenerationLogger
+    internal interface ICodeGenerationLogger
     {
         /// <summary>
         /// Logs a fatal code generation error.

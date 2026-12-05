@@ -21,6 +21,9 @@
         <Deterministic>true</Deterministic>
         <!-- Enable shared compilation server -->
         <UseSharedCompilation>true</UseSharedCompilation>
+        <!-- Test classes are internal so they can use the runtime's internal types. Interop
+             tests declare CLR targets that only reflection instantiates, which CA1812 cannot see. -->
+        <NoWarn>$(NoWarn);CA1812</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

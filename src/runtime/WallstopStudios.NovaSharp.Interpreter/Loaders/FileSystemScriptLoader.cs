@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
     /// <summary>
     /// A script loader loading scripts directly from the file system (does not go through platform object)
     /// </summary>
-    public class FileSystemScriptLoader : ScriptLoaderBase
+    internal class FileSystemScriptLoader : ScriptLoaderBase
     {
         /// <summary>
         /// Checks if a script file exists.

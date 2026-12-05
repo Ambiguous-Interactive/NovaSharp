@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// Class providing easier marshalling of CLR events. Handling is limited to a narrow range of handler signatures, which,
     /// however, covers in practice most of all available events.
     /// </summary>
-    public class EventMemberDescriptor : IMemberDescriptor
+    internal class EventMemberDescriptor : IMemberDescriptor
     {
         private sealed class RefEqualityComparer : IEqualityComparer<object>
         {

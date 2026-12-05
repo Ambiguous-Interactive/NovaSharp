@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ProcessorCoroutineLifecycleTUnitTests
+    internal sealed class ProcessorCoroutineLifecycleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

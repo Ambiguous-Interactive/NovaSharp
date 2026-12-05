@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ModuleArgumentValidationTUnitTests
+    internal sealed class ModuleArgumentValidationTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task RequireExecutionContextThrowsWhenContextIsUnbound()

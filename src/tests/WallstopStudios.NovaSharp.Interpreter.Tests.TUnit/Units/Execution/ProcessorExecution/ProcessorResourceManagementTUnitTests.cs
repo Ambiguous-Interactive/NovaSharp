@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
-    public sealed class ProcessorResourceManagementTUnitTests
+    internal sealed class ProcessorResourceManagementTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CloseSymbolsSubsetClosesValuesAndClearsTracking()

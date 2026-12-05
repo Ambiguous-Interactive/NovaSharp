@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Tests;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class HardwiredMemberDescriptorTUnitTests
+    internal sealed class HardwiredMemberDescriptorTUnitTests
     {
         private const CoreModules MinimalScriptModules = CoreModules.GlobalConsts;
 

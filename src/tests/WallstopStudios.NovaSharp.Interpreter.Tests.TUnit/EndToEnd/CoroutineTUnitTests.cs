@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class CoroutineTUnitTests
+    internal sealed class CoroutineTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

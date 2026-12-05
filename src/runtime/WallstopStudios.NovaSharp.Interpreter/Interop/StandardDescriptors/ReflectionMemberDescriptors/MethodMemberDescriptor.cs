@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of CLR functions
     /// </summary>
-    public class MethodMemberDescriptor
+    internal class MethodMemberDescriptor
         : FunctionMemberDescriptorBase,
             IOptimizableDescriptor,
             IWireableDescriptor

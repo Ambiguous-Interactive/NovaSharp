@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class Bit32CompatibilityWarningTUnitTests
+    internal sealed class Bit32CompatibilityWarningTUnitTests
     {
         [global::TUnit.Core.Test]
         [Arguments(LuaCompatibilityVersion.Lua53)]

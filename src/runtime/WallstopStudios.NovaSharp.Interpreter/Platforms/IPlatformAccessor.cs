@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     ///
     /// It's recommended that no class implement IPlatformAccessor directly, and rather extend <see cref="PlatformAccessorBase"/>.
     /// </summary>
-    public interface IPlatformAccessor
+    internal interface IPlatformAccessor
     {
         /// <summary>
         /// Filters the CoreModules enumeration to exclude non-supported operations

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
     [PlatformDetectorIsolation]
     [ScriptDefaultOptionsIsolation]
-    public sealed class CompileCommandTUnitTests
+    internal sealed class CompileCommandTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ExecuteWritesCompiledChunkToDisk()

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
     /// <summary>
     /// Extension helpers for <see cref="LuaCompatibilityProfile"/>.
     /// </summary>
-    public static class LuaCompatibilityProfileExtensions
+    internal static class LuaCompatibilityProfileExtensions
     {
         /// <summary>
         /// Returns a concise string describing the profile's feature toggles (bitwise operators, bit32, utf8, table.move, &lt;const&gt;, &lt;close&gt;, warn).

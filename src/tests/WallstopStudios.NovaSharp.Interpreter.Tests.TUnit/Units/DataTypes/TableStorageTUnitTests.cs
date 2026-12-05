@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// Covers the host-visible contracts of the array-part plus hash-part table storage: key
     /// routing, traversal ordering, and how retained storage is reported to the allocation tracker.
     /// </summary>
-    public sealed class TableStorageTUnitTests
+    internal sealed class TableStorageTUnitTests
     {
         private static Script CreateTrackedScript(LuaCompatibilityVersion version)
         {

@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Converters;
 
-    public sealed class StringConversionsTUnitTests
+    internal sealed class StringConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GetStringSubtypeReturnsExpectedValues()

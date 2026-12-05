@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
     /// <summary>
     /// A script loader loading scripts from an assembly resources
     /// </summary>
-    public class EmbeddedResourcesScriptLoader : ScriptLoaderBase
+    internal class EmbeddedResourcesScriptLoader : ScriptLoaderBase
     {
         private readonly Assembly _resourceAssembly;
         private readonly HashSet<string> _resourceNames;

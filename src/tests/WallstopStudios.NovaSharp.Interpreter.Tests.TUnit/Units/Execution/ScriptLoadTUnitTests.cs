@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// Tests for Script loading, stream handling, and file operations.
     /// Targets uncovered branches in Script.cs loading/dump paths.
     /// </summary>
-    public sealed class ScriptLoadTUnitTests
+    internal sealed class ScriptLoadTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

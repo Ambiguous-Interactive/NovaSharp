@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <summary>
     /// An interface for type descriptors having the ability to generate other descriptors on the fly.
     /// </summary>
-    public interface IGeneratorUserDataDescriptor : IUserDataDescriptor
+    internal interface IGeneratorUserDataDescriptor : IUserDataDescriptor
     {
         /// <summary>
         ///

@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ProcessorStackTraceTUnitTests
+    internal sealed class ProcessorStackTraceTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

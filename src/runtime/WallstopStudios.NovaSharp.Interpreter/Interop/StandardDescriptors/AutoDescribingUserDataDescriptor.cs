@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// <summary>
     /// Descriptor which acts as a non-containing adapter from IUserDataType to IUserDataDescriptor
     /// </summary>
-    public class AutoDescribingUserDataDescriptor : IUserDataDescriptorTryAccess
+    internal class AutoDescribingUserDataDescriptor : IUserDataDescriptorTryAccess
     {
         private readonly string _friendlyName;
         private readonly Type _type;

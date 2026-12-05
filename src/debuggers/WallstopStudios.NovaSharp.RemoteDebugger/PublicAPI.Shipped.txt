@@ -1,0 +1,33 @@
+override WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.Equals(object obj) -> bool
+override WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.GetHashCode() -> int
+static readonly WallstopStudios.NovaSharp.RemoteDebugger.ProcessBrowserLauncher.Instance -> WallstopStudios.NovaSharp.RemoteDebugger.ProcessBrowserLauncher
+static WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.Default.get -> WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions
+static WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.operator !=(WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions left, WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions right) -> bool
+static WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.operator ==(WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions left, WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions right) -> bool
+virtual WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.Dispose(bool disposing) -> void
+WallstopStudios.NovaSharp.RemoteDebugger.IBrowserLauncher
+WallstopStudios.NovaSharp.RemoteDebugger.IBrowserLauncher.Launch(System.Uri url) -> void
+WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions
+WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions.LocalHostOnly = 1 -> WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions
+WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions.None = 0 -> WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions
+WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions.SingleClientOnly = 2 -> WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions
+WallstopStudios.NovaSharp.RemoteDebugger.ProcessBrowserLauncher
+WallstopStudios.NovaSharp.RemoteDebugger.ProcessBrowserLauncher.Launch(System.Uri url) -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.Equals(WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions other) -> bool
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.HttpPort.get -> int?
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.HttpPort.set -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.NetworkOptions.get -> WallstopStudios.NovaSharp.RemoteDebugger.Network.Utf8TcpServerOptions
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.NetworkOptions.set -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.RemoteDebuggerOptions() -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.RpcPortBase.get -> int
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.RpcPortBase.set -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.SingleScriptMode.get -> bool
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions.SingleScriptMode.set -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.Attach(NovaSharp.LuaEngine engine, string scriptName, bool freeRunAfterAttach = false) -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.Dispose() -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.GetJumpHtmlFragment() -> string
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.HttpUrlStringLocalHost.get -> System.Uri
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.RemoteDebuggerService() -> void
+WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerService.RemoteDebuggerService(WallstopStudios.NovaSharp.RemoteDebugger.RemoteDebuggerOptions options) -> void

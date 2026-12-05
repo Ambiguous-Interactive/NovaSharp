@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Loaders
     /// <remarks>
     /// This is a readonly struct for minimal allocations when passed by value or stored in locals.
     /// </remarks>
-    public readonly struct ModuleResolutionResult : IEquatable<ModuleResolutionResult>
+    internal readonly struct ModuleResolutionResult : IEquatable<ModuleResolutionResult>
     {
         private static readonly IReadOnlyList<string> EmptyPaths = Array.Empty<string>();
 

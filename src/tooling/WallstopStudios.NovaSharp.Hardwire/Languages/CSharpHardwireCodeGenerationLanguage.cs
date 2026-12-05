@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Languages
     /// <summary>
     /// Language helper that emits C# source for hardwired descriptors.
     /// </summary>
-    public class CSharpHardwireCodeGenerationLanguage : HardwireCodeGenerationLanguage
+    internal class CSharpHardwireCodeGenerationLanguage : HardwireCodeGenerationLanguage
     {
         private readonly CodeDomProvider _codeDomProvider;
 

@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Platforms;
 
-    public sealed class LimitedPlatformAccessorTUnitTests
+    internal sealed class LimitedPlatformAccessorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GetEnvironmentVariableReturnsNull()

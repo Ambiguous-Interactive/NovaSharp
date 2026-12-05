@@ -22,7 +22,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
     /// Implements the TCP-based remote debugger endpoint used by the Flash/HTML clients to
     /// inspect scripts, manage breakpoints, and stream watch values.
     /// </summary>
-    public class DebugServer : IDebugger, IDisposable
+    internal class DebugServer : IDebugger, IDisposable
     {
         private readonly List<DynamicExpression> _watches = new();
         private readonly HashSet<string> _watchesChanging = new(StringComparer.Ordinal);

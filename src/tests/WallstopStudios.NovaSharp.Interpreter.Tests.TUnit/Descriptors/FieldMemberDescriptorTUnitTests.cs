@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 
     [ScriptGlobalOptionsIsolation]
     [PlatformDetectorIsolation]
-    public sealed class FieldMemberDescriptorTUnitTests
+    internal sealed class FieldMemberDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]

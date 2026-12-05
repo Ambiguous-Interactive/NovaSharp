@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using static NovaSharp.Interpreter.Tests.TUnit.Cli.CliTestHelpers;
 
-    public sealed class RegisterCommandTUnitTests
+    internal sealed class RegisterCommandTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ExecuteWithUnknownTypePrintsError()

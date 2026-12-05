@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ProcessorStackOperationsTUnitTests
+    internal sealed class ProcessorStackOperationsTUnitTests
     {
         private static readonly double[] DescendingPair = { 3d, 2d };
         private static readonly double[] AscendingTriple = { 2d, 3d, 4d };

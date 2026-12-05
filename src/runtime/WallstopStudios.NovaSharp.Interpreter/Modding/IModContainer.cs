@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// Defines the contract for a mod container that provides isolated script execution
     /// with lifecycle management (load, unload, reload).
     /// </summary>
-    public interface IModContainer
+    internal interface IModContainer
     {
         /// <summary>
         /// Gets the unique identifier for this mod.

@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class JsonModuleTUnitTests
+    internal sealed class JsonModuleTUnitTests
     {
         [Test]
         [AllLuaVersions]

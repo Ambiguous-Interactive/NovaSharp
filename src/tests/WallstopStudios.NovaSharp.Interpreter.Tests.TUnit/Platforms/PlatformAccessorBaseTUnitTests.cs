@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [PlatformDetectorIsolation]
-    public sealed class PlatformAccessorBaseTUnitTests
+    internal sealed class PlatformAccessorBaseTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GetPlatformNameIncludesMonoClr2Suffix()

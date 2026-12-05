@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class DynValueTUnitTests
+    internal sealed class DynValueTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task NewTupleHandlesEmptyAndSingleInputs()

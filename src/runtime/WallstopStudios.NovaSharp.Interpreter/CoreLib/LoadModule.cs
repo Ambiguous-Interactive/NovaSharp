@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// NovaSharp scripts can compile chunks from strings, files, and reader callbacks.
     /// </summary>
     [NovaSharpModule]
-    public static class LoadModule
+    internal static class LoadModule
     {
         private const string RegistryLoadedTableKey = "_LOADED";
 

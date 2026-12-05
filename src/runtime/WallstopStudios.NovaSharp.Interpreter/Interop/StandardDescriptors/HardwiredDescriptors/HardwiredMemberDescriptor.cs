@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Hard
     /// <summary>
     /// Base class for hardwired member descriptors emitted by generators (reflection-free).
     /// </summary>
-    public abstract class HardwiredMemberDescriptor : IMemberDescriptor
+    internal abstract class HardwiredMemberDescriptor : IMemberDescriptor
     {
         /// <summary>
         /// Gets the CLR type of the member being exposed to Lua.

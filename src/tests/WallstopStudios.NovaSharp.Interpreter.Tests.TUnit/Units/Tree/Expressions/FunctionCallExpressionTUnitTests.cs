@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     using WallstopStudios.NovaSharp.Interpreter.Tree.Expressions;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
 
-    public sealed class FunctionCallExpressionTUnitTests
+    internal sealed class FunctionCallExpressionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CompileEmitsCallWithParenthesizedArguments()

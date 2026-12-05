@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// While it's not infrastructural to implement custom type descriptors, it's needed for
     /// classes extending <see cref="DispatchingUserDataDescriptor"/>.
     /// </summary>
-    public interface IMemberDescriptor
+    internal interface IMemberDescriptor
     {
         /// <summary>
         /// Gets a value indicating whether the described member is static.
@@ -51,7 +51,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// <summary>
     /// Extension methods for <see cref="IMemberDescriptor" /> and <see cref="MemberDescriptorAccess"/> .
     /// </summary>
-    public static class MemberDescriptor
+    internal static class MemberDescriptor
     {
         /// <summary>
         /// Determines whether the specified MemberDescriptorAccess has ALL the specified flags.

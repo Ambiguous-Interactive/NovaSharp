@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
     /// - 128-bit seeding (two 64-bit integers) via <see cref="SetSeed(long, long)"/>
     /// - Seed retrieval for math.randomseed return values
     /// </remarks>
-    public interface IRandomProvider
+    internal interface IRandomProvider
     {
         /// <summary>
         /// Gets the first component of the current 128-bit seed.

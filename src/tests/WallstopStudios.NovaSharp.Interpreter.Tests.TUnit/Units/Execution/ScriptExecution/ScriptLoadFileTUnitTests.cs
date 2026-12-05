@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class ScriptLoadFileTUnitTests
+    internal sealed class ScriptLoadFileTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task LoadFileThrowsWhenScriptLoaderReturnsNull()

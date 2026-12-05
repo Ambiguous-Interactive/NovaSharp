@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Debugging
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class DebuggerResumeHelpersTUnitTests
+    internal sealed class DebuggerResumeHelpersTUnitTests
     {
         private static readonly DebuggerAction.ActionType[] StepSequence =
         {

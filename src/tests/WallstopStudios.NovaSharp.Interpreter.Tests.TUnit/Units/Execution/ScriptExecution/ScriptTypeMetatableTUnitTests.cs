@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class ScriptTypeMetatableTUnitTests
+    internal sealed class ScriptTypeMetatableTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GetTypeMetatableReturnsNullForUnsupportedTypes()

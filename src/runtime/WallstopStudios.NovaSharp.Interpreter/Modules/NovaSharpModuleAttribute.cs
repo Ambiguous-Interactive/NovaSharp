@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
     /// See <see cref="UserData"/> for easier object marshalling.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
-    public sealed class NovaSharpModuleAttribute : Attribute
+    internal sealed class NovaSharpModuleAttribute : Attribute
     {
         /// <summary>
         /// Gets or sets the namespace, that is the name of the table which will contain the defined functions.

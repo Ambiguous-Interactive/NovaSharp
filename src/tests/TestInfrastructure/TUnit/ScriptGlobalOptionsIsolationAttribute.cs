@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
         AllowMultiple = false,
         Inherited = true
     )]
-    public sealed class ScriptGlobalOptionsIsolationAttribute
+    internal sealed class ScriptGlobalOptionsIsolationAttribute
         : Attribute,
             ITestStartEventReceiver,
             ITestEndEventReceiver

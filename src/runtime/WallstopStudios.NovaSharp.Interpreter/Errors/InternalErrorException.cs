@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     /// <summary>
     /// Exception thrown when NovaSharp reaches an inconsistent interpreter state (bug guard rail).
     /// </summary>
-    public class InternalErrorException : InterpreterException
+    internal class InternalErrorException : InterpreterException
     {
         private const string DefaultMessage = "Internal error";
 

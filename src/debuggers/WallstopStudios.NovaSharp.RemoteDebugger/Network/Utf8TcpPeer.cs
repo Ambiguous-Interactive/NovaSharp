@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Network
     /// Represents a single TCP client connected to the remote debugger server using UTF-8 packets
     /// terminated by <see cref="Utf8TcpServer.PacketSeparator"/>.
     /// </summary>
-    public class Utf8TcpPeer
+    internal class Utf8TcpPeer
     {
         private readonly Socket _socket;
         private readonly Utf8TcpServer _server;

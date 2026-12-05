@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// Guards the marker-free call argument layout for fixed arguments, varargs, tuple returns,
     /// and tail-call frame reuse.
     /// </summary>
-    public sealed class CallArgumentLayoutFastPathTUnitTests
+    internal sealed class CallArgumentLayoutFastPathTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

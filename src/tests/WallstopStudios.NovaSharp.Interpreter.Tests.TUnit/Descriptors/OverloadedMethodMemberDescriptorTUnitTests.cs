@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Tests;
 
     [UserDataIsolation]
-    public sealed class OverloadedMethodMemberDescriptorTUnitTests
+    internal sealed class OverloadedMethodMemberDescriptorTUnitTests
     {
         [Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
@@ -1692,7 +1692,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     /// <summary>
     /// Extension methods for ExtensibleClass - must be at namespace level.
     /// </summary>
-    public static class ExtensibleClassExtensions
+    internal static class ExtensibleClassExtensions
     {
         public static int ExtensionMethod(
             this OverloadedMethodMemberDescriptorTUnitTests.ExtensibleClass instance

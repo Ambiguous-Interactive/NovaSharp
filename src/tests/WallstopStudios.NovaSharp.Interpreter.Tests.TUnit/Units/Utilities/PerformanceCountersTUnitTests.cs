@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using WallstopStudios.NovaSharp.Interpreter.Diagnostics;
     using WallstopStudios.NovaSharp.Interpreter.Diagnostics.PerformanceCounters;
 
-    public sealed class PerformanceCountersTUnitTests
+    internal sealed class PerformanceCountersTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task GlobalPerformanceStopwatchAggregatesElapsedTime()

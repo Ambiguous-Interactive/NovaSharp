@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
         Inherited = true,
         AllowMultiple = false
     )]
-    public sealed class NovaSharpVisibleAttribute : Attribute
+    internal sealed class NovaSharpVisibleAttribute : Attribute
     {
         /// <summary>
         /// Gets a value indicating whether this <see cref="NovaSharpVisibleAttribute"/> is set to "visible".

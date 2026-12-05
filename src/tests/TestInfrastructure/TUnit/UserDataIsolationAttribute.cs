@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
         AllowMultiple = false,
         Inherited = true
     )]
-    public sealed class UserDataIsolationAttribute : Attribute
+    internal sealed class UserDataIsolationAttribute : Attribute
     {
         public UserDataIsolationAttribute(bool serialize = false)
         {

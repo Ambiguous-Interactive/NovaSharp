@@ -3,7 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
     /// <summary>
     /// Provides access to high-resolution, monotonic timestamps.
     /// </summary>
-    public interface IHighResolutionClock
+    internal interface IHighResolutionClock
     {
         /// <summary>
         /// Gets the current timestamp exposed by the underlying high-resolution clock.

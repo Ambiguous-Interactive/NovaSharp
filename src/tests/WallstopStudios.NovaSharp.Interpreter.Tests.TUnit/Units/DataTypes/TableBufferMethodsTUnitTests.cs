@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// <summary>
     /// Tests for <see cref="Table"/> buffer-populating methods (FillPairs, FillKeys, FillValues).
     /// </summary>
-    public sealed class TableBufferMethodsTUnitTests
+    internal sealed class TableBufferMethodsTUnitTests
     {
         #region FillPairs(Span<TablePair>) Tests
 

@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
 
-    public sealed class CustomConverterRegistryTUnitTests
+    internal sealed class CustomConverterRegistryTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ScriptToClrConversionStoresReplacesAndRemovesConverters()
