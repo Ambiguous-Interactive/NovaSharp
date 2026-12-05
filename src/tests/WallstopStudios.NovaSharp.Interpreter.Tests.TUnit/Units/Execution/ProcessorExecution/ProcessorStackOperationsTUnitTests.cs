@@ -22,56 +22,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         private static readonly double[] AscendingTriple = { 2d, 3d, 4d };
 
         [global::TUnit.Core.Test]
-        public async Task ExecIncrPublishesFreshCounterWithoutMutatingPrevious()
-        {
-            Script script = new();
-            Processor processor = script.GetMainProcessorForTests();
-            FastStack<LuaValue> valueStack = processor.GetValueStackForTests();
-            valueStack.Clear();
-            // Numeric for-loop control triple: [remaining iterations, step, index].
-            LuaValue remainingCounter = LuaValue.NewNumber(4);
-            valueStack.Push(remainingCounter);
-            valueStack.Push(LuaValue.NewNumber(1));
-            LuaValue previousIndex = LuaValue.NewNumber(2);
-            valueStack.Push(previousIndex);
-
-            Instruction instruction = new(SourceRef.GetClrLocation()) { NumVal = 1 };
-            processor.ExecIncrForTests(instruction);
-
-            LuaValue result = valueStack.Peek();
-
-            await Assert.That(result.Number).IsEqualTo(3d);
-            await Assert.That(result).IsNotEqualTo(previousIndex);
-
-            // The prior index may already have been stored into the loop variable's slot,
-            // so incrementing must never write through it.
-            await Assert.That(previousIndex.Number).IsEqualTo(2d);
-            // The integer-loop counter is consumed by one unit per completed iteration.
-            await Assert.That(valueStack.Peek(2).Number).IsEqualTo(3d);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ExecIncrRejectsNonNumericTop()
-        {
-            Script script = new();
-            Processor processor = script.GetMainProcessorForTests();
-            FastStack<LuaValue> valueStack = processor.GetValueStackForTests();
-            valueStack.Clear();
-            valueStack.Push(LuaValue.NewNumber(1));
-            LuaValue readOnlyValue = LuaValue.NewString("not-number");
-            valueStack.Push(readOnlyValue);
-
-            Instruction instruction = new(SourceRef.GetClrLocation()) { NumVal = 1 };
-            InternalErrorException exception = ExpectException<InternalErrorException>(() =>
-                processor.ExecIncrForTests(instruction)
-            );
-
-            await Assert.That(exception.Message).Contains("Can't assign number to type String");
-            await Assert.That(valueStack.Peek()).IsEqualTo(readOnlyValue);
-            await Assert.That(readOnlyValue.String).IsEqualTo("not-number");
-        }
-
-        [global::TUnit.Core.Test]
         public async Task ExecCNotThrowsWhenConditionIsNotBoolean()
         {
             Script script = new();

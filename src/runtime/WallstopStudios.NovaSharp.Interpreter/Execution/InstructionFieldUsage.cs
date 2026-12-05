@@ -70,7 +70,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.Copy:
                 case OpCode.TblInitI:
                 case OpCode.ExpTuple:
-                case OpCode.Incr:
                 case OpCode.Ret:
                 case OpCode.MkTuple:
                     return InstructionFieldUsage.NumVal;
@@ -83,11 +82,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.Jump:
                 case OpCode.Jf:
                 case OpCode.JNil:
-                case OpCode.JFor:
                 case OpCode.ForPrep:
                 case OpCode.JtOrPop:
                 case OpCode.JfOrPop:
                     return InstructionFieldUsagePresets.NumValAsCodeAddress;
+                case OpCode.ForLoop:
+                    return InstructionFieldUsage.Symbol
+                        | InstructionFieldUsagePresets.NumValAsCodeAddress
+                        | InstructionFieldUsage.NumVal2;
                 case OpCode.Swap:
                     return InstructionFieldUsage.NumVal | InstructionFieldUsage.NumVal2;
                 case OpCode.Clean:

@@ -10,6 +10,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -817,6 +819,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             );
 
             await Assert.That(result.Number).IsEqualTo(50000).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public void BackEdgeGivesEveryIterationFreshLocals(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaFixtureHelper.ForCallingTest<NumericForLoopTUnitTests>().RunFixture(script);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public void MultiValueControlsAdjustToFirstValue(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaFixtureHelper.ForCallingTest<NumericForLoopTUnitTests>().RunFixture(script);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public void ToBeClosedBodyClosesOnEveryIteration(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaFixtureHelper.ForCallingTest<NumericForLoopTUnitTests>().RunFixture(script);
         }
     }
 }

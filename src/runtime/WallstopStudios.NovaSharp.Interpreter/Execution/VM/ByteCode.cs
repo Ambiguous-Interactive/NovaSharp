@@ -314,11 +314,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits an <c>Enter</c> instruction to extend the scope to the specified runtime block.
+        /// Emits an <c>Enter</c> instruction that clears the block's slots (including nested
+        /// blocks') and registers its to-be-closed variables. Nothing is emitted for a block that
+        /// owns no slots: clearing it would have no effect and it cannot hold to-be-closed
+        /// variables.
         /// </summary>
-        public Instruction EmitEnter(RuntimeScopeBlock runtimeScopeBlock)
+        public void EmitEnter(RuntimeScopeBlock runtimeScopeBlock)
         {
-            return AppendInstruction(
+            if (runtimeScopeBlock.ToInclusive < runtimeScopeBlock.From)
+            {
+                return;
+            }
+
+            AppendInstruction(
                 new Instruction(_currentSourceRef)
                 {
                     OpCode = OpCode.Enter,
@@ -330,11 +338,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits a <c>Leave</c> instruction to shrink the scope when the block ends.
+        /// Emits a <c>Leave</c> instruction that closes the block's to-be-closed variables and
+        /// clears its own slots when the block ends normally. Nothing is emitted for a block
+        /// without locals of its own, whose nested blocks clear their own slots.
         /// </summary>
-        public Instruction EmitLeave(RuntimeScopeBlock runtimeScopeBlock)
+        public void EmitLeave(RuntimeScopeBlock runtimeScopeBlock)
         {
-            return AppendInstruction(
+            if (runtimeScopeBlock.To < runtimeScopeBlock.From)
+            {
+                return;
+            }
+
+            AppendInstruction(
                 new Instruction(_currentSourceRef)
                 {
                     OpCode = OpCode.Leave,
@@ -346,11 +361,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits an <c>Exit</c> instruction to abort execution and clean the scope (used by <c>return</c>/<c>goto</c>).
+        /// Emits an <c>Exit</c> instruction that closes and clears the block when <c>break</c> or
+        /// <c>goto</c> leaves it. Nothing is emitted for a block that owns no slots.
         /// </summary>
-        public Instruction EmitExit(RuntimeScopeBlock runtimeScopeBlock)
+        public void EmitExit(RuntimeScopeBlock runtimeScopeBlock)
         {
-            return AppendInstruction(
+            if (runtimeScopeBlock.ToInclusive < runtimeScopeBlock.From)
+            {
+                return;
+            }
+
+            AppendInstruction(
                 new Instruction(_currentSourceRef)
                 {
                     OpCode = OpCode.Exit,
@@ -362,38 +383,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits a <c>Clean</c> instruction that closes to-be-closed upvalues past the specified threshold.
+        /// Emits the <c>Clean</c> instructions at a label, which clear the slots of the locals the
+        /// label precedes and of nested blocks, so a backward <c>goto</c> re-enters them with fresh
+        /// variables (Lua 5.4 manual, section 3.3.4). To-be-closed slots are skipped: <c>Enter</c>
+        /// registers them for the whole block, and redeclaring one closes its previous value.
+        /// Nothing is emitted when there is nothing to clear.
         /// </summary>
-        public Instruction EmitClean(RuntimeScopeBlock runtimeScopeBlock)
+        /// <param name="runtimeScopeBlock">The block declaring the label.</param>
+        /// <param name="localsBeforeLabel">How many of the block's own locals precede the label.</param>
+        public void EmitClean(RuntimeScopeBlock runtimeScopeBlock, int localsBeforeLabel)
         {
-            SymbolRef[] closers = Array.Empty<SymbolRef>();
+            int first = runtimeScopeBlock.From + localsBeforeLabel;
 
-            if (runtimeScopeBlock.ToBeClosed.Length > 0)
+            // ToBeClosed lists the block's own to-be-closed locals in declaration order, which is
+            // also slot order.
+            foreach (SymbolRef closer in runtimeScopeBlock.ToBeClosed)
             {
-                List<SymbolRef> subset = new();
-                int threshold = runtimeScopeBlock.To;
-
-                foreach (SymbolRef sym in runtimeScopeBlock.ToBeClosed)
+                if (closer.IndexValue >= first)
                 {
-                    if (sym.IndexValue > threshold)
-                    {
-                        subset.Add(sym);
-                    }
-                }
-
-                if (subset.Count > 0)
-                {
-                    closers = subset.ToArray();
+                    EmitCleanRange(first, closer.IndexValue - 1);
+                    first = closer.IndexValue + 1;
                 }
             }
 
-            return AppendInstruction(
+            EmitCleanRange(first, runtimeScopeBlock.ToInclusive);
+        }
+
+        private void EmitCleanRange(int first, int lastInclusive)
+        {
+            if (first > lastInclusive)
+            {
+                return;
+            }
+
+            AppendInstruction(
                 new Instruction(_currentSourceRef)
                 {
                     OpCode = OpCode.Clean,
-                    NumVal = runtimeScopeBlock.To + 1,
-                    NumVal2 = runtimeScopeBlock.ToInclusive,
-                    SymbolList = closers,
+                    NumVal = first,
+                    NumVal2 = lastInclusive,
+                    SymbolList = Array.Empty<SymbolRef>(),
                 }
             );
         }
@@ -436,13 +465,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits the increment opcode used by numeric for loops.
+        /// Emits the back edge of a numeric for loop (see <see cref="OpCode.ForLoop"/>).
         /// </summary>
-        /// <param name="i">Step amount.</param>
-        public Instruction EmitIncr(int i)
+        /// <param name="loopTop">Address of the loop scope's <c>Enter</c>, which the body's
+        /// control-variable <c>StoreLcl</c> immediately follows.</param>
+        /// <param name="controlVariable">The loop's control variable: the first local of the
+        /// loop scope.</param>
+        /// <param name="clearToInclusive">The last slot of the loop scope for the fused form, in
+        /// which the instruction itself clears the scope between iterations; <c>-1</c> when
+        /// explicit <c>Leave</c>/<c>Enter</c> instructions manage the scope.</param>
+        public Instruction EmitForLoop(int loopTop, SymbolRef controlVariable, int clearToInclusive)
         {
             return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Incr, NumVal = i }
+                new Instruction(_currentSourceRef)
+                {
+                    OpCode = OpCode.ForLoop,
+                    NumVal = loopTop,
+                    NumVal2 = clearToInclusive,
+                    Symbol = controlVariable,
+                }
             );
         }
 

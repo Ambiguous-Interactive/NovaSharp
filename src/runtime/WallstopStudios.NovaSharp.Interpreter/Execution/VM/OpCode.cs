@@ -49,7 +49,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         Jump = 27, // Jumps to the specified PC
         Jf = 28, // Pops the top of the v-stack and jumps to the specified location if it's false
         JNil = 29, // Jumps if the top of the stack is nil
-        JFor = 30, // Numeric for-loop continuation gate at the bottom of the body: peeks the loop-control triple on the v-stack. When top-2 holds an integer (the remaining-iteration counter installed by ForPrep), continues iff it is nonzero; otherwise compares top (index) against top-2 (limit) honoring the sign of top-1 (step). Jumps back to the loop body while the loop continues, falls through to the exit otherwise.
+        ForLoop = 30, // Numeric for-loop back edge, fusing reference Lua's OP_FORLOOP: advances the control triple [limit, step, index] on the v-stack and falls through to the exit when the loop is done. An integer loop (top-2 holds the remaining-iteration counter installed by ForPrep) decrements the counter and adds the integer step; a float loop adds the step and compares the index against the limit honoring the step's sign. When NumVal2 >= 0 the loop scope has no to-be-closed variables: a continuing iteration clears the scope slots Symbol.IndexValue..NumVal2, stores the new index in the control variable (slot Symbol.IndexValue) and resumes at the body (NumVal + 2), past the Enter/StoreLcl pair at NumVal that only the first iteration runs. When NumVal2 < 0 the explicit Leave/Enter pair manages the scope and a continuing iteration jumps to NumVal.
         JtOrPop = 31, // Peeks at the topmost value of the v-stack as a boolean. If true, it performs a jump, otherwise it removes the topmost value from the v-stack.
         JfOrPop = 32, // Peeks at the topmost value of the v-stack as a boolean. If false, it performs a jump, otherwise it removes the topmost value from the v-stack.
 
@@ -72,7 +72,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         // Type conversions and manipulations
         MkTuple = 47, // Creates a tuple from the topmost n values
         Scalar = 48, // Converts the topmost tuple to a scalar
-        Incr = 49, // Numeric for-loop increment: advances the loop-control triple on the v-stack without extracting it. When top-2 holds an integer (the remaining-iteration counter installed by ForPrep), also decrements it; always adds top-1 (step) to top (index).
         ToBool = 51, // Converts the top of the stack to a boolean
         ExpTuple = 52, // Expands a tuple on the stack
         Enter = 53, // Prepares a scope block (clears locals and registers to-be-closed variables)

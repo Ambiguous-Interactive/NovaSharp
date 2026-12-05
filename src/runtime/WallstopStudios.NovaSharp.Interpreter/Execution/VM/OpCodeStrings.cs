@@ -75,8 +75,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "Jf",
             // Index 30: JNil (29)
             "JNil",
-            // Index 31: JFor (30)
-            "JFor",
+            // Index 31: ForLoop (30)
+            "ForLoop",
             // Index 32: JtOrPop (31)
             "JtOrPop",
             // Index 33: JfOrPop (32)
@@ -113,8 +113,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "MkTuple",
             // Index 49: Scalar (48)
             "Scalar",
-            // Index 50: Incr (49)
-            "Incr",
+            // Index 50: reserved (Incr (49) folded into ForLoop; value stays unassigned)
+            "Reserved49",
             // Index 51: reserved (ToNum (50) removed; value stays unassigned)
             "Reserved50",
             // Index 52: ToBool (51)
@@ -215,8 +215,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "JF",
             // Index 30: JNil (29)
             "JNIL",
-            // Index 31: JFor (30)
-            "JFOR",
+            // Index 31: ForLoop (30)
+            "FORLOOP",
             // Index 32: JtOrPop (31)
             "JTORPOP",
             // Index 33: JfOrPop (32)
@@ -253,8 +253,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "MKTUPLE",
             // Index 49: Scalar (48)
             "SCALAR",
-            // Index 50: Incr (49)
-            "INCR",
+            // Index 50: reserved (Incr (49) folded into ForLoop; value stays unassigned)
+            "RESERVED49",
             // Index 51: reserved (ToNum (50) removed; value stays unassigned)
             "RESERVED50",
             // Index 52: ToBool (51)

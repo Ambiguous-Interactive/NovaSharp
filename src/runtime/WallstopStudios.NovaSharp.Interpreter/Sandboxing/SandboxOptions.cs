@@ -78,7 +78,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// The budget bounds work; it is not an exact operation count. It follows NovaSharp's
         /// bytecode, which can change between releases, and an attached debugger dispatches some
         /// instructions that execution otherwise folds into the preceding one (for example the
-        /// boolean coercion after a comparison).
+        /// boolean coercion after a comparison). The control of a numeric <c>for</c> loop costs
+        /// one instruction per iteration, and entering or leaving a block that declares no locals
+        /// costs none.
         /// </remarks>
         public long MaxInstructions
         {

@@ -162,14 +162,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Executes the INCR opcode implementation for tests.
-        /// </summary>
-        internal void ExecIncrForTests(Instruction instruction)
-        {
-            ExecIncr(instruction);
-        }
-
-        /// <summary>
         /// Executes the CNOT opcode implementation for tests.
         /// </summary>
         internal void ExecCNotForTests(Instruction instruction)
