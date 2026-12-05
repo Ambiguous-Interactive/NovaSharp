@@ -73,8 +73,8 @@ Every runtime assembly under `src/runtime` (`WallstopStudios.NovaSharp.Interpret
 and `WallstopStudios.NovaSharp.Interpreter.Infrastructure`) ships
 `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`, and
 `PublicApiTests.test_every_runtime_assembly_tracks_its_public_api` fails for a
-runtime project without them. Together the shipped files are the machine-readable
-inventory of these two assemblies' public surface, including the root `NovaSharp`
+runtime project without them. Together the shipped and unshipped files are the
+machine-readable inventory of these two assemblies' current public surface, including the root `NovaSharp`
 facade and the legacy interpreter API. The Unity package's debugger assemblies
 (`RemoteDebugger`, `VsCodeDebugger`) live under `src/debuggers` and are not
 inventoried yet. A public member added or

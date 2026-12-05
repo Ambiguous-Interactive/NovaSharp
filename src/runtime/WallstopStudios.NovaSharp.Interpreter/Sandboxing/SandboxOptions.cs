@@ -82,8 +82,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// locals, the control of a numeric <c>for</c> loop costs one instruction per iteration
         /// and the control of a generic <c>for</c> loop four, plus whatever Lua code its iterator
         /// runs; a to-be-closed body local adds the per-iteration scope instructions that
-        /// register and close it. Entering or leaving a block that declares no locals costs
-        /// none.
+        /// register and close it. Entering a block costs nothing when neither it nor its nested
+        /// blocks declare locals, and leaving one costs nothing when it declares none of its own.
         /// </remarks>
         public long MaxInstructions
         {
