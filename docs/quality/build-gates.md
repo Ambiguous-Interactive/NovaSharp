@@ -69,15 +69,14 @@ temp-file scopes own the only justified file-level suppressions.
 
 ## Public API
 
-Every runtime assembly under `src/runtime` (`WallstopStudios.NovaSharp.Interpreter`
-and `WallstopStudios.NovaSharp.Interpreter.Infrastructure`) ships
+Every shipped library under `src/runtime` and `src/debuggers` ships
 `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`, and
-`PublicApiTests.test_every_runtime_assembly_tracks_its_public_api` fails for a
-runtime project without them. Together the shipped and unshipped files are the
-machine-readable inventory of these two assemblies' current public surface, including the root `NovaSharp`
-facade and the legacy interpreter API. The Unity package's debugger assemblies
-(`RemoteDebugger`, `VsCodeDebugger`) live under `src/debuggers` and are not
-inventoried yet. A public member added or
+`PublicApiTests.test_every_shipped_library_tracks_its_public_api` fails for a
+project there without them. Together the shipped and unshipped files are the
+machine-readable inventory of each assembly's public surface. The interpreter's
+inventory is exactly the root `NovaSharp` facade, and the implementation
+namespaces are internal. Infrastructure has no public API, and each debugger
+exposes only its `LuaEngine` attach entry points. A public member added or
 removed without an inventory update fails the build with `RS0016`/`RS0017`,
 naming the member.
 The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the

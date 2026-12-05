@@ -1,0 +1,13 @@
+virtual WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Dispose(bool disposing) -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Attach(NovaSharp.LuaEngine engine, string name, System.Func<string, string> sourceFinder = null) -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.CurrentId.get -> int?
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.CurrentId.set -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Detach(NovaSharp.LuaEngine engine) -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Dispose() -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.GetAttachedDebuggersByIdAndName() -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int, string>>
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Logger.get -> System.Action<string>
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Logger.set -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.NovaSharpVsCodeDebugServer(int port = 41912) -> void
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.Start() -> WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer
+WallstopStudios.NovaSharp.VsCodeDebugger.NovaSharpVsCodeDebugServer.~NovaSharpVsCodeDebugServer() -> void

@@ -765,10 +765,11 @@ def optional_parameter_shape_violations(
 
 
 class PublicApiTests(unittest.TestCase):
-    def test_every_runtime_assembly_tracks_its_public_api(self) -> None:
+    def test_every_shipped_library_tracks_its_public_api(self) -> None:
         runtime_projects = sorted(
             project
-            for project in (REPO_ROOT / "src" / "runtime").glob("*/*.csproj")
+            for folder in ("runtime", "debuggers")
+            for project in (REPO_ROOT / "src" / folder).glob("*/*.csproj")
         )
         self.assertTrue(runtime_projects)
         for project in runtime_projects:
