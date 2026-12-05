@@ -24,7 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// produces output the cross-interpreter comparison harness can actually diff.
     /// </para>
     /// </remarks>
-    public sealed class TableNextContractTUnitTests
+    internal sealed class TableNextContractTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

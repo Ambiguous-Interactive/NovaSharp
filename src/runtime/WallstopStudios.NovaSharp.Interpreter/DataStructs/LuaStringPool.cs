@@ -264,7 +264,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
     /// All metamethods are prefixed with double underscore (<c>__</c>) following Lua convention.
     /// </para>
     /// </remarks>
-    public static class Metamethods
+    internal static class Metamethods
     {
         // Arithmetic operators
         /// <summary>The <c>__add</c> metamethod for addition (<c>+</c>).</summary>
@@ -386,7 +386,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
     /// These constants eliminate magic strings throughout the codebase and ensure consistency
     /// when comparing or emitting Lua keywords. All strings are interned for reference equality.
     /// </remarks>
-    public static class LuaKeywords
+    internal static class LuaKeywords
     {
         // Literal keywords
         /// <summary>The Lua <c>nil</c> literal keyword.</summary>

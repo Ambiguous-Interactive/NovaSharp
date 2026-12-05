@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ParserTUnitTests
+    internal sealed class ParserTUnitTests
     {
         private static readonly LuaCompatibilityVersion[] AllVersions =
         {

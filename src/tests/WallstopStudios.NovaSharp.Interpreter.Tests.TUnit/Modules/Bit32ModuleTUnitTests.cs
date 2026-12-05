@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    public sealed class Bit32ModuleTUnitTests
+    internal sealed class Bit32ModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task RegisteredBit32CallbacksUseArgumentViews()

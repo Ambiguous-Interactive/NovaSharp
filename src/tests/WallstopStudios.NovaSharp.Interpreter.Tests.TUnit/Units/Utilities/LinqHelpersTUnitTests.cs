@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class LinqHelpersTUnitTests
+    internal sealed class LinqHelpersTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConvertFiltersByDataTypeAndProjectsToClrType()

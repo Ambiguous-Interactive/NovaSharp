@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// Numeric literal materialization, float formatting, base conversions, and
     /// <c>table.concat</c> number rendering verified against reference Lua 5.1-5.5.
     /// </summary>
-    public sealed class NumericLiteralTUnitTests
+    internal sealed class NumericLiteralTUnitTests
     {
         private static readonly LuaCompatibilityVersion[] AllVersions =
         {

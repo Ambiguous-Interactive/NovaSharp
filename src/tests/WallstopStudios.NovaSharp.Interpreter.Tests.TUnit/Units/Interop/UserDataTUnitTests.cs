@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     [UserDataIsolation]
-    public sealed class UserDataTUnitTests
+    internal sealed class UserDataTUnitTests
     {
         private static UserDataRegistrationScope TrackCustomDescriptorHost()
         {
@@ -676,7 +676,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         }
     }
 
-    public sealed class HistoricalHost { }
+    internal sealed class HistoricalHost { }
 
     internal sealed class ProxyTarget
     {
@@ -708,19 +708,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         }
     }
 
-    public sealed class RegistryHost { }
+    internal sealed class RegistryHost { }
 
     internal sealed class AutoPolicyHost { }
 
-    public class BaseHost { }
+    internal class BaseHost { }
 
     internal sealed class DerivedHost : BaseHost { }
 
-    public sealed class DerivedInterfaceHost : BaseHost, IMarker { }
+    internal sealed class DerivedInterfaceHost : BaseHost, IMarker { }
 
     internal interface IMarker { }
 
-    public sealed class InterfaceHost : IMarker { }
+    internal sealed class InterfaceHost : IMarker { }
 
     internal sealed class EqualityHost
     {
@@ -755,7 +755,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     }
 
     [NovaSharpUserData(AccessMode = InteropAccessMode.Reflection)]
-    public sealed class AnnotatedHost { }
+    internal sealed class AnnotatedHost { }
 
     internal sealed class CustomWireableDescriptor : IUserDataDescriptor, IWireableDescriptor
     {

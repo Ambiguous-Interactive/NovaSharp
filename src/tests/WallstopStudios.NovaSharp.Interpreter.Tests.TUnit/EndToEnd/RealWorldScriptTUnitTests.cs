@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class RealWorldScriptTUnitTests
+    internal sealed class RealWorldScriptTUnitTests
     {
         private static readonly string FixtureRoot = Path.Combine(
             AppContext.BaseDirectory,

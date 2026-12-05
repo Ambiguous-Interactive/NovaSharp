@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Analyzers
     using Microsoft.CodeAnalysis.Diagnostics;
     using WallstopStudios.NovaSharp.Analyzers;
 
-    public sealed class HotPathAllocationAnalyzerTUnitTests
+    internal sealed class HotPathAllocationAnalyzerTUnitTests
     {
         private const string HotPath =
             "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Fixture.cs";
@@ -30,7 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Analyzers
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create(int count)
         {
@@ -54,7 +54,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create()
         {
@@ -79,7 +79,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create()
         {
@@ -103,7 +103,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create()
         {
@@ -129,7 +129,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static List<NovaSharp.LuaValue> Create()
         {
@@ -153,7 +153,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create()
         {
@@ -180,7 +180,7 @@ using System;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static void Create()
         {
@@ -209,7 +209,7 @@ using System;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static void Create()
         {
@@ -235,7 +235,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create()
         {
@@ -260,7 +260,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static IList<NovaSharp.LuaValue> Create()
         {
@@ -286,7 +286,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static ICollection<NovaSharp.LuaValue> Create()
         {
@@ -312,7 +312,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static IEnumerable<NovaSharp.LuaValue> Create()
         {
@@ -337,7 +337,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static IEnumerable<NovaSharp.LuaValue> Create()
         {
@@ -361,7 +361,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         private static void Consume(params NovaSharp.LuaValue[] values) { }
 
@@ -386,7 +386,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         private static void Consume(params NovaSharp.LuaValue[] values) { }
 
@@ -414,7 +414,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static List<NovaSharp.LuaValue> Create(int capacity)
         {
@@ -438,7 +438,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create()
         {
@@ -462,7 +462,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static void Create()
         {
@@ -486,7 +486,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create()
         {
@@ -511,7 +511,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create(
             WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context)
@@ -537,7 +537,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create(
             WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext? context)
@@ -563,7 +563,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static System.Type Create(
             WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context)
@@ -589,7 +589,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create(int count)
         {
@@ -605,7 +605,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create()
         {
@@ -635,7 +635,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create(int count)
         {
@@ -663,7 +663,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create(int count)
         {
@@ -689,7 +689,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create(int count)
         {
@@ -714,7 +714,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         [SuppressMessage(""NovaSharp.Performance"", ""NS1001"", Justification = ""Fixture documents the escape hatch."")]
         public static NovaSharp.LuaValue[] Create(int count)
@@ -738,7 +738,7 @@ namespace Fixtures
                     @"
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static NovaSharp.LuaValue[] Create(int count)
         {
@@ -765,7 +765,7 @@ using System.Collections.Generic;
 
 namespace Fixtures
 {
-    public static class Allocations
+    internal static class Allocations
     {
         public static object Create(int count)
         {
@@ -829,7 +829,7 @@ namespace Fixtures
                 @"
 namespace NovaSharp
 {
-    public readonly struct LuaValue
+    internal readonly struct LuaValue
     {
         public static LuaValue Nil
         {

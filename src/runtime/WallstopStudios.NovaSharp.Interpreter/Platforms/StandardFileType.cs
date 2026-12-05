@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     /// <summary>
     /// Enumeration of standard file handles
     /// </summary>
-    public enum StandardFileType
+    internal enum StandardFileType
     {
         /// <summary>
         /// Legacy placeholder; prefer explicit file handles.

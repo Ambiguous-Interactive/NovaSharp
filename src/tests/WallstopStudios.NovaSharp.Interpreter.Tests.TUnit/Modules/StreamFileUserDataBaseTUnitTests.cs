@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     [UserDataIsolation]
     [ScriptGlobalOptionsIsolation]
     [PlatformDetectorIsolation]
-    public sealed class StreamFileUserDataBaseTUnitTests
+    internal sealed class StreamFileUserDataBaseTUnitTests
     {
         private static readonly string[] ExpectedWriteSequence = { "A", "B" };
 

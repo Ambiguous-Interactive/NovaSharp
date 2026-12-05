@@ -40,7 +40,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Base type for every Debug Adapter Protocol payload (requests, responses, events).
     /// </summary>
-    public class ProtocolMessage
+    internal class ProtocolMessage
     {
         /// <summary>
         /// Running sequence assigned to the payload.
@@ -67,7 +67,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Represents an inbound request from VS Code.
     /// </summary>
-    public class Request : ProtocolMessage
+    internal class Request : ProtocolMessage
     {
         /// <summary>
         /// Gets the command identifier sent by VS Code.
@@ -94,7 +94,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Marker base class for strongly-typed response bodies.
     /// </summary>
-    public class ResponseBody
+    internal class ResponseBody
     {
         // empty
     }
@@ -102,7 +102,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Outbound response payload.
     /// </summary>
-    public class Response : ProtocolMessage
+    internal class Response : ProtocolMessage
     {
         /// <summary>
         /// Indicates whether the request succeeded.
@@ -165,7 +165,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Outbound event notification.
     /// </summary>
-    public class ProtocolEvent : ProtocolMessage
+    internal class ProtocolEvent : ProtocolMessage
     {
         /// <summary>
         /// Gets the VS Code event name (e.g., "stopped", "continued").
@@ -188,7 +188,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger.SDK
     /// <summary>
     /// Implements the VS Code debug protocol framing and dispatch pipeline.
     /// </summary>
-    public abstract class ProtocolServer
+    internal abstract class ProtocolServer
     {
         /// <summary>
         /// Gets or sets a value indicating whether incoming requests/events are traced to stderr.

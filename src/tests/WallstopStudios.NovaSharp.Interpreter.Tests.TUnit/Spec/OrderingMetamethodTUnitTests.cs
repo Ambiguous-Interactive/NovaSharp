@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class OrderingMetamethodTUnitTests
+    internal sealed class OrderingMetamethodTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

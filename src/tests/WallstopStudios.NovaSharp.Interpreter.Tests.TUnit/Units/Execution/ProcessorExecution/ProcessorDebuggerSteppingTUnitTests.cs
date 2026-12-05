@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using static ProcessorDebuggerTestHelpers;
 
-    public sealed class ProcessorDebuggerSteppingTUnitTests
+    internal sealed class ProcessorDebuggerSteppingTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ListenDebuggerUpdatesHighlightForLineBasedRun()

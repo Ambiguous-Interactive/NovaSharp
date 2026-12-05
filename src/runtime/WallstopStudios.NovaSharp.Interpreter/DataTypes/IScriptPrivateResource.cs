@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// Common interface for all resources which are uniquely bound to a script.
     /// </summary>
-    public interface IScriptPrivateResource
+    internal interface IScriptPrivateResource
     {
         /// <summary>
         /// Gets the script owning this resource.

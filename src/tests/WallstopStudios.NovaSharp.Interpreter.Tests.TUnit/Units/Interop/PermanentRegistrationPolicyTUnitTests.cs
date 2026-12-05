@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies;
 
-    public sealed class PermanentRegistrationPolicyTUnitTests
+    internal sealed class PermanentRegistrationPolicyTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task HandleRegistrationReturnsNewDescriptorWhenNoExistingDescriptor()

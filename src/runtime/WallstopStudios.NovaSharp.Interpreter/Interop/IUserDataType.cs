@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// and the object itself is used to describe the type for interop. See also <see cref="UserData"/>, <see cref="IUserDataDescriptor"/>
     /// and <see cref="StandardUserDataDescriptor"/> .
     /// </summary>
-    public interface IUserDataType
+    internal interface IUserDataType
     {
         /// <summary>
         /// Performs an "index" "get" operation.

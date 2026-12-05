@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class EventMemberDescriptorTUnitTests
+    internal sealed class EventMemberDescriptorTUnitTests
     {
         static EventMemberDescriptorTUnitTests()
         {

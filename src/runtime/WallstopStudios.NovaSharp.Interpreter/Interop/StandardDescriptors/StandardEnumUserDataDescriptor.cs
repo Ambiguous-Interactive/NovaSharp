@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// <summary>
     /// Standard descriptor for Enum values
     /// </summary>
-    public class StandardEnumUserDataDescriptor : DispatchingUserDataDescriptor
+    internal class StandardEnumUserDataDescriptor : DispatchingUserDataDescriptor
     {
         /// <summary>
         /// Gets the underlying type of the enum.

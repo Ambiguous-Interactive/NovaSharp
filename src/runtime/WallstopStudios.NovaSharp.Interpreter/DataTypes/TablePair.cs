@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// A class representing a key/value pair for Table use
     /// </summary>
-    public struct TablePair : System.IEquatable<TablePair>
+    internal struct TablePair : System.IEquatable<TablePair>
     {
         private static readonly TablePair NilNode = new(LuaValue.Nil, LuaValue.Nil);
         private readonly LuaValue _key;

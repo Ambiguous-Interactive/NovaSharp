@@ -76,7 +76,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         /// Constructs a script with the selected module preset.
         /// </summary>
         [Benchmark(Description = "Construct Script")]
-        public Script ConstructScript()
+        public object ConstructScript()
         {
             return new Script(CurrentVersion, CurrentModules);
         }
@@ -85,7 +85,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         /// Registers the selected preset on a fresh global table owned by an existing script.
         /// </summary>
         [Benchmark(Description = "Register Core Modules")]
-        public Table RegisterCoreModulesOnFreshTable()
+        public object RegisterCoreModulesOnFreshTable()
         {
             Table table = new(_registrationScript);
             return table.RegisterCoreModules(CurrentModules);
@@ -139,7 +139,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         /// Registers one representative module type on a fresh global table.
         /// </summary>
         [Benchmark(Description = "Register Single Module")]
-        public Table RegisterSingleModuleType()
+        public object RegisterSingleModuleType()
         {
             Table table = new(_registrationScript);
             return table.RegisterModuleType(GetSingleModuleType());

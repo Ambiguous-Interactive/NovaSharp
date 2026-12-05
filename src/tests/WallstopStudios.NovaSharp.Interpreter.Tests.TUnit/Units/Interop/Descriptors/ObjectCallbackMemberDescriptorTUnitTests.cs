@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.MemberDescriptors;
 
-    public sealed class ObjectCallbackMemberDescriptorTUnitTests
+    internal sealed class ObjectCallbackMemberDescriptorTUnitTests
     {
         private static readonly CallbackArguments NoOpArgs = new CallbackArguments(
             new List<LuaValue> { LuaValue.NewNumber(1), LuaValue.NewNumber(2) },

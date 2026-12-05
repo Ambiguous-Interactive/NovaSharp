@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics
     /// <summary>
     /// The result of a performance counter
     /// </summary>
-    public class PerformanceResult
+    internal class PerformanceResult
     {
         /// <summary>
         /// Gets the name of the performance counter which generated this result.

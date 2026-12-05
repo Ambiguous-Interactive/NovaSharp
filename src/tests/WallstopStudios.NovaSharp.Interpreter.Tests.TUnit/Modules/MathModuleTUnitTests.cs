@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class MathModuleTUnitTests
+    internal sealed class MathModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

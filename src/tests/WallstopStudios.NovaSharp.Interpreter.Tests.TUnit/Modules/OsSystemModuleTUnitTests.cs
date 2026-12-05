@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class OsSystemModuleTUnitTests
+    internal sealed class OsSystemModuleTUnitTests
     {
         private static readonly string[] BuildCommand = { "build" };
         private static readonly string[] FailCommand = { "fail" };

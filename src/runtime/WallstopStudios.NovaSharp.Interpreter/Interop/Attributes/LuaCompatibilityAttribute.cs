@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
     /// Marks a module method or constant as only available for a subset of Lua compatibility versions.
     /// </summary>
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Field)]
-    public sealed class LuaCompatibilityAttribute : Attribute
+    internal sealed class LuaCompatibilityAttribute : Attribute
     {
         public LuaCompatibilityAttribute(
             LuaCompatibilityVersion minVersion = LuaCompatibilityVersion.Lua52,

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Languages
     /// <summary>
     /// Abstraction over the language-specific helpers needed to emit hardwired descriptors.
     /// </summary>
-    public abstract class HardwireCodeGenerationLanguage
+    internal abstract class HardwireCodeGenerationLanguage
     {
         /// <summary>
         /// Gets a code-generation language targeting C#.

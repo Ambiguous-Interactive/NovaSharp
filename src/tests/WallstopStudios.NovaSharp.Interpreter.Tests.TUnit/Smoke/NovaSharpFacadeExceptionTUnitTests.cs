@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         "CA1849:Call async methods when in an async method",
         Justification = "These smoke tests intentionally exercise sync facade exception contracts."
     )]
-    public sealed class NovaSharpFacadeExceptionTUnitTests
+    internal sealed class NovaSharpFacadeExceptionTUnitTests
     {
         [Test]
         public async Task RunTranslatesSyntaxErrors()

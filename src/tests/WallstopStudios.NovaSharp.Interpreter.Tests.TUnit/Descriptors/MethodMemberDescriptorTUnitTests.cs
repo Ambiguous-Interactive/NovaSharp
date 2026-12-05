@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     [ScriptGlobalOptionsIsolation]
     [PlatformDetectorIsolation]
     [UserDataIsolation]
-    public sealed class MethodMemberDescriptorTUnitTests
+    internal sealed class MethodMemberDescriptorTUnitTests
     {
         private static readonly object CompatibilityLock = new();
 

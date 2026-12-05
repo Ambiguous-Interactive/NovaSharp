@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class UserDataMetaTUnitTests
+    internal sealed class UserDataMetaTUnitTests
     {
         internal sealed class ClassWithLength
         {

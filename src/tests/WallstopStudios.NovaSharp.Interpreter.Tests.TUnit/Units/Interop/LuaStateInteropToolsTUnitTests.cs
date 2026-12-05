@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop;
 
-    public sealed class LuaStateInteropToolsTUnitTests
+    internal sealed class LuaStateInteropToolsTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(typeof(sbyte), -1d, true, false)]

@@ -1,5 +1,1 @@
 NovaSharp.LuaTable.TryGetNext(NovaSharp.LuaValue key, out NovaSharp.LuaValue nextKey, out NovaSharp.LuaValue value) -> bool
-WallstopStudios.NovaSharp.Interpreter.DataTypes.TailCallData.CannotYield.get -> bool
-WallstopStudios.NovaSharp.Interpreter.DataTypes.TailCallData.CannotYield.set -> void
-WallstopStudios.NovaSharp.Interpreter.Execution.DynamicExpression.Evaluate(WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext context = default(WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext)) -> NovaSharp.LuaValue
-WallstopStudios.NovaSharp.Interpreter.Execution.ScriptExecutionContext.ScriptExecutionContext() -> void

@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
 
     [PlatformDetectorIsolation]
     [ScriptDefaultOptionsIsolation]
-    public sealed class UnityAssetsScriptLoaderTUnitTests
+    internal sealed class UnityAssetsScriptLoaderTUnitTests
     {
         private static readonly string[] ExpectedLoadedScripts = { "alpha.lua", "beta.lua" };
         private static readonly string[] ReflectionLoadedScripts =
@@ -386,6 +386,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
         }
     }
 
+    // Must stay public: the emitted UnityEngine stub assembly is not a friend assembly and
+    // calls BuildAssetArray directly.
     public static class UnityEngineReflectionHarness
     {
         private static readonly object SyncRoot = new();

@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// frame twice, frames must arrive reset, and trims must keep the retained set bounded.
     /// </summary>
     [NotInParallel(nameof(SharedPoolRegistry))]
-    public sealed class CallStackItemPoolConcurrencyTUnitTests
+    internal sealed class CallStackItemPoolConcurrencyTUnitTests
     {
         [Test]
         public async Task ConcurrentRentalsNeverHandOutTheSameFrame()

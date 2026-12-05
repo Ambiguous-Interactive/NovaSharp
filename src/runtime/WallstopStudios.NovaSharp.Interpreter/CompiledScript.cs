@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     /// when a caller needs to execute the same callable repeatedly without keeping source text,
     /// streams, files, or global lookup on the hot path.
     /// </remarks>
-    public readonly struct CompiledScript : IEquatable<CompiledScript>
+    internal readonly struct CompiledScript : IEquatable<CompiledScript>
     {
         private readonly Script _script;
         private readonly LuaValue _function;

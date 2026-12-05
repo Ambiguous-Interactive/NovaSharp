@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ScriptOptionsTUnitTests
+    internal sealed class ScriptOptionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DefaultConstructorSeedsBaselineServices()

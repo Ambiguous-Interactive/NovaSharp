@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class ScriptSmokeTests
+    internal sealed class ScriptSmokeTests
     {
         [global::TUnit.Core.Test]
         public async Task DoStringEvaluatesExpressions()

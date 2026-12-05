@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// <summary>
     /// Wrapper for a debugger initiated action
     /// </summary>
-    public class DebuggerAction
+    internal class DebuggerAction
     {
         /// <summary>
         /// Type of the action

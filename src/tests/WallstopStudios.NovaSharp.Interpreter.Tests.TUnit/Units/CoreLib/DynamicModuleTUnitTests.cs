@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class DynamicModuleTUnitTests
+    internal sealed class DynamicModuleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

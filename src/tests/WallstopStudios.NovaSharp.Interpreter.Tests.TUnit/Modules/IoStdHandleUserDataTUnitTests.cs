@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class IoStdHandleUserDataTUnitTests
+    internal sealed class IoStdHandleUserDataTUnitTests
     {
         private static Script CreateScript(LuaCompatibilityVersion version)
         {

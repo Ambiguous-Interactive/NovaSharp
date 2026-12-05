@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tooling
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class HardwireGeneratorTUnitTests
+    internal sealed class HardwireGeneratorTUnitTests
     {
         [global::TUnit.Core.Test]
         [NotInParallel(nameof(HardwireGeneratorRegistry))]

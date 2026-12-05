@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     using WallstopStudios.NovaSharp.Interpreter.Tree;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Expressions;
 
-    public sealed class DynamicExprExpressionTUnitTests
+    internal sealed class DynamicExprExpressionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task EvalDelegatesAndMarksContextAnonymous()
@@ -53,7 +53,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
         }
     }
 
-    public sealed class AdjustmentExpressionTUnitTests
+    internal sealed class AdjustmentExpressionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task EvalReturnsScalarValue()

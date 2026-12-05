@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Utilities;
 
-    public sealed class StringSpanExtensionsTUnitTests
+    internal sealed class StringSpanExtensionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TrimWhitespaceReturnsOriginalSpanWhenNoWhitespace()

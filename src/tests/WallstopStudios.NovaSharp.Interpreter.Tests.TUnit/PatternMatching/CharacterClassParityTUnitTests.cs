@@ -38,7 +38,7 @@ using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 /// </list>
 /// </para>
 /// </remarks>
-public sealed class CharacterClassParityTUnitTests
+internal sealed class CharacterClassParityTUnitTests
 {
     // Expected ASCII codes for each character class, derived from reference Lua 5.4
 

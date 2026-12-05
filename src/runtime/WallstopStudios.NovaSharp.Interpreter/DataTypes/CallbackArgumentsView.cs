@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// Stack-only view of arguments received by an opt-in <see cref="CallbackFunction"/>.
     /// </summary>
-    public readonly ref struct CallbackArgumentsView
+    internal readonly ref struct CallbackArgumentsView
     {
         private const int SourceFixed = 0;
         private const int SourceSpan = 1;

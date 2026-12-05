@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// Tests that the _VERSION global reports the selected Lua compatibility version.
     /// Reference: Lua 5.4 Manual §6.1 - Basic Functions.
     /// </remarks>
-    public sealed class LuaVersionGlobalTUnitTests : LuaSpecTestBase
+    internal sealed class LuaVersionGlobalTUnitTests : LuaSpecTestBase
     {
         // ========================================
         // _VERSION Tests Per Compatibility Mode

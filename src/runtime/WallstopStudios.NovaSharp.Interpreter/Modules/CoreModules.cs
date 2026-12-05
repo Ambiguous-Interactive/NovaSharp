@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
     /// For preset combinations, use the <see cref="CoreModulePresets"/> class instead of the legacy enum members.
     /// </summary>
     [Flags]
-    public enum CoreModules
+    internal enum CoreModules
     {
         /// <summary>
         /// Value used to specify no modules to be loaded (equals 0).
@@ -117,7 +117,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
     /// <item><description>Maintainability: adding new flags doesn't require updating combined value members</description></item>
     /// </list>
     /// </remarks>
-    public static class CoreModulePresets
+    internal static class CoreModulePresets
     {
         /// <summary>
         /// A sort of "hard" sandbox preset, including string, math, table, bit32 packages, constants and table iterators.
@@ -127,7 +127,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// <see cref="CoreModules.StringLib"/>, <see cref="CoreModules.Table"/>, <see cref="CoreModules.Basic"/>,
         /// <see cref="CoreModules.Math"/>, <see cref="CoreModules.Bit32"/>.
         /// </remarks>
-        public static readonly CoreModules HardSandbox =
+        public const CoreModules HardSandbox =
             CoreModules.GlobalConsts
             | CoreModules.TableIterators
             | CoreModules.StringLib
@@ -144,7 +144,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// <see cref="CoreModules.ErrorHandling"/>, <see cref="CoreModules.Coroutine"/>, <see cref="CoreModules.OsTime"/>,
         /// <see cref="CoreModules.Dynamic"/>, <see cref="CoreModules.Json"/>.
         /// </remarks>
-        public static readonly CoreModules SoftSandbox =
+        public const CoreModules SoftSandbox =
             HardSandbox
             | CoreModules.Metatables
             | CoreModules.ErrorHandling
@@ -165,7 +165,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// <see cref="CoreModules.OsSystem"/>, <see cref="CoreModules.Io"/>.
         /// </para>
         /// </remarks>
-        public static readonly CoreModules Default =
+        public const CoreModules Default =
             SoftSandbox | CoreModules.LoadMethods | CoreModules.OsSystem | CoreModules.Io;
 
         /// <summary>
@@ -179,7 +179,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// Includes everything in <see cref="Default"/> plus: <see cref="CoreModules.Debug"/>.
         /// </para>
         /// </remarks>
-        public static readonly CoreModules Complete = Default | CoreModules.Debug;
+        public const CoreModules Complete = Default | CoreModules.Debug;
     }
 
     /// <summary>

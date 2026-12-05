@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies
     ///
     /// Automatic type registration is disabled.
     /// </summary>
-    public class DefaultRegistrationPolicy : IRegistrationPolicy
+    internal class DefaultRegistrationPolicy : IRegistrationPolicy
     {
         /// <summary>
         /// Called to handle the registration or deregistration of a type descriptor. Must return the type descriptor to be registered, or null to remove the registration.

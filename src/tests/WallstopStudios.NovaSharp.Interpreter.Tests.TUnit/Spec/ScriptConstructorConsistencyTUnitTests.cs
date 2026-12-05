@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// Tests consistency across Script constructor overloads and option ownership.
     /// Verifies that all Script constructors initialize state identically and documents expected behavior.
     /// </summary>
-    public sealed class ScriptConstructorConsistencyTUnitTests : LuaSpecTestBase
+    internal sealed class ScriptConstructorConsistencyTUnitTests : LuaSpecTestBase
     {
         // ========================================
         // Constructor Initialization Order Tests

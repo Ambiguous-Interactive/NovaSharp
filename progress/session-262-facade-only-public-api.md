@@ -1,0 +1,165 @@
+# Session 262 — The root facade becomes the interpreter's only public API
+
+Issues: [#319](https://github.com/Ambiguous-Interactive/NovaSharp/issues/319),
+[#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294).
+
+## Inventory and baseline
+
+`gh api 'repos/Ambiguous-Interactive/NovaSharp/issues?state=open&per_page=100&page=N'`
+returned 85 issues on page 1 and none on page 2, so pagination is exhausted.
+There were no open pull requests or dependency updates. Session 261's #325 had
+merged, and `main` at `0ff2c839` was green for Tests, Benchmarks, CSharpier, and
+Pages. The session objective ranks API surface, Unity compatibility, and
+performance ahead of Lua-spec work, so this session took the B5 cutover from
+PLAN.md's "Later" list.
+
+## Finding
+
+The runtime assembly's `PublicAPI.Shipped.txt` listed 2,645 entries. A
+reachability pass over the inventory showed that the root `NovaSharp` facade (313
+entries, 29 types) references no `WallstopStudios.NovaSharp.Interpreter.*` type
+in any signature. Every non-friend consumer in the repository (`B0Samples`, the
+Unity `Samples~`, and source-generator output) already used only the facade.
+The one exception was generated interop code, which threw the implementation
+type `ScriptRuntimeException` to raise Lua errors. The remaining 201 types and
+2,332 entries were public only because nothing had made them internal.
+
+## Slice
+
+- **Facade-only runtime surface.** All 200 top-level implementation types in the
+  interpreter are now `internal`. `PublicAPI.Shipped.txt` drops from 2,645 to 313
+  entries, and the build's `PublicApiAnalyzers` gate holds that line. The
+  Infrastructure assembly's five remaining public types (the deterministic
+  providers and the clock, random, and time interfaces) are internal too. The
+  facade has its own provider interfaces, and only friend assemblies used them.
+  Friend assemblies (tests, CLI, benchmarks, comparison tooling, debuggers,
+  Hardwire) keep access through the existing `InternalsVisibleTo` entries, and
+  three friend entries were added: the CLI for both debuggers and Hardwire, and
+  Hardwire and the RemoteDebugger tests for Infrastructure.
+- **Host callbacks raise Lua errors through the facade.** A `LuaCallback` that
+  threw `LuaRuntimeException` used to escape `pcall` as a raw CLR exception.
+  `LuaEngine` now turns any `LuaException` that escapes a callback into a Lua
+  error. When a nested call on the same engine failed at run time, the error
+  keeps that call's Lua error value (an error table, or the location-prefixed
+  message) and keeps unwinding unchanged, as it would through a Lua function. A
+  value owned by another engine never crosses over; that error carries the
+  message instead. The source generator
+  emits `global::NovaSharp.LuaRuntimeException`, so generated code compiles
+  outside friend assemblies again. The generator tests had already caught the
+  regression: their fixture compilation is not a friend assembly, so 16 tests
+  failed with CS0122 until the generator changed.
+- **Debuggers retargeted to the facade.** `NovaSharpVsCodeDebugServer.Attach` and
+  `Detach` and `RemoteDebuggerService.Attach` take a `LuaEngine`. The
+  `Script`-based members are internal, and the obsolete constructor and
+  `CurrentDebugger` property are gone. The DAP SDK types (`DebugSession`,
+  protocol messages), `DebugServer`, the HTTP and TCP servers, and Hardwire's
+  generator types are internal.
+- **Debugger API inventories.** Both debugger packages now track their public
+  API with `PublicApiAnalyzers` (32 and 12 entries, only the `LuaEngine` attach
+  entry points and their options), and the inventory gate covers
+  `src/debuggers` as well as `src/runtime`.
+- **Tests.** TUnit discovers internal test classes. Every top-level TUnit and
+  shared test-infrastructure type is now internal, since thousands of test
+  methods take internal parameter types such as `LuaCompatibilityVersion`. Two
+  fixtures stay public on purpose and say why in comments:
+  `DescriptorHelpersPublicType` (the visibility test reads it) and
+  `UnityEngineReflectionHarness` (the emitted `UnityEngine` stub assembly calls
+  into it). CA1812 is off for the test project, because interop tests declare
+  CLR targets that only reflection instantiates.
+- **Docs.** The README usage example and the Unity integration guide use
+  `LuaEngine`, and the guide's debugger quick start uses the new `Attach`
+  overloads. The compatibility docs point hosts at `LuaEngineOptions.Version`.
+
+## Independent review
+
+An adversarial review of the uncommitted diff found two defects in the first
+callback change, which rethrew the nested interpreter exception itself:
+
+- The facade appends ` [compatibility: Lua X.Y]` to the exception's decorated
+  message when it leaves the engine, so Lua saw that suffix in the error string.
+  `pcall(relay)` dropped the location prefix. Interpreter exceptions now keep
+  the Lua-visible message from before the suffix, and the callback raises a new
+  error that carries it.
+- An error table from a different engine reached this engine's `pcall` and
+  skipped the facade's ownership check.
+
+`CallbackPropagatesNestedRuntimeErrorUnchanged` and
+`CallbackDoesNotPassAnotherEnginesErrorValue` fail on the first version (10
+failures across the five Lua versions; `pcall(relay)` returned `attempt to
+index a nil value` without `chunk_0:(1,27-37):`) and pass with the fix. The
+review also found a `public` `StandardPlatformAccessor` in the
+`PCL || UNITY_5 || NETFX_CORE` branch, which would not compile there (now
+internal). A sweep found no other public type outside the facade and the
+debuggers' entry points. Finally, it found a Unity debugger sample that would
+block on the first `Run` without `freeRunAfterAttach: true`, and two
+compatibility docs that still named `Script` options as host entry points.
+
+A second review of the pushed branch found two more defects in the callback
+error path, both fixed in this PR:
+
+- A nested sandbox violation became a plain runtime error. Hosts lost
+  `LuaSandboxException` and its kind, limit, and denied name. The callback now
+  re-raises it as a sandbox violation with the same details. Lua `pcall` treats
+  it like a direct violation. Nested VM entries keep their independent
+  instruction budgets, as before.
+- Errors that are not same-engine runtime errors still carried the host-facing
+  ` [compatibility: …]` suffix into Lua. Examples are a nested syntax error, or a
+  value owned by another engine. Every callback error now uses the message from
+  before the suffix. Reassigning `DecoratedMessage` also clears that saved copy,
+  so it cannot go stale.
+
+`CallbackKeepsNestedSandboxViolation`,
+`CallbackNestedSyntaxErrorOmitsCompatibilitySuffix`, and the strengthened
+`CallbackDoesNotPassAnotherEnginesErrorValue` fail on the previous commit (15
+failures across the five versions) and pass with the fix. The callback
+scenarios now live in NovaSharp-only fixtures under
+`LuaFixtures/NovaSharpFacadeSmokeTUnitTests/`, and the C# tests register their
+host callbacks. The PR's OpenAI review asked for these fixtures. The same review
+flagged generated userdata setters as escaping `pcall`. They do not: generated
+`__index` and `__newindex` are `LuaCallback`s, and
+`LuaInteropGeneratorTUnitTests` asserts that `pcall` catches the read-only
+setter. The review also found three error-text differences from reference Lua
+that were already on `main`. They are filed as
+[#334](https://github.com/Ambiguous-Interactive/NovaSharp/issues/334).
+
+## Verification
+
+- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
+- `./scripts/test/quick.sh --full`: 17,013 passed, 0 failed, after the second
+  review's fixes (17,003 before them). The RemoteDebugger TUnit suite: 74
+  passed, 0 failed.
+- The first full run had 28 failures: 16 generator tests (the CS0122 regression
+  above), 8 Unity loader and platform-detection tests plus 1 visibility test
+  (fixtures that must stay public, now fixed), and 2 analyzer tests that failed
+  with `IOException: Cannot allocate memory` while reading the test assembly as
+  a metadata reference. Those two passed on every later run, so this was host
+  memory pressure during the parallel run, not a code failure.
+- The corpus extractor regenerated no fixture changes, so the visibility flips
+  did not move any fixture attribution.
+- `python3 scripts/quality/test_build_gates.py` (16 tests),
+  `python3 tools/test_lua_fixture_metadata.py`, and
+  `./scripts/ci/check-suppressions.sh` pass. The TUnit version-coverage lint
+  reports the same 46 tests as `main`.
+- New tests (all Lua versions, each with a NovaSharp-only fixture):
+  `CallbackLuaRuntimeExceptionRaisesCatchableLuaError`,
+  `CallbackPropagatesNestedCallErrorValue`,
+  `CallbackPropagatesNestedRuntimeErrorUnchanged` (`pcall`, a Lua wrapper,
+  `xpcall`, and `coroutine.resume`), `CallbackDoesNotPassAnotherEnginesErrorValue`,
+  `CallbackNestedSyntaxErrorOmitsCompatibilitySuffix`, and
+  `CallbackKeepsNestedSandboxViolation`. Regenerating the corpus changed nothing
+  else.
+
+## Remaining
+
+- [#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331): decide
+  a facade API or removal for each host capability that lost its public entry
+  point (reflection interop, mod hosting, dump/load, JSON, REPL, custom modules,
+  platform accessors, deterministic providers).
+- [#332](https://github.com/Ambiguous-Interactive/NovaSharp/issues/332): retire
+  Hardwire. Its output now compiles only in friend assemblies.
+- [#334](https://github.com/Ambiguous-Interactive/NovaSharp/issues/334): error
+  text that differs from reference Lua (the suffix in `load` errors, `=` chunk
+  names, and `[clr]` level-2 prefixes). `LoadModule` can use the new
+  `LuaDecoratedMessage`.
+- [#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307) and the
+  rest of PLAN.md's performance queue were not started this session.

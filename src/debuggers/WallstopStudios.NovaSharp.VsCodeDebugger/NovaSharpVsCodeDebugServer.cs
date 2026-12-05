@@ -11,6 +11,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
     using System.Net.Sockets;
     using System.Threading;
     using System.Threading.Tasks;
+    using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -40,27 +41,27 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="NovaSharpVsCodeDebugServer" /> class with a default script.
-        /// Note that for this specific script, it will NOT attach the debugger to the script.
+        /// Registers a Lua engine with the VS Code server so future connections can debug it.
         /// </summary>
-        /// <param name="script">The script object to debug.</param>
-        /// <param name="port">The port on which the debugger listens. It's recommended to use 41912 unless you are going to keep more than one script object around.</param>
-        /// <param name="sourceFinder">A function which gets in input a source code and returns the path to
-        /// source file to use. It can return null and in that case (or if the file cannot be found)
-        /// a temporary file will be generated on the fly.</param>
-        [Obsolete("Use the constructor taking only a port, and the 'Attach' method instead.")]
-        public NovaSharpVsCodeDebugServer(
-            Script script,
-            int port,
-            Func<SourceCode, string> sourceFinder = null
-        )
+        /// <param name="engine">The engine to debug.</param>
+        /// <param name="name">The name shown for the engine in the debugger.</param>
+        /// <param name="sourceFinder">A function that maps a chunk name to the path of its source file. It can
+        /// return null, and in that case (or if the file cannot be found) a temporary file is generated on the fly.</param>
+        /// <exception cref="ArgumentException">If the engine has already been attached to this debugger.</exception>
+        public void Attach(LuaEngine engine, string name, Func<string, string> sourceFinder = null)
         {
-            _port = port;
-            _current = new AsyncDebugger(script, sourceFinder ?? (s => s.Name), "Default script");
-            _debuggerList.Add(_current);
+            if (engine == null)
+            {
+                throw new ArgumentNullException(nameof(engine));
+            }
+
+            AttachToScript(
+                engine.Script,
+                name,
+                sourceFinder == null ? null : (Func<SourceCode, string>)(s => sourceFinder(s.Name))
+            );
         }
 
-        /// <summary>
         /// <summary>
         /// Registers a running script with the VS Code server so future connections can debug it.
         /// </summary>
@@ -70,7 +71,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
         /// source file to use. It can return null and in that case (or if the file cannot be found)
         /// a temporary file will be generated on the fly.</param>
         /// <exception cref="ArgumentException">If the script has already been attached to this debugger.</exception>
-        public void AttachToScript(
+        internal void AttachToScript(
             Script script,
             string name,
             Func<SourceCode, string> sourceFinder = null
@@ -165,7 +166,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
         /// Gets or sets the current script. New vscode connections will attach to this script. Changing the current script does NOT disconnect
         /// connected clients.
         /// </summary>
-        public Script Current
+        internal Script Current
         {
             get
             {
@@ -203,11 +204,26 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
         }
 
         /// <summary>
+        /// Detaches the specified engine. The debugger attached to that engine will get disconnected.
+        /// </summary>
+        /// <param name="engine">The engine.</param>
+        /// <exception cref="ArgumentException">Thrown if the engine cannot be found.</exception>
+        public void Detach(LuaEngine engine)
+        {
+            if (engine == null)
+            {
+                throw new ArgumentNullException(nameof(engine));
+            }
+
+            Detach(engine.Script);
+        }
+
+        /// <summary>
         /// Detaches the specified script. The debugger attached to that script will get disconnected.
         /// </summary>
         /// <param name="script">The script.</param>
         /// <exception cref="ArgumentException">Thrown if the script cannot be found.</exception>
-        public void Detach(Script script)
+        internal void Detach(Script script)
         {
             ThrowIfDisposed();
 
@@ -244,27 +260,9 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
         }
 
         /// <summary>
-        /// <summary>
         /// Gets or sets the delegate that receives informational log lines generated by the server.
         /// </summary>
         public Action<string> Logger { get; set; }
-
-        /// <summary>
-        /// Gets the debugger object registered with the current server instance.
-        /// </summary>
-        [Obsolete("Use the Attach method instead.")]
-        public IDebugger CurrentDebugger
-        {
-            get
-            {
-                ThrowIfDisposed();
-
-                lock (_lock)
-                {
-                    return _current;
-                }
-            }
-        }
 
         /// <summary>
         /// Signals the listener loop to stop accepting new VS Code connections.
@@ -500,8 +498,7 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
 #else
 using System;
 using System.Collections.Generic;
-using WallstopStudios.NovaSharp.Interpreter;
-using WallstopStudios.NovaSharp.Interpreter.Debugging;
+using global::NovaSharp;
 
 namespace WallstopStudios.NovaSharp.VsCodeDebugger
 {
@@ -515,20 +512,13 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
         /// </summary>
         public NovaSharpVsCodeDebugServer(int port = 41912) { }
 
-        [Obsolete("Use the constructor taking only a port, and the 'Attach' method instead.")]
-        public NovaSharpVsCodeDebugServer(
-            Script script,
-            int port,
-            Func<SourceCode, string> sourceFinder = null
-        ) { }
-
         /// <summary>
-        /// Stub that ignores requests to attach scripts on unsupported platforms.
+        /// Stub that ignores requests to attach engines on unsupported platforms.
         /// </summary>
-        public void AttachToScript(
-            Script script,
+        public void Attach(
+            LuaEngine engine,
             string name,
-            Func<SourceCode, string> sourceFinder = null
+            Func<string, string> sourceFinder = null
         ) { }
 
         /// <summary>
@@ -545,32 +535,15 @@ namespace WallstopStudios.NovaSharp.VsCodeDebugger
             set { }
         }
 
-        public Script Current
-        {
-            get { return null; }
-            set { }
-        }
-
         /// <summary>
-        /// Detaches the specified script. The debugger attached to that script will get disconnected.
+        /// Stub that ignores requests to detach engines on unsupported platforms.
         /// </summary>
-        /// <param name="script">The script.</param>
-        /// <exception cref="ArgumentException">Thrown if the script cannot be found.</exception>
-        public void Detach(Script script) { }
+        public void Detach(LuaEngine engine) { }
 
         /// <summary>
         /// Gets or sets the logger delegate used when the real debugger is unavailable.
         /// </summary>
         public Action<string> Logger { get; set; }
-
-        /// <summary>
-        /// Returns <c>null</c> because live debugging is not supported on this platform.
-        /// </summary>
-        [Obsolete("Use the Attach method instead.")]
-        public IDebugger CurrentDebugger
-        {
-            get { return null; }
-        }
 
         /// <summary>
         /// No-op disposal for unsupported platforms.

@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of CLR properties
     /// </summary>
-    public class PropertyMemberDescriptor
+    internal class PropertyMemberDescriptor
         : IMemberDescriptor,
             IOptimizableDescriptor,
             IWireableDescriptor

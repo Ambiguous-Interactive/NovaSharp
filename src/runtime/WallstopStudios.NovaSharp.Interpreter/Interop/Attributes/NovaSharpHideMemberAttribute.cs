@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Attributes
         Inherited = true,
         AllowMultiple = true
     )]
-    public sealed class NovaSharpHideMemberAttribute : Attribute
+    internal sealed class NovaSharpHideMemberAttribute : Attribute
     {
         /// <summary>
         /// Gets the name of the member to be hidden.

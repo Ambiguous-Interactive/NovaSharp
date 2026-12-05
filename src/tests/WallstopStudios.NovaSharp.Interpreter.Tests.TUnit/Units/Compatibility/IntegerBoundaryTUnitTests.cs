@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     /// conversion where ARM64 and x64 produced different results for values near
     /// the 64-bit integer boundary.
     /// </remarks>
-    public sealed class IntegerBoundaryTUnitTests
+    internal sealed class IntegerBoundaryTUnitTests
     {
         #region LuaIntegerHelper.TryGetInteger(double) - Direct API Tests
 

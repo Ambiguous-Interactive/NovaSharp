@@ -1149,9 +1149,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             AppendIndent(builder, bodyIndent);
             builder.AppendLine("{");
             AppendIndent(builder, bodyIndent + 1);
-            builder.Append(
-                "throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException("
-            );
+            builder.Append("throw new global::NovaSharp.LuaRuntimeException(");
             AppendStringLiteral(
                 builder,
                 string.Concat(
@@ -1296,9 +1294,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             AppendIndent(builder, bodyIndent);
             builder.AppendLine("{");
             AppendIndent(builder, bodyIndent + 1);
-            builder.Append(
-                "throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException("
-            );
+            builder.Append("throw new global::NovaSharp.LuaRuntimeException(");
             AppendStringLiteral(builder, "Lua member keys must be strings.");
             builder.AppendLine(");");
             AppendIndent(builder, bodyIndent);
@@ -1335,9 +1331,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 }
 
                 AppendIndent(builder, switchIndent + 1);
-                builder.Append(
-                    "throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException("
-                );
+                builder.Append("throw new global::NovaSharp.LuaRuntimeException(");
                 AppendStringLiteral(
                     builder,
                     string.Concat("Lua member '", member.LuaName, "' is read-only.")
@@ -1350,7 +1344,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             builder.AppendLine();
             AppendIndent(builder, bodyIndent);
             builder.Append(
-                "throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(global::System.String.Concat(@\"Lua member '\", key, @\"' is not writable.\"));"
+                "throw new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@\"Lua member '\", key, @\"' is not writable.\"));"
             );
             builder.AppendLine();
             AppendIndent(builder, memberIndent);
@@ -1372,9 +1366,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             AppendIndent(builder, bodyIndent);
             builder.AppendLine("{");
             AppendIndent(builder, bodyIndent + 1);
-            builder.Append(
-                "throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException("
-            );
+            builder.Append("throw new global::NovaSharp.LuaRuntimeException(");
             AppendStringLiteral(
                 builder,
                 string.Concat(

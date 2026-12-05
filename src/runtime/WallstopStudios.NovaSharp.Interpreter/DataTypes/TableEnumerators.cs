@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         "CA1815:Override equals and operator equals on value types",
         Justification = "Enumerator structs are not meant to be compared."
     )]
-    public struct TablePairsEnumerator
+    internal struct TablePairsEnumerator
     {
         private readonly Table _table;
         private int _arrayIndex;
@@ -83,7 +83,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         "CA1815:Override equals and operator equals on value types",
         Justification = "Enumerator structs are not meant to be compared."
     )]
-    public struct TableKeysEnumerator
+    internal struct TableKeysEnumerator
     {
         private readonly Table _table;
         private int _arrayIndex;
@@ -155,7 +155,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         "CA1815:Override equals and operator equals on value types",
         Justification = "Enumerator structs are not meant to be compared."
     )]
-    public struct TableValuesEnumerator
+    internal struct TableValuesEnumerator
     {
         private readonly Table _table;
         private int _arrayIndex;
@@ -227,7 +227,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         "CA1815:Override equals and operator equals on value types",
         Justification = "Enumerator structs are not meant to be compared."
     )]
-    public struct TableNonNilPairsEnumerator
+    internal struct TableNonNilPairsEnumerator
     {
         private readonly Table _table;
         private int _arrayIndex;

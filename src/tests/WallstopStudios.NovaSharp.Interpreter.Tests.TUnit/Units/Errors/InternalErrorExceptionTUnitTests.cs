@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Errors
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
 
-    public sealed class InternalErrorExceptionTUnitTests
+    internal sealed class InternalErrorExceptionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ParameterlessConstructorUsesDefaultMessage()

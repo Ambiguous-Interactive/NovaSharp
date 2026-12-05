@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies
     /// <summary>
     /// Similar to <see cref="DefaultRegistrationPolicy"/>, but with automatic type registration is disabled.
     /// </summary>
-    public class AutomaticRegistrationPolicy : DefaultRegistrationPolicy
+    internal class AutomaticRegistrationPolicy : DefaultRegistrationPolicy
     {
         /// <summary>
         /// Allows type automatic registration for the specified type.

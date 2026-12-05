@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Proper support requires a compatible IPlatformAccessor
     /// </summary>
     [NovaSharpModule(Namespace = "os")]
-    public static class OsSystemModule
+    internal static class OsSystemModule
     {
         /// <summary>
         /// Implements Lua `os.execute`, delegating to the host platform to run a shell command.

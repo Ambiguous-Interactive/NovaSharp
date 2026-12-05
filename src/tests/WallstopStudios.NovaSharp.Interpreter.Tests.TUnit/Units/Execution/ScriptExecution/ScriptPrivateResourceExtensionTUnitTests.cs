@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ScriptPrivateResourceExtensionTUnitTests
+    internal sealed class ScriptPrivateResourceExtensionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task CheckScriptOwnershipAllowsResourcesOwnedBySameScript()

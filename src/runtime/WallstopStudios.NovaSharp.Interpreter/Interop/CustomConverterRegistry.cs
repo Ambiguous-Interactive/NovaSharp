@@ -13,7 +13,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <param name="value">The CLR value to convert.</param>
     /// <param name="result">The converted value when the conversion is handled.</param>
     /// <returns><see langword="true"/> when the converter handled the value; otherwise, <see langword="false"/>.</returns>
-    public delegate bool ClrToScriptTryConverter(Script script, object value, out LuaValue result);
+    internal delegate bool ClrToScriptTryConverter(
+        Script script,
+        object value,
+        out LuaValue result
+    );
 
     /// <summary>
     /// Attempts to convert a strongly typed CLR object to a script value.
@@ -23,14 +27,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <param name="value">The CLR value to convert.</param>
     /// <param name="result">The converted value when the conversion is handled.</param>
     /// <returns><see langword="true"/> when the converter handled the value; otherwise, <see langword="false"/>.</returns>
-    public delegate bool ClrToScriptTryConverter<T>(Script script, T value, out LuaValue result);
+    internal delegate bool ClrToScriptTryConverter<T>(Script script, T value, out LuaValue result);
 
     /// <summary>
     /// A collection of custom converters between NovaSharp types and CLR types.
     /// If a converter function is not specified, returns null, or declines a try-conversion, the
     /// standard conversion path applies.
     /// </summary>
-    public class CustomConverterRegistry
+    internal class CustomConverterRegistry
     {
         private readonly Dictionary<Type, Func<LuaValue, object>>[] _script2Clr = new Dictionary<
             Type,

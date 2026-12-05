@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     /// Exception for all runtime errors. In addition to constructors, it offers a lot of static helpers
     /// that mirror canonical Lua error text.
     /// </summary>
-    public class ScriptRuntimeException : InterpreterException
+    internal class ScriptRuntimeException : InterpreterException
     {
         [NonSerialized]
         private LuaValue _errorValue = LuaValue.Void;

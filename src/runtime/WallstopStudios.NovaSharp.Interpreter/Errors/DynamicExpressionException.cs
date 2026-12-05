@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     /// <summary>
     /// Exception thrown when NovaSharp detects invalid dynamic expression syntax or unsupported constructs.
     /// </summary>
-    public class DynamicExpressionException : ScriptRuntimeException
+    internal class DynamicExpressionException : ScriptRuntimeException
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="DynamicExpressionException"/> class.

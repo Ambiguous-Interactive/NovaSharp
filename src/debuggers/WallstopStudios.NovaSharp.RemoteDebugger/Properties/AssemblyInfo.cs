@@ -36,4 +36,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Interpreter.Tests")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Interpreter.Tests.TUnit")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit")]
+[assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Cli")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Testing")]

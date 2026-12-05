@@ -27,7 +27,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
     /// </remarks>
     // Shared pool or JIT initialization from parallel tests can be charged to the measuring thread.
     [global::TUnit.Core.NotInParallel]
-    public sealed class AllocationBaselineTUnitTests
+    internal sealed class AllocationBaselineTUnitTests
     {
         private const int WarmupIterations = 32;
         private const int PostCollectionWarmupIterations = 8;

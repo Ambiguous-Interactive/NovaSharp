@@ -4,6 +4,10 @@ NovaSharp targets Lua 5.4.8 today, but mod authors often need to pin older seman
 
 ## Configuration Surface
 
+Hosts select a profile with `LuaEngineOptions.Version` on the root `NovaSharp` facade.
+The entry points below are internal to the runtime; repository tests and tooling use
+them as friend assemblies.
+
 | Entry Point         | API                                         | Notes                                                                                             |
 | ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Global default      | `Script.GlobalOptions.CompatibilityVersion` | Sets the default profile for new `Script` instances.                                              |
@@ -89,7 +93,7 @@ Every globals table now exposes `_G._NovaSharp.luacompat`, which holds the activ
 
 1. ✅ **Documentation/diagnostics** – `InterpreterException` now appends `[compatibility: Lua X.Y]` to every decorated message so Syntax/Runtime errors cite the active profile. Guarded by `CompatibilityDiagnosticsTests`.
 
-1. ✅ **Manifest plumbing** – mod manifests now accept a `luaCompatibility` field (e.g., `"Lua54"`, `"5.4"`, `"latest"`). Hosts can parse the JSON via `ModManifest.Parse` / `ModManifest.Load` and call `manifest.ApplyCompatibility(script.Options, hostCompatibility, warning => …)` to set `ScriptOptions.CompatibilityVersion` and log if the requested version exceeds the host’s baseline. Example:
+1. ✅ **Manifest plumbing** – mod manifests now accept a `luaCompatibility` field (e.g., `"Lua54"`, `"5.4"`, `"latest"`). The runtime (internal; see [#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331) for a facade decision) parses the JSON via `ModManifest.Parse` / `ModManifest.Load` and calls `manifest.ApplyCompatibility(script.Options, hostCompatibility, warning => …)` to set `ScriptOptions.CompatibilityVersion` and log if the requested version exceeds the host’s baseline. Example:
 
    ```json
    {

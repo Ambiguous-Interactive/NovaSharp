@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// variables per iteration, result adjustment, nil termination, callable and yielding
     /// iterators, and to-be-closed bodies.
     /// </summary>
-    public sealed class GenericForLoopTUnitTests
+    internal sealed class GenericForLoopTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

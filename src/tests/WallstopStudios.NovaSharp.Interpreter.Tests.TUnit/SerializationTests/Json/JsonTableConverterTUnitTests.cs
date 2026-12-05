@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.SerializationTests.J
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Serialization.Json;
 
-    public sealed class JsonTableConverterTUnitTests
+    internal sealed class JsonTableConverterTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TableToJsonSkipsIncompatibleObjectEntries()

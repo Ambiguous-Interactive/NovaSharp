@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Serialization
     /// <summary>
     /// Converts CLR objects (primitives, collections, POCOs) to <see cref="LuaValue"/> trees.
     /// </summary>
-    public static class ObjectValueConverter
+    internal static class ObjectValueConverter
     {
         /// <summary>
         /// Serializes a CLR object into a Lua value, recursively walking enumerables and properties.

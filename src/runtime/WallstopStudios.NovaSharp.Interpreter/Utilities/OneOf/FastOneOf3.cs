@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Utilities.OneOf
     /// <typeparam name="T0">The first possible type.</typeparam>
     /// <typeparam name="T1">The second possible type.</typeparam>
     /// <typeparam name="T2">The third possible type.</typeparam>
-    public readonly struct FastOneOf<T0, T1, T2> : IEquatable<FastOneOf<T0, T1, T2>>
+    internal readonly struct FastOneOf<T0, T1, T2> : IEquatable<FastOneOf<T0, T1, T2>>
     {
         private readonly T0 _value0;
         private readonly T1 _value1;

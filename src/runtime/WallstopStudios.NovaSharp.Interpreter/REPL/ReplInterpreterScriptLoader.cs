@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.REPL
     /// Also, every time a module is require(d), the "LUA_PATH" global variable is checked. If it exists, those paths
     /// will be used to load the module instead of the global ones.
     /// </summary>
-    public class ReplInterpreterScriptLoader : FileSystemScriptLoader
+    internal class ReplInterpreterScriptLoader : FileSystemScriptLoader
     {
         private readonly Func<string, string> _environmentVariableProvider;
 

@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class CompositeUserDataDescriptorTUnitTests
+    internal sealed class CompositeUserDataDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

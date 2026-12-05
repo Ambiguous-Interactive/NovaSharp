@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// This class is a container for arguments received by a CallbackFunction
     /// </summary>
-    public class CallbackArguments
+    internal class CallbackArguments
     {
         [StructLayout(LayoutKind.Sequential)]
         private struct FixedArgumentStorage

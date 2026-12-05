@@ -4,7 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.HardwiredDescriptors;
 
-    public sealed class HardwiredUserDataDescriptorTUnitTests
+    internal sealed class HardwiredUserDataDescriptorTUnitTests
     {
         static HardwiredUserDataDescriptorTUnitTests()
         {

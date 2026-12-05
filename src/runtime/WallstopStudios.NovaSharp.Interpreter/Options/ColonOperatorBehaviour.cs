@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Options
     /// Defines behaviour of the colon ':' operator in CLR callbacks.
     /// Default behaviour is for ':' being treated the same as a '.' if the functions is implemented on the CLR side (e.g. in C#).
     /// </summary>
-    public enum ColonOperatorBehaviour
+    internal enum ColonOperatorBehaviour
     {
         /// <summary>
         /// The colon is treated the same as the dot ('.') operator.

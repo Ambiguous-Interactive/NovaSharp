@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
     using Expression = NovaSharp.Interpreter.Tree.Expression;
 
-    public sealed class BinaryOperatorExpressionTUnitTests
+    internal sealed class BinaryOperatorExpressionTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

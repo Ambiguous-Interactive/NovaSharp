@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure;
 
-    public sealed class BasicModuleTUnitTests
+    internal sealed class BasicModuleTUnitTests
     {
         private static readonly OpCode[] SingleByteOpCodes = new OpCode[256];
         private static readonly OpCode[] MultiByteOpCodes = new OpCode[256];

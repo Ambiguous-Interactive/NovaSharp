@@ -30,7 +30,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures
     /// </list>
     /// </para>
     /// </remarks>
-    public sealed class LuaFixtureHelper
+    internal sealed class LuaFixtureHelper
     {
         private static readonly string FixturesBasePath = FindFixturesBasePath();
 
@@ -272,7 +272,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures
     /// <summary>
     /// Represents metadata parsed from Lua fixture file headers.
     /// </summary>
-    public sealed class LuaFixtureMetadata
+    internal sealed class LuaFixtureMetadata
     {
         private static readonly Regex HeaderPattern = new(
             @"^--\s*@(?<key>[\w-]+):\s*(?<value>.*)$",

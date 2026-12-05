@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies;
 
-    public sealed class InteropRegistrationPolicyTUnitTests
+    internal sealed class InteropRegistrationPolicyTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DefaultReturnsNewDefaultPolicyInstance()

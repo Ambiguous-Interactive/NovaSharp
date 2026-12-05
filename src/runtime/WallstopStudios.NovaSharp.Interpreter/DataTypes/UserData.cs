@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// Class exposing C# objects as Lua userdata.
     /// For efficiency, a global registry of types is maintained, instead of a per-script one.
     /// </summary>
-    public class UserData : RefIdObject, IScriptPrivateResource
+    internal class UserData : RefIdObject, IScriptPrivateResource
     {
         private int _stableHashCode;
         private bool _stableHashCodeInitialized;

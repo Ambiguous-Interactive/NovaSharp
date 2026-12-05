@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tooling
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.ReflectionMemberDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class HardwireGeneratorRegistryTUnitTests
+    internal sealed class HardwireGeneratorRegistryTUnitTests
     {
         static HardwireGeneratorRegistryTUnitTests()
         {

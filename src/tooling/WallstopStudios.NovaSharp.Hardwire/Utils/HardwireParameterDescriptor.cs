@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Utils
     /// <summary>
     /// Captures parameter metadata emitted by the hardwire dump and exposes CodeDOM helpers.
     /// </summary>
-    public class HardwireParameterDescriptor
+    internal class HardwireParameterDescriptor
     {
         /// <summary>
         /// Gets the CodeDOM expression that constructs a <see cref="ParameterDescriptor"/>.

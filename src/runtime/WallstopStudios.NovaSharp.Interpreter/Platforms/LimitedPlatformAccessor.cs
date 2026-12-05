@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     /// A class implementing all the bits needed to have a minimal support of a platform.
     /// This does not support the 'io'/'file' modules and has partial support of the 'os' module.
     /// </summary>
-    public class LimitedPlatformAccessor : PlatformAccessorBase
+    internal class LimitedPlatformAccessor : PlatformAccessorBase
     {
         /// <summary>
         /// Gets an environment variable. Must be implemented, but an implementation is allowed

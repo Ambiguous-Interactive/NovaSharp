@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// <summary>
     /// Data descriptor used for proxy objects
     /// </summary>
-    public sealed class ProxyUserDataDescriptor : IUserDataDescriptorTryAccess
+    internal sealed class ProxyUserDataDescriptor : IUserDataDescriptorTryAccess
     {
         private readonly IUserDataDescriptor _proxyDescriptor;
         private readonly IProxyFactory _proxyFactory;

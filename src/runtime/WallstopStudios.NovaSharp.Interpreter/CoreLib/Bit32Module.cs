@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Implements Lua 5.2's <c>bit32</c> standard library (§6.7) for compatibility profiles that expose it.
     /// </summary>
     [NovaSharpModule(Namespace = "bit32")]
-    public static class Bit32Module
+    internal static class Bit32Module
     {
         private static readonly uint[] Masks =
         {

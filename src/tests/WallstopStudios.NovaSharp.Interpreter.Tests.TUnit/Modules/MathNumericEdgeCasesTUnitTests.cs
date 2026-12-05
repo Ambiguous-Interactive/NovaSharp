@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     /// Some tests document known NovaSharp divergences from reference Lua.
     /// See docs/testing/lua-divergences.md for the full divergence catalog.
     /// </remarks>
-    public sealed class MathNumericEdgeCasesTUnitTests
+    internal sealed class MathNumericEdgeCasesTUnitTests
     {
         /// <summary>
         /// Tests math.maxinteger value in Lua 5.3+.

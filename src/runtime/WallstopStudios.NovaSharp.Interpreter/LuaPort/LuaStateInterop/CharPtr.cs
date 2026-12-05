@@ -64,7 +64,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     /// A "null" CharPtr is represented by <see cref="IsNull"/> being true (when chars array is null).
     /// Use <see cref="Null"/> to get a null-equivalent instance.
     /// </remarks>
-    public readonly struct CharPtr : IEquatable<CharPtr>
+    internal readonly struct CharPtr : IEquatable<CharPtr>
     {
         internal readonly char[] chars;
         internal readonly int index;

@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
 
-    public sealed class MemberDescriptorTUnitTests
+    internal sealed class MemberDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task HasAllFlagsReturnsTrueOnlyWhenAllBitsPresent()

@@ -23,7 +23,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
     /// NovaSharp correctly provides bit32 only for Lua 5.2 mode and emits a compatibility
     /// warning when scripts attempt to require('bit32') in other modes.
     /// </summary>
-    public sealed class Bit32AvailabilityTUnitTests
+    internal sealed class Bit32AvailabilityTUnitTests
     {
         private static readonly string FixturesDir = Path.Combine(
             Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!,

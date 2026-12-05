@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class LuaTestMatrixAttribute : UntypedDataSourceGeneratorAttribute
+    internal sealed class LuaTestMatrixAttribute : UntypedDataSourceGeneratorAttribute
     {
         private readonly object[][] _argumentSets;
 

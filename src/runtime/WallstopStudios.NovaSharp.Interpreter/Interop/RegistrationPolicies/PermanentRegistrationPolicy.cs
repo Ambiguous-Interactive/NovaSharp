@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies
     /// Deregistrations are not allowed and registrations of a new descriptor are not allowed
     /// if a descriptor is already registered for that type.
     /// </summary>
-    public class PermanentRegistrationPolicy : IRegistrationPolicy
+    internal class PermanentRegistrationPolicy : IRegistrationPolicy
     {
         /// <summary>
         /// Called to handle the registration or deregistration of a type descriptor. Must return the type descriptor to be registered, or null to remove the registration.

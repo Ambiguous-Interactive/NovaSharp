@@ -22,7 +22,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     /// Reference: Lua 5.3 Manual §6.7 - math.tointeger, math.type, math.ult, math.maxinteger, math.mininteger
     /// were all introduced in Lua 5.3.
     /// </remarks>
-    public sealed class MathVersionCompatibilityTUnitTests
+    internal sealed class MathVersionCompatibilityTUnitTests
     {
         #region math.type availability
 

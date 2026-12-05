@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class NovaSharpHideMemberAttributeTUnitTests
+    internal sealed class NovaSharpHideMemberAttributeTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

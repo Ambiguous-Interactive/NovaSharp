@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     [PlatformDetectorIsolation]
     [ScriptDefaultOptionsIsolation]
     [UserDataIsolation]
-    public sealed class CliIntegrationTUnitTests
+    internal sealed class CliIntegrationTUnitTests
     {
         private static readonly string[] ExecuteHelpCommandArgs = { "-X", "help" };
         private static readonly SemaphoreSlim HardwireDumpSemaphore = new(1, 1);

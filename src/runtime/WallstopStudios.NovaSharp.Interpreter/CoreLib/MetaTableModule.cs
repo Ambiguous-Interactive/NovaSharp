@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// per Lua 5.4 §6.5.
     /// </summary>
     [NovaSharpModule]
-    public static class MetaTableModule
+    internal static class MetaTableModule
     {
         // setmetatable (table, metatable)
         // -------------------------------------------------------------------------------------------------------------------

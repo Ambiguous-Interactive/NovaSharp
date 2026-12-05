@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Loaders
     using WallstopStudios.NovaSharp.Interpreter.REPL;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class ReplInterpreterScriptLoaderTUnitTests
+    internal sealed class ReplInterpreterScriptLoaderTUnitTests
     {
         private const string NovaSharpPathVariable = "NOVASHARP_PATH";
         private static readonly string[] NovaPreferredModulePaths = { "?/fromNova", "alt/?.lua" };

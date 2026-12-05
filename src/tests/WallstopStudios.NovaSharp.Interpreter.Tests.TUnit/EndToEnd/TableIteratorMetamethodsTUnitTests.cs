@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class TableIteratorMetamethodsTUnitTests
+    internal sealed class TableIteratorMetamethodsTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class BinaryDumpTUnitTests
+    internal sealed class BinaryDumpTUnitTests
     {
         [Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]

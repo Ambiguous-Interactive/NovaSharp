@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
-    public sealed class InstructionFieldUsageExtensionsTUnitTests
+    internal sealed class InstructionFieldUsageExtensionsTUnitTests
     {
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments((int)OpCode.TblInitN, 0)]

@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Debugging
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure;
 
-    public sealed class DebuggerActionTUnitTests
+    internal sealed class DebuggerActionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TimeStampUsesInjectedProvider()

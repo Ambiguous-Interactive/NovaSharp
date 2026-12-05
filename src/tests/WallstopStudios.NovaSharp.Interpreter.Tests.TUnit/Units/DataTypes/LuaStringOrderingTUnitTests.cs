@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// <summary>
     /// Locks Lua's byte-order string comparison semantics for relational operators and sorting.
     /// </summary>
-    public sealed class LuaStringOrderingTUnitTests
+    internal sealed class LuaStringOrderingTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

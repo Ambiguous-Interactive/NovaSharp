@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Debugging
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    public sealed class DebuggerRefreshTUnitTests
+    internal sealed class DebuggerRefreshTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// <summary>
     /// Represents the lifecycle state of a mod container.
     /// </summary>
-    public enum ModLoadState
+    internal enum ModLoadState
     {
         /// <summary>
         /// Default/invalid state - should not be used.

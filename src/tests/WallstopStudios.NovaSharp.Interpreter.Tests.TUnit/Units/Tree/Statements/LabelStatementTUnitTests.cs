@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Statement
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Statements;
 
-    public sealed class LabelStatementTUnitTests
+    internal sealed class LabelStatementTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task BuildExitScopesReturnsEmptyWhenEitherBlockIsNull()

@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Platforms
     using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    public sealed class StandardPlatformAccessorTUnitTests
+    internal sealed class StandardPlatformAccessorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ParseFileAccessHandlesModes()

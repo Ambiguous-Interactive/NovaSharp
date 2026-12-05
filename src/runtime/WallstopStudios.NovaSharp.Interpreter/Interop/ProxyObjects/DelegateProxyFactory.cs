@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.ProxyObjects
     /// </summary>
     /// <typeparam name="TProxy">The type of the proxy.</typeparam>
     /// <typeparam name="TTarget">The type of the target.</typeparam>
-    public class DelegateProxyFactory<TProxy, TTarget> : IProxyFactory<TProxy, TTarget>
+    internal class DelegateProxyFactory<TProxy, TTarget> : IProxyFactory<TProxy, TTarget>
         where TProxy : class
         where TTarget : class
     {

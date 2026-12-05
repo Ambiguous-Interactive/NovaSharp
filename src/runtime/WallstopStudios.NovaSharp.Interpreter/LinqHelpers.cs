@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     /// <summary>
     /// LINQ helper methods
     /// </summary>
-    public static class LinqHelpers
+    internal static class LinqHelpers
     {
         /// <summary>
         /// Converts the specified enumerable dynvalues of a given script type to objects of a given type

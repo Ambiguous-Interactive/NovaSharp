@@ -30,7 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Spec
     /// so the fallback is allowed. This behavior will change when NovaSharp targets Lua 5.5+.
     /// </para>
     /// </summary>
-    public sealed class MetamethodLtLeFallbackTUnitTests
+    internal sealed class MetamethodLtLeFallbackTUnitTests
     {
         private const string ScriptWithOnlyLtMetamethod =
             @"

@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.REPL
     /// <summary>
     /// An implementation of <see cref="ReplInterpreter"/> which supports a very basic history of recent input lines.
     /// </summary>
-    public class ReplHistoryInterpreter : ReplInterpreter
+    internal class ReplHistoryInterpreter : ReplInterpreter
     {
         private readonly string[] _history;
         private int _last = -1;

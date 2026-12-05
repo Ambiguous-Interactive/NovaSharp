@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// tests pin the observable results in every position, the metamethod coercion that still
     /// needs that instruction, and the instruction sequence a bytecode-stepping debugger sees.
     /// </summary>
-    public sealed class ComparisonResultTUnitTests
+    internal sealed class ComparisonResultTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

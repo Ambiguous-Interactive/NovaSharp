@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
 
-    public sealed class ReflectionSpecialNamesTUnitTests
+    internal sealed class ReflectionSpecialNamesTUnitTests
     {
         [global::TUnit.Core.Test]
         public void ConstructorThrowsOnNullOrEmpty()

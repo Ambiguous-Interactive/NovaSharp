@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Utilities
     /// <summary>
     /// Path-related helpers that operate on spans to avoid transient string allocations.
     /// </summary>
-    public static class PathSpanExtensions
+    internal static class PathSpanExtensions
     {
         private const char UnixSeparator = '/';
         private const char WindowsSeparator = '\\';

@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// Class used to support "tail" continuations - a way for C# / Lua interaction which supports
     /// coroutine yielding (at the expense of a LOT of added complexity in calling code).
     /// </summary>
-    public class TailCallData
+    internal class TailCallData
     {
         private LuaValue[] _args = Array.Empty<LuaValue>();
         private LuaValue _errorHandlerBeforeUnwind = LuaValue.Nil;

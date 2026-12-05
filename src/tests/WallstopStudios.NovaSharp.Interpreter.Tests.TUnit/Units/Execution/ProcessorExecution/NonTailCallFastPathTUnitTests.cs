@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     /// Exercises the ordinary non-tail Lua call path, including multi-value arguments,
     /// callable-table fallback, CLR callback fallback, and nested Lua calls.
     /// </summary>
-    public sealed class NonTailCallFastPathTUnitTests
+    internal sealed class NonTailCallFastPathTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

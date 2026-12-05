@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
     /// <summary>
     /// Minimal abstraction over time retrieval so runtime surfaces can be unit tested without wall-clock delays.
     /// </summary>
-    public interface ITimeProvider
+    internal interface ITimeProvider
     {
         /// <summary>
         /// Gets the current UTC time.

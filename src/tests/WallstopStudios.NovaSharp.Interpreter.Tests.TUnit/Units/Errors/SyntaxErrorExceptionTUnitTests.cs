@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Errors
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    public sealed class SyntaxErrorExceptionTUnitTests
+    internal sealed class SyntaxErrorExceptionTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

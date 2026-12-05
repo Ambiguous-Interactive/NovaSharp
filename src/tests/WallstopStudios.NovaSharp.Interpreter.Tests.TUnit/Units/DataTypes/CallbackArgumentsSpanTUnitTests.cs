@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// Tests for <see cref="CallbackArguments"/> span-based access methods
     /// (TryGetSpan, CopyTo).
     /// </summary>
-    public sealed class CallbackArgumentsSpanTUnitTests
+    internal sealed class CallbackArgumentsSpanTUnitTests
     {
         // Helper struct to capture span test results (spans can't be used in async methods in C# 12)
         private readonly struct TryGetSpanResult

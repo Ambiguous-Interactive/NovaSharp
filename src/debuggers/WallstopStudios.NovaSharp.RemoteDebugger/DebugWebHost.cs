@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger
     /// Serves the remote debugger HTML, SWF, and JavaScript assets over HTTP so the client UI
     /// can connect to a running script instance.
     /// </summary>
-    public class DebugWebHost : HttpServer
+    internal class DebugWebHost : HttpServer
     {
         public DebugWebHost(int port, Utf8TcpServerOptions options)
             : base(port, options)

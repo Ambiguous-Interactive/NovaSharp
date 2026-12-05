@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     using WallstopStudios.NovaSharp.Interpreter.Tree.Expressions;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
 
-    public sealed class SymbolRefExpressionTUnitTests
+    internal sealed class SymbolRefExpressionTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task VarArgsAreRejectedInsideDynamicExpressions()

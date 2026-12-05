@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData;
     using WallstopStudios.NovaSharp.Interpreter.Tests.Units;
 
-    public sealed class EnumerableWrapperTUnitTests
+    internal sealed class EnumerableWrapperTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task ConvertIteratorExposesCallableUserData()

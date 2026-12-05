@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// Class implementing error handling Lua functions (pcall and xpcall)
     /// </summary>
     [NovaSharpModule]
-    public static class ErrorHandlingModule
+    internal static class ErrorHandlingModule
     {
         [ThreadStatic]
         private static CallbackFunction PcallContinuationCallback;

@@ -8,7 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Compatibility
     /// When NovaSharp adopts a new Lua version as the default, only <see cref="CurrentDefault"/> needs updating.
     /// All code using <see cref="Resolve"/> will automatically pick up the change.
     /// </remarks>
-    public static class LuaVersionDefaults
+    internal static class LuaVersionDefaults
     {
         /// <summary>
         /// The concrete Lua version that <see cref="LuaCompatibilityVersion.Latest"/> resolves to.

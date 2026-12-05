@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 
     [ScriptGlobalOptionsIsolation]
     [UserDataIsolation]
-    public sealed class DispatchingUserDataDescriptorTUnitTests
+    internal sealed class DispatchingUserDataDescriptorTUnitTests
     {
         private const string IndexerGetterName = "get_Item";
         private const string IndexerSetterName = "set_Item";

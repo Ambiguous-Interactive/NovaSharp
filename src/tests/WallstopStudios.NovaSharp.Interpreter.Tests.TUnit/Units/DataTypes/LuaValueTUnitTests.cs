@@ -16,7 +16,7 @@ using WallstopStudios.NovaSharp.Interpreter.Modules;
 /// The value keeps the raw 64-bit number payload and its integer/float subtype in the value
 /// itself so the struct stays at 24 bytes on 64-bit targets.
 /// </summary>
-public sealed class LuaValueTUnitTests
+internal sealed class LuaValueTUnitTests
 {
     /// <summary>
     /// Representative integer and IEEE 754 payloads that must survive the compact storage

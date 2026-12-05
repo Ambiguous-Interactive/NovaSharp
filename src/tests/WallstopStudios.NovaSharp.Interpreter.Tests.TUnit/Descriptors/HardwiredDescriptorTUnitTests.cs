@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
 
     [ScriptGlobalOptionsIsolation]
     [UserDataIsolation]
-    public sealed class HardwiredDescriptorTUnitTests
+    internal sealed class HardwiredDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task HardwiredMemberDescriptorReturnsConvertedValue()

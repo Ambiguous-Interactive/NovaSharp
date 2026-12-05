@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
     /// <summary>
     /// Class managing modules (mostly as extension methods)
     /// </summary>
-    public static class ModuleRegister
+    internal static class ModuleRegister
     {
         private static readonly ConditionalWeakTable<
             Type,

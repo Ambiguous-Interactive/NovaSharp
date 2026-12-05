@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// Regression tests for VM correctness and state protection.
     /// These tests verify that external code cannot corrupt internal VM state.
     /// </summary>
-    public sealed class VmCorrectnessRegressionTUnitTests
+    internal sealed class VmCorrectnessRegressionTUnitTests
     {
         /// <summary>
         /// Verifies that a value read out of an upvalue is a snapshot: rebinding the upvalue

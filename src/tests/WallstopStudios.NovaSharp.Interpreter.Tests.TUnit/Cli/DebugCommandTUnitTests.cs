@@ -13,7 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
     using static NovaSharp.Interpreter.Tests.TUnit.Cli.CliTestHelpers;
 
-    public sealed class DebugCommandTUnitTests
+    internal sealed class DebugCommandTUnitTests
     {
         private static readonly SemaphoreSlim DebugCommandGate = new(1, 1);
 

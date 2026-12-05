@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.RemoteDebugger.Threading
     /// Thread-safe channel that blocks dequeuers until items arrive and supports cooperative shutdown.
     /// </summary>
     /// <typeparam name="T">Item type.</typeparam>
-    public class BlockingChannel<T>
+    internal class BlockingChannel<T>
     {
         private readonly Queue<T> _queue = new();
         private bool _stopped;

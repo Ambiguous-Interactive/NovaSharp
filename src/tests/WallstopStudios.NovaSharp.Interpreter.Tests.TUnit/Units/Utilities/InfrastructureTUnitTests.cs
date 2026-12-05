@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
-    public sealed class InfrastructureTUnitTests
+    internal sealed class InfrastructureTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task PerformanceResultFormatsCounters()

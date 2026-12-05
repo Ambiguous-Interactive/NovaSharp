@@ -44,13 +44,13 @@ namespace Fixtures
                 case @"__tostring":
                     if (args.Length != 0)
                     {
-                        throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua member '__tostring' expects 0 argument(s).");
+                        throw new global::NovaSharp.LuaRuntimeException(@"Lua member '__tostring' expects 0 argument(s).");
                     }
                     return global::NovaSharp.LuaValue.FromString(instance.Describe());
                 case @"move":
                     if (args.Length != 2)
                     {
-                        throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua member 'move' expects 2 argument(s).");
+                        throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'move' expects 2 argument(s).");
                     }
                     return global::NovaSharp.LuaValue.FromInteger((long)instance.Move(checked((int)args[0].AsInteger()), checked((int)args[1].AsInteger())));
             }
@@ -67,7 +67,7 @@ namespace Fixtures
             }
             if (args.Length != 2)
             {
-                throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua metamethod '__index' expects 2 argument(s).");
+                throw new global::NovaSharp.LuaRuntimeException(@"Lua metamethod '__index' expects 2 argument(s).");
             }
             if (args[1].Kind != global::NovaSharp.LuaKind.String)
             {
@@ -95,11 +95,11 @@ namespace Fixtures
             }
             if (args.Length != 3)
             {
-                throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua metamethod '__newindex' expects 3 argument(s).");
+                throw new global::NovaSharp.LuaRuntimeException(@"Lua metamethod '__newindex' expects 3 argument(s).");
             }
             if (args[1].Kind != global::NovaSharp.LuaKind.String)
             {
-                throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua member keys must be strings.");
+                throw new global::NovaSharp.LuaRuntimeException(@"Lua member keys must be strings.");
             }
 
             string key = args[1].AsString();
@@ -113,7 +113,7 @@ namespace Fixtures
                     return global::NovaSharp.LuaValue.Nil;
             }
 
-            throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(global::System.String.Concat(@"Lua member '", key, @"' is not writable."));
+            throw new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@"Lua member '", key, @"' is not writable."));
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]

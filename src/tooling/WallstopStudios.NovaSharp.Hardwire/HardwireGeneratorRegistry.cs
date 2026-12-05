@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Hardwire
     /// <summary>
     /// Maintains the registry of available hardwire generators and provides discovery helpers.
     /// </summary>
-    public static class HardwireGeneratorRegistry
+    internal static class HardwireGeneratorRegistry
     {
         private static readonly Dictionary<string, IHardwireGenerator> Generators = new(
             StringComparer.Ordinal

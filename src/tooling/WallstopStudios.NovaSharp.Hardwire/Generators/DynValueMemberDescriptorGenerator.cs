@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Hardwire.Generators
     /// <summary>
     /// Generates descriptors for constant <see cref="LuaValue"/> members.
     /// </summary>
-    public class DynValueMemberDescriptorGenerator : IHardwireGenerator
+    internal class DynValueMemberDescriptorGenerator : IHardwireGenerator
     {
         /// <inheritdoc />
         public string ManagedType => typeof(DynValueMemberDescriptor).FullName;

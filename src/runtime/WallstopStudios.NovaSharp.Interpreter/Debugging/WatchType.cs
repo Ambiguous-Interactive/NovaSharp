@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// <summary>
     /// Enumeration of the possible watch types
     /// </summary>
-    public enum WatchType
+    internal enum WatchType
     {
         /// <summary>
         /// A real variable watch

@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
 
-    public sealed class RuntimeScopeBlockTUnitTests
+    internal sealed class RuntimeScopeBlockTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DefaultsUseEmptyToBeClosedArray()

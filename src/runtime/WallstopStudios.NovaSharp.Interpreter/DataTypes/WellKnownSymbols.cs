@@ -3,7 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// <summary>
     /// Constants of well known "symbols" in the NovaSharp grammar
     /// </summary>
-    public static class WellKnownSymbols
+    internal static class WellKnownSymbols
     {
         /// <summary>
         /// The variadic argument symbol ("...")

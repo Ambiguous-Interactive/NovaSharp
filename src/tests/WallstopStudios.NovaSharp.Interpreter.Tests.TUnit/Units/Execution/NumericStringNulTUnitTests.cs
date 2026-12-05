@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// <summary>
     /// Verifies version-specific NUL handling in Lua numeric coercions.
     /// </summary>
-    public sealed class NumericStringNulTUnitTests
+    internal sealed class NumericStringNulTUnitTests
     {
         /// <summary>Exercises numeric coercion with valid, leading, embedded, and trailing NUL inputs.</summary>
         [Test]

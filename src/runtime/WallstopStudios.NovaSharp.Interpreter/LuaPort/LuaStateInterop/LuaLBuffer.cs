@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
 
     using System.Text;
 
-    public class LuaLBuffer
+    internal class LuaLBuffer
     {
         public StringBuilder StringBuilder { get; private set; }
         public LuaState LuaState { get; private set; }

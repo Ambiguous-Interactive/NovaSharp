@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [UserDataIsolation]
-    public sealed class SimpleTUnitTests
+    internal sealed class SimpleTUnitTests
     {
         [global::TUnit.Core.Test]
         [AllLuaVersions]

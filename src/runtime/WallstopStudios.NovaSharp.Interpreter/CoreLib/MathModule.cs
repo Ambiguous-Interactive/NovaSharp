@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// generation, and integer utilities. This module backs the global `math` table.
     /// </summary>
     [NovaSharpModule(Namespace = "math")]
-    public static class MathModule
+    internal static class MathModule
     {
         [NovaSharpModuleConstant(Name = "pi")]
         public const double PI = Math.PI;

@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Debugging
     /// <summary>
     /// Interface for debuggers to implement, in order to provide debugging facilities to Scripts.
     /// </summary>
-    public interface IDebugger
+    internal interface IDebugger
     {
         /// <summary>
         /// Gets the debugger caps.

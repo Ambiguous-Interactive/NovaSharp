@@ -5,7 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Diagnostics
     /// <summary>
     /// Enumeration of the possible performance counters
     /// </summary>
-    public enum PerformanceCounter
+    internal enum PerformanceCounter
     {
         /// <summary>
         /// Measures the time spent parsing the source creating the AST

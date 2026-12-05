@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using global::TUnit.Core;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
-    public sealed class RefIdObjectTUnitTests
+    internal sealed class RefIdObjectTUnitTests
     {
         private const int MonotonicSampleCount = 10_000;
 

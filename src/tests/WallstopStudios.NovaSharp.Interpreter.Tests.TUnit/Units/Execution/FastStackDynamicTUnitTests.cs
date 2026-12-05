@@ -4,7 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
-    public sealed class FastStackDynamicTUnitTests
+    internal sealed class FastStackDynamicTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task PushPeekAndPopOperateOnTopOfStack()

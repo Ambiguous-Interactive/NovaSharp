@@ -6,7 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     /// <summary>
     /// Represents the result of a mod operation (load, unload, reload).
     /// </summary>
-    public sealed class ModOperationResult
+    internal sealed class ModOperationResult
     {
         /// <summary>
         /// Gets a value indicating whether the operation succeeded.

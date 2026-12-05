@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     /// </summary>
     [ScriptGlobalOptionsIsolation]
     [ScriptDefaultOptionsIsolation]
-    public sealed class ScriptDefaultOptionsTUnitTests
+    internal sealed class ScriptDefaultOptionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task DefaultOptionsScriptLoaderPersistsAcrossNewScripts()

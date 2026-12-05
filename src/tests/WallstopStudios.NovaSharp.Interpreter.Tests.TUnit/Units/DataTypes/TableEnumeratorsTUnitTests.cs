@@ -12,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     /// Tests for <see cref="TablePairsEnumerator"/>, <see cref="TableKeysEnumerator"/>,
     /// <see cref="TableValuesEnumerator"/>, and <see cref="TableNonNilPairsEnumerator"/>.
     /// </summary>
-    public sealed class TableEnumeratorsTUnitTests
+    internal sealed class TableEnumeratorsTUnitTests
     {
         #region TablePairsEnumerator Tests
 
