@@ -160,8 +160,10 @@ the GitHub interaction workflow.
 ## Verification
 
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full`: 17,018 passed, 0 failed, after the third
-  review's fixes (17,003 before the review fixes). The RemoteDebugger TUnit suite: 74
+- `./scripts/test/quick.sh --full`: 17,018 passed, 0 failed, on the final
+  runtime code (after the fourth review's fixes; 17,003 before any review
+  fixes). The last commit changed only tests, a doc comment, and this log; its
+  focused run is below. The RemoteDebugger TUnit suite: 74
   passed, 0 failed.
 - The first full run had 28 failures: 16 generator tests (the CS0122 regression
   above), 8 Unity loader and platform-detection tests plus 1 visibility test

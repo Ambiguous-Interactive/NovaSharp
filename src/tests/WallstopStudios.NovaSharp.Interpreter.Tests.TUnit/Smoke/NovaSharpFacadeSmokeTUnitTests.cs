@@ -262,6 +262,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                     (context, args) => context.Engine.Call(relay, args[0]),
                     "relayTwice"
                 ),
+                lua.CreateCallback(
+                    (context, args) => args[0].AsFunction().Call(),
+                    "relayFunctionCall"
+                ),
+                lua.CreateCallback(
+                    (context, args) =>
+                        context.Engine.Compile("local spin = ...; return spin()").Run(args[0]),
+                    "relayChunk"
+                ),
             };
 
             foreach (LuaValue relayUnderTest in relays)

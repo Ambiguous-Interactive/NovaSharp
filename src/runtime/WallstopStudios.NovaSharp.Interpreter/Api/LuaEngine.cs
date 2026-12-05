@@ -442,11 +442,14 @@ namespace NovaSharp
         /// <remarks>
         /// When a nested call on this engine failed, the new error carries that call's Lua error
         /// value, so it keeps unwinding unchanged, as it would through a Lua function. A nested
-        /// sandbox violation on this engine stays a sandbox violation with the same details, so it
-        /// behaves as if it had happened in this call. Values and violations from another engine
-        /// never cross into this one; those errors carry only the message, and errors the host
-        /// created itself carry the host's message. Messages never include the host-facing
-        /// compatibility suffix.
+        /// sandbox violation that this engine translated stays a sandbox violation with the same
+        /// details, so it behaves as if it had happened in this call; a violation translated by
+        /// another engine crosses only as a message, even if it started here. Error values follow
+        /// the facade's ownership rule for every value: one this engine owns, or one nothing owns
+        /// (strings, numbers, booleans, nil), propagates unchanged, while another engine's tables,
+        /// functions, userdata, and coroutines cross only as the message. Errors the host created
+        /// itself carry the host's message. Messages never include the host-facing compatibility
+        /// suffix.
         /// </remarks>
         private ScriptRuntimeException CreateCallbackError(LuaException exception)
         {
