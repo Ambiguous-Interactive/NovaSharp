@@ -398,13 +398,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
         }
 
         [global::TUnit.Core.Test]
-        public async Task ParseRejectsUnicodeLineSeparatorsInComments()
+        public async Task ParseRejectsUnicodeLineSeparatorsInLineComments()
         {
             string[] invalid =
             {
                 "// note\u2028{ \"name\": \"mod\" }",
                 "// note\u2029{ \"name\": \"mod\" }",
-                "/* note\u2028 */ { \"name\": \"mod\" }",
             };
 
             foreach (string json in invalid)
@@ -418,6 +417,55 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
                 await Assert.That(manifest).IsNull().ConfigureAwait(false);
                 await Assert.That(error).Contains("separator").ConfigureAwait(false);
             }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseAcceptsUnicodeSeparatorsInBlockComments()
+        {
+            string[] valid =
+            {
+                "/* note\u2028 */ { \"name\": \"mod\" }",
+                "/* note\u2029 */ { \"name\": \"mod\" }",
+            };
+
+            foreach (string json in valid)
+            {
+                ModManifest manifest = ModManifest.Parse(json);
+                await Assert.That(manifest.Name).IsEqualTo("mod").ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseRejectsRawUnpairedSurrogates()
+        {
+            string[] invalid =
+            {
+                "{ \"name\": \"" + '\uD800' + "\" }",
+                "{ \"name\": \"" + '\uDC00' + "\" }",
+                "{ \"name\": \"" + '\uD800' + "x\" }",
+            };
+
+            foreach (string json in invalid)
+            {
+                bool parsed = ModManifest.TryParse(
+                    json,
+                    out ModManifest manifest,
+                    out string error
+                );
+                await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+                await Assert.That(manifest).IsNull().ConfigureAwait(false);
+                await Assert.That(error).Contains("surrogate").ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ParseAcceptsRawSurrogatePairs()
+        {
+            ModManifest manifest = ModManifest.Parse(
+                "{ \"name\": \"" + char.ConvertFromUtf32(0x1F600) + "\" }"
+            );
+
+            await Assert.That(manifest.Name).IsEqualTo("\U0001F600").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

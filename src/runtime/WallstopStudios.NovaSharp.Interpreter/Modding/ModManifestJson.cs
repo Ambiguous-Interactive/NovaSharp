@@ -47,7 +47,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 throw new ArgumentException("Manifest JSON cannot be empty.", nameof(json));
             }
 
+            ValidateRawText(json);
             return new Reader(json).ReadManifest();
+        }
+
+        private static void ValidateRawText(string text)
+        {
+            for (int index = 0; index < text.Length; index++)
+            {
+                char character = text[index];
+                if (char.IsHighSurrogate(character))
+                {
+                    if (index + 1 >= text.Length || !char.IsLowSurrogate(text[index + 1]))
+                    {
+                        throw new InvalidDataException(
+                            "Manifest JSON contains an unpaired UTF-16 surrogate."
+                        );
+                    }
+
+                    index++;
+                }
+                else if (char.IsLowSurrogate(character))
+                {
+                    throw new InvalidDataException(
+                        "Manifest JSON contains an unpaired UTF-16 surrogate."
+                    );
+                }
+            }
         }
 
         /// <summary>
@@ -841,11 +867,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                             _index += 2;
                             closed = true;
                             break;
-                        }
-
-                        if (_text[_index] == '\u2028' || _text[_index] == '\u2029')
-                        {
-                            throw Error("invalid line separator in comment");
                         }
 
                         _index++;

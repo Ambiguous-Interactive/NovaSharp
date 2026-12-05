@@ -57,7 +57,10 @@ every Unity consumer paid for them and could collide with host-provided copies.
   diagnostics, root-inclusive depth counting, unbounded stream reads (a
   >1 MiB manifest test prevents introducing a new cap), and unpaired surrogate
   escapes inside skipped unknown values (still accepted, matching the previous
-  serializer, which never decodes skipped values).
+  serializer, which never decodes skipped values), raw unpaired UTF-16
+  surrogates in `Parse` input (rejected, as the previous serializer's strict
+  transcode did), and U+2028/U+2029 in block comments (accepted, matching the
+  serializer; still rejected in line comments).
 - Fixed a pre-existing parallel-console race surfaced by CI:
   `ConsoleRedirectionScope` now uses the existing `ThreadSafeStringWriter`
   instead of a plain `StringWriter`, matching `ConsoleCaptureScope`.
@@ -87,8 +90,8 @@ The remaining payload is the interpreter, infrastructure, ZString, and ZString's
 
 ## Verification
 
-- `./scripts/test/quick.sh` — **16,907 passed, 0 failed**.
-- Focused `ModManifest` 45/45 and `RuntimeDependencySurface` 1/1.
+- `./scripts/test/quick.sh` — **16,910 passed, 0 failed**.
+- Focused `ModManifest` 48/48 and `RuntimeDependencySurface` 1/1.
 - Interpreter assembly references: `netstandard`,
   `WallstopStudios.NovaSharp.Interpreter.Infrastructure`, `ZString` only.
 - `bash scripts/packaging/build-unity-package.sh` — package built; runtime folder
