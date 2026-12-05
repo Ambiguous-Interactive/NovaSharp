@@ -79,8 +79,9 @@ branches for the new instructions.
   `test_every_runtime_assembly_tracks_its_public_api` fails for any `src/runtime`
   project without them. Generating the inventory exposed nine implementation
   types (dump reader/writer, `UndisposableStream`, `Xoshiro256StarStar`, the Lua
-  5.1 and 5.4 random providers, and the `System*` default providers) that no
-  public signature or non-test project uses; they are now internal, shrinking the
+  5.1 and 5.4 random providers, and the `System*` default providers) that appear
+  in no public signature. Only the Interpreter (a friend assembly) and tests use
+  them. They are now internal, shrinking the
   assembly's public surface from 152 to 46 entries. The host-facing interfaces and
   deterministic providers stay public.
 
