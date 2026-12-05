@@ -182,3 +182,14 @@ its −7.1% in the first batch was noise.
   for a `__close` error at the end of an iteration.
 - #315: the devcontainer's Lua 5.4.4 still reports the two known comparison
   mismatches that CI's 5.4.7 does not.
+
+## Local snags
+
+- Fixed: the test-writing skill told agents to run `quick.sh TestMethodName`
+  right after adding a test, which reuses the cached test build. It now uses
+  `--full`; a stale focused run cost a cycle this session.
+- Filed #328: `pre-commit.sh` restages whole C# files, so a partially staged
+  file is committed whole. Splitting `ProcessorTestHooks.cs` between the #318
+  and #314 commits needed a temporary single-hunk working copy.
+- Filed #329: non-interactive shells lack `$HOME/.dotnet` on `PATH`, so
+  `git push` fails the pre-push SDK check until the documented export is set.
