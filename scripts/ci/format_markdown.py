@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -104,15 +105,16 @@ def git_visible_markdown_files(root: Path) -> set[Path] | None:
         return None
 
     return {
-        (root / entry).resolve()
-        for entry in result.stdout.decode("utf-8").split("\0")
+        (root / os.fsdecode(entry)).resolve()
+        for entry in result.stdout.split(b"\0")
         if entry
     }
 
 
 def iter_markdown_files(targets: Sequence[str] | None, include_skipped: bool) -> List[Path]:
     paths: List[Path] = []
-    visible = git_visible_markdown_files(REPO_ROOT)
+    # Only the repository-wide walk filters by git; explicitly named folders are walked whole.
+    visible = git_visible_markdown_files(REPO_ROOT) if not targets else None
 
     if not targets:
         roots = [REPO_ROOT]

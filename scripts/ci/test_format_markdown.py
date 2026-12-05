@@ -51,6 +51,27 @@ Text
 
             self.assertEqual(visible, {root / "tracked.md", root / "untracked.md"})
 
+    def test_repository_walk_skips_gitignored_markdown(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory).resolve()
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / ".gitignore").write_text("scratch/\n", encoding="utf-8")
+            (root / "guide.md").write_text("# Guide\n", encoding="utf-8")
+            (root / "scratch").mkdir()
+            (root / "scratch" / "ignored.md").write_text("# Ignored\n", encoding="utf-8")
+
+            original_root = format_markdown.REPO_ROOT
+            format_markdown.REPO_ROOT = root
+            try:
+                walked = format_markdown.iter_markdown_files(None, include_skipped=False)
+                named = format_markdown.iter_markdown_files(["scratch"], include_skipped=False)
+            finally:
+                format_markdown.REPO_ROOT = original_root
+
+            self.assertEqual(walked, [root / "guide.md"])
+            # An explicitly named folder is walked whole, even when gitignored.
+            self.assertEqual(named, [root / "scratch" / "ignored.md"])
+
     def test_git_visibility_is_unavailable_outside_a_checkout(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory).resolve()
