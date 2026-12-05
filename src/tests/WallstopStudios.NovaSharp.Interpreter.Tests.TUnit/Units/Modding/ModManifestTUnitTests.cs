@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
 {
     using System;
+    using System.Globalization;
     using System.IO;
     using System.Text;
     using System.Threading.Tasks;
@@ -601,6 +602,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
             ModManifest manifest = ModManifest.Load(stream);
 
             await Assert.That(manifest.Name).IsEqualTo("spaced").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadReportsPositionsRelativeToTheOriginalStream()
+        {
+            string trimmed = "{ \"name\": 5 }";
+            bool parsed = ModManifest.TryParse(trimmed, out _, out string relativeError);
+            await Assert.That(parsed).IsFalse().ConfigureAwait(false);
+
+            const string marker = "character ";
+            int start = relativeError.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+            int end = relativeError.IndexOf(':', start);
+            int relativePosition = int.Parse(
+                relativeError.AsSpan(start, end - start),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture
+            );
+
+            using MemoryStream stream = new(Encoding.UTF8.GetBytes("   " + trimmed));
+            InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+                ModManifest.Load(stream)
+            );
+
+            await Assert
+                .That(error.Message)
+                .Contains(
+                    "character "
+                        + (relativePosition + 3).ToString(CultureInfo.InvariantCulture)
+                        + ":"
+                )
+                .ConfigureAwait(false);
         }
     }
 }

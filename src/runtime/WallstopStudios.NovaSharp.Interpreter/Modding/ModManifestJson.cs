@@ -88,7 +88,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 throw new ArgumentNullException(nameof(stream));
             }
 
-            byte[] first = ReadFirstSignificantBytes(stream);
+            byte[] first = ReadFirstSignificantBytes(stream, out int skipped);
             if (first.Length == 0)
             {
                 throw new InvalidDataException("Manifest JSON resolved to an empty document.");
@@ -110,51 +110,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 throw new InvalidDataException("Manifest JSON resolved to an empty document.");
             }
 
-            return new Reader(text).ReadManifest();
+            return new Reader(text, skipped).ReadManifest();
         }
 
         /// <summary>
         /// Consumes a UTF-8 BOM and leading JSON whitespace, returning the first
         /// significant byte. Whitespace is dropped instead of buffered so a large
-        /// prefix does not become part of the document string.
+        /// prefix does not become part of the document string; its length is
+        /// reported through <paramref name="skipped"/> so diagnostics still point
+        /// at the original stream position.
         /// </summary>
-        private static byte[] ReadFirstSignificantBytes(Stream stream)
+        private static byte[] ReadFirstSignificantBytes(Stream stream, out int skipped)
         {
-            int first = stream.ReadByte();
-            if (first < 0)
-            {
-                return EmptyBytes;
-            }
+            skipped = 0;
+            bool firstByte = true;
 
-            if (first == 0xEF)
-            {
-                int second = stream.ReadByte();
-                int third = stream.ReadByte();
-                if (second == 0xBB && third == 0xBF)
-                {
-                    return ReadFirstSignificantBytesAfterBom(stream);
-                }
-
-                if (second < 0 || third < 0)
-                {
-                    throw new InvalidDataException("Manifest JSON is not valid UTF-8.");
-                }
-
-                // Not a BOM. Keep the three bytes; strict decoding and the parser
-                // decide whether this is valid UTF-8 and valid JSON.
-                return new[] { (byte)first, (byte)second, (byte)third };
-            }
-
-            if (!IsJsonWhitespaceByte(first))
-            {
-                return new[] { (byte)first };
-            }
-
-            return ReadFirstSignificantBytesAfterBom(stream);
-        }
-
-        private static byte[] ReadFirstSignificantBytesAfterBom(Stream stream)
-        {
             while (true)
             {
                 int value = stream.ReadByte();
@@ -163,10 +133,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                     return EmptyBytes;
                 }
 
+                if (firstByte)
+                {
+                    firstByte = false;
+                    if (value == 0xEF)
+                    {
+                        int second = stream.ReadByte();
+                        int third = stream.ReadByte();
+                        if (second == 0xBB && third == 0xBF)
+                        {
+                            continue;
+                        }
+
+                        if (second < 0 || third < 0)
+                        {
+                            throw new InvalidDataException("Manifest JSON is not valid UTF-8.");
+                        }
+
+                        // Not a BOM. Keep the three bytes; strict decoding and the
+                        // parser decide whether this is valid UTF-8 and valid JSON.
+                        return new[] { (byte)value, (byte)second, (byte)third };
+                    }
+                }
+
                 if (!IsJsonWhitespaceByte(value))
                 {
                     return new[] { (byte)value };
                 }
+
+                skipped++;
             }
         }
 
@@ -214,12 +209,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
         private sealed class Reader
         {
             private readonly string _text;
+            private readonly int _baseOffset;
             private int _index;
             private int _depth = 1;
 
-            internal Reader(string text)
+            internal Reader(string text, int baseOffset = 0)
             {
                 _text = text;
+                _baseOffset = baseOffset;
             }
 
             /// <summary>
@@ -969,7 +966,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 return new InvalidDataException(
                     string.Concat(
                         "Manifest JSON error at character ",
-                        _index.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        (_index + _baseOffset).ToString(
+                            System.Globalization.CultureInfo.InvariantCulture
+                        ),
                         ": ",
                         message,
                         "."
