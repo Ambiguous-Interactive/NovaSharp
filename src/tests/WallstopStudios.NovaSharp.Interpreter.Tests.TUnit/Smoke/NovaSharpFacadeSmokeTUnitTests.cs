@@ -121,6 +121,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task CallbackPropagatesNestedRuntimeErrorUnchanged(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            using LuaEngine lua = LuaEngine.Create(options);
+            lua.Run("function broken() local t; return t.x end");
+            LuaFunction broken = lua.Globals["broken"].AsFunction();
+            lua.Globals["relay"] = lua.CreateCallback(
+                (context, args) => context.Engine.Call(broken),
+                "relay"
+            );
+
+            string[] errors = lua.Run(
+                    "local _, direct = pcall(broken) "
+                        + "local _, relayed = pcall(relay) "
+                        + "local _, wrapped = pcall(function() relay() end) "
+                        + "return direct .. '\\n' .. relayed .. '\\n' .. wrapped"
+                )
+                .AsString()
+                .Split('\n');
+
+            await Assert.That(errors.Length).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(errors[0]).Contains("attempt to index").ConfigureAwait(false);
+            await Assert.That(errors[1]).IsEqualTo(errors[0]).ConfigureAwait(false);
+            await Assert.That(errors[2]).IsEqualTo(errors[0]).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CallbackDoesNotPassAnotherEnginesErrorValue(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            using LuaEngine lua = LuaEngine.Create(options);
+            using LuaEngine other = LuaEngine.Create(options);
+            other.Run("function thrower() error({ code = 7 }) end");
+            LuaFunction foreignThrower = other.Globals["thrower"].AsFunction();
+            lua.Globals["relay"] = lua.CreateCallback(
+                (context, args) => other.Call(foreignThrower),
+                "relay"
+            );
+
+            LuaValue result = lua.Run("local ok, err = pcall(relay) return type(err)");
+
+            await Assert.That(result.AsString()).IsEqualTo("string").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CompileReturnsReusableChunkAcrossAllVersions(
             LuaCompatibilityVersion version
         )
