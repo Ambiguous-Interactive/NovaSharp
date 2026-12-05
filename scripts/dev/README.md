@@ -6,6 +6,7 @@ The scripts in this folder keep local commits tidy by auto-fixing formatting iss
 
 - `pre-commit.sh` — Comprehensive pre-commit hook that runs auto-fixes and validation checks (see details below).
 - `install-hooks.sh` — Configures `core.hooksPath` to `.githooks` so Git invokes the shared `pre-commit` hook from this repository.
+- `check-dotnet-sdk.sh` — Fails with setup guidance when `dotnet` on `PATH` cannot resolve the SDK pinned in `global.json`. The pre-commit and pre-push hooks run it before any `dotnet` command, so a stale devcontainer image reports the SDK mismatch instead of a misleading tool or formatting failure.
 - `github-auth-session.sh` — Silently reads a GitHub PAT and exports it as `GH_TOKEN` for the current shell session without writing it to disk.
 - `github-auth-container.sh` — Stores a GitHub PAT in the GitHub CLI configuration so `gh` and HTTPS Git operations work in every shell in the current container.
 

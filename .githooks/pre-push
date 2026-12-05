@@ -44,6 +44,12 @@ repo_root="$(git rev-parse --show-toplevel 2>&1)" || {
 
 cd "$repo_root"
 
+# The dotnet-based checks below report a missing or mismatched SDK as a tool failure.
+if ! bash ./scripts/dev/check-dotnet-sdk.sh; then
+  log_error ".NET SDK check failed - see the guidance above"
+  exit 1
+fi
+
 # -----------------------------------------------------------------------------
 # Check 1: CSharpier format check
 # -----------------------------------------------------------------------------
