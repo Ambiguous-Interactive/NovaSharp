@@ -33,6 +33,17 @@ When capturing new data, replace the entire `### NovaSharp Latest` section inste
 - When the cadence run produces no changes, add a short note to the release journal or sprint recap so the team can confirm the guardrail fired.
 - If regressions are observed, file an issue tagged `performance-regression` within the same working session to keep the trail warm.
 
+### CPU A/B Probes
+
+Ad-hoc A/B probes that time `CompiledScript.Execute()` with `Process.TotalProcessorTime`
+must not pin the process to a single core. The tiered JIT promotes methods on a background
+thread; with one core the busy VM thread starves it, so the opcode helpers called from
+`ProcessingLoopCore` stay at Tier0 for seconds (an empty 31,000-iteration `for` loop measured
+3.7 ms pinned to one core versus 0.83 ms on two). Pin to at least two cores (for example
+`taskset -c 2,3`) and warm up for at least a second, or set `DOTNET_TieredCompilation=0` for a
+deterministic fully optimized A/B. Confirm the tier with `DOTNET_JitDisasmSummary=1 DOTNET_JitStdOutFile=<file>`; a run whose summary shows no `Tier1` lines measured unoptimized
+helpers. Alternate baseline and branch builds in the same session and report the best of each.
+
 ### Comparison Runs
 
 - Summarize NLua parity measurements in `docs/Performance.md` by updating the comparison tables and noting the timestamp in the commit message.
