@@ -1,6 +1,7 @@
-# Session 261 — Fused numeric-for back edge, scope-instruction elision, abort-safe entry, runtime API inventory
+# Session 261 — Fused numeric and generic for loops, scope-instruction elision, abort-safe entry, runtime API inventory
 
 Issues: [#314](https://github.com/Ambiguous-Interactive/NovaSharp/issues/314),
+[#320](https://github.com/Ambiguous-Interactive/NovaSharp/issues/320),
 [#318](https://github.com/Ambiguous-Interactive/NovaSharp/issues/318),
 [#319](https://github.com/Ambiguous-Interactive/NovaSharp/issues/319),
 [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
@@ -30,6 +31,16 @@ branches for the new instructions.
   A finished loop no longer computes the final increment (the exit pops the
   controls), as in reference Lua. The chunk dump version is now `0x152`; `Incr`'s
   opcode value is retired.
+- **Fused generic-for iteration (#320).** `ExpTuple` + `Call` became `IterCall`
+  (reference Lua's `OP_TFORCALL`), and the per-variable `StoreLcl`s, `Pop`,
+  `Local`, `IterUpd`, and `JNil` became `IterLoop` (`OP_TFORLOOP`): it pops the
+  results, exits on a nil first result, and otherwise records the control value
+  and assigns every variable as a fresh local. Without to-be-closed body locals,
+  `Enter` runs once before the loop top because the back edge's `Leave` already
+  clears the scope; with them, `Enter` stays per iteration to re-register the
+  closers. An empty iteration now dispatches four instructions instead of
+  `9 + n` for `n` variables (`GenericLoopChargesFourInstructionsPerIteration`).
+  Both repurposed opcodes keep their values (52, 57), like `JFor` → `ForLoop`.
 - **Scope-instruction elision.** `Enter`, `Leave`, `Exit`, and `Clean` are no
   longer emitted for blocks whose clear range is empty (they can hold no
   to-be-closed variables), so `if`/`while`/`repeat`/`do` blocks without locals
@@ -96,17 +107,34 @@ were rerun as a focused batch (best of 3 × 4).
 | NBody | 1.835 ms | 1.817 ms | −1.0% |
 | TableNextTraversal | 345 µs | 345 µs | 0.0% |
 
-Generic-`for` loops (`pairs`, `ipairs`, `next`, closure iterators) are
-unchanged (within ±2.4% noise): this slice does not touch their dispatch (#320).
+A second interleaved batch measured the generic-`for` fusion at a load average
+of about 2 (best of 3 × 3). Every branch sample beat every `main` sample:
+
+| Scenario | `main` | branch | Change |
+| --- | ---: | ---: | ---: |
+| `pairs` over 2,000 entries, ×10 | 4.85 ms | 4.19 ms | −13.7% |
+| `ipairs` over 2,000 entries, ×10 | 4.78 ms | 4.30 ms | −10.1% |
+| `next` over 2,000 entries, ×10 | 5.08 ms | 4.47 ms | −12.1% |
+| Closure iterator, 20,000 steps | 3.56 ms | 2.95 ms | −17.1% |
+| TableNextTraversal | 331 µs | 316 µs | −4.4% |
+| TableIntFillIter | 587 µs | 475 µs | −19.0% |
+| EightQueens | 906 µs | 863 µs | −4.7% |
+| BinaryTrees | 17.13 ms | 17.16 ms | +0.2% |
+
+Before the generic-`for` fusion, the four iterator scenarios were within ±2.4%
+of `main`, so these gains come from it. BinaryTrees is flat at the lower load;
+its −7.1% in the first batch was noise.
 
 ## Verification
 
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full`: 16,965 passed, 0 failed.
+- `./scripts/test/quick.sh --full`: 16,983 passed, 0 failed (final tree).
 - New C# tests with paired fixtures: `BackEdgeGivesEveryIterationFreshLocals`,
   `ToBeClosedBodyClosesOnEveryIteration`, `MultiValueControlsAdjustToFirstValue`,
   `LabelInBlockWithoutLocalsKeepsEnclosingLocals`, `BackwardGotoCreatesFreshLocals`,
   `BackwardGotoClosesToBeClosedLocals`, `NumericLoopChargesOneInstructionPerIteration`,
+  `GenericLoopChargesFourInstructionsPerIteration`, `IterationAssignsFreshVariablesFromEachCall`,
+  `IteratorMayYieldInsideCoroutine`, `GenericForLoopTUnitTests.ToBeClosedBodyClosesOnEveryIteration`,
   `RejectedCrossThreadResumeLeavesRunningCoroutineIntact`, and data-driven emitter
   tests for `EmitClean` and the scope-instruction elision. Every new fixture was
   run under the matching reference interpreters before being committed.
@@ -122,10 +150,22 @@ unchanged (within ±2.4% noise): this slice does not touch their dispatch (#320)
   instruction would have read it as zero) and the closer-adjacent `goto` case;
   both are fixed and pinned above. The second found no regressions, confirmed the
   fixes against a `main` build, and found the older mismatches filed as #322–#324.
+  A third review covered the generic-`for` fusion. It compared programs and the
+  110 existing generic-`for` fixtures across a branch build, a `main` build, and
+  reference Lua and found no regressions. It noted that no test reached
+  `IterCall`'s yield path (a host iterator that yields, now in
+  `IteratorMayYieldInsideCoroutine`). It also found older bugs, filed as #326
+  (`and`/`or` keep every result of a call operand) and #327 (5.1 iterator yields,
+  a single-function `__iterator`, non-callable iterator wording).
+- PR review: CodeRabbit's three comments were fixed: the inventory claim is now
+  scoped to the two tracked assemblies, the loop-cost note covers to-be-closed
+  bodies, and the cross-thread test waits for its owner before disposing events
+  and surfaces the owner's faults. The OpenAI reviewer's note about a line hook
+  at the `for` header only affects the legacy debugger (NovaSharp never calls
+  line hooks), so it is recorded in #321.
 
 ## Remaining
 
-- #320: fuse the generic-`for` iteration the same way.
 - #321: drive the debugger from a compiler line table. Stepping no longer stops
   on `do`/`end` lines that have no other instruction.
 - #322: a backward `goto` must close to-be-closed locals declared after its
@@ -133,6 +173,11 @@ unchanged (within ±2.4% noise): this slice does not touch their dispatch (#320)
   review found it.
 - #323: `goto continue` past a local to an end-of-block label fails to
   compile (5.2+). This predates the session; the second review found it.
+- #326: `and`/`or` must adjust a multi-value call operand to one value (all
+  versions). This predates the session; the third review found it, and it is the
+  most user-visible of the new findings.
+- #327: generic-`for` edge cases (5.1 iterator yields, a single-function
+  `__iterator`, non-callable iterator wording).
 - #324: Lua 5.3 integer zero step on a descending range, and the line reported
   for a `__close` error at the end of an iteration.
 - #315: the devcontainer's Lua 5.4.4 still reports the two known comparison
