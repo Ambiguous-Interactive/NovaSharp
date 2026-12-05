@@ -54,6 +54,10 @@ type `ScriptRuntimeException` to raise Lua errors. The remaining 201 types and
   `CurrentDebugger` property are gone. The DAP SDK types (`DebugSession`,
   protocol messages), `DebugServer`, the HTTP and TCP servers, and Hardwire's
   generator types are internal.
+- **Debugger API inventories.** Both debugger packages now track their public
+  API with `PublicApiAnalyzers` (32 and 12 entries, only the `LuaEngine` attach
+  entry points and their options), and the inventory gate covers
+  `src/debuggers` as well as `src/runtime`.
 - **Tests.** TUnit discovers internal test classes. Every top-level TUnit and
   shared test-infrastructure type is now internal, since thousands of test
   methods take internal parameter types such as `LuaCompatibilityVersion`. Two
@@ -90,11 +94,40 @@ debuggers' entry points. Finally, it found a Unity debugger sample that would
 block on the first `Run` without `freeRunAfterAttach: true`, and two
 compatibility docs that still named `Script` options as host entry points.
 
+A second review of the pushed branch found two more defects in the callback
+error path, both fixed in this PR:
+
+- A nested sandbox violation became a plain runtime error. Hosts lost
+  `LuaSandboxException` and its kind, limit, and denied name. The callback now
+  re-raises it as a sandbox violation with the same details. Lua `pcall` treats
+  it like a direct violation. Nested VM entries keep their independent
+  instruction budgets, as before.
+- Errors that are not same-engine runtime errors still carried the host-facing
+  ` [compatibility: …]` suffix into Lua. Examples are a nested syntax error, or a
+  value owned by another engine. Every callback error now uses the message from
+  before the suffix. Reassigning `DecoratedMessage` also clears that saved copy,
+  so it cannot go stale.
+
+`CallbackKeepsNestedSandboxViolation`,
+`CallbackNestedSyntaxErrorOmitsCompatibilitySuffix`, and the strengthened
+`CallbackDoesNotPassAnotherEnginesErrorValue` fail on the previous commit (15
+failures across the five versions) and pass with the fix. The callback
+scenarios now live in NovaSharp-only fixtures under
+`LuaFixtures/NovaSharpFacadeSmokeTUnitTests/`, and the C# tests register their
+host callbacks. The PR's OpenAI review asked for these fixtures. The same review
+flagged generated userdata setters as escaping `pcall`. They do not: generated
+`__index` and `__newindex` are `LuaCallback`s, and
+`LuaInteropGeneratorTUnitTests` asserts that `pcall` catches the read-only
+setter. The review also found three error-text differences from reference Lua
+that were already on `main`. They are filed as
+[#334](https://github.com/Ambiguous-Interactive/NovaSharp/issues/334).
+
 ## Verification
 
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full`: 17,003 passed, 0 failed. The
-  RemoteDebugger TUnit suite: 74 passed, 0 failed.
+- `./scripts/test/quick.sh --full`: 17,013 passed, 0 failed, after the second
+  review's fixes (17,003 before them). The RemoteDebugger TUnit suite: 74
+  passed, 0 failed.
 - The first full run had 28 failures: 16 generator tests (the CS0122 regression
   above), 8 Unity loader and platform-detection tests plus 1 visibility test
   (fixtures that must stay public, now fixed), and 2 analyzer tests that failed
@@ -107,11 +140,14 @@ compatibility docs that still named `Script` options as host entry points.
   `python3 tools/test_lua_fixture_metadata.py`, and
   `./scripts/ci/check-suppressions.sh` pass. The TUnit version-coverage lint
   reports the same 46 tests as `main`.
-- New tests (all Lua versions): `CallbackLuaRuntimeExceptionRaisesCatchableLuaError`,
+- New tests (all Lua versions, each with a NovaSharp-only fixture):
+  `CallbackLuaRuntimeExceptionRaisesCatchableLuaError`,
   `CallbackPropagatesNestedCallErrorValue`,
-  `CallbackPropagatesNestedRuntimeErrorUnchanged`, and
-  `CallbackDoesNotPassAnotherEnginesErrorValue`. They exercise host callbacks,
-  which a standalone Lua fixture cannot express.
+  `CallbackPropagatesNestedRuntimeErrorUnchanged` (`pcall`, a Lua wrapper,
+  `xpcall`, and `coroutine.resume`), `CallbackDoesNotPassAnotherEnginesErrorValue`,
+  `CallbackNestedSyntaxErrorOmitsCompatibilitySuffix`, and
+  `CallbackKeepsNestedSandboxViolation`. Regenerating the corpus changed nothing
+  else.
 
 ## Remaining
 
@@ -121,5 +157,9 @@ compatibility docs that still named `Script` options as host entry points.
   platform accessors, deterministic providers).
 - [#332](https://github.com/Ambiguous-Interactive/NovaSharp/issues/332): retire
   Hardwire. Its output now compiles only in friend assemblies.
+- [#334](https://github.com/Ambiguous-Interactive/NovaSharp/issues/334): error
+  text that differs from reference Lua (the suffix in `load` errors, `=` chunk
+  names, and `[clr]` level-2 prefixes). `LoadModule` can use the new
+  `LuaDecoratedMessage`.
 - [#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307) and the
   rest of PLAN.md's performance queue were not started this session.
