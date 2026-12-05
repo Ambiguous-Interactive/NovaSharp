@@ -441,15 +441,33 @@ namespace NovaSharp
         /// </summary>
         /// <remarks>
         /// When a nested call on this engine failed, the new error carries that call's Lua error
-        /// value, so it keeps unwinding unchanged, as it would through a Lua function. The value
-        /// omits the host-facing compatibility suffix. Values owned by another engine never cross
-        /// into this one; those errors, and errors the host raised itself, carry the message.
+        /// value, so it keeps unwinding unchanged, as it would through a Lua function. A nested
+        /// sandbox violation stays a sandbox violation with the same details, so it behaves as if
+        /// it had happened in this call. Values owned by another engine never cross into this one;
+        /// those errors, and errors the host raised itself, carry the message. Messages never
+        /// include the host-facing compatibility suffix.
         /// </remarks>
         private ScriptRuntimeException CreateCallbackError(LuaException exception)
         {
-            if (exception.InnerException is ScriptRuntimeException nested)
+            InterpreterException inner = exception.InnerException as InterpreterException;
+            string message = exception.Message;
+            if (inner != null)
             {
-                string message = nested.LuaDecoratedMessage ?? nested.Message;
+                message = string.IsNullOrEmpty(inner.LuaDecoratedMessage)
+                    ? inner.Message
+                    : inner.LuaDecoratedMessage;
+            }
+
+            if (inner is SandboxViolationException violation)
+            {
+                return new SandboxViolationException(message, violation.Details, exception)
+                {
+                    DoNotDecorateMessage = true,
+                };
+            }
+
+            if (inner is ScriptRuntimeException nested)
+            {
                 LuaValue errorValue = nested.HasErrorValue
                     ? nested.ErrorValue
                     : LuaValue.NewString(message);
@@ -468,7 +486,7 @@ namespace NovaSharp
                 }
             }
 
-            return new ScriptRuntimeException(exception.Message, exception);
+            return new ScriptRuntimeException(message, exception);
         }
 
         /// <summary>

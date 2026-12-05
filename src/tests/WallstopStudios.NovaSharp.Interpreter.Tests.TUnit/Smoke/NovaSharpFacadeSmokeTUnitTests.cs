@@ -6,11 +6,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     using System.IO;
     using System.Linq;
     using System.Reflection;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Core;
     using global::WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [SuppressMessage(
@@ -79,44 +81,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
-            using LuaEngine lua = LuaEngine.Create(options);
+            using LuaEngine lua = CreateEngine(version);
             lua.Globals["fail"] = lua.CreateCallback(
                 (context, args) => throw new LuaRuntimeException("host failure"),
                 "fail"
             );
 
-            LuaValue caught = lua.Run(
-                "local ok, err = pcall(fail) "
-                    + "return not ok and string.find(tostring(err), 'host failure', 1, true) ~= nil"
-            );
+            LuaValue fixtureResult = RunCallbackFixture(lua);
             LuaRuntimeException uncaught = Assert.Throws<LuaRuntimeException>(() =>
                 lua.Run("fail()")
             );
 
-            await Assert.That(caught.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
             await Assert.That(uncaught.Message).Contains("host failure").ConfigureAwait(false);
+            await Assert
+                .That(CountOccurrences(uncaught.Message, "[compatibility:"))
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
         }
 
         [Test]
         [AllLuaVersions]
         public async Task CallbackPropagatesNestedCallErrorValue(LuaCompatibilityVersion version)
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
-            using LuaEngine lua = LuaEngine.Create(options);
-            lua.Run("function thrower() error({ code = 7 }) end");
-            LuaFunction thrower = lua.Globals["thrower"].AsFunction();
-            lua.Globals["relay"] = lua.CreateCallback(
-                (context, args) => context.Engine.Call(thrower),
-                "relay"
-            );
+            using LuaEngine lua = CreateEngine(version);
+            RegisterRelay(lua);
 
-            LuaValue result = lua.Run(
-                "local ok, err = pcall(relay) "
-                    + "return not ok and type(err) == 'table' and err.code == 7"
-            );
+            LuaValue fixtureResult = RunCallbackFixture(lua);
 
-            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
         }
 
         [Test]
@@ -125,28 +118,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
-            using LuaEngine lua = LuaEngine.Create(options);
-            lua.Run("function broken() local t; return t.x end");
-            LuaFunction broken = lua.Globals["broken"].AsFunction();
-            lua.Globals["relay"] = lua.CreateCallback(
-                (context, args) => context.Engine.Call(broken),
-                "relay"
-            );
+            using LuaEngine lua = CreateEngine(version);
+            RegisterRelay(lua);
 
-            string[] errors = lua.Run(
-                    "local _, direct = pcall(broken) "
-                        + "local _, relayed = pcall(relay) "
-                        + "local _, wrapped = pcall(function() relay() end) "
-                        + "return direct .. '\\n' .. relayed .. '\\n' .. wrapped"
-                )
-                .AsString()
-                .Split('\n');
+            LuaValue fixtureResult = RunCallbackFixture(lua);
 
-            await Assert.That(errors.Length).IsEqualTo(3).ConfigureAwait(false);
-            await Assert.That(errors[0]).Contains("attempt to index").ConfigureAwait(false);
-            await Assert.That(errors[1]).IsEqualTo(errors[0]).ConfigureAwait(false);
-            await Assert.That(errors[2]).IsEqualTo(errors[0]).ConfigureAwait(false);
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
         }
 
         [Test]
@@ -155,19 +132,74 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
-            using LuaEngine lua = LuaEngine.Create(options);
-            using LuaEngine other = LuaEngine.Create(options);
+            using LuaEngine lua = CreateEngine(version);
+            using LuaEngine other = CreateEngine(version);
             other.Run("function thrower() error({ code = 7 }) end");
             LuaFunction foreignThrower = other.Globals["thrower"].AsFunction();
-            lua.Globals["relay"] = lua.CreateCallback(
+            lua.Globals["foreignRelay"] = lua.CreateCallback(
                 (context, args) => other.Call(foreignThrower),
-                "relay"
+                "foreignRelay"
             );
 
-            LuaValue result = lua.Run("local ok, err = pcall(relay) return type(err)");
+            LuaValue fixtureResult = RunCallbackFixture(lua);
 
-            await Assert.That(result.AsString()).IsEqualTo("string").ConfigureAwait(false);
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CallbackNestedSyntaxErrorOmitsCompatibilitySuffix(
+            LuaCompatibilityVersion version
+        )
+        {
+            using LuaEngine lua = CreateEngine(version);
+            lua.Globals["runNested"] = lua.CreateCallback(
+                (context, args) => context.Engine.Run(args[0].AsString(), "nestedchunk"),
+                "runNested"
+            );
+
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            LuaSyntaxException direct = Assert.Throws<LuaSyntaxException>(() => lua.Run("x = = 1"));
+            LuaRuntimeException relayed = Assert.Throws<LuaRuntimeException>(() =>
+                lua.Run("runNested('x = = 1')")
+            );
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(CountOccurrences(direct.Message, "[compatibility:"))
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CountOccurrences(relayed.Message, "[compatibility:"))
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CallbackKeepsNestedSandboxViolation(LuaCompatibilityVersion version)
+        {
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                Sandbox = new LuaSandboxOptions { MaxInstructions = 10_000 },
+            };
+            using LuaEngine lua = LuaEngine.Create(options);
+            RegisterRelay(lua);
+
+            LuaSandboxException violation = Assert.Throws<LuaSandboxException>(() =>
+                RunCallbackFixture(lua)
+            );
+
+            await Assert
+                .That(violation.ViolationKind)
+                .IsEqualTo(LuaSandboxViolationKind.InstructionLimitExceeded)
+                .ConfigureAwait(false);
+            await Assert.That(violation.ConfiguredLimit).IsEqualTo(10_000).ConfigureAwait(false);
+            await Assert
+                .That(CountOccurrences(violation.Message, "[compatibility:"))
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
         }
 
         [Test]
@@ -1069,6 +1101,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             return value
                 .Replace("\r\n", "\n", StringComparison.Ordinal)
                 .Replace("\r", "\n", StringComparison.Ordinal);
+        }
+
+        private static LuaEngine CreateEngine(LuaCompatibilityVersion version)
+        {
+            return LuaEngine.Create(new LuaEngineOptions { Version = ToLuaVersion(version) });
+        }
+
+        private static void RegisterRelay(LuaEngine lua)
+        {
+            lua.Globals["relay"] = lua.CreateCallback(
+                (context, args) => context.Engine.Call(args[0].AsFunction()),
+                "relay"
+            );
+        }
+
+        private static LuaValue RunCallbackFixture(
+            LuaEngine lua,
+            [CallerMemberName] string testMethodName = null
+        )
+        {
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(NovaSharpFacadeSmokeTUnitTests),
+                testMethodName
+            );
+            return lua.Run(fixture.LoadFixtureContent(), testMethodName);
+        }
+
+        private static int CountOccurrences(string text, string value)
+        {
+            int count = 0;
+            int index = text.IndexOf(value, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                count++;
+                index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal);
+            }
+
+            return count;
         }
 
         private static LuaVersion ToLuaVersion(LuaCompatibilityVersion version)

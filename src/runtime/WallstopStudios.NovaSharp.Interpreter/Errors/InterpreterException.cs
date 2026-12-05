@@ -25,6 +25,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     )]
     internal class InterpreterException : Exception
     {
+        private string _decoratedMessage;
+
         private string _luaDecoratedMessage;
 
         /// <summary>
@@ -95,13 +97,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
         /// <summary>
         /// Gets the decorated message (error message plus error location in script) if possible.
         /// </summary>
-        public string DecoratedMessage { get; internal set; }
+        public string DecoratedMessage
+        {
+            get => _decoratedMessage;
+            internal set
+            {
+                _decoratedMessage = value;
+                _luaDecoratedMessage = null;
+            }
+        }
 
         /// <summary>
         /// Gets the decorated message as Lua code observes it, without the host-facing
         /// compatibility suffix that <see cref="AppendCompatibilityContext(Script)"/> adds.
         /// </summary>
-        internal string LuaDecoratedMessage => _luaDecoratedMessage ?? DecoratedMessage;
+        internal string LuaDecoratedMessage =>
+            _luaDecoratedMessage == null ? _decoratedMessage : _luaDecoratedMessage;
 
         /// <summary>
         /// Gets or sets a value indicating whether the message should skip decoration.
@@ -166,13 +177,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
             }
 
             LuaCompatibilityProfile profile = script.CompatibilityProfile;
-            _luaDecoratedMessage = DecoratedMessage;
+            string luaDecoratedMessage = DecoratedMessage;
             DecoratedMessage = ZString.Concat(
-                DecoratedMessage,
+                luaDecoratedMessage,
                 " [compatibility: ",
                 profile.DisplayName,
                 "]"
             );
+            _luaDecoratedMessage = luaDecoratedMessage;
         }
 
         private static string FormatInvariant(string format, object[] args)

@@ -52,6 +52,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// <param name="violationType">The type of sandbox limit exceeded.</param>
         /// <param name="limit">The configured limit value.</param>
         /// <param name="current">The current value when the limit was exceeded.</param>
+        /// <summary>
+        /// Initializes a violation that re-raises <paramref name="details"/> with an already
+        /// decorated <paramref name="message"/>, such as a nested call's violation surfacing
+        /// through a host callback.
+        /// </summary>
+        internal SandboxViolationException(
+            string message,
+            SandboxViolationDetails details,
+            Exception innerException
+        )
+            : base(message, innerException)
+        {
+            Details = details;
+        }
+
         public SandboxViolationException(
             SandboxViolationType violationType,
             long limit,
