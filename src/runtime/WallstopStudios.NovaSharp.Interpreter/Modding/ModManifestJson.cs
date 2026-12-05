@@ -27,7 +27,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
     internal static class ModManifestJson
     {
         private const int MaxDepth = 64;
-        private const int MaxManifestBytes = 1024 * 1024;
         private const int InitialStreamBufferBytes = 4096;
 
         // Rejects invalid byte sequences instead of substituting U+FFFD, so a corrupt
@@ -61,7 +60,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 throw new ArgumentNullException(nameof(stream));
             }
 
-            byte[] bytes = ReadBounded(stream);
+            byte[] bytes = ReadAllBytes(stream);
             int offset = HasUtf8Bom(bytes) ? 3 : 0;
 
             string text;
@@ -87,37 +86,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             return bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
         }
 
-        private static byte[] ReadBounded(Stream stream)
+        private static byte[] ReadAllBytes(Stream stream)
         {
-            int capacity = InitialStreamBufferBytes;
-            byte[] buffer = new byte[capacity];
+            byte[] buffer = new byte[InitialStreamBufferBytes];
             int length = 0;
 
             while (true)
             {
                 if (length == buffer.Length)
                 {
-                    if (buffer.Length == MaxManifestBytes)
-                    {
-                        // Probe for one more byte so a document exactly at the cap is
-                        // accepted while anything larger is still rejected.
-                        if (stream.ReadByte() >= 0)
-                        {
-                            throw new InvalidDataException(
-                                "Manifest JSON exceeds the 1 MiB limit."
-                            );
-                        }
-
-                        break;
-                    }
-
-                    int nextCapacity = buffer.Length * 2;
-                    if (nextCapacity > MaxManifestBytes)
-                    {
-                        nextCapacity = MaxManifestBytes;
-                    }
-
-                    Array.Resize(ref buffer, nextCapacity);
+                    Array.Resize(ref buffer, buffer.Length * 2);
                 }
 
                 int read = stream.Read(buffer, length, buffer.Length - length);

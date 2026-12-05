@@ -46,6 +46,7 @@ every Unity consumer paid for them and could collide with host-provided copies.
   lock files, and recorded ZString in `docs/ThirdPartyLicenses.md`.
 - Added `RuntimeDependencySurfaceTUnitTests`, which fails if the interpreter
   references anything beyond `netstandard`, the infrastructure assembly, and
+  ZString, or declares a non-private runtime `PackageReference` besides
   ZString.
 - Extended `ModManifestTUnitTests` with a parsing matrix covering comments,
   key casing, unknown values of every JSON type, escapes/unicode, duplicate
@@ -53,8 +54,8 @@ every Unity consumer paid for them and could collide with host-provided copies.
   added strict UTF-8 decoding (invalid bytes and UTF-16 BOMs are rejected),
   surrogate-pair validation, CR-terminated line comments, U+2028/U+2029
   rejection, comment-free `name:` separators, `null` trailing-content
-  diagnostics, root-inclusive depth counting, the 1 MiB stream cap (exactly at
-  the cap is accepted, one byte over is rejected), and unpaired surrogate
+  diagnostics, root-inclusive depth counting, unbounded stream reads (a
+  >1 MiB manifest test prevents introducing a new cap), and unpaired surrogate
   escapes inside skipped unknown values (still accepted, matching the previous
   serializer, which never decodes skipped values).
 - Fixed a pre-existing parallel-console race surfaced by CI:
@@ -87,7 +88,7 @@ The remaining payload is the interpreter, infrastructure, ZString, and ZString's
 ## Verification
 
 - `./scripts/test/quick.sh` — **16,907 passed, 0 failed**.
-- Focused `ModManifest` 46/46 and `RuntimeDependencySurface` 1/1.
+- Focused `ModManifest` 45/45 and `RuntimeDependencySurface` 1/1.
 - Interpreter assembly references: `netstandard`,
   `WallstopStudios.NovaSharp.Interpreter.Infrastructure`, `ZString` only.
 - `bash scripts/packaging/build-unity-package.sh` — package built; runtime folder

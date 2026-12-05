@@ -519,17 +519,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
         }
 
         [global::TUnit.Core.Test]
-        public async Task LoadRejectsOversizedStreams()
-        {
-            byte[] payload = new byte[(1024 * 1024) + 1];
-            payload[0] = (byte)'{';
-            using MemoryStream stream = new(payload);
-
-            Assert.Throws<InvalidDataException>(() => ModManifest.Load(stream));
-            await Task.CompletedTask.ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task ParseAcceptsUnpairedSurrogateEscapesInSkippedValues()
         {
             ModManifest manifest = ModManifest.Parse(
@@ -544,27 +533,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
         }
 
         [global::TUnit.Core.Test]
-        public async Task LoadAcceptsStreamsExactlyAtTheSizeLimit()
+        public async Task LoadAcceptsManifestsLargerThanOneMebibyte()
         {
-            const int limit = 1024 * 1024;
-            byte[] document = Encoding.UTF8.GetBytes("{ \"name\": \"limit\" }");
-            byte[] payload = new byte[limit];
-            Array.Copy(document, payload, document.Length);
-            for (int i = document.Length; i < payload.Length; i++)
-            {
-                payload[i] = (byte)' ';
-            }
+            string metadata = new string('x', (1024 * 1024) + 64);
+            string json = "{ \"name\": \"large\", \"meta\": \"" + metadata + "\" }";
+            using MemoryStream stream = new(Encoding.UTF8.GetBytes(json));
 
-            using MemoryStream atLimit = new(payload);
-            ModManifest manifest = ModManifest.Load(atLimit);
-            await Assert.That(manifest.Name).IsEqualTo("limit").ConfigureAwait(false);
+            ModManifest manifest = ModManifest.Load(stream);
 
-            byte[] overLimit = new byte[limit + 1];
-            Array.Copy(payload, overLimit, limit);
-            overLimit[limit] = (byte)' ';
-            using MemoryStream tooLarge = new(overLimit);
-            Assert.Throws<InvalidDataException>(() => ModManifest.Load(tooLarge));
-            await Task.CompletedTask.ConfigureAwait(false);
+            await Assert.That(manifest.Name).IsEqualTo("large").ConfigureAwait(false);
         }
     }
 }

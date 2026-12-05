@@ -2,8 +2,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Reflection;
     using System.Threading.Tasks;
+    using System.Xml.Linq;
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
 
@@ -22,6 +24,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         {
             "netstandard",
             "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
+            "ZString",
+        };
+
+        private static readonly HashSet<string> AllowedPackageReferences = new(
+            StringComparer.Ordinal
+        )
+        {
             "ZString",
         };
 
@@ -46,6 +55,80 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 .That(string.Join(", ", unexpected))
                 .IsEqualTo(string.Empty)
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task InterpreterProjectDeclaresOnlySupportedRuntimePackages()
+        {
+            string projectPath = FindInterpreterProjectPath();
+            XDocument project = XDocument.Load(projectPath);
+            List<string> unexpected = new();
+
+            foreach (XElement element in project.Descendants())
+            {
+                if (
+                    !string.Equals(
+                        element.Name.LocalName,
+                        "PackageReference",
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    continue;
+                }
+
+                string include = (string)element.Attribute("Include");
+                if (string.IsNullOrEmpty(include))
+                {
+                    continue;
+                }
+
+                // Analyzer-only packages do not ship inside the runtime payload.
+                string privateAssets = (string)element.Attribute("PrivateAssets");
+                if (string.Equals(privateAssets, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!AllowedPackageReferences.Contains(include))
+                {
+                    unexpected.Add(include);
+                }
+            }
+
+            unexpected.Sort(StringComparer.Ordinal);
+
+            await Assert.That(unexpected.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(string.Join(", ", unexpected))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        private static string FindInterpreterProjectPath()
+        {
+            DirectoryInfo directory = new(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                string candidate = Path.Combine(
+                    directory.FullName,
+                    "src",
+                    "runtime",
+                    "WallstopStudios.NovaSharp.Interpreter",
+                    "WallstopStudios.NovaSharp.Interpreter.csproj"
+                );
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new InvalidOperationException(
+                "Could not locate WallstopStudios.NovaSharp.Interpreter.csproj from "
+                    + AppContext.BaseDirectory
+            );
         }
     }
 }
