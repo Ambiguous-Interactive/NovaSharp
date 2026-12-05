@@ -29,11 +29,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
 
         private string _luaDecoratedMessage;
 
-#if !(PCL || ((!UNITY_EDITOR) && (ENABLE_DOTNET)) || NETFX_CORE)
-        [NonSerialized]
-#endif
-        private Script _entryScript;
-
         /// <summary>
         /// Initializes a new <see cref="InterpreterException"/> with no message or inner exception; hosts typically
         /// populate details later through <see cref="DecoratedMessage"/>.
@@ -120,12 +115,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
             _luaDecoratedMessage == null ? _decoratedMessage : _luaDecoratedMessage;
 
         /// <summary>
-        /// Gets the script whose host entry point this exception first left, or <c>null</c> when
-        /// it has not left one.
-        /// </summary>
-        internal Script EntryScript => _entryScript;
-
-        /// <summary>
         /// Gets or sets a value indicating whether the message should skip decoration.
         /// </summary>
         /// <remarks>
@@ -178,11 +167,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
         /// <param name="script">Script owning the error; supplies the compatibility profile metadata.</param>
         internal void AppendCompatibilityContext(Script script)
         {
-            if (_entryScript == null)
-            {
-                _entryScript = script;
-            }
-
             if (
                 script == null
                 || string.IsNullOrEmpty(DecoratedMessage)

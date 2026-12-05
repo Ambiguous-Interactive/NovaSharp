@@ -409,7 +409,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, this.GetOwnerScript());
             }
         }
 

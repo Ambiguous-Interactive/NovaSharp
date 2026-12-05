@@ -81,7 +81,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -110,7 +110,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -131,7 +131,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -157,7 +157,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -184,7 +184,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -212,7 +212,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -269,7 +269,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -334,7 +334,7 @@ namespace NovaSharp
             }
             catch (InterpreterException exception)
             {
-                throw LuaException.Wrap(exception);
+                throw LuaException.Wrap(exception, _script);
             }
         }
 
@@ -461,7 +461,7 @@ namespace NovaSharp
 
             if (
                 inner is SandboxViolationException violation
-                && ReferenceEquals(violation.EntryScript, _script)
+                && ReferenceEquals(exception.TranslatedBy, _script)
             )
             {
                 return new SandboxViolationException(message, violation.Details, exception)

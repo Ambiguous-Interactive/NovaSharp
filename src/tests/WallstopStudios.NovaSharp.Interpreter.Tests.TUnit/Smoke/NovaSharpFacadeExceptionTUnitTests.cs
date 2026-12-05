@@ -164,7 +164,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 "legacy sandbox failure"
             );
 
-            LuaSandboxException exception = (LuaSandboxException)LuaException.Wrap(innerException);
+            LuaSandboxException exception = (LuaSandboxException)
+                LuaException.Wrap(innerException, translatedBy: null);
 
             await Assert
                 .That(exception.InnerException)

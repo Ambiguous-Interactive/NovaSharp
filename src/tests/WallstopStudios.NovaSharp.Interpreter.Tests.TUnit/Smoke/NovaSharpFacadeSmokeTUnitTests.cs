@@ -249,20 +249,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             };
             using LuaEngine lua = LuaEngine.Create(options);
             RegisterRelay(lua);
+            LuaFunction relay = lua.Globals["relay"].AsFunction();
+            LuaValue[] relays =
+            {
+                lua.Globals["relay"],
+                lua.CreateCallback(
+                    (context, args) =>
+                        context.Engine.CreateCoroutine(args[0].AsFunction()).Resume(),
+                    "relayCoroutine"
+                ),
+                lua.CreateCallback(
+                    (context, args) => context.Engine.Call(relay, args[0]),
+                    "relayTwice"
+                ),
+            };
 
-            LuaSandboxException violation = Assert.Throws<LuaSandboxException>(() =>
-                RunCallbackFixture(lua)
-            );
+            foreach (LuaValue relayUnderTest in relays)
+            {
+                lua.Globals["relayUnderTest"] = relayUnderTest;
+                LuaSandboxException violation = Assert.Throws<LuaSandboxException>(() =>
+                    RunCallbackFixture(lua)
+                );
 
-            await Assert
-                .That(violation.ViolationKind)
-                .IsEqualTo(LuaSandboxViolationKind.InstructionLimitExceeded)
-                .ConfigureAwait(false);
-            await Assert.That(violation.ConfiguredLimit).IsEqualTo(10_000).ConfigureAwait(false);
-            await Assert
-                .That(CountOccurrences(violation.Message, "[compatibility:"))
-                .IsEqualTo(1)
-                .ConfigureAwait(false);
+                await Assert
+                    .That(violation.ViolationKind)
+                    .IsEqualTo(LuaSandboxViolationKind.InstructionLimitExceeded)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(violation.ConfiguredLimit)
+                    .IsEqualTo(10_000)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(CountOccurrences(violation.Message, "[compatibility:"))
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+            }
         }
 
         [Test]
