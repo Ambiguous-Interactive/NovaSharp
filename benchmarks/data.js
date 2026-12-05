@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796456911957,
+  "lastUpdate": 1796503666722,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -9118,6 +9118,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 432.249,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0ff2c839f2eabb7590a6d18e1a41d19a87f4daa6",
+          "message": "perf: fuse numeric and generic for loops, abort-safe processor entry, runtime API inventory (#325)\n\n## Summary\n\nSession 261 work, prioritizing performance, Unity compatibility, and API\nsurface. Both `for` forms are now fused, like reference Lua's\n`OP_FORLOOP`/`OP_TFORCALL`/`OP_TFORLOOP`.\n\n- **Fused numeric-for back edge (#314).** `Incr` + `JFor` become one\n`ForLoop` instruction, the counterpart of reference Lua's `OP_FORLOOP`.\nWithout to-be-closed variables in the loop scope it also clears the\nscope and stores the control variable between iterations, so an\niteration dispatches one control instruction instead of five.\nPer-iteration fresh locals and captured cells are preserved. Chunk dump\nversion is now `0x152`.\n- **Fused generic-for iteration (#320).** `ExpTuple` + `Call` become\n`IterCall` (reference Lua's `OP_TFORCALL`), and the per-variable stores,\n`Pop`, `Local`, `IterUpd`, and `JNil` become `IterLoop` (`OP_TFORLOOP`).\nWithout to-be-closed body locals, `Enter` runs once before the loop top.\nAn empty iteration now dispatches 4 instructions instead of `9 + n`.\n- **Scope-instruction elision.** `Enter`/`Leave`/`Exit`/`Clean` are no\nlonger emitted for blocks with nothing to clear.\n- **Lua correctness fixes found along the way** (each pinned by a\nfixture verified against reference Lua):\n- A label in a block without locals of its own cleared from slot 0,\nwiping enclosing locals (`local x = 10 do ::top:: do local y = 1 end\nprint(x) end` failed; Lua 5.2–5.5 print `10`).\n- A backward `goto` reused captured locals declared after the label (`2\n2 2` instead of `0 1 2`), including next to a `<close>` local.\n- In Lua 5.3+, a multi-value call as a numeric-for start or step (`for i\n= s:find(\"b\"), #s do`) threw `InternalErrorException` or iterated wrong\nvalues.\n- **Abort-safe processor entry (#318).** `EnterProcessor(ref bool\nentered)` claims thread ownership, the call-frame cache, counters, and\nthe parent coroutine-stack push in one `finally`. All four callers enter\ninside their `try`, so a Unity Mono `Thread.Abort` cannot strand\nownership or the cache claim. A rejected cross-thread resume can no\nlonger mark a running coroutine dead.\n- **Runtime API inventory (#319).**\n`WallstopStudios.NovaSharp.Interpreter.Infrastructure` (shipped in the\nUnity runtime) now tracks its public surface with\n`PublicAPI.Shipped.txt`, and a build-gate test requires an inventory for\nevery `src/runtime` assembly. Nine implementation types became internal,\ncutting that assembly's public surface from 152 to 46 entries.\n\n## Measurements\n\nInterleaved `main` (`2ba22ec9`) and branch builds of the CPU probe,\n`DOTNET_TieredCompilation=0`, two pinned cores, best of 3×3 rounds:\n\n| Scenario | `main` | branch | Change |\n| --- | ---: | ---: | ---: |\n| Empty numeric loop, 31k iterations | 972 µs | 523 µs | −46.2% |\n| TableIntFillIter | 628 µs | 496 µs | −21.0% |\n| TableMutation | 46.2 µs | 40.0 µs | −13.4% |\n| BinaryTrees | 18.98 ms | 17.63 ms | −7.1% |\n| CoroutinePingPong | 213 µs | 198 µs | −6.9% |\n| NumericLoops | 989 µs | 954 µs | −3.6% |\n| EightQueens | 929 µs | 897 µs | −3.5% |\n| SpectralNorm | 15.65 ms | 15.26 ms | −2.5% |\n| TowerOfHanoi | 5.56 ms | 5.43 ms | −2.4% |\n| FibonacciRecursive | 346.5 ms | 342.0 ms | −1.3% |\n| NBody | 1.835 ms | 1.817 ms | −1.0% |\n| TableNextTraversal | 345 µs | 345 µs | 0.0% |\n\nGeneric-`for` fusion, second batch at a load average of about 2 (every\nbranch sample beat every `main` sample):\n\n| Scenario | `main` | branch | Change |\n| --- | ---: | ---: | ---: |\n| `pairs` over 2,000 entries ×10 | 4.85 ms | 4.19 ms | −13.7% |\n| `ipairs` over 2,000 entries ×10 | 4.78 ms | 4.30 ms | −10.1% |\n| `next` over 2,000 entries ×10 | 5.08 ms | 4.47 ms | −12.1% |\n| Closure iterator, 20,000 steps | 3.56 ms | 2.95 ms | −17.1% |\n| TableNextTraversal | 331 µs | 316 µs | −4.4% |\n| BinaryTrees | 17.13 ms | 17.16 ms | +0.2% (the −7.1% above was\nhigh-load noise) |\n\nFor the first table, host load average was 4–8; EightQueens,\nSpectralNorm, TowerOfHanoi, and FibonacciRecursive come from a focused\nrerun (best of 3 × 4) after a first pass put them within noise.\n\n## Verification\n\n- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.\n`./scripts/test/quick.sh --full`: 16,983 passed, 0 failed.\n- New tests, each paired with a Lua fixture checked against the\nreference interpreters: `BackEdgeGivesEveryIterationFreshLocals`,\n`ToBeClosedBodyClosesOnEveryIteration`,\n`MultiValueControlsAdjustToFirstValue` (red on `main` for 5.3–5.5),\n`LabelInBlockWithoutLocalsKeepsEnclosingLocals` (red on `main`),\n`BackwardGotoCreatesFreshLocals`, `BackwardGotoClosesToBeClosedLocals`,\n`NumericLoopChargesOneInstructionPerIteration`,\n`GenericLoopChargesFourInstructionsPerIteration` (red on `main`), and\n`GenericForLoopTUnitTests` (fresh variables, result adjustment,\ncallable, yielding, and host-yield iterators, to-be-closed bodies). Also\n`RejectedCrossThreadResumeLeavesRunningCoroutineIntact` (red without the\n`when (entered)` guard) and data-driven emitter tests.\n- Enforced reference comparison on the final build: 5.1, 5.2, 5.3, and\n5.5 have no unexpected mismatches. 5.4 shows only the two fixtures that\nthe devcontainer's Lua 5.4.4 fails and CI's 5.4.7 passes (#315).\n- `scripts/quality/test_build_gates.py` (the new inventory test fails on\n`main`), fixture metadata tests, CSharpier, Markdown, PLAN hygiene,\nskill index, and the pre-commit hook all pass.\n- Three independent adversarial reviews. The first found the multi-value\ncontrol regression and the case of a goto next to a `<close>` local;\nboth are fixed above. The second found no regressions. It did find older\nmismatches, now filed as #322 (backward `goto` close order), #323 (`goto\ncontinue` to an end-of-block label), and #324 (5.3 zero step). The third\nreviewed the generic-`for` fusion against a `main` build and reference\nLua, including the 110 existing generic-`for` fixtures, and found no\nregressions. Its test-gap note is fixed. It also found older bugs, now\nfiled as #326 (`and`/`or` keep every result of a call operand) and #327.\n\n## Local snags\n\n- Fixed: the test-writing skill now runs new tests with `quick.sh\n--full`; the cached test build had silently run stale binaries.\n- Filed #328 (`pre-commit.sh` restages whole C# files, defeating partial\nstaging) and #329 (non-interactive shells lack `$HOME/.dotnet` on\n`PATH`, failing the pre-push SDK check).\n\nCloses #314. Closes #318. Closes #319. Closes #320. Follow-ups: #321\n(line-table debugger), #322–#324, #326, #327 (Lua mismatches found by\nreview that predate this branch), #328, #329 (tooling).\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T12:42:34-08:00",
+          "tree_id": "112a5a781bf4c8b750eaf6032c90cfe2fcbb5ed9",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/0ff2c839f2eabb7590a6d18e1a41d19a87f4daa6"
+        },
+        "date": 1796503666258,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 152.005,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 176.347,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 174.895,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 241.886,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 267.333,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 262.622,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 281.423,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 311.599,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 304.283,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 311.99,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 354.598,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 364.515,
             "unit": "ns",
             "extra": ""
           }
