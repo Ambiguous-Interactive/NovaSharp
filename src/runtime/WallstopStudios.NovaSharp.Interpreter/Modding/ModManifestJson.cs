@@ -36,6 +36,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             throwOnInvalidBytes: true
         );
 
+        private static readonly byte[] EmptyBytes = Array.Empty<byte>();
+
         /// <summary>
         /// Parses a manifest from JSON text, throwing <see cref="ArgumentException"/> when the
         /// text is empty and <see cref="InvalidDataException"/> when it is malformed.
@@ -86,13 +88,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 throw new ArgumentNullException(nameof(stream));
             }
 
-            byte[] bytes = ReadAllBytes(stream);
-            int offset = HasUtf8Bom(bytes) ? 3 : 0;
+            byte[] first = ReadFirstSignificantBytes(stream);
+            if (first.Length == 0)
+            {
+                throw new InvalidDataException("Manifest JSON resolved to an empty document.");
+            }
 
+            byte[] bytes = ReadAllBytes(stream, first);
             string text;
             try
             {
-                text = StrictUtf8.GetString(bytes, offset, bytes.Length - offset);
+                text = StrictUtf8.GetString(bytes, 0, bytes.Length);
             }
             catch (DecoderFallbackException)
             {
@@ -107,15 +113,79 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
             return new Reader(text).ReadManifest();
         }
 
-        private static bool HasUtf8Bom(byte[] bytes)
+        /// <summary>
+        /// Consumes a UTF-8 BOM and leading JSON whitespace, returning the first
+        /// significant byte. Whitespace is dropped instead of buffered so a large
+        /// prefix does not become part of the document string.
+        /// </summary>
+        private static byte[] ReadFirstSignificantBytes(Stream stream)
         {
-            return bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+            int first = stream.ReadByte();
+            if (first < 0)
+            {
+                return EmptyBytes;
+            }
+
+            if (first == 0xEF)
+            {
+                int second = stream.ReadByte();
+                int third = stream.ReadByte();
+                if (second == 0xBB && third == 0xBF)
+                {
+                    return ReadFirstSignificantBytesAfterBom(stream);
+                }
+
+                if (second < 0 || third < 0)
+                {
+                    throw new InvalidDataException("Manifest JSON is not valid UTF-8.");
+                }
+
+                // Not a BOM. Keep the three bytes; strict decoding and the parser
+                // decide whether this is valid UTF-8 and valid JSON.
+                return new[] { (byte)first, (byte)second, (byte)third };
+            }
+
+            if (!IsJsonWhitespaceByte(first))
+            {
+                return new[] { (byte)first };
+            }
+
+            return ReadFirstSignificantBytesAfterBom(stream);
         }
 
-        private static byte[] ReadAllBytes(Stream stream)
+        private static byte[] ReadFirstSignificantBytesAfterBom(Stream stream)
         {
-            byte[] buffer = new byte[InitialStreamBufferBytes];
-            int length = 0;
+            while (true)
+            {
+                int value = stream.ReadByte();
+                if (value < 0)
+                {
+                    return EmptyBytes;
+                }
+
+                if (!IsJsonWhitespaceByte(value))
+                {
+                    return new[] { (byte)value };
+                }
+            }
+        }
+
+        private static bool IsJsonWhitespaceByte(int value)
+        {
+            return value == ' ' || value == '\t' || value == '\r' || value == '\n';
+        }
+
+        private static byte[] ReadAllBytes(Stream stream, byte[] first)
+        {
+            int capacity = InitialStreamBufferBytes;
+            if (first.Length > capacity)
+            {
+                capacity = first.Length;
+            }
+
+            byte[] buffer = new byte[capacity];
+            Array.Copy(first, buffer, first.Length);
+            int length = first.Length;
 
             while (true)
             {

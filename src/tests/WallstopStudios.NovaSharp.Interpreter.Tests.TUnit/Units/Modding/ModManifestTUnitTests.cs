@@ -591,5 +591,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Modding
 
             await Assert.That(manifest.Name).IsEqualTo("large").ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        public async Task LoadSkipsLargeLeadingWhitespace()
+        {
+            string json = new string(' ', 2 * 1024 * 1024) + "{ \"name\": \"spaced\" }";
+            using MemoryStream stream = new(Encoding.UTF8.GetBytes(json));
+
+            ModManifest manifest = ModManifest.Load(stream);
+
+            await Assert.That(manifest.Name).IsEqualTo("spaced").ConfigureAwait(false);
+        }
     }
 }

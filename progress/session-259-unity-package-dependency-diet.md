@@ -46,8 +46,9 @@ every Unity consumer paid for them and could collide with host-provided copies.
   lock files, and recorded ZString in `docs/ThirdPartyLicenses.md`.
 - Added `RuntimeDependencySurfaceTUnitTests`, which fails if the interpreter
   references anything beyond `netstandard`, the infrastructure assembly, and
-  ZString, or declares a non-private runtime `PackageReference` besides
-  ZString.
+  ZString, or declares a runtime `PackageReference` outside the explicit
+  ZString/analyzer allow-lists (so `PrivateAssets="All"` cannot hide a new
+  runtime package).
 - Extended `ModManifestTUnitTests` with a parsing matrix covering comments,
   key casing, unknown values of every JSON type, escapes/unicode, duplicate
   keys, BOM streams, malformed documents, and the depth limit. Review follow-ups
@@ -55,7 +56,8 @@ every Unity consumer paid for them and could collide with host-provided copies.
   surrogate-pair validation, CR-terminated line comments, U+2028/U+2029
   rejection, comment-free `name:` separators, `null` trailing-content
   diagnostics, root-inclusive depth counting, unbounded stream reads (a
-  >1 MiB manifest test prevents introducing a new cap), and unpaired surrogate
+  >1 MiB manifest test prevents introducing a new cap, and a 2 MiB leading
+  whitespace prefix is discarded without buffering), and unpaired surrogate
   escapes inside skipped unknown values (still accepted, matching the previous
   serializer, which never decodes skipped values), raw unpaired UTF-16
   surrogates in `Parse` input (rejected, as the previous serializer's strict
@@ -90,8 +92,8 @@ The remaining payload is the interpreter, infrastructure, ZString, and ZString's
 
 ## Verification
 
-- `./scripts/test/quick.sh` — **16,910 passed, 0 failed**.
-- Focused `ModManifest` 48/48 and `RuntimeDependencySurface` 1/1.
+- `./scripts/test/quick.sh` — **16,911 passed, 0 failed**.
+- Focused `ModManifest` 49/49 and `RuntimeDependencySurface` 1/1.
 - Interpreter assembly references: `netstandard`,
   `WallstopStudios.NovaSharp.Interpreter.Infrastructure`, `ZString` only.
 - `bash scripts/packaging/build-unity-package.sh` — package built; runtime folder

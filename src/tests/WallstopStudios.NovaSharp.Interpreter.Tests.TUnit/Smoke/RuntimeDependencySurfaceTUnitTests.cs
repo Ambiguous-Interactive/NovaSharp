@@ -34,6 +34,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             "ZString",
         };
 
+        // Analyzer packages never contribute runtime assemblies, even when they use
+        // PrivateAssets="All". Keep this as an explicit name allow-list: PrivateAssets
+        // alone does not prove a package is analyzer-only.
+        private static readonly HashSet<string> AllowedAnalyzerPackages = new(
+            StringComparer.Ordinal
+        )
+        {
+            "Microsoft.CodeAnalysis.PublicApiAnalyzers",
+        };
+
         [global::TUnit.Core.Test]
         public async Task InterpreterReferencesOnlyTheSupportedRuntimeAssemblies()
         {
@@ -83,14 +93,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                     continue;
                 }
 
-                // Analyzer-only packages do not ship inside the runtime payload.
-                string privateAssets = (string)element.Attribute("PrivateAssets");
-                if (string.Equals(privateAssets, "All", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (!AllowedPackageReferences.Contains(include))
+                if (
+                    !AllowedPackageReferences.Contains(include)
+                    && !AllowedAnalyzerPackages.Contains(include)
+                )
                 {
                     unexpected.Add(include);
                 }
