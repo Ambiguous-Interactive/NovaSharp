@@ -385,8 +385,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Emits the <c>Clean</c> instructions at a label, which clear the slots of the locals the
         /// label precedes and of nested blocks, so a backward <c>goto</c> re-enters them with fresh
-        /// variables (Lua 5.4 manual, section 3.3.4). To-be-closed slots are skipped: <c>Enter</c>
-        /// registers them for the whole block, and redeclaring one closes its previous value.
+        /// variables (Lua 5.4 manual, section 3.3.4). To-be-closed slots are skipped because their
+        /// pending values have not been closed: the redeclaration closes each one, which is later
+        /// and in a different order than reference Lua closes them at the <c>goto</c> (#322).
         /// Nothing is emitted when there is nothing to clear.
         /// </summary>
         /// <param name="runtimeScopeBlock">The block declaring the label.</param>

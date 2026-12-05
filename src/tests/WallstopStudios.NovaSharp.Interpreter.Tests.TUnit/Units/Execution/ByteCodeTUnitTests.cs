@@ -452,35 +452,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(setter.Symbol).IsSameReferenceAs(symbol).ConfigureAwait(false);
         }
 
-        // Arguments: block From, To, ToInclusive; locals declared before the label; slot of a
-        // to-be-closed local (-1 for none); the cleared slot ranges.
+        // Arguments: block From, To, ToInclusive; locals declared before the label; slots of the
+        // block's to-be-closed locals; the cleared slot ranges.
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(0, 2, 4, 1, -1, "1-4")]
-        [global::TUnit.Core.Arguments(3, -1, 5, 0, -1, "3-5")]
-        [global::TUnit.Core.Arguments(0, 2, 4, 1, 2, "1-1,3-4")]
-        [global::TUnit.Core.Arguments(0, 2, 4, 0, 1, "0-0,2-4")]
-        [global::TUnit.Core.Arguments(0, 2, 4, 1, 0, "1-4")]
-        [global::TUnit.Core.Arguments(0, 2, 2, 3, -1, "")]
-        [global::TUnit.Core.Arguments(3, -1, -1, 0, -1, "")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "", "1-4")]
+        [global::TUnit.Core.Arguments(3, -1, 5, 0, "", "3-5")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "2", "1-1,3-4")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 0, "1", "0-0,2-4")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "0", "1-4")]
+        [global::TUnit.Core.Arguments(0, 3, 5, 1, "2,3", "1-1,4-5")]
+        [global::TUnit.Core.Arguments(0, 3, 3, 1, "0,1,2,3", "")]
+        [global::TUnit.Core.Arguments(0, 2, 2, 3, "", "")]
+        [global::TUnit.Core.Arguments(3, -1, -1, 0, "", "")]
         public async Task EmitCleanClearsTheSlotsTheLabelPrecedes(
             int from,
             int to,
             int toInclusive,
             int localsBeforeLabel,
-            int toBeClosedSlot,
+            string toBeClosedSlots,
             string expectedRanges
         )
         {
+            ArgumentNullException.ThrowIfNull(toBeClosedSlots);
             ByteCode byteCode = new(new Script());
+            List<SymbolRef> closers = new();
+            foreach (
+                string slot in toBeClosedSlots.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            )
+            {
+                closers.Add(
+                    SymbolRef.Local("closed", int.Parse(slot, CultureInfo.InvariantCulture))
+                );
+            }
+
             RuntimeScopeBlock scope = new()
             {
                 From = from,
                 To = to,
                 ToInclusive = toInclusive,
-                ToBeClosed =
-                    toBeClosedSlot < 0
-                        ? Array.Empty<SymbolRef>()
-                        : new[] { SymbolRef.Local("closed", toBeClosedSlot) },
+                ToBeClosed = closers.ToArray(),
             };
 
             byteCode.EmitClean(scope, localsBeforeLabel);
