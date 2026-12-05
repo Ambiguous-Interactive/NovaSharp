@@ -74,6 +74,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// Gets or sets the instruction budget for VM entry or a direct call to a metered built-in.
         /// VM instructions and metered built-in work count toward it. Set to 0 for unlimited.
         /// </summary>
+        /// <remarks>
+        /// The budget bounds work; it is not an exact operation count. It follows NovaSharp's
+        /// bytecode, which can change between releases, and an attached debugger dispatches some
+        /// instructions that execution otherwise folds into the preceding one (for example the
+        /// boolean coercion after a comparison).
+        /// </remarks>
         public long MaxInstructions
         {
             get => _maxInstructions;

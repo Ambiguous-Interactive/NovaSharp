@@ -64,6 +64,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             _owningThreadId = owningThreadId;
             _executionNesting = executionNesting;
+            _callFrameCacheHolds = executionNesting;
         }
 
         /// <summary>

@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Iterable, List, Sequence
@@ -85,8 +87,34 @@ def should_skip(path: Path, include_skipped: bool) -> bool:
     return False
 
 
+def git_visible_markdown_files(root: Path) -> set[Path] | None:
+    """Return the Markdown files git tracks or would track under ``root``.
+
+    Directory walks use this to skip gitignored content such as scratch
+    worktrees and build output. Returns ``None`` outside a usable git checkout
+    so callers fall back to the plain filesystem walk.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+    return {
+        (root / os.fsdecode(entry)).resolve()
+        for entry in result.stdout.split(b"\0")
+        if entry
+    }
+
+
 def iter_markdown_files(targets: Sequence[str] | None, include_skipped: bool) -> List[Path]:
     paths: List[Path] = []
+    # Only the repository-wide walk filters by git; explicitly named folders are walked whole.
+    visible = git_visible_markdown_files(REPO_ROOT) if not targets else None
 
     if not targets:
         roots = [REPO_ROOT]
@@ -104,6 +132,8 @@ def iter_markdown_files(targets: Sequence[str] | None, include_skipped: bool) ->
 
         if root.is_dir():
             for candidate in sorted(root.rglob("*.md")):
+                if visible is not None and candidate.resolve() not in visible:
+                    continue
                 if not should_skip(candidate, include_skipped):
                     paths.append(candidate)
         else:

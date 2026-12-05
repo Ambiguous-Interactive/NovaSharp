@@ -25,6 +25,7 @@ restore_dotnet_tools() {
     return
   fi
 
+  bash ./scripts/dev/check-dotnet-sdk.sh
   log "[pre-commit] Restoring dotnet tools..."
   dotnet tool restore
   DOTNET_TOOLS_RESTORED=1

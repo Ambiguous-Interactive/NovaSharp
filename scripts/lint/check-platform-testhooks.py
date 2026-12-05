@@ -7,8 +7,10 @@ pattern documented in docs/Testing.md.
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
+import subprocess
 import sys
 from typing import Iterable, Set
 
@@ -34,24 +36,48 @@ SEARCH_EXTENSIONS = {".cs", ".md", ".py", ".sh"}
 PATTERN = re.compile(r"PlatformAutoDetector\.TestHooks")
 
 
+def candidate_files() -> Iterable[pathlib.Path]:
+    """Yields files git tracks or would track, so gitignored scratch copies are not scanned.
+
+    Falls back to a filesystem walk outside a usable git checkout.
+    """
+    patterns = [f"*{ext}" for ext in sorted(SEARCH_EXTENSIONS)]
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *patterns],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        for ext in sorted(SEARCH_EXTENSIONS):
+            yield from REPO_ROOT.rglob(f"*{ext}")
+        return
+
+    for entry in result.stdout.split(b"\0"):
+        if entry:
+            path = REPO_ROOT / os.fsdecode(entry)
+            if path.is_file():
+                yield path
+
+
 def get_matches() -> Iterable[tuple[pathlib.Path, str]]:
     """Yields (relative_path, line_info) tuples for raw TestHooks usage."""
-    for ext in SEARCH_EXTENSIONS:
-        for filepath in REPO_ROOT.rglob(f"*{ext}"):
-            # Skip hidden directories and common non-source directories
-            parts = filepath.relative_to(REPO_ROOT).parts
-            if any(p.startswith(".") or p in ("bin", "obj", "node_modules") for p in parts):
-                continue
+    for filepath in candidate_files():
+        # Skip hidden directories and common non-source directories
+        parts = filepath.relative_to(REPO_ROOT).parts
+        if any(p.startswith(".") or p in ("bin", "obj", "node_modules") for p in parts):
+            continue
 
-            try:
-                content = filepath.read_text(encoding="utf-8", errors="ignore")
-            except (OSError, UnicodeDecodeError):
-                continue
+        try:
+            content = filepath.read_text(encoding="utf-8", errors="ignore")
+        except (OSError, UnicodeDecodeError):
+            continue
 
-            for line_num, line in enumerate(content.splitlines(), start=1):
-                if PATTERN.search(line):
-                    rel_path = filepath.relative_to(REPO_ROOT)
-                    yield rel_path, f"{line_num}:{line.strip()}"
+        for line_num, line in enumerate(content.splitlines(), start=1):
+            if PATTERN.search(line):
+                rel_path = filepath.relative_to(REPO_ROOT)
+                yield rel_path, f"{line_num}:{line.strip()}"
 
 
 def main() -> int:

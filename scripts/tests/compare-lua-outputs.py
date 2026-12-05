@@ -368,6 +368,20 @@ def find_lua_files(corpus_dir: Path) -> list[str]:
     return sorted(files)
 
 
+HARD_FAILURE_STATUSES = ('mismatch', 'lua_only', 'nova_only', 'missing_outputs')
+
+
+def print_hard_failures(results, limit=20):
+    """Name each hard comparison failure so a failed run is actionable without --verbose."""
+    failures = [r for r in results if r.status in HARD_FAILURE_STATUSES]
+    for r in failures[:limit]:
+        print(f"[{r.status.upper()}] {r.file} (lua rc={r.lua_rc}, nova rc={r.nova_rc})")
+        if r.diff_summary:
+            print(f"  {r.diff_summary}")
+    if len(failures) > limit:
+        print(f"  ... {len(failures) - limit} more in the JSON report")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Compare Lua execution outputs with semantic normalization"
@@ -659,6 +673,7 @@ def main():
         print(f"Lua only: {stats['lua_only']}")
         print(f"Nova only: {stats['nova_only']}")
         print(f"Missing outputs: {stats['missing_outputs']}")
+        print_hard_failures(results)
         print("Fix the divergence in NovaSharp runtime or fixture metadata.")
         sys.exit(1)
     elif args.enforce and ratchet_missing:
@@ -670,6 +685,7 @@ def main():
         sys.exit(1)
     elif stats['mismatch'] > 0:
         print(f"\n[WARN] {stats['mismatch']} mismatch(es) found (warn mode, not failing)")
+        print_hard_failures(results)
         sys.exit(0)
     else:
         print("\n[OK] All comparable fixtures match (or are documented divergences).")

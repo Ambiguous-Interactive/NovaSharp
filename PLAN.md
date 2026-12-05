@@ -24,13 +24,13 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete the remaining CoreLib registrations and keep hot call/return/yield
    paths free of exception-driven control flow.
-   `fib(30)` is 377–382 ms and 1,000 × `move(4)` Hanoi 5.35–5.46 ms (~7.2x and
-   ~7.7x NLua) after the non-tail call path, direct yield dispatch, marker-free
-   argument frames, processor-local frame cache, and 24-byte `LuaValue`; retained
-   `new Script(Lua54, Complete)` state is 80,998 B (#279, #281, #286).
-   Session 258 bisected `CallStackItem.Reset` and the retention lock; each moves
-   `fib(30)` by at most ~1%, so A2 packed instruction/chunk storage is the next
-   measured step, not the rejected full
+   `fib(30)` is 332 ms and 1,000 × `move(4)` Hanoi 5.24 ms (5.8x and 7.0x NLua)
+   after the non-tail call path, direct yield dispatch, marker-free argument
+   frames, owner-held frame cache, inline comparison coercion, and 24-byte
+   `LuaValue`; retained `new Script(Lua54, Complete)` state is 80,998 B.
+   Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes); single-core
+   probes voided Session 258's ≤1% bisects (the frame-cache lock was ~7%). Next:
+   loop dispatch (#314), the #307 frame experiments, then A2, not the rejected full
    [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
