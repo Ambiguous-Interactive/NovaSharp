@@ -163,7 +163,12 @@ its −7.1% in the first batch was noise.
   bodies, and the cross-thread test waits for its owner before disposing events
   and surfaces the owner's faults. The OpenAI reviewer's note about a line hook
   at the `for` header only affects the legacy debugger (NovaSharp never calls
-  line hooks), so it is recorded in #321.
+  line hooks), so it is recorded in #321. Later rounds fixed a `?.` in
+  processor entry (forbidden by `.llm/context.md`), tightened the inventory and
+  loop-cost wording (unshipped files count; a block whose nested blocks declare
+  locals still emits `Enter`), and corrected which projects use the internalized
+  Infrastructure types (the Interpreter does, as a friend assembly). Repeated
+  OpenAI notes about debugger stops on `do`/`end` lines point to #321.
 
 ## Remaining
 
@@ -194,3 +199,9 @@ its −7.1% in the first batch was noise.
   and #314 commits needed a temporary single-hunk working copy.
 - Filed #329: non-interactive shells lack `$HOME/.dotnet` on `PATH`, so
   `git push` fails the pre-push SDK check until the documented export is set.
+  `scripts/quality/test_build_gates.py` fails 3 of 16 tests the same way; the
+  issue now covers that too.
+- Filed #330: the corpus extractor attributes tests that follow a nested class
+  to that class. Adding a fixture class inside `ProcessorCoreLifecycleTUnitTests`
+  moved five fixtures and failed the CI `lint` job; the nested class now sits at
+  the end of the outer class.
