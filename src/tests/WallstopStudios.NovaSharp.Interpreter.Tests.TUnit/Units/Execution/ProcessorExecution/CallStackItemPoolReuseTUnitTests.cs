@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -9,6 +10,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Debugging;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
@@ -286,6 +289,237 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             await Assert.That(result.AsInteger()).IsEqualTo(256).ConfigureAwait(false);
             await Assert.That(trimmedWhileActive).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task CrossThreadTrimOfActiveCallDrainsAtNextFrameReturn()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            Processor processor = script.GetMainProcessorForTests();
+            int retainedBeforeTrim = -1;
+            int retainedAfterTrim = -1;
+            bool requestedAfterTrim = false;
+            int retainedLater = -1;
+            bool requestedLater = true;
+            script.Globals.Set(
+                "trimFromAnotherThread",
+                LuaValue.NewCallback(
+                    script,
+                    (context, args) =>
+                    {
+                        retainedBeforeTrim = processor.RetainedCallFrameCountForTests;
+                        TrimOnDedicatedThread(processor);
+                        retainedAfterTrim = processor.RetainedCallFrameCountForTests;
+                        requestedAfterTrim = processor.CallFrameTrimRequestedForTests;
+                        return LuaValue.Nil;
+                    },
+                    "trimFromAnotherThread"
+                )
+            );
+            script.Globals.Set(
+                "probe",
+                LuaValue.NewCallback(
+                    script,
+                    (context, args) =>
+                    {
+                        retainedLater = processor.RetainedCallFrameCountForTests;
+                        requestedLater = processor.CallFrameTrimRequestedForTests;
+                        return LuaValue.Nil;
+                    },
+                    "probe"
+                )
+            );
+
+            LuaValue result = script.DoString(
+                @"
+                local trimFromAnotherThread = trimFromAnotherThread or function() end
+                local probe = probe or function() end
+                local function recurse(n)
+                    if n == 0 then return 0 end
+                    local value = recurse(n - 1)
+                    if n == 32 then trimFromAnotherThread() end
+                    if n == 40 then probe() end
+                    return value + 1
+                end
+                return recurse(64)
+                "
+            );
+
+            // The executing thread owns the cache, so the other thread only leaves a request.
+            await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(retainedBeforeTrim).IsGreaterThan(8).ConfigureAwait(false);
+            await Assert
+                .That(retainedAfterTrim)
+                .IsEqualTo(retainedBeforeTrim)
+                .ConfigureAwait(false);
+            await Assert.That(requestedAfterTrim).IsTrue().ConfigureAwait(false);
+
+            // The next frame return drains it; only frames returned since then are retained.
+            await Assert.That(requestedLater).IsFalse().ConfigureAwait(false);
+            await Assert.That(retainedLater).IsLessThanOrEqualTo(8).ConfigureAwait(false);
+            await Assert
+                .That(processor.CallFrameTrimRequestedForTests)
+                .IsFalse()
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CrossThreadTrimDrainsSuspendedCoroutineImmediately(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue coroutineValue = script.DoString(
+                @"
+                local function burn(n)
+                    if n == 0 then return 0 end
+                    return burn(n - 1) + 1
+                end
+                local co = coroutine.create(function()
+                    burn(16)
+                    coroutine.yield()
+                    return burn(4)
+                end)
+                assert(coroutine.resume(co))
+                return co
+                "
+            );
+            Processor processor = coroutineValue.Coroutine.GetProcessorForTests();
+            int retainedWhileSuspended = processor.RetainedCallFrameCountForTests;
+
+            TrimOnDedicatedThread(processor);
+
+            await Assert.That(retainedWhileSuspended).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert
+                .That(processor.RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That(processor.CallFrameTrimRequestedForTests)
+                .IsFalse()
+                .ConfigureAwait(false);
+
+            // The drained coroutine still resumes and completes normally.
+            LuaValue resumed = coroutineValue.Coroutine.Resume();
+            await Assert.That(resumed.AsInteger()).IsEqualTo(4).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task DebuggerReentryAfterExecutionEndsKeepsProcessorHeldUntilLastLeave()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            script.Options.CheckThreadAccess = true;
+            Processor processor = script.GetMainProcessorForTests();
+            bool reentered = false;
+            LuaValue reentryResult = LuaValue.Nil;
+            bool trimRequestedAfterReentry = false;
+            InvalidOperationException crossThreadEntryError = null;
+            ExecutionEndedDebugger debugger = new(() =>
+            {
+                if (reentered)
+                {
+                    return;
+                }
+
+                reentered = true;
+                LuaValue burn = script.Globals.Get("burn");
+                reentryResult = script.Call(burn, 8);
+
+                // The re-entered call has left while the outer leave is still running, so the
+                // processor is still held: a trim from another thread only leaves a request and
+                // another thread cannot enter.
+                TrimOnDedicatedThread(processor);
+                trimRequestedAfterReentry = processor.CallFrameTrimRequestedForTests;
+                Thread intruder = new(() =>
+                {
+                    try
+                    {
+                        script.Call(burn, 1);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        crossThreadEntryError = ex;
+                    }
+                });
+                intruder.Start();
+                intruder.Join();
+            });
+            script.AttachDebugger(debugger);
+
+            LuaValue result = script.DoString(
+                @"
+                function burn(n)
+                    if n == 0 then return 0 end
+                    return burn(n - 1) + 1
+                end
+                return burn(16)
+                "
+            );
+
+            await Assert.That(result.AsInteger()).IsEqualTo(16).ConfigureAwait(false);
+            await Assert.That(reentered).IsTrue().ConfigureAwait(false);
+            await Assert.That(reentryResult.AsInteger()).IsEqualTo(8).ConfigureAwait(false);
+            await Assert.That(trimRequestedAfterReentry).IsTrue().ConfigureAwait(false);
+            await Assert.That(crossThreadEntryError).IsNotNull().ConfigureAwait(false);
+
+            // The last leave honors the request and releases the processor.
+            await Assert
+                .That(processor.CallFrameTrimRequestedForTests)
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert
+                .That(script.Call(script.Globals.Get("burn"), 2).AsInteger())
+                .IsEqualTo(2)
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Trims from a thread that is guaranteed not to be the caller's (a task could be inlined
+        /// onto the waiting thread and take the executing-thread path instead).
+        /// </summary>
+        private static void TrimOnDedicatedThread(Processor processor)
+        {
+            Thread trimmer = new(processor.TrimRetainedCallFrames);
+            trimmer.Start();
+            trimmer.Join();
+        }
+
+        /// <summary>
+        /// Runs a host action when execution ends, the point where a debugger can re-enter.
+        /// </summary>
+        private sealed class ExecutionEndedDebugger : IDebugger
+        {
+            private readonly Action _onExecutionEnded;
+
+            public ExecutionEndedDebugger(Action onExecutionEnded)
+            {
+                _onExecutionEnded = onExecutionEnded;
+            }
+
+            public void SetSourceCode(SourceCode sourceCode) { }
+
+            public void SetByteCode(string[] byteCode) { }
+
+            public DebuggerCaps GetDebuggerCaps() => DebuggerCaps.CanDebugSourceCode;
+
+            public void SetDebugService(DebugService debugService) { }
+
+            public bool IsPauseRequested() => false;
+
+            public DebuggerAction GetAction(int instructionPointer, SourceRef sourceRef) =>
+                new() { Action = DebuggerAction.ActionType.Run };
+
+            public void SignalExecutionEnded() => _onExecutionEnded();
+
+            public void Update(WatchType watchType, IEnumerable<WatchItem> watchItems) { }
+
+            public IReadOnlyList<DynamicExpression> GetWatchItems() =>
+                Array.Empty<DynamicExpression>();
+
+            public bool SignalRuntimeException(ScriptRuntimeException ex) => false;
+
+            public void RefreshBreakpoints(IEnumerable<SourceRef> refs) { }
         }
     }
 }

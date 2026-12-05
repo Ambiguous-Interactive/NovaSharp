@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2189,
+  "total_snippets": 2192,
   "novasharp_only": 526,
-  "comparable": 1663,
+  "comparable": 1666,
   "by_version": {
-    "5.1": 1076,
-    "5.2": 794,
-    "5.3": 1050,
-    "5.4": 1166,
-    "5.5": 1215
+    "5.1": 1079,
+    "5.2": 797,
+    "5.3": 1053,
+    "5.4": 1169,
+    "5.5": 1218
   },
   "snippets": [
     {
@@ -24440,6 +24440,48 @@
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Spec/StringPackModuleTUnitTests.cs:745",
       "test": "StringPackModuleTUnitTests.PackErrorsNameTheFailingArgumentAndRejectOversizedNumerals",
       "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/CrossThreadTrimDrainsSuspendedCoroutineImmediately.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:366",
+      "test": "CallStackItemPoolReuseTUnitTests.CrossThreadTrimDrainsSuspendedCoroutineImmediately",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/CrossThreadTrimOfActiveCallDrainsAtNextFrameReturn.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:330",
+      "test": "CallStackItemPoolReuseTUnitTests.CrossThreadTrimOfActiveCallDrainsAtNextFrameReturn",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/DebuggerReentryAfterExecutionEndsKeepsProcessorHeldUntilLastLeave.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:450",
+      "test": "CallStackItemPoolReuseTUnitTests.DebuggerReentryAfterExecutionEndsKeepsProcessorHeldUntilLastLeave",
+      "lua_versions": [
+        "5.1",
+        "5.2",
         "5.3",
         "5.4",
         "5.5"

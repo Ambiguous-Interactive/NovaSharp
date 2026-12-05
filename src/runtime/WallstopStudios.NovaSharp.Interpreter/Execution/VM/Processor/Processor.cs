@@ -21,9 +21,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
         private const int MaxRetainedCallFrames = 32;
+        private const int CallFrameCacheIdle = 0;
+        private const int CallFrameCacheExecuting = 1;
+        private const int CallFrameCacheTrimming = 2;
+
+        // Spare frames are touched only by the holder of _callFrameCacheState: the thread
+        // executing this processor (claimed once per outermost entry) or a trimmer that claimed
+        // an idle processor. Rent and return are therefore plain array operations.
         private CallStackItem[] _retainedCallFrames;
         private int _retainedCallFrameCount;
-        private SpinLock _retainedCallFrameLock = new(enableThreadOwnerTracking: false);
+        private int _callFrameCacheState;
+        private int _callFrameCacheOwnerThreadId = -1;
+        private int _callFrameCacheTrimRequested;
         private List<Processor> _coroutinesStack;
 
         private Table _globalTable;
@@ -433,11 +442,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             _valueStack = recycleProcessor._valueStack;
             _executionStack = recycleProcessor._executionStack;
-            _retainedCallFrames = recycleProcessor._retainedCallFrames
-                ?? new CallStackItem[MaxRetainedCallFrames];
-            _retainedCallFrameCount = recycleProcessor._retainedCallFrameCount;
-            recycleProcessor._retainedCallFrames = null;
-            recycleProcessor._retainedCallFrameCount = 0;
+            recycleProcessor.DetachCallFrameCache(
+                out _retainedCallFrames,
+                out _retainedCallFrameCount
+            );
+            _retainedCallFrames ??= new CallStackItem[MaxRetainedCallFrames];
 
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
@@ -929,6 +938,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int _owningThreadId = -1;
         private int _executionNesting;
+        private int _callFrameCacheHolds;
 
         /// <summary>
         /// Unwinds processor bookkeeping and signals debugger listeners when execution ends.
@@ -957,13 +967,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                if (outermostLeave)
+                if (outermostLeave && _parent == null && _valueStack.Count == 0)
                 {
-                    if (_parent == null && _valueStack.Count == 0)
-                    {
-                        ClearBorrowedTupleBuffers();
-                    }
+                    ClearBorrowedTupleBuffers();
+                }
 
+                // A host debugger can re-enter from SignalExecutionEnded after _executionNesting
+                // reached zero, so the cache and thread ownership follow their own entry count
+                // and are released only by the last leave.
+                _callFrameCacheHolds -= 1;
+                if (_callFrameCacheHolds == 0)
+                {
+                    ReleaseCallFrameCache();
                     Volatile.Write(ref _owningThreadId, -1);
                 }
             }
@@ -1012,6 +1027,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _owningThreadId = threadId;
             }
 
+            if (_callFrameCacheHolds == 0)
+            {
+                AcquireCallFrameCache();
+            }
+
+            _callFrameCacheHolds += 1;
             _executionNesting += 1;
 
             if (_parent != null)
@@ -1060,7 +1081,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 ReturnCallFrame(_executionStack.Pop());
             }
 
-            DrainRetainedCallFrames();
+            TrimRetainedCallFrames();
         }
     }
 }

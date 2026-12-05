@@ -998,7 +998,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <remarks>
         /// An automatic yield returns a forced yield marker to the host. Resume this coroutine
         /// without arguments to continue execution. Returning the marker through a Lua call
-        /// raises a runtime error.
+        /// raises a runtime error. The counter is measured in executed VM instructions, so the
+        /// yield points follow NovaSharp's bytecode, which can change between releases, and an
+        /// attached debugger dispatches some instructions that execution otherwise folds into the
+        /// preceding one.
         /// </remarks>
         /// <value>
         /// The automatic yield counter.

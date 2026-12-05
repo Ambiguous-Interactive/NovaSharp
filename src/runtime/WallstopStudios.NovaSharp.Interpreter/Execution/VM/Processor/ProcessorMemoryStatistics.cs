@@ -37,31 +37,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return 0L;
             }
 
-            bool lockTaken = false;
-            _retainedCallFrameLock.Enter(ref lockTaken);
-            try
-            {
-                long bytes = IntPtr.Size + ((long)retained.Length * IntPtr.Size);
-                int count = Volatile.Read(ref _retainedCallFrameCount);
-
-                // Do not inspect rented frames: a concurrent rent can change LocalScope.
-                // Count the largest retained scope for every cached frame instead, which
-                // is a safe upper bound for this approximate diagnostic.
-                bytes +=
+            // The executing thread owns the cache, so read only the count and never inspect
+            // frames: a concurrent rent can change one. Count the largest retained scope for
+            // every cached frame instead, which is a safe upper bound for this approximate
+            // diagnostic.
+            int count = Volatile.Read(ref _retainedCallFrameCount);
+            return IntPtr.Size
+                + ((long)retained.Length * IntPtr.Size)
+                + (
                     (long)count
                     * (
                         CallStackItemPool.EstimatedItemBytes
                         + CallStackItemPool.MaxRetainedLocalScopeBytes
-                    );
-                return bytes;
-            }
-            finally
-            {
-                if (lockTaken)
-                {
-                    _retainedCallFrameLock.Exit();
-                }
-            }
+                    )
+                );
         }
     }
 }

@@ -4089,8 +4089,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // the LuaValue wrapper: LuaValue is an inline value and has no wrapper identity.
             if (r.HasSameReferenceIdentity(l))
             {
-                _valueStack.Push(LuaValue.True);
-                return instructionPtr;
+                return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
             }
 
             // then if they are userdatas, attempt meta
@@ -4106,19 +4105,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // then if types are different, ret false
             if (r.Type != l.Type)
             {
-                if (
+                return PushComparisonResult(
                     (l.Type == DataType.Nil && r.Type == DataType.Void)
-                    || (l.Type == DataType.Void && r.Type == DataType.Nil)
-                )
-                {
-                    _valueStack.Push(LuaValue.True);
-                }
-                else
-                {
-                    _valueStack.Push(LuaValue.False);
-                }
-
-                return instructionPtr;
+                        || (l.Type == DataType.Void && r.Type == DataType.Nil),
+                    instructionPtr,
+                    OpCode.ToBool
+                );
             }
 
             // then attempt metatables for tables
@@ -4136,8 +4128,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             // else perform standard comparison
-            _valueStack.Push(LuaValue.NewBoolean(r.Equals(l, _script.CompatibilityVersion)));
-            return instructionPtr;
+            return PushComparisonResult(
+                r.Equals(l, _script.CompatibilityVersion),
+                instructionPtr,
+                OpCode.ToBool
+            );
         }
 
         private int ExecLess(Instruction i, int instructionPtr)
@@ -4147,8 +4142,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (TryCompareBuiltInLessThan(l, r, _script.CompatibilityVersion, out bool less))
             {
-                _valueStack.Push(LuaValue.NewBoolean(less));
-                return instructionPtr;
+                return PushComparisonResult(less, instructionPtr, OpCode.ToBool);
             }
 
             return ExecOrderingMetamethod(l, r, instructionPtr, inclusive: false);
@@ -4185,28 +4179,67 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (l.Type == DataType.Number && r.Type == DataType.Number)
             {
-                _valueStack.Push(LuaValue.False);
-                _valueStack.Push(
-                    LuaValue.NewBoolean(
-                        LuaNumber.LessThanOrEqual(
-                            l.LuaNumber,
-                            r.LuaNumber,
-                            _script.CompatibilityVersion
-                        )
-                    )
+                return PushComparisonResult(
+                    LuaNumber.LessThanOrEqual(
+                        l.LuaNumber,
+                        r.LuaNumber,
+                        _script.CompatibilityVersion
+                    ),
+                    instructionPtr,
+                    OpCode.CNot
                 );
             }
-            else if (l.Type == DataType.String && r.Type == DataType.String)
+
+            if (l.Type == DataType.String && r.Type == DataType.String)
             {
-                _valueStack.Push(LuaValue.False);
-                int comparison = LuaStringOrdering.Compare(l.String, r.String);
-                _valueStack.Push(LuaValue.NewBoolean(comparison <= 0));
-            }
-            else
-            {
-                return ExecOrderingMetamethod(l, r, instructionPtr, inclusive: true);
+                return PushComparisonResult(
+                    LuaStringOrdering.Compare(l.String, r.String) <= 0,
+                    instructionPtr,
+                    OpCode.CNot
+                );
             }
 
+            return ExecOrderingMetamethod(l, r, instructionPtr, inclusive: true);
+        }
+
+        /// <summary>
+        /// Pushes the result of a comparison decided without a metamethod.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="ByteCode.EmitOperator"/> follows <c>==</c> and <c>&lt;</c> with
+        /// <see cref="OpCode.ToBool"/> and <c>&lt;=</c> with <see cref="OpCode.CNot"/>. Only a
+        /// metamethod result needs that coercion (truthiness, or the negated reversed
+        /// <c>__lt</c> fallback), so a built-in result applies it here and resumes after the
+        /// coercion instead of dispatching it. A debugger keeps the coercion as its own
+        /// instruction so bytecode stepping still visits it.
+        /// </remarks>
+        /// <param name="result">The comparison result.</param>
+        /// <param name="instructionPtr">The address after the comparison instruction.</param>
+        /// <param name="coercion">The coercion opcode the compiler emitted after the comparison.</param>
+        /// <returns>The address execution continues at.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int PushComparisonResult(bool result, int instructionPtr, OpCode coercion)
+        {
+            if (_debug.DebuggerAttached == null)
+            {
+                List<Instruction> code = _rootChunk.Code;
+                if (
+                    (uint)instructionPtr < (uint)code.Count
+                    && code[instructionPtr].OpCode == coercion
+                )
+                {
+                    _valueStack.Push(LuaValue.NewBoolean(result));
+                    return instructionPtr + 1;
+                }
+            }
+
+            if (coercion == OpCode.CNot)
+            {
+                // CNot pops this marker and leaves the built-in result unnegated.
+                _valueStack.Push(LuaValue.False);
+            }
+
+            _valueStack.Push(LuaValue.NewBoolean(result));
             return instructionPtr;
         }
 
@@ -4607,18 +4640,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Rents a pooled call frame after verifying the execution stack is below its configured ceiling.
+        /// Rents a call frame after verifying the execution stack is below its configured ceiling.
         /// Checking before renting means an overflow throws with nothing rented, so the pooled frame is never
         /// leaked on the (pcall-catchable) overflow path. The subsequent push then cannot exceed the ceiling.
         /// </summary>
-        /// <returns>A pooled call frame the caller must push and eventually return.</returns>
-        /// <summary>
-        /// Rents a frame from the processor-local cache without taking the publication lock.
-        /// Returns publish a slot before incrementing the count under
-        /// <see cref="_retainedCallFrameLock"/>; trims claim slots with
-        /// <see cref="Interlocked.Exchange{T}(ref T, T)"/>. A rent that loses a slot race sees
-        /// null and falls back to the shared pool, so a frame is never handed out twice.
-        /// </summary>
+        /// <remarks>
+        /// Only the thread executing this processor rents and returns frames, and it holds the
+        /// spare-frame cache for its whole outermost entry (see <see cref="AcquireCallFrameCache"/>),
+        /// so the cache needs no per-call atomics or locks.
+        /// </remarks>
+        /// <returns>A call frame the caller must push and eventually return.</returns>
         private CallStackItem RentCallFrame()
         {
             int maxCapacity = _executionStack.MaxCapacity;
@@ -4627,42 +4658,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw ScriptRuntimeException.StackOverflow();
             }
 
-            CallStackItem[] retained = Volatile.Read(ref _retainedCallFrames);
-            while (retained != null)
+            int count = _retainedCallFrameCount;
+            if (count > 0)
             {
-                int retainedCount = Volatile.Read(ref _retainedCallFrameCount);
-                if (retainedCount <= 0)
-                {
-                    break;
-                }
-
-                if (
-                    Interlocked.CompareExchange(
-                        ref _retainedCallFrameCount,
-                        retainedCount - 1,
-                        retainedCount
-                    ) != retainedCount
-                )
-                {
-                    continue;
-                }
-
-                CallStackItem frame = Interlocked.Exchange(ref retained[retainedCount - 1], null);
-                if (frame != null)
-                {
-                    return frame;
-                }
-
-                // A concurrent trim claimed this slot; try the next retained frame.
+                CallStackItem[] retained = _retainedCallFrames;
+                count--;
+                CallStackItem frame = retained[count];
+                retained[count] = null;
+                _retainedCallFrameCount = count;
+                return frame;
             }
 
             return CallStackItemPool.Rent();
         }
 
         /// <summary>
-        /// Returns a call frame to this processor's bounded local cache. Frames returned while the
-        /// execution stack is empty are drained to the process-wide pool so retention stays visible
-        /// to engine statistics between top-level calls.
+        /// Returns a call frame to this processor's bounded spare-frame cache. Frames returned while
+        /// the execution stack is empty, or after a trim was requested, drain the cache to the
+        /// process-wide pool so retention stays visible to engine statistics between top-level calls.
         /// </summary>
         private void ReturnCallFrame(CallStackItem frame)
         {
@@ -4671,86 +4684,193 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
-            if (_executionStack.Count == 0)
+            if (_executionStack.Count == 0 || Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
             {
-                DrainRetainedCallFrames();
+                DrainHeldCallFrameCache();
                 CallStackItemPool.Return(frame);
                 return;
             }
 
             CallStackItem[] retained = _retainedCallFrames;
-            if (retained == null)
+            int count = _retainedCallFrameCount;
+            if (retained != null && count < retained.Length)
             {
-                CallStackItemPool.Return(frame);
+                frame.Reset();
+                retained[count] = frame;
+                _retainedCallFrameCount = count + 1;
                 return;
-            }
-
-            bool lockTaken = false;
-            _retainedCallFrameLock.Enter(ref lockTaken);
-            try
-            {
-                int count = _retainedCallFrameCount;
-                if (count < retained.Length)
-                {
-                    frame.Reset();
-                    Volatile.Write(ref retained[count], frame);
-                    Volatile.Write(ref _retainedCallFrameCount, count + 1);
-                    return;
-                }
-            }
-            finally
-            {
-                if (lockTaken)
-                {
-                    _retainedCallFrameLock.Exit();
-                }
             }
 
             CallStackItemPool.Return(frame);
         }
 
         /// <summary>
-        /// Drains cached frames while holding the publication lock. Returns are excluded by the
-        /// lock; rents may still claim individual slots, and the losing side of each atomic
-        /// exchange simply observes null.
+        /// Claims the spare-frame cache for an outermost entry. A trimmer holds an idle cache only
+        /// for one drain, so a racing entry waits that drain out.
         /// </summary>
-        private void DrainRetainedCallFrames()
+        private void AcquireCallFrameCache()
         {
-            CallStackItem[] retained = Volatile.Read(ref _retainedCallFrames);
-            if (retained == null)
+            SpinWait spinner = default;
+            while (true)
             {
+                int previous = Interlocked.CompareExchange(
+                    ref _callFrameCacheState,
+                    CallFrameCacheExecuting,
+                    CallFrameCacheIdle
+                );
+
+                // Executing means an unsupported concurrent entry with thread checks disabled;
+                // the cache is already held for execution, so do not wait on it.
+                if (previous != CallFrameCacheTrimming)
+                {
+                    break;
+                }
+
+                spinner.SpinOnce();
+            }
+
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
+        }
+
+        /// <summary>
+        /// Releases the spare-frame cache when the outermost entry leaves, then honors a trim that
+        /// another thread requested while this processor was executing.
+        /// </summary>
+        private void ReleaseCallFrameCache()
+        {
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, -1);
+
+            // The full fence pairs with the one in TrimRetainedCallFrames: either the trimmer
+            // observes the idle cache and drains it, or this read observes its request.
+            Interlocked.Exchange(ref _callFrameCacheState, CallFrameCacheIdle);
+            if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
+            {
+                TrimRetainedCallFrames();
+            }
+        }
+
+        /// <summary>
+        /// Returns every spare frame to the shared pool. The caller must hold the cache.
+        /// </summary>
+        private void DrainHeldCallFrameCache()
+        {
+            Volatile.Write(ref _callFrameCacheTrimRequested, 0);
+            CallStackItem[] retained = _retainedCallFrames;
+            int count = _retainedCallFrameCount;
+            _retainedCallFrameCount = 0;
+            for (int i = 0; i < count; i++)
+            {
+                CallStackItem frame = retained[i];
+                retained[i] = null;
+                CallStackItemPool.Return(frame);
+            }
+        }
+
+        /// <summary>
+        /// Drops every spare frame held by this processor back to the shared pool. Safe from any
+        /// thread: an idle processor is drained immediately, the executing thread drains its own
+        /// cache directly (for example from a host callback), and a processor executing on another
+        /// thread drains at its next frame return or when its outermost entry leaves.
+        /// </summary>
+        internal void TrimRetainedCallFrames()
+        {
+            if (
+                Volatile.Read(ref _callFrameCacheState) == CallFrameCacheExecuting
+                && Volatile.Read(ref _callFrameCacheOwnerThreadId)
+                    == Environment.CurrentManagedThreadId
+            )
+            {
+                DrainHeldCallFrameCache();
                 return;
             }
 
-            bool lockTaken = false;
-            _retainedCallFrameLock.Enter(ref lockTaken);
-            try
+            while (true)
             {
-                int count = Interlocked.Exchange(ref _retainedCallFrameCount, 0);
-                for (int i = 0; i < count; i++)
+                bool claimed = false;
+                try
                 {
-                    CallStackItem frame = Interlocked.Exchange(ref retained[i], null);
-                    if (frame != null)
+                    // Claim inside a finally so a thread abort (Unity Mono) cannot land between a
+                    // successful claim and the release below and leave every later entry waiting.
+                    try { }
+                    finally
                     {
-                        CallStackItemPool.Return(frame);
+                        claimed =
+                            Interlocked.CompareExchange(
+                                ref _callFrameCacheState,
+                                CallFrameCacheTrimming,
+                                CallFrameCacheIdle
+                            ) == CallFrameCacheIdle;
+                    }
+
+                    if (claimed)
+                    {
+                        DrainHeldCallFrameCache();
+                        return;
                     }
                 }
-            }
-            finally
-            {
-                if (lockTaken)
+                finally
                 {
-                    _retainedCallFrameLock.Exit();
+                    if (claimed)
+                    {
+                        Volatile.Write(ref _callFrameCacheState, CallFrameCacheIdle);
+                    }
+                }
+
+                // Another thread holds the cache. Leave a request for it; the full fence pairs
+                // with ReleaseCallFrameCache so a holder that just went idle is not missed.
+                Interlocked.Exchange(ref _callFrameCacheTrimRequested, 1);
+                if (Volatile.Read(ref _callFrameCacheState) != CallFrameCacheIdle)
+                {
+                    return;
                 }
             }
         }
 
         /// <summary>
-        /// Drops every spare frame held by this processor back to the shared pool.
+        /// Moves this dead processor's spare-frame cache to a processor that recycles its stacks.
         /// </summary>
-        internal void TrimRetainedCallFrames()
+        private void DetachCallFrameCache(out CallStackItem[] retained, out int count)
         {
-            DrainRetainedCallFrames();
+            int previous = CallFrameCacheTrimming;
+            try
+            {
+                SpinWait spinner = default;
+                while (true)
+                {
+                    // Claim inside a finally so a thread abort cannot strand the cache claimed.
+                    try { }
+                    finally
+                    {
+                        previous = Interlocked.CompareExchange(
+                            ref _callFrameCacheState,
+                            CallFrameCacheTrimming,
+                            CallFrameCacheIdle
+                        );
+                    }
+
+                    if (previous != CallFrameCacheTrimming)
+                    {
+                        break;
+                    }
+
+                    // A trimmer holds the idle cache only for one drain.
+                    spinner.SpinOnce();
+                }
+
+                // Executing means the recycle runs inside this processor's own (finishing) entry
+                // on its thread, which already holds the cache.
+                retained = _retainedCallFrames;
+                count = _retainedCallFrameCount;
+                _retainedCallFrames = null;
+                _retainedCallFrameCount = 0;
+            }
+            finally
+            {
+                if (previous == CallFrameCacheIdle)
+                {
+                    Volatile.Write(ref _callFrameCacheState, CallFrameCacheIdle);
+                }
+            }
         }
 
         /// <summary>
@@ -4759,6 +4879,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal int RetainedCallFrameCountForTests
         {
             get { return Volatile.Read(ref _retainedCallFrameCount); }
+        }
+
+        /// <summary>
+        /// Gets whether a trim from another thread is waiting for the executing thread to drain.
+        /// </summary>
+        internal bool CallFrameTrimRequestedForTests
+        {
+            get { return Volatile.Read(ref _callFrameCacheTrimRequested) != 0; }
         }
 
         /// <summary>
