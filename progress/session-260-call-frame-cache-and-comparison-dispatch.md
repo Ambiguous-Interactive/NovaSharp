@@ -116,6 +116,16 @@ comparison change accounts for the rest and for most of the EightQueens gain.
   instruction counts as host-visible, now documented on
   `SandboxOptions.MaxInstructions` and `Coroutine.AutoYieldCounter`.
 
+## Development snags fixed
+
+- **Stale SDK in hooks.** This devcontainer image predates the .NET 10 pin, so `/usr/bin/dotnet` has only 9.0 SDKs. Git hooks then failed with "A compatible .NET SDK was not found", and pre-push reported it as a CSharpier formatting failure. `scripts/dev/check-dotnet-sdk.sh` now runs before any `dotnet` command in both hooks. It names the installed SDKs and the fix: rebuild the container, or put `$HOME/.dotnet` first on `PATH`.
+- **Markdown checks walked ignored worktrees.** `format_markdown.py --all` walked the filesystem and checked a gitignored baseline worktree under `scratch/`, which blocked the push. Directory walks now include only tracked and untracked-but-not-ignored files, and fall back to the plain walk outside a git checkout. Unit-tested in `scripts/ci/test_format_markdown.py`.
+- **Comparison failures were not named.** An enforced `compare-lua-outputs.py` failure printed only counts. It now lists up to 20 mismatch, lua-only, nova-only, and missing-output fixtures with both exit codes.
+- Filed rather than fixed:
+  - Devcontainer Lua 5.4.4 vs CI's 5.4.7: [#315](https://github.com/Ambiguous-Interactive/NovaSharp/issues/315).
+  - The corpus extractor keeps a stale fixture and writes `_1` when a test's inline snippet changes: [#317](https://github.com/Ambiguous-Interactive/NovaSharp/issues/317).
+  - Host callbacks are not detected as injected globals: [#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99).
+
 ## Remaining
 
 - [#314](https://github.com/Ambiguous-Interactive/NovaSharp/issues/314):
