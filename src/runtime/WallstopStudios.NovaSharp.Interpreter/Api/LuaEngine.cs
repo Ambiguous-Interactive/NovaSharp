@@ -2,6 +2,7 @@ namespace NovaSharp
 {
     using System;
     using System.Diagnostics.CodeAnalysis;
+    using System.Runtime.ExceptionServices;
     using System.Threading;
     using System.Threading.Tasks;
     using WallstopStudios.NovaSharp.Interpreter;
@@ -419,6 +420,18 @@ namespace NovaSharp
             catch (InterpreterException)
             {
                 throw;
+            }
+            catch (LuaException exception)
+            {
+                // A facade call made inside the callback failed: let the original Lua error
+                // continue unwinding unchanged, as it would through a Lua function.
+                if (exception.InnerException is InterpreterException original)
+                {
+                    ExceptionDispatchInfo.Capture(original).Throw();
+                }
+
+                // The host raised a Lua error from its callback.
+                throw new ScriptRuntimeException(exception.Message);
             }
             catch (Exception exception)
                 when (exception is ArgumentException

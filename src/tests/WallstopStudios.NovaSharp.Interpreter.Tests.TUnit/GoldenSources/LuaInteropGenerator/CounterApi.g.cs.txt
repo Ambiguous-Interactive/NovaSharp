@@ -40,7 +40,7 @@ namespace Fixtures
         {
             if (args.Length != 2)
             {
-                throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua metamethod '__index' expects 2 argument(s).");
+                throw new global::NovaSharp.LuaRuntimeException(@"Lua metamethod '__index' expects 2 argument(s).");
             }
             if (args[1].Kind != global::NovaSharp.LuaKind.String)
             {
@@ -62,21 +62,21 @@ namespace Fixtures
         {
             if (args.Length != 3)
             {
-                throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua metamethod '__newindex' expects 3 argument(s).");
+                throw new global::NovaSharp.LuaRuntimeException(@"Lua metamethod '__newindex' expects 3 argument(s).");
             }
             if (args[1].Kind != global::NovaSharp.LuaKind.String)
             {
-                throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua member keys must be strings.");
+                throw new global::NovaSharp.LuaRuntimeException(@"Lua member keys must be strings.");
             }
 
             string key = args[1].AsString();
             switch (key)
             {
                 case @"Count":
-                    throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(@"Lua member 'Count' is read-only.");
+                    throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'Count' is read-only.");
             }
 
-            throw new global::WallstopStudios.NovaSharp.Interpreter.Errors.ScriptRuntimeException(global::System.String.Concat(@"Lua member '", key, @"' is not writable."));
+            throw new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@"Lua member '", key, @"' is not writable."));
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]

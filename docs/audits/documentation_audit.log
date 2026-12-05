@@ -132,7 +132,7 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
-  - line 101: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
+  - line 107: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 79: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
@@ -176,8 +176,8 @@ Found 217 undocumented public/internal type declarations.
   - line 314: missing XML docs for `TryIndex()`
   - line 816: missing XML docs for `TryMetaIndex()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/CustomConverterRegistry.cs
-  - line 52: missing XML docs for `Converter`
-  - line 54: missing XML docs for `TryConverter`
+  - line 56: missing XML docs for `Converter`
+  - line 58: missing XML docs for `TryConverter`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 32: missing XML docs for `TryMetaIndex()`

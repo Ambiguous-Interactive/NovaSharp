@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         "CA1849:Call async methods when in an async method",
         Justification = "These smoke tests intentionally exercise the sync facade API because it is the B0 hot path contract."
     )]
-    public sealed class NovaSharpFacadeSmokeTUnitTests
+    internal sealed class NovaSharpFacadeSmokeTUnitTests
     {
         [Test]
         [AllLuaVersions]
@@ -71,6 +71,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
             await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
             await Assert.That(sawExpectedEngine).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CallbackLuaRuntimeExceptionRaisesCatchableLuaError(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            using LuaEngine lua = LuaEngine.Create(options);
+            lua.Globals["fail"] = lua.CreateCallback(
+                (context, args) => throw new LuaRuntimeException("host failure"),
+                "fail"
+            );
+
+            LuaValue caught = lua.Run(
+                "local ok, err = pcall(fail) "
+                    + "return not ok and string.find(tostring(err), 'host failure', 1, true) ~= nil"
+            );
+            LuaRuntimeException uncaught = Assert.Throws<LuaRuntimeException>(() =>
+                lua.Run("fail()")
+            );
+
+            await Assert.That(caught.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(uncaught.Message).Contains("host failure").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CallbackPropagatesNestedCallErrorValue(LuaCompatibilityVersion version)
+        {
+            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            using LuaEngine lua = LuaEngine.Create(options);
+            lua.Run("function thrower() error({ code = 7 }) end");
+            LuaFunction thrower = lua.Globals["thrower"].AsFunction();
+            lua.Globals["relay"] = lua.CreateCallback(
+                (context, args) => context.Engine.Call(thrower),
+                "relay"
+            );
+
+            LuaValue result = lua.Run(
+                "local ok, err = pcall(relay) "
+                    + "return not ok and type(err) == 'table' and err.code == 7"
+            );
+
+            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
         }
 
         [Test]
