@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796371197793,
+  "lastUpdate": 1796429719217,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -8830,6 +8830,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 427.04,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9801c024e910df12eafd0e9309589c1eceaa6908",
+          "message": "fix: preserve integer subtype and wide-field bits in string.pack/unpack (#310)\n\n## Summary\n\nFixes #308. `string.unpack` returned the **float** subtype for every\ninteger format on Lua 5.3-5.5:\n\n```lua\n-- before\nstring.unpack(\"j\", string.pack(\"j\", math.maxinteger))  --> 9.2233720368548e+18 (float)\n-- after\nstring.unpack(\"j\", string.pack(\"j\", math.maxinteger))  --> 9223372036854775807 (integer)\n```\n\nThe pack side had complementary defects, and `string.unpack(\"s\")` leaked\na CLR `ArgumentOutOfRangeException` into script code when a length\nprefix wrapped negative.\n\n## Changes\n\nOne shared integer path now matches reference Lua's\n`packint`/`unpackint` in `lstrlib.c`:\n\n- **Every** integer format (`b B h H l L j J T i[n] I[n]`) yields the\ninteger subtype with the exact two's-complement payload.\n- Range checks apply only **below** `lua_Integer` width. Full-width\nsigned and unsigned fields accept negatives and keep their bits:\n`string.pack(\"J\", -1)` is eight `FF` bytes and round-trips to `-1`.\n- Fields wider than eight bytes sign- or zero-extend their extra octets;\n`unpack` rejects any field whose extra octets are not a pure extension\n(`\"<n>-byte integer does not fit into Lua Integer\"`).\n- `s` length prefixes can no longer wrap into a negative `int`.\n- Format parsing follows `getnum`/`getdetails`: explicit zero widths are\nrejected for `i`/`I`/`s`/`!`, `c0` stays legal, `X` validates (and\nrejects `c`) its source option, and alignments must be powers of two.\n- Argument errors use reference wording (`got nil` for `luaL_check*`,\n`bad argument #2 to 'pack' (...)`, `missing size for format option 'c'`,\n`unfinished string for format 'z'`).\n\n## Evidence\n\n**Red → green:** the four new TUnit tests report **12 failures** on\nunmodified `f5fd7c75` and pass on this branch.\n\n- `./scripts/test/quick.sh` — **16,881 passed, 0 failed**\n- Focused `StringPackModule` — 78/78 across Lua 5.3/5.4/5.5\n- Lua corpus with reference interpreters:\n  | Version | Match | Both-error | Mismatch |\n  | --- | ---: | ---: | ---: |\n  | 5.1 | 1,075 | 237 | **0** |\n  | 5.2 | 865 | 179 | **0** |\n  | 5.3 | 1,056 | 293 | **0** |\n  | 5.4 | 1,178 | 302 | 2 (pre-existing) |\n  | 5.5 | 1,231 | 314 | **0** |\n\nOn 5.4 the parent revision had **5** mismatches and 302 NovaSharp\npasses; this branch removes three of those and adds four passing\nfixtures. The two residual 5.4 cases\n(`TableLibraryIndexedAccessTUnitTests`, `ValueSlotSemanticsTUnitTests`)\nreproduce identically on unmodified `main`.\n- The four new fixtures produce identical output and exit code 0 under\nreference Lua 5.3/5.4/5.5 **and** NovaSharp 5.3/5.4/5.5.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage built.\n- `python3 scripts/quality/test_build_gates.py` — 15/15; `python3\ntools/test_lua_fixture_metadata.py` — 6/6.\n- `dotnet tool run csharpier check .` and `bash\n./scripts/dev/pre-commit.sh` — clean.\n\n## Notes\n\n- Deliberately unchanged Lua 5.3-only divergences that predate this\nslice: `string.unpack(\"s\")` reports a wrapped length differently from\nreference 5.3, and 5.3 accepts an unterminated trailing `z`. Both\nreproduce on `f5fd7c75`.\n- The extractor's `@expects-error`/`@novasharp-only` heuristics still\nmis-infer from unrelated context (#300, #223, #99); two new fixtures\nneeded curated headers before regeneration.\n\nFull session record:\n`progress/session-258-string-pack-integer-fidelity.md`.",
+          "timestamp": "2026-12-04T16:09:20-08:00",
+          "tree_id": "e2f9d403c8efdcfc565e9924041cbcfb6319a9f2",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/9801c024e910df12eafd0e9309589c1eceaa6908"
+        },
+        "date": 1796429718802,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 202.105,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 220.257,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 220.137,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 323.806,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 361.171,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 351.956,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 370.623,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 404.236,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 406.459,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 398.559,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 454.95,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 450.985,
             "unit": "ns",
             "extra": ""
           }
