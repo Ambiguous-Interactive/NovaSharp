@@ -3,12 +3,23 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import format_markdown
+
+
+def isolated_git_environment(root: Path) -> dict[str, str]:
+    """Keep temporary repositories independent of user/system git config and outer checkouts."""
+    return {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CEILING_DIRECTORIES": str(root.parent),
+    }
 
 
 class FormatMarkdownTests(unittest.TestCase):
@@ -39,6 +50,9 @@ Text
     def test_directory_walk_skips_gitignored_markdown(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory).resolve()
+            patcher = mock.patch.dict(os.environ, isolated_git_environment(root))
+            patcher.start()
+            self.addCleanup(patcher.stop)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             (root / ".gitignore").write_text("scratch/\n", encoding="utf-8")
             (root / "tracked.md").write_text("# Tracked\n", encoding="utf-8")
@@ -54,6 +68,9 @@ Text
     def test_repository_walk_skips_gitignored_markdown(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory).resolve()
+            patcher = mock.patch.dict(os.environ, isolated_git_environment(root))
+            patcher.start()
+            self.addCleanup(patcher.stop)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             (root / ".gitignore").write_text("scratch/\n", encoding="utf-8")
             (root / "guide.md").write_text("# Guide\n", encoding="utf-8")
@@ -75,6 +92,9 @@ Text
     def test_git_visibility_is_unavailable_outside_a_checkout(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory).resolve()
+            patcher = mock.patch.dict(os.environ, isolated_git_environment(root))
+            patcher.start()
+            self.addCleanup(patcher.stop)
             (root / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
             self.assertIsNone(format_markdown.git_visible_markdown_files(root))

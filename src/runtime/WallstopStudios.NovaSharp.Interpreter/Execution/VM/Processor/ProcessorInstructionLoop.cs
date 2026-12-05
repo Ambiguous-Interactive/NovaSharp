@@ -4663,9 +4663,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 CallStackItem[] retained = _retainedCallFrames;
                 count--;
+
+                // Shrink the visible range before clearing the slot: an interrupted rent then
+                // hides one frame instead of exposing a null one.
+                _retainedCallFrameCount = count;
                 CallStackItem frame = retained[count];
                 retained[count] = null;
-                _retainedCallFrameCount = count;
                 return frame;
             }
 
@@ -4872,19 +4875,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-            // A trim from another thread that found the cache claimed left a request instead of
-            // draining. Honor it here: the frames are leaving with the recycling processor, which
-            // would not see this processor's request. The full fence pairs with the trimmer's.
-            if (Interlocked.Exchange(ref _callFrameCacheTrimRequested, 0) != 0)
+            // Hand the frames over only from an idle cache. Recycling inside this processor's own
+            // entry (Executing) drains them instead, because a trim arriving after the handoff
+            // would leave its request on this processor, not on the one receiving the frames.
+            // A trim that found the idle cache claimed left a request; honor it the same way.
+            // The full fence pairs with the trimmer's.
+            if (
+                Interlocked.Exchange(ref _callFrameCacheTrimRequested, 0) != 0
+                || previous != CallFrameCacheIdle
+            )
             {
-                for (int i = 0; i < count; i++)
+                // count aliases the receiving processor's field: hide the frames before returning
+                // them so an interrupted drain can only drop frames, never expose a null slot.
+                int handedOff = count;
+                count = 0;
+                for (int i = 0; i < handedOff; i++)
                 {
                     CallStackItem frame = retained[i];
                     retained[i] = null;
                     CallStackItemPool.Return(frame);
                 }
-
-                count = 0;
             }
         }
 
