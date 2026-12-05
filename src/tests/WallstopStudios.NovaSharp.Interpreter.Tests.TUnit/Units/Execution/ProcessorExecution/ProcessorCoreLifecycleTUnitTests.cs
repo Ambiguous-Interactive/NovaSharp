@@ -124,6 +124,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             script.Options.CheckThreadAccess = true;
             using ManualResetEventSlim insideCallback = new(false);
             using ManualResetEventSlim release = new(false);
+            Task<LuaValue> owner = null;
+            // Disposed before the events: it releases the owner and waits for it, so the owner
+            // never waits on a disposed event even when an assertion fails early.
+            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+            {
+                release.Set();
+                if (owner != null)
+                {
+                    ((IAsyncResult)owner).AsyncWaitHandle.WaitOne(WorkerJoinTimeout);
+                }
+
+                script.Options.CheckThreadAccess = false;
+            });
             script.Globals["hold"] = LuaValue.NewCallback(
                 (ctx, args) =>
                 {
@@ -136,15 +149,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 script.LoadString("hold() coroutine.yield(1) return 2")
             );
             Coroutine coroutine = coroutineValue.Coroutine;
-            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
-            {
-                release.Set();
-                script.Options.CheckThreadAccess = false;
-            });
 
-            LuaValue firstResume = LuaValue.Nil;
-            Thread owner = new(() => firstResume = coroutine.Resume()) { IsBackground = true };
-            owner.Start();
+            // A dedicated thread owns the processor while the callback blocks; a fault there
+            // surfaces when the test awaits the task.
+            owner = Task.Factory.StartNew(
+                () => coroutine.Resume(),
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default
+            );
             await Assert
                 .That(insideCallback.Wait(WorkerJoinTimeout))
                 .IsTrue()
@@ -163,7 +176,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             // The rejected entry claimed nothing, so it must not mark the running coroutine dead.
             CoroutineState stateAfterRejection = coroutine.State;
             release.Set();
-            JoinWorker(owner);
+            LuaValue firstResume = await owner.WaitAsync(WorkerJoinTimeout).ConfigureAwait(false);
 
             await Assert.That(rejected).IsNotNull().ConfigureAwait(false);
             await Assert

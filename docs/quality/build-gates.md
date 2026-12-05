@@ -74,8 +74,10 @@ and `WallstopStudios.NovaSharp.Interpreter.Infrastructure`) ships
 `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`, and
 `PublicApiTests.test_every_runtime_assembly_tracks_its_public_api` fails for a
 runtime project without them. Together the shipped files are the machine-readable
-inventory of the public surface the Unity package ships, including the root
-`NovaSharp` facade and the legacy interpreter API. A public member added or
+inventory of these two assemblies' public surface, including the root `NovaSharp`
+facade and the legacy interpreter API. The Unity package's debugger assemblies
+(`RemoteDebugger`, `VsCodeDebugger`) live under `src/debuggers` and are not
+inventoried yet. A public member added or
 removed without an inventory update fails the build with `RS0016`/`RS0017`,
 naming the member.
 The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
