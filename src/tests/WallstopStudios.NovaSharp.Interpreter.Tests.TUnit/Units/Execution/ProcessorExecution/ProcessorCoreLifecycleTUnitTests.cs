@@ -114,6 +114,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RejectedCrossThreadResumeLeavesRunningCoroutineIntact(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.Options.CheckThreadAccess = true;
+            using ManualResetEventSlim insideCallback = new(false);
+            using ManualResetEventSlim release = new(false);
+            script.Globals["hold"] = LuaValue.NewCallback(
+                (ctx, args) =>
+                {
+                    insideCallback.Set();
+                    release.Wait(WorkerJoinTimeout);
+                    return LuaValue.Nil;
+                }
+            );
+            LuaValue coroutineValue = script.CreateCoroutine(
+                script.LoadString("hold() coroutine.yield(1) return 2")
+            );
+            Coroutine coroutine = coroutineValue.Coroutine;
+            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+            {
+                release.Set();
+                script.Options.CheckThreadAccess = false;
+            });
+
+            LuaValue firstResume = LuaValue.Nil;
+            Thread owner = new(() => firstResume = coroutine.Resume()) { IsBackground = true };
+            owner.Start();
+            await Assert
+                .That(insideCallback.Wait(WorkerJoinTimeout))
+                .IsTrue()
+                .ConfigureAwait(false);
+
+            InvalidOperationException rejected = null;
+            try
+            {
+                coroutine.Resume();
+            }
+            catch (InvalidOperationException ex)
+            {
+                rejected = ex;
+            }
+
+            // The rejected entry claimed nothing, so it must not mark the running coroutine dead.
+            CoroutineState stateAfterRejection = coroutine.State;
+            release.Set();
+            JoinWorker(owner);
+
+            await Assert.That(rejected).IsNotNull().ConfigureAwait(false);
+            await Assert
+                .That(rejected.Message)
+                .Contains("Cannot enter the same NovaSharp processor")
+                .ConfigureAwait(false);
+            await Assert
+                .That(stateAfterRejection)
+                .IsEqualTo(CoroutineState.Running)
+                .ConfigureAwait(false);
+            await Assert.That(firstResume.AsInteger()).IsEqualTo(1).ConfigureAwait(false);
+            // The owner released the processor, so this thread can finish the coroutine.
+            await Assert.That(coroutine.Resume().AsInteger()).IsEqualTo(2).ConfigureAwait(false);
+        }
+
         private static void JoinWorker(Thread worker)
         {
             if (!worker.Join(WorkerJoinTimeout))
