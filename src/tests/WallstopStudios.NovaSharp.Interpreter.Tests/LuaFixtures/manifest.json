@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2195,
-  "novasharp_only": 528,
+  "total_snippets": 2197,
+  "novasharp_only": 530,
   "comparable": 1667,
   "by_version": {
     "5.1": 1080,
@@ -24515,6 +24515,22 @@
       "path": "SandboxInstructionLimitTUnitTests/NumericLoopChargesOneInstructionPerIteration_1.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:202",
       "test": "SandboxInstructionLimitTUnitTests.NumericLoopChargesOneInstructionPerIteration",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "SandboxInstructionLimitTUnitTests/GenericLoopChargesFourInstructionsPerIteration.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:229",
+      "test": "SandboxInstructionLimitTUnitTests.GenericLoopChargesFourInstructionsPerIteration",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "SandboxInstructionLimitTUnitTests/GenericLoopChargesFourInstructionsPerIteration_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:232",
+      "test": "SandboxInstructionLimitTUnitTests.GenericLoopChargesFourInstructionsPerIteration",
       "lua_versions": [],
       "novasharp_only": true,
       "expects_error": false

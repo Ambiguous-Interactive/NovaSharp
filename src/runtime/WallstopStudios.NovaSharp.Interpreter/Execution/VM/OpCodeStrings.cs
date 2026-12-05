@@ -119,8 +119,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "Reserved50",
             // Index 52: ToBool (51)
             "ToBool",
-            // Index 53: ExpTuple (52)
-            "ExpTuple",
+            // Index 53: IterCall (52)
+            "IterCall",
             // Index 54: Enter (53)
             "Enter",
             // Index 55: Leave (54)
@@ -129,8 +129,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "Exit",
             // Index 57: IterPrep (56)
             "IterPrep",
-            // Index 58: IterUpd (57)
-            "IterUpd",
+            // Index 58: IterLoop (57)
+            "IterLoop",
             // Index 59: Invalid (58)
             "Invalid",
             // Index 60: BitAnd (59)
@@ -259,8 +259,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "RESERVED50",
             // Index 52: ToBool (51)
             "TOBOOL",
-            // Index 53: ExpTuple (52)
-            "EXPTUPLE",
+            // Index 53: IterCall (52)
+            "ITERCALL",
             // Index 54: Enter (53)
             "ENTER",
             // Index 55: Leave (54)
@@ -269,8 +269,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "EXIT",
             // Index 57: IterPrep (56)
             "ITERPREP",
-            // Index 58: IterUpd (57)
-            "ITERUPD",
+            // Index 58: IterLoop (57)
+            "ITERLOOP",
             // Index 59: Invalid (58)
             "INVALID",
             // Index 60: BitAnd (59)

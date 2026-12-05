@@ -47,7 +47,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             {
                 case OpCode.TblInitN:
                 case OpCode.Scalar:
-                case OpCode.IterUpd:
                 case OpCode.IterPrep:
                 case OpCode.NewTable:
                 case OpCode.Concat:
@@ -69,7 +68,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.Pop:
                 case OpCode.Copy:
                 case OpCode.TblInitI:
-                case OpCode.ExpTuple:
                 case OpCode.Ret:
                 case OpCode.MkTuple:
                     return InstructionFieldUsage.NumVal;
@@ -129,7 +127,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.Nop:
                 case OpCode.Debug:
                 case OpCode.Invalid:
+                case OpCode.IterCall:
                     return InstructionFieldUsage.Name;
+                case OpCode.IterLoop:
+                    return InstructionFieldUsage.SymbolList
+                        | InstructionFieldUsagePresets.NumValAsCodeAddress;
                 case OpCode.Call:
                 case OpCode.ThisCall:
                     return InstructionFieldUsage.NumVal | InstructionFieldUsage.Name;

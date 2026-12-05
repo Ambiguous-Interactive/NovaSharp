@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
     using Expressions;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
@@ -19,7 +20,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         private readonly RuntimeScopeBlock _closingScope;
         private readonly SymbolRef _closingValue;
         private readonly SymbolRef[] _names;
-        private readonly IVariable[] _nameExps;
         private readonly ExprListExpression _rValues;
         private readonly CompositeStatement _block;
 
@@ -80,10 +80,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                 );
             }
 
-            _nameExps = new IVariable[_names.Length];
-            for (int i = 0; i < _names.Length; i++)
+            // Loop variables are symbol references, which dynamic expressions cannot hold.
+            if (lcontext.IsDynamicExpression)
             {
-                _nameExps[i] = new SymbolRefExpression(lcontext, _names[i]);
+                throw new DynamicExpressionException(
+                    "Unsupported symbol reference expression detected."
+                );
             }
 
             _refFor = forToken.GetSourceRef(CheckTokenType(lcontext, TokenType.Do));
@@ -130,33 +132,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                 // prepares iterator tuple - stack : iterator-tuple
                 bc.EmitIterPrep();
 
-                // loop start - stack : iterator-tuple
-                int start = bc.GetJumpPointForNextInstruction();
-                bc.EmitEnter(_stackFrame);
-
-                // expand the tuple - stack : iterator-tuple, f, var, s
-                bc.EmitExpTuple(0);
-
-                // calls f(s, var) - stack : iterator-tuple, iteration result
-                bc.EmitCall(2, "for..in");
-
-                // perform assignment of iteration result- stack : iterator-tuple, iteration result
-                for (int i = 0; i < _nameExps.Length; i++)
+                // Every iteration needs a cleared loop scope. Without to-be-closed variables the
+                // back edge's Leave already clears it, so Enter runs once, before the loop top.
+                // To-be-closed variables must be registered again each iteration, which only
+                // Enter does, so then it stays inside the loop.
+                bool enterOnce = _stackFrame.ToBeClosed.Length == 0;
+                if (enterOnce)
                 {
-                    _nameExps[i].CompileAssignment(bc, 0, i);
+                    bc.EmitEnter(_stackFrame);
                 }
 
-                // pops  - stack : iterator-tuple
-                bc.EmitPop();
+                // loop start - stack : iterator-tuple
+                int start = bc.GetJumpPointForNextInstruction();
+                if (!enterOnce)
+                {
+                    bc.EmitEnter(_stackFrame);
+                }
 
-                // repushes the main iterator var - stack : iterator-tuple, main-iterator-var
-                bc.EmitLoad(_names[0]);
+                // calls f(s, var) - stack : iterator-tuple, iteration result
+                bc.EmitIterCall("for..in");
 
-                // updates the iterator tuple - stack : iterator-tuple, main-iterator-var
-                bc.EmitIterUpd();
-
-                // checks head, jumps if nil - stack : iterator-tuple, main-iterator-var
-                Instruction endjump = bc.EmitJump(OpCode.JNil, -1);
+                // exits on a nil first result, otherwise updates the control value and assigns
+                // the loop variables - stack : iterator-tuple
+                Instruction endjump = bc.EmitIterLoop(_names);
 
                 // executes the stuff - stack : iterator-tuple
                 _block.Compile(bc);

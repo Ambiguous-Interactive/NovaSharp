@@ -644,11 +644,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         case OpCode.IterPrep:
                             ExecIterPrep(i);
                             break;
-                        case OpCode.IterUpd:
-                            ExecIterUpd(i);
+                        case OpCode.IterCall:
+                            instructionPtr = ExecIterCall(i, instructionPtr);
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
+
                             break;
-                        case OpCode.ExpTuple:
-                            ExecExpTuple(i);
+                        case OpCode.IterLoop:
+                            instructionPtr = ExecIterLoop(i, instructionPtr);
                             break;
                         case OpCode.Local:
                             ValueSlot[] scope = _executionStack.Peek().LocalScope;
@@ -1773,9 +1778,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue GetStoreValue(Instruction i)
         {
-            int tupleIndex = i.NumVal2;
-            LuaValue value = _valueStack.Peek(i.NumVal);
+            return SelectResult(_valueStack.Peek(i.NumVal), i.NumVal2);
+        }
 
+        /// <summary>
+        /// Selects the value an assignment target at <paramref name="tupleIndex"/> receives from
+        /// an expression result: a tuple element, the scalar itself at index 0, or nil.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static LuaValue SelectResult(LuaValue value, int tupleIndex)
+        {
             if (value.Type == DataType.Tuple)
             {
                 LuaValue[] values = value.Tuple;
@@ -1837,28 +1849,63 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _valueStack.Push(LuaValue.NewTuple(v));
         }
 
-        private void ExecIterUpd(Instruction i)
+        /// <summary>
+        /// Calls the generic-for iterator (<see cref="OpCode.IterCall"/>): pushes the function,
+        /// state, and control of the iterator tuple <see cref="ExecIterPrep"/> left on the stack,
+        /// then calls <c>function(state, control)</c>. The results stay on the stack for
+        /// <see cref="ExecIterLoop"/>.
+        /// </summary>
+        /// <returns>The instruction to execute next, or the yield trap.</returns>
+        private int ExecIterCall(Instruction i, int instructionPtr)
         {
-            LuaValue v = _valueStack.Peek(0);
-            LuaValue t = _valueStack.Peek(1);
-            t.Tuple[2] = v;
-        }
+            LuaValue iterator = _valueStack.Peek(0);
 
-        private void ExecExpTuple(Instruction i)
-        {
-            LuaValue t = _valueStack.Peek(i.NumVal);
-
-            if (t.Type == DataType.Tuple)
+            if (iterator.Type == DataType.Tuple)
             {
-                for (int idx = 0; idx < t.Tuple.Length; idx++)
+                LuaValue[] controls = iterator.Tuple;
+                for (int idx = 0; idx < controls.Length; idx++)
                 {
-                    _valueStack.Push(t.Tuple[idx]);
+                    _valueStack.Push(controls[idx]);
                 }
             }
             else
             {
-                _valueStack.Push(t);
+                _valueStack.Push(iterator);
             }
+
+            return InternalExecCallLuaNoTail(2, instructionPtr, i.Name);
+        }
+
+        /// <summary>
+        /// Finishes a generic-for iterator call (<see cref="OpCode.IterLoop"/>), the counterpart of
+        /// reference Lua's <c>OP_TFORLOOP</c>: pops the results and ends the loop when the first is
+        /// nil. Otherwise it records the first result as the next control value and assigns every
+        /// result to the loop variables. The loop scope was cleared on entry or by the previous
+        /// iteration's <c>Leave</c>, so each variable starts fresh, as Lua requires.
+        /// </summary>
+        /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
+        private int ExecIterLoop(Instruction i, int instructionPtr)
+        {
+            LuaValue results = _valueStack.Pop();
+            LuaValue control = SelectResult(results, 0);
+            LuaValue scalar = control.ToScalar();
+
+            if (scalar.Type == DataType.Nil || scalar.Type == DataType.Void)
+            {
+                return i.NumVal;
+            }
+
+            _valueStack.Peek(0).Tuple[2] = control;
+
+            ValueSlot[] scope = _executionStack.Peek().LocalScope;
+            SymbolRef[] variables = i.SymbolList;
+            scope[variables[0].IndexValue] = new ValueSlot(control);
+            for (int idx = 1; idx < variables.Length; idx++)
+            {
+                scope[variables[idx].IndexValue] = new ValueSlot(SelectResult(results, idx));
+            }
+
+            return instructionPtr;
         }
 
         private void ExecIterPrep(Instruction i)

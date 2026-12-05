@@ -525,27 +525,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits an expression tuple expansion so multi-return functions can be aligned.
+        /// Emits the generic-for iterator call (<see cref="OpCode.IterCall"/>), the counterpart of
+        /// reference Lua's <c>OP_TFORCALL</c>: it calls the prepared iterator function with the
+        /// loop state and control value.
         /// </summary>
-        /// <param name="stackOffset">Offset from the current stack top.</param>
-        public Instruction EmitExpTuple(int stackOffset)
+        /// <param name="debugName">Name describing the call site in diagnostics.</param>
+        public void EmitIterCall(string debugName)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.ExpTuple,
-                    NumVal = stackOffset,
-                }
+            AppendInstruction(
+                new Instruction(_currentSourceRef) { OpCode = OpCode.IterCall, Name = debugName }
             );
         }
 
         /// <summary>
-        /// Emits the iterator update opcode used within generic for loops.
+        /// Emits the generic-for result step (<see cref="OpCode.IterLoop"/>), the counterpart of
+        /// reference Lua's <c>OP_TFORLOOP</c>. The caller patches <see cref="Instruction.NumVal"/>
+        /// with the loop exit.
         /// </summary>
-        public Instruction EmitIterUpd()
+        /// <param name="variables">The loop's variables, in declaration order.</param>
+        /// <returns>The emitted instruction.</returns>
+        public Instruction EmitIterLoop(SymbolRef[] variables)
         {
             return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.IterUpd }
+                new Instruction(_currentSourceRef)
+                {
+                    OpCode = OpCode.IterLoop,
+                    NumVal = -1,
+                    SymbolList = variables,
+                }
             );
         }
 

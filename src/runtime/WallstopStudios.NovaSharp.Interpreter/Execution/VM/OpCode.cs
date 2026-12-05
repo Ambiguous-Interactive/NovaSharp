@@ -73,7 +73,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         MkTuple = 47, // Creates a tuple from the topmost n values
         Scalar = 48, // Converts the topmost tuple to a scalar
         ToBool = 51, // Converts the top of the stack to a boolean
-        ExpTuple = 52, // Expands a tuple on the stack
+        IterCall = 52, // Generic-for call: pushes the iterator tuple's function, state, and control, then calls function(state, control); Name carries the call-site debug name
         Enter = 53, // Prepares a scope block (clears locals and registers to-be-closed variables)
         Leave = 54, // Leaves a scope block (normal flow, closes to-be-closed variables)
         Exit = 55, // Leaves a scope block due to break/goto (closes to-be-closed variables)
@@ -81,7 +81,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         // Iterators
         IterPrep = 56, // Prepares an iterator for execution
-        IterUpd = 57, // Updates the var part of an iterator
+        IterLoop = 57, // Generic-for results: pops the call results; a nil first result jumps to NumVal (the loop exit), otherwise stores it as the iterator tuple's control and assigns every result to the loop variables in SymbolList as fresh locals
 
         // Extended operators
         BitAnd = 59,
