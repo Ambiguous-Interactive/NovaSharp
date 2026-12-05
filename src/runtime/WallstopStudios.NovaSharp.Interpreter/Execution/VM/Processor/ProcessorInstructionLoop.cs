@@ -4871,6 +4871,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     Volatile.Write(ref _callFrameCacheState, CallFrameCacheIdle);
                 }
             }
+
+            // A trim from another thread that found the cache claimed left a request instead of
+            // draining. Honor it here: the frames are leaving with the recycling processor, which
+            // would not see this processor's request. The full fence pairs with the trimmer's.
+            if (Interlocked.Exchange(ref _callFrameCacheTrimRequested, 0) != 0)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    CallStackItem frame = retained[i];
+                    retained[i] = null;
+                    CallStackItemPool.Return(frame);
+                }
+
+                count = 0;
+            }
         }
 
         /// <summary>

@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2192,
+  "total_snippets": 2193,
   "novasharp_only": 526,
-  "comparable": 1666,
+  "comparable": 1667,
   "by_version": {
-    "5.1": 1079,
-    "5.2": 797,
-    "5.3": 1053,
-    "5.4": 1169,
-    "5.5": 1218
+    "5.1": 1080,
+    "5.2": 798,
+    "5.3": 1054,
+    "5.4": 1170,
+    "5.5": 1219
   },
   "snippets": [
     {
@@ -24479,6 +24479,20 @@
       "path": "CallStackItemPoolReuseTUnitTests/DebuggerReentryAfterExecutionEndsKeepsProcessorHeldUntilLastLeave.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:450",
       "test": "CallStackItemPoolReuseTUnitTests.DebuggerReentryAfterExecutionEndsKeepsProcessorHeldUntilLastLeave",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ComparisonResultTUnitTests/BytecodeSteppingStillVisitsComparisonCoercions.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ComparisonResultTUnitTests.cs:45",
+      "test": "ComparisonResultTUnitTests.BytecodeSteppingStillVisitsComparisonCoercions",
       "lua_versions": [
         "5.1",
         "5.2",

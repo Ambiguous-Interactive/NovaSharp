@@ -1027,13 +1027,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _owningThreadId = threadId;
             }
 
-            if (_callFrameCacheHolds == 0)
+            // Claim the cache and count the entry in one finally so a thread abort (Unity Mono)
+            // cannot land between them and strand the claim without a matching hold.
+            try { }
+            finally
             {
-                AcquireCallFrameCache();
-            }
+                if (_callFrameCacheHolds == 0)
+                {
+                    AcquireCallFrameCache();
+                }
 
-            _callFrameCacheHolds += 1;
-            _executionNesting += 1;
+                _callFrameCacheHolds += 1;
+                _executionNesting += 1;
+            }
 
             if (_parent != null)
             {

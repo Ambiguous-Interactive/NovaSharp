@@ -137,6 +137,16 @@ comparison change accounts for the rest and for most of the EightQueens gain.
   tiering-safe protocol first.
 - [#315](https://github.com/Ambiguous-Interactive/NovaSharp/issues/315):
   pin reference Lua 5.4.7 in the devcontainer.
+- [#318](https://github.com/Ambiguous-Interactive/NovaSharp/issues/318): a
+  thread abort between `EnterProcessor` returning and the caller's `try` still
+  strands both thread ownership (pre-existing) and the cache claim. PR review
+  narrowed the claim itself to one abort-deferred step; the caller gap remains.
+- PR review also found two gaps, now fixed:
+  - Recycling a coroutine processor now honors a trim request left while its
+    cache was claimed.
+  - The bytecode-stepping test now asserts that coercions directly after
+    built-in comparisons are visited. It fails if they are skipped under a
+    debugger.
 - Pre-existing, noted by review: `RecycleCoroutine` on one thread can race a
   `Close()` of the same dead coroutine on another. Both already touched
   `_executionStack` without a guard before this change, so it stays out of

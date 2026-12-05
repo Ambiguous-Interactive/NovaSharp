@@ -41,23 +41,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             SteppingDebugger debugger = new();
             script.AttachDebugger(debugger);
 
-            new LuaFixtureHelper(
-                nameof(ComparisonResultTUnitTests),
-                nameof(ComparisonsProduceBooleans)
-            ).RunFixture(script);
+            // Only built-in comparisons, so every coercion visited here follows one of them.
+            LuaValue result = script.DoString(
+                @"
+                local a, b, s, t = 1, 2, 'a', 'b'
+                local lt = a < b
+                local le = a <= b
+                local eq = s == t
+                local ge = b >= a
+                return lt, le, eq, ge
+                "
+            );
 
             List<Instruction> code = script.GetByteCodeForTests().Code;
-            bool visitedToBool = false;
-            bool visitedCNot = false;
+            bool visitedToBoolAfterComparison = false;
+            bool visitedCNotAfterLessEq = false;
             foreach (int instructionPtr in debugger.Visited)
             {
+                if (instructionPtr <= 0)
+                {
+                    continue;
+                }
+
                 OpCode opCode = code[instructionPtr].OpCode;
-                visitedToBool |= opCode == OpCode.ToBool;
-                visitedCNot |= opCode == OpCode.CNot;
+                OpCode previous = code[instructionPtr - 1].OpCode;
+                visitedToBoolAfterComparison |=
+                    opCode == OpCode.ToBool && (previous == OpCode.Eq || previous == OpCode.Less);
+                visitedCNotAfterLessEq |= opCode == OpCode.CNot && previous == OpCode.LessEq;
             }
 
-            await Assert.That(visitedToBool).IsTrue().ConfigureAwait(false);
-            await Assert.That(visitedCNot).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(visitedToBoolAfterComparison).IsTrue().ConfigureAwait(false);
+            await Assert.That(visitedCNotAfterLessEq).IsTrue().ConfigureAwait(false);
         }
 
         /// <summary>
