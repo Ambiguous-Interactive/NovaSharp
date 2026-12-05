@@ -71,6 +71,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    need.
 1. B2: ship the UPM package, generator integration, Lua assets/loaders, and
    allocation-gated Unity value marshalling; prove Mono, IL2CPP, and WebGL paths.
+   Runtime payload is 4 DLLs / 4.2 MB (was 9 / 5.6 MB), gated by the dependency test.
 
 ## Later or gated
 
@@ -112,9 +113,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Maintenance backlog: complete TUnit data-driving migration and numeric
    conversion boundary audits; consolidate repeated error-message and module-name
    literals incrementally when touched; harden the Phase A0 baseline against
-   compile-P95 runner noise with a multi-run median capture. Fix the corpus
-   extractor's `@expects-error`/`@novasharp-only` heuristics that still infer
-   from unrelated context ([#300](https://github.com/Ambiguous-Interactive/NovaSharp/issues/300),
-   [#223](https://github.com/Ambiguous-Interactive/NovaSharp/issues/223)) and its
-   single-letter injected-variable false positive
-   ([#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99)).
+   compile-P95 runner noise with a multi-run median capture; fix the corpus
+   extractor heuristics and single-letter false positive
+   ([#300](https://github.com/Ambiguous-Interactive/NovaSharp/issues/300),
+   [#223](https://github.com/Ambiguous-Interactive/NovaSharp/issues/223),
+   [#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99)).

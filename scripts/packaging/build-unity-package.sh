@@ -155,9 +155,6 @@ rm -f "$PACKAGE_ROOT/Runtime/Debuggers/WallstopStudios.NovaSharp.Interpreter.Inf
 rm -f "$PACKAGE_ROOT/Runtime/Debuggers/WallstopStudios.NovaSharp.Interpreter.Infrastructure.pdb" 2>/dev/null || true
 rm -f "$PACKAGE_ROOT/Runtime/Debuggers/WallstopStudios.NovaSharp.Interpreter.Infrastructure.xml" 2>/dev/null || true
 # Remove duplicate third-party dependencies from Debuggers
-rm -f "$PACKAGE_ROOT/Runtime/Debuggers/CommunityToolkit.HighPerformance.dll" 2>/dev/null || true
-rm -f "$PACKAGE_ROOT/Runtime/Debuggers/Microsoft.Extensions.ObjectPool.dll" 2>/dev/null || true
-rm -f "$PACKAGE_ROOT/Runtime/Debuggers/System.Text.Json.dll" 2>/dev/null || true
 rm -f "$PACKAGE_ROOT/Runtime/Debuggers/ZString.dll" 2>/dev/null || true
 
 # Copy documentation
@@ -224,9 +221,6 @@ cat > "$PACKAGE_ROOT/Runtime/WallstopStudios.NovaSharp.Runtime.asmdef" << 'EOF'
     "precompiledReferences": [
         "WallstopStudios.NovaSharp.Interpreter.dll",
         "WallstopStudios.NovaSharp.Interpreter.Infrastructure.dll",
-        "CommunityToolkit.HighPerformance.dll",
-        "Microsoft.Extensions.ObjectPool.dll",
-        "System.Text.Json.dll",
         "ZString.dll"
     ],
     "autoReferenced": true,

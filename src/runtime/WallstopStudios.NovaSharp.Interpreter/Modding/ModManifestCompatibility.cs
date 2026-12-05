@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
 {
     using System;
     using System.IO;
-    using System.Text.Json;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
@@ -119,7 +118,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modding
                 when (ex is IOException
                     || ex is UnauthorizedAccessException
                     || ex is InvalidDataException
-                    || ex is JsonException
                     || ex is ArgumentException
                 )
             {

@@ -13,6 +13,7 @@ This document summarises the third-party components bundled with NovaSharp and t
 | Coverlet        | Refer to `dotnet tool list` output | MIT                      | Code coverage instrumentation.                                                                                     |
 | ReportGenerator | Refer to `dotnet tool list` output | MIT                      | Coverage report generation.                                                                                        |
 | BenchmarkDotNet | Refer to csproj                    | MIT                      | Used in benchmarking projects.                                                                                     |
+| ZString         | 2.6.0                              | MIT                      | Zero-allocation string building in the runtime and tooling.                                                        |
 
 > For an authoritative list, run `dotnet list package --include-transitive` in each project and refresh this table with the license declared by the package authors.
 

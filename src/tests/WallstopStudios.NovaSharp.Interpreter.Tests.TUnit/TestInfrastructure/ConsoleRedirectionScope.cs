@@ -12,7 +12,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
 
         public ConsoleRedirectionScope(string input = null)
         {
-            Writer = new StringWriter();
+            // Console.Out is process-global; parallel tests and leftover background work can
+            // still write to the redirected writer even though scopes are serialized.
+            // ThreadSafeStringWriter prevents StringWriter's StringBuilder corruption.
+            Writer = new ThreadSafeStringWriter();
             _originalOut = Console.Out;
             _originalIn = Console.In;
 
@@ -29,7 +32,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure
             }
         }
 
-        public StringWriter Writer { get; }
+        public ThreadSafeStringWriter Writer { get; }
 
         public void Dispose()
         {

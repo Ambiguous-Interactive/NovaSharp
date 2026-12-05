@@ -1,0 +1,140 @@
+namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Reflection;
+    using System.Threading.Tasks;
+    using System.Xml.Linq;
+    using global::TUnit.Assertions;
+    using WallstopStudios.NovaSharp.Interpreter;
+
+    /// <summary>
+    /// Guards the Unity-facing runtime dependency budget.
+    /// </summary>
+    /// <remarks>
+    /// Every assembly the interpreter references ships inside the UPM package, so an unused or
+    /// heavyweight reference silently grows the Unity payload and can collide with assemblies
+    /// the host project already provides. The runtime is expected to reference only the BCL
+    /// facade, its own infrastructure assembly, and ZString.
+    /// </remarks>
+    public sealed class RuntimeDependencySurfaceTUnitTests
+    {
+        private static readonly HashSet<string> AllowedReferences = new(StringComparer.Ordinal)
+        {
+            "netstandard",
+            "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
+            "ZString",
+        };
+
+        private static readonly HashSet<string> AllowedPackageReferences = new(
+            StringComparer.Ordinal
+        )
+        {
+            "ZString",
+        };
+
+        // Analyzer packages never contribute runtime assemblies, even when they use
+        // PrivateAssets="All". Keep this as an explicit name allow-list: PrivateAssets
+        // alone does not prove a package is analyzer-only.
+        private static readonly HashSet<string> AllowedAnalyzerPackages = new(
+            StringComparer.Ordinal
+        )
+        {
+            "Microsoft.CodeAnalysis.PublicApiAnalyzers",
+        };
+
+        [global::TUnit.Core.Test]
+        public async Task InterpreterReferencesOnlyTheSupportedRuntimeAssemblies()
+        {
+            List<string> unexpected = new();
+
+            foreach (AssemblyName reference in typeof(Script).Assembly.GetReferencedAssemblies())
+            {
+                string name = reference.Name;
+                if (name != null && !AllowedReferences.Contains(name))
+                {
+                    unexpected.Add(name);
+                }
+            }
+
+            unexpected.Sort(StringComparer.Ordinal);
+
+            await Assert.That(unexpected.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(string.Join(", ", unexpected))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task InterpreterProjectDeclaresOnlySupportedRuntimePackages()
+        {
+            string projectPath = FindInterpreterProjectPath();
+            XDocument project = XDocument.Load(projectPath);
+            List<string> unexpected = new();
+
+            foreach (XElement element in project.Descendants())
+            {
+                if (
+                    !string.Equals(
+                        element.Name.LocalName,
+                        "PackageReference",
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    continue;
+                }
+
+                string include = (string)element.Attribute("Include");
+                if (string.IsNullOrEmpty(include))
+                {
+                    continue;
+                }
+
+                if (
+                    !AllowedPackageReferences.Contains(include)
+                    && !AllowedAnalyzerPackages.Contains(include)
+                )
+                {
+                    unexpected.Add(include);
+                }
+            }
+
+            unexpected.Sort(StringComparer.Ordinal);
+
+            await Assert.That(unexpected.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(string.Join(", ", unexpected))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        private static string FindInterpreterProjectPath()
+        {
+            DirectoryInfo directory = new(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                string candidate = Path.Combine(
+                    directory.FullName,
+                    "src",
+                    "runtime",
+                    "WallstopStudios.NovaSharp.Interpreter",
+                    "WallstopStudios.NovaSharp.Interpreter.csproj"
+                );
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new InvalidOperationException(
+                "Could not locate WallstopStudios.NovaSharp.Interpreter.csproj from "
+                    + AppContext.BaseDirectory
+            );
+        }
+    }
+}
