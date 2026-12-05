@@ -9025,76 +9025,6 @@
       "expects_error": false
     },
     {
-      "path": "ProcessorCoreLifecycleTUnitTests/NonTailRecursionGrowsExecutionStackPastInitialCapacity.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:303",
-      "test": "ProcessorCoreLifecycleTUnitTests.NonTailRecursionGrowsExecutionStackPastInitialCapacity",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/LargeVarargCallGrowsValueStackPastInitialCapacity.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:336",
-      "test": "ProcessorCoreLifecycleTUnitTests.LargeVarargCallGrowsValueStackPastInitialCapacity",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/CoroutineYieldPassesValuesWhenYieldingIsAllowed.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:411",
-      "test": "ProcessorCoreLifecycleTUnitTests.CoroutineYieldPassesValuesWhenYieldingIsAllowed",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:438",
-      "test": "ProcessorCoreLifecycleTUnitTests.YieldingFromMainChunkThrowsCannotYieldMain",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:453",
-      "test": "ProcessorCoreLifecycleTUnitTests.YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "ProcessorCoroutineCloseTUnitTests/CloseBeforeStartReturnsTrueAndMarksDead.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoroutineCloseTUnitTests.cs:25",
       "test": "ProcessorCoroutineCloseTUnitTests.CloseBeforeStartReturnsTrueAndMarksDead",
@@ -24533,6 +24463,76 @@
       "test": "SandboxInstructionLimitTUnitTests.GenericLoopChargesFourInstructionsPerIteration",
       "lua_versions": [],
       "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/CoroutineYieldPassesValuesWhenYieldingIsAllowed.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:411",
+      "test": "ProcessorCoreLifecycleTUnitTests.CoroutineYieldPassesValuesWhenYieldingIsAllowed",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/LargeVarargCallGrowsValueStackPastInitialCapacity.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:336",
+      "test": "ProcessorCoreLifecycleTUnitTests.LargeVarargCallGrowsValueStackPastInitialCapacity",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/NonTailRecursionGrowsExecutionStackPastInitialCapacity.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:303",
+      "test": "ProcessorCoreLifecycleTUnitTests.NonTailRecursionGrowsExecutionStackPastInitialCapacity",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:438",
+      "test": "ProcessorCoreLifecycleTUnitTests.YieldingFromMainChunkThrowsCannotYieldMain",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:453",
+      "test": "ProcessorCoreLifecycleTUnitTests.YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     }
   ]

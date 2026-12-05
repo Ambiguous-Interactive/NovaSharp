@@ -1039,7 +1039,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     _callFrameCacheHolds += 1;
                     _executionNesting += 1;
-                    _parent?._coroutinesStack.Add(this);
+                    if (_parent != null)
+                    {
+                        _parent._coroutinesStack.Add(this);
+                    }
+
                     entered = true;
                 }
             }

@@ -163,66 +163,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(coroutine.Resume().AsInteger()).IsEqualTo(2).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Owns a processor from a dedicated thread while a host callback blocks. Disposal
-        /// releases the callback and disposes the events only after the owner has finished, so the
-        /// owner never waits on a disposed event, and always observes the owner's fault.
-        /// </summary>
-        private sealed class CrossThreadOwner : IDisposable
-        {
-            private readonly ManualResetEventSlim _insideCallback = new(false);
-            private readonly ManualResetEventSlim _release = new(false);
-            private Task<LuaValue> _owner;
-
-            public LuaValue Hold()
-            {
-                _insideCallback.Set();
-                _release.Wait(WorkerJoinTimeout);
-                return LuaValue.Nil;
-            }
-
-            public void Start(Func<LuaValue> resume)
-            {
-                _owner = Task.Factory.StartNew(
-                    resume,
-                    CancellationToken.None,
-                    TaskCreationOptions.LongRunning,
-                    TaskScheduler.Default
-                );
-            }
-
-            public bool WaitInsideCallback()
-            {
-                return _insideCallback.Wait(WorkerJoinTimeout);
-            }
-
-            public Task<LuaValue> ReleaseAsync()
-            {
-                _release.Set();
-                return _owner.WaitAsync(WorkerJoinTimeout);
-            }
-
-            public void Dispose()
-            {
-                _release.Set();
-                if (_owner != null)
-                {
-                    if (!((IAsyncResult)_owner).AsyncWaitHandle.WaitOne(WorkerJoinTimeout))
-                    {
-                        // The owner may still wait on the events; leave them to the finalizer.
-                        return;
-                    }
-
-                    // Observe a fault even when an earlier assertion failed first, so it cannot
-                    // resurface later as an unobserved task exception.
-                    _ = _owner.Exception;
-                }
-
-                _insideCallback.Dispose();
-                _release.Dispose();
-            }
-        }
-
         private static void JoinWorker(Thread worker)
         {
             if (!worker.Join(WorkerJoinTimeout))
@@ -623,6 +563,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             throw new InvalidOperationException(
                 $"Expected exception of type {typeof(TException).Name}."
             );
+        }
+
+        /// <summary>
+        /// Owns a processor from a dedicated thread while a host callback blocks. Disposal
+        /// releases the callback and disposes the events only after the owner has finished, so the
+        /// owner never waits on a disposed event, and always observes the owner's fault.
+        /// </summary>
+        private sealed class CrossThreadOwner : IDisposable
+        {
+            private readonly ManualResetEventSlim _insideCallback = new(false);
+            private readonly ManualResetEventSlim _release = new(false);
+            private Task<LuaValue> _owner;
+
+            public LuaValue Hold()
+            {
+                _insideCallback.Set();
+                _release.Wait(WorkerJoinTimeout);
+                return LuaValue.Nil;
+            }
+
+            public void Start(Func<LuaValue> resume)
+            {
+                _owner = Task.Factory.StartNew(
+                    resume,
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default
+                );
+            }
+
+            public bool WaitInsideCallback()
+            {
+                return _insideCallback.Wait(WorkerJoinTimeout);
+            }
+
+            public Task<LuaValue> ReleaseAsync()
+            {
+                _release.Set();
+                return _owner.WaitAsync(WorkerJoinTimeout);
+            }
+
+            public void Dispose()
+            {
+                _release.Set();
+                if (_owner != null)
+                {
+                    if (!((IAsyncResult)_owner).AsyncWaitHandle.WaitOne(WorkerJoinTimeout))
+                    {
+                        // The owner may still wait on the events; leave them to the finalizer.
+                        return;
+                    }
+
+                    // Observe a fault even when an earlier assertion failed first, so it cannot
+                    // resurface later as an unobserved task exception.
+                    _ = _owner.Exception;
+                }
+
+                _insideCallback.Dispose();
+                _release.Dispose();
+            }
         }
     }
 }
