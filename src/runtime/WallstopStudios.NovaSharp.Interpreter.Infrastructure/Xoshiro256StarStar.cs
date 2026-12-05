@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
         "CA5394:Do not use insecure randomness",
         Justification = "Lua math.random is intentionally non-cryptographic per §6.7."
     )]
-    public sealed class Xoshiro256StarStar
+    internal sealed class Xoshiro256StarStar
     {
         // Internal state: four 64-bit unsigned integers (256 bits total)
         private ulong _s0;

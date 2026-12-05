@@ -619,16 +619,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
 
                             break;
-                        case OpCode.Incr:
-                            ExecIncr(i);
-                            break;
-                        case OpCode.JFor:
-                            instructionPtr = ExecJFor(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
+                        case OpCode.ForLoop:
+                            instructionPtr = ExecForLoop(i, instructionPtr);
                             break;
                         case OpCode.ForPrep:
                             instructionPtr = ExecForPrep(i, instructionPtr);
@@ -652,11 +644,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         case OpCode.IterPrep:
                             ExecIterPrep(i);
                             break;
-                        case OpCode.IterUpd:
-                            ExecIterUpd(i);
+                        case OpCode.IterCall:
+                            instructionPtr = ExecIterCall(i, instructionPtr);
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                goto yield_to_calling_coroutine;
+                            }
+
                             break;
-                        case OpCode.ExpTuple:
-                            ExecExpTuple(i);
+                        case OpCode.IterLoop:
+                            instructionPtr = ExecIterLoop(i, instructionPtr);
                             break;
                         case OpCode.Local:
                             ValueSlot[] scope = _executionStack.Peek().LocalScope;
@@ -1781,9 +1778,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue GetStoreValue(Instruction i)
         {
-            int tupleIndex = i.NumVal2;
-            LuaValue value = _valueStack.Peek(i.NumVal);
+            return SelectResult(_valueStack.Peek(i.NumVal), i.NumVal2);
+        }
 
+        /// <summary>
+        /// Selects the value an assignment target at <paramref name="tupleIndex"/> receives from
+        /// an expression result: a tuple element, the scalar itself at index 0, or nil.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static LuaValue SelectResult(LuaValue value, int tupleIndex)
+        {
             if (value.Type == DataType.Tuple)
             {
                 LuaValue[] values = value.Tuple;
@@ -1845,28 +1849,63 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _valueStack.Push(LuaValue.NewTuple(v));
         }
 
-        private void ExecIterUpd(Instruction i)
+        /// <summary>
+        /// Calls the generic-for iterator (<see cref="OpCode.IterCall"/>): pushes the function,
+        /// state, and control of the iterator tuple <see cref="ExecIterPrep"/> left on the stack,
+        /// then calls <c>function(state, control)</c>. The results stay on the stack for
+        /// <see cref="ExecIterLoop"/>.
+        /// </summary>
+        /// <returns>The instruction to execute next, or the yield trap.</returns>
+        private int ExecIterCall(Instruction i, int instructionPtr)
         {
-            LuaValue v = _valueStack.Peek(0);
-            LuaValue t = _valueStack.Peek(1);
-            t.Tuple[2] = v;
-        }
+            LuaValue iterator = _valueStack.Peek(0);
 
-        private void ExecExpTuple(Instruction i)
-        {
-            LuaValue t = _valueStack.Peek(i.NumVal);
-
-            if (t.Type == DataType.Tuple)
+            if (iterator.Type == DataType.Tuple)
             {
-                for (int idx = 0; idx < t.Tuple.Length; idx++)
+                LuaValue[] controls = iterator.Tuple;
+                for (int idx = 0; idx < controls.Length; idx++)
                 {
-                    _valueStack.Push(t.Tuple[idx]);
+                    _valueStack.Push(controls[idx]);
                 }
             }
             else
             {
-                _valueStack.Push(t);
+                _valueStack.Push(iterator);
             }
+
+            return InternalExecCallLuaNoTail(2, instructionPtr, i.Name);
+        }
+
+        /// <summary>
+        /// Finishes a generic-for iterator call (<see cref="OpCode.IterLoop"/>), the counterpart of
+        /// reference Lua's <c>OP_TFORLOOP</c>: pops the results and ends the loop when the first is
+        /// nil. Otherwise it records the first result as the next control value and assigns every
+        /// result to the loop variables. The loop scope was cleared on entry or by the previous
+        /// iteration's <c>Leave</c>, so each variable starts fresh, as Lua requires.
+        /// </summary>
+        /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
+        private int ExecIterLoop(Instruction i, int instructionPtr)
+        {
+            LuaValue results = _valueStack.Pop();
+            LuaValue control = SelectResult(results, 0);
+            LuaValue scalar = control.ToScalar();
+
+            if (scalar.Type == DataType.Nil || scalar.Type == DataType.Void)
+            {
+                return i.NumVal;
+            }
+
+            _valueStack.Peek(0).Tuple[2] = control;
+
+            ValueSlot[] scope = _executionStack.Peek().LocalScope;
+            SymbolRef[] variables = i.SymbolList;
+            scope[variables[0].IndexValue] = new ValueSlot(control);
+            for (int idx = 1; idx < variables.Length; idx++)
+            {
+                scope[variables[idx].IndexValue] = new ValueSlot(SelectResult(results, idx));
+            }
+
+            return instructionPtr;
         }
 
         private void ExecIterPrep(Instruction i)
@@ -1931,8 +1970,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// needs both to already be integers, which only exists from Lua 5.3 on; a zero integer
         /// step therefore reports before the limit is validated), then the limit, then the step,
         /// then the index. An integer loop replaces its limit slot with a remaining-iteration
-        /// counter computed with wrapping-free unsigned arithmetic, so <see cref="ExecJFor"/> and
-        /// <see cref="ExecIncr"/> never need to infer overflow from value signs and the visible
+        /// counter computed with wrapping-free unsigned arithmetic, so <see cref="ExecForLoop"/>
+        /// never needs to infer overflow from value signs and the visible
         /// control variable cannot wrap around (Lua 5.4 manual, section 3.3.5). Every other loop
         /// is comparison-driven; from Lua 5.3 on it normalizes all three controls to floats
         /// exactly like reference Lua's float-loop preparation, while the float limit slot itself
@@ -2006,7 +2045,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     remaining /= (ulong)(-(stepVal + 1)) + 1;
                 }
 
-                // remaining counts the iterations after the first; the counter JFor tests
+                // remaining counts the iterations after the first; the counter ForLoop tests
                 // must include the iteration about to run. The only overflow case (a full
                 // long-range scan with unit step) is capped at ulong.MaxValue, which keeps
                 // the loop effectively unbounded without ever visiting a wrapped index.
@@ -2016,6 +2055,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     total = ulong.MaxValue;
                 }
 
+                // A multi-value call adjusts to its first value (Lua 5.4 manual, section
+                // 3.4.12); ForLoop reads the index and step slots as plain integers.
+                _valueStack.Set(0, rawIndex);
+                _valueStack.Set(1, rawStep);
                 _valueStack.Set(
                     2,
                     LuaValue.NewNumber(LuaNumber.FromInteger(unchecked((long)total)))
@@ -2171,57 +2214,74 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return true;
         }
 
-        private int ExecJFor(Instruction i, int instructionPtr)
+        /// <summary>
+        /// Runs the numeric for-loop back edge (<see cref="OpCode.ForLoop"/>), the counterpart of
+        /// reference Lua's <c>OP_FORLOOP</c>. An integer loop consumes one unit of the
+        /// remaining-iteration counter <see cref="ExecForPrep"/> installed and ends exactly when
+        /// it reaches zero, so the index never has to be compared against the limit and cannot
+        /// wrap around; a float loop adds the step and compares the index against the limit.
+        /// A finished loop leaves the controls untouched: the exit pops them.
+        /// </summary>
+        /// <remarks>
+        /// In the fused form (<c>NumVal2 &gt;= 0</c>, emitted when the loop scope has no
+        /// to-be-closed variables) a continuing iteration performs the scope work of the
+        /// <c>Leave</c>/<c>Enter</c>/<c>StoreLcl</c> sequence it replaces: it clears the loop
+        /// scope's slots, so body locals and captured upvalue cells start fresh every iteration,
+        /// then stores the new index into the control variable and resumes at the body.
+        /// </remarks>
+        /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
+        private int ExecForLoop(Instruction i, int instructionPtr)
         {
-            // Incr advanced the controls. The limit slot encodes either the
-            // remaining count of an integer loop or the bound of a float loop.
             LuaNumber control = _valueStack.Peek(2).LuaNumber;
+            LuaValue index;
 
-            bool continueLoop;
             if (control.IsInteger)
             {
-                // Counter-driven integer loop: ForPrep replaced the limit slot with the
-                // number of remaining iterations, so the loop ends exactly when the count
-                // reaches zero. Reference Lua's OP_FORLOOP does the same and never
-                // compares the index against the limit, which is what keeps the visible
-                // control variable from wrapping around at the integer boundaries.
-                continueLoop = control.AsInteger != 0;
+                long remaining = control.AsInteger - 1;
+                if (remaining == 0)
+                {
+                    return instructionPtr;
+                }
+
+                _valueStack.Set(2, LuaValue.NewInteger(remaining));
+                index = LuaValue.NewInteger(
+                    unchecked(
+                        _valueStack.Peek(0).LuaNumber.AsInteger
+                        + _valueStack.Peek(1).LuaNumber.AsInteger
+                    )
+                );
             }
             else
             {
-                double index = _valueStack.Peek(0).Number;
                 double step = _valueStack.Peek(1).Number;
+                double next = _valueStack.Peek(0).Number + step;
                 double limit = control.AsFloat;
-                continueLoop = step > 0.0 ? index <= limit : limit <= index;
+                if (!(step > 0.0 ? next <= limit : limit <= next))
+                {
+                    return instructionPtr;
+                }
+
+                index = LuaValue.NewFloat(next);
             }
 
-            return continueLoop ? i.NumVal : instructionPtr;
-        }
+            _valueStack.Set(0, index);
 
-        private void ExecIncr(Instruction i)
-        {
-            LuaValue top = _valueStack.Peek(0);
-            LuaValue btm = _valueStack.Peek(i.NumVal);
-
-            if (top.Type != DataType.Number)
+            int loopTop = i.NumVal;
+            int clearToInclusive = i.NumVal2;
+            if (clearToInclusive < 0)
             {
-                throw new InternalErrorException("Can't assign number to type {0}", top.Type);
+                return loopTop;
             }
 
-            if (_valueStack.Peek(2).LuaNumber.IsInteger)
+            ValueSlot[] scope = _executionStack.Peek().LocalScope;
+            int controlSlot = i.Symbol.IndexValue;
+            for (int slot = controlSlot + 1; slot <= clearToInclusive; slot++)
             {
-                // Counter-driven integer loop: consume one unit of the remaining-iteration
-                // counter ForPrep installed. JFor has already gated the body on it being
-                // nonzero, so the decrement cannot underflow past zero.
-                long remaining = _valueStack.Peek(2).LuaNumber.AsInteger;
-                _valueStack.Set(2, LuaValue.NewNumber(LuaNumber.FromInteger(remaining - 1)));
+                scope[slot] = default;
             }
 
-            // Use LuaNumber.Add to preserve integer precision for large values.
-            // Raw double addition causes precision loss near maxinteger, leading to infinite loops.
-            // The counter is replaced rather than mutated: values are immutable, so the previous
-            // counter may already have been stored into the loop variable's slot or a table.
-            _valueStack.Set(0, LuaValue.NewNumber(LuaNumber.Add(top.LuaNumber, btm.LuaNumber)));
+            scope[controlSlot] = new ValueSlot(index);
+            return loopTop + 2;
         }
 
         private void ExecCNot(Instruction i)

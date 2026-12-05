@@ -765,6 +765,32 @@ def optional_parameter_shape_violations(
 
 
 class PublicApiTests(unittest.TestCase):
+    def test_every_runtime_assembly_tracks_its_public_api(self) -> None:
+        runtime_projects = sorted(
+            project
+            for project in (REPO_ROOT / "src" / "runtime").glob("*/*.csproj")
+        )
+        self.assertTrue(runtime_projects)
+        for project in runtime_projects:
+            root = ET.parse(project).getroot()
+            packages = {
+                element.get("Include")
+                for element in root.iter()
+                if element.tag.endswith("PackageReference")
+            }
+            additional_files = {
+                Path(element.get("Include", "")).name
+                for element in root.iter()
+                if element.tag.endswith("AdditionalFiles")
+            }
+            with self.subTest(project=project.name):
+                self.assertIn("Microsoft.CodeAnalysis.PublicApiAnalyzers", packages)
+                self.assertLessEqual(
+                    {"PublicAPI.Shipped.txt", "PublicAPI.Unshipped.txt"}, additional_files
+                )
+                for name in ("PublicAPI.Shipped.txt", "PublicAPI.Unshipped.txt"):
+                    self.assertTrue((project.parent / name).is_file(), name)
+
     def test_unshipped_addition_and_removal_are_reported(self) -> None:
         with tempfile.TemporaryDirectory(prefix="novasharp-public-api-") as directory:
             root = Path(directory)

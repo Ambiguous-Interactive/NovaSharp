@@ -22,8 +22,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Dump format version. Version history:
         /// - 0x150: Original format (all numbers as double, loses integer subtype)
         /// - 0x151: LuaNumber format (preserves integer vs float subtype for Lua 5.3+ semantics)
+        /// - 0x152: Fused loop instructions (ForLoop replaces Incr + JFor; IterCall and IterLoop
+        ///   replace ExpTuple, Call, StoreLcl, Pop, Local, IterUpd, and JNil in generic for)
         /// </summary>
-        private const int DumpChunkVersion = 0x151;
+        private const int DumpChunkVersion = 0x152;
 
         /// <summary>
         /// Determines whether the provided stream contains a NovaSharp chunk header.

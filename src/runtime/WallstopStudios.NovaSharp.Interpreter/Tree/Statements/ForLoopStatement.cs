@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
     using Expressions;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
@@ -79,9 +80,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// <summary>
         /// Compiles the numeric loop following Lua §3.3.5 and reference Lua's instruction shape:
         /// ForPrep validates and prepares the control triple and jumps past the loop when it must
-        /// not run, the body follows immediately, and the bottom JFor advances the controls and
+        /// not run, the body follows immediately, and the bottom ForLoop advances the controls and
         /// jumps back for the next iteration. A break or goto leaving the loop pops the triple.
         /// </summary>
+        /// <remarks>
+        /// Without to-be-closed variables in the loop scope, ForLoop also performs the scope
+        /// clear and control-variable store between iterations and resumes past the
+        /// Enter/StoreLcl pair, which then run only on the first iteration; the Leave after it
+        /// runs once when the loop finishes. A scope with
+        /// to-be-closed variables keeps the explicit Leave before ForLoop so every iteration
+        /// closes them in order.
+        /// </remarks>
         public override void Compile(ByteCode bc)
         {
             bc.PushSourceRef(_refFor);
@@ -96,10 +105,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
 
                 Instruction jumpend = bc.EmitJump(OpCode.ForPrep, -1);
 
-                int bodyStart = bc.GetJumpPointForNextInstruction();
+                int loopTop = bc.GetJumpPointForNextInstruction();
                 bc.EmitEnter(_stackFrame);
 
                 bc.EmitStore(_varName, 0, 0);
+
+                if (
+                    bc.GetJumpPointForNextInstruction() != loopTop + 2
+                    || _stackFrame.From != _varName.IndexValue
+                )
+                {
+                    throw new InternalErrorException(
+                        "numeric for loop must open with Enter and the control-variable store"
+                    );
+                }
 
                 _innerBlock.Compile(bc);
 
@@ -107,9 +126,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                 bc.PushSourceRef(_refEnd);
 
                 bc.EmitDebug("..end");
-                bc.EmitLeave(_stackFrame);
-                bc.EmitIncr(1);
-                bc.EmitJump(OpCode.JFor, bodyStart);
+
+                // Like reference Lua's OP_FORLOOP, the back edge belongs to the for line.
+                if (_stackFrame.ToBeClosed.Length == 0)
+                {
+                    using (bc.EnterSource(_refFor))
+                    {
+                        bc.EmitForLoop(loopTop, _varName, _stackFrame.ToInclusive);
+                    }
+
+                    bc.EmitLeave(_stackFrame);
+                }
+                else
+                {
+                    bc.EmitLeave(_stackFrame);
+                    using (bc.EnterSource(_refFor))
+                    {
+                        bc.EmitForLoop(loopTop, _varName, -1);
+                    }
+                }
 
                 bc.LoopTracker.Loops.Pop();
 

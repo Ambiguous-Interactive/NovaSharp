@@ -518,7 +518,7 @@
       "name": "tunit-test-writing",
       "description": "Write or update NovaSharp TUnit tests with multi-Lua-version coverage, isolation, fixtures, and repository conventions. Use for TUnit, AllLuaVersions, test cases, or interpreter test changes.",
       "file_path": ".llm/skills/tunit-test-writing/SKILL.md",
-      "line_count": 126,
+      "line_count": 127,
       "category": "testing",
       "related": [
         "exhaustive-test-coverage",

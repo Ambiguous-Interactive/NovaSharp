@@ -31,8 +31,9 @@ lua5.4 path/to/fixture.lua
 # 4. Regenerate corpus to sync fixtures
 python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py
 
-# 5. Run tests to verify everything works
-./scripts/test/quick.sh TestMethodName
+# 5. Run tests to verify everything works (--full rebuilds the test project;
+#    without it a new or edited test runs from the cached build, or not at all)
+./scripts/test/quick.sh --full TestMethodName
 ```
 
 ______________________________________________________________________

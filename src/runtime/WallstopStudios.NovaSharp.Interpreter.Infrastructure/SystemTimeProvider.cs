@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
         "RS0030:Do not use banned APIs",
         Justification = "This is the production adapter that exposes wall-clock time through ITimeProvider."
     )]
-    public sealed class SystemTimeProvider : ITimeProvider
+    internal sealed class SystemTimeProvider : ITimeProvider
     {
         /// <summary>
         /// Singleton instance for production use.

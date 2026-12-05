@@ -179,5 +179,74 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
             await Assert.That(sandbox.MaxInstructions).IsEqualTo(0).ConfigureAwait(false);
             await Assert.That(sandbox.HasInstructionLimit).IsFalse().ConfigureAwait(false);
         }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task NumericLoopChargesOneInstructionPerIteration(
+            LuaCompatibilityVersion version
+        )
+        {
+            // The fused ForLoop back edge is the only instruction an empty iteration executes,
+            // and it is still charged, so an unbounded loop keeps tripping the limit.
+            SandboxOptions sandbox = new SandboxOptions { MaxInstructions = 1100 };
+            Script script = new Script(
+                new ScriptOptions(new ScriptOptions { Sandbox = sandbox })
+                {
+                    CompatibilityVersion = version,
+                }
+            );
+
+            script.DoString("for i = 1, 1000 do end");
+
+            SandboxViolationException ex = await Assert
+                .That(() => script.DoString("for i = 1, 1100 do end"))
+                .Throws<SandboxViolationException>()
+                .ConfigureAwait(false);
+            await Assert
+                .That(ex.ViolationType)
+                .IsEqualTo(SandboxViolationType.InstructionLimitExceeded)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GenericLoopChargesFourInstructionsPerIteration(
+            LuaCompatibilityVersion version
+        )
+        {
+            // An empty iteration executes IterCall, IterLoop, and the back edge's Leave and Jump;
+            // a host iterator such as next runs no bytecode of its own.
+            SandboxOptions sandbox = new SandboxOptions { MaxInstructions = 1100 };
+            Script script = new Script(
+                new ScriptOptions(new ScriptOptions { Sandbox = sandbox })
+                {
+                    CompatibilityVersion = version,
+                }
+            );
+            script.Globals.Set("small", LuaValue.NewTable(CreateSequence(script, 250)));
+            script.Globals.Set("large", LuaValue.NewTable(CreateSequence(script, 300)));
+
+            script.DoString("for _ in next, small do end");
+
+            SandboxViolationException ex = await Assert
+                .That(() => script.DoString("for _ in next, large do end"))
+                .Throws<SandboxViolationException>()
+                .ConfigureAwait(false);
+            await Assert
+                .That(ex.ViolationType)
+                .IsEqualTo(SandboxViolationType.InstructionLimitExceeded)
+                .ConfigureAwait(false);
+        }
+
+        private static Table CreateSequence(Script script, int length)
+        {
+            Table table = new(script);
+            for (int index = 1; index <= length; index++)
+            {
+                table.Set(index, LuaValue.NewInteger(index));
+            }
+
+            return table;
+        }
     }
 }

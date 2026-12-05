@@ -114,6 +114,25 @@ public async Task NewOpcodeSerializesCorrectly(LuaCompatibilityVersion version)
 
 ______________________________________________________________________
 
+## Fusing, Replacing, or Eliding Instructions
+
+- Carry over every input guard of a handler you replace, or prove its inputs are
+  normalized. A value-stack operand can still hold a raw multi-value `Tuple` (for
+  example a numeric-for control written as `f()`); the old `Incr` threw on it, and
+  the fused `ForLoop` would have iterated wrong values until `ForPrep` stored the
+  adjusted scalars. Probe a multi-value call in every operand position against
+  reference Lua.
+- Keep scope work observable: `ValueSlot.IsActive` drives `debug.getlocal`,
+  dynamic-expression lookup, and the debugger's locals, and clearing a slot is what
+  gives each iteration fresh captured upvalue cells.
+- Take jump targets and label addresses with `GetJumpPointForNextInstruction()`
+  before emitting an instruction that may be elided; never point at an emitted
+  instruction that might not exist.
+- Retire a removed opcode's value (`ReservedNN` in `OpCodeStrings`) and bump
+  `DumpChunkVersion` so stale chunks are rejected instead of misexecuted.
+- Instruction counts are host-visible (sandbox `MaxInstructions`, coroutine
+  `AutoYieldCounter`); document changed costs on `SandboxOptions.MaxInstructions`.
+
 ## Key Files
 
 | File                        | Purpose                   |

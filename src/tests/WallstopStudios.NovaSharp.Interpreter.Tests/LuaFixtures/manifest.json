@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2193,
-  "novasharp_only": 526,
+  "total_snippets": 2197,
+  "novasharp_only": 530,
   "comparable": 1667,
   "by_version": {
     "5.1": 1080,
@@ -9014,76 +9014,6 @@
       "path": "ProcessorDebuggerRuntimeTUnitTests/RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorDebuggerRuntimeTUnitTests.cs:72",
       "test": "ProcessorDebuggerRuntimeTUnitTests.RuntimeExceptionRefreshesDebuggerWhenSignalRequestsPause",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/NonTailRecursionGrowsExecutionStackPastInitialCapacity.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:303",
-      "test": "ProcessorCoreLifecycleTUnitTests.NonTailRecursionGrowsExecutionStackPastInitialCapacity",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/LargeVarargCallGrowsValueStackPastInitialCapacity.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:336",
-      "test": "ProcessorCoreLifecycleTUnitTests.LargeVarargCallGrowsValueStackPastInitialCapacity",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/CoroutineYieldPassesValuesWhenYieldingIsAllowed.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:411",
-      "test": "ProcessorCoreLifecycleTUnitTests.CoroutineYieldPassesValuesWhenYieldingIsAllowed",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:438",
-      "test": "ProcessorCoreLifecycleTUnitTests.YieldingFromMainChunkThrowsCannotYieldMain",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "ProcessorCoreLifecycleTUnitTests/YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:453",
-      "test": "ProcessorCoreLifecycleTUnitTests.YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -24493,6 +24423,108 @@
       "path": "ComparisonResultTUnitTests/BytecodeSteppingStillVisitsComparisonCoercions.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ComparisonResultTUnitTests.cs:45",
       "test": "ComparisonResultTUnitTests.BytecodeSteppingStillVisitsComparisonCoercions",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "SandboxInstructionLimitTUnitTests/NumericLoopChargesOneInstructionPerIteration.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:199",
+      "test": "SandboxInstructionLimitTUnitTests.NumericLoopChargesOneInstructionPerIteration",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "SandboxInstructionLimitTUnitTests/NumericLoopChargesOneInstructionPerIteration_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:202",
+      "test": "SandboxInstructionLimitTUnitTests.NumericLoopChargesOneInstructionPerIteration",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "SandboxInstructionLimitTUnitTests/GenericLoopChargesFourInstructionsPerIteration.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:229",
+      "test": "SandboxInstructionLimitTUnitTests.GenericLoopChargesFourInstructionsPerIteration",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "SandboxInstructionLimitTUnitTests/GenericLoopChargesFourInstructionsPerIteration_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxInstructionLimitTUnitTests.cs:232",
+      "test": "SandboxInstructionLimitTUnitTests.GenericLoopChargesFourInstructionsPerIteration",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/CoroutineYieldPassesValuesWhenYieldingIsAllowed.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:411",
+      "test": "ProcessorCoreLifecycleTUnitTests.CoroutineYieldPassesValuesWhenYieldingIsAllowed",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/LargeVarargCallGrowsValueStackPastInitialCapacity.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:336",
+      "test": "ProcessorCoreLifecycleTUnitTests.LargeVarargCallGrowsValueStackPastInitialCapacity",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/NonTailRecursionGrowsExecutionStackPastInitialCapacity.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:303",
+      "test": "ProcessorCoreLifecycleTUnitTests.NonTailRecursionGrowsExecutionStackPastInitialCapacity",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/YieldingFromMainChunkThrowsCannotYieldMain.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:438",
+      "test": "ProcessorCoreLifecycleTUnitTests.YieldingFromMainChunkThrowsCannotYieldMain",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoreLifecycleTUnitTests/YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoreLifecycleTUnitTests.cs:453",
+      "test": "ProcessorCoreLifecycleTUnitTests.YieldingWithClrBoundaryInsideCoroutineThrowsCannotYield",
       "lua_versions": [
         "5.1",
         "5.2",

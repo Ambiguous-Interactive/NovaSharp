@@ -40,6 +40,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         internal int DefinedVarsCount { get; private set; }
 
         /// <summary>
+        /// Gets how many locals the declaring block defined before this label, counting
+        /// redeclarations of the same name; they occupy the block's first slots.
+        /// </summary>
+        internal int LocalsBeforeLabel { get; private set; }
+
+        /// <summary>
         /// Last variable defined before the label (used for goto validation).
         /// </summary>
         internal string LastDefinedVarName { get; private set; }
@@ -137,9 +143,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// </summary>
         public override void Compile(Execution.VM.ByteCode bc)
         {
-            bc.EmitClean(_stackFrame);
+            Address = bc.GetJumpPointForNextInstruction();
 
-            Address = bc.GetJumpPointForLastInstruction();
+            bc.EmitClean(_stackFrame, LocalsBeforeLabel);
 
             foreach (GotoStatement gotostat in _gotos)
             {
@@ -158,9 +164,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// <summary>
         /// Records the build-time block that introduced this label, enabling goto validation.
         /// </summary>
-        internal void SetDeclaringBlock(BuildTimeScopeBlock block)
+        internal void SetDeclaringBlock(BuildTimeScopeBlock block, int localsBeforeLabel)
         {
             _declaringBlock = block;
+            LocalsBeforeLabel = localsBeforeLabel;
         }
 
         /// <summary>

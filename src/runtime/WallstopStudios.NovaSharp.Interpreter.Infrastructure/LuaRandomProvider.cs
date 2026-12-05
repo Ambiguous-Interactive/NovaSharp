@@ -18,7 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
         "CA5394:Do not use insecure randomness",
         Justification = "Lua math.random is intentionally non-cryptographic per §6.7."
     )]
-    public sealed class LuaRandomProvider : IRandomProvider
+    internal sealed class LuaRandomProvider : IRandomProvider
     {
         private readonly Xoshiro256StarStar _rng;
 

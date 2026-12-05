@@ -16,8 +16,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
 
-        // Version 0x151: LuaNumber format (preserves integer vs float subtype)
-        private const int DumpChunkVersion = 0x151;
+        // Version 0x152: fused loop instructions (ForLoop; IterCall and IterLoop)
+        private const int DumpChunkVersion = 0x152;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]

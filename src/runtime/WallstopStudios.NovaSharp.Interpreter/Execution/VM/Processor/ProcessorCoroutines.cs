@@ -369,11 +369,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private LuaValue ResumeCoroutine(ClrCallArguments args)
         {
-            EnterProcessor();
+            bool entered = false;
             bool executionStarted = false;
 
             try
             {
+                EnterProcessor(ref entered);
                 int entrypoint = 0;
 
                 if (_isClosingCoroutine)
@@ -553,7 +554,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 return LuaValue.Void;
             }
-            catch (Exception)
+            catch (Exception) when (entered)
             {
                 // Unhandled exception - move to dead
                 _state = CoroutineState.Dead;
@@ -570,7 +571,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                LeaveProcessor();
+                if (entered)
+                {
+                    LeaveProcessor();
+                }
             }
         }
 
@@ -580,10 +584,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public LuaValue CloseCoroutine()
         {
             Processor caller = ActiveProcessor;
-            EnterProcessor();
+            bool entered = false;
 
             try
             {
+                EnterProcessor(ref entered);
                 if (_state == CoroutineState.Main)
                 {
                     throw ScriptRuntimeException.CannotCloseCoroutine(_state);
@@ -707,13 +712,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                if (_state == CoroutineState.Dead)
+                if (entered)
                 {
-                    _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
-                    ClearBorrowedTupleBuffers();
-                }
+                    if (_state == CoroutineState.Dead)
+                    {
+                        _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
+                        ClearBorrowedTupleBuffers();
+                    }
 
-                LeaveProcessor();
+                    LeaveProcessor();
+                }
             }
         }
 

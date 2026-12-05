@@ -90,7 +90,9 @@ python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py
 ### 3. Run tests
 
 ```bash
-./scripts/test/quick.sh TestMethodName
+# --full rebuilds the test project; without it a new or edited test runs from
+# the cached build, or not at all.
+./scripts/test/quick.sh --full TestMethodName
 ```
 
 ______________________________________________________________________

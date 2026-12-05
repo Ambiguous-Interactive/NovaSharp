@@ -70,9 +70,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Calls <see cref="EnterProcessor"/> without changing production state (test-only).
         /// </summary>
-        internal void EnterProcessorForTests()
+        internal bool EnterProcessorForTests()
         {
-            EnterProcessor();
+            bool entered = false;
+            EnterProcessor(ref entered);
+            return entered;
         }
 
         /// <summary>
@@ -157,14 +159,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal int PopExecStackAndCheckVStackForTests(int expectedGuard)
         {
             return PopExecStackAndCheckVStack(expectedGuard);
-        }
-
-        /// <summary>
-        /// Executes the INCR opcode implementation for tests.
-        /// </summary>
-        internal void ExecIncrForTests(Instruction instruction)
-        {
-            ExecIncr(instruction);
         }
 
         /// <summary>

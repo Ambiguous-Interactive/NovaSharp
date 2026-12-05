@@ -2,6 +2,8 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System;
+    using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
@@ -450,36 +452,111 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(setter.Symbol).IsSameReferenceAs(symbol).ConfigureAwait(false);
         }
 
+        // Arguments: block From, To, ToInclusive; locals declared before the label; slots of the
+        // block's to-be-closed locals; the cleared slot ranges.
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task EmitCleanFiltersSymbolsAboveScopeRange(LuaCompatibilityVersion version)
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "", "1-4")]
+        [global::TUnit.Core.Arguments(3, -1, 5, 0, "", "3-5")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "2", "1-1,3-4")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 0, "1", "0-0,2-4")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "0", "1-4")]
+        [global::TUnit.Core.Arguments(0, 3, 5, 1, "2,3", "1-1,4-5")]
+        [global::TUnit.Core.Arguments(0, 3, 3, 1, "0,1,2,3", "")]
+        [global::TUnit.Core.Arguments(0, 2, 2, 3, "", "")]
+        [global::TUnit.Core.Arguments(3, -1, -1, 0, "", "")]
+        public async Task EmitCleanClearsTheSlotsTheLabelPrecedes(
+            int from,
+            int to,
+            int toInclusive,
+            int localsBeforeLabel,
+            string toBeClosedSlots,
+            string expectedRanges
+        )
         {
+            ArgumentNullException.ThrowIfNull(toBeClosedSlots);
             ByteCode byteCode = new(new Script());
-            SymbolRef retained = SymbolRef.Local("retained", 5);
+            List<SymbolRef> closers = new();
+            foreach (
+                string slot in toBeClosedSlots.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            )
+            {
+                closers.Add(
+                    SymbolRef.Local("closed", int.Parse(slot, CultureInfo.InvariantCulture))
+                );
+            }
+
             RuntimeScopeBlock scope = new()
             {
-                From = 0,
-                To = 2,
-                ToInclusive = 4,
-                ToBeClosed = new[] { SymbolRef.Local("ignored", 1), retained },
+                From = from,
+                To = to,
+                ToInclusive = toInclusive,
+                ToBeClosed = closers.ToArray(),
             };
 
-            Instruction instruction = byteCode.EmitClean(scope);
+            byteCode.EmitClean(scope, localsBeforeLabel);
 
-            await Assert.That(instruction.OpCode).IsEqualTo(OpCode.Clean).ConfigureAwait(false);
-            await Assert.That(instruction.NumVal).IsEqualTo(scope.To + 1).ConfigureAwait(false);
+            List<string> ranges = new();
+            foreach (Instruction instruction in byteCode.Code)
+            {
+                await Assert.That(instruction.OpCode).IsEqualTo(OpCode.Clean).ConfigureAwait(false);
+                await Assert.That(instruction.SymbolList.Length).IsEqualTo(0).ConfigureAwait(false);
+                ranges.Add(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{instruction.NumVal}-{instruction.NumVal2}"
+                    )
+                );
+            }
+
             await Assert
-                .That(instruction.NumVal2)
-                .IsEqualTo(scope.ToInclusive)
+                .That(string.Join(",", ranges))
+                .IsEqualTo(expectedRanges)
                 .ConfigureAwait(false);
-            await Assert.That(instruction.SymbolList.Length).IsEqualTo(1).ConfigureAwait(false);
+        }
+
+        // Arguments: block From, To, ToInclusive; whether Enter/Exit (own and nested slots) and
+        // Leave (own slots) are emitted.
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(3, -1, -1, false, false)]
+        [global::TUnit.Core.Arguments(3, -1, 5, true, false)]
+        [global::TUnit.Core.Arguments(3, 4, 5, true, true)]
+        public async Task ScopeEmittersSkipBlocksWithNothingToClear(
+            int from,
+            int to,
+            int toInclusive,
+            bool expectEnterAndExit,
+            bool expectLeave
+        )
+        {
+            ByteCode byteCode = new(new Script());
+            RuntimeScopeBlock scope = new()
+            {
+                From = from,
+                To = to,
+                ToInclusive = toInclusive,
+            };
+
+            byteCode.EmitEnter(scope);
+            byteCode.EmitLeave(scope);
+            byteCode.EmitExit(scope);
+
+            List<OpCode> emitted = new();
+            foreach (Instruction instruction in byteCode.Code)
+            {
+                emitted.Add(instruction.OpCode);
+            }
+
             await Assert
-                .That(instruction.SymbolList[0])
-                .IsSameReferenceAs(retained)
+                .That(emitted.Contains(OpCode.Enter))
+                .IsEqualTo(expectEnterAndExit)
+                .ConfigureAwait(false);
+            await Assert
+                .That(emitted.Contains(OpCode.Exit))
+                .IsEqualTo(expectEnterAndExit)
+                .ConfigureAwait(false);
+            await Assert
+                .That(emitted.Contains(OpCode.Leave))
+                .IsEqualTo(expectLeave)
                 .ConfigureAwait(false);
         }
 

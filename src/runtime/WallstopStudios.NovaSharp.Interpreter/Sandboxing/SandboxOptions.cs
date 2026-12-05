@@ -78,7 +78,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// The budget bounds work; it is not an exact operation count. It follows NovaSharp's
         /// bytecode, which can change between releases, and an attached debugger dispatches some
         /// instructions that execution otherwise folds into the preceding one (for example the
-        /// boolean coercion after a comparison).
+        /// boolean coercion after a comparison). When the loop body declares no to-be-closed
+        /// locals, the control of a numeric <c>for</c> loop costs one instruction per iteration
+        /// and the control of a generic <c>for</c> loop four, plus whatever Lua code its iterator
+        /// runs; a to-be-closed body local adds the per-iteration scope instructions that
+        /// register and close it. Entering a block costs nothing when neither it nor its nested
+        /// blocks declare locals, and leaving one costs nothing when it declares none of its own.
         /// </remarks>
         public long MaxInstructions
         {

@@ -7,7 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO
     /// <summary>
     /// "Optimized" BinaryReader which shares strings and use a dumb compression for integers
     /// </summary>
-    public class BinDumpBinaryReader : BinaryReader
+    internal class BinDumpBinaryReader : BinaryReader
     {
         /// <summary>
         /// Initializes a reader that uses the default encoding.

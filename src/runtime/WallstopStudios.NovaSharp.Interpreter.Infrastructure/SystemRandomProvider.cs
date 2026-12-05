@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Infrastructure
         "RS0030:Do not use banned APIs",
         Justification = "This type is the adapter that intentionally isolates System.Random behind ILuaRandomProvider."
     )]
-    public sealed class SystemRandomProvider : IRandomProvider
+    internal sealed class SystemRandomProvider : IRandomProvider
     {
         private Random _random;
         private readonly object _lock = new object();

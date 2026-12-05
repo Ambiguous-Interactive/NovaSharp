@@ -69,9 +69,17 @@ temp-file scopes own the only justified file-level suppressions.
 
 ## Public API
 
-`WallstopStudios.NovaSharp.Interpreter` ships `PublicAPI.Shipped.txt` and
-`PublicAPI.Unshipped.txt`. The shipped file is the complete current public
-surface, including the root `NovaSharp` facade and the legacy interpreter API.
+Every runtime assembly under `src/runtime` (`WallstopStudios.NovaSharp.Interpreter`
+and `WallstopStudios.NovaSharp.Interpreter.Infrastructure`) ships
+`PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`, and
+`PublicApiTests.test_every_runtime_assembly_tracks_its_public_api` fails for a
+runtime project without them. Together the shipped and unshipped files are the
+machine-readable inventory of these two assemblies' current public surface, including the root `NovaSharp`
+facade and the legacy interpreter API. The Unity package's debugger assemblies
+(`RemoteDebugger`, `VsCodeDebugger`) live under `src/debuggers` and are not
+inventoried yet. A public member added or
+removed without an inventory update fails the build with `RS0016`/`RS0017`,
+naming the member.
 The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
 `NovaSharpFacadeSmokeTUnitTests` reflection check.
 

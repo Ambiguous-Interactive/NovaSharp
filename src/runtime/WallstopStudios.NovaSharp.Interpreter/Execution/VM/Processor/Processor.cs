@@ -537,10 +537,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.CallChunkCore(entryPointAddress, closureScope, hasFunction, function);
             }
 
-            EnterProcessor();
-
+            bool entered = false;
             try
             {
+                EnterProcessor(ref entered);
                 ThrowPendingResumeAbort();
 
                 IDisposable stopwatch = _script.PerformanceStats.StartStopwatch(
@@ -578,7 +578,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                LeaveProcessor();
+                if (entered)
+                {
+                    LeaveProcessor();
+                }
             }
         }
 
@@ -716,10 +719,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.Call(function, args, callingSource, reuseInstructionBudget);
             }
 
-            EnterProcessor();
-
+            bool entered = false;
             try
             {
+                EnterProcessor(ref entered);
                 ThrowPendingResumeAbort();
 
                 IDisposable stopwatch = _script.PerformanceStats.StartStopwatch(
@@ -765,7 +768,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                LeaveProcessor();
+                if (entered)
+                {
+                    LeaveProcessor();
+                }
             }
         }
 
@@ -997,53 +1003,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Validates thread affinity and records nested execution entry.
+        /// Validates thread affinity and records nested execution entry. Callers invoke it inside
+        /// the <c>try</c> whose <c>finally</c> calls <see cref="LeaveProcessor"/> only when
+        /// <paramref name="entered"/> is set, like <c>Monitor.Enter(object, ref bool)</c>.
         /// </summary>
-        /// <exception cref="InvalidOperationException">Thrown when multi-threaded access is detected and disabled.</exception>
-        private void EnterProcessor()
+        /// <param name="entered">Set to <c>true</c> in the same <c>finally</c> block that claims
+        /// the processor, so a thread abort (Unity Mono) cannot separate the claim from the
+        /// caller's knowledge of it.</param>
+        /// <exception cref="InvalidOperationException">Thrown, with nothing claimed, when another
+        /// thread owns the processor and thread checks are enabled.</exception>
+        private void EnterProcessor(ref bool entered)
         {
             int threadId = GetThreadId();
+            int previousOwner = -1;
 
-            if (_script.Options.CheckThreadAccess)
-            {
-                // Use atomic compare-exchange to prevent TOCTOU race conditions.
-                // Try to claim ownership from unowned state (-1 -> threadId).
-                int previousOwner = Interlocked.CompareExchange(ref _owningThreadId, threadId, -1);
-
-                // If we didn't get -1, someone already owns the processor
-                if (previousOwner != -1 && previousOwner != threadId)
-                {
-                    string msg = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "Cannot enter the same NovaSharp processor from two different threads : {0} and {1}",
-                        previousOwner,
-                        threadId
-                    );
-                    throw new InvalidOperationException(msg);
-                }
-            }
-            else
-            {
-                _owningThreadId = threadId;
-            }
-
-            // Claim the cache and count the entry in one finally so a thread abort (Unity Mono)
-            // cannot land between them and strand the claim without a matching hold.
             try { }
             finally
             {
-                if (_callFrameCacheHolds == 0)
+                if (_script.Options.CheckThreadAccess)
                 {
-                    AcquireCallFrameCache();
+                    // Atomically claim ownership from the unowned state (-1 -> threadId).
+                    previousOwner = Interlocked.CompareExchange(ref _owningThreadId, threadId, -1);
+                }
+                else
+                {
+                    _owningThreadId = threadId;
                 }
 
-                _callFrameCacheHolds += 1;
-                _executionNesting += 1;
+                if (previousOwner == -1 || previousOwner == threadId)
+                {
+                    if (_callFrameCacheHolds == 0)
+                    {
+                        AcquireCallFrameCache();
+                    }
+
+                    _callFrameCacheHolds += 1;
+                    _executionNesting += 1;
+                    if (_parent != null)
+                    {
+                        _parent._coroutinesStack.Add(this);
+                    }
+
+                    entered = true;
+                }
             }
 
-            if (_parent != null)
+            if (!entered)
             {
-                _parent._coroutinesStack.Add(this);
+                string msg = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Cannot enter the same NovaSharp processor from two different threads : {0} and {1}",
+                    previousOwner,
+                    threadId
+                );
+                throw new InvalidOperationException(msg);
             }
         }
 

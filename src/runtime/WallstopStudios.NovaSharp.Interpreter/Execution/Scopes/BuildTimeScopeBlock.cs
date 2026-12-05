@@ -270,7 +270,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
             // Add the label to the current block
             _localLabels.Add(label.Label, label);
             label.SetDefinedVars(_definedNames.Count, _lastDefinedName);
-            label.SetDeclaringBlock(this);
+            label.SetDeclaringBlock(this, _localsInOrder.Count);
 
             // Track this label as potentially being at end of block.
             // We'll finalize this when the block closes.
