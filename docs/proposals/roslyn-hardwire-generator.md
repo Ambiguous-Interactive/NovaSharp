@@ -31,9 +31,11 @@ descriptors internal.
   scans top-level, non-generic partial classes, structs, records, and record
   structs marked `[LuaObject]`. It emits deterministic companion partials with
   direct synchronous method dispatch, property/field `__index` and `__newindex`
-  callbacks, referenced-enum tables, `__NovaSharpGeneratedRegister(...)`, and a
-  private manifest string. Supported conversions currently cover the facade Lua
-  types, primitives, strings, and enums accepted by the analyzer.
+  callbacks, referenced-enum tables, an explicit `ILuaObject.CreateLuaValue`
+  implementation, and a private manifest string. Hosts bind an instance with
+  `LuaEngine.CreateObject`, which returns an ordinary `LuaValue`; the generated
+  type gains no public members. Supported conversions currently cover the facade
+  Lua types, primitives, strings, and enums accepted by the analyzer.
 - Golden-source and emitted-assembly behavior are covered by
   [`LuaInteropGeneratorTUnitTests`](../../src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/LuaInteropGeneratorTUnitTests.cs)
   and the checked-in
@@ -50,7 +52,7 @@ descriptors internal.
   (`NS0003`, `NS0004`), except constructors, which `[LuaMember]` cannot target.
 
 The generated callback source is reflection-free, but current tests use
-reflection to load and invoke an emitted in-memory assembly. That is useful test
+reflection to load an emitted in-memory assembly and create its instances. That is useful test
 scaffolding, not trimmed-publish evidence. The private per-type manifest is also
 not yet the single machine-readable API authority described in
 [`runtime-research-gates.md`](runtime-research-gates.md#machine-readable-api-authority).

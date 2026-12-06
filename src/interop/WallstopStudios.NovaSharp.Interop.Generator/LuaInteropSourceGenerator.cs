@@ -118,7 +118,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 type.Name,
                 GetLuaObjectName(type),
                 type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                isReferenceType,
                 ToArray(members),
                 ToArray(enums, members.Keys)
             );
@@ -704,7 +703,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             builder.Append("partial ");
             builder.Append(model.TypeKeyword);
             builder.Append(' ');
-            builder.AppendLine(model.TypeName);
+            builder.Append(model.TypeName);
+            builder.AppendLine(" : global::NovaSharp.ILuaObject");
             builder.Append(model.NamespaceName.Length > 0 ? "    {" : "{");
             builder.AppendLine();
             AppendGeneratedRegistrationMethod(builder, model);
@@ -718,11 +718,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             );
             AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
             builder.AppendLine("{");
-            if (model.RequiresInstanceNullCheck)
-            {
-                AppendNullCheck(builder, model.NamespaceName.Length > 0 ? 3 : 2, "instance");
-            }
-
             AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
             builder.AppendLine("_ = args;");
             AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
@@ -814,10 +809,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             );
             AppendIndent(builder, memberIndent);
             builder.AppendLine("{");
-            AppendNullCheck(builder, bodyIndent, "engine");
-            AppendNullCheck(builder, bodyIndent, "destination");
-            builder.AppendLine();
-
             for (int i = 0; i < model.ReferencedEnums.Length; i++)
             {
                 EnumModel enumModel = model.ReferencedEnums[i];
@@ -1054,21 +1045,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
             AppendGeneratedCodeAttribute(builder, memberIndent);
             AppendIndent(builder, memberIndent);
-            builder.Append(
-                "public static void __NovaSharpGeneratedRegister(global::NovaSharp.LuaEngine engine, global::NovaSharp.LuaTable destination, "
+            builder.AppendLine(
+                "global::NovaSharp.LuaValue global::NovaSharp.ILuaObject.CreateLuaValue(global::NovaSharp.LuaEngine engine)"
             );
-            builder.Append(model.TypeName);
-            builder.AppendLine(" instance)");
             AppendIndent(builder, memberIndent);
             builder.AppendLine("{");
             AppendNullCheck(builder, bodyIndent, "engine");
-            AppendNullCheck(builder, bodyIndent, "destination");
-            if (model.RequiresInstanceNullCheck)
-            {
-                AppendNullCheck(builder, bodyIndent, "instance");
-            }
-
             builder.AppendLine();
+
+            // Lambdas cannot capture a struct's 'this', and value types bind as a copy.
+            AppendIndent(builder, bodyIndent);
+            builder.Append(model.TypeName);
+            builder.AppendLine(" instance = this;");
             AppendIndent(builder, bodyIndent);
             builder.Append("global::NovaSharp.LuaTable objectTable = engine.CreateTable(0, ");
             builder.Append(tableCapacity.ToString(CultureInfo.InvariantCulture));
@@ -1128,9 +1116,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             AppendIndent(builder, bodyIndent);
-            builder.Append("destination.Set(");
-            AppendStringLiteral(builder, model.LuaName);
-            builder.AppendLine(", objectTable.ToValue());");
+            builder.AppendLine("return objectTable.ToValue();");
             AppendIndent(builder, memberIndent);
             builder.AppendLine("}");
         }
@@ -1213,11 +1199,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             );
             AppendIndent(builder, memberIndent);
             builder.AppendLine("{");
-            if (model.RequiresInstanceNullCheck)
-            {
-                AppendNullCheck(builder, bodyIndent, "instance");
-            }
-
             AppendMetamethodArityCheck(builder, bodyIndent, "__index", 2);
             AppendIndent(builder, bodyIndent);
             builder.AppendLine("if (args[1].Kind != global::NovaSharp.LuaKind.String)");
@@ -1283,11 +1264,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             );
             AppendIndent(builder, memberIndent);
             builder.AppendLine("{");
-            if (model.RequiresInstanceNullCheck)
-            {
-                AppendNullCheck(builder, bodyIndent, "instance");
-            }
-
             AppendMetamethodArityCheck(builder, bodyIndent, "__newindex", 3);
             AppendIndent(builder, bodyIndent);
             builder.AppendLine("if (args[1].Kind != global::NovaSharp.LuaKind.String)");
@@ -1813,7 +1789,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 string typeName,
                 string luaName,
                 string typeDisplayName,
-                bool requiresInstanceNullCheck,
                 MemberModel[] members,
                 EnumModel[] referencedEnums
             )
@@ -1823,7 +1798,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 TypeName = typeName;
                 LuaName = luaName;
                 TypeDisplayName = typeDisplayName;
-                RequiresInstanceNullCheck = requiresInstanceNullCheck;
                 Members = members;
                 ReferencedEnums = referencedEnums;
                 HintName = CreateHintName(namespaceName, typeName);
@@ -1853,11 +1827,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             /// Gets the diagnostic CLR display name for the generated manifest.
             /// </summary>
             public string TypeDisplayName { get; }
-
-            /// <summary>
-            /// Gets whether the generated dispatch must reject null instances.
-            /// </summary>
-            public bool RequiresInstanceNullCheck { get; }
 
             /// <summary>
             /// Gets the sorted Lua-visible member models.

@@ -27,7 +27,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         [AllLuaVersions]
         public async Task RunEvaluatesExpressionAcrossAllVersions(LuaCompatibilityVersion version)
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
 
             LuaValue result = lua.Run("return 40 + 2");
@@ -43,7 +46,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         [AllLuaVersions]
         public async Task CallInvokesLuaFunctionAcrossAllVersions(LuaCompatibilityVersion version)
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaFunction add = lua.Run("return function(a, b) return a + b end").AsFunction();
 
@@ -58,7 +64,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             bool sawExpectedEngine = false;
             lua.Globals["add"] = lua.CreateCallback(
@@ -137,7 +146,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using LuaEngine other = LuaEngine.Create(
                 new LuaEngineOptions
                 {
-                    Version = ToLuaVersion(version),
+                    Version = LuaVersionData.ToFacadeVersion(version),
                     Sandbox = new LuaSandboxOptions { MaxInstructions = 10_000 },
                 }
             );
@@ -180,7 +189,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream error = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardInput = input,
                 StandardOutput = output,
                 StandardError = error,
@@ -236,7 +245,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream output = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
             };
 
@@ -260,7 +269,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream output = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
             };
 
@@ -289,7 +298,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             MemoryStream output = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
             };
 
@@ -310,7 +319,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream error = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
                 StandardError = error,
             };
@@ -336,7 +345,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using FailingWriteStream output = new FailingWriteStream(denyAccess: true);
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
             };
 
@@ -360,7 +369,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             MemoryStream output = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
             };
 
@@ -384,7 +393,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream output = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 Modules = LuaCoreModules.GlobalConsts | LuaCoreModules.Basic,
                 StandardOutput = output,
             };
@@ -409,7 +418,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream output = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardOutput = output,
             };
 
@@ -435,7 +444,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream error = new MemoryStream();
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardError = error,
             };
 
@@ -460,7 +469,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using MemoryStream input = new MemoryStream(Encoding.UTF8.GetBytes("return 40 + 2"));
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 StandardInput = input,
             };
 
@@ -512,7 +521,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         {
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 Sandbox = new LuaSandboxOptions { MaxInstructions = 10_000 },
             };
             using LuaEngine lua = LuaEngine.Create(options);
@@ -582,7 +591,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         {
             LuaEngineOptions options = new LuaEngineOptions
             {
-                Version = ToLuaVersion(version),
+                Version = LuaVersionData.ToFacadeVersion(version),
                 Sandbox = new LuaSandboxOptions { MaxInstructions = 10_000 },
             };
             using LuaEngine lua = LuaEngine.Create(options);
@@ -639,7 +648,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaChunk chunk = lua.Compile("local value = ...; return value * 2");
 
@@ -656,7 +668,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaFunction function = lua.Run("return function() return 42, 99 end").AsFunction();
             LuaChunk chunk = lua.Compile("return 42, 99");
@@ -683,7 +698,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaTable table = lua.CreateTable();
             table["speed"] = 7;
@@ -702,7 +720,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         [AllLuaVersions]
         public async Task TryGetNextTraversesTablesWithoutSnapshots(LuaCompatibilityVersion version)
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaTable table = lua.CreateTable();
             table["first"] = 1;
@@ -736,7 +757,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaCompatibilityVersion version
         )
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaFunction function = lua.Run(
                     "return function(value) coroutine.yield(value + 1); return value + 2 end"
@@ -761,7 +785,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         [Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task CoroutineClosePreservesErrorTuple(LuaCompatibilityVersion version)
         {
-            LuaEngineOptions options = new LuaEngineOptions { Version = ToLuaVersion(version) };
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
             using LuaEngine lua = LuaEngine.Create(options);
             LuaFunction function = lua.Run(
                     @"
@@ -918,7 +945,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         {
             // Lua 5.1/5.2 numbers are always floats, so exact integral values convert
             using LuaEngine lua = LuaEngine.Create(
-                new LuaEngineOptions { Version = ToLuaVersion(LuaCompatibilityVersion.Lua51) }
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(LuaCompatibilityVersion.Lua51),
+                }
             );
             LuaValue value = lua.Run("return 42");
             LuaValue negativeZero = lua.Run("return -0.0");
@@ -1001,6 +1031,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             await Assert
                 .That(() => secondFunction.Call(table))
                 .Throws<InvalidOperationException>()
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task CreateObjectExposesHandWrittenValueTypeAcrossAllVersions(
+            LuaCompatibilityVersion version
+        )
+        {
+            using LuaEngine lua = CreateEngine(version);
+            lua.Globals.Set("bound", lua.CreateObject(new ScoreObject(42)));
+
+            LuaValue score = RunCallbackFixture(lua);
+
+            await Assert.That(score.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task CreateObjectRejectsNullDisposedAndForeignValues()
+        {
+            using LuaEngine first = LuaEngine.Create();
+            using LuaEngine second = LuaEngine.Create();
+            LuaEngine disposed = LuaEngine.Create();
+            disposed.Dispose();
+
+            await Assert
+                .That(() => first.CreateObject<ILuaObject>(null))
+                .Throws<ArgumentNullException>()
+                .ConfigureAwait(false);
+            await Assert
+                .That(() => second.CreateObject(new ForeignObject(first)))
+                .Throws<InvalidOperationException>()
+                .ConfigureAwait(false);
+            await Assert
+                .That(() => disposed.CreateObject(new ScoreObject(1)))
+                .Throws<ObjectDisposedException>()
                 .ConfigureAwait(false);
         }
 
@@ -1536,7 +1602,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         private static LuaEngine CreateEngine(LuaCompatibilityVersion version)
         {
-            return LuaEngine.Create(new LuaEngineOptions { Version = ToLuaVersion(version) });
+            return LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
         }
 
         private static void RegisterRelay(LuaEngine lua)
@@ -1612,24 +1680,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             return count;
         }
 
-        private static LuaVersion ToLuaVersion(LuaCompatibilityVersion version)
+        private readonly struct ScoreObject : ILuaObject
         {
-            switch (version)
+            private readonly int _score;
+
+            public ScoreObject(int score)
             {
-                case LuaCompatibilityVersion.Latest:
-                    return LuaVersion.Latest;
-                case LuaCompatibilityVersion.Lua55:
-                    return LuaVersion.Lua55;
-                case LuaCompatibilityVersion.Lua54:
-                    return LuaVersion.Lua54;
-                case LuaCompatibilityVersion.Lua53:
-                    return LuaVersion.Lua53;
-                case LuaCompatibilityVersion.Lua52:
-                    return LuaVersion.Lua52;
-                case LuaCompatibilityVersion.Lua51:
-                    return LuaVersion.Lua51;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(version));
+                _score = score;
+            }
+
+            public LuaValue CreateLuaValue(LuaEngine engine)
+            {
+                LuaTable table = engine.CreateTable(0, 1);
+                table.Set("score", LuaValue.FromInteger(_score));
+                return table.ToValue();
+            }
+        }
+
+        private sealed class ForeignObject : ILuaObject
+        {
+            private readonly LuaEngine _owner;
+
+            public ForeignObject(LuaEngine owner)
+            {
+                _owner = owner;
+            }
+
+            public LuaValue CreateLuaValue(LuaEngine engine)
+            {
+                return _owner.CreateTable().ToValue();
             }
         }
 

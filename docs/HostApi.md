@@ -14,11 +14,14 @@ Repository tooling, tests, and the debuggers reach it as friend assemblies.
 
 Mark a partial type with `[LuaObject]` and its members with `[LuaMember]` or
 `[LuaMetamethod]`. The `WallstopStudios.NovaSharp.Interop.Generator` analyzer
-emits direct, reflection-free dispatch and a registration method:
+emits direct, reflection-free dispatch and implements `ILuaObject` explicitly,
+so the bound type gains no public members. `LuaEngine.CreateObject` turns an
+instance into a `LuaValue` that the host stores like any other value: as a
+global, in a table it builds, as a callback result, or as a `Call` argument.
 
 ```csharp
 using LuaEngine lua = LuaEngine.Create();
-Player.__NovaSharpGeneratedRegister(lua, lua.Globals, new Player { Health = 100 });
+lua.Globals.Set("player", lua.CreateObject(new Player { Health = 100 }));
 lua.Run("return player.damage(25)");
 
 [LuaObject("player")]
@@ -32,10 +35,13 @@ internal sealed partial class Player
 }
 ```
 
+Each `CreateObject` call creates a new value, so two values for one instance
+are not equal in Lua, but both read and write the same instance. A value type
+is bound as a copy, and the generic method does not box it. The `[LuaObject]`
+name only prefixes the generated callback names (`player.damage`); it is not a
+global name, so a host can bind any number of instances under names it chooses.
 [`GeneratedInteropSample.cs`](../src/samples/WallstopStudios.NovaSharp.B0Samples/GeneratedInteropSample.cs)
 is a complete consumer.
-[#338](https://github.com/Ambiguous-Interactive/NovaSharp/issues/338) tracks
-replacing `__NovaSharpGeneratedRegister` with a designed registration API.
 Static members, overloads, optional parameters, and indexers are not bindable
 yet: the analyzer rejects them at build time (`NS0003`, `NS0004`), and
 `[LuaMember]` cannot be applied to constructors

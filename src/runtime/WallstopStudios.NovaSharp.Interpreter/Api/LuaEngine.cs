@@ -359,6 +359,29 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Creates the Lua value for a bound CLR object, such as a <c>[LuaObject]</c> type.
+        /// </summary>
+        /// <remarks>
+        /// Store the result where Lua can reach it: a global, a table field, a callback result, or
+        /// a <see cref="Call(LuaFunction, LuaValue)"/> argument. Each call creates a distinct
+        /// value. Value types are bound as a copy.
+        /// </remarks>
+        /// <typeparam name="T">The bound type; value types are not boxed.</typeparam>
+        /// <param name="instance">The object to expose.</param>
+        /// <returns>A value owned by this engine.</returns>
+        public LuaValue CreateObject<T>(T instance)
+            where T : ILuaObject
+        {
+            ThrowIfDisposed();
+            if (instance == null)
+            {
+                throw new ArgumentNullException(nameof(instance));
+            }
+
+            return Wrap(instance.CreateLuaValue(this));
+        }
+
+        /// <summary>
         /// Creates a coroutine from a Lua function.
         /// </summary>
         public LuaCoroutine CreateCoroutine(LuaFunction function)

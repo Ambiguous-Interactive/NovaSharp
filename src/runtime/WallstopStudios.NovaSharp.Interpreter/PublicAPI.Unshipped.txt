@@ -1,3 +1,6 @@
+NovaSharp.ILuaObject
+NovaSharp.ILuaObject.CreateLuaValue(NovaSharp.LuaEngine engine) -> NovaSharp.LuaValue
+NovaSharp.LuaEngine.CreateObject<T>(T instance) -> NovaSharp.LuaValue
 NovaSharp.LuaEngineOptions.StandardError.get -> System.IO.Stream
 NovaSharp.LuaEngineOptions.StandardError.set -> void
 NovaSharp.LuaEngineOptions.StandardInput.get -> System.IO.Stream

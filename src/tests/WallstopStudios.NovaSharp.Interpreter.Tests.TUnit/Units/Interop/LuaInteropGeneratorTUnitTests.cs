@@ -9,6 +9,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Core;
+    using global::WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
+    using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
     using Microsoft.CodeAnalysis.Emit;
@@ -158,15 +161,10 @@ using NovaSharp;
                 "__NovaSharpGeneratedRegisterEnumTables",
                 BindingFlags.NonPublic | BindingFlags.Static
             );
-            MethodInfo objectRegisterMethod = enumApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
             PropertyInfo maskProperty = enumApiType.GetProperty("Mask");
             Type unsignedMaskType = assembly.GetType("Fixtures.UnsignedMask", throwOnError: true);
 
             await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
-            await Assert.That(objectRegisterMethod).IsNotNull().ConfigureAwait(false);
             await Assert.That(maskProperty).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
@@ -194,7 +192,7 @@ using NovaSharp;
                 .ConfigureAwait(false);
 
             object enumApi = Activator.CreateInstance(enumApiType);
-            objectRegisterMethod.Invoke(null, new object[] { engine, engine.Globals, enumApi });
+            engine.Globals.Set("EnumApi", engine.CreateObject((ILuaObject)enumApi));
 
             LuaValue highMaskResult = await engine
                 .RunAsync("EnumApi.Mask = EnumApi.UnsignedMask.High; return EnumApi.Mask")
@@ -306,25 +304,25 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task GeneratedRegistrationExposesEnumTablesAndMethodCallbacks()
+        [AllLuaVersions]
+        public async Task GeneratedRegistrationExposesEnumTablesAndMethodCallbacks(
+            LuaCompatibilityVersion version
+        )
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
             Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
             object player = Activator.CreateInstance(playerApiType);
-            MethodInfo registerMethod = playerApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
             PropertyInfo healthProperty = playerApiType.GetProperty("Health");
             PropertyInfo teamProperty = playerApiType.GetProperty("Team");
 
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
             await Assert.That(healthProperty).IsNotNull().ConfigureAwait(false);
             await Assert.That(teamProperty).IsNotNull().ConfigureAwait(false);
 
-            using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, player });
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("player", engine.CreateObject((ILuaObject)player));
 
             LuaValue enumResult = await engine
                 .RunAsync("return player['Fixtures.Team'].Red")
@@ -391,23 +389,69 @@ using NovaSharp;
         }
 
         [Test]
+        [AllLuaVersions]
+        public async Task CreateObjectReturnsDistinctLiveValuesForOneInstance(
+            LuaCompatibilityVersion version
+        )
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
+            ILuaObject player = (ILuaObject)Activator.CreateInstance(playerApiType);
+            PropertyInfo healthProperty = playerApiType.GetProperty("Health");
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            healthProperty.SetValue(player, 40);
+            engine.Globals.Set("first", engine.CreateObject(player));
+            engine.Globals.Set("second", engine.CreateObject(player));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(CreateObjectReturnsDistinctLiveValuesForOneInstance)
+            );
+
+            LuaValue secondHealth = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(secondHealth.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            await Assert
+                .That((int)healthProperty.GetValue(player))
+                .IsEqualTo(42)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task GeneratedBindingsAddNoPublicStaticMembers()
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
+            MethodInfo[] publicStatics = playerApiType.GetMethods(
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly
+            );
+
+            await Assert.That(publicStatics.Length).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(typeof(ILuaObject).IsAssignableFrom(playerApiType))
+                .IsTrue()
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task GeneratedRegistrationBindsFieldsWithLiveTableAccess()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(FieldApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
             Type fieldApiType = assembly.GetType("Fixtures.FieldApi", throwOnError: true);
             object fieldApi = Activator.CreateInstance(fieldApiType);
-            MethodInfo registerMethod = fieldApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
             FieldInfo countField = fieldApiType.GetField("count");
 
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
             await Assert.That(countField).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, fieldApi });
+            engine.Globals.Set("fields", engine.CreateObject((ILuaObject)fieldApi));
 
             LuaValue countResult = await engine
                 .RunAsync("fields.Count = 12; return fields.Count")
@@ -435,15 +479,9 @@ using NovaSharp;
             Assembly assembly = EmitAssembly(output.Compilation);
             Type keywordApiType = assembly.GetType("Fixtures.KeywordApi", throwOnError: true);
             object keywordApi = Activator.CreateInstance(keywordApiType);
-            MethodInfo registerMethod = keywordApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, keywordApi });
+            engine.Globals.Set("keyword", engine.CreateObject((ILuaObject)keywordApi));
 
             LuaValue result = await engine.RunAsync("return keyword.event()").ConfigureAwait(false);
 
@@ -457,15 +495,9 @@ using NovaSharp;
             Assembly assembly = EmitAssembly(output.Compilation);
             Type numberApiType = assembly.GetType("Fixtures.NumberApi", throwOnError: true);
             object numberApi = Activator.CreateInstance(numberApiType);
-            MethodInfo registerMethod = numberApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, numberApi });
+            engine.Globals.Set("numbers", engine.CreateObject((ILuaObject)numberApi));
 
             LuaValue u32 = await engine.RunAsync("return numbers.u32()").ConfigureAwait(false);
             LuaValue u64Low = await engine
@@ -490,15 +522,9 @@ using NovaSharp;
             Assembly assembly = EmitAssembly(output.Compilation);
             Type callableApiType = assembly.GetType("Fixtures.CallableApi", throwOnError: true);
             object callableApi = Activator.CreateInstance(callableApiType);
-            MethodInfo registerMethod = callableApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, callableApi });
+            engine.Globals.Set("callable", engine.CreateObject((ILuaObject)callableApi));
 
             LuaValue invokeResult = await engine
                 .RunAsync("return callable.invoke(function() return 42 end)")
@@ -534,15 +560,9 @@ using NovaSharp;
                 throwOnError: true
             );
             object counterApi = Activator.CreateInstance(counterApiType, new object[] { 42 });
-            MethodInfo registerMethod = counterApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, counterApi });
+            engine.Globals.Set("counter", engine.CreateObject((ILuaObject)counterApi));
 
             LuaValue result = await engine.RunAsync("return counter.count()").ConfigureAwait(false);
 
@@ -556,15 +576,9 @@ using NovaSharp;
             Assembly assembly = EmitAssembly(output.Compilation);
             Type duplicateApiType = assembly.GetType("Fixtures.DuplicateApi", throwOnError: true);
             object duplicateApi = Activator.CreateInstance(duplicateApiType);
-            MethodInfo registerMethod = duplicateApiType.GetMethod(
-                "__NovaSharpGeneratedRegister",
-                BindingFlags.Public | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            registerMethod.Invoke(null, new object[] { engine, engine.Globals, duplicateApi });
+            engine.Globals.Set("duplicates", engine.CreateObject((ILuaObject)duplicateApi));
 
             LuaValue result = await engine
                 .RunAsync("return duplicates.value()")
