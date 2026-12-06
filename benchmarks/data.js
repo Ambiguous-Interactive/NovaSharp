@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796530782344,
+  "lastUpdate": 1796544055750,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -9502,6 +9502,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 358.22,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "07f7395de75a547e1a9279e2880463d287fe24b8",
+          "message": "feat!: generated interop registration through ILuaObject, bindable member shapes, presized CreateTable (#346)\n\n## Summary\n\nSession 264: generated interop gets a designed host registration API and\nbinds the member shapes Unity gameplay code needs.\n\n- **Registration API (#338).** New facade interface `ILuaObject`\n(`CreateLuaValue(LuaEngine)`) and `LuaEngine.CreateObject<T>(T) where T\n: ILuaObject`. The `[LuaObject]` generator implements the interface\nexplicitly, so bound types gain no public members, and\n`__NovaSharpGeneratedRegister` is gone (no alias, per the API evolution\npolicy). A bound object is an ordinary `LuaValue`: store it in a global\nor table, return it from a callback, or pass it to `Call`. The generic\nmethod validates the engine, the instance, and the returned value's\nowner, and does not box value types.\n- **Bindable shapes (#336).** Optional parameters (missing argument or\n`nil` selects the exact C# default, as `luaL_opt*` does), overloads\nwhose Lua argument counts do not overlap (dispatch by count; `NS0004`\nreports the rest), and static and const members (shared by every bound\nvalue). Constructors stay unbound (factory callback that returns\n`CreateObject`), and indexers stay rejected with a diagnostic that names\nget/set methods. Decisions: `docs/HostApi.md#bindable-shapes`.\n- **`CreateTable` capacities.** `LuaEngine.CreateTable(arrayCapacity,\nhashCapacity)` validated and then ignored its capacities. It now\npreallocates: filling 64 sequence and 16 hash entries into a presized\ntable allocated 5,264 B before and 0 B after. Generated bindings create\npresized object tables.\n\nFollow-ups filed: #344 (the Unity package does not ship the generator,\nand Unity 6 requires Roslyn 4.3 while the generator references 4.12),\n#345 (colon calls on generated methods), and #347 (bind members\ninherited from base types).\n\n## Verification\n\n- `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` (full): 16,927 passed, 0 failed. `-c\nLuaInterop` and `-c NovaSharpFacade` pass; the new emitted-assembly\ntests and NovaSharp-only fixtures run on Lua 5.1–5.5.\n- Red to green: `CreateTableReservesRequestedCapacity` measured 5,264 B\nbefore the fix and 0 B after; the registration, optional-parameter,\noverload, and static-member tests cannot pass on the previous generator.\n- `B0Samples` (a non-friend consumer of the generator) prints\n`generated: name=champion; remaining=75; healed=85; health=85`;\n`build-unity-package.sh` succeeds.\n- Corpus extractor: no drift. `scripts/dev/pre-commit.sh` and the\npre-push hook pass.\n- An independent adversarial review and a second verification review ran\non the generator changes. Their findings (static and derived\n`[LuaObject]` types, restricted accessors, explicit interface members\nand other non-ordinary methods, `-0.0` defaults on .NET Framework, doc\ngaps) are fixed with red-first tests; see the progress log.\n- Dev snag fixed: local pre-commit refreshed the spelling log without\nfailing on findings while CI's lint job failed; pre-commit now fails the\nsame way.\n\nFixes #338\nFixes #336\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T23:55:37-08:00",
+          "tree_id": "b866b2f840c65b3f234ea701add71a696cf82fbf",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/07f7395de75a547e1a9279e2880463d287fe24b8"
+        },
+        "date": 1796544055268,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 188.799,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 205.138,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 202.293,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 306.561,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 332.786,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 336.103,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 353.396,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 404.063,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 395.273,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 388.854,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 450.252,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 444.773,
             "unit": "ns",
             "extra": ""
           }
