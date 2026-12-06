@@ -36,7 +36,10 @@ For a bug fix:
 1. Run it on the base or known-bad behavior and record the expected failure.
 1. Run the same observation on the fixed revision and record the pass. Rebuild
    after removing a fault injection (`./scripts/test/quick.sh --full`); a
-   `--no-build` run reuses the binaries built with the fault.
+   `--no-build` run reuses the binaries built with the fault. A fault that only
+   changes a package or reference version can leave MSBuild's incremental build
+   skipping the recompile (the restored reference files predate the output), so
+   build that project with `--no-incremental` before trusting a pass.
 1. Verify the expected result against each applicable reference Lua.
 1. Add both required C# tests and `.lua` fixtures, then regenerate the corpus.
 

@@ -40,8 +40,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Finish the
    [B1 source-generator MVP](docs/proposals/roslyn-hardwire-generator.md): async
    suspension output, the NS0002 code fix after adapter contracts settle,
-   [colon calls](https://github.com/Ambiguous-Interactive/NovaSharp/issues/345) and
-   [inherited members](https://github.com/Ambiguous-Interactive/NovaSharp/issues/347) on generated bindings, LuaLS stubs and docs from the facade's `PublicAPI.Shipped.txt` ([gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
+   [metamethods that operators reach](https://github.com/Ambiguous-Interactive/NovaSharp/issues/349),
+   LuaLS stubs and docs from the facade's `PublicAPI.Shipped.txt` ([gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
    and reflection-free trimmed-publish evidence.
 
 ## Next
@@ -69,9 +69,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    2–3x of native Lua, cold `LoadString` within 5–10x, and cold-load allocations
    reduced at least 5x. Do not rewrite the parser without a demonstrated loading
    need.
-1. B2: ship the UPM package, [generator integration](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344)
-   built against Unity's Roslyn, Lua assets/loaders, and
-   allocation-gated Unity value marshalling; prove Mono, IL2CPP, and WebGL paths.
+1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
+   value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
+   generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
    Runtime payload is 4 DLLs / 4.2 MB (was 9 / 5.6 MB), gated by the dependency test; [drop unreachable reflection interop](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
 
 ## Later or gated
