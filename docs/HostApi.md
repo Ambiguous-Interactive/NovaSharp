@@ -73,13 +73,15 @@ the engine never disposes a host stream.
 - `io.stdin`, `io.read`, and `loadfile` or `dofile` without a file name read
   `StandardInput`.
 - `io.stdout` and `io.write` write `StandardOutput`. When `Print` is `null`,
-  `print` writes there too, through the same handle, so `print` and `io.write`
-  output stays in order, as it does in reference Lua.
+  `print` writes there too, through the `io.stdout` handle, so it stays in
+  order with writes to `io.stdout`. As in reference Lua, `print` writes to
+  stdout even after `io.output` changes the default output, flushes after each
+  line in Lua 5.2+ (not in 5.1), and ignores write failures.
 - `io.stderr` and Lua 5.4+ `warn` output (after `warn("@on")`, with no `_WARN`
   handler) write `StandardError`.
-- `LuaEngine.Dispose` flushes `io.stdout`, `io.stderr`, and the default output
-  file, so output a script buffered with `setvbuf("full")` reaches the host
-  stream.
+- `LuaEngine.Dispose` flushes text buffered in `io.stdout`, `io.stderr`, and
+  the default output file, so output a script buffered with `setvbuf("full")`
+  reaches the host stream. A host stream that was already disposed is skipped.
 
 Without the `io` library (a `Modules` set without `Io`, or Unity, whose
 platform accessor strips `io` and `os`), only `print`, `warn`, and `loadfile`

@@ -70,9 +70,16 @@ namespace NovaSharp
             {
                 // Reference Lua's print writes to stdout. Share io.stdout's handle so print and
                 // io.write stay ordered; without the io module, a dedicated unbuffered handle.
-                FileUserDataBase stdout = IoModule.GetStandardOutputFile(_script)
+                // Lua 5.2+ lua_writeline flushes stdout after each line; 5.1's print does not.
+                StreamFileUserDataBase stdout = IoModule.GetStandardOutputFile(_script)
                     ?? StandardIoFileUserDataBase.CreateOutputStream(options.StandardOutput);
-                _script.Options.DebugPrint = stdout.WriteLine;
+                Script script = _script;
+                _script.Options.DebugPrint = line =>
+                    stdout.WritePrintLine(
+                        line,
+                        LuaVersionDefaults.Resolve(script.CompatibilityVersion)
+                            != LuaCompatibilityVersion.Lua51
+                    );
             }
         }
 

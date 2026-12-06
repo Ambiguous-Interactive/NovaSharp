@@ -255,6 +255,79 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task PrintSharesStandardOutputHandle(LuaCompatibilityVersion version)
+        {
+            using MemoryStream output = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+            };
+
+            LuaEngine lua = LuaEngine.Create(options);
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            string afterRun = ReadNormalizedText(output);
+            lua.Dispose();
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(afterRun)
+                .IsEqualTo(version == LuaCompatibilityVersion.Lua51 ? string.Empty : "ab\nc\n")
+                .ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(output))
+                .IsEqualTo("ab\nc\n")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DisposeIgnoresStandardOutputDisposedByHost(
+            LuaCompatibilityVersion version
+        )
+        {
+            MemoryStream output = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+            };
+
+            LuaEngine lua = LuaEngine.Create(options);
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            output.Dispose();
+            lua.Dispose();
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(output.CanWrite).IsFalse().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task PrintIgnoresStandardOutputFailures(LuaCompatibilityVersion version)
+        {
+            MemoryStream output = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                output.Dispose();
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert
+                .That(fixtureResult.AsString())
+                .IsEqualTo("after print")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task PrintUsesStandardOutputWithoutIoLibrary(LuaCompatibilityVersion version)
         {
             using MemoryStream output = new MemoryStream();

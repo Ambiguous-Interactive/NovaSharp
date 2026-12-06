@@ -95,7 +95,7 @@ namespace NovaSharp
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> writes <c>print</c> lines to <see cref="StandardOutput"/> when it
-        /// is set, otherwise to the platform's standard output.
+        /// is set, otherwise to the platform's default print output.
         /// </remarks>
         public Action<string> Print { get; set; }
 
@@ -115,15 +115,17 @@ namespace NovaSharp
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> uses the platform's standard output. A non-null stream must be
-        /// writable. <c>print</c> and <c>io.write</c> share one handle, so their output stays in
-        /// order, and output a script buffered with <c>setvbuf</c> is flushed when the engine is
-        /// disposed. The engine writes to the stream but never disposes it.
+        /// writable. <c>print</c> writes through the <c>io.stdout</c> handle, so it stays in order
+        /// with writes to <c>io.stdout</c>; in Lua 5.2+ each <c>print</c> line flushes the stream,
+        /// as in reference Lua. Text a script buffered with <c>setvbuf</c> is flushed when the
+        /// engine is disposed. The engine writes to the stream but never disposes it.
         /// </remarks>
         public Stream StandardOutput { get; set; }
 
         /// <summary>
         /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c>, and
-        /// Lua 5.4+ <c>warn</c> output once a script enables it with <c>warn("@on")</c>).
+        /// Lua 5.4+ <c>warn</c> output once a script enables it with <c>warn("@on")</c> and no
+        /// <c>_WARN</c> handler is set).
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> uses the platform's standard error. A non-null stream must be

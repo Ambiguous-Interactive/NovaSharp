@@ -319,6 +319,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             writer.Write(text);
         }
 
+        /// <summary>
+        /// Writes one line of <c>print</c> output the way reference Lua's <c>lua_writeline</c>
+        /// does: the line and its terminator, then a flush when <paramref name="flush"/> is set
+        /// (Lua 5.2+). Stream failures are ignored, because reference Lua's <c>print</c> ignores
+        /// write errors.
+        /// </summary>
+        /// <param name="line">Line text without its terminator.</param>
+        /// <param name="flush">Whether to flush after the line.</param>
+        internal void WritePrintLine(string line, bool flush)
+        {
+            try
+            {
+                Write(string.Concat(line, "\n"));
+                if (flush && _streamWriterInstance != null)
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                    _streamWriterInstance.Flush();
+                }
+            }
+            catch (Exception ex)
+                when (ex is IOException
+                    || ex is ObjectDisposedException
+                    || ex is NotSupportedException
+                    || (ex is ArgumentException && !_streamInstance.CanWrite)
+                )
+            {
+                // Reference print discards stdout write failures; the line has nowhere to go.
+            }
+        }
+
+        /// <summary>
+        /// Flushes text this handle buffered, for engine disposal. A handle Lua never wrote
+        /// through is left alone, and a stream the host already disposed is skipped: the engine
+        /// does not own host streams, and the buffered text has nowhere to go.
+        /// </summary>
+        internal void FlushBufferedOutput()
+        {
+            if (_isClosed || _streamWriterInstance == null)
+            {
+                return;
+            }
+
+            try
+            {
+                FlushPendingSurrogate(_streamWriterInstance);
+                _streamWriterInstance.Flush();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The host disposed its stream before the engine.
+            }
+        }
+
         private void FlushPendingSurrogate(StreamWriter writer)
         {
             if (_pendingHighSurrogate.HasValue)

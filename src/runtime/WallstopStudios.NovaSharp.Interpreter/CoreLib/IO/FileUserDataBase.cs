@@ -739,17 +739,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected abstract int PeekRaw();
         protected abstract void Write(string value);
 
-        /// <summary>
-        /// Writes one line of host text, such as <c>print</c> output, through this file's
-        /// buffering so it stays ordered with Lua writes to the same handle.
-        /// </summary>
-        /// <param name="value">Line text without its terminator.</param>
-        internal void WriteLine(string value)
-        {
-            Write(value);
-            Write("\n");
-        }
-
         protected abstract bool SupportsRewind { get; }
         protected abstract long GetCurrentPosition();
         protected abstract void ResetToPosition(long position);

@@ -129,15 +129,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <c>io</c> module is not loaded.
         /// </summary>
         /// <param name="script">Script whose handle is returned.</param>
-        internal static FileUserDataBase GetStandardOutputFile(Script script)
+        internal static StreamFileUserDataBase GetStandardOutputFile(Script script)
         {
             script = ModuleArgumentValidation.RequireScript(script, nameof(script));
-            return AsFile(script.Registry.Get(StandardFileKey(StandardFileType.StdOut)));
+            return AsFile(script.Registry.Get(StandardFileKey(StandardFileType.StdOut)))
+                as StreamFileUserDataBase;
         }
 
         /// <summary>
-        /// Flushes <c>io.stdout</c>, <c>io.stderr</c>, and the default output file, as reference
-        /// Lua's C runtime does when the interpreter exits. Absent or closed handles are skipped.
+        /// Flushes text buffered in <c>io.stdout</c>, <c>io.stderr</c>, and the default output
+        /// file, as reference Lua's C runtime does when the interpreter exits. Absent, closed, and
+        /// unwritten handles, and host streams that were already disposed, are skipped.
         /// </summary>
         /// <param name="script">Script whose output files are flushed.</param>
         internal static void FlushOutputFiles(Script script)
@@ -165,9 +167,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static void FlushIfOpen(FileUserDataBase file)
         {
-            if (file != null && file.IsOpen())
+            if (file is StreamFileUserDataBase stream)
             {
-                file.Flush();
+                stream.FlushBufferedOutput();
             }
         }
 
