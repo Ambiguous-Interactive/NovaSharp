@@ -163,6 +163,31 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task GeneratorSkipsTypesWithHandWrittenCreateLuaValue()
+        {
+            // A second explicit CreateLuaValue would not compile; the analyzer reports NS0003.
+            GeneratorOutput output = RunGeneratorWithCompilation(
+                @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class ExplicitApi : ILuaObject
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        LuaValue ILuaObject.CreateLuaValue(LuaEngine engine) { return default; }
+    }
+}
+"
+            );
+
+            await Assert.That(output.GeneratedSources.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task GeneratorDoesNotBindExplicitInterfaceProperties()
         {
             // An explicit interface property has no name the partial can call through

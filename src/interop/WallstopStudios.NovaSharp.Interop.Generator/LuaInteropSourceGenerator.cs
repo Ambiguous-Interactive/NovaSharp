@@ -132,6 +132,31 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             );
         }
 
+        private static bool HasExplicitCreateLuaValue(INamedTypeSymbol type)
+        {
+            foreach (ISymbol member in type.GetMembers())
+            {
+                IMethodSymbol method = member as IMethodSymbol;
+                if (method == null)
+                {
+                    continue;
+                }
+
+                foreach (IMethodSymbol implemented in method.ExplicitInterfaceImplementations)
+                {
+                    if (
+                        implemented.Name == "CreateLuaValue"
+                        && implemented.ContainingType.ToDisplayString() == "NovaSharp.ILuaObject"
+                    )
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private static bool CanGenerateCompanionPartial(
             INamedTypeSymbol type,
             TypeDeclarationSyntax declaration
@@ -156,8 +181,9 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return false;
             }
 
-            // A static class cannot implement ILuaObject; the analyzer reports NS0003.
-            if (type.IsStatic)
+            // A static class cannot implement ILuaObject, and a hand-written explicit
+            // CreateLuaValue would duplicate the generated one; the analyzer reports NS0003.
+            if (type.IsStatic || HasExplicitCreateLuaValue(type))
             {
                 return false;
             }

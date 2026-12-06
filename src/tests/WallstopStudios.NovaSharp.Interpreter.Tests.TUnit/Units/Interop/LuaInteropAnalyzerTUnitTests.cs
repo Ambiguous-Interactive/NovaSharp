@@ -549,6 +549,56 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task AnalyzerReportsHandWrittenLuaObjectImplementations()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class ExplicitApi : ILuaObject
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        LuaValue ILuaObject.CreateLuaValue(LuaEngine engine) { return default; }
+    }
+
+    [LuaObject]
+    internal partial class ImplicitApi : ILuaObject
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        public LuaValue CreateLuaValue(LuaEngine engine) { return default; }
+    }
+
+    [LuaObject]
+    internal partial class FactoryApi
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        public static LuaValue CreateLuaValue(LuaEngine engine) { return default; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert.That(messages).Contains("'Fixtures.ExplicitApi'").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'Fixtures.ImplicitApi'").ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("a hand-written CreateLuaValue")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task AnalyzerReportsInvalidLuaObjectNames()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(

@@ -132,6 +132,13 @@ plain or generic bases, or a type's own generated `ILuaObject`. Its optional
 wording nit, that event accessors read "a method of kind EventAdd", was
 applied afterwards.
 
+The PR's automated OpenAI review then found that a `[LuaObject]` type already
+implementing `ILuaObject` got a duplicate `CreateLuaValue` in generated code
+(explicit case) or silently lost its own (implicit case). The analyzer now
+reports a hand-written instance `CreateLuaValue` as `NS0003`; it ignores the
+generator's own, which lives in `*.NovaSharpLuaInterop.g.cs`, and `B0Samples`
+proves that in a real build. The generator skips a type with an explicit one.
+
 The `-0` golden cannot fail on .NET 8, whose `"R"` already prints `-0`. It
 locks the output, while the .NET Framework path is covered only by the explicit
 branch. A non-partial static `[LuaObject]` reports both `NS0001` and `NS0003`;

@@ -103,6 +103,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 );
             }
 
+            IMethodSymbol handWritten = FindHandWrittenCreateLuaValue(type);
+            if (handWritten != null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(handWritten),
+                        GetTypeDisplayName(type),
+                        "a hand-written CreateLuaValue, which the generated ILuaObject implementation replaces (remove it, or remove [LuaObject])"
+                    )
+                );
+            }
+
             INamedTypeSymbol luaObjectBase = FindLuaObjectBaseType(type);
             if (luaObjectBase != null)
             {
@@ -147,10 +160,70 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         {
             foreach (INamedTypeSymbol implemented in type.AllInterfaces)
             {
+                if (IsNovaSharpType(implemented, "ILuaObject"))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsNovaSharpType(ITypeSymbol type, string name)
+        {
+            return type != null
+                && type.Name == name
+                && type.ContainingNamespace != null
+                && type.ContainingNamespace.ToDisplayString() == "NovaSharp";
+        }
+
+        // The generator's own explicit CreateLuaValue lives in this file; real builds analyze it.
+        private const string GeneratedInteropFileSuffix = ".NovaSharpLuaInterop.g.cs";
+
+        private static IMethodSymbol FindHandWrittenCreateLuaValue(INamedTypeSymbol type)
+        {
+            foreach (ISymbol member in type.GetMembers())
+            {
+                IMethodSymbol method = member as IMethodSymbol;
+                if (method == null || method.IsStatic || !IsHandWritten(method))
+                {
+                    continue;
+                }
+
+                foreach (IMethodSymbol implemented in method.ExplicitInterfaceImplementations)
+                {
+                    if (
+                        implemented.Name == "CreateLuaValue"
+                        && IsNovaSharpType(implemented.ContainingType, "ILuaObject")
+                    )
+                    {
+                        return method;
+                    }
+                }
+
                 if (
-                    implemented.Name == "ILuaObject"
-                    && implemented.ContainingNamespace != null
-                    && implemented.ContainingNamespace.ToDisplayString() == "NovaSharp"
+                    method.Name == "CreateLuaValue"
+                    && method.Parameters.Length == 1
+                    && IsNovaSharpType(method.Parameters[0].Type, "LuaEngine")
+                )
+                {
+                    return method;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsHandWritten(ISymbol symbol)
+        {
+            foreach (Location location in symbol.Locations)
+            {
+                if (
+                    location.IsInSource
+                    && !location.SourceTree.FilePath.EndsWith(
+                        GeneratedInteropFileSuffix,
+                        StringComparison.Ordinal
+                    )
                 )
                 {
                     return true;
