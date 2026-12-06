@@ -21,62 +21,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
     internal sealed class ArrayMemberDescriptorTUnitTests
     {
         [Test]
-        public async Task PrepareForWiringWritesClassNameAndSetterFlag()
-        {
-            ArrayMemberDescriptor descriptor = new("TestName", isSetter: true);
-            Table table = new(owner: null);
-
-            descriptor.PrepareForWiring(table);
-
-            await Assert
-                .That(table.Get("class").String)
-                .IsEqualTo(typeof(ArrayMemberDescriptor).FullName)
-                .ConfigureAwait(false);
-            await Assert.That(table.Get("name").String).IsEqualTo("TestName").ConfigureAwait(false);
-            await Assert.That(table.Get("setter").Boolean).IsTrue().ConfigureAwait(false);
-        }
-
-        [Test]
-        public async Task PrepareForWiringWritesSetterFalseForGetter()
-        {
-            ArrayMemberDescriptor descriptor = new("GetterName", isSetter: false);
-            Table table = new(owner: null);
-
-            descriptor.PrepareForWiring(table);
-
-            await Assert.That(table.Get("setter").Boolean).IsFalse().ConfigureAwait(false);
-        }
-
-        [Test]
-        public async Task PrepareForWiringThrowsWhenTableNull()
-        {
-            ArrayMemberDescriptor descriptor = new("Test", isSetter: false);
-
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                descriptor.PrepareForWiring(null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("t").ConfigureAwait(false);
-        }
-
-        [Test]
-        public async Task PrepareForWiringIncludesParametersWhenProvided()
-        {
-            ParameterDescriptor[] parameters = new[]
-            {
-                new ParameterDescriptor("index", typeof(int)),
-            };
-            ArrayMemberDescriptor descriptor = new("IndexedName", isSetter: false, parameters);
-            Table table = new(owner: null);
-
-            descriptor.PrepareForWiring(table);
-
-            LuaValue paramsTable = table.Get("params");
-            await Assert.That(paramsTable.Type).IsEqualTo(DataType.Table).ConfigureAwait(false);
-            await Assert.That(paramsTable.Table.Length).IsEqualTo(1).ConfigureAwait(false);
-        }
-
-        [Test]
         [AllLuaVersions]
         public async Task GetterReturnsArrayElement(LuaCompatibilityVersion version)
         {
@@ -338,20 +282,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
         }
 
         [Test]
-        public async Task PrepareForWiringDoesNotSetParamsWhenUsingConstructorWithoutParams()
-        {
-            ArrayMemberDescriptor descriptor = new("NoParams", isSetter: true);
-            Table table = new(owner: null);
-
-            descriptor.PrepareForWiring(table);
-
-            // When using the two-arg constructor, Parameters is null so params is not set
-            // But base class may set empty params - just verify the descriptor works
-            await Assert.That(table.Get("name").String).IsEqualTo("NoParams").ConfigureAwait(false);
-            await Assert.That(table.Get("setter").Boolean).IsTrue().ConfigureAwait(false);
-        }
-
-        [Test]
         public async Task ConstructorWithParametersStoresParameters()
         {
             ParameterDescriptor[] parameters = new[]
@@ -360,12 +290,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                 new ParameterDescriptor("y", typeof(int)),
             };
             ArrayMemberDescriptor descriptor = new("MultiIndex", isSetter: false, parameters);
-            Table table = new(owner: null);
 
-            descriptor.PrepareForWiring(table);
-
-            LuaValue paramsTable = table.Get("params");
-            await Assert.That(paramsTable.Table.Length).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(descriptor.Parameters.Count).IsEqualTo(2).ConfigureAwait(false);
+            await Assert
+                .That(descriptor.Parameters[1])
+                .IsSameReferenceAs(parameters[1])
+                .ConfigureAwait(false);
         }
 
         private static long MeasureRankOneArraySetterAllocations(

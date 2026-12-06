@@ -16,10 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of CLR properties
     /// </summary>
-    internal class PropertyMemberDescriptor
-        : IMemberDescriptor,
-            IOptimizableDescriptor,
-            IWireableDescriptor
+    internal class PropertyMemberDescriptor : IMemberDescriptor, IOptimizableDescriptor
     {
         /// <summary>
         /// Gets the PropertyInfo got by reflection
@@ -438,32 +435,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
         {
             OptimizeGetter();
             OptimizeSetter();
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("class", LuaValue.NewString(GetType().FullName));
-            t.Set("visibility", LuaValue.NewString(PropertyInfo.GetClrVisibility()));
-            t.Set("name", LuaValue.NewString(Name));
-            t.Set("static", LuaValue.NewBoolean(IsStatic));
-            t.Set("read", LuaValue.NewBoolean(CanRead));
-            t.Set("write", LuaValue.NewBoolean(CanWrite));
-            t.Set("decltype", LuaValue.NewString(PropertyInfo.DeclaringType.FullName));
-            t.Set(
-                "declvtype",
-                LuaValue.NewBoolean(Framework.Do.IsValueType(PropertyInfo.DeclaringType))
-            );
-            t.Set("type", LuaValue.NewString(PropertyInfo.PropertyType.FullName));
         }
 
         /// <summary>

@@ -608,32 +608,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Gets a table with the description of registered types.
-        /// </summary>
-        /// <param name="useHistoricalData">if set to true, it will also include the last found descriptor of all unregistered types.</param>
-        /// <returns></returns>
-        public static Table GetDescriptionOfRegisteredTypes(bool useHistoricalData = false)
-        {
-            LuaValue output = LuaValue.NewPrimeTable();
-            IEnumerable<KeyValuePair<Type, IUserDataDescriptor>> registeredTypesPairs =
-                useHistoricalData
-                    ? TypeDescriptorRegistry.RegisteredTypesHistory
-                    : TypeDescriptorRegistry.RegisteredTypes;
-
-            foreach (KeyValuePair<Type, IUserDataDescriptor> descpair in registeredTypesPairs)
-            {
-                if (descpair.Value is IWireableDescriptor sd)
-                {
-                    LuaValue t = LuaValue.NewPrimeTable();
-                    output.Table.Set(descpair.Key.FullName, t);
-                    sd.PrepareForWiring(t.Table);
-                }
-            }
-
-            return output.Table;
-        }
-
-        /// <summary>
         /// Gets all the registered types.
         /// </summary>
         /// <param name="useHistoricalData">if set to true, it will also include the last found descriptor of all unregistered types.</param>

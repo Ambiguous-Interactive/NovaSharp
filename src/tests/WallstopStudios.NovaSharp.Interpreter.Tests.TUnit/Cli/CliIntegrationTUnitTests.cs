@@ -9,7 +9,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Cli;
     using WallstopStudios.NovaSharp.Cli.Commands;
     using WallstopStudios.NovaSharp.Cli.Commands.Implementations;
-    using WallstopStudios.NovaSharp.Hardwire;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -28,7 +27,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     internal sealed class CliIntegrationTUnitTests
     {
         private static readonly string[] ExecuteHelpCommandArgs = { "-X", "help" };
-        private static readonly SemaphoreSlim HardwireDumpSemaphore = new(1, 1);
 
         static CliIntegrationTUnitTests()
         {
@@ -340,120 +338,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                             .ConfigureAwait(false);
                     },
                     "!debug" + Environment.NewLine
-                )
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [NotInParallel(nameof(HardwireGeneratorRegistry))]
-        public async Task HardwireSwitchGeneratesDescriptorsViaProgramCheckArgs()
-        {
-            using PlatformDetectorOverrideScope platformScope =
-                PlatformDetectionTestHelper.ForceFileSystemLoader();
-            using TempFileScope dumpScope = TempFileScope.Create(
-                namePrefix: "hardwire-dump-",
-                extension: ".lua"
-            );
-            string dumpPath = dumpScope.FilePath;
-            using TempFileScope destScope = TempFileScope.Create(
-                namePrefix: "hardwire-output-",
-                extension: ".cs"
-            );
-            string destPath = destScope.FilePath;
-
-            SemaphoreSlimLease hardwireLease = await SemaphoreSlimScope
-                .WaitAsync(HardwireDumpSemaphore)
-                .ConfigureAwait(false);
-            await using ConfiguredAsyncDisposable hardwireLeaseScope = hardwireLease.ConfigureAwait(
-                false
-            );
-
-            using HardwireDumpLoaderScope dumpLoaderScope = HardwireDumpLoaderScope.Override(_ =>
-            {
-                Script script = new(default(CoreModules));
-                return HardwireTestUtilities.CreateDescriptorTable(script, "internal");
-            });
-
-            await WithConsoleAsync(async console =>
-                {
-                    string[] args =
-                    {
-                        "-W",
-                        dumpPath,
-                        destPath,
-                        "--class:GeneratedTypes",
-                        "--namespace:GeneratedNamespace",
-                        "--internals",
-                    };
-
-                    bool handled = Program.CheckArgs(args, CreateShellContext());
-                    await Assert.That(handled).IsTrue().ConfigureAwait(false);
-                    await Assert.That(File.Exists(destPath)).IsTrue().ConfigureAwait(false);
-                    await Assert
-                        .That(console.Writer.ToString())
-                        .Contains(CliMessages.HardwireGenerationSummary(0, 0))
-                        .ConfigureAwait(false);
-                })
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [NotInParallel(nameof(HardwireGeneratorRegistry))]
-        public async Task InterpreterLoopHardwireCommandGeneratesDescriptors()
-        {
-            using PlatformDetectorOverrideScope platformScope =
-                PlatformDetectionTestHelper.ForceFileSystemLoader();
-            Script script = new(CoreModulePresets.Complete);
-            ReplInterpreter interpreter = new(script);
-            using TempFileScope dumpScope = TempFileScope.Create(
-                namePrefix: "hardwire-repl-dump-",
-                extension: ".lua"
-            );
-            string dumpPath = dumpScope.FilePath;
-            using TempFileScope destScope = TempFileScope.Create(
-                namePrefix: "hardwire-repl-output-",
-                extension: ".cs"
-            );
-            string destPath = destScope.FilePath;
-            await File.WriteAllTextAsync(dumpPath, "-- placeholder").ConfigureAwait(false);
-
-            SemaphoreSlimLease hardwireLease = await SemaphoreSlimScope
-                .WaitAsync(HardwireDumpSemaphore)
-                .ConfigureAwait(false);
-            await using ConfiguredAsyncDisposable hardwireLeaseScope = hardwireLease.ConfigureAwait(
-                false
-            );
-
-            using HardwireDumpLoaderScope dumpLoaderScope = HardwireDumpLoaderScope.Override(_ =>
-            {
-                Script descriptorScript = new(default(CoreModules));
-                return HardwireTestUtilities.CreateDescriptorTable(descriptorScript, "public");
-            });
-
-            string input =
-                string.Join(
-                    Environment.NewLine,
-                    "!hardwire",
-                    string.Empty,
-                    dumpPath,
-                    destPath,
-                    "y",
-                    "GeneratedNamespace",
-                    "GeneratedTypes"
-                ) + Environment.NewLine;
-
-            await WithConsoleAsync(
-                    async console =>
-                    {
-                        Program.RunInterpreterLoopForTests(interpreter, new ShellContext(script));
-
-                        await Assert.That(File.Exists(destPath)).IsTrue().ConfigureAwait(false);
-                        await Assert
-                            .That(console.Writer.ToString())
-                            .Contains(CliMessages.HardwireGenerationSummary(0, 0))
-                            .ConfigureAwait(false);
-                    },
-                    input
                 )
                 .ConfigureAwait(false);
         }

@@ -40,7 +40,6 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Interpreter.Tests.TUnit")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Testing")]
-[assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Hardwire")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.Benchmarks")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.VsCodeDebugger")]
 [assembly: InternalsVisibleTo("WallstopStudios.NovaSharp.RemoteDebugger")]

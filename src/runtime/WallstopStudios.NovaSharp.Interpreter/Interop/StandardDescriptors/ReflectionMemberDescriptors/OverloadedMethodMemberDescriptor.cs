@@ -16,10 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of overloaded CLR functions
     /// </summary>
-    internal class OverloadedMethodMemberDescriptor
-        : IOptimizableDescriptor,
-            IMemberDescriptor,
-            IWireableDescriptor
+    internal class OverloadedMethodMemberDescriptor : IOptimizableDescriptor, IMemberDescriptor
     {
         /// <summary>
         /// Comparer class for IOverloadableMemberDescriptor
@@ -843,50 +840,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
         public void SetValue(Script script, object obj, LuaValue value)
         {
             this.CheckAccess(MemberDescriptorAccess.CanWrite, obj);
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("class", LuaValue.NewString(GetType().FullName));
-            t.Set("name", LuaValue.NewString(Name));
-            t.Set("decltype", LuaValue.NewString(DeclaringType.FullName));
-            LuaValue mst = LuaValue.NewPrimeTable();
-            t.Set("overloads", mst);
-
-            int i = 0;
-
-            foreach (IOverloadableMemberDescriptor m in _overloads)
-            {
-                if (m is IWireableDescriptor sd)
-                {
-                    LuaValue mt = LuaValue.NewPrimeTable();
-                    mst.Table.Set(++i, mt);
-                    sd.PrepareForWiring(mt.Table);
-                }
-                else
-                {
-                    mst.Table.Set(
-                        ++i,
-                        LuaValue.NewString(
-                            ZString.Concat(
-                                "unsupported - ",
-                                m.GetType().FullName,
-                                " is not serializable"
-                            )
-                        )
-                    );
-                }
-            }
         }
 
         /// <summary>

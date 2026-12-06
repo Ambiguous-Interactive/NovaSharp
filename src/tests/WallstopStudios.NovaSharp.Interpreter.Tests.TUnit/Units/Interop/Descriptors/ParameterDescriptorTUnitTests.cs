@@ -61,14 +61,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         }
 
         [global::TUnit.Core.Test]
-        public void PrepareForWiringThrowsWhenTableIsNull()
-        {
-            ParameterDescriptor descriptor = new("value", typeof(object));
-
-            Assert.Throws<ArgumentNullException>(() => descriptor.PrepareForWiring(null));
-        }
-
-        [global::TUnit.Core.Test]
         public async Task RestrictTypeTracksOriginalType()
         {
             ParameterDescriptor descriptor = new("value", typeof(object));
@@ -114,40 +106,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         }
 
         [global::TUnit.Core.Test]
-        public async Task PrepareForWiringWritesTableEntries()
-        {
-            Script script = new();
-            Table table = new(script);
-            ParameterDescriptor descriptor = new(
-                name: "value",
-                type: typeof(object),
-                hasDefaultValue: true,
-                defaultValue: "abc",
-                isOut: false,
-                isRef: false,
-                isVarArgs: false
-            );
-
-            descriptor.RestrictType(typeof(string));
-            descriptor.PrepareForWiring(table);
-
-            await Assert.That(table.RawGet("name").String).IsEqualTo("value").ConfigureAwait(false);
-            await Assert
-                .That(table.RawGet("type").String)
-                .IsEqualTo(typeof(string).FullName)
-                .ConfigureAwait(false);
-            await Assert
-                .That(table.RawGet("origtype").String)
-                .IsEqualTo(typeof(object).FullName)
-                .ConfigureAwait(false);
-            await Assert.That(table.RawGet("default").Boolean).IsTrue().ConfigureAwait(false);
-            await Assert.That(table.RawGet("restricted").Boolean).IsTrue().ConfigureAwait(false);
-            await Assert.That(table.RawGet("out").Boolean).IsFalse().ConfigureAwait(false);
-            await Assert.That(table.RawGet("ref").Boolean).IsFalse().ConfigureAwait(false);
-            await Assert.That(table.RawGet("varargs").Boolean).IsFalse().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task ConstructorWithTypeRestrictionAppliesRestriction()
         {
             ParameterDescriptor descriptor = new(
@@ -167,34 +125,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 .IsEqualTo(typeof(object))
                 .ConfigureAwait(false);
             await Assert.That(descriptor.HasBeenRestricted).IsTrue().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task PrepareForWiringUsesElementTypeForByRefParameters()
-        {
-            Script script = new();
-            Table table = new(script);
-            ParameterDescriptor descriptor = new(
-                name: "value",
-                type: typeof(int).MakeByRefType(),
-                hasDefaultValue: false,
-                defaultValue: null,
-                isOut: false,
-                isRef: true,
-                isVarArgs: false
-            );
-
-            descriptor.PrepareForWiring(table);
-
-            await Assert
-                .That(table.RawGet("type").String)
-                .IsEqualTo(typeof(int).FullName)
-                .ConfigureAwait(false);
-            await Assert
-                .That(table.RawGet("origtype").String)
-                .IsEqualTo(typeof(int).FullName)
-                .ConfigureAwait(false);
-            await Assert.That(table.RawGet("ref").Boolean).IsTrue().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

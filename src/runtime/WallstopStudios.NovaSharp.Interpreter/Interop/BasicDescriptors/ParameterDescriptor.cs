@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
     /// <summary>
     /// Descriptor of parameters used in <see cref="IOverloadableMemberDescriptor"/> implementations.
     /// </summary>
-    internal sealed class ParameterDescriptor : IWireableDescriptor
+    internal sealed class ParameterDescriptor
     {
         /// <summary>
         /// Gets the name of the parameter
@@ -203,45 +203,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
 
             _originalType = Type;
             Type = type;
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("name", LuaValue.NewString(Name));
-
-            if (Type.IsByRef)
-            {
-                t.Set("type", LuaValue.NewString(Type.GetElementType().FullName));
-            }
-            else
-            {
-                t.Set("type", LuaValue.NewString(Type.FullName));
-            }
-
-            if (OriginalType.IsByRef)
-            {
-                t.Set("origtype", LuaValue.NewString(OriginalType.GetElementType().FullName));
-            }
-            else
-            {
-                t.Set("origtype", LuaValue.NewString(OriginalType.FullName));
-            }
-
-            t.Set("default", LuaValue.NewBoolean(HasDefaultValue));
-            t.Set("out", LuaValue.NewBoolean(IsOut));
-            t.Set("ref", LuaValue.NewBoolean(IsRef));
-            t.Set("varargs", LuaValue.NewBoolean(IsVarArgs));
-            t.Set("restricted", LuaValue.NewBoolean(HasBeenRestricted));
         }
     }
 }

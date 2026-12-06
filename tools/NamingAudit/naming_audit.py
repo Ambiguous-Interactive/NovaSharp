@@ -24,7 +24,6 @@ SRC_ROOT = ROOT / "src"
 PROPS_PATH = ROOT / "Directory.Build.props"
 EXCLUDED_DIRS = {"bin", "obj", "packages", ".vs", "legacy"}
 FILE_ALLOWLIST = {
-    Path("src/tests/WallstopStudios.NovaSharp.Interpreter.Tests/_Hardwired.cs"),
     Path("src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs"),
     Path("src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Stopwatch.cs"),
     Path("src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/KopiLuaStringLib.cs"),

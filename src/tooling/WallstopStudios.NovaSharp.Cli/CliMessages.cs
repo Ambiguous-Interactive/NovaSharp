@@ -116,106 +116,6 @@ namespace WallstopStudios.NovaSharp.Cli
             $"Type {typeName} not found.";
 
         /// <summary>
-        /// Short help entry describing the hardwire command.
-        /// </summary>
-        internal static string HardwireCommandShortHelp =>
-            "hardwire - Creates hardwire descriptors from a dump table (interactive). ";
-
-        /// <summary>
-        /// Detailed description for the hardwire command shown in help.
-        /// </summary>
-        internal static string HardwireCommandLongHelp =>
-            "hardwire - Creates hardwire descriptors from a dump table (interactive). ";
-
-        /// <summary>
-        /// Hint that informs users they can quit the hardwire wizard.
-        /// </summary>
-        internal static string HardwireCommandAbortHint => "At any question, type #quit to abort.";
-
-        /// <summary>
-        /// Prompt asking the user to select the hardwire target language.
-        /// </summary>
-        internal static string HardwireLanguagePrompt => "Language, cs or vb ? [cs] : ";
-
-        /// <summary>
-        /// Validation message enforcing the accepted language values.
-        /// </summary>
-        internal static string HardwireLanguageValidation => "Must be 'cs' or 'vb'.";
-
-        /// <summary>
-        /// Prompt requesting the Lua dump table file path.
-        /// </summary>
-        internal static string HardwireDumpPrompt => "Lua dump table file: ";
-
-        /// <summary>
-        /// Prompt requesting the destination filename for generated descriptors.
-        /// </summary>
-        internal static string HardwireDestinationPrompt => "Destination file: ";
-
-        /// <summary>
-        /// Prompt asking whether internal members should be exposed during generation.
-        /// </summary>
-        internal static string HardwireInternalsPrompt => "Allow internals y/n ? [y]: ";
-
-        /// <summary>
-        /// Prompt requesting the namespace for generated hardwire types.
-        /// </summary>
-        internal static string HardwireNamespacePrompt => "Namespace ? [HardwiredClasses]: ";
-
-        /// <summary>
-        /// Prompt asking for the generated class name used by hardwire.
-        /// </summary>
-        internal static string HardwireClassPrompt => "Class ? [HardwireTypes]: ";
-
-        /// <summary>
-        /// Validation error displayed when the provided identifier is invalid.
-        /// </summary>
-        internal static string HardwireIdentifierValidation => "Not a valid identifier.";
-
-        /// <summary>
-        /// Error shown when the requested dump file cannot be found.
-        /// </summary>
-        internal static string HardwireMissingFile => "File does not exists.";
-
-        /// <summary>
-        /// Formats a hardwire error log entry.
-        /// </summary>
-        /// <param name="message">Error details to report.</param>
-        /// <returns>Formatted error string.</returns>
-        internal static string HardwireErrorLog(string message) => $"[EE] - {message}";
-
-        /// <summary>
-        /// Formats a hardwire warning log entry.
-        /// </summary>
-        /// <param name="message">Warning details to report.</param>
-        /// <returns>Formatted warning string.</returns>
-        internal static string HardwireWarningLog(string message) => $"[ww] - {message}";
-
-        /// <summary>
-        /// Formats a hardwire informational log entry.
-        /// </summary>
-        /// <param name="message">Informational text to emit.</param>
-        /// <returns>Formatted informational string.</returns>
-        internal static string HardwireInfoLog(string message) => $"[ii] - {message}";
-
-        /// <summary>
-        /// Produces the completion summary emitted after generation finishes.
-        /// </summary>
-        /// <param name="errors">Number of errors recorded during generation.</param>
-        /// <param name="warnings">Number of warnings recorded during generation.</param>
-        /// <returns>Summary text describing the result counts.</returns>
-        internal static string HardwireGenerationSummary(int errors, int warnings) =>
-            FormattableString.Invariant($"done: {errors} errors, {warnings} warnings.");
-
-        /// <summary>
-        /// Formats the internal error string generated when the hardwire process fails unexpectedly.
-        /// </summary>
-        /// <param name="message">Detailed error information.</param>
-        /// <returns>Formatted internal error message.</returns>
-        internal static string HardwireInternalError(string message) =>
-            $"Internal error : {message}";
-
-        /// <summary>
         /// Short help entry for the debugger command.
         /// </summary>
         internal static string DebugCommandShortHelp => "debug - Starts the interactive debugger";
@@ -266,13 +166,13 @@ namespace WallstopStudios.NovaSharp.Cli
         /// Short usage line rendered in help output for the CLI program.
         /// </summary>
         internal static string ProgramUsageShort =>
-            "usage: NovaSharp [-H | --help | -X \"command\" | -W <dumpfile> <destfile> [--internals] [--vb] | [-v <version>] <script>]";
+            "usage: NovaSharp [-H | --help | -X \"command\" | [-v <version>] <script>]";
 
         /// <summary>
         /// Detailed usage instructions describing all CLI switches.
         /// </summary>
         internal static string ProgramUsageLong =>
-            "usage: NovaSharp [-H | --help | -X \"command\" | -W <dumpfile> <destfile> [--internals] [--vb] [--class:<name>] [--namespace:<name>] | [-v|--lua-version <version>] <script>]";
+            "usage: NovaSharp [-H | --help | -X \"command\" | [-v|--lua-version <version>] <script>]";
 
         /// <summary>
         /// Description for the help switch displayed in CLI usage.
@@ -283,11 +183,6 @@ namespace WallstopStudios.NovaSharp.Cli
         /// Description for the execute switch displayed in CLI usage.
         /// </summary>
         internal static string ProgramUsageExecuteSwitch => "-X : executes the specified command";
-
-        /// <summary>
-        /// Description for the hardwire switch displayed in CLI usage.
-        /// </summary>
-        internal static string ProgramUsageHardwireSwitch => "-W : creates hardwire descriptors";
 
         /// <summary>
         /// Description for the Lua version switch displayed in CLI usage.

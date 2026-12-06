@@ -14,9 +14,8 @@ Contents:
  - /remotedebugger -> The DLL for the remote debugger facilities (plus the interpreter DLL itself). 
                       Use this if you want to embed the interpreter in your application with remote debugging enabled.
                       
- - /cli           -> The NovaSharp CLI (`NovaSharp.Cli`) used for REPL exploration, bytecode compilation,
-                     and hardwire authoring. This replaces the former `repl` drop and ships both CLI binaries
-                     and supporting resources.
+ - /cli           -> The NovaSharp CLI (`NovaSharp.Cli`) used for REPL exploration and bytecode compilation.
+                     This replaces the former `repl` drop and ships both CLI binaries and supporting resources.
 
  - /unity          -> This contains a unity package you can use in your project. It includes interpreter and vscodedebugger.
                       

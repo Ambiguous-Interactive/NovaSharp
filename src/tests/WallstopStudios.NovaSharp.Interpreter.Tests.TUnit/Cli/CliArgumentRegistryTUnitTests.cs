@@ -39,18 +39,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         private static readonly string[] ScriptVersionAfter = { "test.lua", "-v", "5.2" };
         private static readonly string[] CommandMode = { "-X", "help" };
         private static readonly string[] CommandMissingArg = { "-X" };
-        private static readonly string[] HardwireBasic = { "-W", "dump.lua", "output.cs" };
-        private static readonly string[] HardwireAllOptions =
-        {
-            "-W",
-            "dump.lua",
-            "output.vb",
-            "--internals",
-            "--vb",
-            "--class:MyClass",
-            "--namespace:MyNamespace",
-        };
-        private static readonly string[] HardwireMissingDest = { "-W", "dump.lua" };
+        private static readonly string[] RetiredHardwireFlag = { "-W", "dump.lua", "output.cs" };
         private static readonly string[] UnknownOption = { "--unknown-option" };
         private static readonly string[] InvalidVersion = { "-v", "invalid", "script.lua" };
         private static readonly string[] VersionMissingValue = { "-v" };
@@ -339,62 +328,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
         #endregion
 
-        #region Parse - Hardwire Mode Tests
+        #region Parse - Error Handling Tests
 
         [global::TUnit.Core.Test]
-        public async Task ParseWithHardwireFlagReturnsHardwireMode()
+        public async Task ParseWithRetiredHardwireFlagReturnsUnknownOptionError()
         {
-            CliParseResult result = CliArgumentRegistry.Parse(HardwireBasic);
-
-            await Assert.That(result.Success).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(result.Mode)
-                .IsEqualTo(CliExecutionMode.Hardwire)
-                .ConfigureAwait(false);
-            await Assert
-                .That(result.HardwireArgs.DumpFile)
-                .IsEqualTo("dump.lua")
-                .ConfigureAwait(false);
-            await Assert
-                .That(result.HardwireArgs.DestinationFile)
-                .IsEqualTo("output.cs")
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ParseWithHardwireAndAllOptionsWorks()
-        {
-            CliParseResult result = CliArgumentRegistry.Parse(HardwireAllOptions);
-
-            await Assert.That(result.Success).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.HardwireArgs.AllowInternals).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.HardwireArgs.UseVisualBasic).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(result.HardwireArgs.ClassName)
-                .IsEqualTo("MyClass")
-                .ConfigureAwait(false);
-            await Assert
-                .That(result.HardwireArgs.NamespaceName)
-                .IsEqualTo("MyNamespace")
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ParseWithHardwireMissingFilesReturnsError()
-        {
-            CliParseResult result = CliArgumentRegistry.Parse(HardwireMissingDest);
+            CliParseResult result = CliArgumentRegistry.Parse(RetiredHardwireFlag);
 
             await Assert.That(result.Success).IsFalse().ConfigureAwait(false);
             await Assert
                 .That(result.ErrorMessage)
-                .Contains("dumpfile")
-                .Or.Contains("destfile")
+                .IsEqualTo("Unknown option: -W")
                 .ConfigureAwait(false);
         }
-
-        #endregion
-
-        #region Parse - Error Handling Tests
 
         [global::TUnit.Core.Test]
         public async Task ParseWithUnknownOptionReturnsError()
@@ -453,7 +399,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             await Assert.That(helpText).Contains("HELP OPTIONS:").ConfigureAwait(false);
             await Assert.That(helpText).Contains("EXECUTION OPTIONS:").ConfigureAwait(false);
             await Assert.That(helpText).Contains("COMPATIBILITY OPTIONS:").ConfigureAwait(false);
-            await Assert.That(helpText).Contains("TOOLING OPTIONS:").ConfigureAwait(false);
             await Assert.That(helpText).Contains("EXAMPLES:").ConfigureAwait(false);
         }
 
@@ -469,7 +414,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             await Assert.That(helpText).Contains("--execute").ConfigureAwait(false);
             await Assert.That(helpText).Contains("-v").ConfigureAwait(false);
             await Assert.That(helpText).Contains("--lua-version").ConfigureAwait(false);
-            await Assert.That(helpText).Contains("-W").ConfigureAwait(false);
             await Assert.That(helpText).Contains("-X").ConfigureAwait(false);
         }
 
@@ -533,17 +477,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         [global::TUnit.Core.Test]
         public async Task GetAllDefinitionsReturnsAllRegisteredArguments()
         {
-            IEnumerable<CliArgumentDefinition> definitions =
-                CliArgumentRegistry.GetAllDefinitions();
+            List<CliArgumentDefinition> definitions = new(CliArgumentRegistry.GetAllDefinitions());
 
-            int count = 0;
-            foreach (CliArgumentDefinition _ in definitions)
-            {
-                count++;
-            }
-
-            // Should have at least the main arguments
-            await Assert.That(count).IsGreaterThanOrEqualTo(8).ConfigureAwait(false);
+            await Assert
+                .That(definitions)
+                .IsEquivalentTo(
+                    new[]
+                    {
+                        CliArgumentRegistry.Help,
+                        CliArgumentRegistry.HelpAlt,
+                        CliArgumentRegistry.LuaVersion,
+                        CliArgumentRegistry.Execute,
+                        CliArgumentRegistry.Command,
+                    }
+                )
+                .ConfigureAwait(false);
         }
 
         #endregion

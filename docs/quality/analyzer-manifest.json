@@ -35,12 +35,6 @@
       ]
     },
     {
-      "project": "WallstopStudios.NovaSharp.Hardwire",
-      "targetFrameworks": [
-        "netstandard2.1"
-      ]
-    },
-    {
       "project": "WallstopStudios.NovaSharp.Interop.Generator",
       "targetFrameworks": [
         "netstandard2.0"

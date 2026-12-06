@@ -42,16 +42,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         }
 
         [global::TUnit.Core.Test]
-        public async Task CustomDescriptorIsUsedForCreationAndWiring()
+        public async Task CustomDescriptorIsUsedForCreation()
         {
             using UserDataRegistrationScope descriptorScope = TrackCustomDescriptorHost();
-            CustomWireableDescriptor descriptor = new();
+            CustomHostDescriptor descriptor = new();
             descriptorScope.RegisterType<CustomDescriptorHost>(descriptor);
             CustomDescriptorHost instance = new("tracked");
 
             LuaValue dynValue = UserData.Create(instance).Value;
             bool created = UserData.TryCreate(instance, out LuaValue explicitValue);
-            Table description = UserData.GetDescriptionOfRegisteredTypes();
 
             await Assert.That(created).IsTrue().ConfigureAwait(false);
             await Assert
@@ -63,11 +62,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
             await Assert
                 .That(dynValue.UserData.Descriptor)
                 .IsSameReferenceAs(descriptor)
-                .ConfigureAwait(false);
-            await Assert.That(descriptor.PreparedForWiring).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(description.Get(descriptor.Type.FullName).Table.Get("name").String)
-                .IsEqualTo(descriptor.Name)
                 .ConfigureAwait(false);
         }
 
@@ -139,7 +133,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public async Task CreateUsesExplicitDescriptorWhenProvided()
         {
             using UserDataRegistrationScope descriptorScope = TrackCustomDescriptorHost();
-            CustomWireableDescriptor descriptor = new();
+            CustomHostDescriptor descriptor = new();
             CustomDescriptorHost host = new("explicit");
 
             LuaValue dynValue = UserData.Create(host, descriptor);
@@ -223,7 +217,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public async Task RegisterTypeGenericOverloadRegistersCustomDescriptor()
         {
             using UserDataRegistrationScope descriptorScope = TrackCustomDescriptorHost();
-            CustomWireableDescriptor descriptor = new("generic-overload");
+            CustomHostDescriptor descriptor = new("generic-overload");
 
             // Intentional direct call: this test verifies RegisterType<T>(IUserDataDescriptor)
             // returns the provided descriptor.
@@ -273,8 +267,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public async Task RegisterTypeKeepsExistingDescriptorUnderDefaultPolicy()
         {
             using UserDataRegistrationScope descriptorScope = TrackCustomDescriptorHost();
-            CustomWireableDescriptor initial = new("initial");
-            CustomWireableDescriptor competing = new("competing");
+            CustomHostDescriptor initial = new("initial");
+            CustomHostDescriptor competing = new("competing");
 
             descriptorScope.RegisterType<CustomDescriptorHost>(initial);
             // Intentional direct call: this assertion relies on the RegisterType return value
@@ -324,7 +318,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public async Task GetDescriptorForTypeGenericReturnsRegisteredDescriptor()
         {
             using UserDataRegistrationScope descriptorScope = TrackCustomDescriptorHost();
-            CustomWireableDescriptor descriptor = new("generic-resolve");
+            CustomHostDescriptor descriptor = new("generic-resolve");
             descriptorScope.RegisterType<CustomDescriptorHost>(descriptor);
 
             IUserDataDescriptor result = UserData.GetDescriptorForType<CustomDescriptorHost>(
@@ -332,20 +326,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
             );
 
             await Assert.That(result).IsSameReferenceAs(descriptor).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task GetDescriptionOfRegisteredTypesIncludesHistoricalEntries()
-        {
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<HistoricalHost>(ensureUnregistered: true);
-            registrationScope.RegisterType<HistoricalHost>(InteropAccessMode.Reflection);
-            UserData.UnregisterType<HistoricalHost>();
-
-            Table description = UserData.GetDescriptionOfRegisteredTypes(useHistoricalData: true);
-
-            LuaValue entry = description.Get(typeof(HistoricalHost).FullName);
-            await Assert.That(entry).IsNotEqualTo(LuaValue.Nil).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -429,8 +409,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         [global::TUnit.Core.Test]
         public async Task UserDataEqualityRequiresMatchingDescriptors()
         {
-            CustomWireableDescriptor descriptorA = new();
-            CustomWireableDescriptor descriptorB = new();
+            CustomHostDescriptor descriptorA = new();
+            CustomHostDescriptor descriptorB = new();
             CustomDescriptorHost host = new("descriptor");
 
             LuaValue left = UserData.Create(host, descriptorA);
@@ -472,7 +452,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         [global::TUnit.Core.Test]
         public async Task UserDataInequalityWhenOnlyOneObjectNull()
         {
-            CustomWireableDescriptor descriptor = new();
+            CustomHostDescriptor descriptor = new();
             CustomDescriptorHost host = new("descriptor");
 
             LuaValue left = UserData.Create(host, descriptor);
@@ -560,7 +540,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         [global::TUnit.Core.Test]
         public async Task RegisterTypeWithCustomDescriptorThrowsWhenTypeIsNull()
         {
-            CustomWireableDescriptor descriptor = new();
+            CustomHostDescriptor descriptor = new();
 
             // Intentional direct call: this test validates the null-type guard for the custom-descriptor overload.
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
@@ -645,7 +625,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
             LuaValue value = UserData.Create(
                 owner,
                 new CustomDescriptorHost("owned"),
-                new CustomWireableDescriptor()
+                new CustomHostDescriptor()
             );
 
             value.UserData.UserValue = LuaValue.NewTable(owner);
@@ -757,16 +737,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     [NovaSharpUserData(AccessMode = InteropAccessMode.Reflection)]
     internal sealed class AnnotatedHost { }
 
-    internal sealed class CustomWireableDescriptor : IUserDataDescriptor, IWireableDescriptor
+    internal sealed class CustomHostDescriptor : IUserDataDescriptor
     {
-        public CustomWireableDescriptor(string identifier = null)
+        public CustomHostDescriptor(string identifier = null)
         {
             Identifier = identifier;
         }
 
         public string Identifier { get; }
-
-        public bool PreparedForWiring { get; private set; }
 
         public string Name => "CustomDescriptorHost";
 
@@ -809,12 +787,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public bool IsTypeCompatible(Type type, object obj)
         {
             return type.IsInstanceOfType(obj);
-        }
-
-        public void PrepareForWiring(Table table)
-        {
-            PreparedForWiring = true;
-            table.Set("name", LuaValue.NewString(Name));
         }
     }
 

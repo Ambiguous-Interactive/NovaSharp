@@ -11,7 +11,6 @@ This document captures the current repository layout, highlights legacy or dupli
 | `src/debuggers/WallstopStudios.NovaSharp.VsCodeDebugger`                                      | VS Code debugger backend                           | Multi-targeted (`netstandard2.1; net8.0`) with `_Projects` mirror removed.                                         |
 | `src/debuggers/vscode-extension`                                                              | VS Code extension (TypeScript)                     | Now grouped under debuggers.                                                                                       |
 | `src/tooling/WallstopStudios.NovaSharp.Cli`                                                   | CLI shell (`WallstopStudios.NovaSharp.Cli.csproj`) | Renamed; NuGet restore only (no checked-in packages); release docs now reference the `cli` drop (formerly `repl`). |
-| `src/tooling/WallstopStudios.NovaSharp.Hardwire`                                              | Hardwire generator                                 | Tooling category aligned.                                                                                          |
 | `src/tooling/Benchmarks`, `src/tooling/WallstopStudios.NovaSharp.Comparison`                  | Benchmark/perf harnesses                           | Paths aligned; scripts still assume legacy locations.                                                              |
 | `src/tests/WallstopStudios.WallstopStudios.WallstopStudios.NovaSharp.Interpreter.Tests.TUnit` | Interpreter test host (TUnit)                      | Canonical interpreter/debugger suites; Microsoft.Testing.Platform runner.                                          |
 | `src/tests/WallstopStudios.WallstopStudios.NovaSharp.Interpreter.Tests`                       | Shared fixtures/helpers                            | Lua TAP fixtures, RealWorld corpuses, shared test infrastructure consumed by the TUnit host.                       |
@@ -30,7 +29,6 @@ src/
     vscode-extension/
   tooling/
     WallstopStudios.NovaSharp.Cli/
-    WallstopStudios.NovaSharp.Hardwire/
     Benchmarks/
     WallstopStudios.NovaSharp.Comparison/
   tests/

@@ -135,9 +135,6 @@ namespace WallstopStudios.NovaSharp.Cli
 
         /// <summary>Lua compatibility options.</summary>
         Compatibility = 2,
-
-        /// <summary>Code generation/tooling options.</summary>
-        Tooling = 3,
     }
 
     /// <summary>
@@ -186,11 +183,6 @@ namespace WallstopStudios.NovaSharp.Cli
         public IReadOnlyList<string> InlineChunks { get; }
 
         /// <summary>
-        /// Hardwire arguments (for Hardwire mode).
-        /// </summary>
-        public HardwireArguments HardwireArgs { get; }
-
-        /// <summary>
         /// REPL command to execute (for Command mode).
         /// </summary>
         public string ReplCommand { get; }
@@ -204,7 +196,6 @@ namespace WallstopStudios.NovaSharp.Cli
             LuaCompatibilityVersion? luaVersion,
             string scriptPath,
             IReadOnlyList<string> inlineChunks,
-            HardwireArguments hardwireArgs,
             string replCommand
         )
         {
@@ -216,7 +207,6 @@ namespace WallstopStudios.NovaSharp.Cli
             LuaVersion = luaVersion;
             ScriptPath = scriptPath;
             InlineChunks = inlineChunks;
-            HardwireArgs = hardwireArgs;
             ReplCommand = replCommand;
         }
 
@@ -231,7 +221,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 luaVersion: version,
                 scriptPath: null,
                 inlineChunks: Array.Empty<string>(),
-                hardwireArgs: null,
                 replCommand: null
             );
         }
@@ -247,7 +236,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 luaVersion: null,
                 scriptPath: null,
                 inlineChunks: Array.Empty<string>(),
-                hardwireArgs: null,
                 replCommand: null
             );
         }
@@ -263,7 +251,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 luaVersion: version,
                 scriptPath: scriptPath,
                 inlineChunks: Array.Empty<string>(),
-                hardwireArgs: null,
                 replCommand: null
             );
         }
@@ -282,23 +269,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 luaVersion: version,
                 scriptPath: null,
                 inlineChunks: chunks,
-                hardwireArgs: null,
-                replCommand: null
-            );
-        }
-
-        public static CliParseResult ForHardwire(HardwireArguments args)
-        {
-            return new CliParseResult(
-                success: true,
-                errorMessage: null,
-                shouldExit: true,
-                exitCode: 0,
-                mode: CliExecutionMode.Hardwire,
-                luaVersion: null,
-                scriptPath: null,
-                inlineChunks: Array.Empty<string>(),
-                hardwireArgs: args,
                 replCommand: null
             );
         }
@@ -314,7 +284,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 luaVersion: null,
                 scriptPath: null,
                 inlineChunks: Array.Empty<string>(),
-                hardwireArgs: null,
                 replCommand: command
             );
         }
@@ -330,7 +299,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 luaVersion: null,
                 scriptPath: null,
                 inlineChunks: Array.Empty<string>(),
-                hardwireArgs: null,
                 replCommand: null
             );
         }
@@ -353,24 +321,8 @@ namespace WallstopStudios.NovaSharp.Cli
         /// <summary>Execute inline code chunks via -e.</summary>
         Execute = 3,
 
-        /// <summary>Generate hardwire descriptors.</summary>
-        Hardwire = 4,
-
         /// <summary>Execute a REPL command via -X.</summary>
         Command = 5,
-    }
-
-    /// <summary>
-    /// Arguments for the hardwire code generation mode.
-    /// </summary>
-    internal sealed class HardwireArguments
-    {
-        public string DumpFile { get; set; }
-        public string DestinationFile { get; set; }
-        public bool AllowInternals { get; set; }
-        public bool UseVisualBasic { get; set; }
-        public string ClassName { get; set; }
-        public string NamespaceName { get; set; }
     }
 
     /// <summary>
@@ -444,71 +396,6 @@ namespace WallstopStudios.NovaSharp.Cli
         );
 
         /// <summary>
-        /// Hardwire generation argument (-W).
-        /// </summary>
-        public static readonly CliArgumentDefinition Hardwire = new(
-            shortForm: "-W",
-            longForm: null,
-            description: "Generate hardwire descriptors from a dump table",
-            valuePlaceholder: "<dumpfile> <destfile>",
-            requiresValue: true,
-            exitsAfterProcessing: true,
-            category: CliArgumentCategory.Tooling
-        );
-
-        /// <summary>
-        /// Hardwire internals flag (--internals).
-        /// </summary>
-        public static readonly CliArgumentDefinition HardwireInternals = new(
-            shortForm: null,
-            longForm: "--internals",
-            description: "Include internal members in hardwire generation",
-            valuePlaceholder: null,
-            requiresValue: false,
-            exitsAfterProcessing: false,
-            category: CliArgumentCategory.Tooling
-        );
-
-        /// <summary>
-        /// Hardwire VB flag (--vb).
-        /// </summary>
-        public static readonly CliArgumentDefinition HardwireVb = new(
-            shortForm: null,
-            longForm: "--vb",
-            description: "Generate Visual Basic code instead of C#",
-            valuePlaceholder: null,
-            requiresValue: false,
-            exitsAfterProcessing: false,
-            category: CliArgumentCategory.Tooling
-        );
-
-        /// <summary>
-        /// Hardwire class name (--class:).
-        /// </summary>
-        public static readonly CliArgumentDefinition HardwireClass = new(
-            shortForm: null,
-            longForm: "--class",
-            description: "Set the generated class name for hardwire",
-            valuePlaceholder: "<name>",
-            requiresValue: true,
-            exitsAfterProcessing: false,
-            category: CliArgumentCategory.Tooling
-        );
-
-        /// <summary>
-        /// Hardwire namespace (--namespace:).
-        /// </summary>
-        public static readonly CliArgumentDefinition HardwireNamespace = new(
-            shortForm: null,
-            longForm: "--namespace",
-            description: "Set the generated namespace for hardwire",
-            valuePlaceholder: "<name>",
-            requiresValue: true,
-            exitsAfterProcessing: false,
-            category: CliArgumentCategory.Tooling
-        );
-
-        /// <summary>
         /// All registered argument definitions for enumeration.
         /// </summary>
         private static readonly CliArgumentDefinition[] AllDefinitions =
@@ -518,11 +405,6 @@ namespace WallstopStudios.NovaSharp.Cli
             LuaVersion,
             Execute,
             Command,
-            Hardwire,
-            HardwireInternals,
-            HardwireVb,
-            HardwireClass,
-            HardwireNamespace,
         };
 
         /// <summary>
@@ -552,12 +434,6 @@ namespace WallstopStudios.NovaSharp.Cli
             if (Command.Matches(args[0]))
             {
                 return ParseCommandMode(args);
-            }
-
-            // Check for hardwire mode (-W)
-            if (Hardwire.Matches(args[0]))
-            {
-                return ParseHardwireMode(args);
             }
 
             // Check for execute mode (-e)
@@ -653,9 +529,6 @@ namespace WallstopStudios.NovaSharp.Cli
             lines.Add("USAGE:");
             lines.Add("  nova [OPTIONS] [SCRIPT]");
             lines.Add("  nova -e <code> [-e <code>...] [-v <version>]");
-            lines.Add(
-                "  nova -W <dumpfile> <destfile> [--internals] [--vb] [--class:<name>] [--namespace:<name>]"
-            );
             lines.Add("  nova -X <command>");
             lines.Add(string.Empty);
 
@@ -678,7 +551,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 "HELP OPTIONS:",
                 "EXECUTION OPTIONS:",
                 "COMPATIBILITY OPTIONS:",
-                "TOOLING OPTIONS:",
             };
 
 #if NET8_0_OR_GREATER
@@ -755,64 +627,6 @@ namespace WallstopStudios.NovaSharp.Cli
             }
 
             return CliParseResult.ForCommand(args[1]);
-        }
-
-        private static CliParseResult ParseHardwireMode(string[] args)
-        {
-            HardwireArguments hwArgs = new();
-            int i = 1;
-
-            while (i < args.Length)
-            {
-                string arg = args[i];
-
-                if (HardwireInternals.Matches(arg))
-                {
-                    hwArgs.AllowInternals = true;
-                    i++;
-                }
-                else if (HardwireVb.Matches(arg))
-                {
-                    hwArgs.UseVisualBasic = true;
-                    i++;
-                }
-                else if (arg.StartsWith("--class:", StringComparison.Ordinal))
-                {
-                    hwArgs.ClassName = arg.Substring("--class:".Length);
-                    i++;
-                }
-                else if (arg.StartsWith("--namespace:", StringComparison.Ordinal))
-                {
-                    hwArgs.NamespaceName = arg.Substring("--namespace:".Length);
-                    i++;
-                }
-                else if (hwArgs.DumpFile == null)
-                {
-                    hwArgs.DumpFile = arg;
-                    i++;
-                }
-                else if (hwArgs.DestinationFile == null)
-                {
-                    hwArgs.DestinationFile = arg;
-                    i++;
-                }
-                else
-                {
-                    return CliParseResult.ForError($"Unexpected argument: {arg}");
-                }
-            }
-
-            if (
-                string.IsNullOrEmpty(hwArgs.DumpFile)
-                || string.IsNullOrEmpty(hwArgs.DestinationFile)
-            )
-            {
-                return CliParseResult.ForError(
-                    "Hardwire mode requires <dumpfile> and <destfile> arguments"
-                );
-            }
-
-            return CliParseResult.ForHardwire(hwArgs);
         }
 
         private static CliParseResult ParseExecuteOrScriptMode(string[] args)

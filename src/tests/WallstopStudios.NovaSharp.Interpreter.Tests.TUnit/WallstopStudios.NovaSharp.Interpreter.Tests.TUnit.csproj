@@ -49,7 +49,6 @@
         <ProjectReference Include="$(RuntimeRoot)WallstopStudios.NovaSharp.Interpreter.Infrastructure/WallstopStudios.NovaSharp.Interpreter.Infrastructure.csproj" />
         <ProjectReference Include="$(SrcRoot)interop/WallstopStudios.NovaSharp.Interop.Generator/WallstopStudios.NovaSharp.Interop.Generator.csproj" />
         <ProjectReference Include="$(ToolingRoot)WallstopStudios.NovaSharp.Cli/WallstopStudios.NovaSharp.Cli.csproj" />
-        <ProjectReference Include="$(ToolingRoot)WallstopStudios.NovaSharp.Hardwire/WallstopStudios.NovaSharp.Hardwire.csproj" />
         <ProjectReference Include="$(DebuggersRoot)WallstopStudios.NovaSharp.RemoteDebugger/WallstopStudios.NovaSharp.RemoteDebugger.csproj" />
         <ProjectReference Include="$(DebuggersRoot)WallstopStudios.NovaSharp.VsCodeDebugger/WallstopStudios.NovaSharp.VsCodeDebugger.csproj" />
     </ItemGroup>
@@ -70,10 +69,6 @@
         <Compile
             Include="$(TestsRoot)WallstopStudios.NovaSharp.Interpreter.Tests/TestUtilities/**/*.cs"
             Link="TestUtilities\%(RecursiveDir)%(Filename)%(Extension)"
-        />
-        <Compile
-            Include="$(TestsRoot)WallstopStudios.NovaSharp.Interpreter.Tests/Units/HardwireTestUtilities.cs"
-            Link="Units\HardwireTestUtilities.cs"
         />
         <Compile
             Include="$(TestsRoot)WallstopStudios.NovaSharp.Interpreter.Tests/Units/TestHelpers.cs"

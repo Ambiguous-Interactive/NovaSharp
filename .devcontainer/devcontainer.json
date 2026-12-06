@@ -116,24 +116,21 @@
                     "**/.vs": true,
                     "**/node_modules": true,
                     "**/*.suo": true,
-                    "**/*.user": true,
-                    "**/_Hardwired.cs": true
+                    "**/*.user": true
                 },
                 "files.watcherExclude": {
                     "**/bin/**": true,
                     "**/obj/**": true,
                     "**/.git/objects/**": true,
                     "**/node_modules/**": true,
-                    "**/artifacts/**": true,
-                    "**/_Hardwired.cs": true
+                    "**/artifacts/**": true
                 },
                 "search.exclude": {
                     "**/bin": true,
                     "**/obj": true,
                     "**/artifacts": true,
                     "**/*.dll": true,
-                    "**/*.pdb": true,
-                    "**/_Hardwired.cs": true
+                    "**/*.pdb": true
                 },
                 // ============================================================
                 // Terminal Settings

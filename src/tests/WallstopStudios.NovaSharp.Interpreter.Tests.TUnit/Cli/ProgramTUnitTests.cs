@@ -8,7 +8,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Cli;
     using WallstopStudios.NovaSharp.Cli.Commands;
     using WallstopStudios.NovaSharp.Cli.Commands.Implementations;
-    using WallstopStudios.NovaSharp.Hardwire;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -29,7 +28,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         private static readonly string[] ExecuteHelpCommandArguments = { "-X", "help" };
         private static readonly string[] ExecuteCommandMissingArgument = { "-X" };
         private static readonly string[] ExecuteUnknownCommandArguments = { "-X", "nope" };
-        private static readonly string[] HardwireFlagArguments = { "-W" };
         private static readonly string[] InvalidLuaVersionArguments =
         {
             "--lua-version",
@@ -225,84 +223,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                     await Assert
                         .That(console.Writer.ToString())
                         .Contains(expectedLine)
-                        .ConfigureAwait(false);
-                })
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task CheckArgsHardwireFlagWithMissingArgumentsShowsError()
-        {
-            await WithConsoleAsync(async console =>
-                {
-                    bool handled = Program.CheckArgs(HardwireFlagArguments, CreateShellContext());
-
-                    await Assert.That(handled).IsTrue().ConfigureAwait(false);
-                    // Now shows error about missing files from CliArgumentRegistry
-                    string output = console.Writer.ToString();
-                    await Assert
-                        .That(output)
-                        .Contains("dumpfile")
-                        .Or.Contains("destfile")
-                        .Or.Contains("-W")
-                        .ConfigureAwait(false);
-                })
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [NotInParallel(nameof(HardwireGeneratorRegistry))]
-        public async Task CheckArgsHardwireFlagGeneratesDescriptors()
-        {
-            using PlatformDetectorOverrideScope platformScope =
-                PlatformDetectionTestHelper.ForceFileSystemLoader();
-            using TempFileScope dumpFileScope = TempFileScope.Create(
-                namePrefix: "dump_",
-                extension: ".lua"
-            );
-            string dumpPath = dumpFileScope.FilePath;
-            using TempFileScope destFileScope = TempFileScope.Create(
-                namePrefix: "hardwire_",
-                extension: ".vb"
-            );
-            string destPath = destFileScope.FilePath;
-
-            using HardwireDumpLoaderScope dumpLoaderScope = HardwireDumpLoaderScope.Override(_ =>
-            {
-                Script script = new(default(CoreModules));
-                return HardwireTestUtilities.CreateDescriptorTable(script, "internal");
-            });
-
-            await WithConsoleAsync(async console =>
-                {
-                    bool handled = Program.CheckArgs(
-                        new[]
-                        {
-                            "-W",
-                            dumpPath,
-                            destPath,
-                            "--internals",
-                            "--vb",
-                            "--class:GeneratedTypes",
-                            "--namespace:GeneratedNamespace",
-                        },
-                        CreateShellContext()
-                    );
-
-                    await Assert.That(handled).IsTrue().ConfigureAwait(false);
-                    await Assert
-                        .That(console.Writer.ToString())
-                        .Contains(CliMessages.HardwireGenerationSummary(0, 0))
-                        .ConfigureAwait(false);
-                    await Assert.That(File.Exists(destPath)).IsTrue().ConfigureAwait(false);
-                    string generated = await File.ReadAllTextAsync(destPath).ConfigureAwait(false);
-                    await Assert
-                        .That(generated)
-                        .Contains("Namespace GeneratedNamespace")
-                        .ConfigureAwait(false);
-                    await Assert
-                        .That(generated)
-                        .Contains("Class GeneratedTypes")
                         .ConfigureAwait(false);
                 })
                 .ConfigureAwait(false);

@@ -5,7 +5,6 @@
 | debuggers/NovaSharp.VsCodeDebugger  | VS Code debugger backend.                                    |
 | debuggers/vscode-extension          | VS Code extension sources (TypeScript).                      |
 | tooling/NovaSharp.Cli               | Console REPL / CLI shell.                                    |
-| tooling/NovaSharp.Hardwire          | Hardwire generator tooling.                                  |
 | tooling/Benchmarks                  | BenchmarkDotNet harnesses.                                   |
 | tooling/NovaSharp.Comparison        | Performance comparison harness.                              |
 | tests/NovaSharp.Interpreter.Tests   | Consolidated NUnit suite (Lua TAP fixtures + .NET coverage). |

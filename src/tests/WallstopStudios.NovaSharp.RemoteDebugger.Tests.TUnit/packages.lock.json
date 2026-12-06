@@ -128,17 +128,9 @@
       "wallstopstudios.novasharp.cli": {
         "type": "Project",
         "dependencies": {
-          "WallstopStudios.NovaSharp.Hardwire": "[3.0.0, )",
           "WallstopStudios.NovaSharp.Interpreter": "[3.0.0, )",
           "WallstopStudios.NovaSharp.RemoteDebugger": "[3.0.0, )",
           "WallstopStudios.NovaSharp.VsCodeDebugger": "[3.0.0, )"
-        }
-      },
-      "wallstopstudios.novasharp.hardwire": {
-        "type": "Project",
-        "dependencies": {
-          "System.CodeDom": "[10.0.1, )",
-          "WallstopStudios.NovaSharp.Interpreter": "[3.0.0, )"
         }
       },
       "wallstopstudios.novasharp.interpreter": {
@@ -181,12 +173,6 @@
         "dependencies": {
           "Microsoft.Testing.Platform": "2.0.2"
         }
-      },
-      "System.CodeDom": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.1, )",
-        "resolved": "10.0.1",
-        "contentHash": "owy+NlWSBRNLZO8CZ7IguuaPHHiAivjstTciM7YlXyDDqBY26FMl3F9Nw04n8Dog1JaxFlZiEIEXKPaigRmkNg=="
       },
       "ZString": {
         "type": "CentralTransitive",

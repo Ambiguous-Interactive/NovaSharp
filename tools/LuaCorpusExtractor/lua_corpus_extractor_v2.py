@@ -1003,7 +1003,7 @@ def discover_test_files(test_dirs: list[Path]) -> Iterator[Path]:
         if not test_dir.exists():
             continue
         for cs_file in sorted(test_dir.rglob("*.cs")):
-            if any(skip in cs_file.name for skip in ["AssemblyInfo", ".g.cs", "GlobalUsings", "_Hardwired"]):
+            if any(skip in cs_file.name for skip in ["AssemblyInfo", ".g.cs", "GlobalUsings"]):
                 continue
             yield cs_file
 
