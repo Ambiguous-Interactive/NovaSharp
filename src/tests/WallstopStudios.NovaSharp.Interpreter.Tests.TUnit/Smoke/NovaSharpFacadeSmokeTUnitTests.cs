@@ -331,6 +331,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task PrintIgnoresStandardOutputAccessFailures(LuaCompatibilityVersion version)
+        {
+            using FailingWriteStream output = new FailingWriteStream(denyAccess: true);
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert
+                .That(fixtureResult.AsString())
+                .IsEqualTo("after print")
+                .ConfigureAwait(false);
+            await Assert.That(output.WriteAttempts).IsGreaterThan(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task PrintIgnoresStandardOutputFailures(LuaCompatibilityVersion version)
         {
             MemoryStream output = new MemoryStream();
@@ -1537,17 +1561,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         private sealed class FailingWriteStream : MemoryStream
         {
+            private readonly bool _denyAccess;
+
+            internal FailingWriteStream(bool denyAccess = false)
+            {
+                _denyAccess = denyAccess;
+            }
+
             internal int WriteAttempts { get; private set; }
 
             public override void Write(byte[] buffer, int offset, int count)
             {
-                WriteAttempts++;
-                throw new IOException("host stdout failed");
+                Fail();
             }
 
             public override void Write(ReadOnlySpan<byte> buffer)
             {
+                Fail();
+            }
+
+            private void Fail()
+            {
                 WriteAttempts++;
+                if (_denyAccess)
+                {
+                    throw new UnauthorizedAccessException("host stdout denied");
+                }
+
                 throw new IOException("host stdout failed");
             }
         }

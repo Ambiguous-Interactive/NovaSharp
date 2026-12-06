@@ -123,7 +123,14 @@ ignores stream failures, as the C runtime does when reference Lua exits; scripts
 that must observe failures call `io.flush()` first. `DisposeIgnoresStandardOutputFailures`
 covers both, and an auto-flushing `print` no longer flushes twice. The second
 reviewer approved the committed state before this change; its remaining nit
-(`Dispose` throwing with nothing buffered) is resolved by it. Its other point, that `print` should share
+(`Dispose` throwing with nothing buffered) is resolved by it. The last
+CodeRabbit round added `UnauthorizedAccessException` to the failures `print`
+ignores (`PrintIgnoresStandardOutputAccessFailures`; not separately red-checked,
+since without the filter the exception escapes `print` by construction) and
+asked to flush every open file at dispose. That predates this PR, because
+NovaSharp has no file `__gc` or handle tracking;
+[#343](https://github.com/Ambiguous-Interactive/NovaSharp/issues/343) tracks
+it. Its other point, that `print` should share
 `io.stdout` when `StandardOutput` is null, predates this PR and would change
 `Console.SetOut` and Unity log capture, so it joins #342.
 

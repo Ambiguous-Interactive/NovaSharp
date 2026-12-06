@@ -344,6 +344,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 when (ex is IOException
                     || ex is ObjectDisposedException
                     || ex is NotSupportedException
+                    || ex is UnauthorizedAccessException
                     || (ex is ArgumentException && !_streamInstance.CanWrite)
                 )
             {
