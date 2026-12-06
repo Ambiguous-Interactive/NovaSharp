@@ -29,13 +29,15 @@ descriptors internal.
   `ValueTask` returns until the async adapter contract exists.
 - [`LuaInteropSourceGenerator`](../../src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs)
   scans top-level, non-generic partial classes, structs, records, and record
-  structs marked `[LuaObject]`. It emits deterministic companion partials with
-  direct synchronous method dispatch, property/field `__index` and `__newindex`
-  callbacks, referenced-enum tables, an explicit `ILuaObject.CreateLuaValue`
+  structs marked `[LuaObject]`. It emits deterministic companion partials with a
+  private `LuaObjectType<T>` subclass (shared method values, direct synchronous
+  dispatch by member id, property/field reads and writes, metamethods, and
+  per-engine enum tables), an explicit `ILuaObject.CreateLuaValue`
   implementation, and a private manifest string. Hosts bind an instance with
-  `LuaEngine.CreateObject`, which returns an ordinary `LuaValue`; the generated
-  type gains no public members. Supported conversions currently cover the facade
-  Lua types, primitives, strings, and enums accepted by the analyzer.
+  `LuaEngine.CreateObject`, which returns a userdata `LuaValue`; the generated
+  type gains no public members. Supported conversions cover the facade Lua
+  types, primitives, strings, enums, and `[LuaObject]` types accepted by the
+  analyzer.
 - Golden-source and emitted-assembly behavior are covered by
   [`LuaInteropGeneratorTUnitTests`](../../src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/LuaInteropGeneratorTUnitTests.cs)
   and the checked-in
