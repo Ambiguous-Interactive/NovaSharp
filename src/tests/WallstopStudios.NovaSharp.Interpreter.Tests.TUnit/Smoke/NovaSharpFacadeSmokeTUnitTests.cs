@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     using System;
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Reflection;
@@ -1035,6 +1036,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         }
 
         [Test]
+        public async Task CreateTableReservesRequestedCapacity()
+        {
+            using LuaEngine lua = LuaEngine.Create();
+            string[] keys = new string[16];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keys[i] = "key" + i.ToString(CultureInfo.InvariantCulture);
+            }
+
+            // Warm up the fill paths so the measurement sees only table storage growth.
+            FillTable(lua.CreateTable(64, keys.Length), 64, keys);
+            LuaTable table = lua.CreateTable(64, keys.Length);
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            FillTable(table, 64, keys);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            await Assert
+                .That(allocated)
+                .IsEqualTo(0)
+                .Because("filling a table within its requested capacity must not resize it")
+                .ConfigureAwait(false);
+            await Assert.That(table.Length).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(table.Get("key15").AsInteger()).IsEqualTo(15).ConfigureAwait(false);
+        }
+
+        [Test]
         [AllLuaVersions]
         public async Task CreateObjectExposesHandWrittenValueTypeAcrossAllVersions(
             LuaCompatibilityVersion version
@@ -1678,6 +1706,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             }
 
             return count;
+        }
+
+        private static void FillTable(LuaTable table, int sequenceCount, string[] keys)
+        {
+            for (int i = 1; i <= sequenceCount; i++)
+            {
+                table.Set(i, LuaValue.FromInteger(i));
+            }
+
+            for (int i = 0; i < keys.Length; i++)
+            {
+                table.Set(keys[i], LuaValue.FromInteger(i));
+            }
         }
 
         private readonly struct ScoreObject : ILuaObject

@@ -1,7 +1,6 @@
 namespace NovaSharp
 {
     using System;
-    using System.Diagnostics.CodeAnalysis;
     using System.Threading;
     using System.Threading.Tasks;
     using WallstopStudios.NovaSharp.Interpreter;
@@ -316,13 +315,14 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Creates an empty Lua table. Capacity arguments are reserved for the table rewrite.
+        /// Creates an empty Lua table with storage reserved for the expected entries.
         /// </summary>
-        [SuppressMessage(
-            "Performance",
-            "CA1822:Mark members as static",
-            Justification = "Tables are engine-owned and must capture this engine."
-        )]
+        /// <param name="arrayCapacity">Expected sequence entries (keys 1 to n).</param>
+        /// <param name="hashCapacity">Expected other entries.</param>
+        /// <remarks>
+        /// Filling the table within these capacities does not resize it. Each reservation is
+        /// capped at 65,536 entries; the table grows past it as needed.
+        /// </remarks>
         public LuaTable CreateTable(int arrayCapacity = 0, int hashCapacity = 0)
         {
             ThrowIfDisposed();
@@ -336,7 +336,7 @@ namespace NovaSharp
                 throw new ArgumentOutOfRangeException(nameof(hashCapacity));
             }
 
-            return new LuaTable(_script, new Table(_script));
+            return new LuaTable(_script, new Table(_script, arrayCapacity, hashCapacity));
         }
 
         /// <summary>
