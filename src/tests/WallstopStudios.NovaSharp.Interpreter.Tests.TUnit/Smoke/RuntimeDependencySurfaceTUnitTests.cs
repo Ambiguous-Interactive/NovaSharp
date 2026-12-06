@@ -7,10 +7,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     using System.Threading.Tasks;
     using System.Xml.Linq;
     using global::TUnit.Assertions;
+    using WallstopStudios.NovaSharp.Interop.Generator;
     using WallstopStudios.NovaSharp.Interpreter;
 
     /// <summary>
-    /// Guards the Unity-facing runtime dependency budget.
+    /// Guards the Unity-facing runtime dependency budget and the interop generator's Roslyn
+    /// version.
     /// </summary>
     /// <remarks>
     /// Every assembly the interpreter references ships inside the UPM package, so an unused or
@@ -26,6 +28,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
             "ZString",
         };
+
+        // Unity loads only analyzers built against the Roslyn its compiler ships. Unity 6
+        // requires Microsoft.CodeAnalysis 4.3 (assembly version 4.3.0.0); a newer reference
+        // makes the UPM package's generator fail to load (CS8032) and generate nothing.
+        private static readonly Version UnityRoslynVersion = new(4, 3, 0, 0);
 
         private static readonly HashSet<string> AllowedPackageReferences = new(
             StringComparer.Ordinal
@@ -107,6 +114,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             await Assert.That(unexpected.Count).IsEqualTo(0).ConfigureAwait(false);
             await Assert
                 .That(string.Join(", ", unexpected))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task InteropGeneratorReferencesUnityRoslyn()
+        {
+            List<string> tooNew = new();
+            int roslynReferences = 0;
+
+            foreach (
+                AssemblyName reference in typeof(LuaInteropSourceGenerator).Assembly.GetReferencedAssemblies()
+            )
+            {
+                string name = reference.Name;
+                if (
+                    name == null
+                    || !name.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal)
+                )
+                {
+                    continue;
+                }
+
+                roslynReferences++;
+                if (reference.Version > UnityRoslynVersion)
+                {
+                    tooNew.Add(name + " " + reference.Version);
+                }
+            }
+
+            await Assert.That(roslynReferences).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert
+                .That(string.Join(", ", tooNew))
                 .IsEqualTo(string.Empty)
                 .ConfigureAwait(false);
         }

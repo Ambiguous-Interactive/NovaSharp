@@ -91,6 +91,7 @@ end
                 }
                 stopwatch.Stop();
                 long managedBytesAfter = GC.GetTotalMemory(false);
+                long generatedTotal = RunGeneratedInteropCheck();
 
                 int callsPerIteration = _runClrCallbackCheck ? 3 : 2;
                 long callCount = (long)iterations * callsPerIteration;
@@ -116,7 +117,9 @@ end
                             CultureInfo.InvariantCulture
                         ),
                         " checksum=",
-                        checksum.ToString("F0", CultureInfo.InvariantCulture)
+                        checksum.ToString("F0", CultureInfo.InvariantCulture),
+                        " generated=",
+                        generatedTotal.ToString(CultureInfo.InvariantCulture)
                     )
                 );
             }
@@ -167,6 +170,33 @@ end
             _tableFunction = tableFunction;
             _callbackFunction = callbackFunction;
             _lua = lua;
+        }
+
+        /// <summary>
+        /// Binds a <c>[LuaObject]</c> type, which the package's source generator implements,
+        /// and calls it with Lua method syntax.
+        /// </summary>
+        private long RunGeneratedInteropCheck()
+        {
+            SpotCheckCounter counter = new SpotCheckCounter();
+            _lua.Globals.Set("spot_counter", _lua.CreateObject(counter));
+            LuaValue result = _lua.Run(
+                "spot_counter:add(40); return spot_counter:add(2) + spot_counter.total",
+                "NovaSharpIL2CPPGeneratedInterop"
+            );
+            if (result.AsInteger() != 84 || counter.Total != 42)
+            {
+                throw new InvalidOperationException(
+                    string.Concat(
+                        "Generated interop returned ",
+                        result.ToString(),
+                        " with total ",
+                        counter.Total.ToString(CultureInfo.InvariantCulture)
+                    )
+                );
+            }
+
+            return counter.Total;
         }
 
         private double RunOneIteration()

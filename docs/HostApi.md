@@ -47,9 +47,10 @@ Lua calls bound methods with method syntax, `player:damage(25)`, as it calls
 methods on any Lua object. The
 [call convention](#bindable-shapes) row records the decision.
 
-One limit remains: the Unity package does not ship the generator yet, because
-Unity loads only generators built against its own Roslyn version
-([#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344)).
+The Unity package ships the generator built against Microsoft.CodeAnalysis 4.3,
+the Roslyn version Unity 6 loads, so generated interop needs Unity 6 or later
+([#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344); see
+[Unity integration](UnityIntegration.md#bind-c-types-with-luaobject)).
 
 ### Bindable shapes
 

@@ -25,7 +25,14 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+        <!-- Unity loads only analyzers built against the Roslyn its compiler ships: Unity 6
+             requires Microsoft.CodeAnalysis.CSharp 4.3, which also provides
+             ForAttributeWithMetadataName. RuntimeDependencySurfaceTUnitTests pins it. -->
+        <PackageReference
+            Include="Microsoft.CodeAnalysis.CSharp"
+            VersionOverride="4.3.1"
+            PrivateAssets="all"
+        />
     </ItemGroup>
 
     <ItemGroup>
