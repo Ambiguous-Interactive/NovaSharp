@@ -29,29 +29,48 @@ namespace WallstopStudios.NovaSharp.B0Samples
             GeneratedPlayer player = new GeneratedPlayer { Name = "hero", Health = 100 };
 
             using Facade.LuaEngine lua = Facade.LuaEngine.Create();
-            GeneratedPlayer.__NovaSharpGeneratedRegister(lua, lua.Globals, player);
+            lua.Globals.Set("player", lua.CreateObject(player));
             Facade.LuaValue remaining = lua.Run(
                 @"
 player.name = 'champion'
 return player.damage(player.health // 4)"
             );
 
-            return new GeneratedInteropResult(player.Name, remaining.AsInteger(), player.Health);
+            // A bound object is an ordinary value: pass it as a call argument.
+            Facade.LuaFunction heal = lua.Run(
+                    "return function(target, amount) target.health = target.health + amount; return target.health end"
+                )
+                .AsFunction();
+            Facade.LuaValue healed = lua.Call(
+                heal,
+                lua.CreateObject(player),
+                Facade.LuaValue.FromInteger(10)
+            );
+
+            return new GeneratedInteropResult(
+                player.Name,
+                remaining.AsInteger(),
+                healed.AsInteger(),
+                player.Health
+            );
         }
     }
 
     internal sealed class GeneratedInteropResult
     {
-        public GeneratedInteropResult(string name, long remaining, int health)
+        public GeneratedInteropResult(string name, long remaining, long healed, int health)
         {
             Name = name;
             Remaining = remaining;
+            Healed = healed;
             Health = health;
         }
 
         public string Name { get; }
 
         public long Remaining { get; }
+
+        public long Healed { get; }
 
         public int Health { get; }
     }

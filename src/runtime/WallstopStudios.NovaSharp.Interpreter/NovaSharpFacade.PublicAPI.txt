@@ -1,3 +1,5 @@
+NovaSharp.ILuaObject
+NovaSharp.ILuaObject.CreateLuaValue(NovaSharp.LuaEngine engine) -> NovaSharp.LuaValue
 NovaSharp.ILuaRandomProvider
 NovaSharp.ILuaRandomProvider.NextDouble() -> System.Double
 NovaSharp.ILuaRandomProvider.NextInt64() -> System.Int64
@@ -80,6 +82,7 @@ NovaSharp.LuaEngine.Create() -> NovaSharp.LuaEngine
 NovaSharp.LuaEngine.Create(NovaSharp.LuaEngineOptions options) -> NovaSharp.LuaEngine
 NovaSharp.LuaEngine.CreateCallback(NovaSharp.LuaCallback callback, System.String name = null) -> NovaSharp.LuaValue
 NovaSharp.LuaEngine.CreateCoroutine(NovaSharp.LuaFunction function) -> NovaSharp.LuaCoroutine
+NovaSharp.LuaEngine.CreateObject<T>(T instance) -> NovaSharp.LuaValue
 NovaSharp.LuaEngine.CreateTable(System.Int32 arrayCapacity = 0, System.Int32 hashCapacity = 0) -> NovaSharp.LuaTable
 NovaSharp.LuaEngine.Dispose() -> System.Void
 NovaSharp.LuaEngine.GetMemoryStatistics() -> NovaSharp.LuaMemoryStatistics

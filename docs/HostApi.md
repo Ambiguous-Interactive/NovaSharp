@@ -14,11 +14,14 @@ Repository tooling, tests, and the debuggers reach it as friend assemblies.
 
 Mark a partial type with `[LuaObject]` and its members with `[LuaMember]` or
 `[LuaMetamethod]`. The `WallstopStudios.NovaSharp.Interop.Generator` analyzer
-emits direct, reflection-free dispatch and a registration method:
+emits direct, reflection-free dispatch and implements `ILuaObject` explicitly,
+so the bound type gains no public members. `LuaEngine.CreateObject` turns an
+instance into a `LuaValue` that the host stores like any other value: as a
+global, in a table it builds, as a callback result, or as a `Call` argument.
 
 ```csharp
 using LuaEngine lua = LuaEngine.Create();
-Player.__NovaSharpGeneratedRegister(lua, lua.Globals, new Player { Health = 100 });
+lua.Globals.Set("player", lua.CreateObject(new Player { Health = 100 }));
 lua.Run("return player.damage(25)");
 
 [LuaObject("player")]
@@ -32,14 +35,44 @@ internal sealed partial class Player
 }
 ```
 
+Each `CreateObject` call creates a new value, so two values for one instance
+are not equal in Lua, but both read and write the same instance. A value type
+is bound as a copy, and the generic method does not box it. The `[LuaObject]`
+name only prefixes the generated callback names (`player.damage`); it is not a
+global name, so a host can bind any number of instances under names it chooses.
 [`GeneratedInteropSample.cs`](../src/samples/WallstopStudios.NovaSharp.B0Samples/GeneratedInteropSample.cs)
 is a complete consumer.
-[#338](https://github.com/Ambiguous-Interactive/NovaSharp/issues/338) tracks
-replacing `__NovaSharpGeneratedRegister` with a designed registration API.
-Static members, overloads, optional parameters, and indexers are not bindable
-yet: the analyzer rejects them at build time (`NS0003`, `NS0004`), and
-`[LuaMember]` cannot be applied to constructors
-([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)).
+
+Two limits remain. Lua calls bound methods with a dot (`player.damage(25)`). A
+colon call passes the object as an extra first argument, so it either fails the
+argument-count or type check or, for a method that accepts a `LuaValue` first,
+runs with shifted arguments
+([#345](https://github.com/Ambiguous-Interactive/NovaSharp/issues/345)). The
+Unity package does not ship the generator yet, because Unity loads only
+generators built against its own Roslyn version
+([#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344)).
+
+### Bindable shapes
+
+Generated dispatch is direct and allocation-free: no reflection and no
+descriptor scan. Each member shape has a decision
+([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)); the
+analyzer rejects the others at build time.
+
+| Shape                                                    | Decision                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instance methods, properties, fields                     | Bound. On value types, only `readonly` methods and reads are bound, because the bound value holds a copy. An accessor with its own narrower modifier, such as `private set`, is not bound. A property left with no usable accessor, such as a setter-only property on a value type, is rejected (`NS0003`); an `init` accessor is never bound. |
+| Optional parameters                                      | Bound. A missing argument or `nil` selects the exact C# default, including `null`, enum, `default(T)`, and `[Optional]` defaults, as `luaL_opt*` does in reference Lua. A `bool` defaulting to `true` therefore reads `nil` as `true`.                                                                                                         |
+| Overloads sharing one Lua name                           | Bound when their Lua argument counts do not overlap; dispatch selects one by count. The count includes trailing `nil` arguments, as `lua_gettop` does. Overlapping overloads report `NS0004`: give them distinct Lua names.                                                                                                                    |
+| Static methods, properties, fields                       | Bound. Every bound value of the type reaches them, as Lua class tables share class members, and writes go to the static member. A static class is rejected (`NS0003`); bind an instance of a type that declares the static members.                                                                                                            |
+| Constant members                                         | Bound as read-only values.                                                                                                                                                                                                                                                                                                                     |
+| Inherited members                                        | Not bound: only members the `[LuaObject]` type declares are bound. A `[LuaObject]` type that derives from another one, or from any type that implements `ILuaObject`, is rejected (`NS0003`), because its binding would hide the base binding ([#347](https://github.com/Ambiguous-Interactive/NovaSharp/issues/347)).                         |
+| Constructors                                             | Not bound: the facade binds instances, not types. Let Lua create objects through a factory, such as `lua.CreateCallback((ctx, args) => ctx.Engine.CreateObject(new Player()))`.                                                                                                                                                                |
+| Indexers                                                 | Rejected (`NS0003`). Lua's 1-based keys have no single correct mapping to C# indexes; bind explicit get and set methods.                                                                                                                                                                                                                       |
+| Explicit interface implementations, operators, accessors | Rejected (`NS0003`). Mark an ordinary method or property that they call.                                                                                                                                                                                                                                                                       |
+| Arrays and collections                                   | Rejected (`NS0002`) as parameter, return, property, and field types; pass a `LuaTable`.                                                                                                                                                                                                                                                        |
+| `ref`/`out`/`in`, pointers, generics                     | Rejected (`NS0003`).                                                                                                                                                                                                                                                                                                                           |
+| `Task` and `ValueTask` returns                           | Rejected (`NS0005`) until the async adapter contract exists.                                                                                                                                                                                                                                                                                   |
 
 ## Host capability decisions
 

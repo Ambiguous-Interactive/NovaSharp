@@ -91,9 +91,153 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 );
             }
 
+            if (type.IsStatic)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(type),
+                        GetTypeDisplayName(type),
+                        "a static LuaObject type (bind an instance of a type that declares the static members)"
+                    )
+                );
+            }
+
+            IMethodSymbol handWritten = FindHandWrittenCreateLuaValue(type);
+            if (handWritten != null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(handWritten),
+                        GetTypeDisplayName(type),
+                        "a hand-written CreateLuaValue, which the generated ILuaObject implementation replaces (remove it, or remove [LuaObject])"
+                    )
+                );
+            }
+
+            INamedTypeSymbol luaObjectBase = FindLuaObjectBaseType(type);
+            if (luaObjectBase != null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(type),
+                        GetTypeDisplayName(type),
+                        "a base type '"
+                            + GetTypeDisplayName(luaObjectBase)
+                            + "' that already implements ILuaObject, whose binding it would hide (declare the bound members on one type)"
+                    )
+                );
+            }
+
             AnalyzeLuaObjectAttributeContracts(context, type);
             AnalyzeNameCollisions(context, type);
             AnalyzeLuaObjectMembers(context, type);
+        }
+
+        private static INamedTypeSymbol FindLuaObjectBaseType(INamedTypeSymbol type)
+        {
+            for (
+                INamedTypeSymbol baseType = type.BaseType;
+                baseType != null;
+                baseType = baseType.BaseType
+            )
+            {
+                if (
+                    HasAttribute(baseType, AttributeNames.LuaObject)
+                    || ImplementsLuaObject(baseType)
+                )
+                {
+                    return baseType;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool ImplementsLuaObject(INamedTypeSymbol type)
+        {
+            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
+            {
+                if (IsNovaSharpType(implemented, "ILuaObject"))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsNovaSharpType(ITypeSymbol type, string name)
+        {
+            return type != null
+                && type.Name == name
+                && type.ContainingNamespace != null
+                && type.ContainingNamespace.ToDisplayString() == "NovaSharp";
+        }
+
+        // The generator's own explicit CreateLuaValue lives in this file; real builds analyze it.
+        private const string GeneratedInteropFileSuffix = ".NovaSharpLuaInterop.g.cs";
+
+        private static IMethodSymbol FindHandWrittenCreateLuaValue(INamedTypeSymbol type)
+        {
+            foreach (ISymbol member in type.GetMembers())
+            {
+                IMethodSymbol method = member as IMethodSymbol;
+                if (method == null || method.IsStatic || !IsHandWritten(method))
+                {
+                    continue;
+                }
+
+                foreach (IMethodSymbol implemented in method.ExplicitInterfaceImplementations)
+                {
+                    if (
+                        implemented.Name == "CreateLuaValue"
+                        && IsNovaSharpType(implemented.ContainingType, "ILuaObject")
+                    )
+                    {
+                        return method;
+                    }
+                }
+
+                // Only a method that could implicitly implement ILuaObject.CreateLuaValue
+                // conflicts; a private or differently shaped helper does not.
+                if (
+                    method.Name == "CreateLuaValue"
+                    && method.DeclaredAccessibility == Accessibility.Public
+                    && !method.IsGenericMethod
+                    && method.RefKind == RefKind.None
+                    && IsNovaSharpType(method.ReturnType, "LuaValue")
+                    && method.Parameters.Length == 1
+                    && method.Parameters[0].RefKind == RefKind.None
+                    && IsNovaSharpType(method.Parameters[0].Type, "LuaEngine")
+                )
+                {
+                    return method;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsHandWritten(ISymbol symbol)
+        {
+            foreach (Location location in symbol.Locations)
+            {
+                if (
+                    location.IsInSource
+                    && !location.SourceTree.FilePath.EndsWith(
+                        GeneratedInteropFileSuffix,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void AnalyzeAttributedMemberDeclaration(SyntaxNodeAnalysisContext context)
@@ -354,7 +498,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             INamedTypeSymbol type
         )
         {
-            Dictionary<string, ISymbol> exposedNames = new Dictionary<string, ISymbol>(
+            Dictionary<string, List<ISymbol>> exposedNames = new Dictionary<string, List<ISymbol>>(
                 StringComparer.Ordinal
             );
             foreach (ISymbol member in type.GetMembers())
@@ -389,41 +533,89 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     }
 
                     hasValidLuaName = true;
-                    if (exposedNames.ContainsKey(luaName))
-                    {
-                        context.ReportDiagnostic(
-                            Diagnostic.Create(
-                                LuaInteropDiagnostics.NameCollision,
-                                GetLocation(member),
-                                GetTypeDisplayName(type),
-                                luaName
-                            )
-                        );
-                        continue;
-                    }
-
-                    exposedNames.Add(luaName, member);
+                    AddExposedName(context, type, exposedNames, luaName, member);
                 }
 
                 if (hasLuaNameAttribute && !hasValidLuaName)
                 {
-                    string luaName = member.Name;
-                    if (exposedNames.ContainsKey(luaName))
-                    {
-                        context.ReportDiagnostic(
-                            Diagnostic.Create(
-                                LuaInteropDiagnostics.NameCollision,
-                                GetLocation(member),
-                                GetTypeDisplayName(type),
-                                luaName
-                            )
-                        );
-                        continue;
-                    }
-
-                    exposedNames.Add(luaName, member);
+                    AddExposedName(context, type, exposedNames, member.Name, member);
                 }
             }
+        }
+
+        private static void AddExposedName(
+            SymbolAnalysisContext context,
+            INamedTypeSymbol type,
+            Dictionary<string, List<ISymbol>> exposedNames,
+            string luaName,
+            ISymbol member
+        )
+        {
+            List<ISymbol> existing;
+            if (!exposedNames.TryGetValue(luaName, out existing))
+            {
+                exposedNames.Add(luaName, new List<ISymbol> { member });
+                return;
+            }
+
+            if (!CanOverloadByArgumentCount(existing, member))
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.NameCollision,
+                        GetLocation(member),
+                        GetTypeDisplayName(type),
+                        luaName
+                    )
+                );
+                return;
+            }
+
+            existing.Add(member);
+        }
+
+        /// <summary>
+        /// Generated dispatch selects an overload by Lua argument count, so methods may share a
+        /// Lua name only when their accepted argument counts are disjoint.
+        /// </summary>
+        private static bool CanOverloadByArgumentCount(List<ISymbol> existing, ISymbol member)
+        {
+            IMethodSymbol method = member as IMethodSymbol;
+            if (method == null)
+            {
+                return false;
+            }
+
+            int required = GetRequiredArgumentCount(method);
+            foreach (ISymbol other in existing)
+            {
+                IMethodSymbol otherMethod = other as IMethodSymbol;
+                if (otherMethod == null)
+                {
+                    return false;
+                }
+
+                if (
+                    GetRequiredArgumentCount(otherMethod) <= method.Parameters.Length
+                    && required <= otherMethod.Parameters.Length
+                )
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static int GetRequiredArgumentCount(IMethodSymbol method)
+        {
+            int count = method.Parameters.Length;
+            while (count > 0 && method.Parameters[count - 1].IsOptional)
+            {
+                count--;
+            }
+
+            return count;
         }
 
         private static bool AnalyzeLuaObjectAttributeContracts(
@@ -665,22 +857,43 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
         }
 
+        private static bool HasLuaUsableAccessor(IPropertySymbol property)
+        {
+            // Mirrors the generator: an accessor with a narrower modifier is hidden, and an
+            // instance setter on a value type would write a copy.
+            if (IsLuaVisibleAccessor(property, property.GetMethod))
+            {
+                return true;
+            }
+
+            return IsLuaVisibleAccessor(property, property.SetMethod)
+                && !property.SetMethod.IsInitOnly
+                && (property.IsStatic || !property.ContainingType.IsValueType);
+        }
+
+        private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)
+        {
+            return accessor != null
+                && accessor.DeclaredAccessibility == property.DeclaredAccessibility;
+        }
+
         private static void AnalyzePropertySignature(
             SymbolAnalysisContext context,
             IPropertySymbol property,
             string bindingName
         )
         {
-            if (property.IsStatic)
+            if (property.ExplicitInterfaceImplementations.Length != 0)
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(
                         LuaInteropDiagnostics.UnsupportedSignatureShape,
                         GetLocation(property),
                         bindingName,
-                        "a static property"
+                        ExplicitInterfaceImplementationDetail
                     )
                 );
+                return;
             }
 
             if (property.Parameters.Length != 0)
@@ -690,7 +903,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         LuaInteropDiagnostics.UnsupportedSignatureShape,
                         GetLocation(property),
                         bindingName,
-                        "an indexer property"
+                        "an indexer property (bind explicit get and set methods instead)"
                     )
                 );
             }
@@ -705,6 +918,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         property.RefKind == RefKind.RefReadOnly
                             ? "a ref readonly return"
                             : "a ref return"
+                    )
+                );
+            }
+
+            if (!HasLuaUsableAccessor(property))
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(property),
+                        bindingName,
+                        "a property without a getter, or a writable setter, that has the property's own accessibility"
                     )
                 );
             }
@@ -730,6 +955,30 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
         }
 
+        private const string ExplicitInterfaceImplementationDetail =
+            "an explicit interface implementation (bind a member that it calls)";
+
+        private static string DescribeUnboundMethodKind(MethodKind kind)
+        {
+            switch (kind)
+            {
+                case MethodKind.ExplicitInterfaceImplementation:
+                    return ExplicitInterfaceImplementationDetail;
+                case MethodKind.UserDefinedOperator:
+                case MethodKind.Conversion:
+                    return "an operator (bind a named method, or a metamethod, that it calls)";
+                case MethodKind.PropertyGet:
+                case MethodKind.PropertySet:
+                    return "a property accessor (mark the property instead)";
+                case MethodKind.EventAdd:
+                case MethodKind.EventRemove:
+                case MethodKind.EventRaise:
+                    return "an event accessor (events are not bound; bind methods instead)";
+                default:
+                    return "a method of kind " + kind.ToString();
+            }
+        }
+
         private static void AnalyzeMethodSignature(
             SymbolAnalysisContext context,
             IMethodSymbol method,
@@ -741,16 +990,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return;
             }
 
-            if (method.IsStatic)
+            // The generator binds only ordinary methods; report the rest instead of dropping them.
+            if (method.MethodKind != MethodKind.Ordinary)
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(
                         LuaInteropDiagnostics.UnsupportedSignatureShape,
                         GetLocation(method),
                         bindingName,
-                        "a static method"
+                        DescribeUnboundMethodKind(method.MethodKind)
                     )
                 );
+                return;
             }
 
             if (method.IsGenericMethod)
@@ -780,7 +1031,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             if (
-                method.ContainingType != null
+                !method.IsStatic
+                && method.ContainingType != null
                 && method.ContainingType.TypeKind == TypeKind.Struct
                 && !method.IsReadOnly
             )
@@ -830,19 +1082,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     continue;
                 }
 
-                if (parameter.IsOptional)
-                {
-                    // Generated dispatch requires every argument, so a C# default would be ignored.
-                    context.ReportDiagnostic(
-                        Diagnostic.Create(
-                            LuaInteropDiagnostics.UnsupportedSignatureShape,
-                            GetLocation(parameter),
-                            bindingName,
-                            "an optional parameter"
-                        )
-                    );
-                }
-
                 AnalyzeType(context, parameter, parameter.Type, bindingName);
             }
         }
@@ -853,29 +1092,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             string bindingName
         )
         {
-            if (field.IsConst)
-            {
-                context.ReportDiagnostic(
-                    Diagnostic.Create(
-                        LuaInteropDiagnostics.UnsupportedSignatureShape,
-                        GetLocation(field),
-                        bindingName,
-                        "a const field"
-                    )
-                );
-            }
-            else if (field.IsStatic)
-            {
-                context.ReportDiagnostic(
-                    Diagnostic.Create(
-                        LuaInteropDiagnostics.UnsupportedSignatureShape,
-                        GetLocation(field),
-                        bindingName,
-                        "a static field"
-                    )
-                );
-            }
-
             AnalyzeReturnType(context, field, field.Type, bindingName);
         }
 

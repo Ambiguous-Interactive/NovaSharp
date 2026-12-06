@@ -31,9 +31,11 @@ descriptors internal.
   scans top-level, non-generic partial classes, structs, records, and record
   structs marked `[LuaObject]`. It emits deterministic companion partials with
   direct synchronous method dispatch, property/field `__index` and `__newindex`
-  callbacks, referenced-enum tables, `__NovaSharpGeneratedRegister(...)`, and a
-  private manifest string. Supported conversions currently cover the facade Lua
-  types, primitives, strings, and enums accepted by the analyzer.
+  callbacks, referenced-enum tables, an explicit `ILuaObject.CreateLuaValue`
+  implementation, and a private manifest string. Hosts bind an instance with
+  `LuaEngine.CreateObject`, which returns an ordinary `LuaValue`; the generated
+  type gains no public members. Supported conversions currently cover the facade
+  Lua types, primitives, strings, and enums accepted by the analyzer.
 - Golden-source and emitted-assembly behavior are covered by
   [`LuaInteropGeneratorTUnitTests`](../../src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/LuaInteropGeneratorTUnitTests.cs)
   and the checked-in
@@ -43,14 +45,16 @@ descriptors internal.
   assembly of the runtime, and runs a generated binding through `LuaEngine`
   (`GeneratedInteropSample.cs`). CI runs the samples on every OS in the Tests
   workflow.
-- Hardwire bound shapes the generator does not: static members, overloads,
-  optional parameters, constructors, indexers, and constant members.
-  [#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336) tracks
-  a decision for each. Until then the analyzer rejects them at build time
-  (`NS0003`, `NS0004`), except constructors, which `[LuaMember]` cannot target.
+- The generator binds instance and static methods, properties, and fields,
+  constant members, optional parameters (exact C# defaults; `nil` or a missing
+  argument selects them), and overloads whose Lua argument counts do not
+  overlap. Constructors, indexers, and arrays stay unbound, with diagnostics
+  that name the alternative. [Bindable shapes](../HostApi.md#bindable-shapes)
+  records each decision
+  ([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)).
 
 The generated callback source is reflection-free, but current tests use
-reflection to load and invoke an emitted in-memory assembly. That is useful test
+reflection to load an emitted in-memory assembly and create its instances. That is useful test
 scaffolding, not trimmed-publish evidence. The private per-type manifest is also
 not yet the single machine-readable API authority described in
 [`runtime-research-gates.md`](runtime-research-gates.md#machine-readable-api-authority).
@@ -71,10 +75,6 @@ not yet the single machine-readable API authority described in
 1. **Emit LuaLS/EmmyLua stubs.** Generate stable names, overload/type information,
    enum tables, properties, fields, and async-facing types from that authority;
    cover ordering and escaping with golden tests.
-1. **Close the generator gaps Hardwire covered.** Decide, per shape, whether to
-   bind static members, overloads, optional parameters, constructors, and
-   indexers ([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)).
-   Parity means preserving required behavior, not the old API or workflow.
 1. **Prove a reflection-free trimmed consumer.** Publish a representative
    consumer with trimming enabled, execute generated method/property/field/enum
    bindings from the published output, and show that the generated path needs no

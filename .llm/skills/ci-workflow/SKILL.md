@@ -22,23 +22,23 @@ bash ./scripts/dev/pre-commit.sh
 
 This runs ALL validation checks:
 
-| Check             | What It Does                                 | Auto-Fixes? |
-| ----------------- | -------------------------------------------- | ----------- |
-| CSharpier         | Formats all C# files                         | Yes         |
-| Markdown Format   | Formats staged `.md` files                   | Yes         |
-| Markdown Links    | Validates links in staged `.md` files        | No          |
-| Documentation     | Updates documentation_audit.log              | Yes         |
-| Naming Audit      | Updates naming_audit.log                     | Yes         |
-| Spelling Audit    | Updates spelling_audit.log                   | Yes         |
-| Fixture Catalog   | Regenerates FixtureCatalogGenerated          | Yes         |
-| Branding Check    | No legacy-brand references in new code       | No          |
-| Namespace Align   | Namespaces match directory structure         | No          |
-| Shell Executable  | `.sh` files have executable bit              | No          |
-| Tooling Setup     | Devcontainer/hooks/CI match tool pins        | No          |
-| Suppression Audit | Rule IDs + justifications on C# suppressions | No          |
-| YAML Lint         | Staged YAML is syntactically valid           | No          |
-| Actionlint        | GitHub Actions workflows are valid           | No          |
-| Test Lint         | Test infrastructure patterns                 | No          |
+| Check             | What It Does                                  | Auto-Fixes? |
+| ----------------- | --------------------------------------------- | ----------- |
+| CSharpier         | Formats all C# files                          | Yes         |
+| Markdown Format   | Formats staged `.md` files                    | Yes         |
+| Markdown Links    | Validates links in staged `.md` files         | No          |
+| Documentation     | Updates documentation_audit.log               | Yes         |
+| Naming Audit      | Updates naming_audit.log                      | Yes         |
+| Spelling Audit    | Updates spelling_audit.log; fails on findings | Log only    |
+| Fixture Catalog   | Regenerates FixtureCatalogGenerated           | Yes         |
+| Branding Check    | No legacy-brand references in new code        | No          |
+| Namespace Align   | Namespaces match directory structure          | No          |
+| Shell Executable  | `.sh` files have executable bit               | No          |
+| Tooling Setup     | Devcontainer/hooks/CI match tool pins         | No          |
+| Suppression Audit | Rule IDs + justifications on C# suppressions  | No          |
+| YAML Lint         | Staged YAML is syntactically valid            | No          |
+| Actionlint        | GitHub Actions workflows are valid            | No          |
+| Test Lint         | Test infrastructure patterns                  | No          |
 
 ______________________________________________________________________
 

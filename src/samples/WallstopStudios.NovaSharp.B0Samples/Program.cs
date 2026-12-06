@@ -22,7 +22,7 @@ namespace WallstopStudios.NovaSharp.B0Samples
             );
             Console.WriteLine(
                 FormattableString.Invariant(
-                    $"generated: name={generated.Name}; remaining={generated.Remaining}; health={generated.Health}"
+                    $"generated: name={generated.Name}; remaining={generated.Remaining}; healed={generated.Healed}; health={generated.Health}"
                 )
             );
 
@@ -42,7 +42,10 @@ namespace WallstopStudios.NovaSharp.B0Samples
             }
 
             return
-                generated.Name == "champion" && generated.Remaining == 75 && generated.Health == 75
+                generated.Name == "champion"
+                && generated.Remaining == 75
+                && generated.Healed == 85
+                && generated.Health == 85
                 ? 0
                 : 4;
         }

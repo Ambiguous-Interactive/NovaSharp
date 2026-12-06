@@ -26,6 +26,32 @@ namespace WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit
             get { return AllVersionsReadOnly; }
         }
 
+        /// <summary>
+        /// Converts a test-matrix version to the facade version a <c>LuaEngine</c> accepts.
+        /// </summary>
+        internal static global::NovaSharp.LuaVersion ToFacadeVersion(
+            LuaCompatibilityVersion version
+        )
+        {
+            switch (version)
+            {
+                case LuaCompatibilityVersion.Latest:
+                    return global::NovaSharp.LuaVersion.Latest;
+                case LuaCompatibilityVersion.Lua55:
+                    return global::NovaSharp.LuaVersion.Lua55;
+                case LuaCompatibilityVersion.Lua54:
+                    return global::NovaSharp.LuaVersion.Lua54;
+                case LuaCompatibilityVersion.Lua53:
+                    return global::NovaSharp.LuaVersion.Lua53;
+                case LuaCompatibilityVersion.Lua52:
+                    return global::NovaSharp.LuaVersion.Lua52;
+                case LuaCompatibilityVersion.Lua51:
+                    return global::NovaSharp.LuaVersion.Lua51;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(version));
+            }
+        }
+
         internal static IReadOnlyList<LuaCompatibilityVersion> From(
             LuaCompatibilityVersion minimumVersion
         )
