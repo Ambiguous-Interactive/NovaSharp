@@ -33,6 +33,16 @@ local ok, message = pcall(unit.hit, unit, 1, 2, 3)
 expect(ok, false)
 assert(string.find(message, "expects 1 or 2 argument(s)", 1, true), message)
 
+-- EnemyApi's [LuaIgnore] override removes UnitApi's taunt binding, which virtual
+-- dispatch would otherwise route to the ignored override.
+expect(boss.taunt, nil)
+expect(unit:taunt(), "unit")
+
+-- A protected base overload joins a derived overload with a different argument count.
+expect(boss:strike(3), 3)
+expect(boss:strike(3, 4), 12)
+expect(unit:strike(3), 3)
+
 -- EnemyApi overrides only shield's getter; the setter it inherits stays writable.
 expect(boss.shield, 20)
 boss.shield = 3

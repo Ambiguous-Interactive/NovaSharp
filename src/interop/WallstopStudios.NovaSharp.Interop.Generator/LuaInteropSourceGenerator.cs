@@ -78,8 +78,10 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             Dictionary<string, List<ISymbol>> owners = new Dictionary<string, List<ISymbol>>(
                 StringComparer.Ordinal
             );
+            List<ISymbol> ignored = new List<ISymbol>();
             foreach (ISymbol member in type.GetMembers())
             {
+                AddIgnored(ignored, member);
                 AddLuaMember(members, enums, member, isReferenceType, null, owners);
             }
 
@@ -92,6 +94,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             InheritedScope scope = new InheritedScope(
                 owners,
                 members,
+                ignored,
                 context.SemanticModel.Compilation,
                 type
             );
@@ -111,6 +114,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 >(StringComparer.Ordinal);
                 foreach (ISymbol member in baseType.GetMembers())
                 {
+                    AddIgnored(ignored, member);
                     AddLuaMember(levelMembers, enums, member, isReferenceType, scope, levelOwners);
                 }
 
@@ -162,7 +166,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             Dictionary<string, List<ISymbol>> bound
         )
         {
-            if (member.IsImplicitlyDeclared || HasAttribute(member, AttributeNames.LuaIgnore))
+            if (
+                member.IsImplicitlyDeclared
+                || HasAttribute(member, AttributeNames.LuaIgnore)
+                || (inherited != null && IsHiddenByIgnored(member, inherited.Ignored))
+            )
             {
                 return;
             }
@@ -341,6 +349,44 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         }
 
         /// <summary>
+        /// Records a member marked <c>[LuaIgnore]</c>, which removes the inherited bindings it
+        /// overrides or hides.
+        /// </summary>
+        internal static void AddIgnored(List<ISymbol> ignored, ISymbol member)
+        {
+            if (!member.IsImplicitlyDeclared && HasAttribute(member, AttributeNames.LuaIgnore))
+            {
+                ignored.Add(member);
+            }
+        }
+
+        /// <summary>
+        /// Whether a more derived <c>[LuaIgnore]</c> member overrides or hides
+        /// <paramref name="member"/>: it shares the C# name and, when both are methods, the
+        /// parameter list. Binding the base member would let Lua reach the ignored override
+        /// through virtual dispatch.
+        /// </summary>
+        internal static bool IsHiddenByIgnored(ISymbol member, List<ISymbol> ignored)
+        {
+            IMethodSymbol method = member as IMethodSymbol;
+            foreach (ISymbol other in ignored)
+            {
+                if (other.Name != member.Name)
+                {
+                    continue;
+                }
+
+                IMethodSymbol otherMethod = other as IMethodSymbol;
+                if (method == null || otherMethod == null || HasSameParameters(method, otherMethod))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// What binding an inherited member needs: the Lua names and member groups more derived
         /// types own, and the <c>[LuaObject]</c> type whose generated code reaches the member.
         /// </summary>
@@ -349,12 +395,14 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             public InheritedScope(
                 Dictionary<string, List<ISymbol>> owners,
                 SortedDictionary<string, MemberModel> members,
+                List<ISymbol> ignored,
                 Compilation compilation,
                 INamedTypeSymbol boundType
             )
             {
                 Owners = owners;
                 Members = members;
+                Ignored = ignored;
                 Compilation = compilation;
                 BoundType = boundType;
             }
@@ -364,6 +412,9 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
             /// <summary>Gets the member groups more derived types bind, by Lua name.</summary>
             public SortedDictionary<string, MemberModel> Members { get; }
+
+            /// <summary>Gets the <c>[LuaIgnore]</c> members of more derived types.</summary>
+            public List<ISymbol> Ignored { get; }
 
             /// <summary>Gets the compilation that resolves member accessibility.</summary>
             public Compilation Compilation { get; }
@@ -407,6 +458,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return null;
             }
 
+            IMethodSymbol method = member as IMethodSymbol;
+
             for (
                 INamedTypeSymbol between = type;
                 between != null && !SymbolEqualityComparer.Default.Equals(between, declaringType);
@@ -415,11 +468,24 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             {
                 foreach (ISymbol other in between.GetMembers(member.Name))
                 {
-                    // C# name lookup from the bound type skips members it cannot access.
-                    if (!other.IsOverride && compilation.IsSymbolAccessibleWithin(other, type))
+                    // C# name lookup from the bound type skips members it cannot access, and
+                    // overload resolution skips a method that cannot take the generated call's
+                    // arguments (one per parameter of the bound method).
+                    IMethodSymbol otherMethod = other as IMethodSymbol;
+                    if (
+                        other.IsOverride
+                        || !compilation.IsSymbolAccessibleWithin(other, type)
+                        || (
+                            method != null
+                            && otherMethod != null
+                            && !AcceptsArgumentCount(otherMethod, method.Parameters.Length)
+                        )
+                    )
                     {
-                        return null;
+                        continue;
                     }
+
+                    return null;
                 }
             }
 
@@ -582,8 +648,49 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         /// </summary>
         internal static bool CanBindMember(ISymbol member, string luaName, bool isReferenceType)
         {
+            // Metadata does not mark async methods, so an `async void` one is recognized by
+            // its state machine; Lua would get nil before it finished and never see its errors.
+            IMethodSymbol method = member as IMethodSymbol;
+            if (method != null && method.ReturnsVoid && HasAsyncStateMachine(method))
+            {
+                return false;
+            }
+
             return CreateMemberModel(member, luaName, isReferenceType, "instance").BindingKind
                 != MemberBindingKind.Unsupported;
+        }
+
+        private static bool HasAsyncStateMachine(IMethodSymbol method)
+        {
+            foreach (AttributeData attribute in method.GetAttributes())
+            {
+                if (
+                    attribute.AttributeClass != null
+                    && attribute.AttributeClass.ToDisplayString()
+                        == "System.Runtime.CompilerServices.AsyncStateMachineAttribute"
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool AcceptsArgumentCount(IMethodSymbol method, int count)
+        {
+            int parameterCount = method.Parameters.Length;
+            bool hasParams = parameterCount > 0 && method.Parameters[parameterCount - 1].IsParams;
+            int required = 0;
+            foreach (IParameterSymbol parameter in method.Parameters)
+            {
+                if (!parameter.IsOptional && !parameter.IsParams)
+                {
+                    required++;
+                }
+            }
+
+            return count >= required && (count <= parameterCount || hasParams);
         }
 
         private static MemberModel CreateMemberModel(

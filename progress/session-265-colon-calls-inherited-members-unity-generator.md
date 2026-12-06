@@ -92,8 +92,19 @@ generator, and one built without it) and requested changes:
   documentation fixes followed: the Unity guide's Host API link now resolves
   from the UPM package, and the manual steps keep the generator off every
   platform.
+- A second bot round found more gaps, all fixed with red checks against the
+  previous commit:
+  - A `[LuaIgnore]` override left the base binding live, so virtual dispatch
+    ran the ignored override. It now removes the inherited binding it overrides
+    or hides.
+  - A derived overload with a different argument count made a protected base
+    overload unreachable. The shadow check now skips methods that cannot take
+    the generated call's arguments.
+  - A referenced base could expose two overloads Lua cannot tell apart, or an
+    `async void` method, without a diagnostic. These now report `NS0004` and
+    `NS0003`.
 - Filed [#351](https://github.com/Ambiguous-Interactive/NovaSharp/issues/351):
-  plain bases in source vs metadata, and `[LuaIgnore]` on overrides. The call-convention notes
+  plain bases in source vs metadata. The call-convention notes
   (`a.move(b)` on another bound value, `calling 'm' on bad self` wording,
   binary metamethod operands) went to #349.
 

@@ -194,6 +194,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 StringComparer.Ordinal
             );
             AddOwnedLuaNames(type, owners);
+            List<ISymbol> ignored = new List<ISymbol>();
+            foreach (ISymbol member in type.GetMembers())
+            {
+                LuaInteropSourceGenerator.AddIgnored(ignored, member);
+            }
+
             for (
                 INamedTypeSymbol baseType = type.BaseType;
                 baseType != null && baseType.SpecialType != SpecialType.System_Object;
@@ -205,9 +211,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 );
                 foreach (ISymbol member in baseType.GetMembers())
                 {
+                    LuaInteropSourceGenerator.AddIgnored(ignored, member);
                     if (
                         member.IsImplicitlyDeclared
                         || HasAttribute(member, AttributeNames.LuaIgnore)
+                        || LuaInteropSourceGenerator.IsHiddenByIgnored(member, ignored)
                     )
                     {
                         continue;
@@ -255,8 +263,30 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             }
                         }
 
+                        // Source members are checked where they are declared; a referenced
+                        // assembly may have been built without this analyzer, so its members are
+                        // checked here against their own level as well as the owners.
+                        bool fromMetadata = member.DeclaringSyntaxReferences.Length == 0;
+                        List<ISymbol> siblings;
                         if (
-                            member.DeclaringSyntaxReferences.Length == 0
+                            fromMetadata
+                            && level.TryGetValue(luaName, out siblings)
+                            && !CanOverloadByArgumentCount(siblings, member)
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.NameCollision,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    luaName
+                                )
+                            );
+                            continue;
+                        }
+
+                        if (
+                            fromMetadata
                             && !LuaInteropSourceGenerator.CanBindMember(
                                 member,
                                 luaName,
@@ -264,8 +294,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             )
                         )
                         {
-                            // Source members are checked where they are declared; a referenced
-                            // assembly may have been built without this analyzer.
                             context.ReportDiagnostic(
                                 Diagnostic.Create(
                                     LuaInteropDiagnostics.UnsupportedSignatureShape,

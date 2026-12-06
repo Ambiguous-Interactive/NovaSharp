@@ -600,6 +600,21 @@ namespace Library
 
         [LuaMember(""swap"")]
         public void Swap(ref int value) { }
+
+        [LuaMember(""hit"")]
+        public int Hit(int amount) { return amount; }
+
+        [LuaMember(""hit"")]
+        public int Hit(long amount) { return (int)amount; }
+
+        [LuaMember(""heal"")]
+        public int Heal(int amount) { return amount; }
+
+        [LuaMember(""heal"")]
+        public int Heal(int amount, int bonus) { return amount + bonus; }
+
+        [LuaMember(""tick"")]
+        public async void Tick() { await System.Threading.Tasks.Task.Yield(); }
     }
 }
 "
@@ -607,10 +622,14 @@ namespace Library
                 .ConfigureAwait(false);
 
             // The library was compiled without the analyzer, so HeroApi reports the members
-            // its generated code would drop; the supported Ok() binds.
-            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
-            await Assert.That(diagnostics.Length).IsEqualTo(2).ConfigureAwait(false);
+            // its generated code would drop or misbind: two shapes it cannot bind, an async void
+            // method, and a second 'hit' overload Lua cannot tell apart by argument count. Ok()
+            // and both heal overloads bind.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0003", 3).ConfigureAwait(false);
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(4).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
+            await Assert.That(messages).Contains("'hit'").ConfigureAwait(false);
             await Assert
                 .That(messages)
                 .Contains("inherited member 'UnitBase.Items' from a referenced assembly")
@@ -618,6 +637,10 @@ namespace Library
             await Assert
                 .That(messages)
                 .Contains("inherited member 'UnitBase.Swap' from a referenced assembly")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitBase.Tick' from a referenced assembly")
                 .ConfigureAwait(false);
         }
 

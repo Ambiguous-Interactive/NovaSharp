@@ -1075,6 +1075,18 @@ using NovaSharp;
         {
             return a + b;
         }
+
+        [LuaMember(""taunt"")]
+        public virtual string Taunt()
+        {
+            return ""unit"";
+        }
+
+        [LuaMember(""strike"")]
+        protected int Strike(int a)
+        {
+            return a;
+        }
     }
 
     internal enum Kind
@@ -1109,6 +1121,12 @@ using NovaSharp;
         {
             return a * 10;
         }
+
+        [LuaIgnore]
+        public override string Taunt()
+        {
+            return ""hidden"";
+        }
     }
 
     internal class EliteEnemy : EnemyApi
@@ -1129,6 +1147,12 @@ using NovaSharp;
         public int Hit(int a, int b, int c)
         {
             return a + b + c;
+        }
+
+        [LuaMember(""strike"")]
+        public int Strike(int a, int b)
+        {
+            return a * b;
         }
     }
 }
