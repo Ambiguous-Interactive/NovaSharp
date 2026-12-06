@@ -307,7 +307,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         private static bool HasSameParameters(IMethodSymbol left, IMethodSymbol right)
         {
-            if (left.Parameters.Length != right.Parameters.Length)
+            // Generic arity is part of a C# method signature: Run<T>(int) does not hide Run(int).
+            if (left.Arity != right.Arity || left.Parameters.Length != right.Parameters.Length)
             {
                 return false;
             }

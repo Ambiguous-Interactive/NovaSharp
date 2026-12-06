@@ -103,6 +103,9 @@ generator, and one built without it) and requested changes:
   - A referenced base could expose two overloads Lua cannot tell apart, or an
     `async void` method, without a diagnostic. These now report `NS0004` and
     `NS0003`.
+- A third CodeRabbit round noted that the signature comparison ignored
+  generic arity, so a derived `[LuaIgnore] Rally<T>(int)` removed the base
+  `Rally(int)` binding. Fixed and red-checked (`boss:rally` was `nil`).
 - Filed [#351](https://github.com/Ambiguous-Interactive/NovaSharp/issues/351):
   plain bases in source vs metadata. The call-convention notes
   (`a.move(b)` on another bound value, `calling 'm' on bad self` wording,
@@ -174,5 +177,10 @@ host-callback overhead lives in the VM call-frame path (A5, #108).
   output. The red check needed `--no-incremental`.
 - The naming audit scans C# inside test string literals; a fixture's public,
   then internal, field `Alias` failed it until named `_alias`.
+- One `./scripts/test/quick.sh --full -c LuaInterop` run printed transient
+  `CS2021`/`CS2001` errors for a literal `**/*.cs` glob in the interpreter
+  project, then passed. The script retries a failed `--no-restore` build with
+  restore under `set -e`, so the tests ran on the retry's fresh binaries; a
+  rerun was clean. The printed errors come from the first attempt.
 - Pre-commit's PLAN hygiene check reads the working tree, so an unstaged
   PLAN.md edit over the 120-line budget failed a commit that did not touch it.

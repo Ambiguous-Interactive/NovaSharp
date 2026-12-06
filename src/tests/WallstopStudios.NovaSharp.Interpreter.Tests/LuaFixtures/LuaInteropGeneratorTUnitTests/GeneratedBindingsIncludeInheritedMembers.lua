@@ -37,6 +37,8 @@ assert(string.find(message, "expects 1 or 2 argument(s)", 1, true), message)
 -- dispatch would otherwise route to the ignored override.
 expect(boss.taunt, nil)
 expect(unit:taunt(), "unit")
+-- An ignored generic Rally<T>(int) has another signature, so UnitApi's rally stays bound.
+expect(boss:rally(1), 2)
 
 -- A protected base overload joins a derived overload with a different argument count.
 expect(boss:strike(3), 3)

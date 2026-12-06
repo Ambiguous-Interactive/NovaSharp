@@ -1087,6 +1087,12 @@ using NovaSharp;
         {
             return a;
         }
+
+        [LuaMember(""rally"")]
+        public int Rally(int a)
+        {
+            return a + 1;
+        }
     }
 
     internal enum Kind
@@ -1126,6 +1132,12 @@ using NovaSharp;
         public override string Taunt()
         {
             return ""hidden"";
+        }
+
+        [LuaIgnore]
+        public int Rally<T>(int a)
+        {
+            return -1;
         }
     }
 
