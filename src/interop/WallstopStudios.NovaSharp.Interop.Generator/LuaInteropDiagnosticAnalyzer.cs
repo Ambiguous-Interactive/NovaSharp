@@ -111,9 +111,9 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         LuaInteropDiagnostics.UnsupportedSignatureShape,
                         GetLocation(type),
                         GetTypeDisplayName(type),
-                        "a LuaObject base type '"
+                        "a base type '"
                             + GetTypeDisplayName(luaObjectBase)
-                            + "', whose members it would hide (declare the bound members on one type)"
+                            + "' that already implements ILuaObject, whose binding it would hide (declare the bound members on one type)"
                     )
                 );
             }
@@ -131,13 +131,33 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 baseType = baseType.BaseType
             )
             {
-                if (HasAttribute(baseType, AttributeNames.LuaObject))
+                if (
+                    HasAttribute(baseType, AttributeNames.LuaObject)
+                    || ImplementsLuaObject(baseType)
+                )
                 {
                     return baseType;
                 }
             }
 
             return null;
+        }
+
+        private static bool ImplementsLuaObject(INamedTypeSymbol type)
+        {
+            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
+            {
+                if (
+                    implemented.Name == "ILuaObject"
+                    && implemented.ContainingNamespace != null
+                    && implemented.ContainingNamespace.ToDisplayString() == "NovaSharp"
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void AnalyzeAttributedMemberDeclaration(SyntaxNodeAnalysisContext context)
@@ -783,6 +803,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             string bindingName
         )
         {
+            if (property.ExplicitInterfaceImplementations.Length != 0)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(property),
+                        bindingName,
+                        ExplicitInterfaceImplementationDetail
+                    )
+                );
+                return;
+            }
+
             if (property.Parameters.Length != 0)
             {
                 context.ReportDiagnostic(
@@ -842,6 +875,26 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
         }
 
+        private const string ExplicitInterfaceImplementationDetail =
+            "an explicit interface implementation (bind a member that it calls)";
+
+        private static string DescribeUnboundMethodKind(MethodKind kind)
+        {
+            switch (kind)
+            {
+                case MethodKind.ExplicitInterfaceImplementation:
+                    return ExplicitInterfaceImplementationDetail;
+                case MethodKind.UserDefinedOperator:
+                case MethodKind.Conversion:
+                    return "an operator (bind a named method, or a metamethod, that it calls)";
+                case MethodKind.PropertyGet:
+                case MethodKind.PropertySet:
+                    return "a property accessor (mark the property instead)";
+                default:
+                    return "a method of kind " + kind.ToString();
+            }
+        }
+
         private static void AnalyzeMethodSignature(
             SymbolAnalysisContext context,
             IMethodSymbol method,
@@ -850,6 +903,20 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         {
             if (method.MethodKind == MethodKind.Constructor)
             {
+                return;
+            }
+
+            // The generator binds only ordinary methods; report the rest instead of dropping them.
+            if (method.MethodKind != MethodKind.Ordinary)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(method),
+                        bindingName,
+                        DescribeUnboundMethodKind(method.MethodKind)
+                    )
+                );
                 return;
             }
 

@@ -391,17 +391,33 @@ using NovaSharp;
     internal partial class PlainHero : UnitApi
     {
     }
+
+    internal class ManualApi : ILuaObject
+    {
+        public LuaValue CreateLuaValue(LuaEngine engine) { return default; }
+    }
+
+    [LuaObject]
+    internal partial class FromManualApi : ManualApi
+    {
+        [LuaMember(""speed"")]
+        public int Speed { get; set; }
+    }
 }
 "
                 )
                 .ConfigureAwait(false);
 
-            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 3).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
             await Assert.That(messages).Contains("a static LuaObject type").ConfigureAwait(false);
             await Assert
                 .That(messages)
-                .Contains("a LuaObject base type 'Fixtures.UnitApi'")
+                .Contains("a base type 'Fixtures.UnitApi' that already implements ILuaObject")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("a base type 'Fixtures.ManualApi'")
                 .ConfigureAwait(false);
         }
 
@@ -445,6 +461,80 @@ using NovaSharp;
             string messages = CombineMessages(diagnostics);
             await Assert.That(messages).Contains("'x'").ConfigureAwait(false);
             await Assert.That(messages).Contains("'y'").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsLuaMembersThatAreNotOrdinaryMethods()
+        {
+            // The generator binds only ordinary methods, so each of these would be dropped
+            // without a diagnostic.
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System;
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    internal interface IScorer
+    {
+        int Score(int amount, int bonus = 1);
+
+        int Rank { get; set; }
+    }
+
+    [LuaObject]
+    internal partial class PlayerApi : IScorer, IDisposable
+    {
+        [LuaMember(""rank"")]
+        int IScorer.Rank { get; set; }
+
+        [LuaMember(""score"")]
+        int IScorer.Score(int amount, int bonus) { return amount + bonus; }
+
+        [LuaMember(""dispose"")]
+        void IDisposable.Dispose() { }
+
+        [LuaMember(""add"")]
+        public static PlayerApi operator +(PlayerApi left, PlayerApi right) { return left; }
+
+        [LuaMember(""toInt"")]
+        public static explicit operator int(PlayerApi value) { return 0; }
+
+        public int Health
+        {
+            [LuaMember(""health"")]
+            get { return 0; }
+        }
+
+        [LuaMember(""level"")]
+        public int Level(int bonus = 1) { return bonus; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 6).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert
+                .That(messages)
+                .Contains("'score' uses an explicit interface implementation")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("'dispose' uses an explicit interface implementation")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("'rank' uses an explicit interface implementation")
+                .ConfigureAwait(false);
+            await Assert.That(messages).Contains("'add' uses an operator").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'toInt' uses an operator").ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("'health' uses a property accessor")
+                .ConfigureAwait(false);
+            await Assert.That(messages).DoesNotContain("'level'").ConfigureAwait(false);
         }
 
         [Test]

@@ -339,7 +339,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             bool isReferenceType
         )
         {
-            if (property.Parameters.Length != 0 || property.RefKind != RefKind.None)
+            if (
+                property.Parameters.Length != 0
+                || property.RefKind != RefKind.None
+                || property.ExplicitInterfaceImplementations.Length != 0
+            )
             {
                 return MemberModel.Unsupported(luaName);
             }

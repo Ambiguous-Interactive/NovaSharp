@@ -163,6 +163,41 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task GeneratorDoesNotBindExplicitInterfaceProperties()
+        {
+            // An explicit interface property has no name the partial can call through
+            // `instance`; the analyzer reports NS0003 and the binding omits it.
+            GeneratorOutput output = RunGeneratorWithCompilation(
+                @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    internal interface IRanked
+    {
+        int Rank { get; set; }
+    }
+
+    [LuaObject]
+    internal partial class RankApi : IRanked
+    {
+        [LuaMember(""rank"")]
+        int IRanked.Rank { get; set; }
+
+        [LuaMember(""level"")]
+        public int Level { get; set; }
+    }
+}
+"
+            );
+
+            await Assert.That(output.GeneratedSources.Length).IsEqualTo(1).ConfigureAwait(false);
+            string generated = output.GeneratedSources[0].SourceText.ToString();
+            await Assert.That(generated).Contains("member:level").ConfigureAwait(false);
+            await Assert.That(generated).DoesNotContain("member:rank").ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task GeneratedEnumRegistrarPopulatesStringKeyedTables()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);

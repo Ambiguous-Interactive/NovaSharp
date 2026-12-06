@@ -15,6 +15,11 @@ expect(options.move(1, 2, 3), "1,2,3")
 expect(options.move(1, 2, 3, "dash"), nil)
 expect(options.lastReason, "dash")
 
+-- Dispatch counts a trailing nil, as lua_gettop does: move(1, nil) selects
+-- Move(x, y, z = 7), whose required y cannot be nil, not Move(x).
+local ok = pcall(options.move, 1, nil)
+assert(not ok, "move(1, nil) must select the two-to-three argument overload")
+
 local unpack = table.unpack or unpack
 for _, count in ipairs({ 0, 5 }) do
   local ok, err = pcall(options.move, unpack({ 1, 2, 3, "x", 5 }, 1, count))
