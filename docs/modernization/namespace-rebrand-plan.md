@@ -9,9 +9,9 @@ The intentionally small public facade uses the root `NovaSharp` namespace. That
 is not a legacy alias for `NovaSharp.Interpreter`; it is the runtime's only
 public API. The `WallstopStudios.NovaSharp.Interpreter.*` implementation
 namespaces are internal, and repository tooling, tests, and debuggers reach them
-as friend assemblies. Further facade work is B5/B6
-([#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331)) and must
-not recreate the removed namespace surface as a compatibility layer.
+as friend assemblies. [Host API](../HostApi.md#host-capability-decisions) records
+which legacy host capabilities the facade adopts; further facade work must not
+recreate the removed namespace surface as a compatibility layer.
 
 ## Current Naming
 

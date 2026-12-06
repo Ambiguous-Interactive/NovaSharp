@@ -39,9 +39,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).
 1. Finish the
    [B1 source-generator MVP](docs/proposals/roslyn-hardwire-generator.md): async
-   suspension output, the NS0002 code fix after adapter contracts settle,
-   [Hardwire retirement](https://github.com/Ambiguous-Interactive/NovaSharp/issues/332),
-   LuaLS stubs and docs from the facade's `PublicAPI.Shipped.txt` ([gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
+   suspension output, the NS0002 code fix after adapter contracts settle, the
+   [shapes Hardwire bound](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336), a
+   [registration API](https://github.com/Ambiguous-Interactive/NovaSharp/issues/338), LuaLS stubs and docs from the facade's `PublicAPI.Shipped.txt` ([gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
    and reflection-free trimmed-publish evidence.
 
 ## Next
@@ -54,7 +54,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    retain only demonstrated wins. The 24-byte value layout landed in session 256.
 1. A2: pack instructions and constants into contiguous chunk storage, version the
    binary format, and prove round-trip and rejection behavior with chunk memory at
-   least 4x smaller plus a measurable branch-heavy dispatch win.
+   least 4x smaller plus a measurable branch-heavy dispatch win, then [expose precompiled chunks](https://github.com/Ambiguous-Interactive/NovaSharp/issues/337).
 1. A3: split plain and instrumented VM loops; move sandbox work to loop edges and
    allocation sites without weakening limits, debugger behavior, or Unity safety;
    keep plain dispatch within about 2x of Lua-CSharp with zero non-debug
@@ -71,7 +71,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    need.
 1. B2: ship the UPM package, generator integration, Lua assets/loaders, and
    allocation-gated Unity value marshalling; prove Mono, IL2CPP, and WebGL paths.
-   Runtime payload is 4 DLLs / 4.2 MB (was 9 / 5.6 MB), gated by the dependency test.
+   Runtime payload is 4 DLLs / 4.2 MB (was 9 / 5.6 MB), gated by the dependency test; [drop unreachable reflection interop](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
 
 ## Later or gated
 
@@ -84,9 +84,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    providers, hot reload, supply-chain controls, and a Unity mod-host sample;
    close the remaining [sandbox threat-model](docs/security/sandbox-threat-model.md)
    controls.
-1. B5/B6: decide a facade API or removal for each internalized host capability
-   ([#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331)) and retarget
-   the VS Code extension, without compatibility layers or deprecation windows.
+1. B6: retarget the VS Code extension to the facade's debugger entry points,
+   without compatibility layers or deprecation windows. The facade's host
+   capability decisions are in [Host API](docs/HostApi.md#host-capability-decisions).
 1. A8: consider a side-by-side register VM only after A6 if measured compute is
    still more than 5x native Lua or call-heavy work remains more than 2x behind
    Lua-CSharp; evaluate the gated
