@@ -62,6 +62,47 @@ gameplay types (`Unit` → `Enemy` → `Boss`) could not be bound (#347).
   still is. Receivers are resolved only for members with Lua names, because
   bases such as `MonoBehaviour` declare hundreds of others.
 
+## Independent review
+
+An adversarial sub-agent reviewed the three feature commits in its own worktree
+with scratch C# 9 consumers (same assembly, a library built with the
+generator, and one built without it) and requested changes:
+
+- A derived `[LuaMember]` under a base method's Lua name dropped every base
+  overload (`x:hit(1)` failed with `expects 2 argument(s)` while C# `x.Hit(1)`
+  worked). Fixed: a base method joins the owning overloads when it shares an
+  owner's C# name and no owner declares its parameter list. The generator and
+  analyzer share `JoinsInheritedOverloads`, and overlapping argument counts
+  report `NS0004`.
+- A getter-only property override made the member read-only in Lua. Fixed: the
+  accessor search follows `OverriddenProperty`.
+- A private member of an intermediate class counted as shadowing a protected
+  base member (false `NS0003`), and a base that implements `ILuaObject` through
+  a derived interface was missed. Both are fixed.
+- The IL2CPP spot check failed to compile on editors before Unity 6. It is now
+  guarded by `UNITY_6000_0_OR_NEWER` and reports `generated=unsupported` there.
+  The package's `"unity": "2021.3"` minimum, possible CS8032 warnings on older
+  editors, and the analyzer's scope for assemblies with their own `.asmdef` need
+  a Unity editor; they are recorded on
+  [#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344).
+- PR bots (CodeRabbit and the OpenAI review) also flagged that members of a
+  base from an assembly built without the analyzer were dropped silently when
+  their shape is unsupported. Fixed: the analyzer reports `NS0003` at the bound
+  type, using the generator's own member model (`CanBindMember`). Two
+  documentation fixes followed: the Unity guide's Host API link now resolves
+  from the UPM package, and the manual steps keep the generator off every
+  platform.
+- Filed [#351](https://github.com/Ambiguous-Interactive/NovaSharp/issues/351):
+  plain bases in source vs metadata, and `[LuaIgnore]` on overrides. The call-convention notes
+  (`a.move(b)` on another bound value, `calling 'm' on bad self` wording,
+  binary metamethod operands) went to #349.
+
+Red checks: restoring the previous generator and analyzer failed the new
+assertions (`GeneratedBindingsIncludeInheritedMembers` on 5.1–5.5,
+`AnalyzerJoinsInheritedOverloadsAndIgnoresInaccessibleShadows`,
+`AnalyzerReportsStaticAndDerivedLuaObjectTypes`). Reverting only the setter
+lookup failed with `Lua member 'shield' is read-only.`
+
 ## Findings filed
 
 - Generated `[LuaMetamethod]` members are stored as plain fields of the bound

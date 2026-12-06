@@ -256,6 +256,30 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         }
 
                         if (
+                            member.DeclaringSyntaxReferences.Length == 0
+                            && !LuaInteropSourceGenerator.CanBindMember(
+                                member,
+                                luaName,
+                                type.TypeKind == TypeKind.Class
+                            )
+                        )
+                        {
+                            // Source members are checked where they are declared; a referenced
+                            // assembly may have been built without this analyzer.
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    "inherited member '"
+                                        + baseType.Name
+                                        + "."
+                                        + member.Name
+                                        + "' from a referenced assembly, whose signature generated interop cannot bind"
+                                )
+                            );
+                        }
+                        else if (
                             LuaInteropSourceGenerator.GetInheritedReceiver(
                                 context.Compilation,
                                 type,

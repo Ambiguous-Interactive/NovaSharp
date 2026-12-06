@@ -76,7 +76,7 @@ of the host API.
 ### Bind C# Types with `[LuaObject]`
 
 Hosts expose C# objects to Lua through the `[LuaObject]` source generator
-([Host API](HostApi.md#binding-clr-types)). The UPM package ships it as
+([Host API](https://github.com/Ambiguous-Interactive/NovaSharp/blob/main/docs/HostApi.md#binding-clr-types)). The UPM package ships it as
 `Analyzers/WallstopStudios.NovaSharp.Interop.Generator.dll`, labeled
 `RoslynAnalyzer` and enabled on no platform, so it runs inside Unity's compiler
 and no player build includes it. It is built against Microsoft.CodeAnalysis 4.3,
@@ -140,7 +140,7 @@ The VS Code server (`WallstopStudios.NovaSharp.VsCodeDebugger`) works the same w
 
 ## 3. Reference the Assemblies
 
-1. In Unity, select each DLL and ensure **Any Platform** is enabled (or restrict as needed).
+1. In Unity, select each runtime and debugger DLL and ensure **Any Platform** is enabled (or restrict as needed). Leave the generator DLL in `Analyzers/` with every platform disabled.
 1. For editor-only tools (e.g., the VS Code debugger), tick **Editor** only.
 1. If you are using assembly definition files (`.asmdef`), add references to the NovaSharp assemblies so your scripts can access the runtime.
 

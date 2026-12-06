@@ -575,6 +575,17 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             enums.Add(displayName, new EnumModel(displayName, enumType.Name, members.ToArray()));
         }
 
+        /// <summary>
+        /// Whether generated code supports <paramref name="member"/>'s shape. The analyzer
+        /// uses it for inherited members declared in referenced assemblies, whose own
+        /// declarations it never analyzes.
+        /// </summary>
+        internal static bool CanBindMember(ISymbol member, string luaName, bool isReferenceType)
+        {
+            return CreateMemberModel(member, luaName, isReferenceType, "instance").BindingKind
+                != MemberBindingKind.Unsupported;
+        }
+
         private static MemberModel CreateMemberModel(
             ISymbol member,
             string luaName,

@@ -11,6 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
     using Microsoft.CodeAnalysis.Diagnostics;
+    using Microsoft.CodeAnalysis.Emit;
     using WallstopStudios.NovaSharp.Interop.Generator;
 
     internal sealed class LuaInteropAnalyzerTUnitTests
@@ -565,6 +566,59 @@ using NovaSharp;
             await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
             await Assert.That(diagnostics.Length).IsEqualTo(1).ConfigureAwait(false);
             await Assert.That(CombineMessages(diagnostics)).Contains("'zap'").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsUnsupportedMembersInheritedFromReferencedAssemblies()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class HeroApi : Library.UnitBase
+    {
+        [LuaMember(""mana"")]
+        public int Mana { get; set; }
+    }
+}
+",
+                    @"
+using NovaSharp;
+
+namespace Library
+{
+    public class UnitBase
+    {
+        [LuaMember(""ok"")]
+        public int Ok() { return 1; }
+
+        [LuaMember(""items"")]
+        public int[] Items { get; set; }
+
+        [LuaMember(""swap"")]
+        public void Swap(ref int value) { }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // The library was compiled without the analyzer, so HeroApi reports the members
+            // its generated code would drop; the supported Ok() binds.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(2).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitBase.Items' from a referenced assembly")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitBase.Swap' from a referenced assembly")
+                .ConfigureAwait(false);
         }
 
         [Test]
@@ -1585,7 +1639,16 @@ using NovaSharp;
                 .ConfigureAwait(false);
         }
 
-        private static async Task<Diagnostic[]> AnalyzeAsync(string source)
+        private static Task<Diagnostic[]> AnalyzeAsync(string source)
+        {
+            return AnalyzeAsync(source, null);
+        }
+
+        /// <summary>
+        /// Analyzes <paramref name="source"/>, optionally against <paramref name="librarySource"/>
+        /// compiled without the analyzer and referenced as metadata.
+        /// </summary>
+        private static async Task<Diagnostic[]> AnalyzeAsync(string source, string librarySource)
         {
             CSharpParseOptions parseOptions = CSharpParseOptions.Default.WithLanguageVersion(
                 LanguageVersion.CSharp9
@@ -1594,10 +1657,27 @@ using NovaSharp;
                 OutputKind.DynamicallyLinkedLibrary,
                 allowUnsafe: true
             );
+            List<MetadataReference> references = new List<MetadataReference>(
+                GetMetadataReferences()
+            );
+            if (librarySource != null)
+            {
+                CSharpCompilation library = CSharpCompilation.Create(
+                    "LuaInteropAnalyzerLibrary",
+                    new[] { CSharpSyntaxTree.ParseText(librarySource, parseOptions) },
+                    references,
+                    compilationOptions
+                );
+                using MemoryStream image = new MemoryStream();
+                EmitResult emitted = library.Emit(image);
+                ThrowIfCompilationHasErrors(emitted.Diagnostics);
+                references.Add(MetadataReference.CreateFromImage(image.ToArray()));
+            }
+
             CSharpCompilation compilation = CSharpCompilation.Create(
                 "LuaInteropAnalyzerFixture",
                 new[] { CSharpSyntaxTree.ParseText(source, parseOptions) },
-                GetMetadataReferences(),
+                references,
                 compilationOptions
             );
             ThrowIfCompilationHasErrors(compilation.GetDiagnostics());
