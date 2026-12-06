@@ -75,17 +75,26 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 StringComparer.Ordinal
             );
             bool isReferenceType = type.TypeKind == TypeKind.Class;
+            Dictionary<string, List<ISymbol>> owners = new Dictionary<string, List<ISymbol>>(
+                StringComparer.Ordinal
+            );
             foreach (ISymbol member in type.GetMembers())
             {
-                AddLuaMember(members, enums, member, isReferenceType, null, null, null);
+                AddLuaMember(members, enums, member, isReferenceType, null, owners);
             }
 
             // Members a base type binds are bound too. The most derived type that declares a
-            // Lua name owns it, as C# virtual dispatch and hiding pick the most derived member;
-            // the analyzer reports NS0004 when an unrelated base member shares the name, and
-            // NS0003 for a base member this type cannot reach.
-            Compilation compilation = context.SemanticModel.Compilation;
-            HashSet<string> ownedNames = new HashSet<string>(members.Keys, StringComparer.Ordinal);
+            // Lua name owns it, as C# virtual dispatch and hiding pick the most derived member,
+            // and a base overload the owners neither override nor hide joins their overloads.
+            // The analyzer reports NS0004 when an unrelated base member shares the name or an
+            // overload's argument counts overlap, and NS0003 for a base member this type cannot
+            // reach.
+            InheritedScope scope = new InheritedScope(
+                owners,
+                members,
+                context.SemanticModel.Compilation,
+                type
+            );
             for (
                 INamedTypeSymbol baseType = type.BaseType;
                 baseType != null && baseType.SpecialType != SpecialType.System_Object;
@@ -96,23 +105,31 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     string,
                     MemberModel
                 >(StringComparer.Ordinal);
+                Dictionary<string, List<ISymbol>> levelOwners = new Dictionary<
+                    string,
+                    List<ISymbol>
+                >(StringComparer.Ordinal);
                 foreach (ISymbol member in baseType.GetMembers())
                 {
-                    AddLuaMember(
-                        levelMembers,
-                        enums,
-                        member,
-                        isReferenceType,
-                        ownedNames,
-                        compilation,
-                        type
-                    );
+                    AddLuaMember(levelMembers, enums, member, isReferenceType, scope, levelOwners);
                 }
 
                 foreach (KeyValuePair<string, MemberModel> pair in levelMembers)
                 {
                     members[pair.Key] = pair.Value;
-                    ownedNames.Add(pair.Key);
+                }
+
+                foreach (KeyValuePair<string, List<ISymbol>> pair in levelOwners)
+                {
+                    List<ISymbol> existing;
+                    if (owners.TryGetValue(pair.Key, out existing))
+                    {
+                        existing.AddRange(pair.Value);
+                    }
+                    else
+                    {
+                        owners.Add(pair.Key, pair.Value);
+                    }
                 }
             }
 
@@ -131,19 +148,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         }
 
         /// <summary>
-        /// Adds a member's Lua bindings. For an inherited member, <paramref name="boundType"/>
-        /// is the <c>[LuaObject]</c> type and <paramref name="ownedNames"/> holds the Lua names
-        /// a more derived type already binds; the receiver is resolved only for a member that
-        /// has a Lua name, because base types such as <c>MonoBehaviour</c> declare many others.
+        /// Adds a member's Lua bindings and records it in <paramref name="bound"/> under each Lua
+        /// name it binds. For an inherited member, <paramref name="inherited"/> holds the Lua
+        /// names more derived types own; the receiver is resolved only for a member that has a
+        /// Lua name, because base types such as <c>MonoBehaviour</c> declare many others.
         /// </summary>
         private static void AddLuaMember(
             SortedDictionary<string, MemberModel> members,
             SortedDictionary<string, EnumModel> enums,
             ISymbol member,
             bool isReferenceType,
-            HashSet<string> ownedNames,
-            Compilation compilation,
-            INamedTypeSymbol boundType
+            InheritedScope inherited,
+            Dictionary<string, List<ISymbol>> bound
         )
         {
             if (member.IsImplicitlyDeclared || HasAttribute(member, AttributeNames.LuaIgnore))
@@ -156,17 +172,35 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             foreach (AttributeData attribute in member.GetAttributes())
             {
                 string luaName = GetLuaName(member, attribute);
-                if (luaName == null || (ownedNames != null && ownedNames.Contains(luaName)))
+                if (luaName == null)
                 {
                     continue;
+                }
+
+                MemberModel ownedGroup = null;
+                List<ISymbol> owners;
+                if (inherited != null && inherited.Owners.TryGetValue(luaName, out owners))
+                {
+                    if (
+                        !JoinsInheritedOverloads(member, owners)
+                        || !inherited.Members.TryGetValue(luaName, out ownedGroup)
+                        || ownedGroup.BindingKind != MemberBindingKind.Method
+                    )
+                    {
+                        continue;
+                    }
                 }
 
                 if (receiver == null)
                 {
                     receiver =
-                        boundType == null
+                        inherited == null
                             ? GetReceiver(member)
-                            : GetInheritedReceiver(compilation, boundType, member);
+                            : GetInheritedReceiver(
+                                inherited.Compilation,
+                                inherited.BoundType,
+                                member
+                            );
                     if (receiver == null)
                     {
                         // The analyzer reports NS0003 for an inherited member the type cannot reach.
@@ -181,6 +215,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     isReferenceType,
                     receiver
                 );
+                AddOwner(bound, luaName, member);
+                if (ownedGroup != null)
+                {
+                    // The analyzer reports NS0004 when the argument counts overlap.
+                    if (candidate.BindingKind == MemberBindingKind.Method)
+                    {
+                        ownedGroup.TryAddOverload(candidate);
+                    }
+
+                    continue;
+                }
+
                 MemberModel existing;
                 if (
                     !members.TryGetValue(luaName, out existing)
@@ -204,6 +250,126 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             {
                 AddReferencedEnums(member, enums);
             }
+        }
+
+        /// <summary>
+        /// Whether an inherited <paramref name="member"/> joins the overloads that more derived
+        /// <paramref name="owners"/> bind under its Lua name: it must be a method that shares an
+        /// owner's C# name, as C# overloads do, and no owner may override or hide it by declaring
+        /// the same parameter list. Any other member under an owned name is superseded (an owner
+        /// shares its C# name) or collides with the owners (NS0004).
+        /// </summary>
+        internal static bool JoinsInheritedOverloads(ISymbol member, List<ISymbol> owners)
+        {
+            IMethodSymbol method = member as IMethodSymbol;
+            if (method == null)
+            {
+                return false;
+            }
+
+            bool sharesName = false;
+            foreach (ISymbol owner in owners)
+            {
+                IMethodSymbol ownerMethod = owner as IMethodSymbol;
+                if (ownerMethod == null)
+                {
+                    if (owner.Name == method.Name)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                if (ownerMethod.Name != method.Name)
+                {
+                    continue;
+                }
+
+                if (HasSameParameters(ownerMethod, method))
+                {
+                    return false;
+                }
+
+                sharesName = true;
+            }
+
+            return sharesName;
+        }
+
+        private static bool HasSameParameters(IMethodSymbol left, IMethodSymbol right)
+        {
+            if (left.Parameters.Length != right.Parameters.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < left.Parameters.Length; i++)
+            {
+                if (
+                    left.Parameters[i].RefKind != right.Parameters[i].RefKind
+                    || !SymbolEqualityComparer.Default.Equals(
+                        left.Parameters[i].Type,
+                        right.Parameters[i].Type
+                    )
+                )
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Records that <paramref name="member"/> is bound under <paramref name="luaName"/>.
+        /// </summary>
+        internal static void AddOwner(
+            Dictionary<string, List<ISymbol>> owners,
+            string luaName,
+            ISymbol member
+        )
+        {
+            List<ISymbol> symbols;
+            if (!owners.TryGetValue(luaName, out symbols))
+            {
+                symbols = new List<ISymbol>();
+                owners.Add(luaName, symbols);
+            }
+
+            symbols.Add(member);
+        }
+
+        /// <summary>
+        /// What binding an inherited member needs: the Lua names and member groups more derived
+        /// types own, and the <c>[LuaObject]</c> type whose generated code reaches the member.
+        /// </summary>
+        private sealed class InheritedScope
+        {
+            public InheritedScope(
+                Dictionary<string, List<ISymbol>> owners,
+                SortedDictionary<string, MemberModel> members,
+                Compilation compilation,
+                INamedTypeSymbol boundType
+            )
+            {
+                Owners = owners;
+                Members = members;
+                Compilation = compilation;
+                BoundType = boundType;
+            }
+
+            /// <summary>Gets the members more derived types bind, by Lua name.</summary>
+            public Dictionary<string, List<ISymbol>> Owners { get; }
+
+            /// <summary>Gets the member groups more derived types bind, by Lua name.</summary>
+            public SortedDictionary<string, MemberModel> Members { get; }
+
+            /// <summary>Gets the compilation that resolves member accessibility.</summary>
+            public Compilation Compilation { get; }
+
+            /// <summary>Gets the <c>[LuaObject]</c> type whose generated code binds the member.</summary>
+            public INamedTypeSymbol BoundType { get; }
         }
 
         /// <summary>
@@ -249,7 +415,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             {
                 foreach (ISymbol other in between.GetMembers(member.Name))
                 {
-                    if (!other.IsOverride)
+                    // C# name lookup from the bound type skips members it cannot access.
+                    if (!other.IsOverride && compilation.IsSymbolAccessibleWithin(other, type))
                     {
                         return null;
                     }
@@ -510,12 +677,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return MemberModel.Unsupported(luaName);
             }
 
-            bool canRead = IsLuaVisibleAccessor(property, property.GetMethod);
+            bool canRead = HasLuaVisibleAccessor(property, setter: false);
             // A static member has no copied receiver, so value types can write it too.
             bool canWrite =
                 (isReferenceType || property.IsStatic)
-                && IsLuaVisibleAccessor(property, property.SetMethod)
-                && !property.SetMethod.IsInitOnly;
+                && HasLuaVisibleAccessor(property, setter: true);
             if (!canRead && !canWrite)
             {
                 return MemberModel.Unsupported(luaName);
@@ -674,6 +840,30 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static string GetReceiver(ISymbol member)
         {
             return member.IsStatic ? GetTypeSyntax(member.ContainingType) : "instance";
+        }
+
+        /// <summary>
+        /// Whether Lua can use a property's getter or setter. An override may declare one
+        /// accessor and inherit the other, which C# callers still use, so the search follows
+        /// the overridden properties to the one that declares the accessor.
+        /// </summary>
+        internal static bool HasLuaVisibleAccessor(IPropertySymbol property, bool setter)
+        {
+            for (
+                IPropertySymbol current = property;
+                current != null;
+                current = current.OverriddenProperty
+            )
+            {
+                IMethodSymbol accessor = setter ? current.SetMethod : current.GetMethod;
+                if (accessor != null)
+                {
+                    return IsLuaVisibleAccessor(current, accessor)
+                        && !(setter && accessor.IsInitOnly);
+                }
+            }
+
+            return false;
         }
 
         private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)

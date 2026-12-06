@@ -68,7 +68,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop only scans members declared inside a LuaObject type."
+                "Lua interop attributes belong on LuaObject types, where the analyzer checks them; a LuaObject type also binds the members its LuaObject base types declare."
             );
 
         public static readonly DiagnosticDescriptor InvalidAttributeArgument =

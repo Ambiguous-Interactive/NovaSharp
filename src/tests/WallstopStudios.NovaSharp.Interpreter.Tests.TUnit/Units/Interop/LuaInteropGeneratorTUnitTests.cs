@@ -1048,6 +1048,9 @@ using NovaSharp;
         [LuaMember(""armor"")]
         protected int Armor { get; set; } = 3;
 
+        [LuaMember(""shield"")]
+        public virtual int Shield { get; set; } = 2;
+
         [LuaMember(""damage"")]
         public virtual int Damage(int amount)
         {
@@ -1059,6 +1062,18 @@ using NovaSharp;
         public string Describe()
         {
             return ""unit"";
+        }
+
+        [LuaMember(""hit"")]
+        public virtual int Hit(int a)
+        {
+            return a;
+        }
+
+        [LuaMember(""hit"")]
+        public int Hit(int a, int b)
+        {
+            return a + b;
         }
     }
 
@@ -1074,6 +1089,9 @@ using NovaSharp;
         [LuaMember(""loot"")]
         public int Loot { get; set; } = 5;
 
+        [LuaMember(""shield"")]
+        public override int Shield => base.Shield * 10;
+
         [LuaMember(""damage"")]
         public override int Damage(int amount)
         {
@@ -1084,6 +1102,12 @@ using NovaSharp;
         public new string Describe()
         {
             return ""enemy"";
+        }
+
+        [LuaMember(""hit"")]
+        public override int Hit(int a)
+        {
+            return a * 10;
         }
     }
 
@@ -1100,6 +1124,12 @@ using NovaSharp;
     {
         [LuaMember(""phase"")]
         public int Phase { get; set; } = 1;
+
+        [LuaMember(""hit"")]
+        public int Hit(int a, int b, int c)
+        {
+            return a + b + c;
+        }
     }
 }
 ";

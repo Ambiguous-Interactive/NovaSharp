@@ -403,19 +403,41 @@ using NovaSharp;
         [LuaMember(""speed"")]
         public int Speed { get; set; }
     }
+
+    internal interface IScripted : ILuaObject
+    {
+    }
+
+    internal class IndirectManualApi : IScripted
+    {
+        public LuaValue CreateLuaValue(LuaEngine engine) { return default; }
+    }
+
+    [LuaObject]
+    internal partial class FromIndirectApi : IndirectManualApi
+    {
+        [LuaMember(""mana"")]
+        public int Mana { get; set; }
+    }
 }
 "
                 )
                 .ConfigureAwait(false);
 
             // HeroApi inherits UnitApi's generated binding (#347); only the hand-written
-            // ManualApi binding would be hidden.
-            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            // bindings, including one through a derived interface, would be hidden.
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 3).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
             await Assert.That(messages).Contains("a static LuaObject type").ConfigureAwait(false);
             await Assert
                 .That(messages)
                 .Contains("a base type 'Fixtures.ManualApi' that implements ILuaObject by hand")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains(
+                    "a base type 'Fixtures.IndirectManualApi' that implements ILuaObject by hand"
+                )
                 .ConfigureAwait(false);
             await Assert.That(messages).DoesNotContain("Fixtures.UnitApi").ConfigureAwait(false);
         }
@@ -488,6 +510,61 @@ using NovaSharp;
                 .Contains("inherited member 'UnitApi.Shield'")
                 .ConfigureAwait(false);
             await Assert.That(messages).Contains("'speed'").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerJoinsInheritedOverloadsAndIgnoresInaccessibleShadows()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class UnitApi
+    {
+        [LuaMember(""hit"")]
+        public virtual int Hit(int amount) { return amount; }
+
+        [LuaMember(""hit"")]
+        public int Hit(int amount, int times) { return amount * times; }
+
+        [LuaMember(""zap"")]
+        public int Zap(int amount) { return amount; }
+
+        [LuaMember(""armor"")]
+        protected int Armor { get; set; }
+    }
+
+    internal class SquadMember : UnitApi
+    {
+        private new int Armor() { return 0; }
+    }
+
+    [LuaObject]
+    internal partial class HeroApi : SquadMember
+    {
+        [LuaMember(""hit"")]
+        public override int Hit(int amount) { return amount * 2; }
+
+        [LuaMember(""hit"")]
+        public int Hit(int amount, int times, int bonus) { return amount * times + bonus; }
+
+        [LuaMember(""zap"")]
+        public int Zap(int amount, int bonus = 1) { return amount + bonus; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // UnitApi's Hit(int, int) joins HeroApi's overloads and its Hit(int) is overridden;
+            // SquadMember's private Armor does not shadow the protected property for HeroApi.
+            // Only Zap(int) collides, because HeroApi's Zap accepts one argument too.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(CombineMessages(diagnostics)).Contains("'zap'").ConfigureAwait(false);
         }
 
         [Test]

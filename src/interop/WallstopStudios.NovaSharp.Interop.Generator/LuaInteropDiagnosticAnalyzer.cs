@@ -155,11 +155,21 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     continue;
                 }
 
+                // A [LuaObject] base's interfaces are skipped above, so any ILuaObject reached
+                // through this type's own interface list was implemented by hand.
                 foreach (INamedTypeSymbol implemented in baseType.Interfaces)
                 {
                     if (IsNovaSharpType(implemented, "ILuaObject"))
                     {
                         return baseType;
+                    }
+
+                    foreach (INamedTypeSymbol inherited in implemented.AllInterfaces)
+                    {
+                        if (IsNovaSharpType(inherited, "ILuaObject"))
+                        {
+                            return baseType;
+                        }
                     }
                 }
             }
@@ -169,16 +179,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         /// <summary>
         /// Checks the members a <c>[LuaObject]</c> type inherits. The most derived type that
-        /// declares a Lua name owns it; a base member under that name must override or hide the
-        /// owning member's C# name (NS0004 otherwise), and every inherited member the type binds
-        /// must be reachable from its generated code (NS0003 otherwise).
+        /// declares a Lua name owns it; a base member under that name must share an owning
+        /// member's C# name (NS0004 otherwise), and a base overload the owners neither override
+        /// nor hide joins their overloads, so its argument counts must not overlap theirs (NS0004
+        /// otherwise). Every inherited member the type binds must be reachable from its generated
+        /// code (NS0003 otherwise).
         /// </summary>
         private static void AnalyzeInheritedMembers(
             SymbolAnalysisContext context,
             INamedTypeSymbol type
         )
         {
-            Dictionary<string, HashSet<string>> owners = new Dictionary<string, HashSet<string>>(
+            Dictionary<string, List<ISymbol>> owners = new Dictionary<string, List<ISymbol>>(
                 StringComparer.Ordinal
             );
             AddOwnedLuaNames(type, owners);
@@ -188,7 +200,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 baseType = baseType.BaseType
             )
             {
-                Dictionary<string, HashSet<string>> level = new Dictionary<string, HashSet<string>>(
+                Dictionary<string, List<ISymbol>> level = new Dictionary<string, List<ISymbol>>(
                     StringComparer.Ordinal
                 );
                 foreach (ISymbol member in baseType.GetMembers())
@@ -209,10 +221,27 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             continue;
                         }
 
-                        HashSet<string> ownerNames;
-                        if (owners.TryGetValue(luaName, out ownerNames))
+                        List<ISymbol> ownerSymbols;
+                        if (owners.TryGetValue(luaName, out ownerSymbols))
                         {
-                            if (!ownerNames.Contains(member.Name))
+                            bool collides = !SharesName(ownerSymbols, member.Name);
+                            if (
+                                !collides
+                                && LuaInteropSourceGenerator.JoinsInheritedOverloads(
+                                    member,
+                                    ownerSymbols
+                                )
+                            )
+                            {
+                                collides = !CanOverloadByArgumentCount(ownerSymbols, member);
+                            }
+                            else if (!collides)
+                            {
+                                // An owner overrides or hides this member.
+                                continue;
+                            }
+
+                            if (collides)
                             {
                                 context.ReportDiagnostic(
                                     Diagnostic.Create(
@@ -222,9 +251,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                                         luaName
                                     )
                                 );
+                                continue;
                             }
-
-                            continue;
                         }
 
                         if (
@@ -249,20 +277,41 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             );
                         }
 
-                        AddOwnedLuaName(level, luaName, member.Name);
+                        LuaInteropSourceGenerator.AddOwner(level, luaName, member);
                     }
                 }
 
-                foreach (KeyValuePair<string, HashSet<string>> pair in level)
+                foreach (KeyValuePair<string, List<ISymbol>> pair in level)
                 {
-                    owners[pair.Key] = pair.Value;
+                    List<ISymbol> existing;
+                    if (owners.TryGetValue(pair.Key, out existing))
+                    {
+                        existing.AddRange(pair.Value);
+                    }
+                    else
+                    {
+                        owners.Add(pair.Key, pair.Value);
+                    }
                 }
             }
         }
 
+        private static bool SharesName(List<ISymbol> symbols, string name)
+        {
+            foreach (ISymbol symbol in symbols)
+            {
+                if (symbol.Name == name)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void AddOwnedLuaNames(
             INamedTypeSymbol type,
-            Dictionary<string, HashSet<string>> owners
+            Dictionary<string, List<ISymbol>> owners
         )
         {
             foreach (ISymbol member in type.GetMembers())
@@ -277,26 +326,10 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     string luaName = GetLuaName(member, attribute);
                     if (luaName != null)
                     {
-                        AddOwnedLuaName(owners, luaName, member.Name);
+                        LuaInteropSourceGenerator.AddOwner(owners, luaName, member);
                     }
                 }
             }
-        }
-
-        private static void AddOwnedLuaName(
-            Dictionary<string, HashSet<string>> owners,
-            string luaName,
-            string clrName
-        )
-        {
-            HashSet<string> names;
-            if (!owners.TryGetValue(luaName, out names))
-            {
-                names = new HashSet<string>(StringComparer.Ordinal);
-                owners.Add(luaName, names);
-            }
-
-            names.Add(clrName);
         }
 
         private static bool IsNovaSharpType(ITypeSymbol type, string name)
@@ -991,20 +1024,13 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         {
             // Mirrors the generator: an accessor with a narrower modifier is hidden, and an
             // instance setter on a value type would write a copy.
-            if (IsLuaVisibleAccessor(property, property.GetMethod))
+            if (LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: false))
             {
                 return true;
             }
 
-            return IsLuaVisibleAccessor(property, property.SetMethod)
-                && !property.SetMethod.IsInitOnly
+            return LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: true)
                 && (property.IsStatic || !property.ContainingType.IsValueType);
-        }
-
-        private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)
-        {
-            return accessor != null
-                && accessor.DeclaredAccessibility == property.DeclaredAccessibility;
         }
 
         private static void AnalyzePropertySignature(

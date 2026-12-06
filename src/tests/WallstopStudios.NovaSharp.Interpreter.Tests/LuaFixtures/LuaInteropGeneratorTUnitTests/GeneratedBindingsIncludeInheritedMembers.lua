@@ -23,6 +23,21 @@ expect(boss:damage(5), 90)
 expect(boss:describe(), "enemy")
 expect(unit:describe(), "unit")
 
+-- Overloads join across the hierarchy by argument count: BossApi adds hit(a, b, c),
+-- EnemyApi's override of hit(a) replaces UnitApi's, and UnitApi's hit(a, b) remains.
+expect(boss:hit(1), 10)
+expect(boss:hit(1, 2), 3)
+expect(boss:hit(1, 2, 3), 6)
+expect(unit:hit(1), 1)
+local ok, message = pcall(unit.hit, unit, 1, 2, 3)
+expect(ok, false)
+assert(string.find(message, "expects 1 or 2 argument(s)", 1, true), message)
+
+-- EnemyApi overrides only shield's getter; the setter it inherits stays writable.
+expect(boss.shield, 20)
+boss.shield = 3
+expect(boss.shield, 30)
+
 -- A protected base property is reachable; derived members bind beside inherited ones.
 expect(boss.armor, 3)
 boss.armor = 4
