@@ -332,7 +332,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             try
             {
                 Write(string.Concat(line, "\n"));
-                if (flush && _streamWriterInstance != null)
+
+                // An auto-flushing handle already flushed the whole line inside Write.
+                if (flush && !_autoFlush && _streamWriterInstance != null)
                 {
                     FlushPendingSurrogate(_streamWriterInstance);
                     _streamWriterInstance.Flush();
@@ -351,8 +353,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         /// <summary>
         /// Flushes text this handle buffered, for engine disposal. A handle Lua never wrote
-        /// through is left alone, and a stream the host already disposed is skipped: the engine
-        /// does not own host streams, and the buffered text has nowhere to go.
+        /// through is left alone, and stream failures are ignored, as the C runtime ignores them
+        /// when reference Lua exits; scripts observe them through <c>file:flush</c>.
         /// </summary>
         internal void FlushBufferedOutput()
         {
@@ -366,9 +368,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 FlushPendingSurrogate(_streamWriterInstance);
                 _streamWriterInstance.Flush();
             }
-            catch (ObjectDisposedException)
+            catch (Exception ex)
+                when (ex is IOException
+                    || ex is ObjectDisposedException
+                    || ex is NotSupportedException
+                    || ex is UnauthorizedAccessException
+                )
             {
-                // The host disposed its stream before the engine.
+                // The host stream failed or was disposed first; the text has nowhere to go.
             }
         }
 

@@ -304,9 +304,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
-        public async Task DisposeFlushesStandardErrorWhenStandardOutputFails(
-            LuaCompatibilityVersion version
-        )
+        public async Task DisposeIgnoresStandardOutputFailures(LuaCompatibilityVersion version)
         {
             using FailingWriteStream output = new FailingWriteStream();
             using MemoryStream error = new MemoryStream();
@@ -317,26 +315,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 StandardError = error,
             };
 
-            using LuaEngine lua = LuaEngine.Create(options);
+            LuaEngine lua = LuaEngine.Create(options);
             LuaValue fixtureResult = RunCallbackFixture(lua);
             long bufferedErrorLength = error.Length;
-            IOException failure = null;
-            try
-            {
-                lua.Dispose();
-            }
-            catch (IOException ex)
-            {
-                failure = ex;
-            }
+            lua.Dispose();
 
             await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
             await Assert.That(bufferedErrorLength).IsEqualTo(0L).ConfigureAwait(false);
-            await Assert.That(failure).IsNotNull().ConfigureAwait(false);
-            await Assert
-                .That(failure.Message)
-                .IsEqualTo(FailingWriteStream.FailureMessage)
-                .ConfigureAwait(false);
+            await Assert.That(output.WriteAttempts).IsGreaterThan(0).ConfigureAwait(false);
             await Assert
                 .That(Encoding.UTF8.GetString(error.ToArray()))
                 .IsEqualTo("err")
@@ -1551,16 +1537,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         private sealed class FailingWriteStream : MemoryStream
         {
-            internal const string FailureMessage = "host stdout failed";
+            internal int WriteAttempts { get; private set; }
 
             public override void Write(byte[] buffer, int offset, int count)
             {
-                throw new IOException(FailureMessage);
+                WriteAttempts++;
+                throw new IOException("host stdout failed");
             }
 
             public override void Write(ReadOnlySpan<byte> buffer)
             {
-                throw new IOException(FailureMessage);
+                WriteAttempts++;
+                throw new IOException("host stdout failed");
             }
         }
 

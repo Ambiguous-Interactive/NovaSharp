@@ -116,10 +116,14 @@ errors share the print sink and now reach captured standard output;
 [#342](https://github.com/Ambiguous-Interactive/NovaSharp/issues/342) tracks
 sending them to stderr.
 
-CodeRabbit's re-review found that one failing flush stopped `Dispose` before the
-other outputs. `FlushOutputFiles` now attempts every output and rethrows the
-first failure (`DisposeFlushesStandardErrorWhenStandardOutputFails` fails on
-every version without it). Its other point, that `print` should share
+CodeRabbit's re-reviews found that one failing flush stopped `Dispose` before
+the other outputs, and that a stream failure `print` had ignored could resurface
+from `Dispose` after a successful run. `Dispose` now flushes every output and
+ignores stream failures, as the C runtime does when reference Lua exits; scripts
+that must observe failures call `io.flush()` first. `DisposeIgnoresStandardOutputFailures`
+covers both, and an auto-flushing `print` no longer flushes twice. The second
+reviewer approved the committed state before this change; its remaining nit
+(`Dispose` throwing with nothing buffered) is resolved by it. Its other point, that `print` should share
 `io.stdout` when `StandardOutput` is null, predates this PR and would change
 `Console.SetOut` and Unity log capture, so it joins #342.
 
@@ -138,7 +142,7 @@ still recorded it as not loaded; the manifest now requires it for B0Samples.
   with 0 failures, `./scripts/quality/analyzer-report.sh` passed the manifest
   check, and PR CI passed every check.
 - After the second review round: `./scripts/test/quick.sh --full` passed 16,877
-  with 0 failures; facade suites passed 139. After the CodeRabbit fix, facade
+  with 0 failures; facade suites passed 139. After the CodeRabbit fixes, facade
   suites passed 144 and `./scripts/test/quick.sh --full` passed 16,882 with 0
   failures.
 - RemoteDebugger TUnit suite: 74 passed, 0 failed.

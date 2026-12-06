@@ -409,9 +409,10 @@ namespace NovaSharp
         /// invalidates handles created by the engine. Host streams are not disposed.
         /// </summary>
         /// <remarks>
-        /// When a host stream fails while flushing, the other outputs are still flushed and the
-        /// first failure is rethrown, as <see cref="System.IO.StreamWriter"/> disposal does. The
-        /// engine is disposed either way; a second call does nothing.
+        /// A host stream that fails or was already disposed does not stop the other outputs, and
+        /// its failure is ignored, as the C runtime ignores flush failures when reference Lua
+        /// exits. A script that must observe them calls <c>io.flush()</c> or
+        /// <c>file:flush()</c> first. A second call does nothing.
         /// </remarks>
         public void Dispose()
         {

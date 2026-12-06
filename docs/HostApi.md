@@ -81,9 +81,10 @@ the engine never disposes a host stream.
   handler) write `StandardError`.
 - `LuaEngine.Dispose` flushes text buffered in `io.stdout`, `io.stderr`, and
   the default output file, so output a script buffered with `setvbuf("full")`
-  reaches the host stream. A host stream that was already disposed is skipped.
-  If a host stream fails, the other outputs are still flushed and the first
-  failure is rethrown.
+  reaches the host stream. A failing or already disposed host stream does not
+  stop the other outputs, and its failure is ignored, as reference Lua ignores
+  flush failures at exit. Scripts that must observe failures call `io.flush()`
+  first.
 
 Without the `io` library (a `Modules` set without `Io`, or Unity, whose
 platform accessor strips `io` and `os`), only `print`, `warn`, and `loadfile`

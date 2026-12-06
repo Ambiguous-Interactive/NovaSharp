@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
     using System;
     using System.IO;
-    using System.Runtime.ExceptionServices;
     using System.Security;
     using System.Text;
     using global::NovaSharp;
@@ -140,8 +139,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Flushes text buffered in <c>io.stdout</c>, <c>io.stderr</c>, and the default output
         /// file, as reference Lua's C runtime does when the interpreter exits. Absent, closed, and
-        /// unwritten handles, and host streams that were already disposed, are skipped. Every
-        /// output is attempted; the first stream failure is rethrown after the rest are flushed.
+        /// unwritten handles are skipped, and a failing stream does not stop the others: stream
+        /// failures are ignored, as they are when reference Lua exits.
         /// </summary>
         /// <param name="script">Script whose output files are flushed.</param>
         internal static void FlushOutputFiles(Script script)
@@ -152,17 +151,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             FileUserDataBase stderr = AsFile(r.Get(StandardFileKey(StandardFileType.StdErr)));
             FileUserDataBase output = AsFile(r.Get(DefaultFileKey(StandardFileType.StdOut)));
 
-            Exception failure = null;
-            FlushBuffered(stdout, ref failure);
-            FlushBuffered(stderr, ref failure);
+            FlushBuffered(stdout);
+            FlushBuffered(stderr);
             if (!ReferenceEquals(output, stdout) && !ReferenceEquals(output, stderr))
             {
-                FlushBuffered(output, ref failure);
-            }
-
-            if (failure != null)
-            {
-                ExceptionDispatchInfo.Capture(failure).Throw();
+                FlushBuffered(output);
             }
         }
 
@@ -173,24 +166,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 : null;
         }
 
-        private static void FlushBuffered(FileUserDataBase file, ref Exception failure)
+        private static void FlushBuffered(FileUserDataBase file)
         {
-            if (!(file is StreamFileUserDataBase stream))
-            {
-                return;
-            }
-
-            try
+            if (file is StreamFileUserDataBase stream)
             {
                 stream.FlushBufferedOutput();
-            }
-            catch (Exception ex)
-                when (ex is IOException
-                    || ex is NotSupportedException
-                    || ex is UnauthorizedAccessException
-                )
-            {
-                failure ??= ex;
             }
         }
 
