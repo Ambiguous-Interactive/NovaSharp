@@ -103,6 +103,33 @@ The review-round commit fixes:
 Not verified: whether IL2CPP removes the box from `instance == null` on an
 unconstrained generic `T` in `CreateObject`. RyuJIT removes it for value types.
 
+A second, fresh sub-agent verified the review-round commit. It probed every
+accessor shape across classes, structs, readonly structs, records, and record
+structs, and found that the analyzer reports exactly what the generator drops.
+It also confirmed the derived-type check through generic bases, plain
+intermediates, and metadata-only bases, and checked both signed zeros. It
+requested one fix, and CodeRabbit independently reported its method half:
+
+- **Explicit interface implementations got no diagnostic.** A method was
+  dropped silently, because the generator binds only `MethodKind.Ordinary`.
+  A property made the generator emit `instance.Fixtures.IHas.X`, which fails
+  to compile. The analyzer now reports `NS0003` for every non-ordinary
+  `[LuaMember]` method (explicit implementations, operators, conversions, and
+  accessors, all of which were silently dropped inside a `[LuaObject]`) and for
+  explicit interface properties, and the generator omits those properties. The
+  new analyzer test failed on the previous analyzer with four diagnostics, not
+  the expected NS0003s.
+- **A base that implements `ILuaObject` by hand** is now treated like a
+  `[LuaObject]` base.
+- **Docs and fixture:** the table names the shapes that report no usable
+  accessor, and the overload fixture shows `move(1, nil)` selecting the two- to
+  three-argument overload.
+
+The `-0` golden cannot fail on .NET 8, whose `"R"` already prints `-0`. It
+locks the output, while the .NET Framework path is covered only by the explicit
+branch. A non-partial static `[LuaObject]` reports both `NS0001` and `NS0003`;
+both are true.
+
 ## Verification
 
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
@@ -140,6 +167,12 @@ unconstrained generic `T` in `CreateObject`. RyuJIT removes it for value types.
   edits are invisible to it. Use `--full` after changing tests.
 - The naming audit scans C# inside test string literals; a fixture's public
   PascalCase field failed pre-commit.
+- Local pre-commit passed while CI's `lint` job failed on the same spelling
+  finding: pre-commit ran `spelling_audit.py --write-log`, which succeeds with
+  findings, while CI runs the enforcing mode. Pre-commit now fails when the
+  refreshed log lists any finding (probed with a scratch typo: exit 1, then 0
+  once removed), and the ci-workflow skill no longer calls the audit
+  auto-fixing.
 - Running the full suite, a reviewer build, and pre-commit together exhausted
   memory (ENOMEM while reading files). Run heavyweight gates one at a time.
 - `origin` is an SSH fork with no key in this container; the upstream remote is
