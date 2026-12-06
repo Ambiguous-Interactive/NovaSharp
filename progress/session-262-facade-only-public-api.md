@@ -211,9 +211,11 @@ first among named frames. Its callers are `CallStackItem.Reset`'s `LocalScope`
 clearing and `FastStack<LuaValue>.RemoveLast`, while the cold-field writes are
 negligible. The full table and profile caveats are in
 [#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307#issuecomment-7448122312).
-`main` measures fib at about 330–340 ms and Hanoi at about 5.3–5.4 ms, so the
-facade cutover did not change performance. The PR's Phase A0 gate also reported
-0 failures across 50 rows.
+`main` measures fib at about 330–340 ms and Hanoi at about 5.3–5.4 ms. That is
+close to PLAN.md's pre-cutover 332 ms and 5.24 ms, but these runs compare
+experiment 3 with post-cutover `main`, not the cutover with its predecessor.
+So no clear change from the cutover was observed, which is weaker than showing
+there was none. The PR's Phase A0 gate reported 0 failures across 50 rows.
 
 `scratch/CpuProbe` now runs through the facade (`LuaEngine.Compile`), because
 the legacy `Script` API it used is internal.
