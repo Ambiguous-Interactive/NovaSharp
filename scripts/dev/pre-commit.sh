@@ -532,6 +532,12 @@ update_spelling_audit_log() {
   if run_python tools/SpellingAudit/spelling_audit.py --write-log docs/audits/spelling_audit.log 2>/dev/null; then
     if [ -f docs/audits/spelling_audit.log ]; then
       git_add_with_retry docs/audits/spelling_audit.log
+      # --write-log succeeds with findings, but CI's "Enforce spelling conventions" fails on any.
+      if grep -q '^## Outstanding Findings' docs/audits/spelling_audit.log; then
+        sed -n '/^## Outstanding Findings/,$p' docs/audits/spelling_audit.log >&2
+        printf '%s\n' "[pre-commit] ERROR: Spelling audit found issues, which fail CI. Fix the words above or allowlist a justified term." >&2
+        exit 1
+      fi
     fi
   else
     warn "Spelling audit failed (codespell may not be installed). Run 'pip install -r requirements.tooling.txt' to enable."
