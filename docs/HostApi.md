@@ -43,6 +43,13 @@ global name, so a host can bind any number of instances under names it chooses.
 [`GeneratedInteropSample.cs`](../src/samples/WallstopStudios.NovaSharp.B0Samples/GeneratedInteropSample.cs)
 is a complete consumer.
 
+Two limits remain. Lua calls bound methods with a dot (`player.damage(25)`); a
+colon call passes the object as an extra argument and fails the arity check
+([#345](https://github.com/Ambiguous-Interactive/NovaSharp/issues/345)). The
+Unity package does not ship the generator yet, because Unity loads only
+generators built against its own Roslyn version
+([#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344)).
+
 ### Bindable shapes
 
 Generated dispatch is direct and allocation-free: no reflection and no
@@ -55,7 +62,7 @@ analyzer rejects the others at build time.
 | Instance methods, properties, fields | Bound. On value types, only `readonly` methods and reads are bound, because the bound value holds a copy.                                                                                                             |
 | Optional parameters                  | Bound. A missing argument or `nil` selects the exact C# default, including `null`, enum, `default(T)`, and `[Optional]` defaults, as `luaL_opt*` does in reference Lua.                                               |
 | Overloads sharing one Lua name       | Bound when their Lua argument counts do not overlap; dispatch selects one by count. Overlapping overloads report `NS0004`: give them distinct Lua names.                                                              |
-| Static methods, properties, fields   | Bound. Every bound value of the type reaches them, as Lua class tables share class members, and writes go to the static member. A static class cannot be bound; bind an instance of a type that declares the statics. |
+| Static methods, properties, fields   | Bound. Every bound value of the type reaches them, as Lua class tables share class members, and writes go to the static member. A static class cannot be bound; bind an instance of a type that declares the static members. |
 | Constant members                     | Bound as read-only values.                                                                                                                                                                                            |
 | Constructors                         | Not bound: the facade binds instances, not types. Let Lua create objects through a factory, such as `lua.CreateCallback((ctx, args) => ctx.Engine.CreateObject(new Player()))`.                                       |
 | Indexers and arrays                  | Rejected (`NS0003`). Lua's 1-based keys have no single correct mapping to C# indexes; bind explicit get and set methods.                                                                                              |
