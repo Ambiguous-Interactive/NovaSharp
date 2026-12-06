@@ -99,6 +99,9 @@ NovaSharp.LuaEngineOptions.Print -> System.Action<System.String>
 NovaSharp.LuaEngineOptions.Random -> NovaSharp.ILuaRandomProvider
 NovaSharp.LuaEngineOptions.Sandbox -> NovaSharp.LuaSandboxOptions
 NovaSharp.LuaEngineOptions.ScriptCacheMaxEntries -> System.Int32
+NovaSharp.LuaEngineOptions.StandardError -> System.IO.Stream
+NovaSharp.LuaEngineOptions.StandardInput -> System.IO.Stream
+NovaSharp.LuaEngineOptions.StandardOutput -> System.IO.Stream
 NovaSharp.LuaEngineOptions.Time -> NovaSharp.ILuaTimeProvider
 NovaSharp.LuaEngineOptions.Version -> NovaSharp.LuaVersion
 NovaSharp.LuaException

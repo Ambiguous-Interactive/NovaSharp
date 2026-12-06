@@ -1,6 +1,7 @@
 namespace NovaSharp
 {
     using System;
+    using System.IO;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
     /// <summary>
@@ -37,6 +38,9 @@ namespace NovaSharp
             Time = defaults.Time;
             Random = defaults.Random;
             Print = defaults.Print;
+            StandardInput = defaults.StandardInput;
+            StandardOutput = defaults.StandardOutput;
+            StandardError = defaults.StandardError;
             EnableScriptCaching = defaults.EnableScriptCaching;
             ScriptCacheMaxEntries = defaults.ScriptCacheMaxEntries;
         }
@@ -90,6 +94,36 @@ namespace NovaSharp
         /// Gets or sets the print handler used by Lua print/debug output.
         /// </summary>
         public Action<string> Print { get; set; }
+
+        /// <summary>
+        /// Gets or sets the stream that Lua reads as standard input (<c>io.stdin</c>,
+        /// <c>io.read</c>, and <c>loadfile</c> or <c>dofile</c> without a file name).
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> uses the platform's standard input. The engine reads from the
+        /// stream but never disposes it.
+        /// </remarks>
+        public Stream StandardInput { get; set; }
+
+        /// <summary>
+        /// Gets or sets the stream that Lua writes as standard output (<c>io.stdout</c> and
+        /// <c>io.write</c>).
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> uses the platform's standard output. <c>print</c> is routed
+        /// through <see cref="Print"/> instead. The engine writes to the stream but never disposes it.
+        /// </remarks>
+        public Stream StandardOutput { get; set; }
+
+        /// <summary>
+        /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c> and
+        /// <c>warn</c> output without a <c>_WARN</c> handler).
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> uses the platform's standard error. The engine writes to the
+        /// stream but never disposes it.
+        /// </remarks>
+        public Stream StandardError { get; set; }
 
         /// <summary>
         /// Gets or sets whether per-engine script compilation caching is enabled.

@@ -555,6 +555,10 @@ namespace NovaSharp
                 scriptOptions.DebugPrint = options.Print;
             }
 
+            scriptOptions.Stdin = options.StandardInput;
+            scriptOptions.Stdout = options.StandardOutput;
+            scriptOptions.Stderr = options.StandardError;
+
             return scriptOptions;
         }
 

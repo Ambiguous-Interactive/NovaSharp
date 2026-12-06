@@ -7,6 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     using System.Linq;
     using System.Reflection;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -165,6 +166,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             await Assert
                 .That(uncaughtSpin.GetType())
                 .IsEqualTo(typeof(LuaRuntimeException))
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task StandardStreamsRouteIoLibrary(LuaCompatibilityVersion version)
+        {
+            using MemoryStream input = new MemoryStream(
+                Encoding.UTF8.GetBytes("first line\nsecond line\n")
+            );
+            using MemoryStream output = new MemoryStream();
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardInput = input,
+                StandardOutput = output,
+                StandardError = error,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(Encoding.UTF8.GetString(output.ToArray()))
+                .IsEqualTo("out:first line")
+                .ConfigureAwait(false);
+            await Assert
+                .That(Encoding.UTF8.GetString(error.ToArray()))
+                .IsEqualTo("err:second line")
+                .ConfigureAwait(false);
+            await Assert.That(output.CanWrite).IsTrue().ConfigureAwait(false);
+            await Assert.That(input.CanRead).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task OptionsCopyConstructorCopiesStandardStreams()
+        {
+            using MemoryStream input = new MemoryStream();
+            using MemoryStream output = new MemoryStream();
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions source = new LuaEngineOptions
+            {
+                StandardInput = input,
+                StandardOutput = output,
+                StandardError = error,
+            };
+
+            LuaEngineOptions copy = new LuaEngineOptions(source);
+
+            await Assert.That(copy.StandardInput).IsSameReferenceAs(input).ConfigureAwait(false);
+            await Assert.That(copy.StandardOutput).IsSameReferenceAs(output).ConfigureAwait(false);
+            await Assert.That(copy.StandardError).IsSameReferenceAs(error).ConfigureAwait(false);
+            await Assert
+                .That(LuaEngineOptions.Default.StandardOutput)
+                .IsNull()
                 .ConfigureAwait(false);
         }
 
