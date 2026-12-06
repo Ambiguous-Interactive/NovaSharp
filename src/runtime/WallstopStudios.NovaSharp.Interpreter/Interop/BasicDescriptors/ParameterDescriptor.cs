@@ -48,14 +48,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
         public bool IsVarArgs { get; private set; }
 
         /// <summary>
-        /// Gets a value indicating whether this instance has been restricted.
-        /// </summary>
-        public bool HasBeenRestricted
-        {
-            get { return _originalType != null; }
-        }
-
-        /// <summary>
         /// Gets the original type of the parameter before any restriction has been applied.
         /// </summary>
         public Type OriginalType

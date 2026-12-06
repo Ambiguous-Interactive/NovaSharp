@@ -334,7 +334,7 @@ $auditData = @(
         Class  = 'Defect'
         Status = 'Needs reproduction'
         Owner  = 'Tooling'
-        Note   = 'Hardwire generator must skip implicit operators under Unity; add filter and regression tests'
+        Note   = 'Obsolete: Hardwire was removed (#332); the [LuaObject] generator binds only annotated members'
     }
     [pscustomobject]@{
         Number = 253

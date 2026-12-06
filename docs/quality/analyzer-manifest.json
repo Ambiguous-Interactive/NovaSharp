@@ -197,9 +197,12 @@
     },
     {
       "assembly": "WallstopStudios.NovaSharp.Interop.Generator",
-      "expectation": "not-loaded",
+      "expectation": "loaded",
+      "requiredProjects": [
+        "WallstopStudios.NovaSharp.B0Samples"
+      ],
       "role": "interop",
-      "reason": "The test project references the generator as a library; LuaInteropAnalyzerTUnitTests and LuaInteropGeneratorTUnitTests exercise its analyzer and generator contracts directly. Packaged consumers load it from analyzers/dotnet/cs."
+      "reason": "B0Samples consumes the [LuaObject] generator as an analyzer, as hosts do. The test project references it as a library; LuaInteropAnalyzerTUnitTests and LuaInteropGeneratorTUnitTests exercise its analyzer and generator contracts directly. Packaged consumers load it from analyzers/dotnet/cs."
     }
   ]
 }

@@ -26,11 +26,13 @@ constructors, and the `GetClrVisibility` helpers) existed only to feed it.
 
 Comparing the removed tests with the generator showed what Hardwire bound that
 the `[LuaObject]` generator does not: static members and indexers (the analyzer
-reports `NS0003`), overloads sharing a Lua name (`NS0004`), optional parameters
-(bound as required: the generated dispatch checks `args.Length != N`),
-constructors, and constant members. All fail at build time rather than at run
-time. [#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)
-tracks a decision for each.
+reports `NS0003`), overloads sharing a Lua name (`NS0004`), optional parameters,
+constructors, and constant members.
+[#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336) tracks a
+decision for each. Optional parameters were the one silent gap: the analyzer
+accepted them, but generated dispatch requires the exact argument count, so a
+C# default was ignored and Lua callers got an arity error at run time. The
+analyzer now reports `NS0003` for them.
 
 ## Slice
 
@@ -66,6 +68,36 @@ tracks a decision for each.
   removing reflection interop machinery hosts can no longer reach
   ([#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339)).
 
+## Review round
+
+An independent adversarial review of the branch found no blockers. It found
+seven should-fix items, all addressed in this PR:
+
+- The optional-parameter gap above (docs claimed the analyzer rejected them).
+  `AnalyzerReportsOptionalParameters` covers default values and `[Optional]`.
+- `print` bypassed `StandardOutput`. It now writes through `io.stdout`'s handle
+  when `Print` is null, so `print` and `io.write` stay ordered as in reference
+  Lua; without `io`, a dedicated handle is used.
+- Buffered `io.write` output was lost on dispose. `LuaEngine.Dispose` now
+  flushes `io.stdout`, `io.stderr`, and the default output once.
+- Unusable streams failed inside `IoModule` with an error that did not name the
+  option. `LuaEngine.Create` now validates `CanRead`/`CanWrite` and names the
+  option.
+- The Unity limitation (the limited platform accessor strips `io`) is
+  documented in `docs/HostApi.md`, and
+  [#341](https://github.com/Ambiguous-Interactive/NovaSharp/issues/341) tracks
+  a standard-handle-only `io` for limited platforms.
+- New NovaSharp-only fixtures cover `print` capture and ordering, `print`
+  without `io`, the dispose flush (asserting the stream is empty before
+  dispose), Lua 5.4+ `warn`, and `loadfile()` from `StandardInput`. With the
+  previous `LuaEngine` the print and flush tests fail on all five versions.
+- Agent guidance and forward-looking docs that still named removed APIs were
+  corrected. Dated coverage and migration snapshots were left as history.
+
+CI's `analyzer-report` job failed on the first push. B0Samples now loads the
+interop generator as an analyzer, and `docs/quality/analyzer-manifest.json`
+still recorded it as not loaded; the manifest now requires it for B0Samples.
+
 ## Verification
 
 - `./scripts/build/quick.sh --all`: 0 warnings, 0 errors.
@@ -73,6 +105,9 @@ tracks a decision for each.
   0 failed (17,018 on `main`; the difference is the deleted Hardwire tests).
 - Facade suites (`-c NovaSharpFacade`): 115 passed after the stream options
   landed.
+- After the review round: `./scripts/test/quick.sh --full` passed 16,862 with
+  0 failures, and `./scripts/quality/analyzer-report.sh` passed the manifest
+  check.
 - RemoteDebugger TUnit suite: 74 passed, 0 failed.
 - `B0Samples` run: `generated: name=champion; remaining=75; health=75`, exit 0.
 - `./scripts/packaging/build-unity-package.sh` builds the netstandard2.1 package.

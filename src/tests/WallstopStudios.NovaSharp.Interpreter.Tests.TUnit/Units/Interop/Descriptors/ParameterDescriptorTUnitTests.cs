@@ -25,7 +25,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
             await Assert.That(descriptor.IsOut).IsFalse().ConfigureAwait(false);
             await Assert.That(descriptor.IsRef).IsFalse().ConfigureAwait(false);
             await Assert.That(descriptor.IsVarArgs).IsFalse().ConfigureAwait(false);
-            await Assert.That(descriptor.HasBeenRestricted).IsFalse().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -72,7 +71,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 .That(descriptor.OriginalType)
                 .IsEqualTo(typeof(object))
                 .ConfigureAwait(false);
-            await Assert.That(descriptor.HasBeenRestricted).IsTrue().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -124,7 +122,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 .That(descriptor.OriginalType)
                 .IsEqualTo(typeof(object))
                 .ConfigureAwait(false);
-            await Assert.That(descriptor.HasBeenRestricted).IsTrue().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -132,7 +129,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         {
             ParameterDescriptor descriptor = new("value", typeof(double));
 
-            await Assert.That(descriptor.HasBeenRestricted).IsFalse().ConfigureAwait(false);
             await Assert
                 .That(descriptor.OriginalType)
                 .IsEqualTo(typeof(double))

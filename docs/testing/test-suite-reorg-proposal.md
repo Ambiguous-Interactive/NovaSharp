@@ -3,7 +3,7 @@
 ## Goals
 
 - Make it obvious which subsystem a test exercises so new contributors can locate examples quickly.
-- Keep interpreter, CLI, debugger, and hardwire coverage aligned with the production namespace layout.
+- Keep interpreter, CLI, debugger, and generated-interop coverage aligned with the production namespace layout.
 - Reduce diffs when files move by establishing a predictable folder + namespace convention.
 
 ## Current Layout (Dec 2025)
@@ -27,10 +27,10 @@ Units/
   DataStructs/         # Stacks, slice, buffer helpers
   DataTypes/           # DynValue, user data descriptors, meta descriptors
   IO/                  # IO/OS modules, BinaryEncoding, stream wrappers
-  Interop/             # Hardwire, reflection helpers, userdata policies
+  Interop/             # Generated interop, reflection helpers, userdata policies
   Debug/               # DebugModule, debugger action/state, trace formatting
   CLI/                 # CommandManager, Program, shell commands, REPL loaders
-  Tooling/             # Hardwire generators, registry utilities, analyzer scaffolding
+  Tooling/             # Registry utilities, analyzer scaffolding
   Platforms/           # Platform accessors, Unity/Mono toggles
   Regression/          # Targeted bug reproductions that cross subsystems
 ```
