@@ -13,21 +13,27 @@ namespace Fixtures
 
             PlayerApi instance = this;
             global::NovaSharp.LuaTable objectTable = engine.CreateTable(0, 3);
+            global::NovaSharp.LuaValue self = objectTable.ToValue();
             __NovaSharpGeneratedRegisterEnumTables(engine, objectTable);
-            objectTable.Set(@"__tostring", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, args, @"__tostring"), @"player.__tostring"));
-            objectTable.Set(@"move", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, args, @"move"), @"player.move"));
+            objectTable.Set(@"__tostring", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, self, args, @"__tostring"), @"player.__tostring"));
+            objectTable.Set(@"move", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, self, args, @"move"), @"player.move"));
             global::NovaSharp.LuaTable metatable = engine.CreateTable(0, 2);
             metatable.Set(@"__index", engine.CreateCallback((_, args) => __NovaSharpGeneratedIndex(instance, args), @"player.__index"));
             metatable.Set(@"__newindex", engine.CreateCallback((_, args) => __NovaSharpGeneratedNewIndex(instance, args), @"player.__newindex"));
             objectTable.SetMetatable(metatable);
 
-            return objectTable.ToValue();
+            return self;
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]
-        private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch(PlayerApi instance, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)
+        private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch(PlayerApi instance, global::NovaSharp.LuaValue self, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)
         {
-            _ = args;
+            if (args.Length == 0 || args[0] != self)
+            {
+                throw __NovaSharpGeneratedBadSelf(args, memberName);
+            }
+
+            args = args.Slice(1);
             switch (memberName)
             {
                 case @"__tostring":
@@ -45,6 +51,29 @@ namespace Fixtures
             }
 
             return global::NovaSharp.LuaValue.Nil;
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]
+        private static global::NovaSharp.LuaRuntimeException __NovaSharpGeneratedBadSelf(global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)
+        {
+            string actual = @"no value";
+            if (args.Length > 0)
+            {
+                switch (args[0].Kind)
+                {
+                    case global::NovaSharp.LuaKind.Nil: actual = @"nil"; break;
+                    case global::NovaSharp.LuaKind.Boolean: actual = @"boolean"; break;
+                    case global::NovaSharp.LuaKind.Integer: actual = @"number"; break;
+                    case global::NovaSharp.LuaKind.Float: actual = @"number"; break;
+                    case global::NovaSharp.LuaKind.String: actual = @"string"; break;
+                    case global::NovaSharp.LuaKind.Table: actual = @"table"; break;
+                    case global::NovaSharp.LuaKind.Function: actual = @"function"; break;
+                    case global::NovaSharp.LuaKind.Thread: actual = @"thread"; break;
+                    default: actual = @"userdata"; break;
+                }
+            }
+
+            return new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@"bad argument #1 to '", memberName, @"' (player expected, got ", actual, @")"));
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]

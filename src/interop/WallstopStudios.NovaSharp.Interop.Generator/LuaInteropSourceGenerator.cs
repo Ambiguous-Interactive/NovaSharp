@@ -876,43 +876,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             builder.AppendLine();
             AppendGeneratedRegistrationMethod(builder, model);
             builder.AppendLine();
-            AppendGeneratedCodeAttribute(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            builder.AppendLine(
-                "private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch("
-                    + model.TypeName
-                    + " instance, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)"
-            );
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            builder.AppendLine("{");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("_ = args;");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("switch (memberName)");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("{");
-            foreach (MemberModel member in model.Members)
+            if (HasMethodMembers(model))
             {
-                if (!member.IsDispatchable || member.BindingKind != MemberBindingKind.Method)
-                {
-                    continue;
-                }
-
-                AppendIndent(builder, model.NamespaceName.Length > 0 ? 4 : 3);
-                builder.Append("case ");
-                AppendStringLiteral(builder, member.LuaName);
-                builder.AppendLine(":");
-                AppendDispatchCase(builder, model, member);
+                AppendGeneratedDispatchMethod(builder, model);
+                AppendGeneratedBadSelfMethod(builder, model);
             }
 
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("}");
-            builder.AppendLine();
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("return global::NovaSharp.LuaValue.Nil;");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            builder.AppendLine("}");
-            builder.AppendLine();
             if (HasAccessorMembers(model))
             {
                 AppendGeneratedIndexMethod(builder, model);
@@ -959,6 +928,144 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             return builder.ToString();
+        }
+
+        private static bool HasMethodMembers(LuaObjectModel model)
+        {
+            foreach (MemberModel member in model.Members)
+            {
+                if (member.IsDispatchable && member.BindingKind == MemberBindingKind.Method)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AppendGeneratedDispatchMethod(
+            StringBuilder builder,
+            LuaObjectModel model
+        )
+        {
+            int memberIndent = model.NamespaceName.Length > 0 ? 2 : 1;
+            int bodyIndent = memberIndent + 1;
+            AppendGeneratedCodeAttribute(builder, memberIndent);
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine(
+                "private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch("
+                    + model.TypeName
+                    + " instance, global::NovaSharp.LuaValue self, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)"
+            );
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("{");
+
+            // Methods use Lua's method-call convention: obj:m(...) passes the bound value as
+            // argument 1, exactly as obj.m(obj, ...) does, so arity and overloads count the rest.
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("if (args.Length == 0 || args[0] != self)");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("{");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("throw __NovaSharpGeneratedBadSelf(args, memberName);");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("args = args.Slice(1);");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("switch (memberName)");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("{");
+            foreach (MemberModel member in model.Members)
+            {
+                if (!member.IsDispatchable || member.BindingKind != MemberBindingKind.Method)
+                {
+                    continue;
+                }
+
+                AppendIndent(builder, bodyIndent + 1);
+                builder.Append("case ");
+                AppendStringLiteral(builder, member.LuaName);
+                builder.AppendLine(":");
+                AppendDispatchCase(builder, model, member);
+            }
+
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("return global::NovaSharp.LuaValue.Nil;");
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+        }
+
+        private static void AppendGeneratedBadSelfMethod(
+            StringBuilder builder,
+            LuaObjectModel model
+        )
+        {
+            int memberIndent = model.NamespaceName.Length > 0 ? 2 : 1;
+            int bodyIndent = memberIndent + 1;
+            AppendGeneratedCodeAttribute(builder, memberIndent);
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine(
+                "private static global::NovaSharp.LuaRuntimeException __NovaSharpGeneratedBadSelf(global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)"
+            );
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("{");
+
+            // Matches luaL_checkudata's "bad argument #1 to 'm' (T expected, got X)" wording.
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("string actual = @\"no value\";");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("if (args.Length > 0)");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("{");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("switch (args[0].Kind)");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("{");
+            AppendKindNameCase(builder, bodyIndent + 2, "Nil", "nil");
+            AppendKindNameCase(builder, bodyIndent + 2, "Boolean", "boolean");
+            AppendKindNameCase(builder, bodyIndent + 2, "Integer", "number");
+            AppendKindNameCase(builder, bodyIndent + 2, "Float", "number");
+            AppendKindNameCase(builder, bodyIndent + 2, "String", "string");
+            AppendKindNameCase(builder, bodyIndent + 2, "Table", "table");
+            AppendKindNameCase(builder, bodyIndent + 2, "Function", "function");
+            AppendKindNameCase(builder, bodyIndent + 2, "Thread", "thread");
+            AppendIndent(builder, bodyIndent + 2);
+            builder.AppendLine("default: actual = @\"userdata\"; break;");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("}");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+            AppendIndent(builder, bodyIndent);
+            builder.Append(
+                "return new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@\"bad argument #1 to '\", memberName, "
+            );
+            AppendStringLiteral(builder, string.Concat("' (", model.LuaName, " expected, got "));
+            builder.AppendLine(", actual, @\")\"));");
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+        }
+
+        private static void AppendKindNameCase(
+            StringBuilder builder,
+            int indent,
+            string kind,
+            string luaTypeName
+        )
+        {
+            AppendIndent(builder, indent);
+            builder.Append("case global::NovaSharp.LuaKind.");
+            builder.Append(kind);
+            builder.Append(": actual = ");
+            AppendStringLiteral(builder, luaTypeName);
+            builder.AppendLine("; break;");
         }
 
         private static void AppendEnumRegistrationMethod(
@@ -1229,6 +1336,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             builder.Append("global::NovaSharp.LuaTable objectTable = engine.CreateTable(0, ");
             builder.Append(tableCapacity.ToString(CultureInfo.InvariantCulture));
             builder.AppendLine(");");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("global::NovaSharp.LuaValue self = objectTable.ToValue();");
             if (model.ReferencedEnums.Length > 0)
             {
                 AppendIndent(builder, bodyIndent);
@@ -1247,7 +1356,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 builder.Append("objectTable.Set(");
                 AppendStringLiteral(builder, member.LuaName);
                 builder.Append(
-                    ", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, args, "
+                    ", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, self, args, "
                 );
                 AppendStringLiteral(builder, member.LuaName);
                 builder.Append("), ");
@@ -1284,7 +1393,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             AppendIndent(builder, bodyIndent);
-            builder.AppendLine("return objectTable.ToValue();");
+            builder.AppendLine("return self;");
             AppendIndent(builder, memberIndent);
             builder.AppendLine("}");
         }

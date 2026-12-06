@@ -13,23 +13,13 @@ namespace Fixtures
 
             CounterRecordApi instance = this;
             global::NovaSharp.LuaTable objectTable = engine.CreateTable(0, 0);
+            global::NovaSharp.LuaValue self = objectTable.ToValue();
             global::NovaSharp.LuaTable metatable = engine.CreateTable(0, 2);
             metatable.Set(@"__index", engine.CreateCallback((_, args) => __NovaSharpGeneratedIndex(instance, args), @"CounterRecordApi.__index"));
             metatable.Set(@"__newindex", engine.CreateCallback((_, args) => __NovaSharpGeneratedNewIndex(instance, args), @"CounterRecordApi.__newindex"));
             objectTable.SetMetatable(metatable);
 
-            return objectTable.ToValue();
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]
-        private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch(CounterRecordApi instance, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)
-        {
-            _ = args;
-            switch (memberName)
-            {
-            }
-
-            return global::NovaSharp.LuaValue.Nil;
+            return self;
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]

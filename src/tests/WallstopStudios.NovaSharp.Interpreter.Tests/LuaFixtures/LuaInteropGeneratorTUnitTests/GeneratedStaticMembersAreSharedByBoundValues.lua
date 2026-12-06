@@ -10,8 +10,8 @@ end
 
 -- const MaxCount = 9; static int Clamp(int value, int max = MaxCount)
 expect(a.maxCount, 9)
-expect(a.clamp(12), 9)
-expect(b.clamp(3, 2), 2)
+expect(a:clamp(12), 9)
+expect(b:clamp(3, 2), 2)
 
 -- static field Spawned and static property Version (initially "1")
 a.spawned = 4

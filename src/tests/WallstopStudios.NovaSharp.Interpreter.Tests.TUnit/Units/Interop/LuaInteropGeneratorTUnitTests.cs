@@ -426,7 +426,7 @@ using NovaSharp;
                 .RunAsync("return player['Fixtures.Team'].Red")
                 .ConfigureAwait(false);
             LuaValue moveResult = await engine
-                .RunAsync("return player.move(20, 22)")
+                .RunAsync("return player:move(20, 22)")
                 .ConfigureAwait(false);
             LuaValue healthResult = await engine
                 .RunAsync("return player.Health")
@@ -438,13 +438,13 @@ using NovaSharp;
                 .RunAsync("player.Team = player['Fixtures.Team'].Blue; return player.Team")
                 .ConfigureAwait(false);
             LuaValue tostringResult = await engine
-                .RunAsync("return player.__tostring()")
+                .RunAsync("return player:__tostring()")
                 .ConfigureAwait(false);
             LuaValue arityErrorCaught = await engine
-                .RunAsync("return pcall(function() player.move(1) end)")
+                .RunAsync("return pcall(function() player:move(1) end)")
                 .ConfigureAwait(false);
             LuaValue typeErrorCaught = await engine
-                .RunAsync("return pcall(function() player.move('x', 1) end)")
+                .RunAsync("return pcall(function() player:move('x', 1) end)")
                 .ConfigureAwait(false);
             LuaValue setterTypeErrorCaught = await engine
                 .RunAsync("return pcall(function() player.Health = 'x' end)")
@@ -482,6 +482,42 @@ using NovaSharp;
                 .ConfigureAwait(false);
             await Assert
                 .That(Convert.ToInt32(teamProperty.GetValue(player), CultureInfo.InvariantCulture))
+                .IsEqualTo(2)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedMethodsTakeTheBoundValueAsSelf(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
+            ILuaObject player = (ILuaObject)Activator.CreateInstance(playerApiType);
+            ILuaObject other = (ILuaObject)Activator.CreateInstance(playerApiType);
+            PropertyInfo healthProperty = playerApiType.GetProperty("Health");
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("player", engine.CreateObject(player));
+            engine.Globals.Set("other", engine.CreateObject(other));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedMethodsTakeTheBoundValueAsSelf)
+            );
+
+            LuaValue health = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(health.AsInteger()).IsEqualTo(10).ConfigureAwait(false);
+            await Assert
+                .That((int)healthProperty.GetValue(player))
+                .IsEqualTo(10)
+                .ConfigureAwait(false);
+            await Assert
+                .That((int)healthProperty.GetValue(other))
                 .IsEqualTo(2)
                 .ConfigureAwait(false);
         }
@@ -668,7 +704,7 @@ using NovaSharp;
             using LuaEngine engine = LuaEngine.Create();
             engine.Globals.Set("keyword", engine.CreateObject((ILuaObject)keywordApi));
 
-            LuaValue result = await engine.RunAsync("return keyword.event()").ConfigureAwait(false);
+            LuaValue result = await engine.RunAsync("return keyword:event()").ConfigureAwait(false);
 
             await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
         }
@@ -684,12 +720,12 @@ using NovaSharp;
             using LuaEngine engine = LuaEngine.Create();
             engine.Globals.Set("numbers", engine.CreateObject((ILuaObject)numberApi));
 
-            LuaValue u32 = await engine.RunAsync("return numbers.u32()").ConfigureAwait(false);
+            LuaValue u32 = await engine.RunAsync("return numbers:u32()").ConfigureAwait(false);
             LuaValue u64Low = await engine
-                .RunAsync("return numbers.u64low()")
+                .RunAsync("return numbers:u64low()")
                 .ConfigureAwait(false);
             LuaValue u64High = await engine
-                .RunAsync("return numbers.u64high()")
+                .RunAsync("return numbers:u64high()")
                 .ConfigureAwait(false);
 
             await Assert.That(u32.AsInteger()).IsEqualTo(4000000000L).ConfigureAwait(false);
@@ -712,17 +748,17 @@ using NovaSharp;
             engine.Globals.Set("callable", engine.CreateObject((ILuaObject)callableApi));
 
             LuaValue invokeResult = await engine
-                .RunAsync("return callable.invoke(function() return 42 end)")
+                .RunAsync("return callable:invoke(function() return 42 end)")
                 .ConfigureAwait(false);
             LuaValue echoFunctionResult = await engine
-                .RunAsync("return callable.echoFunction(function() return 42 end)()")
+                .RunAsync("return callable:echoFunction(function() return 42 end)()")
                 .ConfigureAwait(false);
             LuaValue echoTableResult = await engine
-                .RunAsync("local t = { x = 42 }; return callable.echoTable(t).x")
+                .RunAsync("local t = { x = 42 }; return callable:echoTable(t).x")
                 .ConfigureAwait(false);
             LuaValue echoCoroutineResult = await engine
                 .RunAsync(
-                    "local co = coroutine.create(function() return 42 end); return type(callable.echoCoroutine(co))"
+                    "local co = coroutine.create(function() return 42 end); return type(callable:echoCoroutine(co))"
                 )
                 .ConfigureAwait(false);
 
@@ -749,7 +785,7 @@ using NovaSharp;
             using LuaEngine engine = LuaEngine.Create();
             engine.Globals.Set("counter", engine.CreateObject((ILuaObject)counterApi));
 
-            LuaValue result = await engine.RunAsync("return counter.count()").ConfigureAwait(false);
+            LuaValue result = await engine.RunAsync("return counter:count()").ConfigureAwait(false);
 
             await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
         }
@@ -766,7 +802,7 @@ using NovaSharp;
             engine.Globals.Set("duplicates", engine.CreateObject((ILuaObject)duplicateApi));
 
             LuaValue result = await engine
-                .RunAsync("return duplicates.value()")
+                .RunAsync("return duplicates:value()")
                 .ConfigureAwait(false);
 
             await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
