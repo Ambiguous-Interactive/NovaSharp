@@ -94,6 +94,28 @@ seven should-fix items, all addressed in this PR:
 - Agent guidance and forward-looking docs that still named removed APIs were
   corrected. Dated coverage and migration snapshots were left as history.
 
+A second independent review of those fixes found one blocker and three
+should-fix items, all fixed:
+
+- `Dispose` could throw the internal `ScriptRuntimeException` when the host had
+  already disposed its stream, even if the script never wrote (it flushed
+  untouched host streams). It now flushes only writers Lua created and skips a
+  disposed host stream.
+- Reference Lua 5.2+ `print` flushes stdout after each line (`lua_writeline`);
+  5.1's does not. NovaSharp's `print` now matches per version.
+- Reference `print` ignores stdout write failures; NovaSharp's `print` now does
+  too instead of throwing a raw .NET exception.
+- `StandardOutputCapturesPrintInOrder` could not tell a shared handle from a
+  separate one. `PrintSharesStandardOutputHandle` uses full buffering, asserts
+  per-version output before dispose, and checks that `print` ignores
+  `io.output`. With the previous runtime it fails on 5.2–5.5, and the dispose
+  and print-failure tests fail on all five versions.
+
+The review also found that the `bit32` compatibility warning and `debug.debug`
+errors share the print sink and now reach captured standard output;
+[#342](https://github.com/Ambiguous-Interactive/NovaSharp/issues/342) tracks
+sending them to stderr.
+
 CI's `analyzer-report` job failed on the first push. B0Samples now loads the
 interop generator as an analyzer, and `docs/quality/analyzer-manifest.json`
 still recorded it as not loaded; the manifest now requires it for B0Samples.
@@ -105,9 +127,11 @@ still recorded it as not loaded; the manifest now requires it for B0Samples.
   0 failed (17,018 on `main`; the difference is the deleted Hardwire tests).
 - Facade suites (`-c NovaSharpFacade`): 115 passed after the stream options
   landed.
-- After the review round: `./scripts/test/quick.sh --full` passed 16,862 with
-  0 failures, and `./scripts/quality/analyzer-report.sh` passed the manifest
-  check.
+- After the first review round: `./scripts/test/quick.sh --full` passed 16,862
+  with 0 failures, `./scripts/quality/analyzer-report.sh` passed the manifest
+  check, and PR CI passed every check.
+- After the second review round: `./scripts/test/quick.sh --full` passed 16,877
+  with 0 failures; facade suites passed 139.
 - RemoteDebugger TUnit suite: 74 passed, 0 failed.
 - `B0Samples` run: `generated: name=champion; remaining=75; health=75`, exit 0.
 - `./scripts/packaging/build-unity-package.sh` builds the netstandard2.1 package.
@@ -115,6 +139,19 @@ still recorded it as not loaded; the manifest now requires it for B0Samples.
   their logs (the naming and documentation audit logs were regenerated), README
   coverage, the fixture catalog, actionlint, fixture metadata, corpus
   regeneration, and `bash ./scripts/dev/pre-commit.sh`.
+
+## Reflection
+
+- The first focused "green" run after the stream red check reused binaries
+  built with the fault, and the reviewer saw five failures from the same stale
+  build. `change-path-verification` now says to rebuild after removing a fault
+  injection.
+- Pre-commit does not run the analyzer report, so adding the generator as an
+  analyzer to `B0Samples` failed only in CI. `ci-workflow` now names the
+  analyzer report for analyzer-reference changes.
+- The first draft of the docs asserted that the analyzer rejected optional
+  parameters without checking. The review's scratch consumer disproved it, so
+  the analyzer was fixed rather than the docs weakened.
 
 ## Performance
 
