@@ -288,6 +288,77 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task AnalyzerAcceptsOverloadsWithDisjointArgumentCounts()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class PlayerApi
+    {
+        [LuaMember(""move"")]
+        public int Move(int x) { return x; }
+
+        [LuaMember(""move"")]
+        public int Move(int x, int y, int z = 0) { return x + y + z; }
+
+        [LuaMember(""move"")]
+        public void Move(int x, int y, int z, string reason) { }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsOverloadsWithOverlappingArgumentCounts()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class PlayerApi
+    {
+        [LuaMember(""hit"")]
+        public int Hit(int amount) { return amount; }
+
+        [LuaMember(""hit"")]
+        public int Hit(string reason) { return 0; }
+
+        [LuaMember(""heal"")]
+        public int Heal(int amount) { return amount; }
+
+        [LuaMember(""heal"")]
+        public int Heal(int amount, int bonus = 1) { return amount + bonus; }
+
+        [LuaMember(""score"")]
+        public int Score { get; set; }
+
+        [LuaMember(""score"")]
+        public int AddScore(int amount) { return amount; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await AssertDiagnosticCountAsync(diagnostics, "NS0004", 3).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert.That(messages).Contains("'hit'").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'heal'").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'score'").ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task AnalyzerReportsInvalidLuaObjectNames()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
@@ -696,12 +767,12 @@ using NovaSharp;
             await AssertSingleDiagnosticAsync(diagnostics, "NS0003").ConfigureAwait(false);
             await Assert
                 .That(diagnostics[0].GetMessage(CultureInfo.InvariantCulture))
-                .Contains("an indexer property")
+                .Contains("an indexer property (bind explicit get and set methods instead)")
                 .ConfigureAwait(false);
         }
 
         [Test]
-        public async Task AnalyzerReportsStaticMembersAndConstFields()
+        public async Task AnalyzerAcceptsStaticMembersAndConstFields()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
                     @"
@@ -727,21 +798,27 @@ using NovaSharp;
         [LuaMember(""constField"")]
         public const int ConstField = 4;
     }
+
+    [LuaObject]
+    internal partial struct PointApi
+    {
+        // Static members have no copied receiver, so value types need no readonly modifier.
+        [LuaMember(""reset"")]
+        public static int Reset()
+        {
+            return 0;
+        }
+    }
 }
 "
                 )
                 .ConfigureAwait(false);
 
-            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 4).ConfigureAwait(false);
-            string messages = CombineMessages(diagnostics);
-            await Assert.That(messages).Contains("a static method").ConfigureAwait(false);
-            await Assert.That(messages).Contains("a static property").ConfigureAwait(false);
-            await Assert.That(messages).Contains("a static field").ConfigureAwait(false);
-            await Assert.That(messages).Contains("a const field").ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
         }
 
         [Test]
-        public async Task AnalyzerReportsOptionalParameters()
+        public async Task AnalyzerAcceptsOptionalParameters()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
                     @"
@@ -770,16 +847,7 @@ using NovaSharp;
                 )
                 .ConfigureAwait(false);
 
-            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
-            string messages = CombineMessages(diagnostics);
-            await Assert
-                .That(messages)
-                .Contains("'damage' uses an optional parameter")
-                .ConfigureAwait(false);
-            await Assert
-                .That(messages)
-                .Contains("'heal' uses an optional parameter")
-                .ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
         }
 
         [Test]

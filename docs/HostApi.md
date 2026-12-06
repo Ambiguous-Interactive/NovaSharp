@@ -42,10 +42,25 @@ name only prefixes the generated callback names (`player.damage`); it is not a
 global name, so a host can bind any number of instances under names it chooses.
 [`GeneratedInteropSample.cs`](../src/samples/WallstopStudios.NovaSharp.B0Samples/GeneratedInteropSample.cs)
 is a complete consumer.
-Static members, overloads, optional parameters, and indexers are not bindable
-yet: the analyzer rejects them at build time (`NS0003`, `NS0004`), and
-`[LuaMember]` cannot be applied to constructors
-([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)).
+
+### Bindable shapes
+
+Generated dispatch is direct and allocation-free: no reflection and no
+descriptor scan. Each member shape has a decision
+([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)); the
+analyzer rejects the others at build time.
+
+| Shape                                | Decision                                                                                                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instance methods, properties, fields | Bound. On value types, only `readonly` methods and reads are bound, because the bound value holds a copy.                                                                                                             |
+| Optional parameters                  | Bound. A missing argument or `nil` selects the exact C# default, including `null`, enum, `default(T)`, and `[Optional]` defaults, as `luaL_opt*` does in reference Lua.                                               |
+| Overloads sharing one Lua name       | Bound when their Lua argument counts do not overlap; dispatch selects one by count. Overlapping overloads report `NS0004`: give them distinct Lua names.                                                              |
+| Static methods, properties, fields   | Bound. Every bound value of the type reaches them, as Lua class tables share class members, and writes go to the static member. A static class cannot be bound; bind an instance of a type that declares the statics. |
+| Constant members                     | Bound as read-only values.                                                                                                                                                                                            |
+| Constructors                         | Not bound: the facade binds instances, not types. Let Lua create objects through a factory, such as `lua.CreateCallback((ctx, args) => ctx.Engine.CreateObject(new Player()))`.                                       |
+| Indexers and arrays                  | Rejected (`NS0003`). Lua's 1-based keys have no single correct mapping to C# indexes; bind explicit get and set methods.                                                                                              |
+| `ref`/`out`/`in`, pointers, generics | Rejected (`NS0003`).                                                                                                                                                                                                  |
+| `Task` and `ValueTask` returns       | Rejected (`NS0005`) until the async adapter contract exists.                                                                                                                                                          |
 
 ## Host capability decisions
 

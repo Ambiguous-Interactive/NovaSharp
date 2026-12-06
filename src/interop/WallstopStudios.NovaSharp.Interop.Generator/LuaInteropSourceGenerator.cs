@@ -101,6 +101,15 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     {
                         members[luaName] = candidate;
                     }
+                    else if (
+                        existing.BindingKind == MemberBindingKind.Method
+                        && candidate.BindingKind == MemberBindingKind.Method
+                    )
+                    {
+                        // Overloads Lua can tell apart by argument count share one name. The
+                        // analyzer reports NS0004 for the rest, so dropping them here is safe.
+                        existing.TryAddOverload(candidate);
+                    }
                 }
 
                 if (exposed)
@@ -281,13 +290,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             ParameterModel[] parameters = new ParameterModel[method.Parameters.Length];
             for (int i = 0; i < method.Parameters.Length; i++)
             {
-                TypeModel parameterType = CreateTypeModel(method.Parameters[i].Type);
+                IParameterSymbol parameter = method.Parameters[i];
+                TypeModel parameterType = CreateTypeModel(parameter.Type);
                 if (!parameterType.IsSupported)
                 {
                     return MemberModel.Unsupported(luaName);
                 }
 
-                parameters[i] = new ParameterModel(parameterType);
+                parameters[i] = new ParameterModel(
+                    parameterType,
+                    parameter.IsOptional
+                        ? CreateDefaultValueExpression(parameter, parameterType)
+                        : null
+                );
             }
 
             TypeModel returnType = method.ReturnsVoid
@@ -307,7 +322,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 method.ReturnsVoid,
                 returnType,
                 canRead: false,
-                canWrite: false
+                canWrite: false,
+                GetReceiver(method)
             );
         }
 
@@ -317,11 +333,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             bool isReferenceType
         )
         {
-            if (
-                property.IsStatic
-                || property.Parameters.Length != 0
-                || property.RefKind != RefKind.None
-            )
+            if (property.Parameters.Length != 0 || property.RefKind != RefKind.None)
             {
                 return MemberModel.Unsupported(luaName);
             }
@@ -333,8 +345,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             bool canRead = property.GetMethod != null;
+            // A static member has no copied receiver, so value types can write it too.
             bool canWrite =
-                isReferenceType && property.SetMethod != null && !property.SetMethod.IsInitOnly;
+                (isReferenceType || property.IsStatic)
+                && property.SetMethod != null
+                && !property.SetMethod.IsInitOnly;
             if (!canRead && !canWrite)
             {
                 return MemberModel.Unsupported(luaName);
@@ -349,7 +364,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 returnsVoid: false,
                 propertyType,
                 canRead,
-                canWrite
+                canWrite,
+                GetReceiver(property)
             );
         }
 
@@ -359,11 +375,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             bool isReferenceType
         )
         {
-            if (field.IsStatic || field.IsConst)
-            {
-                return MemberModel.Unsupported(luaName);
-            }
-
             TypeModel fieldType = CreateTypeModel(field.Type);
             if (!fieldType.IsSupportedReturn)
             {
@@ -379,17 +390,117 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 returnsVoid: false,
                 fieldType,
                 canRead: true,
-                canWrite: isReferenceType && !field.IsReadOnly
+                canWrite: (isReferenceType || field.IsStatic)
+                    && !field.IsReadOnly
+                    && !field.IsConst,
+                GetReceiver(field)
             );
+        }
+
+        /// <summary>
+        /// Creates the C# expression for an optional parameter's default value. Roslyn reports
+        /// the constant the C# compiler would pass, so the binding matches a C# call that omits
+        /// the argument, including <c>null</c>, enum, and <c>default(T)</c> defaults.
+        /// </summary>
+        private static string CreateDefaultValueExpression(
+            IParameterSymbol parameter,
+            TypeModel type
+        )
+        {
+            object value = parameter.HasExplicitDefaultValue
+                ? parameter.ExplicitDefaultValue
+                : null;
+            if (value == null)
+            {
+                return string.Concat("default(", type.CodeType, ")");
+            }
+
+            return string.Concat("((", type.CodeType, ")(", FormatConstant(value), "))");
+        }
+
+        private static string FormatConstant(object value)
+        {
+            switch (value)
+            {
+                case bool boolean:
+                    return boolean ? "true" : "false";
+                case string text:
+                    StringBuilder builder = new StringBuilder(text.Length + 3);
+                    AppendStringLiteral(builder, text);
+                    return builder.ToString();
+                case double number:
+                    if (double.IsNaN(number))
+                    {
+                        return "global::System.Double.NaN";
+                    }
+
+                    if (double.IsInfinity(number))
+                    {
+                        return number > 0
+                            ? "global::System.Double.PositiveInfinity"
+                            : "global::System.Double.NegativeInfinity";
+                    }
+
+                    string doubleText = number.ToString("R", CultureInfo.InvariantCulture);
+                    if (double.Parse(doubleText, CultureInfo.InvariantCulture) != number)
+                    {
+                        // .NET Framework's "R" does not always round-trip; G17 does.
+                        doubleText = number.ToString("G17", CultureInfo.InvariantCulture);
+                    }
+
+                    return string.Concat(doubleText, "D");
+                case float number:
+                    if (float.IsNaN(number))
+                    {
+                        return "global::System.Single.NaN";
+                    }
+
+                    if (float.IsInfinity(number))
+                    {
+                        return number > 0
+                            ? "global::System.Single.PositiveInfinity"
+                            : "global::System.Single.NegativeInfinity";
+                    }
+
+                    string singleText = number.ToString("R", CultureInfo.InvariantCulture);
+                    if (float.Parse(singleText, CultureInfo.InvariantCulture) != number)
+                    {
+                        singleText = number.ToString("G9", CultureInfo.InvariantCulture);
+                    }
+
+                    return string.Concat(singleText, "F");
+                case long number:
+                    return string.Concat(number.ToString(CultureInfo.InvariantCulture), "L");
+                case ulong number:
+                    return string.Concat(number.ToString(CultureInfo.InvariantCulture), "UL");
+                case uint number:
+                    return string.Concat(number.ToString(CultureInfo.InvariantCulture), "U");
+                case IFormattable number:
+                    // sbyte, byte, short, ushort, and int fit an int literal.
+                    return number.ToString(null, CultureInfo.InvariantCulture);
+                default:
+                    throw new InvalidOperationException(
+                        string.Concat(
+                            "Unsupported optional parameter default of type ",
+                            value.GetType().FullName,
+                            "."
+                        )
+                    );
+            }
+        }
+
+        /// <summary>
+        /// Gets the expression generated dispatch uses to reach a member: the bound instance, or
+        /// the containing type for static and const members, which every bound value shares.
+        /// </summary>
+        private static string GetReceiver(ISymbol member)
+        {
+            return member.IsStatic ? GetTypeSyntax(member.ContainingType) : "instance";
         }
 
         private static bool CanEmitMethod(IMethodSymbol method, bool isReferenceType)
         {
-            if (
-                method.MethodKind != MethodKind.Ordinary
-                || method.IsStatic
-                || method.IsGenericMethod
-            )
+            if (method.MethodKind != MethodKind.Ordinary || method.IsGenericMethod)
             {
                 return false;
             }
@@ -399,7 +510,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return false;
             }
 
-            if (!isReferenceType && !method.IsReadOnly)
+            if (!isReferenceType && !method.IsStatic && !method.IsReadOnly)
             {
                 return false;
             }
@@ -421,7 +532,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             // a copy and changes would not persist across calls. Only dispatch readonly methods.
             INamedTypeSymbol containingType = method.ContainingType;
             if (
-                containingType != null
+                !method.IsStatic
+                && containingType != null
                 && containingType.TypeKind == TypeKind.Struct
                 && !method.IsReadOnly
             )
@@ -854,19 +966,17 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         {
             foreach (MemberModel member in model.Members)
             {
-                if (
-                    member.IsDispatchable
-                    && !member.ReturnsVoid
-                    && (
-                        member.ReturnType.Kind == LuaInteropTypeKind.UInt64
-                        || (
-                            member.ReturnType.Kind == LuaInteropTypeKind.Enum
-                            && member.ReturnType.IsUnsigned
-                        )
-                    )
-                )
+                if (!member.IsDispatchable)
                 {
-                    return true;
+                    continue;
+                }
+
+                foreach (MemberModel overload in member.Overloads)
+                {
+                    if (!overload.ReturnsVoid && NeedsUnsignedArgumentRead(overload.ReturnType))
+                    {
+                        return true;
+                    }
                 }
             }
 
@@ -892,11 +1002,14 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     continue;
                 }
 
-                foreach (ParameterModel parameter in member.Parameters)
+                foreach (MemberModel overload in member.Overloads)
                 {
-                    if (NeedsUnsignedArgumentRead(parameter.Type))
+                    foreach (ParameterModel parameter in overload.Parameters)
                     {
-                        return true;
+                        if (NeedsUnsignedArgumentRead(parameter.Type))
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -1128,36 +1241,118 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         )
         {
             int bodyIndent = model.NamespaceName.Length > 0 ? 5 : 4;
-            AppendIndent(builder, bodyIndent);
-            builder.Append("if (args.Length != ");
-            builder.Append(member.Parameters.Length.ToString(CultureInfo.InvariantCulture));
-            builder.AppendLine(")");
-            AppendIndent(builder, bodyIndent);
-            builder.AppendLine("{");
-            AppendIndent(builder, bodyIndent + 1);
-            builder.Append("throw new global::NovaSharp.LuaRuntimeException(");
-            AppendStringLiteral(
-                builder,
-                string.Concat(
-                    "Lua member '",
-                    member.LuaName,
-                    "' expects ",
-                    member.Parameters.Length.ToString(CultureInfo.InvariantCulture),
-                    " argument(s)."
-                )
-            );
-            builder.AppendLine(");");
-            AppendIndent(builder, bodyIndent);
-            builder.AppendLine("}");
+            if (member.Overloads.Length == 1)
+            {
+                AppendIndent(builder, bodyIndent);
+                builder.Append("if (");
+                AppendArityCondition(builder, member, matches: false);
+                builder.AppendLine(")");
+                AppendIndent(builder, bodyIndent);
+                builder.AppendLine("{");
+                AppendArityError(builder, bodyIndent + 1, member);
+                AppendIndent(builder, bodyIndent);
+                builder.AppendLine("}");
+                AppendOverloadCall(builder, bodyIndent, member);
+                return;
+            }
 
-            AppendIndent(builder, bodyIndent);
+            // Overload arity ranges are disjoint, so at most one condition matches.
+            foreach (MemberModel overload in member.Overloads)
+            {
+                AppendIndent(builder, bodyIndent);
+                builder.Append("if (");
+                AppendArityCondition(builder, overload, matches: true);
+                builder.AppendLine(")");
+                AppendIndent(builder, bodyIndent);
+                builder.AppendLine("{");
+                AppendOverloadCall(builder, bodyIndent + 1, overload);
+                AppendIndent(builder, bodyIndent);
+                builder.AppendLine("}");
+            }
+
+            AppendArityError(builder, bodyIndent, member);
+        }
+
+        private static void AppendArityCondition(
+            StringBuilder builder,
+            MemberModel overload,
+            bool matches
+        )
+        {
+            string maximum = overload.Parameters.Length.ToString(CultureInfo.InvariantCulture);
+            int requiredCount = overload.RequiredParameterCount;
+            if (requiredCount == overload.Parameters.Length)
+            {
+                builder.Append(matches ? "args.Length == " : "args.Length != ");
+                builder.Append(maximum);
+                return;
+            }
+
+            if (requiredCount == 0)
+            {
+                builder.Append(matches ? "args.Length <= " : "args.Length > ");
+                builder.Append(maximum);
+                return;
+            }
+
+            string required = requiredCount.ToString(CultureInfo.InvariantCulture);
+            builder.Append(matches ? "args.Length >= " : "args.Length < ");
+            builder.Append(required);
+            builder.Append(matches ? " && args.Length <= " : " || args.Length > ");
+            builder.Append(maximum);
+        }
+
+        private static void AppendArityError(StringBuilder builder, int indent, MemberModel member)
+        {
+            StringBuilder message = new StringBuilder();
+            message.Append("Lua member '");
+            message.Append(member.LuaName);
+            message.Append("' expects ");
+            MemberModel[] overloads = member.Overloads;
+            for (int i = 0; i < overloads.Length; i++)
+            {
+                if (i > 0)
+                {
+                    message.Append(overloads.Length > 2 ? ", " : " ");
+                }
+
+                if (i > 0 && i == overloads.Length - 1)
+                {
+                    message.Append("or ");
+                }
+
+                int requiredCount = overloads[i].RequiredParameterCount;
+                int maximum = overloads[i].Parameters.Length;
+                message.Append(requiredCount.ToString(CultureInfo.InvariantCulture));
+                if (requiredCount != maximum)
+                {
+                    message.Append(" to ");
+                    message.Append(maximum.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+
+            message.Append(" argument(s).");
+            AppendIndent(builder, indent);
+            builder.Append("throw new global::NovaSharp.LuaRuntimeException(");
+            AppendStringLiteral(builder, message.ToString());
+            builder.AppendLine(");");
+        }
+
+        private static void AppendOverloadCall(
+            StringBuilder builder,
+            int indent,
+            MemberModel member
+        )
+        {
+            AppendIndent(builder, indent);
             if (member.ReturnsVoid)
             {
-                builder.Append("instance.");
+                builder.Append(member.Receiver);
+                builder.Append('.');
                 builder.Append(member.ClrName);
                 AppendArgumentList(builder, member);
                 builder.AppendLine(";");
-                AppendIndent(builder, bodyIndent);
+                AppendIndent(builder, indent);
                 builder.AppendLine("return global::NovaSharp.LuaValue.Nil;");
                 return;
             }
@@ -1166,7 +1361,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             AppendReturnValue(
                 builder,
                 member.ReturnType,
-                CreateCallExpression("instance." + member.ClrName, member)
+                CreateCallExpression(member.Receiver + "." + member.ClrName, member)
             );
             builder.AppendLine(";");
         }
@@ -1232,7 +1427,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 builder.AppendLine(":");
                 AppendIndent(builder, switchIndent + 1);
                 builder.Append("return ");
-                AppendReturnValue(builder, member.ReturnType, "instance." + member.ClrName);
+                AppendReturnValue(
+                    builder,
+                    member.ReturnType,
+                    member.Receiver + "." + member.ClrName
+                );
                 builder.AppendLine(";");
             }
 
@@ -1296,7 +1495,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 if (member.CanWrite)
                 {
                     AppendIndent(builder, switchIndent + 1);
-                    builder.Append("instance.");
+                    builder.Append(member.Receiver);
+                    builder.Append('.');
                     builder.Append(member.ClrName);
                     builder.Append(" = ");
                     AppendArgumentRead(builder, member.ReturnType, 2);
@@ -1368,7 +1568,24 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     builder.Append(", ");
                 }
 
-                AppendArgumentRead(builder, member.Parameters[i].Type, i);
+                ParameterModel parameter = member.Parameters[i];
+                if (!parameter.IsOptional)
+                {
+                    AppendArgumentRead(builder, parameter.Type, i);
+                    continue;
+                }
+
+                // Like luaL_opt*, a missing argument or nil selects the C# default.
+                string index = i.ToString(CultureInfo.InvariantCulture);
+                builder.Append("(args.Length > ");
+                builder.Append(index);
+                builder.Append(" && !args[");
+                builder.Append(index);
+                builder.Append("].IsNil ? ");
+                AppendArgumentRead(builder, parameter.Type, i);
+                builder.Append(" : ");
+                builder.Append(parameter.DefaultExpression);
+                builder.Append(')');
             }
 
             builder.Append(')');
@@ -1856,6 +2073,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         private sealed class MemberModel
         {
+            private MemberModel[] _overloads;
+
             public MemberModel(
                 string luaName,
                 MemberBindingKind bindingKind,
@@ -1865,9 +2084,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 bool returnsVoid,
                 TypeModel returnType,
                 bool canRead,
-                bool canWrite
+                bool canWrite,
+                string receiver
             )
             {
+                Receiver = receiver;
                 LuaName = luaName;
                 BindingKind = bindingKind;
                 IsDispatchable = isDispatchable;
@@ -1893,9 +2114,16 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     false,
                     TypeModel.Unsupported,
                     canRead: false,
-                    canWrite: false
+                    canWrite: false,
+                    receiver: null
                 );
             }
+
+            /// <summary>
+            /// Gets the generated expression that receives member access: <c>instance</c>, or
+            /// the containing type for static members.
+            /// </summary>
+            public string Receiver { get; }
 
             /// <summary>
             /// Gets the Lua-visible member name.
@@ -1943,6 +2171,86 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             public ParameterModel[] Parameters { get; }
 
             /// <summary>
+            /// Gets the method overloads bound to this Lua name, ordered by required argument
+            /// count. A member that is not overloaded is its own only overload.
+            /// </summary>
+            public MemberModel[] Overloads
+            {
+                get
+                {
+                    if (_overloads == null)
+                    {
+                        _overloads = new MemberModel[] { this };
+                    }
+
+                    return _overloads;
+                }
+            }
+
+            /// <summary>
+            /// Adds a method overload whose Lua argument counts do not overlap any existing one.
+            /// </summary>
+            /// <returns>False when Lua could not tell the overload apart by argument count.</returns>
+            public bool TryAddOverload(MemberModel overload)
+            {
+                MemberModel[] overloads = Overloads;
+                foreach (MemberModel existing in overloads)
+                {
+                    if (
+                        existing.RequiredParameterCount <= overload.Parameters.Length
+                        && overload.RequiredParameterCount <= existing.Parameters.Length
+                    )
+                    {
+                        return false;
+                    }
+                }
+
+                MemberModel[] merged = new MemberModel[overloads.Length + 1];
+                int target = 0;
+                bool inserted = false;
+                foreach (MemberModel existing in overloads)
+                {
+                    if (
+                        !inserted
+                        && overload.RequiredParameterCount < existing.RequiredParameterCount
+                    )
+                    {
+                        merged[target++] = overload;
+                        inserted = true;
+                    }
+
+                    merged[target++] = existing;
+                }
+
+                if (!inserted)
+                {
+                    merged[target] = overload;
+                }
+
+                _overloads = merged;
+                return true;
+            }
+
+            /// <summary>
+            /// Gets the number of arguments Lua callers must pass: every parameter up to the last
+            /// required one. <c>[Optional]</c> may precede a required parameter, and Lua then
+            /// passes nil to select its default.
+            /// </summary>
+            public int RequiredParameterCount
+            {
+                get
+                {
+                    int count = Parameters.Length;
+                    while (count > 0 && Parameters[count - 1].IsOptional)
+                    {
+                        count--;
+                    }
+
+                    return count;
+                }
+            }
+
+            /// <summary>
             /// Gets whether the method returns void.
             /// </summary>
             public bool ReturnsVoid { get; }
@@ -1965,15 +2273,29 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         private sealed class ParameterModel
         {
-            public ParameterModel(TypeModel type)
+            public ParameterModel(TypeModel type, string defaultExpression)
             {
                 Type = type;
+                DefaultExpression = defaultExpression;
             }
 
             /// <summary>
             /// Gets the parameter type model.
             /// </summary>
             public TypeModel Type { get; }
+
+            /// <summary>
+            /// Gets the C# default value expression for an optional parameter, or null.
+            /// </summary>
+            public string DefaultExpression { get; }
+
+            /// <summary>
+            /// Gets whether Lua callers may omit this argument or pass nil.
+            /// </summary>
+            public bool IsOptional
+            {
+                get { return DefaultExpression != null; }
+            }
         }
 
         private readonly struct TypeModel

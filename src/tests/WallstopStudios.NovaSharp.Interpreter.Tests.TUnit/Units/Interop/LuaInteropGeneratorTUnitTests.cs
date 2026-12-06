@@ -34,6 +34,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         }
 
         [Test]
+        public async Task GeneratorEmitsGoldenSourceForCallShapes()
+        {
+            await AssertGeneratedSourceMatchesGolden(
+                    OptionsApiSource,
+                    "Fixtures.OptionsApi.NovaSharpLuaInterop.g.cs",
+                    "OptionsApi.g.cs.txt"
+                )
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task GeneratorEmitsGoldenSourceForLuaObjectStructShape()
         {
             await AssertGeneratedSourceMatchesGolden(
@@ -423,6 +434,93 @@ using NovaSharp;
         }
 
         [Test]
+        [AllLuaVersions]
+        public async Task GeneratedOptionalParametersUseCSharpDefaults(
+            LuaCompatibilityVersion version
+        )
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(OptionsApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type optionsApiType = assembly.GetType("Fixtures.OptionsApi", throwOnError: true);
+            ILuaObject options = (ILuaObject)Activator.CreateInstance(optionsApiType);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("options", engine.CreateObject(options));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedOptionalParametersUseCSharpDefaults)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedOverloadsDispatchByArgumentCount(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(OptionsApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type optionsApiType = assembly.GetType("Fixtures.OptionsApi", throwOnError: true);
+            ILuaObject options = (ILuaObject)Activator.CreateInstance(optionsApiType);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("options", engine.CreateObject(options));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedOverloadsDispatchByArgumentCount)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedStaticMembersAreSharedByBoundValues(
+            LuaCompatibilityVersion version
+        )
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(OptionsApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type optionsApiType = assembly.GetType("Fixtures.OptionsApi", throwOnError: true);
+            FieldInfo spawnedField = optionsApiType.GetField("Spawned");
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set(
+                "a",
+                engine.CreateObject((ILuaObject)Activator.CreateInstance(optionsApiType))
+            );
+            engine.Globals.Set(
+                "b",
+                engine.CreateObject((ILuaObject)Activator.CreateInstance(optionsApiType))
+            );
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedStaticMembersAreSharedByBoundValues)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That((int)spawnedField.GetValue(null)).IsEqualTo(4).ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task GeneratedBindingsAddNoPublicStaticMembers()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
@@ -799,6 +897,123 @@ using NovaSharp;
 
     internal enum Team
     {
+        Red = 1,
+        Blue = 2,
+    }
+}
+";
+
+        private const string OptionsApiSource =
+            @"
+using System.Globalization;
+using System.Runtime.InteropServices;
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject(""options"")]
+    internal partial class OptionsApi
+    {
+        [LuaMember(""spawn"")]
+        public string Spawn(
+            string name,
+            int count = -3,
+            string tag = null,
+            Team team = Team.Blue,
+            bool elite = true
+        )
+        {
+            return string.Join(
+                ""|"",
+                name,
+                count.ToString(CultureInfo.InvariantCulture),
+                tag ?? ""<null>"",
+                team.ToString(),
+                elite ? ""elite"" : ""plain""
+            );
+        }
+
+        [LuaMember(""scale"")]
+        public string Scale(
+            double factor = double.NaN,
+            float bias = 0.1f,
+            ulong mask = ulong.MaxValue,
+            long floor = long.MinValue,
+            string label = ""a\""b""
+        )
+        {
+            return string.Join(
+                ""|"",
+                factor.ToString(CultureInfo.InvariantCulture),
+                bias.ToString(""R"", CultureInfo.InvariantCulture),
+                mask.ToString(CultureInfo.InvariantCulture),
+                floor.ToString(CultureInfo.InvariantCulture),
+                label
+            );
+        }
+
+        [LuaMember(""lastReason"")]
+        public string lastReason;
+
+        [LuaMember(""maxCount"")]
+        public const int MaxCount = 9;
+
+        [LuaMember(""spawned"")]
+        public static int Spawned;
+
+        [LuaMember(""version"")]
+        public static string Version { get; set; } = ""1"";
+
+        [LuaMember(""clamp"")]
+        public static int Clamp(int value, int max = MaxCount)
+        {
+            return value > max ? max : value;
+        }
+
+        [LuaMember(""move"")]
+        public string Move(int x)
+        {
+            return ""x="" + x.ToString(CultureInfo.InvariantCulture);
+        }
+
+        [LuaMember(""move"")]
+        public string Move(int x, int y, int z = 7)
+        {
+            return string.Join(
+                "","",
+                x.ToString(CultureInfo.InvariantCulture),
+                y.ToString(CultureInfo.InvariantCulture),
+                z.ToString(CultureInfo.InvariantCulture)
+            );
+        }
+
+        [LuaMember(""move"")]
+        public void Move(int x, int y, int z, string reason)
+        {
+            lastReason = reason;
+        }
+
+        [LuaMember(""pick"")]
+        public string Pick(
+            [Optional] int first,
+            int second,
+            [Optional] Team third,
+            LuaValue fourth = default
+        )
+        {
+            return string.Join(
+                ""|"",
+                first.ToString(CultureInfo.InvariantCulture),
+                second.ToString(CultureInfo.InvariantCulture),
+                third.ToString(),
+                fourth.IsNil ? ""nil"" : ""set""
+            );
+        }
+    }
+
+    internal enum Team
+    {
+        None = 0,
         Red = 1,
         Blue = 2,
     }

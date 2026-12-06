@@ -36,7 +36,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop cannot bind ref/out/in or optional parameters, pointers, or open generic signatures."
+                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, indexers, or mutable value-type receivers."
             );
 
         public static readonly DiagnosticDescriptor NameCollision = new DiagnosticDescriptor(
@@ -46,7 +46,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             Category,
             DiagnosticSeverity.Error,
             true,
-            "Generated interop dispatches by Lua-visible member name, so each exposed name must be unique."
+            "Generated interop dispatches by Lua-visible member name and then by argument count, so an exposed name may be shared only by method overloads whose Lua argument counts do not overlap. Give the other members distinct Lua names."
         );
 
         public static readonly DiagnosticDescriptor AsyncReturnRequiresAdapter =
