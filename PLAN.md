@@ -30,7 +30,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    `LuaValue`; retained `new Script(Lua54, Complete)` state is 80,998 B.
    Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes); single-core
    probes voided Session 258's ≤1% bisects (the frame-cache lock was ~7%). Next:
-   the #307 frame experiments, then A2 (both `for` forms are fused; Session 261),
+   #307's frame-clearing cost (experiment 3 dropped in Session 262), then A2 (both `for` forms are fused; Session 261),
    not the full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
    `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.

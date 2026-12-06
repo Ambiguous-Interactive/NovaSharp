@@ -191,8 +191,32 @@ the GitHub interaction workflow.
 
 At review time the PR changed 577 files. CodeRabbit skipped it because that is
 over its 150-file limit, and Cursor Bugbot is not enabled for the team. Neither
-left a review to address. The OpenAI review and four adversarial sub-agent
-reviews covered the diff instead.
+left a review to address. The OpenAI review and five adversarial sub-agent
+reviews covered the diff instead. The fifth approved.
+
+## After the merge: #307 experiment 3
+
+PR #333 merged as `dd43c449`, and `main` CI passed on it. With the remaining
+session time I measured #307's experiment 3 on `main` and dropped it, as the
+issue requires. The experiment skips clearing a frame's rarely used fields
+(continuation, error handlers, unwind state) on return unless they were set.
+The setup was a same-session base/branch alternation with `scratch/CpuProbe`
+pinned to two cores. With tiered compilation, the branch looked 1–2.5% faster
+(fib 329.5 vs 337.8 ms, Hanoi 5,341 vs 5,394 µs). With
+`DOTNET_TieredCompilation=0`, the winner flipped in two of three pairs. Every
+delta was inside the host's run-to-run spread of up to about 7%.
+
+A `dotnet-trace` sample ranked `Array.Clear` (`SpanHelpers.ClearWithReferences`)
+first among named frames. Its callers are `CallStackItem.Reset`'s `LocalScope`
+clearing and `FastStack<LuaValue>.RemoveLast`, while the cold-field writes are
+negligible. The full table and profile caveats are in
+[#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307#issuecomment-7448122312).
+`main` measures fib at about 330–340 ms and Hanoi at about 5.3–5.4 ms, so the
+facade cutover did not change performance. The PR's Phase A0 gate also reported
+0 failures across 50 rows.
+
+`scratch/CpuProbe` now runs through the facade (`LuaEngine.Compile`), because
+the legacy `Script` API it used is internal.
 
 ## Remaining
 
@@ -206,5 +230,8 @@ reviews covered the diff instead.
   text that differs from reference Lua (the suffix in `load` errors, `=` chunk
   names, and `[clr]` level-2 prefixes). `LoadModule` can use the new
   `LuaDecoratedMessage`.
-- [#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307) and the
+- [#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307): experiment 3
+  was measured and dropped. Next, profile the VM thread only, and bound or defer
+  frame clearing. Unity execution evidence ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294))
+  was not gathered. The
   rest of PLAN.md's performance queue were not started this session.
