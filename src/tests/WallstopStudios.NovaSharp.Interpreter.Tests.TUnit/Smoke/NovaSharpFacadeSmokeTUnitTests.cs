@@ -231,6 +231,159 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task StandardOutputCapturesPrintInOrder(LuaCompatibilityVersion version)
+        {
+            using MemoryStream output = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(output))
+                .IsEqualTo("first\t1\nsecond\nthird\n")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task PrintUsesStandardOutputWithoutIoLibrary(LuaCompatibilityVersion version)
+        {
+            using MemoryStream output = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                Modules = LuaCoreModules.GlobalConsts | LuaCoreModules.Basic,
+                StandardOutput = output,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(output))
+                .IsEqualTo("no io\tnil\n")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DisposeFlushesBufferedStandardOutput(LuaCompatibilityVersion version)
+        {
+            using MemoryStream output = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+            };
+
+            LuaEngine lua = LuaEngine.Create(options);
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            long bufferedLength = output.Length;
+            lua.Dispose();
+            lua.Dispose();
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(bufferedLength).IsEqualTo(0L).ConfigureAwait(false);
+            await Assert
+                .That(Encoding.UTF8.GetString(output.ToArray()))
+                .IsEqualTo("buffered")
+                .ConfigureAwait(false);
+            await Assert.That(output.CanWrite).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task WarnWritesToStandardError(LuaCompatibilityVersion version)
+        {
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardError = error,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(error))
+                .IsEqualTo("Lua warning: hot dog\n")
+                .ConfigureAwait(false);
+            await Assert.That(error.CanWrite).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LoadfileReadsStandardInput(LuaCompatibilityVersion version)
+        {
+            using MemoryStream input = new MemoryStream(Encoding.UTF8.GetBytes("return 40 + 2"));
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardInput = input,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            await Assert.That(input.CanRead).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task CreateRejectsUnusableStandardStreams()
+        {
+            MemoryStream closed = new MemoryStream();
+            closed.Dispose();
+            using MemoryStream readOnly = new MemoryStream(new byte[1], writable: false);
+
+            ArgumentException input = Assert.Throws<ArgumentException>(() =>
+                LuaEngine.Create(new LuaEngineOptions { StandardInput = closed })
+            );
+            ArgumentException output = Assert.Throws<ArgumentException>(() =>
+                LuaEngine.Create(new LuaEngineOptions { StandardOutput = readOnly })
+            );
+            ArgumentException error = Assert.Throws<ArgumentException>(() =>
+                LuaEngine.Create(new LuaEngineOptions { StandardError = readOnly })
+            );
+
+            await Assert
+                .That(input.Message)
+                .Contains("LuaEngineOptions.StandardInput must be readable.")
+                .ConfigureAwait(false);
+            await Assert
+                .That(output.Message)
+                .Contains("LuaEngineOptions.StandardOutput must be writable.")
+                .ConfigureAwait(false);
+            await Assert
+                .That(error.Message)
+                .Contains("LuaEngineOptions.StandardError must be writable.")
+                .ConfigureAwait(false);
+            await Assert.That(input.ParamName).IsEqualTo("options").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CallbackHostExceptionKeepsHostMessage(LuaCompatibilityVersion version)
         {
             LuaEngineOptions options = new LuaEngineOptions
@@ -1280,6 +1433,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 testMethodName
             );
             return lua.Run(fixture.LoadFixtureContent(), testMethodName);
+        }
+
+        private static string ReadNormalizedText(MemoryStream stream)
+        {
+            return Encoding
+                .UTF8.GetString(stream.ToArray())
+                .Replace("\r\n", "\n", StringComparison.Ordinal);
         }
 
         private static int CountOccurrences(string text, string value)

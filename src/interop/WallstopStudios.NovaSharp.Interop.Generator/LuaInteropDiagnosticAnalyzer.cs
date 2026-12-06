@@ -830,6 +830,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     continue;
                 }
 
+                if (parameter.IsOptional)
+                {
+                    // Generated dispatch requires every argument, so a C# default would be ignored.
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            LuaInteropDiagnostics.UnsupportedSignatureShape,
+                            GetLocation(parameter),
+                            bindingName,
+                            "an optional parameter"
+                        )
+                    );
+                }
+
                 AnalyzeType(context, parameter, parameter.Type, bindingName);
             }
         }

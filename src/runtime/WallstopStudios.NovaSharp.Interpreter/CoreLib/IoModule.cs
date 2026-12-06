@@ -124,6 +124,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return s.Registry.Get(StandardFileKey(file));
         }
 
+        /// <summary>
+        /// Returns the script's <c>io.stdout</c> handle, or <see langword="null"/> when the
+        /// <c>io</c> module is not loaded.
+        /// </summary>
+        /// <param name="script">Script whose handle is returned.</param>
+        internal static FileUserDataBase GetStandardOutputFile(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            return AsFile(script.Registry.Get(StandardFileKey(StandardFileType.StdOut)));
+        }
+
+        /// <summary>
+        /// Flushes <c>io.stdout</c>, <c>io.stderr</c>, and the default output file, as reference
+        /// Lua's C runtime does when the interpreter exits. Absent or closed handles are skipped.
+        /// </summary>
+        /// <param name="script">Script whose output files are flushed.</param>
+        internal static void FlushOutputFiles(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            Table r = script.Registry;
+            FileUserDataBase stdout = AsFile(r.Get(StandardFileKey(StandardFileType.StdOut)));
+            FileUserDataBase stderr = AsFile(r.Get(StandardFileKey(StandardFileType.StdErr)));
+            FileUserDataBase output = AsFile(r.Get(DefaultFileKey(StandardFileType.StdOut)));
+
+            FlushIfOpen(stdout);
+            FlushIfOpen(stderr);
+            if (!ReferenceEquals(output, stdout) && !ReferenceEquals(output, stderr))
+            {
+                FlushIfOpen(output);
+            }
+        }
+
+        private static FileUserDataBase AsFile(LuaValue value)
+        {
+            return value.Type == DataType.UserData
+                ? value.UserData.Object as FileUserDataBase
+                : null;
+        }
+
+        private static void FlushIfOpen(FileUserDataBase file)
+        {
+            if (file != null && file.IsOpen())
+            {
+                file.Flush();
+            }
+        }
+
         private static void SetStandardFile(Script s, StandardFileType file, Stream optionsStream)
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));

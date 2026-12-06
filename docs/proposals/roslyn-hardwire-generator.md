@@ -46,7 +46,8 @@ descriptors internal.
 - Hardwire bound shapes the generator does not: static members, overloads,
   optional parameters, constructors, indexers, and constant members.
   [#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336) tracks
-  a decision for each; until then the analyzer rejects them at build time.
+  a decision for each. Until then the analyzer rejects them at build time
+  (`NS0003`, `NS0004`), except constructors, which `[LuaMember]` cannot target.
 
 The generated callback source is reflection-free, but current tests use
 reflection to load and invoke an emitted in-memory assembly. That is useful test

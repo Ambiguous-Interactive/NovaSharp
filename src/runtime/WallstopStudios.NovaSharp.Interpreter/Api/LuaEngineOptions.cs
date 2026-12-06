@@ -93,6 +93,10 @@ namespace NovaSharp
         /// <summary>
         /// Gets or sets the print handler used by Lua print/debug output.
         /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> writes <c>print</c> lines to <see cref="StandardOutput"/> when it
+        /// is set, otherwise to the platform's standard output.
+        /// </remarks>
         public Action<string> Print { get; set; }
 
         /// <summary>
@@ -100,28 +104,30 @@ namespace NovaSharp
         /// <c>io.read</c>, and <c>loadfile</c> or <c>dofile</c> without a file name).
         /// </summary>
         /// <remarks>
-        /// <see langword="null"/> uses the platform's standard input. The engine reads from the
-        /// stream but never disposes it.
+        /// <see langword="null"/> uses the platform's standard input. A non-null stream must be
+        /// readable. The engine reads from the stream but never disposes it.
         /// </remarks>
         public Stream StandardInput { get; set; }
 
         /// <summary>
-        /// Gets or sets the stream that Lua writes as standard output (<c>io.stdout</c> and
-        /// <c>io.write</c>).
+        /// Gets or sets the stream that Lua writes as standard output (<c>io.stdout</c>,
+        /// <c>io.write</c>, and <c>print</c> when <see cref="Print"/> is <see langword="null"/>).
         /// </summary>
         /// <remarks>
-        /// <see langword="null"/> uses the platform's standard output. <c>print</c> is routed
-        /// through <see cref="Print"/> instead. The engine writes to the stream but never disposes it.
+        /// <see langword="null"/> uses the platform's standard output. A non-null stream must be
+        /// writable. <c>print</c> and <c>io.write</c> share one handle, so their output stays in
+        /// order, and output a script buffered with <c>setvbuf</c> is flushed when the engine is
+        /// disposed. The engine writes to the stream but never disposes it.
         /// </remarks>
         public Stream StandardOutput { get; set; }
 
         /// <summary>
-        /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c> and
-        /// <c>warn</c> output without a <c>_WARN</c> handler).
+        /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c>, and
+        /// Lua 5.4+ <c>warn</c> output once a script enables it with <c>warn("@on")</c>).
         /// </summary>
         /// <remarks>
-        /// <see langword="null"/> uses the platform's standard error. The engine writes to the
-        /// stream but never disposes it.
+        /// <see langword="null"/> uses the platform's standard error. A non-null stream must be
+        /// writable. The engine writes to the stream but never disposes it.
         /// </remarks>
         public Stream StandardError { get; set; }
 
