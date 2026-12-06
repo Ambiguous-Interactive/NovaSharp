@@ -304,6 +304,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task DisposeFlushesStandardErrorWhenStandardOutputFails(
+            LuaCompatibilityVersion version
+        )
+        {
+            using FailingWriteStream output = new FailingWriteStream();
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = ToLuaVersion(version),
+                StandardOutput = output,
+                StandardError = error,
+            };
+
+            using LuaEngine lua = LuaEngine.Create(options);
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            long bufferedErrorLength = error.Length;
+            IOException failure = null;
+            try
+            {
+                lua.Dispose();
+            }
+            catch (IOException ex)
+            {
+                failure = ex;
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(bufferedErrorLength).IsEqualTo(0L).ConfigureAwait(false);
+            await Assert.That(failure).IsNotNull().ConfigureAwait(false);
+            await Assert
+                .That(failure.Message)
+                .IsEqualTo(FailingWriteStream.FailureMessage)
+                .ConfigureAwait(false);
+            await Assert
+                .That(Encoding.UTF8.GetString(error.ToArray()))
+                .IsEqualTo("err")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task PrintIgnoresStandardOutputFailures(LuaCompatibilityVersion version)
         {
             MemoryStream output = new MemoryStream();
@@ -1506,6 +1547,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 testMethodName
             );
             return lua.Run(fixture.LoadFixtureContent(), testMethodName);
+        }
+
+        private sealed class FailingWriteStream : MemoryStream
+        {
+            internal const string FailureMessage = "host stdout failed";
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new IOException(FailureMessage);
+            }
+
+            public override void Write(ReadOnlySpan<byte> buffer)
+            {
+                throw new IOException(FailureMessage);
+            }
         }
 
         private static string ReadNormalizedText(MemoryStream stream)

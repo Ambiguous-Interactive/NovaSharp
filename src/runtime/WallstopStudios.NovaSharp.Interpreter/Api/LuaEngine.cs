@@ -408,6 +408,11 @@ namespace NovaSharp
         /// Flushes Lua's standard output, standard error, and default output files, then
         /// invalidates handles created by the engine. Host streams are not disposed.
         /// </summary>
+        /// <remarks>
+        /// When a host stream fails while flushing, the other outputs are still flushed and the
+        /// first failure is rethrown, as <see cref="System.IO.StreamWriter"/> disposal does. The
+        /// engine is disposed either way; a second call does nothing.
+        /// </remarks>
         public void Dispose()
         {
             if (_script.InvalidateFacadeLifetime())
