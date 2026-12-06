@@ -138,6 +138,11 @@ implementing `ILuaObject` got a duplicate `CreateLuaValue` in generated code
 reports a hand-written instance `CreateLuaValue` as `NS0003`; it ignores the
 generator's own, which lives in `*.NovaSharpLuaInterop.g.cs`, and `B0Samples`
 proves that in a real build. The generator skips a type with an explicit one.
+A follow-up review round narrowed the implicit case to the exact implementing
+signature (public, non-generic, `LuaValue CreateLuaValue(LuaEngine)`), so
+private or differently shaped helpers stay valid. It also corrected two docs:
+colon calls can run with shifted arguments instead of failing, and an
+`init`-only property is not a no-accessor example.
 
 The `-0` golden cannot fail on .NET 8, whose `"R"` already prints `-0`. It
 locks the output, while the .NET Framework path is covered only by the explicit

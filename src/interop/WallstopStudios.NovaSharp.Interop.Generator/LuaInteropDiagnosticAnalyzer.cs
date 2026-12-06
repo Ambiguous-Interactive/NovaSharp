@@ -201,9 +201,16 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     }
                 }
 
+                // Only a method that could implicitly implement ILuaObject.CreateLuaValue
+                // conflicts; a private or differently shaped helper does not.
                 if (
                     method.Name == "CreateLuaValue"
+                    && method.DeclaredAccessibility == Accessibility.Public
+                    && !method.IsGenericMethod
+                    && method.RefKind == RefKind.None
+                    && IsNovaSharpType(method.ReturnType, "LuaValue")
                     && method.Parameters.Length == 1
+                    && method.Parameters[0].RefKind == RefKind.None
                     && IsNovaSharpType(method.Parameters[0].Type, "LuaEngine")
                 )
                 {

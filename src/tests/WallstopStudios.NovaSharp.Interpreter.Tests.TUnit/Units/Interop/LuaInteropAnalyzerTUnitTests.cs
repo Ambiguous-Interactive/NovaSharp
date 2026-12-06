@@ -583,6 +583,17 @@ using NovaSharp;
 
         public static LuaValue CreateLuaValue(LuaEngine engine) { return default; }
     }
+
+    [LuaObject]
+    internal partial class HelperApi
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        private int CreateLuaValue(LuaEngine engine) { return 0; }
+
+        public void CreateLuaValue(LuaEngine engine, int depth) { }
+    }
 }
 "
                 )
