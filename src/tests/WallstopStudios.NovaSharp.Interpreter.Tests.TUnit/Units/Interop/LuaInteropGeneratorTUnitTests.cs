@@ -136,6 +136,33 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task GeneratorSkipsStaticLuaObjectTypes()
+        {
+            // A static class cannot implement ILuaObject. The analyzer reports NS0003, and the
+            // generator emits nothing, so RunGeneratorWithCompilation sees no compile errors.
+            GeneratorOutput output = RunGeneratorWithCompilation(
+                @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal static partial class MathApi
+    {
+        [LuaMember(""add"")]
+        public static int Add(int left, int right)
+        {
+            return left + right;
+        }
+    }
+}
+"
+            );
+
+            await Assert.That(output.GeneratedSources.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task GeneratedEnumRegistrarPopulatesStringKeyedTables()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
@@ -939,7 +966,8 @@ using NovaSharp;
             float bias = 0.1f,
             ulong mask = ulong.MaxValue,
             long floor = long.MinValue,
-            string label = ""a\""b""
+            string label = ""a\""b"",
+            double offset = -0.0
         )
         {
             return string.Join(
@@ -948,7 +976,8 @@ using NovaSharp;
                 bias.ToString(""R"", CultureInfo.InvariantCulture),
                 mask.ToString(CultureInfo.InvariantCulture),
                 floor.ToString(CultureInfo.InvariantCulture),
-                label
+                label,
+                offset.ToString(""R"", CultureInfo.InvariantCulture)
             );
         }
 
@@ -963,6 +992,9 @@ using NovaSharp;
 
         [LuaMember(""version"")]
         public static string Version { get; set; } = ""1"";
+
+        [LuaMember(""level"")]
+        public static int Level { get; private set; } = 3;
 
         [LuaMember(""clamp"")]
         public static int Clamp(int value, int max = MaxCount)

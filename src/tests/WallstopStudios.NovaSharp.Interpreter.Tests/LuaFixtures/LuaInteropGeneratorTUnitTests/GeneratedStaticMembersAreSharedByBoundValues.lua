@@ -24,4 +24,11 @@ local ok, err = pcall(function()
   a.maxCount = 1
 end)
 assert(not ok and string.find(tostring(err), "Lua member 'maxCount' is read-only.", 1, true), tostring(err))
+
+-- static int Level { get; private set; } = 3: the private setter stays hidden from Lua.
+expect(b.level, 3)
+ok, err = pcall(function()
+  a.level = 4
+end)
+assert(not ok and string.find(tostring(err), "Lua member 'level' is read-only.", 1, true), tostring(err))
 return true

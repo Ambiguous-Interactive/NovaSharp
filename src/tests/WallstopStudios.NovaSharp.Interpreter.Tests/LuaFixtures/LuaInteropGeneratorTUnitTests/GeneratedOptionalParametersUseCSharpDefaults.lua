@@ -20,9 +20,10 @@ assert(not ok and string.find(tostring(err), "expects 1 to 5 argument(s).", 1, t
 ok, err = pcall(options.spawn, "a", 1, "x", 1, true, "extra")
 assert(not ok and string.find(tostring(err), "expects 1 to 5 argument(s).", 1, true), tostring(err))
 
--- scale(factor = NaN, bias = 0.1f, mask = ulong.MaxValue, floor = long.MinValue, label = "a\"b")
-expect(options.scale(), 'NaN|0.1|18446744073709551615|-9223372036854775808|a"b')
-expect(options.scale(2, nil, nil, nil, "c"), '2|0.1|18446744073709551615|-9223372036854775808|c')
+-- scale(factor = NaN, bias = 0.1f, mask = ulong.MaxValue, floor = long.MinValue,
+--       label = "a\"b", offset = -0.0)
+expect(options.scale(), 'NaN|0.1|18446744073709551615|-9223372036854775808|a"b|-0')
+expect(options.scale(2, nil, nil, nil, "c", 0.5), '2|0.1|18446744073709551615|-9223372036854775808|c|0.5')
 
 -- pick([Optional] first, second, [Optional] third, fourth = default): nil selects
 -- default(T) for an [Optional] parameter that precedes a required one.

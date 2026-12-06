@@ -156,6 +156,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return false;
             }
 
+            // A static class cannot implement ILuaObject; the analyzer reports NS0003.
+            if (type.IsStatic)
+            {
+                return false;
+            }
+
             return declaration.Modifiers.Any(SyntaxKind.PartialKeyword);
         }
 
@@ -344,11 +350,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return MemberModel.Unsupported(luaName);
             }
 
-            bool canRead = property.GetMethod != null;
+            bool canRead = IsLuaVisibleAccessor(property, property.GetMethod);
             // A static member has no copied receiver, so value types can write it too.
             bool canWrite =
                 (isReferenceType || property.IsStatic)
-                && property.SetMethod != null
+                && IsLuaVisibleAccessor(property, property.SetMethod)
                 && !property.SetMethod.IsInitOnly;
             if (!canRead && !canWrite)
             {
@@ -441,6 +447,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             : "global::System.Double.NegativeInfinity";
                     }
 
+                    if (number == 0d && 1d / number < 0d)
+                    {
+                        // .NET Framework formats negative zero as "0".
+                        return "-0D";
+                    }
+
                     string doubleText = number.ToString("R", CultureInfo.InvariantCulture);
                     if (double.Parse(doubleText, CultureInfo.InvariantCulture) != number)
                     {
@@ -460,6 +472,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         return number > 0
                             ? "global::System.Single.PositiveInfinity"
                             : "global::System.Single.NegativeInfinity";
+                    }
+
+                    if (number == 0f && 1f / number < 0f)
+                    {
+                        return "-0F";
                     }
 
                     string singleText = number.ToString("R", CultureInfo.InvariantCulture);
@@ -496,6 +513,14 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static string GetReceiver(ISymbol member)
         {
             return member.IsStatic ? GetTypeSyntax(member.ContainingType) : "instance";
+        }
+
+        private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)
+        {
+            // An accessor with its own narrower modifier, such as `private set`, stays
+            // hidden from Lua even though the generated partial could call it.
+            return accessor != null
+                && accessor.DeclaredAccessibility == property.DeclaredAccessibility;
         }
 
         private static bool CanEmitMethod(IMethodSymbol method, bool isReferenceType)

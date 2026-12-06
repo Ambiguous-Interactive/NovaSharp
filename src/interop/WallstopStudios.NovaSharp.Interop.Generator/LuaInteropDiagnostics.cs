@@ -36,7 +36,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, indexers, or mutable value-type receivers."
+                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, indexers, mutable value-type receivers, properties without a usable accessor, static LuaObject types, or LuaObject types that derive from another LuaObject type."
             );
 
         public static readonly DiagnosticDescriptor NameCollision = new DiagnosticDescriptor(

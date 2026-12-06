@@ -359,6 +359,95 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task AnalyzerReportsStaticAndDerivedLuaObjectTypes()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal static partial class MathApi
+    {
+        [LuaMember(""add"")]
+        public static int Add(int left, int right) { return left + right; }
+    }
+
+    [LuaObject]
+    internal partial class UnitApi
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+    }
+
+    [LuaObject]
+    internal partial class HeroApi : UnitApi
+    {
+        [LuaMember(""mp"")]
+        public int Mana { get; set; }
+    }
+
+    internal partial class PlainHero : UnitApi
+    {
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert.That(messages).Contains("a static LuaObject type").ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("a LuaObject base type 'Fixtures.UnitApi'")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsPropertiesWithoutLuaUsableAccessors()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class PlayerApi
+    {
+        [LuaMember(""score"")]
+        public int Score { get; private set; }
+
+        [LuaMember(""name"")]
+        public string Name { private get; set; }
+    }
+
+    [LuaObject]
+    internal partial struct PointApi
+    {
+        [LuaMember(""x"")]
+        public int X { private get; set; }
+
+        [LuaMember(""y"")]
+        public int Y { set { } }
+
+        [LuaMember(""count"")]
+        public static int Count { private get; set; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert.That(messages).Contains("'x'").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'y'").ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task AnalyzerReportsInvalidLuaObjectNames()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(

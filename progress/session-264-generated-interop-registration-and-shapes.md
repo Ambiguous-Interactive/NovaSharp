@@ -2,8 +2,10 @@
 
 Issues: [#338](https://github.com/Ambiguous-Interactive/NovaSharp/issues/338),
 [#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336).
+PR: [#346](https://github.com/Ambiguous-Interactive/NovaSharp/pull/346).
 Follow-ups: [#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344),
-[#345](https://github.com/Ambiguous-Interactive/NovaSharp/issues/345).
+[#345](https://github.com/Ambiguous-Interactive/NovaSharp/issues/345),
+[#347](https://github.com/Ambiguous-Interactive/NovaSharp/issues/347).
 
 ## Inventory and baseline
 
@@ -69,7 +71,37 @@ lines and over 10,000 test lines, too much for the same session.
 
 ## Review round
 
-TODO
+An independent sub-agent reviewed the first two slices in a separate worktree. It
+compiled scratch consumers at C# 9 and confirmed every default round-trips:
+signed zeros, infinities, NaN, the extremes of every integer type, escaped
+strings, and enums with `sbyte`, `byte`, `long`, and `ulong` backing. It also
+confirmed that mixed static and instance overloads dispatch correctly and that
+the analyzer and generator use the same overlap rule. It found no blockers.
+The review-round commit fixes:
+
+- **A static `[LuaObject]` class broke the build inside generated code**
+  (CS0714 and related errors), and the analyzer stayed silent. The analyzer now
+  reports `NS0003` and the generator skips the type.
+- **A `[LuaObject]` deriving from another one hid the base members silently.**
+  Its explicit re-implementation of `ILuaObject` wins even for
+  `CreateObject<Base>(derived)`. This now reports `NS0003`. Binding inherited
+  members is [#347](https://github.com/Ambiguous-Interactive/NovaSharp/issues/347).
+- **Lua could write a property through its `private set`.** This predates the
+  branch, but static support widened it. An accessor with its own narrower
+  modifier is no longer bound. The analyzer reports a property left with no
+  usable accessor (for example, `{ private get; set; }` on a value type), which
+  the generator would otherwise drop silently, as it already did for write-only
+  value-type properties.
+- **A `-0.0` default became `+0.0`** when the generator ran on .NET Framework,
+  where `"R"` formats negative zero as `"0"` and the round-trip check cannot
+  see the sign. Negative zero is now emitted explicitly. The golden locks
+  `-0D`.
+- **Docs:** arrays report `NS0002`, not `NS0003`. Overload dispatch counts
+  trailing `nil` arguments, as `lua_gettop` does. A `bool` that defaults to
+  `true` reads `nil` as `true`. Inherited members are not bound.
+
+Not verified: whether IL2CPP removes the box from `instance == null` on an
+unconstrained generic `T` in `CreateObject`. RyuJIT removes it for value types.
 
 ## Verification
 
@@ -87,7 +119,7 @@ TODO
   `CreateTable` and 0 B after the fix. The registration, optional-parameter,
   overload, and static-member tests fail by construction on the previous
   generator (no `ILuaObject`, arity errors, the first overload only, and
-  unbound statics).
+  unbound static members).
 - `B0Samples`: `generated: name=champion; remaining=75; healed=85; health=85`,
   exit 0.
 - `./scripts/packaging/build-unity-package.sh` builds the netstandard2.1 package.
@@ -108,3 +140,8 @@ TODO
   edits are invisible to it. Use `--full` after changing tests.
 - The naming audit scans C# inside test string literals; a fixture's public
   PascalCase field failed pre-commit.
+- Running the full suite, a reviewer build, and pre-commit together exhausted
+  memory (ENOMEM while reading files). Run heavyweight gates one at a time.
+- `origin` is an SSH fork with no key in this container; the upstream remote is
+  `github`, and the pre-push hook needs the pinned SDK on `PATH` (about eight
+  minutes).

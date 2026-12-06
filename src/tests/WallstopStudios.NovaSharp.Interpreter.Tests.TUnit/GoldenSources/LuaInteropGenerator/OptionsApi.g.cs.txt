@@ -61,11 +61,11 @@ namespace Fixtures
                     }
                     return global::NovaSharp.LuaValue.FromString(instance.Pick((args.Length > 0 && !args[0].IsNil ? checked((int)args[0].AsInteger()) : default(int)), checked((int)args[1].AsInteger()), (args.Length > 2 && !args[2].IsNil ? (global::Fixtures.Team)checked((int)args[2].AsInteger()) : default(global::Fixtures.Team)), (args.Length > 3 && !args[3].IsNil ? args[3] : default(global::NovaSharp.LuaValue))));
                 case @"scale":
-                    if (args.Length > 5)
+                    if (args.Length > 6)
                     {
-                        throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'scale' expects 0 to 5 argument(s).");
+                        throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'scale' expects 0 to 6 argument(s).");
                     }
-                    return global::NovaSharp.LuaValue.FromString(instance.Scale((args.Length > 0 && !args[0].IsNil ? args[0].AsNumber() : ((double)(global::System.Double.NaN))), (args.Length > 1 && !args[1].IsNil ? (float)args[1].AsNumber() : ((float)(0.1F))), (args.Length > 2 && !args[2].IsNil ? __NovaSharpGeneratedReadUInt64(args[2]) : ((ulong)(18446744073709551615UL))), (args.Length > 3 && !args[3].IsNil ? checked((long)args[3].AsInteger()) : ((long)(-9223372036854775808L))), (args.Length > 4 && !args[4].IsNil ? args[4].AsString() : ((string)(@"a""b")))));
+                    return global::NovaSharp.LuaValue.FromString(instance.Scale((args.Length > 0 && !args[0].IsNil ? args[0].AsNumber() : ((double)(global::System.Double.NaN))), (args.Length > 1 && !args[1].IsNil ? (float)args[1].AsNumber() : ((float)(0.1F))), (args.Length > 2 && !args[2].IsNil ? __NovaSharpGeneratedReadUInt64(args[2]) : ((ulong)(18446744073709551615UL))), (args.Length > 3 && !args[3].IsNil ? checked((long)args[3].AsInteger()) : ((long)(-9223372036854775808L))), (args.Length > 4 && !args[4].IsNil ? args[4].AsString() : ((string)(@"a""b"))), (args.Length > 5 && !args[5].IsNil ? args[5].AsNumber() : ((double)(-0D)))));
                 case @"spawn":
                     if (args.Length < 1 || args.Length > 5)
                     {
@@ -94,6 +94,8 @@ namespace Fixtures
             {
                 case @"lastReason":
                     return global::NovaSharp.LuaValue.FromString(instance.lastReason);
+                case @"level":
+                    return global::NovaSharp.LuaValue.FromInteger((long)global::Fixtures.OptionsApi.Level);
                 case @"maxCount":
                     return global::NovaSharp.LuaValue.FromInteger((long)global::Fixtures.OptionsApi.MaxCount);
                 case @"spawned":
@@ -123,6 +125,8 @@ namespace Fixtures
                 case @"lastReason":
                     instance.lastReason = args[2].AsString();
                     return global::NovaSharp.LuaValue.Nil;
+                case @"level":
+                    throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'level' is read-only.");
                 case @"maxCount":
                     throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'maxCount' is read-only.");
                 case @"spawned":
@@ -168,7 +172,7 @@ namespace Fixtures
         {
             get
             {
-                return @"object:options|type:Fixtures.OptionsApi|member:clamp|member:lastReason|member:maxCount|member:move|member:pick|member:scale|member:spawn|member:spawned|member:version|enum:Fixtures.Team";
+                return @"object:options|type:Fixtures.OptionsApi|member:clamp|member:lastReason|member:level|member:maxCount|member:move|member:pick|member:scale|member:spawn|member:spawned|member:version|enum:Fixtures.Team";
             }
         }
     }

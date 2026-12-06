@@ -91,9 +91,53 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 );
             }
 
+            if (type.IsStatic)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(type),
+                        GetTypeDisplayName(type),
+                        "a static LuaObject type (bind an instance of a type that declares the static members)"
+                    )
+                );
+            }
+
+            INamedTypeSymbol luaObjectBase = FindLuaObjectBaseType(type);
+            if (luaObjectBase != null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(type),
+                        GetTypeDisplayName(type),
+                        "a LuaObject base type '"
+                            + GetTypeDisplayName(luaObjectBase)
+                            + "', whose members it would hide (declare the bound members on one type)"
+                    )
+                );
+            }
+
             AnalyzeLuaObjectAttributeContracts(context, type);
             AnalyzeNameCollisions(context, type);
             AnalyzeLuaObjectMembers(context, type);
+        }
+
+        private static INamedTypeSymbol FindLuaObjectBaseType(INamedTypeSymbol type)
+        {
+            for (
+                INamedTypeSymbol baseType = type.BaseType;
+                baseType != null;
+                baseType = baseType.BaseType
+            )
+            {
+                if (HasAttribute(baseType, AttributeNames.LuaObject))
+                {
+                    return baseType;
+                }
+            }
+
+            return null;
         }
 
         private static void AnalyzeAttributedMemberDeclaration(SyntaxNodeAnalysisContext context)
@@ -713,6 +757,26 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
         }
 
+        private static bool HasLuaUsableAccessor(IPropertySymbol property)
+        {
+            // Mirrors the generator: an accessor with a narrower modifier is hidden, and an
+            // instance setter on a value type would write a copy.
+            if (IsLuaVisibleAccessor(property, property.GetMethod))
+            {
+                return true;
+            }
+
+            return IsLuaVisibleAccessor(property, property.SetMethod)
+                && !property.SetMethod.IsInitOnly
+                && (property.IsStatic || !property.ContainingType.IsValueType);
+        }
+
+        private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)
+        {
+            return accessor != null
+                && accessor.DeclaredAccessibility == property.DeclaredAccessibility;
+        }
+
         private static void AnalyzePropertySignature(
             SymbolAnalysisContext context,
             IPropertySymbol property,
@@ -741,6 +805,18 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         property.RefKind == RefKind.RefReadOnly
                             ? "a ref readonly return"
                             : "a ref return"
+                    )
+                );
+            }
+
+            if (!HasLuaUsableAccessor(property))
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        LuaInteropDiagnostics.UnsupportedSignatureShape,
+                        GetLocation(property),
+                        bindingName,
+                        "a property without a getter, or a writable setter, that has the property's own accessibility"
                     )
                 );
             }
