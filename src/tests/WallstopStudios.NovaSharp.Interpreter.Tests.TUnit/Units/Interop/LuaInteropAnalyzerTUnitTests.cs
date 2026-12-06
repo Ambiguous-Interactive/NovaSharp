@@ -506,6 +506,13 @@ using NovaSharp;
             get { return 0; }
         }
 
+        public event Action Changed
+        {
+            [LuaMember(""changed"")]
+            add { }
+            remove { }
+        }
+
         [LuaMember(""level"")]
         public int Level(int bonus = 1) { return bonus; }
     }
@@ -514,7 +521,7 @@ using NovaSharp;
                 )
                 .ConfigureAwait(false);
 
-            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 6).ConfigureAwait(false);
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 7).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
             await Assert
                 .That(messages)
@@ -533,6 +540,10 @@ using NovaSharp;
             await Assert
                 .That(messages)
                 .Contains("'health' uses a property accessor")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("'changed' uses an event accessor")
                 .ConfigureAwait(false);
             await Assert.That(messages).DoesNotContain("'level'").ConfigureAwait(false);
         }

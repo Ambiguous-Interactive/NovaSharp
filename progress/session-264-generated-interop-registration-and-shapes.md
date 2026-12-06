@@ -125,6 +125,13 @@ requested one fix, and CodeRabbit independently reported its method half:
   accessor, and the overload fixture shows `move(1, nil)` selecting the two- to
   three-argument overload.
 
+Re-verifying `6506a029`, the reviewer returned `APPROVE` with zero actionable
+findings. It ran a real-build probe, the analyzer over generator output, and
+saw no false positives for metamethods, implicit interface implementations,
+plain or generic bases, or a type's own generated `ILuaObject`. Its optional
+wording nit, that event accessors read "a method of kind EventAdd", was
+applied afterwards.
+
 The `-0` golden cannot fail on .NET 8, whose `"R"` already prints `-0`. It
 locks the output, while the .NET Framework path is covered only by the explicit
 branch. A non-partial static `[LuaObject]` reports both `NS0001` and `NS0003`;

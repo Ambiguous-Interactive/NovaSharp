@@ -890,6 +890,10 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 case MethodKind.PropertyGet:
                 case MethodKind.PropertySet:
                     return "a property accessor (mark the property instead)";
+                case MethodKind.EventAdd:
+                case MethodKind.EventRemove:
+                case MethodKind.EventRaise:
+                    return "an event accessor (events are not bound; bind methods instead)";
                 default:
                     return "a method of kind " + kind.ToString();
             }
