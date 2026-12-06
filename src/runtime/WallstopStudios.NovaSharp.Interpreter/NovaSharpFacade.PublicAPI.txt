@@ -193,6 +193,9 @@ NovaSharp.LuaObjectAttribute
 NovaSharp.LuaObjectAttribute..ctor()
 NovaSharp.LuaObjectAttribute..ctor(System.String name)
 NovaSharp.LuaObjectAttribute.Name -> System.String
+NovaSharp.LuaObjectType`1
+NovaSharp.LuaObjectType`1.CreateValue(NovaSharp.LuaEngine engine, T instance) -> NovaSharp.LuaValue
+NovaSharp.LuaObjectType`1.Name -> System.String
 NovaSharp.LuaRuntimeException
 NovaSharp.LuaRuntimeException..ctor()
 NovaSharp.LuaRuntimeException..ctor(System.String message)

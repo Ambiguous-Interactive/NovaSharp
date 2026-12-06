@@ -919,6 +919,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             string customName = value as string;
             if (customName != null || value == null)
             {
+                if (LuaInteropSourceGenerator.IsUnreachableMetamethod(customName))
+                {
+                    ReportUnreachableMetamethod(context, member, customName);
+                    return true;
+                }
+
                 if (IsValidLuaName(customName))
                 {
                     return false;
@@ -942,6 +948,13 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             int kind = (int)value;
             if (IsValidStandardMetamethodKind(kind))
             {
+                string name = GetMetamethodName(attribute);
+                if (LuaInteropSourceGenerator.IsUnreachableMetamethod(name))
+                {
+                    ReportUnreachableMetamethod(context, member, name);
+                    return true;
+                }
+
                 return false;
             }
 
@@ -953,6 +966,26 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 FormatInvalidMetamethodKind(kind)
             );
             return true;
+        }
+
+        private static void ReportUnreachableMetamethod(
+            SymbolAnalysisContext context,
+            ISymbol member,
+            string name
+        )
+        {
+            context.ReportDiagnostic(
+                Diagnostic.Create(
+                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                    GetLocation(member),
+                    GetMemberDisplayName(member),
+                    string.Concat(
+                        "the ",
+                        name,
+                        " metamethod, which bound values never call (members serve indexing, and the host GC owns their lifetime)"
+                    )
+                )
+            );
         }
 
         private static void ReportInvalidAttributeArgument(
@@ -1429,7 +1462,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             return IsNamedType(namedType, "NovaSharp", "LuaValue")
                 || IsNamedType(namedType, "NovaSharp", "LuaTable")
                 || IsNamedType(namedType, "NovaSharp", "LuaFunction")
-                || IsNamedType(namedType, "NovaSharp", "LuaCoroutine");
+                || IsNamedType(namedType, "NovaSharp", "LuaCoroutine")
+                || LuaInteropSourceGenerator.IsBindableObjectType(namedType);
         }
 
         private static bool IsAsyncReturnType(ITypeSymbol type)

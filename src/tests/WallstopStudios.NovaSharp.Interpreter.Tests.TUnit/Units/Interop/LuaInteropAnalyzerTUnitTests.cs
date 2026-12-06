@@ -1074,7 +1074,49 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task AnalyzerReportsLuaObjectTypedMembersUntilAdapterExists()
+        public async Task AnalyzerAcceptsLuaObjectTypedMembers()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class PlayerApi
+    {
+        [LuaMember(""attach"")]
+        public void Attach(ChildApi child) { }
+
+        [LuaMember(""spawn"")]
+        public ChildApi Spawn() { return new ChildApi(); }
+
+        [LuaMember(""pet"")]
+        public ChildApi Pet { get; set; }
+
+        [LuaMetamethod(LuaMetamethodKind.Add)]
+        public static PlayerApi Add(PlayerApi left, LuaValue right) { return left; }
+    }
+
+    [LuaObject]
+    internal partial struct ChildApi
+    {
+        [LuaMember]
+        public int Value
+        {
+            get { return 1; }
+        }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsLuaObjectTypesWithoutGeneratedBindings()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
                     @"
@@ -1090,20 +1132,55 @@ using NovaSharp;
     }
 
     [LuaObject]
-    internal partial class ChildApi
+    internal class ChildApi
     {
-        [LuaMember]
-        public int Value { get; set; }
     }
 }
 "
                 )
                 .ConfigureAwait(false);
 
-            await AssertSingleDiagnosticAsync(diagnostics, "NS0002").ConfigureAwait(false);
+            // The non-partial type gets no ILuaObject, so a member cannot take it (NS0002).
+            await AssertDiagnosticIdsAsync(diagnostics, "NS0001", "NS0002").ConfigureAwait(false);
+            await Assert
+                .That(CombineMessages(diagnostics))
+                .Contains("Lua binding 'attach'")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [Arguments("LuaMetamethodKind.Index", "__index")]
+        [Arguments("LuaMetamethodKind.NewIndex", "__newindex")]
+        [Arguments("LuaMetamethodKind.GarbageCollect", "__gc")]
+        [Arguments("LuaMetamethodKind.Mode", "__mode")]
+        [Arguments("LuaMetamethodKind.Name", "__name")]
+        [Arguments("\"__gc\"", "__gc")]
+        public async Task AnalyzerReportsMetamethodsBoundValuesNeverCall(
+            string attributeArgument,
+            string metamethodName
+        )
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class PlayerApi
+    {
+        [LuaMetamethod(ARGUMENT)]
+        public LuaValue Handle(LuaValue key) { return key; }
+    }
+}
+".Replace("ARGUMENT", attributeArgument, StringComparison.Ordinal)
+                )
+                .ConfigureAwait(false);
+
+            await AssertSingleDiagnosticAsync(diagnostics, "NS0003").ConfigureAwait(false);
             await Assert
                 .That(diagnostics[0].GetMessage(CultureInfo.InvariantCulture))
-                .Contains("Lua binding 'attach'")
+                .Contains(metamethodName + " metamethod")
                 .ConfigureAwait(false);
         }
 

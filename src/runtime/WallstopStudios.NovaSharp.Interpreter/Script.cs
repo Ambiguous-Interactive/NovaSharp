@@ -804,6 +804,12 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
+        /// Gets or sets the <see cref="global::NovaSharp.LuaEngine"/> that wraps this script, which
+        /// shared <c>[LuaObject]</c> callbacks use to recover their engine.
+        /// </summary>
+        internal global::NovaSharp.LuaEngine FacadeEngine { get; set; }
+
+        /// <summary>
         /// Throws when the public facade lifetime associated with this script has ended.
         /// </summary>
         internal void ThrowIfDisposed()

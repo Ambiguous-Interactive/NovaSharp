@@ -6,64 +6,50 @@ namespace Fixtures
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]
         global::NovaSharp.LuaValue global::NovaSharp.ILuaObject.CreateLuaValue(global::NovaSharp.LuaEngine engine)
         {
-            if (engine == null)
-            {
-                throw new global::System.ArgumentNullException(nameof(engine));
-            }
-
-            SaveApi instance = this;
-            global::NovaSharp.LuaTable objectTable = engine.CreateTable(0, 0);
-            global::NovaSharp.LuaValue self = objectTable.ToValue();
-            global::NovaSharp.LuaTable metatable = engine.CreateTable(0, 2);
-            metatable.Set(@"__index", engine.CreateCallback((_, args) => __NovaSharpGeneratedIndex(instance, args), @"SaveApi.__index"));
-            metatable.Set(@"__newindex", engine.CreateCallback((_, args) => __NovaSharpGeneratedNewIndex(instance, args), @"SaveApi.__newindex"));
-            objectTable.SetMetatable(metatable);
-
-            return self;
+            return __NovaSharpGeneratedLuaType.Instance.CreateValue(engine, this);
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]
-        private static global::NovaSharp.LuaValue __NovaSharpGeneratedIndex(SaveApi instance, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args)
+        private sealed class __NovaSharpGeneratedLuaType : global::NovaSharp.LuaObjectType<SaveApi>
         {
-            if (args.Length != 2)
+            internal static readonly __NovaSharpGeneratedLuaType Instance = new __NovaSharpGeneratedLuaType();
+
+            private __NovaSharpGeneratedLuaType()
+                : base(@"SaveApi")
             {
-                throw new global::NovaSharp.LuaRuntimeException(@"Lua metamethod '__index' expects 2 argument(s).");
             }
-            if (args[1].Kind != global::NovaSharp.LuaKind.String)
+
+            protected override bool TryGetMember(global::NovaSharp.LuaContext context, object self, string name, out global::NovaSharp.LuaValue value)
+            {
+                switch (name)
+                {
+                    case @"Name":
+                    {
+                        SaveApi instance = GetInstance(self);
+                        value = global::NovaSharp.LuaValue.FromString(instance.Name);
+                        return true;
+                    }
+                }
+
+                value = global::NovaSharp.LuaValue.Nil;
+                return false;
+            }
+
+            protected override bool TrySetMember(global::NovaSharp.LuaContext context, object self, string name, global::NovaSharp.LuaValue value)
+            {
+                switch (name)
+                {
+                    case @"Name":
+                        throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'Name' is read-only.");
+                }
+
+                return false;
+            }
+
+            protected override global::NovaSharp.LuaValue Invoke(global::NovaSharp.LuaContext context, int id, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args)
             {
                 return global::NovaSharp.LuaValue.Nil;
             }
-
-            string key = args[1].AsString();
-            switch (key)
-            {
-                case @"Name":
-                    return global::NovaSharp.LuaValue.FromString(instance.Name);
-            }
-
-            return global::NovaSharp.LuaValue.Nil;
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]
-        private static global::NovaSharp.LuaValue __NovaSharpGeneratedNewIndex(SaveApi instance, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args)
-        {
-            if (args.Length != 3)
-            {
-                throw new global::NovaSharp.LuaRuntimeException(@"Lua metamethod '__newindex' expects 3 argument(s).");
-            }
-            if (args[1].Kind != global::NovaSharp.LuaKind.String)
-            {
-                throw new global::NovaSharp.LuaRuntimeException(@"Lua member keys must be strings.");
-            }
-
-            string key = args[1].AsString();
-            switch (key)
-            {
-                case @"Name":
-                    throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'Name' is read-only.");
-            }
-
-            throw new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@"Lua member '", key, @"' is not writable."));
         }
 
         [global::System.CodeDom.Compiler.GeneratedCode(@"WallstopStudios.NovaSharp.Interop.Generator", @"3.0.0")]

@@ -223,23 +223,20 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task GeneratedEnumRegistrarPopulatesStringKeyedTables()
+        public async Task GeneratedEnumTablesAreStringKeyedAndSharedPerEngine()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
             Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
-            MethodInfo registerMethod = playerApiType.GetMethod(
-                "__NovaSharpGeneratedRegisterEnumTables",
-                BindingFlags.NonPublic | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            LuaTable destination = engine.CreateTable();
-            registerMethod.Invoke(null, new object[] { engine, destination });
+            BoundMembers destination = new BoundMembers(engine, playerApiType);
 
-            await Assert.That(destination.Get("Team").IsNil).IsTrue().ConfigureAwait(false);
+            // Each engine creates an enum's table once and serves it to every bound value.
+            await Assert
+                .That(destination.Get("Fixtures.Team") == destination.Get("Fixtures.Team"))
+                .IsTrue()
+                .ConfigureAwait(false);
 
             LuaValue teamValue = destination.Get("Fixtures.Team");
             LuaTable teamTable = teamValue.AsTable();
@@ -250,24 +247,18 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task GeneratedEnumRegistrarSupportsSignedAndUnsignedEnumConstants()
+        public async Task GeneratedEnumTablesSupportSignedAndUnsignedEnumConstants()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(EnumApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
             Type enumApiType = assembly.GetType("Fixtures.EnumApi", throwOnError: true);
-            MethodInfo registerMethod = enumApiType.GetMethod(
-                "__NovaSharpGeneratedRegisterEnumTables",
-                BindingFlags.NonPublic | BindingFlags.Static
-            );
             PropertyInfo maskProperty = enumApiType.GetProperty("Mask");
             Type unsignedMaskType = assembly.GetType("Fixtures.UnsignedMask", throwOnError: true);
 
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
             await Assert.That(maskProperty).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            LuaTable destination = engine.CreateTable();
-            registerMethod.Invoke(null, new object[] { engine, destination });
+            BoundMembers destination = new BoundMembers(engine, enumApiType);
 
             LuaTable signedModeTable = destination.Get("SignedMode").AsTable();
             LuaTable unsignedMaskTable = destination.Get("UnsignedMask").AsTable();
@@ -311,21 +302,14 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task GeneratedEnumRegistrarDisambiguatesDuplicateSimpleEnumNames()
+        public async Task GeneratedEnumTablesDisambiguateDuplicateSimpleEnumNames()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(DuplicateEnumApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
             Type collisionApiType = assembly.GetType("Fixtures.CollisionApi", throwOnError: true);
-            MethodInfo registerMethod = collisionApiType.GetMethod(
-                "__NovaSharpGeneratedRegisterEnumTables",
-                BindingFlags.NonPublic | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            LuaTable destination = engine.CreateTable();
-            registerMethod.Invoke(null, new object[] { engine, destination });
+            BoundMembers destination = new BoundMembers(engine, collisionApiType);
 
             await Assert.That(destination.Get("Team").IsNil).IsTrue().ConfigureAwait(false);
 
@@ -343,7 +327,7 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task GeneratedEnumRegistrarDoesNotOverwriteMemberNameCollisions()
+        public async Task GeneratedEnumTablesYieldToMemberNameCollisions()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(MemberCollisionEnumApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
@@ -351,21 +335,13 @@ using NovaSharp;
                 "Fixtures.MemberCollisionApi",
                 throwOnError: true
             );
-            MethodInfo registerMethod = collisionApiType.GetMethod(
-                "__NovaSharpGeneratedRegisterEnumTables",
-                BindingFlags.NonPublic | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            LuaTable destination = engine.CreateTable();
-            destination.Set("Team", LuaValue.FromInteger(99));
-            registerMethod.Invoke(null, new object[] { engine, destination });
+            BoundMembers destination = new BoundMembers(engine, collisionApiType);
 
             await Assert
                 .That(destination.Get("Team").AsInteger())
-                .IsEqualTo(99)
+                .IsEqualTo(0)
                 .ConfigureAwait(false);
 
             LuaTable teamTable = destination.Get("Fixtures.Team").AsTable();
@@ -374,21 +350,14 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task GeneratedEnumRegistrarSkipsIgnoredEnumsAndMembers()
+        public async Task GeneratedEnumTablesSkipIgnoredEnumsAndMembers()
         {
             GeneratorOutput output = RunGeneratorWithCompilation(IgnoredEnumApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
             Type ignoreApiType = assembly.GetType("Fixtures.IgnoreApi", throwOnError: true);
-            MethodInfo registerMethod = ignoreApiType.GetMethod(
-                "__NovaSharpGeneratedRegisterEnumTables",
-                BindingFlags.NonPublic | BindingFlags.Static
-            );
-
-            await Assert.That(registerMethod).IsNotNull().ConfigureAwait(false);
 
             using LuaEngine engine = LuaEngine.Create();
-            LuaTable destination = engine.CreateTable();
-            registerMethod.Invoke(null, new object[] { engine, destination });
+            BoundMembers destination = new BoundMembers(engine, ignoreApiType);
 
             await Assert.That(destination.Get("IgnoredMode").IsNil).IsTrue().ConfigureAwait(false);
 
@@ -438,7 +407,7 @@ using NovaSharp;
                 .RunAsync("player.Team = player['Fixtures.Team'].Blue; return player.Team")
                 .ConfigureAwait(false);
             LuaValue tostringResult = await engine
-                .RunAsync("return player:__tostring()")
+                .RunAsync("return tostring(player)")
                 .ConfigureAwait(false);
             LuaValue arityErrorCaught = await engine
                 .RunAsync("return pcall(function() player:move(1) end)")
@@ -563,9 +532,7 @@ using NovaSharp;
 
         [Test]
         [AllLuaVersions]
-        public async Task CreateObjectReturnsDistinctLiveValuesForOneInstance(
-            LuaCompatibilityVersion version
-        )
+        public async Task CreateObjectValuesForOneInstanceAreEqual(LuaCompatibilityVersion version)
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
             Assembly assembly = EmitAssembly(output.Compilation);
@@ -581,7 +548,7 @@ using NovaSharp;
             engine.Globals.Set("second", engine.CreateObject(player));
             LuaFixtureHelper fixture = new LuaFixtureHelper(
                 nameof(LuaInteropGeneratorTUnitTests),
-                nameof(CreateObjectReturnsDistinctLiveValuesForOneInstance)
+                nameof(CreateObjectValuesForOneInstanceAreEqual)
             );
 
             LuaValue secondHealth = await engine
@@ -645,6 +612,45 @@ using NovaSharp;
                 .ConfigureAwait(false);
 
             await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedMetamethodsRunFromTheTypeMetatable(
+            LuaCompatibilityVersion version
+        )
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(VectorApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type vectorApiType = assembly.GetType("Fixtures.VectorApi", throwOnError: true);
+            object closable = Activator.CreateInstance(vectorApiType, 1d, 2d);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set(
+                "a",
+                engine.CreateObject((ILuaObject)Activator.CreateInstance(vectorApiType, 1d, 2d))
+            );
+            engine.Globals.Set(
+                "b",
+                engine.CreateObject((ILuaObject)Activator.CreateInstance(vectorApiType, 3d, 4d))
+            );
+            engine.Globals.Set("closable", engine.CreateObject((ILuaObject)closable));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedMetamethodsRunFromTheTypeMetatable)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That((bool)vectorApiType.GetProperty("Closed").GetValue(closable))
+                .IsEqualTo(version >= LuaCompatibilityVersion.Lua54)
+                .ConfigureAwait(false);
         }
 
         [Test]
@@ -859,6 +865,29 @@ using NovaSharp;
             await Assert.That(generated).DoesNotContain("MethodInfo").ConfigureAwait(false);
             await Assert.That(generated).DoesNotContain("System.Reflection").ConfigureAwait(false);
             await Assert.That(generated).DoesNotContain("BindingFlags").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Reads the members of one bound instance through Lua, as scripts see them.
+        /// </summary>
+        private sealed class BoundMembers
+        {
+            private readonly LuaEngine _engine;
+
+            public BoundMembers(LuaEngine engine, Type boundType)
+            {
+                _engine = engine;
+                engine.Globals.Set(
+                    "bound",
+                    engine.CreateObject((ILuaObject)Activator.CreateInstance(boundType))
+                );
+            }
+
+            public LuaValue Get(string name)
+            {
+                _engine.Globals.Set("memberName", name);
+                return _engine.Run("return bound[memberName]");
+            }
         }
 
         private static async Task AssertGeneratedSourceMatchesGolden(
@@ -1165,6 +1194,110 @@ using NovaSharp;
         public int Strike(int a, int b)
         {
             return a * b;
+        }
+    }
+}
+";
+
+        private const string VectorApiSource =
+            @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject(""vector"")]
+    internal partial class VectorApi
+    {
+        public VectorApi(double x, double y)
+        {
+            X = x;
+            Y = y;
+        }
+
+        [LuaMember(""x"")]
+        public double X { get; set; }
+
+        [LuaMember(""y"")]
+        public double Y { get; set; }
+
+        public bool Closed { get; private set; }
+
+        [LuaMember(""new"")]
+        public static VectorApi Create(double x, double y)
+        {
+            return new VectorApi(x, y);
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.ToString)]
+        public string Describe()
+        {
+            return ""("" + X + "", "" + Y + "")"";
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Add)]
+        public static VectorApi Add(VectorApi left, VectorApi right)
+        {
+            return new VectorApi(left.X + right.X, left.Y + right.Y);
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Multiply)]
+        public static VectorApi Scale(VectorApi vector, double factor)
+        {
+            return new VectorApi(vector.X * factor, vector.Y * factor);
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Subtract)]
+        public static LuaValue Subtract(LuaValue left, LuaValue right)
+        {
+            return left.IsNumber ? ""number - vector"" : ""vector - number"";
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Concat)]
+        public static string Concat(LuaValue left, LuaValue right)
+        {
+            return left.IsString ? left.AsString() + ""<vector>"" : ""<vector>"" + right.AsString();
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.UnaryMinus)]
+        public VectorApi Negate()
+        {
+            return new VectorApi(-X, -Y);
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Length)]
+        public int Length()
+        {
+            return 2;
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Equal)]
+        public bool IsSame(VectorApi other)
+        {
+            return X == other.X && Y == other.Y;
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.LessThan)]
+        public bool IsShorter(VectorApi other)
+        {
+            return X * X + Y * Y < other.X * other.X + other.Y * other.Y;
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.LessThanOrEqual)]
+        public bool IsNotLonger(VectorApi other)
+        {
+            return X * X + Y * Y <= other.X * other.X + other.Y * other.Y;
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Call)]
+        public double Dot(VectorApi other)
+        {
+            return X * other.X + Y * other.Y;
+        }
+
+        [LuaMetamethod(LuaMetamethodKind.Close)]
+        public void Close()
+        {
+            Closed = true;
         }
     }
 }
