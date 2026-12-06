@@ -116,8 +116,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 );
             }
 
-            INamedTypeSymbol luaObjectBase = FindLuaObjectBaseType(type);
-            if (luaObjectBase != null)
+            INamedTypeSymbol handWrittenBase = FindHandWrittenLuaObjectBase(type);
+            if (handWrittenBase != null)
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(
@@ -125,18 +125,24 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         GetLocation(type),
                         GetTypeDisplayName(type),
                         "a base type '"
-                            + GetTypeDisplayName(luaObjectBase)
-                            + "' that already implements ILuaObject, whose binding it would hide (declare the bound members on one type)"
+                            + GetTypeDisplayName(handWrittenBase)
+                            + "' that implements ILuaObject by hand, whose binding it would hide (mark the base type [LuaObject] instead)"
                     )
                 );
             }
 
             AnalyzeLuaObjectAttributeContracts(context, type);
             AnalyzeNameCollisions(context, type);
+            AnalyzeInheritedMembers(context, type);
             AnalyzeLuaObjectMembers(context, type);
         }
 
-        private static INamedTypeSymbol FindLuaObjectBaseType(INamedTypeSymbol type)
+        /// <summary>
+        /// Finds a base type that implements <c>ILuaObject</c> itself rather than through the
+        /// generator. A derived <c>[LuaObject]</c> re-implements the interface, so it binds the
+        /// members of generated bases but would hide a hand-written binding.
+        /// </summary>
+        private static INamedTypeSymbol FindHandWrittenLuaObjectBase(INamedTypeSymbol type)
         {
             for (
                 INamedTypeSymbol baseType = type.BaseType;
@@ -144,29 +150,238 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 baseType = baseType.BaseType
             )
             {
-                if (
-                    HasAttribute(baseType, AttributeNames.LuaObject)
-                    || ImplementsLuaObject(baseType)
-                )
+                if (HasAttribute(baseType, AttributeNames.LuaObject))
                 {
-                    return baseType;
+                    continue;
+                }
+
+                // A [LuaObject] base's interfaces are skipped above, so any ILuaObject reached
+                // through this type's own interface list was implemented by hand.
+                foreach (INamedTypeSymbol implemented in baseType.Interfaces)
+                {
+                    if (IsNovaSharpType(implemented, "ILuaObject"))
+                    {
+                        return baseType;
+                    }
+
+                    foreach (INamedTypeSymbol inherited in implemented.AllInterfaces)
+                    {
+                        if (IsNovaSharpType(inherited, "ILuaObject"))
+                        {
+                            return baseType;
+                        }
+                    }
                 }
             }
 
             return null;
         }
 
-        private static bool ImplementsLuaObject(INamedTypeSymbol type)
+        /// <summary>
+        /// Checks the members a <c>[LuaObject]</c> type inherits. The most derived type that
+        /// declares a Lua name owns it; a base member under that name must share an owning
+        /// member's C# name (NS0004 otherwise), and a base overload the owners neither override
+        /// nor hide joins their overloads, so its argument counts must not overlap theirs (NS0004
+        /// otherwise). Every inherited member the type binds must be reachable from its generated
+        /// code (NS0003 otherwise).
+        /// </summary>
+        private static void AnalyzeInheritedMembers(
+            SymbolAnalysisContext context,
+            INamedTypeSymbol type
+        )
         {
-            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
+            Dictionary<string, List<ISymbol>> owners = new Dictionary<string, List<ISymbol>>(
+                StringComparer.Ordinal
+            );
+            AddOwnedLuaNames(type, owners);
+            List<ISymbol> ignored = new List<ISymbol>();
+            foreach (ISymbol member in type.GetMembers())
             {
-                if (IsNovaSharpType(implemented, "ILuaObject"))
+                LuaInteropSourceGenerator.AddIgnored(ignored, member);
+            }
+
+            for (
+                INamedTypeSymbol baseType = type.BaseType;
+                baseType != null && baseType.SpecialType != SpecialType.System_Object;
+                baseType = baseType.BaseType
+            )
+            {
+                Dictionary<string, List<ISymbol>> level = new Dictionary<string, List<ISymbol>>(
+                    StringComparer.Ordinal
+                );
+                foreach (ISymbol member in baseType.GetMembers())
+                {
+                    LuaInteropSourceGenerator.AddIgnored(ignored, member);
+                    if (
+                        member.IsImplicitlyDeclared
+                        || HasAttribute(member, AttributeNames.LuaIgnore)
+                        || LuaInteropSourceGenerator.IsHiddenByIgnored(member, ignored)
+                    )
+                    {
+                        continue;
+                    }
+
+                    foreach (AttributeData attribute in member.GetAttributes())
+                    {
+                        string luaName = GetLuaName(member, attribute);
+                        if (luaName == null)
+                        {
+                            continue;
+                        }
+
+                        List<ISymbol> ownerSymbols;
+                        if (owners.TryGetValue(luaName, out ownerSymbols))
+                        {
+                            bool collides = !SharesName(ownerSymbols, member.Name);
+                            if (
+                                !collides
+                                && LuaInteropSourceGenerator.JoinsInheritedOverloads(
+                                    member,
+                                    ownerSymbols
+                                )
+                            )
+                            {
+                                collides = !CanOverloadByArgumentCount(ownerSymbols, member);
+                            }
+                            else if (!collides)
+                            {
+                                // An owner overrides or hides this member.
+                                continue;
+                            }
+
+                            if (collides)
+                            {
+                                context.ReportDiagnostic(
+                                    Diagnostic.Create(
+                                        LuaInteropDiagnostics.NameCollision,
+                                        GetLocation(type),
+                                        GetTypeDisplayName(type),
+                                        luaName
+                                    )
+                                );
+                                continue;
+                            }
+                        }
+
+                        // Source members are checked where they are declared; a referenced
+                        // assembly may have been built without this analyzer, so its members are
+                        // checked here against their own level as well as the owners.
+                        bool fromMetadata = member.DeclaringSyntaxReferences.Length == 0;
+                        List<ISymbol> siblings;
+                        if (
+                            fromMetadata
+                            && level.TryGetValue(luaName, out siblings)
+                            && !CanOverloadByArgumentCount(siblings, member)
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.NameCollision,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    luaName
+                                )
+                            );
+                            continue;
+                        }
+
+                        if (
+                            fromMetadata
+                            && !LuaInteropSourceGenerator.CanBindMember(
+                                member,
+                                luaName,
+                                type.TypeKind == TypeKind.Class
+                            )
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    "inherited member '"
+                                        + baseType.Name
+                                        + "."
+                                        + member.Name
+                                        + "' from a referenced assembly, whose signature generated interop cannot bind"
+                                )
+                            );
+                        }
+                        else if (
+                            LuaInteropSourceGenerator.GetInheritedReceiver(
+                                context.Compilation,
+                                type,
+                                member
+                            ) == null
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    "inherited member '"
+                                        + baseType.Name
+                                        + "."
+                                        + member.Name
+                                        + "', which its generated code cannot reach (it is private, internal to another assembly, or protected and shadowed by a derived member of the same name)"
+                                )
+                            );
+                        }
+
+                        LuaInteropSourceGenerator.AddOwner(level, luaName, member);
+                    }
+                }
+
+                foreach (KeyValuePair<string, List<ISymbol>> pair in level)
+                {
+                    List<ISymbol> existing;
+                    if (owners.TryGetValue(pair.Key, out existing))
+                    {
+                        existing.AddRange(pair.Value);
+                    }
+                    else
+                    {
+                        owners.Add(pair.Key, pair.Value);
+                    }
+                }
+            }
+        }
+
+        private static bool SharesName(List<ISymbol> symbols, string name)
+        {
+            foreach (ISymbol symbol in symbols)
+            {
+                if (symbol.Name == name)
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        private static void AddOwnedLuaNames(
+            INamedTypeSymbol type,
+            Dictionary<string, List<ISymbol>> owners
+        )
+        {
+            foreach (ISymbol member in type.GetMembers())
+            {
+                if (member.IsImplicitlyDeclared || HasAttribute(member, AttributeNames.LuaIgnore))
+                {
+                    continue;
+                }
+
+                foreach (AttributeData attribute in member.GetAttributes())
+                {
+                    string luaName = GetLuaName(member, attribute);
+                    if (luaName != null)
+                    {
+                        LuaInteropSourceGenerator.AddOwner(owners, luaName, member);
+                    }
+                }
+            }
         }
 
         private static bool IsNovaSharpType(ITypeSymbol type, string name)
@@ -861,20 +1076,13 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         {
             // Mirrors the generator: an accessor with a narrower modifier is hidden, and an
             // instance setter on a value type would write a copy.
-            if (IsLuaVisibleAccessor(property, property.GetMethod))
+            if (LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: false))
             {
                 return true;
             }
 
-            return IsLuaVisibleAccessor(property, property.SetMethod)
-                && !property.SetMethod.IsInitOnly
+            return LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: true)
                 && (property.IsStatic || !property.ContainingType.IsValueType);
-        }
-
-        private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)
-        {
-            return accessor != null
-                && accessor.DeclaredAccessibility == property.DeclaredAccessibility;
         }
 
         private static void AnalyzePropertySignature(

@@ -141,6 +141,23 @@ dotnet publish "$REPO_ROOT/src/debuggers/WallstopStudios.NovaSharp.VsCodeDebugge
     -p:Version="$VERSION" \
     /p:DebugType=portable
 
+# Build the [LuaObject] source generator and analyzer. Unity runs it only inside its compiler:
+# the tracked .meta labels it RoslynAnalyzer and enables it on no platform, so no player build
+# includes it. RuntimeDependencySurfaceTUnitTests pins its Roslyn reference to Unity 6's 4.3.
+GENERATOR_DLL="WallstopStudios.NovaSharp.Interop.Generator.dll"
+GENERATOR_BUILD_DIR="$(mktemp -d)"
+trap 'rm -rf "$GENERATOR_BUILD_DIR"' EXIT
+
+dotnet build "$REPO_ROOT/src/interop/WallstopStudios.NovaSharp.Interop.Generator/WallstopStudios.NovaSharp.Interop.Generator.csproj" \
+    -c "$CONFIGURATION" \
+    -o "$GENERATOR_BUILD_DIR" \
+    -p:Version="$VERSION"
+
+rm -rf "$PACKAGE_ROOT/Analyzers"
+cp -R "$PACKAGE_TEMPLATE_ROOT/Analyzers" "$PACKAGE_ROOT/Analyzers"
+cp "$PACKAGE_TEMPLATE_ROOT/Analyzers.meta" "$PACKAGE_ROOT/Analyzers.meta"
+cp "$GENERATOR_BUILD_DIR/$GENERATOR_DLL" "$PACKAGE_ROOT/Analyzers/$GENERATOR_DLL"
+
 # Clean up unnecessary files from publish output
 echo "🧹 Cleaning up..."
 find "$PACKAGE_ROOT" -name "*.deps.json" -delete 2>/dev/null || true
@@ -268,6 +285,7 @@ cat > "$PACKAGE_ROOT/CHANGELOG.md" << EOF
 - Remote debugger for browser-based debugging
 - VS Code debugger adapter for IDE integration
 - Comprehensive CLR interop support
+- [LuaObject] source generator and analyzer (Unity 6 or later)
 - Sandbox infrastructure with instruction/memory limits
 
 ### Notes
@@ -278,6 +296,38 @@ EOF
 
 # Create LICENSE.md (Unity prefers .md extension in packages)
 cp "$REPO_ROOT/LICENSE" "$PACKAGE_ROOT/LICENSE.md"
+
+echo "🔍 Verifying the interop generator..."
+python3 - "$PACKAGE_ROOT" "$GENERATOR_DLL" <<'PY'
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+analyzers = root / "Analyzers"
+dll = analyzers / sys.argv[2]
+meta = analyzers / (sys.argv[2] + ".meta")
+errors = []
+if not dll.is_file():
+    errors.append(f"missing {dll}")
+if not (root / "Analyzers.meta").is_file():
+    errors.append("missing Analyzers.meta")
+if not meta.is_file():
+    errors.append(f"missing {meta}")
+else:
+    lines = [line.strip() for line in meta.read_text(encoding="utf-8").splitlines()]
+    if "- RoslynAnalyzer" not in lines:
+        errors.append(f"{meta.name} lacks the RoslynAnalyzer label")
+    enabled = [line for line in lines if line.startswith("enabled:")]
+    if not enabled or any(line != "enabled: 0" for line in enabled):
+        errors.append(f"{meta.name} must enable the generator on no platform")
+if analyzers.is_dir():
+    extra = sorted(p.name for p in analyzers.iterdir() if p.name not in {dll.name, meta.name})
+    if extra:
+        errors.append("unexpected files beside the generator: " + ", ".join(extra))
+for error in errors:
+    print(f"Unity package generator check failed: {error}", file=sys.stderr)
+sys.exit(1 if errors else 0)
+PY
 
 echo ""
 echo "✅ Unity package built successfully!"

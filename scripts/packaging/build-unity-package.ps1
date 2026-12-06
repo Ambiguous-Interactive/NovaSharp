@@ -121,6 +121,30 @@ if ($LASTEXITCODE -ne 0) { throw "Failed to build RemoteDebugger" }
 & dotnet publish $VsCodeDebuggerProject -c $Configuration -f netstandard2.1 -o $DebuggersDir -p:Version=$Version /p:DebugType=portable
 if ($LASTEXITCODE -ne 0) { throw "Failed to build VsCodeDebugger" }
 
+# Build the [LuaObject] source generator and analyzer. Unity runs it only inside its compiler:
+# the tracked .meta labels it RoslynAnalyzer and enables it on no platform, so no player build
+# includes it. RuntimeDependencySurfaceTUnitTests pins its Roslyn reference to Unity 6's 4.3.
+$GeneratorProject = Join-Path $RepoRoot "src/interop/WallstopStudios.NovaSharp.Interop.Generator/WallstopStudios.NovaSharp.Interop.Generator.csproj"
+$GeneratorDll = "WallstopStudios.NovaSharp.Interop.Generator.dll"
+$GeneratorBuildDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+$AnalyzersDir = Join-Path $PackageRoot "Analyzers"
+try {
+    & dotnet build $GeneratorProject -c $Configuration -o $GeneratorBuildDir -p:Version=$Version
+    if ($LASTEXITCODE -ne 0) { throw "Failed to build Interop.Generator" }
+
+    if (Test-Path $AnalyzersDir) {
+        Remove-Item -LiteralPath $AnalyzersDir -Recurse -Force
+    }
+    Copy-Item -Path (Join-Path $PackageTemplateRoot "Analyzers") -Destination $AnalyzersDir -Recurse -Force
+    Copy-Item (Join-Path $PackageTemplateRoot "Analyzers.meta") (Join-Path $PackageRoot "Analyzers.meta") -Force
+    Copy-Item (Join-Path $GeneratorBuildDir $GeneratorDll) (Join-Path $AnalyzersDir $GeneratorDll) -Force
+}
+finally {
+    if (Test-Path $GeneratorBuildDir) {
+        Remove-Item -LiteralPath $GeneratorBuildDir -Recurse -Force
+    }
+}
+
 # Clean up unnecessary files
 Write-Host "🧹 Cleaning up..." -ForegroundColor Yellow
 Get-ChildItem -Path $PackageRoot -Recurse -Include "*.deps.json", "*.runtimeconfig.json" | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -251,6 +275,7 @@ $Changelog = @"
 - Remote debugger for browser-based debugging
 - VS Code debugger adapter for IDE integration
 - Comprehensive CLR interop support
+- [LuaObject] source generator and analyzer (Unity 6 or later)
 - Sandbox infrastructure with instruction/memory limits
 
 ### Notes
@@ -262,6 +287,38 @@ Set-Content (Join-Path $PackageRoot "CHANGELOG.md") $Changelog -Encoding UTF8
 
 # Copy LICENSE as LICENSE.md for Unity
 Copy-Item (Join-Path $RepoRoot "LICENSE") (Join-Path $PackageRoot "LICENSE.md")
+
+Write-Host "🔍 Verifying the interop generator..." -ForegroundColor Yellow
+$GeneratorMeta = Join-Path $AnalyzersDir "$GeneratorDll.meta"
+$GeneratorErrors = @()
+if (-not (Test-Path (Join-Path $AnalyzersDir $GeneratorDll))) {
+    $GeneratorErrors += "missing $GeneratorDll"
+}
+if (-not (Test-Path (Join-Path $PackageRoot "Analyzers.meta"))) {
+    $GeneratorErrors += "missing Analyzers.meta"
+}
+if (-not (Test-Path $GeneratorMeta)) {
+    $GeneratorErrors += "missing $GeneratorDll.meta"
+}
+else {
+    $MetaLines = @(Get-Content $GeneratorMeta | ForEach-Object { $_.Trim() })
+    if ($MetaLines -notcontains "- RoslynAnalyzer") {
+        $GeneratorErrors += "$GeneratorDll.meta lacks the RoslynAnalyzer label"
+    }
+    $Enabled = @($MetaLines | Where-Object { $_.StartsWith("enabled:") })
+    if ($Enabled.Count -eq 0 -or @($Enabled | Where-Object { $_ -ne "enabled: 0" }).Count -gt 0) {
+        $GeneratorErrors += "$GeneratorDll.meta must enable the generator on no platform"
+    }
+}
+if (Test-Path $AnalyzersDir) {
+    $Extra = @(Get-ChildItem -Path $AnalyzersDir -File | Where-Object { $_.Name -ne $GeneratorDll -and $_.Name -ne "$GeneratorDll.meta" } | ForEach-Object { $_.Name })
+    if ($Extra.Count -gt 0) {
+        $GeneratorErrors += "unexpected files beside the generator: $($Extra -join ', ')"
+    }
+}
+if ($GeneratorErrors.Count -gt 0) {
+    throw "Unity package generator check failed: $($GeneratorErrors -join '; ')"
+}
 
 Write-Host ""
 Write-Host "✅ Unity package built successfully!" -ForegroundColor Green

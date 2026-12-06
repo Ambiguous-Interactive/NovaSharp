@@ -35,13 +35,14 @@ artifacts/unity/com.wallstop-studios.novasharp/
 ├── package.json                    # UPM manifest
 ├── LICENSE.md
 ├── CHANGELOG.md
+├── Analyzers/                      # [LuaObject] source generator (Unity 6+)
+│   ├── WallstopStudios.NovaSharp.Interop.Generator.dll
+│   └── WallstopStudios.NovaSharp.Interop.Generator.dll.meta  # RoslynAnalyzer, no platforms
 ├── Runtime/
 │   ├── WallstopStudios.NovaSharp.Interpreter.dll
 │   ├── WallstopStudios.NovaSharp.Interpreter.Infrastructure.dll
 │   ├── WallstopStudios.NovaSharp.Runtime.asmdef
-│   ├── CommunityToolkit.HighPerformance.dll
-│   ├── Microsoft.Extensions.ObjectPool.dll
-│   ├── System.Text.Json.dll
+│   ├── System.Runtime.CompilerServices.Unsafe.dll
 │   ├── ZString.dll
 │   └── Debuggers/
 │       ├── WallstopStudios.NovaSharp.RemoteDebugger.dll
@@ -57,12 +58,15 @@ artifacts/unity/com.wallstop-studios.novasharp/
     └── IL2CPPSpotCheck/
         ├── IL2CPPSpotCheck.unity
         ├── IL2CPPSpotCheckRunner.cs
+        ├── SpotCheckCounter.cs     # [LuaObject] type bound by the generator
         └── README.md
 ```
 
-Tracked Unity sample sources live under `src/unity/com.wallstop-studios.novasharp/Samples~`.
-Both package scripts copy that directory into the generated UPM package so Bash and
-PowerShell outputs stay aligned.
+Tracked Unity sample sources live under `src/unity/com.wallstop-studios.novasharp/Samples~`,
+and the generator's `.meta` templates under `src/unity/com.wallstop-studios.novasharp/Analyzers`.
+Both package scripts copy them into the generated UPM package so Bash and PowerShell
+outputs stay aligned, and both fail when the generator, its `RoslynAnalyzer` label, or its
+all-platforms-disabled import settings are missing.
 
 ## NuGet Publishing
 

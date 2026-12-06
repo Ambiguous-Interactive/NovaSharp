@@ -73,6 +73,43 @@ The implementation namespaces (`WallstopStudios.NovaSharp.Interpreter.*`) are
 internal, so `mod.json` manifest helpers and the legacy `Script` API are not part
 of the host API.
 
+### Bind C# Types with `[LuaObject]`
+
+Hosts expose C# objects to Lua through the `[LuaObject]` source generator
+([Host API](https://github.com/Ambiguous-Interactive/NovaSharp/blob/main/docs/HostApi.md#binding-clr-types)). The UPM package ships it as
+`Analyzers/WallstopStudios.NovaSharp.Interop.Generator.dll`, labeled
+`RoslynAnalyzer` and enabled on no platform, so it runs inside Unity's compiler
+and no player build includes it. It is built against Microsoft.CodeAnalysis 4.3,
+the Roslyn version Unity 6 requires for source generators, so generated interop
+needs Unity 6 or later. Earlier editors do not load it, and their `[LuaObject]`
+types do not implement `ILuaObject`; the IL2CPP spot-check sample skips its
+generated-interop check there. Editor and player evidence, including how far the
+analyzer's scope reaches into assemblies with their own `.asmdef`, is tracked in
+[#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344).
+
+```csharp
+using NovaSharp;
+
+[LuaObject("enemy")]
+public sealed partial class EnemyApi
+{
+    [LuaMember("health")]
+    public int Health { get; set; }
+
+    [LuaMember("damage")]
+    public int Damage(int amount) => Health -= amount;
+}
+
+lua.Globals.Set("enemy", lua.CreateObject(new EnemyApi { Health = 100 }));
+lua.Run("enemy:damage(25)");
+```
+
+When copying DLLs by hand (section 2), build the generator with
+`dotnet build src/interop/WallstopStudios.NovaSharp.Interop.Generator -c Release`,
+copy `WallstopStudios.NovaSharp.Interop.Generator.dll` into
+`Assets/Plugins/NovaSharp/Analyzers/`, and in its Inspector disable every
+platform and add the `RoslynAnalyzer` asset label.
+
 #### Remote Debugger Quick Start
 
 When hosting the remote debugger inside Unity (or any .NET game host), attach each
@@ -103,7 +140,7 @@ The VS Code server (`WallstopStudios.NovaSharp.VsCodeDebugger`) works the same w
 
 ## 3. Reference the Assemblies
 
-1. In Unity, select each DLL and ensure **Any Platform** is enabled (or restrict as needed).
+1. In Unity, select each runtime and debugger DLL and ensure **Any Platform** is enabled (or restrict as needed). Leave the generator DLL in `Analyzers/` with every platform disabled.
 1. For editor-only tools (e.g., the VS Code debugger), tick **Editor** only.
 1. If you are using assembly definition files (`.asmdef`), add references to the NovaSharp assemblies so your scripts can access the runtime.
 
@@ -118,7 +155,7 @@ nuget install unity-nuget -OutputDirectory tools # optional helper
 
 Document the NovaSharp version/hash alongside the package so consumers know which runtime they are using.
 
-The generated package includes an `IL2CPP Spot Check` sample. Import that sample, build the `IL2CPPSpotCheck` scene with IL2CPP, run the player, and inspect the player log for a line beginning with `NOVASHARP_IL2CPP_SPOTCHECK PASS`. A failure emits one line beginning with `NOVASHARP_IL2CPP_SPOTCHECK FAIL` and includes single-line exception type and message fields. This is a stopwatch smoke test for the Unity player path, not a replacement for the BenchmarkDotNet comparison suite.
+The generated package includes an `IL2CPP Spot Check` sample. Import that sample, build the `IL2CPPSpotCheck` scene with IL2CPP, run the player, and inspect the player log for a line beginning with `NOVASHARP_IL2CPP_SPOTCHECK PASS`. Its `generated=42` field shows that the package's source generator bound a `[LuaObject]` type in the player. A failure emits one line beginning with `NOVASHARP_IL2CPP_SPOTCHECK FAIL` and includes single-line exception type and message fields. This is a stopwatch smoke test for the Unity player path, not a replacement for the BenchmarkDotNet comparison suite.
 
 ## 5. Keep Tests in .NET, Not Unity
 

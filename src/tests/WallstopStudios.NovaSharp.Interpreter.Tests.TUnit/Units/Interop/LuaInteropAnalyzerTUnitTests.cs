@@ -11,6 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
     using Microsoft.CodeAnalysis.Diagnostics;
+    using Microsoft.CodeAnalysis.Emit;
     using WallstopStudios.NovaSharp.Interop.Generator;
 
     internal sealed class LuaInteropAnalyzerTUnitTests
@@ -403,21 +404,243 @@ using NovaSharp;
         [LuaMember(""speed"")]
         public int Speed { get; set; }
     }
+
+    internal interface IScripted : ILuaObject
+    {
+    }
+
+    internal class IndirectManualApi : IScripted
+    {
+        public LuaValue CreateLuaValue(LuaEngine engine) { return default; }
+    }
+
+    [LuaObject]
+    internal partial class FromIndirectApi : IndirectManualApi
+    {
+        [LuaMember(""mana"")]
+        public int Mana { get; set; }
+    }
 }
 "
                 )
                 .ConfigureAwait(false);
 
+            // HeroApi inherits UnitApi's generated binding (#347); only the hand-written
+            // bindings, including one through a derived interface, would be hidden.
             await AssertDiagnosticCountAsync(diagnostics, "NS0003", 3).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
             await Assert.That(messages).Contains("a static LuaObject type").ConfigureAwait(false);
             await Assert
                 .That(messages)
-                .Contains("a base type 'Fixtures.UnitApi' that already implements ILuaObject")
+                .Contains("a base type 'Fixtures.ManualApi' that implements ILuaObject by hand")
                 .ConfigureAwait(false);
             await Assert
                 .That(messages)
-                .Contains("a base type 'Fixtures.ManualApi'")
+                .Contains(
+                    "a base type 'Fixtures.IndirectManualApi' that implements ILuaObject by hand"
+                )
+                .ConfigureAwait(false);
+            await Assert.That(messages).DoesNotContain("Fixtures.UnitApi").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsUnreachableAndCollidingInheritedMembers()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class UnitApi
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        [LuaMember(""hit"")]
+        public virtual int Hit(int amount) { return amount; }
+
+        [LuaMember(""tag"")]
+        public string Tag() { return ""unit""; }
+
+        [LuaMember(""armor"")]
+        protected int Armor { get; set; }
+
+        [LuaMember(""secret"")]
+        private int Secret() { return 1; }
+
+        [LuaMember(""shield"")]
+        protected int Shield() { return 1; }
+
+        [LuaMember(""speed"")]
+        public int Speed { get; set; }
+    }
+
+    [LuaObject]
+    internal partial class HeroApi : UnitApi
+    {
+        [LuaMember(""hit"")]
+        public override int Hit(int amount) { return amount * 2; }
+
+        [LuaMember(""tag"")]
+        public new string Tag() { return ""hero""; }
+
+        [LuaMember(""speed"")]
+        public int Velocity { get; set; }
+
+        private new int Shield() { return 2; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // Overriding 'hit' and hiding 'tag' under the same C# name are the binding; the
+            // protected 'armor' is reachable through the bound instance.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(3).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitApi.Secret'")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitApi.Shield'")
+                .ConfigureAwait(false);
+            await Assert.That(messages).Contains("'speed'").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerJoinsInheritedOverloadsAndIgnoresInaccessibleShadows()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class UnitApi
+    {
+        [LuaMember(""hit"")]
+        public virtual int Hit(int amount) { return amount; }
+
+        [LuaMember(""hit"")]
+        public int Hit(int amount, int times) { return amount * times; }
+
+        [LuaMember(""zap"")]
+        public int Zap(int amount) { return amount; }
+
+        [LuaMember(""armor"")]
+        protected int Armor { get; set; }
+    }
+
+    internal class SquadMember : UnitApi
+    {
+        private new int Armor() { return 0; }
+    }
+
+    [LuaObject]
+    internal partial class HeroApi : SquadMember
+    {
+        [LuaMember(""hit"")]
+        public override int Hit(int amount) { return amount * 2; }
+
+        [LuaMember(""hit"")]
+        public int Hit(int amount, int times, int bonus) { return amount * times + bonus; }
+
+        [LuaMember(""zap"")]
+        public int Zap(int amount, int bonus = 1) { return amount + bonus; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // UnitApi's Hit(int, int) joins HeroApi's overloads and its Hit(int) is overridden;
+            // SquadMember's private Armor does not shadow the protected property for HeroApi.
+            // Only Zap(int) collides, because HeroApi's Zap accepts one argument too.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(CombineMessages(diagnostics)).Contains("'zap'").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsUnsupportedMembersInheritedFromReferencedAssemblies()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class HeroApi : Library.UnitBase
+    {
+        [LuaMember(""mana"")]
+        public int Mana { get; set; }
+    }
+}
+",
+                    @"
+using NovaSharp;
+
+namespace Library
+{
+    public class UnitBase
+    {
+        [LuaMember(""ok"")]
+        public int Ok() { return 1; }
+
+        [LuaMember(""items"")]
+        public int[] Items { get; set; }
+
+        [LuaMember(""swap"")]
+        public void Swap(ref int value) { }
+
+        [LuaMember(""hit"")]
+        public int Hit(int amount) { return amount; }
+
+        [LuaMember(""hit"")]
+        public int Hit(long amount) { return (int)amount; }
+
+        [LuaMember(""heal"")]
+        public int Heal(int amount) { return amount; }
+
+        [LuaMember(""heal"")]
+        public int Heal(int amount, int bonus) { return amount + bonus; }
+
+        [LuaMember(""tick"")]
+        public async void Tick() { await System.Threading.Tasks.Task.Yield(); }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // The library was compiled without the analyzer, so HeroApi reports the members
+            // its generated code would drop or misbind: two shapes it cannot bind, an async void
+            // method, and a second 'hit' overload Lua cannot tell apart by argument count. Ok()
+            // and both heal overloads bind.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0003", 3).ConfigureAwait(false);
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(4).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert.That(messages).Contains("'hit'").ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitBase.Items' from a referenced assembly")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitBase.Swap' from a referenced assembly")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitBase.Tick' from a referenced assembly")
                 .ConfigureAwait(false);
         }
 
@@ -1439,7 +1662,16 @@ using NovaSharp;
                 .ConfigureAwait(false);
         }
 
-        private static async Task<Diagnostic[]> AnalyzeAsync(string source)
+        private static Task<Diagnostic[]> AnalyzeAsync(string source)
+        {
+            return AnalyzeAsync(source, null);
+        }
+
+        /// <summary>
+        /// Analyzes <paramref name="source"/>, optionally against <paramref name="librarySource"/>
+        /// compiled without the analyzer and referenced as metadata.
+        /// </summary>
+        private static async Task<Diagnostic[]> AnalyzeAsync(string source, string librarySource)
         {
             CSharpParseOptions parseOptions = CSharpParseOptions.Default.WithLanguageVersion(
                 LanguageVersion.CSharp9
@@ -1448,10 +1680,27 @@ using NovaSharp;
                 OutputKind.DynamicallyLinkedLibrary,
                 allowUnsafe: true
             );
+            List<MetadataReference> references = new List<MetadataReference>(
+                GetMetadataReferences()
+            );
+            if (librarySource != null)
+            {
+                CSharpCompilation library = CSharpCompilation.Create(
+                    "LuaInteropAnalyzerLibrary",
+                    new[] { CSharpSyntaxTree.ParseText(librarySource, parseOptions) },
+                    references,
+                    compilationOptions
+                );
+                using MemoryStream image = new MemoryStream();
+                EmitResult emitted = library.Emit(image);
+                ThrowIfCompilationHasErrors(emitted.Diagnostics);
+                references.Add(MetadataReference.CreateFromImage(image.ToArray()));
+            }
+
             CSharpCompilation compilation = CSharpCompilation.Create(
                 "LuaInteropAnalyzerFixture",
                 new[] { CSharpSyntaxTree.ParseText(source, parseOptions) },
-                GetMetadataReferences(),
+                references,
                 compilationOptions
             );
             ThrowIfCompilationHasErrors(compilation.GetDiagnostics());

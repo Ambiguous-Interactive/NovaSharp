@@ -33,7 +33,7 @@ namespace WallstopStudios.NovaSharp.B0Samples
             Facade.LuaValue remaining = lua.Run(
                 @"
 player.name = 'champion'
-return player.damage(player.health // 4)"
+return player:damage(player.health // 4)"
             );
 
             // A bound object is an ordinary value: pass it as a call argument.

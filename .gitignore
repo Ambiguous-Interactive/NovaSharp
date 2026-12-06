@@ -72,6 +72,8 @@ src/NovaSharp.Documentation/Help/
 *_p.c
 *.ilk
 *.meta
+# Unity package templates track their import settings.
+!src/unity/**/*.meta
 *.obj
 *.pch
 *.pdb

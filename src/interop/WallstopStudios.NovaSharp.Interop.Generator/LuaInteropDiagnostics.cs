@@ -36,7 +36,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, explicit interface implementations, operators, accessors, indexers, mutable value-type receivers, properties without a usable accessor, static LuaObject types, or LuaObject types that derive from another LuaObject type."
+                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, explicit interface implementations, operators, accessors, indexers, mutable value-type receivers, properties without a usable accessor, static LuaObject types, LuaObject types that derive from a type implementing ILuaObject by hand, or inherited members their generated code cannot reach or bind."
             );
 
         public static readonly DiagnosticDescriptor NameCollision = new DiagnosticDescriptor(
@@ -68,7 +68,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop only scans members declared inside a LuaObject type."
+                "Lua interop attributes belong on LuaObject types, where the analyzer checks them; a LuaObject type also binds the members its LuaObject base types declare."
             );
 
         public static readonly DiagnosticDescriptor InvalidAttributeArgument =

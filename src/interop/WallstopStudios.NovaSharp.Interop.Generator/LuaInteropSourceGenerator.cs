@@ -75,46 +75,65 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 StringComparer.Ordinal
             );
             bool isReferenceType = type.TypeKind == TypeKind.Class;
+            Dictionary<string, List<ISymbol>> owners = new Dictionary<string, List<ISymbol>>(
+                StringComparer.Ordinal
+            );
+            List<ISymbol> ignored = new List<ISymbol>();
             foreach (ISymbol member in type.GetMembers())
             {
-                if (member.IsImplicitlyDeclared || HasAttribute(member, AttributeNames.LuaIgnore))
+                AddIgnored(ignored, member);
+                AddLuaMember(members, enums, member, isReferenceType, null, owners);
+            }
+
+            // Members a base type binds are bound too. The most derived type that declares a
+            // Lua name owns it, as C# virtual dispatch and hiding pick the most derived member,
+            // and a base overload the owners neither override nor hide joins their overloads.
+            // The analyzer reports NS0004 when an unrelated base member shares the name or an
+            // overload's argument counts overlap, and NS0003 for a base member this type cannot
+            // reach.
+            InheritedScope scope = new InheritedScope(
+                owners,
+                members,
+                ignored,
+                context.SemanticModel.Compilation,
+                type
+            );
+            for (
+                INamedTypeSymbol baseType = type.BaseType;
+                baseType != null && baseType.SpecialType != SpecialType.System_Object;
+                baseType = baseType.BaseType
+            )
+            {
+                SortedDictionary<string, MemberModel> levelMembers = new SortedDictionary<
+                    string,
+                    MemberModel
+                >(StringComparer.Ordinal);
+                Dictionary<string, List<ISymbol>> levelOwners = new Dictionary<
+                    string,
+                    List<ISymbol>
+                >(StringComparer.Ordinal);
+                foreach (ISymbol member in baseType.GetMembers())
                 {
-                    continue;
+                    AddIgnored(ignored, member);
+                    AddLuaMember(levelMembers, enums, member, isReferenceType, scope, levelOwners);
                 }
 
-                bool exposed = false;
-                foreach (AttributeData attribute in member.GetAttributes())
+                foreach (KeyValuePair<string, MemberModel> pair in levelMembers)
                 {
-                    string luaName = GetLuaName(member, attribute);
-                    if (luaName == null)
-                    {
-                        continue;
-                    }
-
-                    exposed = true;
-                    MemberModel candidate = CreateMemberModel(member, luaName, isReferenceType);
-                    MemberModel existing;
-                    if (
-                        !members.TryGetValue(luaName, out existing)
-                        || candidate.BindingPriority > existing.BindingPriority
-                    )
-                    {
-                        members[luaName] = candidate;
-                    }
-                    else if (
-                        existing.BindingKind == MemberBindingKind.Method
-                        && candidate.BindingKind == MemberBindingKind.Method
-                    )
-                    {
-                        // Overloads Lua can tell apart by argument count share one name. The
-                        // analyzer reports NS0004 for the rest, so dropping them here is safe.
-                        existing.TryAddOverload(candidate);
-                    }
+                    members[pair.Key] = pair.Value;
                 }
 
-                if (exposed)
+                foreach (KeyValuePair<string, List<ISymbol>> pair in levelOwners)
                 {
-                    AddReferencedEnums(member, enums);
+                    List<ISymbol> existing;
+                    if (owners.TryGetValue(pair.Key, out existing))
+                    {
+                        existing.AddRange(pair.Value);
+                    }
+                    else
+                    {
+                        owners.Add(pair.Key, pair.Value);
+                    }
                 }
             }
 
@@ -130,6 +149,348 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 ToArray(members),
                 ToArray(enums, members.Keys)
             );
+        }
+
+        /// <summary>
+        /// Adds a member's Lua bindings and records it in <paramref name="bound"/> under each Lua
+        /// name it binds. For an inherited member, <paramref name="inherited"/> holds the Lua
+        /// names more derived types own; the receiver is resolved only for a member that has a
+        /// Lua name, because base types such as <c>MonoBehaviour</c> declare many others.
+        /// </summary>
+        private static void AddLuaMember(
+            SortedDictionary<string, MemberModel> members,
+            SortedDictionary<string, EnumModel> enums,
+            ISymbol member,
+            bool isReferenceType,
+            InheritedScope inherited,
+            Dictionary<string, List<ISymbol>> bound
+        )
+        {
+            if (
+                member.IsImplicitlyDeclared
+                || HasAttribute(member, AttributeNames.LuaIgnore)
+                || (inherited != null && IsHiddenByIgnored(member, inherited.Ignored))
+            )
+            {
+                return;
+            }
+
+            string receiver = null;
+            bool exposed = false;
+            foreach (AttributeData attribute in member.GetAttributes())
+            {
+                string luaName = GetLuaName(member, attribute);
+                if (luaName == null)
+                {
+                    continue;
+                }
+
+                MemberModel ownedGroup = null;
+                List<ISymbol> owners;
+                if (inherited != null && inherited.Owners.TryGetValue(luaName, out owners))
+                {
+                    if (
+                        !JoinsInheritedOverloads(member, owners)
+                        || !inherited.Members.TryGetValue(luaName, out ownedGroup)
+                        || ownedGroup.BindingKind != MemberBindingKind.Method
+                    )
+                    {
+                        continue;
+                    }
+                }
+
+                if (receiver == null)
+                {
+                    receiver =
+                        inherited == null
+                            ? GetReceiver(member)
+                            : GetInheritedReceiver(
+                                inherited.Compilation,
+                                inherited.BoundType,
+                                member
+                            );
+                    if (receiver == null)
+                    {
+                        // The analyzer reports NS0003 for an inherited member the type cannot reach.
+                        return;
+                    }
+                }
+
+                exposed = true;
+                MemberModel candidate = CreateMemberModel(
+                    member,
+                    luaName,
+                    isReferenceType,
+                    receiver
+                );
+                AddOwner(bound, luaName, member);
+                if (ownedGroup != null)
+                {
+                    // The analyzer reports NS0004 when the argument counts overlap.
+                    if (candidate.BindingKind == MemberBindingKind.Method)
+                    {
+                        ownedGroup.TryAddOverload(candidate);
+                    }
+
+                    continue;
+                }
+
+                MemberModel existing;
+                if (
+                    !members.TryGetValue(luaName, out existing)
+                    || candidate.BindingPriority > existing.BindingPriority
+                )
+                {
+                    members[luaName] = candidate;
+                }
+                else if (
+                    existing.BindingKind == MemberBindingKind.Method
+                    && candidate.BindingKind == MemberBindingKind.Method
+                )
+                {
+                    // Overloads Lua can tell apart by argument count share one name. The
+                    // analyzer reports NS0004 for the rest, so dropping them here is safe.
+                    existing.TryAddOverload(candidate);
+                }
+            }
+
+            if (exposed)
+            {
+                AddReferencedEnums(member, enums);
+            }
+        }
+
+        /// <summary>
+        /// Whether an inherited <paramref name="member"/> joins the overloads that more derived
+        /// <paramref name="owners"/> bind under its Lua name: it must be a method that shares an
+        /// owner's C# name, as C# overloads do, and no owner may override or hide it by declaring
+        /// the same parameter list. Any other member under an owned name is superseded (an owner
+        /// shares its C# name) or collides with the owners (NS0004).
+        /// </summary>
+        internal static bool JoinsInheritedOverloads(ISymbol member, List<ISymbol> owners)
+        {
+            IMethodSymbol method = member as IMethodSymbol;
+            if (method == null)
+            {
+                return false;
+            }
+
+            bool sharesName = false;
+            foreach (ISymbol owner in owners)
+            {
+                IMethodSymbol ownerMethod = owner as IMethodSymbol;
+                if (ownerMethod == null)
+                {
+                    if (owner.Name == method.Name)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                if (ownerMethod.Name != method.Name)
+                {
+                    continue;
+                }
+
+                if (HasSameParameters(ownerMethod, method))
+                {
+                    return false;
+                }
+
+                sharesName = true;
+            }
+
+            return sharesName;
+        }
+
+        private static bool HasSameParameters(IMethodSymbol left, IMethodSymbol right)
+        {
+            // Generic arity is part of a C# method signature: Run<T>(int) does not hide Run(int).
+            if (left.Arity != right.Arity || left.Parameters.Length != right.Parameters.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < left.Parameters.Length; i++)
+            {
+                if (
+                    left.Parameters[i].RefKind != right.Parameters[i].RefKind
+                    || !SymbolEqualityComparer.Default.Equals(
+                        left.Parameters[i].Type,
+                        right.Parameters[i].Type
+                    )
+                )
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Records that <paramref name="member"/> is bound under <paramref name="luaName"/>.
+        /// </summary>
+        internal static void AddOwner(
+            Dictionary<string, List<ISymbol>> owners,
+            string luaName,
+            ISymbol member
+        )
+        {
+            List<ISymbol> symbols;
+            if (!owners.TryGetValue(luaName, out symbols))
+            {
+                symbols = new List<ISymbol>();
+                owners.Add(luaName, symbols);
+            }
+
+            symbols.Add(member);
+        }
+
+        /// <summary>
+        /// Records a member marked <c>[LuaIgnore]</c>, which removes the inherited bindings it
+        /// overrides or hides.
+        /// </summary>
+        internal static void AddIgnored(List<ISymbol> ignored, ISymbol member)
+        {
+            if (!member.IsImplicitlyDeclared && HasAttribute(member, AttributeNames.LuaIgnore))
+            {
+                ignored.Add(member);
+            }
+        }
+
+        /// <summary>
+        /// Whether a more derived <c>[LuaIgnore]</c> member overrides or hides
+        /// <paramref name="member"/>: it shares the C# name and, when both are methods, the
+        /// parameter list. Binding the base member would let Lua reach the ignored override
+        /// through virtual dispatch.
+        /// </summary>
+        internal static bool IsHiddenByIgnored(ISymbol member, List<ISymbol> ignored)
+        {
+            IMethodSymbol method = member as IMethodSymbol;
+            foreach (ISymbol other in ignored)
+            {
+                if (other.Name != member.Name)
+                {
+                    continue;
+                }
+
+                IMethodSymbol otherMethod = other as IMethodSymbol;
+                if (method == null || otherMethod == null || HasSameParameters(method, otherMethod))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// What binding an inherited member needs: the Lua names and member groups more derived
+        /// types own, and the <c>[LuaObject]</c> type whose generated code reaches the member.
+        /// </summary>
+        private sealed class InheritedScope
+        {
+            public InheritedScope(
+                Dictionary<string, List<ISymbol>> owners,
+                SortedDictionary<string, MemberModel> members,
+                List<ISymbol> ignored,
+                Compilation compilation,
+                INamedTypeSymbol boundType
+            )
+            {
+                Owners = owners;
+                Members = members;
+                Ignored = ignored;
+                Compilation = compilation;
+                BoundType = boundType;
+            }
+
+            /// <summary>Gets the members more derived types bind, by Lua name.</summary>
+            public Dictionary<string, List<ISymbol>> Owners { get; }
+
+            /// <summary>Gets the member groups more derived types bind, by Lua name.</summary>
+            public SortedDictionary<string, MemberModel> Members { get; }
+
+            /// <summary>Gets the <c>[LuaIgnore]</c> members of more derived types.</summary>
+            public List<ISymbol> Ignored { get; }
+
+            /// <summary>Gets the compilation that resolves member accessibility.</summary>
+            public Compilation Compilation { get; }
+
+            /// <summary>Gets the <c>[LuaObject]</c> type whose generated code binds the member.</summary>
+            public INamedTypeSymbol BoundType { get; }
+        }
+
+        /// <summary>
+        /// Gets the expression generated code in <paramref name="type"/> uses to reach a member
+        /// it inherits, or <c>null</c> when it cannot reach the member.
+        /// </summary>
+        /// <remarks>
+        /// An instance member is reached through a cast to its declaring type, so C# looks it up
+        /// there and a derived member that hides it or adds overloads cannot capture the call;
+        /// virtual calls still dispatch to the most derived override. A protected member cannot
+        /// be reached through a base-typed expression, so it uses the bound instance, which is
+        /// exact only while no type between the two declares another member of that name.
+        /// </remarks>
+        internal static string GetInheritedReceiver(
+            Compilation compilation,
+            INamedTypeSymbol type,
+            ISymbol member
+        )
+        {
+            INamedTypeSymbol declaringType = member.ContainingType;
+            if (member.IsStatic)
+            {
+                return compilation.IsSymbolAccessibleWithin(member, type)
+                    ? GetTypeSyntax(declaringType)
+                    : null;
+            }
+
+            if (compilation.IsSymbolAccessibleWithin(member, type, declaringType))
+            {
+                return "((" + GetTypeSyntax(declaringType) + ")instance)";
+            }
+
+            if (!compilation.IsSymbolAccessibleWithin(member, type, type))
+            {
+                return null;
+            }
+
+            IMethodSymbol method = member as IMethodSymbol;
+
+            for (
+                INamedTypeSymbol between = type;
+                between != null && !SymbolEqualityComparer.Default.Equals(between, declaringType);
+                between = between.BaseType
+            )
+            {
+                foreach (ISymbol other in between.GetMembers(member.Name))
+                {
+                    // C# name lookup from the bound type skips members it cannot access, and
+                    // overload resolution skips a method that cannot take the generated call's
+                    // arguments (one per parameter of the bound method).
+                    IMethodSymbol otherMethod = other as IMethodSymbol;
+                    if (
+                        other.IsOverride
+                        || !compilation.IsSymbolAccessibleWithin(other, type)
+                        || (
+                            method != null
+                            && otherMethod != null
+                            && !AcceptsArgumentCount(otherMethod, method.Parameters.Length)
+                        )
+                    )
+                    {
+                        continue;
+                    }
+
+                    return null;
+                }
+            }
+
+            return "instance";
         }
 
         private static bool HasExplicitCreateLuaValue(INamedTypeSymbol type)
@@ -281,28 +642,81 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             enums.Add(displayName, new EnumModel(displayName, enumType.Name, members.ToArray()));
         }
 
+        /// <summary>
+        /// Whether generated code supports <paramref name="member"/>'s shape. The analyzer
+        /// uses it for inherited members declared in referenced assemblies, whose own
+        /// declarations it never analyzes.
+        /// </summary>
+        internal static bool CanBindMember(ISymbol member, string luaName, bool isReferenceType)
+        {
+            // Metadata does not mark async methods, so an `async void` one is recognized by
+            // its state machine; Lua would get nil before it finished and never see its errors.
+            IMethodSymbol method = member as IMethodSymbol;
+            if (method != null && method.ReturnsVoid && HasAsyncStateMachine(method))
+            {
+                return false;
+            }
+
+            return CreateMemberModel(member, luaName, isReferenceType, "instance").BindingKind
+                != MemberBindingKind.Unsupported;
+        }
+
+        private static bool HasAsyncStateMachine(IMethodSymbol method)
+        {
+            foreach (AttributeData attribute in method.GetAttributes())
+            {
+                if (
+                    attribute.AttributeClass != null
+                    && attribute.AttributeClass.ToDisplayString()
+                        == "System.Runtime.CompilerServices.AsyncStateMachineAttribute"
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool AcceptsArgumentCount(IMethodSymbol method, int count)
+        {
+            int parameterCount = method.Parameters.Length;
+            bool hasParams = parameterCount > 0 && method.Parameters[parameterCount - 1].IsParams;
+            int required = 0;
+            foreach (IParameterSymbol parameter in method.Parameters)
+            {
+                if (!parameter.IsOptional && !parameter.IsParams)
+                {
+                    required++;
+                }
+            }
+
+            return count >= required && (count <= parameterCount || hasParams);
+        }
+
         private static MemberModel CreateMemberModel(
             ISymbol member,
             string luaName,
-            bool isReferenceType
+            bool isReferenceType,
+            string receiver
         )
         {
             IMethodSymbol method = member as IMethodSymbol;
             if (method != null)
             {
-                return CreateMethodMemberModel(method, luaName, isReferenceType);
+                return CreateMethodMemberModel(method, luaName, isReferenceType, receiver);
             }
 
             IPropertySymbol property = member as IPropertySymbol;
             if (property != null)
             {
-                return CreatePropertyMemberModel(property, luaName, isReferenceType);
+                return CreatePropertyMemberModel(property, luaName, isReferenceType, receiver);
             }
 
             IFieldSymbol field = member as IFieldSymbol;
             if (field != null)
             {
-                return CreateFieldMemberModel(field, luaName, isReferenceType);
+                return CreateFieldMemberModel(field, luaName, isReferenceType, receiver);
             }
 
             return MemberModel.Unsupported(luaName);
@@ -311,7 +725,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static MemberModel CreateMethodMemberModel(
             IMethodSymbol method,
             string luaName,
-            bool isReferenceType
+            bool isReferenceType,
+            string receiver
         )
         {
             if (!CanEmitMethod(method, isReferenceType))
@@ -355,14 +770,15 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 returnType,
                 canRead: false,
                 canWrite: false,
-                GetReceiver(method)
+                receiver
             );
         }
 
         private static MemberModel CreatePropertyMemberModel(
             IPropertySymbol property,
             string luaName,
-            bool isReferenceType
+            bool isReferenceType,
+            string receiver
         )
         {
             if (
@@ -380,12 +796,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return MemberModel.Unsupported(luaName);
             }
 
-            bool canRead = IsLuaVisibleAccessor(property, property.GetMethod);
+            bool canRead = HasLuaVisibleAccessor(property, setter: false);
             // A static member has no copied receiver, so value types can write it too.
             bool canWrite =
                 (isReferenceType || property.IsStatic)
-                && IsLuaVisibleAccessor(property, property.SetMethod)
-                && !property.SetMethod.IsInitOnly;
+                && HasLuaVisibleAccessor(property, setter: true);
             if (!canRead && !canWrite)
             {
                 return MemberModel.Unsupported(luaName);
@@ -401,14 +816,15 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 propertyType,
                 canRead,
                 canWrite,
-                GetReceiver(property)
+                receiver
             );
         }
 
         private static MemberModel CreateFieldMemberModel(
             IFieldSymbol field,
             string luaName,
-            bool isReferenceType
+            bool isReferenceType,
+            string receiver
         )
         {
             TypeModel fieldType = CreateTypeModel(field.Type);
@@ -429,7 +845,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 canWrite: (isReferenceType || field.IsStatic)
                     && !field.IsReadOnly
                     && !field.IsConst,
-                GetReceiver(field)
+                receiver
             );
         }
 
@@ -543,6 +959,30 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static string GetReceiver(ISymbol member)
         {
             return member.IsStatic ? GetTypeSyntax(member.ContainingType) : "instance";
+        }
+
+        /// <summary>
+        /// Whether Lua can use a property's getter or setter. An override may declare one
+        /// accessor and inherit the other, which C# callers still use, so the search follows
+        /// the overridden properties to the one that declares the accessor.
+        /// </summary>
+        internal static bool HasLuaVisibleAccessor(IPropertySymbol property, bool setter)
+        {
+            for (
+                IPropertySymbol current = property;
+                current != null;
+                current = current.OverriddenProperty
+            )
+            {
+                IMethodSymbol accessor = setter ? current.SetMethod : current.GetMethod;
+                if (accessor != null)
+                {
+                    return IsLuaVisibleAccessor(current, accessor)
+                        && !(setter && accessor.IsInitOnly);
+                }
+            }
+
+            return false;
         }
 
         private static bool IsLuaVisibleAccessor(IPropertySymbol property, IMethodSymbol accessor)
@@ -876,43 +1316,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             builder.AppendLine();
             AppendGeneratedRegistrationMethod(builder, model);
             builder.AppendLine();
-            AppendGeneratedCodeAttribute(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            builder.AppendLine(
-                "private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch("
-                    + model.TypeName
-                    + " instance, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)"
-            );
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            builder.AppendLine("{");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("_ = args;");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("switch (memberName)");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("{");
-            foreach (MemberModel member in model.Members)
+            if (HasMethodMembers(model))
             {
-                if (!member.IsDispatchable || member.BindingKind != MemberBindingKind.Method)
-                {
-                    continue;
-                }
-
-                AppendIndent(builder, model.NamespaceName.Length > 0 ? 4 : 3);
-                builder.Append("case ");
-                AppendStringLiteral(builder, member.LuaName);
-                builder.AppendLine(":");
-                AppendDispatchCase(builder, model, member);
+                AppendGeneratedDispatchMethod(builder, model);
+                AppendGeneratedBadSelfMethod(builder, model);
             }
 
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("}");
-            builder.AppendLine();
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 3 : 2);
-            builder.AppendLine("return global::NovaSharp.LuaValue.Nil;");
-            AppendIndent(builder, model.NamespaceName.Length > 0 ? 2 : 1);
-            builder.AppendLine("}");
-            builder.AppendLine();
             if (HasAccessorMembers(model))
             {
                 AppendGeneratedIndexMethod(builder, model);
@@ -959,6 +1368,144 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             return builder.ToString();
+        }
+
+        private static bool HasMethodMembers(LuaObjectModel model)
+        {
+            foreach (MemberModel member in model.Members)
+            {
+                if (member.IsDispatchable && member.BindingKind == MemberBindingKind.Method)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AppendGeneratedDispatchMethod(
+            StringBuilder builder,
+            LuaObjectModel model
+        )
+        {
+            int memberIndent = model.NamespaceName.Length > 0 ? 2 : 1;
+            int bodyIndent = memberIndent + 1;
+            AppendGeneratedCodeAttribute(builder, memberIndent);
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine(
+                "private static global::NovaSharp.LuaValue __NovaSharpGeneratedDispatch("
+                    + model.TypeName
+                    + " instance, global::NovaSharp.LuaValue self, global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)"
+            );
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("{");
+
+            // Methods use Lua's method-call convention: obj:m(...) passes the bound value as
+            // argument 1, exactly as obj.m(obj, ...) does, so arity and overloads count the rest.
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("if (args.Length == 0 || args[0] != self)");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("{");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("throw __NovaSharpGeneratedBadSelf(args, memberName);");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("args = args.Slice(1);");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("switch (memberName)");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("{");
+            foreach (MemberModel member in model.Members)
+            {
+                if (!member.IsDispatchable || member.BindingKind != MemberBindingKind.Method)
+                {
+                    continue;
+                }
+
+                AppendIndent(builder, bodyIndent + 1);
+                builder.Append("case ");
+                AppendStringLiteral(builder, member.LuaName);
+                builder.AppendLine(":");
+                AppendDispatchCase(builder, model, member);
+            }
+
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("return global::NovaSharp.LuaValue.Nil;");
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+        }
+
+        private static void AppendGeneratedBadSelfMethod(
+            StringBuilder builder,
+            LuaObjectModel model
+        )
+        {
+            int memberIndent = model.NamespaceName.Length > 0 ? 2 : 1;
+            int bodyIndent = memberIndent + 1;
+            AppendGeneratedCodeAttribute(builder, memberIndent);
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine(
+                "private static global::NovaSharp.LuaRuntimeException __NovaSharpGeneratedBadSelf(global::System.ReadOnlySpan<global::NovaSharp.LuaValue> args, string memberName)"
+            );
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("{");
+
+            // Matches luaL_checkudata's "bad argument #1 to 'm' (T expected, got X)" wording.
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("string actual = @\"no value\";");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("if (args.Length > 0)");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("{");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("switch (args[0].Kind)");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("{");
+            AppendKindNameCase(builder, bodyIndent + 2, "Nil", "nil");
+            AppendKindNameCase(builder, bodyIndent + 2, "Boolean", "boolean");
+            AppendKindNameCase(builder, bodyIndent + 2, "Integer", "number");
+            AppendKindNameCase(builder, bodyIndent + 2, "Float", "number");
+            AppendKindNameCase(builder, bodyIndent + 2, "String", "string");
+            AppendKindNameCase(builder, bodyIndent + 2, "Table", "table");
+            AppendKindNameCase(builder, bodyIndent + 2, "Function", "function");
+            AppendKindNameCase(builder, bodyIndent + 2, "Thread", "thread");
+            AppendIndent(builder, bodyIndent + 2);
+            builder.AppendLine("default: actual = @\"userdata\"; break;");
+            AppendIndent(builder, bodyIndent + 1);
+            builder.AppendLine("}");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+            AppendIndent(builder, bodyIndent);
+            builder.Append(
+                "return new global::NovaSharp.LuaRuntimeException(global::System.String.Concat(@\"bad argument #1 to '\", memberName, "
+            );
+            AppendStringLiteral(builder, string.Concat("' (", model.LuaName, " expected, got "));
+            builder.AppendLine(", actual, @\")\"));");
+            AppendIndent(builder, memberIndent);
+            builder.AppendLine("}");
+            builder.AppendLine();
+        }
+
+        private static void AppendKindNameCase(
+            StringBuilder builder,
+            int indent,
+            string kind,
+            string luaTypeName
+        )
+        {
+            AppendIndent(builder, indent);
+            builder.Append("case global::NovaSharp.LuaKind.");
+            builder.Append(kind);
+            builder.Append(": actual = ");
+            AppendStringLiteral(builder, luaTypeName);
+            builder.AppendLine("; break;");
         }
 
         private static void AppendEnumRegistrationMethod(
@@ -1229,6 +1776,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             builder.Append("global::NovaSharp.LuaTable objectTable = engine.CreateTable(0, ");
             builder.Append(tableCapacity.ToString(CultureInfo.InvariantCulture));
             builder.AppendLine(");");
+            AppendIndent(builder, bodyIndent);
+            builder.AppendLine("global::NovaSharp.LuaValue self = objectTable.ToValue();");
             if (model.ReferencedEnums.Length > 0)
             {
                 AppendIndent(builder, bodyIndent);
@@ -1247,7 +1796,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 builder.Append("objectTable.Set(");
                 AppendStringLiteral(builder, member.LuaName);
                 builder.Append(
-                    ", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, args, "
+                    ", engine.CreateCallback((_, args) => __NovaSharpGeneratedDispatch(instance, self, args, "
                 );
                 AppendStringLiteral(builder, member.LuaName);
                 builder.Append("), ");
@@ -1284,7 +1833,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             AppendIndent(builder, bodyIndent);
-            builder.AppendLine("return objectTable.ToValue();");
+            builder.AppendLine("return self;");
             AppendIndent(builder, memberIndent);
             builder.AppendLine("}");
         }
