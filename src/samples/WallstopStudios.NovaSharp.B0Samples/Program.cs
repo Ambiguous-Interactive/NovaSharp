@@ -9,6 +9,7 @@ namespace WallstopStudios.NovaSharp.B0Samples
             HelloWorldResult hello = HelloWorldSample.Run();
             double elapsed = PerFrameCallSample.Run(frameCount: 120, deltaTime: 1.0 / 60.0);
             SandboxedHostResult sandbox = SandboxedHostSample.Run();
+            GeneratedInteropResult generated = GeneratedInteropSample.Run();
 
             Console.WriteLine(
                 FormattableString.Invariant($"hello: {hello.PrintedLine}; answer={hello.Answer}")
@@ -17,6 +18,11 @@ namespace WallstopStudios.NovaSharp.B0Samples
             Console.WriteLine(
                 FormattableString.Invariant(
                     $"sandbox: host={sandbox.HostName}; io={sandbox.IoKind}; load={sandbox.LoadKind}"
+                )
+            );
+            Console.WriteLine(
+                FormattableString.Invariant(
+                    $"generated: name={generated.Name}; remaining={generated.Remaining}; health={generated.Health}"
                 )
             );
 
@@ -30,7 +36,15 @@ namespace WallstopStudios.NovaSharp.B0Samples
                 return 2;
             }
 
-            return sandbox.IoKind == "nil" && sandbox.LoadKind == "nil" ? 0 : 3;
+            if (sandbox.IoKind != "nil" || sandbox.LoadKind != "nil")
+            {
+                return 3;
+            }
+
+            return
+                generated.Name == "champion" && generated.Remaining == 75 && generated.Health == 75
+                ? 0
+                : 4;
         }
     }
 }

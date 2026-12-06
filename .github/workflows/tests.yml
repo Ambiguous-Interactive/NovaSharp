@@ -229,6 +229,9 @@ jobs:
         if: runner.os == 'Windows'
         run: ./scripts/build/build.ps1 -SkipToolRestore -SkipRestore
         shell: pwsh
+      # The samples use only the public facade and the [LuaObject] generator, as an external host would.
+      - name: Run facade samples
+        run: dotnet run --project src/samples/WallstopStudios.NovaSharp.B0Samples/WallstopStudios.NovaSharp.B0Samples.csproj -c Release --no-build
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7

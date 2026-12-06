@@ -1,8 +1,8 @@
-# Generated Interop and Hardwire Retirement
+# Generated Interop
 
 This document records the implemented B1 generated-interop baseline and the work
-that remains before the legacy Hardwire tool can be removed. `PLAN.md` selects
-the active milestone; this page owns the design detail.
+that remains. `PLAN.md` selects the active milestone; this page owns the design
+detail.
 
 NovaSharp is pre-adoption. B1 must update repository-owned consumers atomically
 and delete superseded host APIs and tooling. It must not retain a deprecated CLI
@@ -10,15 +10,20 @@ proxy, dump parser, compatibility shim, obsolete alias, or migration window.
 
 ## Current State
 
-Two implementations currently coexist:
+The `[LuaObject]` source generator is the only way for a host to bind CLR types
+to Lua. Session 263 deleted the legacy Hardwire tool: its project, the `hardwire`
+CLI mode and `-W` switch, the dump format, the CodeDom/VB emitters,
+`_Hardwired.cs`, and the hardwired descriptor types. Its output had stopped
+compiling outside friend assemblies once the session 262 facade cutover made the
+descriptors internal.
 
 - The public opt-in contract is the `[LuaObject]`, `[LuaMember]`,
   `[LuaMetamethod]`, and `[LuaIgnore]` attribute set in
   [`LuaInteropAttributes.cs`](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaInteropAttributes.cs).
 - The packable `netstandard2.0` analyzer/source-generator project is
   [`WallstopStudios.NovaSharp.Interop.Generator`](../../src/interop/WallstopStudios.NovaSharp.Interop.Generator/WallstopStudios.NovaSharp.Interop.Generator.csproj).
-  It is in the solution and referenced by the TUnit project, but it is not yet a
-  live analyzer dependency of runtime or sample projects.
+  It is in the solution; the TUnit project references it to drive the generator
+  in tests, and `B0Samples` consumes it as an analyzer.
 - [`LuaInteropDiagnosticAnalyzer`](../../src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropDiagnosticAnalyzer.cs)
   reports `NS0001` through `NS0007`. `NS0005` deliberately rejects `Task` and
   `ValueTask` returns until the async adapter contract exists.
@@ -33,13 +38,15 @@ Two implementations currently coexist:
   [`LuaInteropGeneratorTUnitTests`](../../src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/LuaInteropGeneratorTUnitTests.cs)
   and the checked-in
   [`GoldenSources/LuaInteropGenerator`](../../src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/GoldenSources/LuaInteropGenerator/).
-- The dump-driven CodeDom/VB implementation and `hardwire` CLI are still active
-  under
-  [`WallstopStudios.NovaSharp.Hardwire`](../../src/tooling/WallstopStudios.NovaSharp.Hardwire/)
-  and
-  [`HardwireCommand.cs`](../../src/tooling/WallstopStudios.NovaSharp.Cli/Commands/Implementations/HardwireCommand.cs).
-  The solution, CLI parser, tests, and `_Hardwired.cs` fixture still depend on
-  that path.
+- [`B0Samples`](../../src/samples/WallstopStudios.NovaSharp.B0Samples/) is the
+  ordinary consumer. It references the generator as an analyzer, is not a friend
+  assembly of the runtime, and runs a generated binding through `LuaEngine`
+  (`GeneratedInteropSample.cs`). CI runs the samples on every OS in the Tests
+  workflow.
+- Hardwire bound shapes the generator does not: static members, overloads,
+  optional parameters, constructors, indexers, and constant members.
+  [#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336) tracks
+  a decision for each; until then the analyzer rejects them at build time.
 
 The generated callback source is reflection-free, but current tests use
 reflection to load and invoke an emitted in-memory assembly. That is useful test
@@ -63,13 +70,10 @@ not yet the single machine-readable API authority described in
 1. **Emit LuaLS/EmmyLua stubs.** Generate stable names, overload/type information,
    enum tables, properties, fields, and async-facing types from that authority;
    cover ordering and escaping with golden tests.
-1. **Close repository-required parity and retire Hardwire.** Wire the analyzer
-   package into a real consumer, update every repository-owned registration and
-   sample, and replace the legacy CLI/tool tests with generator diagnostics,
-   output, packaging, and integration coverage. Then remove the Hardwire project,
-   CLI mode and arguments, dump parsing, CodeDom/VB emitters, `_Hardwired.cs`, and
-   their solution/project references in the same cutover. Parity means preserving
-   required behavior, not preserving the old API or workflow.
+1. **Close the generator gaps Hardwire covered.** Decide, per shape, whether to
+   bind static members, overloads, optional parameters, constructors, and
+   indexers ([#336](https://github.com/Ambiguous-Interactive/NovaSharp/issues/336)).
+   Parity means preserving required behavior, not the old API or workflow.
 1. **Prove a reflection-free trimmed consumer.** Publish a representative
    consumer with trimming enabled, execute generated method/property/field/enum
    bindings from the published output, and show that the generated path needs no
@@ -81,11 +85,10 @@ not yet the single machine-readable API authority described in
 - Analyzer, generator, code-fix, and stub golden tests cover positive, negative,
   boundary, deterministic-ordering, and escaped-name cases.
 - An ordinary consumer project receives the packaged analyzer and compiles the
-  emitted bindings without test-only generator-driver setup.
+  emitted bindings without test-only generator-driver setup. `B0Samples` does
+  this through a project reference; the packaged analyzer is still unproven.
 - The trimmed published consumer runs its generated bindings successfully and
-  contains no dependency on the retired Hardwire assembly or CLI path.
-- Repository search confirms the Hardwire project, CLI mode, dump format,
-  generated fixture, and obsolete references are gone rather than forwarded.
+  needs no descriptor scan or reflection fallback.
 - The focused interop suites, quick build, full tests, formatting, packaging, and
   applicable Unity/AOT checks complete successfully.
 
