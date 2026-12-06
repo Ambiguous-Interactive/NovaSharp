@@ -1,3 +1,6 @@
+// The package's [LuaObject] source generator needs Unity 6 (Roslyn 4.3); earlier editors
+// compile this sample without the generated-interop check.
+#if UNITY_6000_0_OR_NEWER
 namespace WallstopStudios.NovaSharp.Unity.Samples
 {
     using global::NovaSharp;
@@ -21,3 +24,4 @@ namespace WallstopStudios.NovaSharp.Unity.Samples
         }
     }
 }
+#endif

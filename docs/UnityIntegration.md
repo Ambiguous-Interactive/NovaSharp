@@ -82,7 +82,10 @@ Hosts expose C# objects to Lua through the `[LuaObject]` source generator
 and no player build includes it. It is built against Microsoft.CodeAnalysis 4.3,
 the Roslyn version Unity 6 requires for source generators, so generated interop
 needs Unity 6 or later. Earlier editors do not load it, and their `[LuaObject]`
-types do not implement `ILuaObject`.
+types do not implement `ILuaObject`; the IL2CPP spot-check sample skips its
+generated-interop check there. Editor and player evidence, including how far the
+analyzer's scope reaches into assemblies with their own `.asmdef`, is tracked in
+[#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344).
 
 ```csharp
 using NovaSharp;

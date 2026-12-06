@@ -91,7 +91,13 @@ end
                 }
                 stopwatch.Stop();
                 long managedBytesAfter = GC.GetTotalMemory(false);
-                long generatedTotal = RunGeneratedInteropCheck();
+#if UNITY_6000_0_OR_NEWER
+                string generated = RunGeneratedInteropCheck()
+                    .ToString(CultureInfo.InvariantCulture);
+#else
+                // The package's [LuaObject] source generator needs Unity 6 (Roslyn 4.3).
+                const string generated = "unsupported";
+#endif
 
                 int callsPerIteration = _runClrCallbackCheck ? 3 : 2;
                 long callCount = (long)iterations * callsPerIteration;
@@ -119,7 +125,7 @@ end
                         " checksum=",
                         checksum.ToString("F0", CultureInfo.InvariantCulture),
                         " generated=",
-                        generatedTotal.ToString(CultureInfo.InvariantCulture)
+                        generated
                     )
                 );
             }
@@ -172,6 +178,7 @@ end
             _lua = lua;
         }
 
+#if UNITY_6000_0_OR_NEWER
         /// <summary>
         /// Binds a <c>[LuaObject]</c> type, which the package's source generator implements,
         /// and calls it with Lua method syntax.
@@ -198,6 +205,7 @@ end
 
             return counter.Total;
         }
+#endif
 
         private double RunOneIteration()
         {

@@ -34,6 +34,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         // makes the UPM package's generator fail to load (CS8032) and generate nothing.
         private static readonly Version UnityRoslynVersion = new(4, 3, 0, 0);
 
+        // The assembly versions Microsoft.CodeAnalysis 4.3 itself references, which Unity 6's
+        // compiler therefore ships; the generator must not need newer ones.
+        private static readonly Dictionary<string, Version> UnityRoslynDependencyVersions = new(
+            StringComparer.Ordinal
+        )
+        {
+            ["System.Collections.Immutable"] = new Version(6, 0, 0, 0),
+            ["System.Reflection.Metadata"] = new Version(5, 0, 0, 0),
+        };
+
         private static readonly HashSet<string> AllowedPackageReferences = new(
             StringComparer.Ordinal
         )
@@ -129,6 +139,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             )
             {
                 string name = reference.Name;
+                Version dependencyVersion;
+                if (
+                    name != null
+                    && UnityRoslynDependencyVersions.TryGetValue(name, out dependencyVersion)
+                )
+                {
+                    if (reference.Version > dependencyVersion)
+                    {
+                        tooNew.Add(name + " " + reference.Version);
+                    }
+
+                    continue;
+                }
+
                 if (
                     name == null
                     || !name.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal)
