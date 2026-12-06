@@ -408,17 +408,86 @@ using NovaSharp;
                 )
                 .ConfigureAwait(false);
 
-            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 3).ConfigureAwait(false);
+            // HeroApi inherits UnitApi's generated binding (#347); only the hand-written
+            // ManualApi binding would be hidden.
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
             await Assert.That(messages).Contains("a static LuaObject type").ConfigureAwait(false);
             await Assert
                 .That(messages)
-                .Contains("a base type 'Fixtures.UnitApi' that already implements ILuaObject")
+                .Contains("a base type 'Fixtures.ManualApi' that implements ILuaObject by hand")
+                .ConfigureAwait(false);
+            await Assert.That(messages).DoesNotContain("Fixtures.UnitApi").ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task AnalyzerReportsUnreachableAndCollidingInheritedMembers()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class UnitApi
+    {
+        [LuaMember(""hp"")]
+        public int Health { get; set; }
+
+        [LuaMember(""hit"")]
+        public virtual int Hit(int amount) { return amount; }
+
+        [LuaMember(""tag"")]
+        public string Tag() { return ""unit""; }
+
+        [LuaMember(""armor"")]
+        protected int Armor { get; set; }
+
+        [LuaMember(""secret"")]
+        private int Secret() { return 1; }
+
+        [LuaMember(""shield"")]
+        protected int Shield() { return 1; }
+
+        [LuaMember(""speed"")]
+        public int Speed { get; set; }
+    }
+
+    [LuaObject]
+    internal partial class HeroApi : UnitApi
+    {
+        [LuaMember(""hit"")]
+        public override int Hit(int amount) { return amount * 2; }
+
+        [LuaMember(""tag"")]
+        public new string Tag() { return ""hero""; }
+
+        [LuaMember(""speed"")]
+        public int Velocity { get; set; }
+
+        private new int Shield() { return 2; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // Overriding 'hit' and hiding 'tag' under the same C# name are the binding; the
+            // protected 'armor' is reachable through the bound instance.
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            await AssertDiagnosticCountByIdAsync(diagnostics, "NS0004", 1).ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(3).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert
+                .That(messages)
+                .Contains("inherited member 'UnitApi.Secret'")
                 .ConfigureAwait(false);
             await Assert
                 .That(messages)
-                .Contains("a base type 'Fixtures.ManualApi'")
+                .Contains("inherited member 'UnitApi.Shield'")
                 .ConfigureAwait(false);
+            await Assert.That(messages).Contains("'speed'").ConfigureAwait(false);
         }
 
         [Test]

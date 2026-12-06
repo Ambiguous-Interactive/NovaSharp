@@ -116,8 +116,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 );
             }
 
-            INamedTypeSymbol luaObjectBase = FindLuaObjectBaseType(type);
-            if (luaObjectBase != null)
+            INamedTypeSymbol handWrittenBase = FindHandWrittenLuaObjectBase(type);
+            if (handWrittenBase != null)
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(
@@ -125,18 +125,24 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         GetLocation(type),
                         GetTypeDisplayName(type),
                         "a base type '"
-                            + GetTypeDisplayName(luaObjectBase)
-                            + "' that already implements ILuaObject, whose binding it would hide (declare the bound members on one type)"
+                            + GetTypeDisplayName(handWrittenBase)
+                            + "' that implements ILuaObject by hand, whose binding it would hide (mark the base type [LuaObject] instead)"
                     )
                 );
             }
 
             AnalyzeLuaObjectAttributeContracts(context, type);
             AnalyzeNameCollisions(context, type);
+            AnalyzeInheritedMembers(context, type);
             AnalyzeLuaObjectMembers(context, type);
         }
 
-        private static INamedTypeSymbol FindLuaObjectBaseType(INamedTypeSymbol type)
+        /// <summary>
+        /// Finds a base type that implements <c>ILuaObject</c> itself rather than through the
+        /// generator. A derived <c>[LuaObject]</c> re-implements the interface, so it binds the
+        /// members of generated bases but would hide a hand-written binding.
+        /// </summary>
+        private static INamedTypeSymbol FindHandWrittenLuaObjectBase(INamedTypeSymbol type)
         {
             for (
                 INamedTypeSymbol baseType = type.BaseType;
@@ -144,29 +150,153 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 baseType = baseType.BaseType
             )
             {
-                if (
-                    HasAttribute(baseType, AttributeNames.LuaObject)
-                    || ImplementsLuaObject(baseType)
-                )
+                if (HasAttribute(baseType, AttributeNames.LuaObject))
                 {
-                    return baseType;
+                    continue;
+                }
+
+                foreach (INamedTypeSymbol implemented in baseType.Interfaces)
+                {
+                    if (IsNovaSharpType(implemented, "ILuaObject"))
+                    {
+                        return baseType;
+                    }
                 }
             }
 
             return null;
         }
 
-        private static bool ImplementsLuaObject(INamedTypeSymbol type)
+        /// <summary>
+        /// Checks the members a <c>[LuaObject]</c> type inherits. The most derived type that
+        /// declares a Lua name owns it; a base member under that name must override or hide the
+        /// owning member's C# name (NS0004 otherwise), and every inherited member the type binds
+        /// must be reachable from its generated code (NS0003 otherwise).
+        /// </summary>
+        private static void AnalyzeInheritedMembers(
+            SymbolAnalysisContext context,
+            INamedTypeSymbol type
+        )
         {
-            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
+            Dictionary<string, HashSet<string>> owners = new Dictionary<string, HashSet<string>>(
+                StringComparer.Ordinal
+            );
+            AddOwnedLuaNames(type, owners);
+            for (
+                INamedTypeSymbol baseType = type.BaseType;
+                baseType != null && baseType.SpecialType != SpecialType.System_Object;
+                baseType = baseType.BaseType
+            )
             {
-                if (IsNovaSharpType(implemented, "ILuaObject"))
+                Dictionary<string, HashSet<string>> level = new Dictionary<string, HashSet<string>>(
+                    StringComparer.Ordinal
+                );
+                foreach (ISymbol member in baseType.GetMembers())
                 {
-                    return true;
+                    if (
+                        member.IsImplicitlyDeclared
+                        || HasAttribute(member, AttributeNames.LuaIgnore)
+                    )
+                    {
+                        continue;
+                    }
+
+                    foreach (AttributeData attribute in member.GetAttributes())
+                    {
+                        string luaName = GetLuaName(member, attribute);
+                        if (luaName == null)
+                        {
+                            continue;
+                        }
+
+                        HashSet<string> ownerNames;
+                        if (owners.TryGetValue(luaName, out ownerNames))
+                        {
+                            if (!ownerNames.Contains(member.Name))
+                            {
+                                context.ReportDiagnostic(
+                                    Diagnostic.Create(
+                                        LuaInteropDiagnostics.NameCollision,
+                                        GetLocation(type),
+                                        GetTypeDisplayName(type),
+                                        luaName
+                                    )
+                                );
+                            }
+
+                            continue;
+                        }
+
+                        if (
+                            LuaInteropSourceGenerator.GetInheritedReceiver(
+                                context.Compilation,
+                                type,
+                                member
+                            ) == null
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    "inherited member '"
+                                        + baseType.Name
+                                        + "."
+                                        + member.Name
+                                        + "', which its generated code cannot reach (it is private, internal to another assembly, or protected and shadowed by a derived member of the same name)"
+                                )
+                            );
+                        }
+
+                        AddOwnedLuaName(level, luaName, member.Name);
+                    }
+                }
+
+                foreach (KeyValuePair<string, HashSet<string>> pair in level)
+                {
+                    owners[pair.Key] = pair.Value;
                 }
             }
+        }
 
-            return false;
+        private static void AddOwnedLuaNames(
+            INamedTypeSymbol type,
+            Dictionary<string, HashSet<string>> owners
+        )
+        {
+            foreach (ISymbol member in type.GetMembers())
+            {
+                if (member.IsImplicitlyDeclared || HasAttribute(member, AttributeNames.LuaIgnore))
+                {
+                    continue;
+                }
+
+                foreach (AttributeData attribute in member.GetAttributes())
+                {
+                    string luaName = GetLuaName(member, attribute);
+                    if (luaName != null)
+                    {
+                        AddOwnedLuaName(owners, luaName, member.Name);
+                    }
+                }
+            }
+        }
+
+        private static void AddOwnedLuaName(
+            Dictionary<string, HashSet<string>> owners,
+            string luaName,
+            string clrName
+        )
+        {
+            HashSet<string> names;
+            if (!owners.TryGetValue(luaName, out names))
+            {
+                names = new HashSet<string>(StringComparer.Ordinal);
+                owners.Add(luaName, names);
+            }
+
+            names.Add(clrName);
         }
 
         private static bool IsNovaSharpType(ITypeSymbol type, string name)

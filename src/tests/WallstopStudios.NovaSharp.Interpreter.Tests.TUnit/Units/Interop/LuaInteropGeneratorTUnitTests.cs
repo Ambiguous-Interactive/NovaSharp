@@ -524,6 +524,45 @@ using NovaSharp;
 
         [Test]
         [AllLuaVersions]
+        public async Task GeneratedBindingsIncludeInheritedMembers(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(HierarchyApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type unitApiType = assembly.GetType("Fixtures.UnitApi", throwOnError: true);
+            Type bossApiType = assembly.GetType("Fixtures.BossApi", throwOnError: true);
+            ILuaObject boss = (ILuaObject)Activator.CreateInstance(bossApiType);
+            ILuaObject unit = (ILuaObject)Activator.CreateInstance(unitApiType);
+            MethodInfo createObject = typeof(LuaEngine)
+                .GetMethod(nameof(LuaEngine.CreateObject))
+                .MakeGenericMethod(unitApiType);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("boss", engine.CreateObject(boss));
+            engine.Globals.Set("unit", engine.CreateObject(unit));
+            engine.Globals.Set(
+                "asUnit",
+                (LuaValue)createObject.Invoke(engine, new object[] { boss })
+            );
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedBindingsIncludeInheritedMembers)
+            );
+
+            LuaValue health = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(health.AsInteger()).IsEqualTo(90).ConfigureAwait(false);
+            await Assert
+                .That((int)unitApiType.GetField("Count").GetValue(null))
+                .IsEqualTo(7)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CreateObjectReturnsDistinctLiveValuesForOneInstance(
             LuaCompatibilityVersion version
         )
@@ -984,6 +1023,86 @@ using NovaSharp;
                 .Replace("\r\n", "\n", StringComparison.Ordinal)
                 .Replace("\r", "\n", StringComparison.Ordinal);
         }
+
+        private const string HierarchyApiSource =
+            @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject(""unit"")]
+    internal partial class UnitApi
+    {
+        [LuaMember(""count"")]
+        public static int Count;
+
+        [LuaMember(""alias"")]
+        internal string _alias = ""u"";
+
+        [LuaMember(""health"")]
+        public int Health { get; set; } = 100;
+
+        [LuaMember(""kind"")]
+        public Kind Kind { get; set; } = Kind.Melee;
+
+        [LuaMember(""armor"")]
+        protected int Armor { get; set; } = 3;
+
+        [LuaMember(""damage"")]
+        public virtual int Damage(int amount)
+        {
+            Health -= amount;
+            return Health;
+        }
+
+        [LuaMember(""describe"")]
+        public string Describe()
+        {
+            return ""unit"";
+        }
+    }
+
+    internal enum Kind
+    {
+        Melee = 1,
+        Ranged = 2,
+    }
+
+    [LuaObject(""enemy"")]
+    internal partial class EnemyApi : UnitApi
+    {
+        [LuaMember(""loot"")]
+        public int Loot { get; set; } = 5;
+
+        [LuaMember(""damage"")]
+        public override int Damage(int amount)
+        {
+            return base.Damage(amount * 2);
+        }
+
+        [LuaMember(""describe"")]
+        public new string Describe()
+        {
+            return ""enemy"";
+        }
+    }
+
+    internal class EliteEnemy : EnemyApi
+    {
+        public new string Describe()
+        {
+            return ""elite"";
+        }
+    }
+
+    [LuaObject(""boss"")]
+    internal partial class BossApi : EliteEnemy
+    {
+        [LuaMember(""phase"")]
+        public int Phase { get; set; } = 1;
+    }
+}
+";
 
         private const string PlayerApiSource =
             @"
