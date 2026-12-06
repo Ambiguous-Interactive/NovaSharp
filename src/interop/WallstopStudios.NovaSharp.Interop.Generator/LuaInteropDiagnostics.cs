@@ -36,7 +36,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop cannot bind ref/out/in parameters, pointers, or open generic signatures."
+                "Generated interop cannot bind ref/out/in or optional parameters, pointers, or open generic signatures."
             );
 
         public static readonly DiagnosticDescriptor NameCollision = new DiagnosticDescriptor(

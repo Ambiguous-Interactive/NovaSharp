@@ -62,13 +62,6 @@
         "resolved": "6.0.0",
         "contentHash": "/iUeP3tq1S0XdNNoMz5C9twLSrM/TH+qElHkXWaPvuNOt+99G75NrV0OS2EqHx5wMN7popYjpc8oTjC1y16DLg=="
       },
-      "wallstopstudios.novasharp.hardwire": {
-        "type": "Project",
-        "dependencies": {
-          "System.CodeDom": "[10.0.1, )",
-          "WallstopStudios.NovaSharp.Interpreter": "[3.0.0, )"
-        }
-      },
       "wallstopstudios.novasharp.interpreter": {
         "type": "Project",
         "dependencies": {
@@ -90,12 +83,6 @@
         "dependencies": {
           "WallstopStudios.NovaSharp.Interpreter": "[3.0.0, )"
         }
-      },
-      "System.CodeDom": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.1, )",
-        "resolved": "10.0.1",
-        "contentHash": "owy+NlWSBRNLZO8CZ7IguuaPHHiAivjstTciM7YlXyDDqBY26FMl3F9Nw04n8Dog1JaxFlZiEIEXKPaigRmkNg=="
       },
       "ZString": {
         "type": "CentralTransitive",
@@ -149,13 +136,6 @@
         "resolved": "10.0.15",
         "contentHash": "8dyz8adVemyDILwoEFTCq2NsB6XgqOgVHbnv0XgnttQac76XUR3S5L2qcIkJJqOw97mjQttCTWccyk4DKtfm3Q=="
       },
-      "wallstopstudios.novasharp.hardwire": {
-        "type": "Project",
-        "dependencies": {
-          "System.CodeDom": "[10.0.1, )",
-          "WallstopStudios.NovaSharp.Interpreter": "[3.0.0, )"
-        }
-      },
       "wallstopstudios.novasharp.interpreter": {
         "type": "Project",
         "dependencies": {
@@ -177,12 +157,6 @@
         "dependencies": {
           "WallstopStudios.NovaSharp.Interpreter": "[3.0.0, )"
         }
-      },
-      "System.CodeDom": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.1, )",
-        "resolved": "10.0.1",
-        "contentHash": "owy+NlWSBRNLZO8CZ7IguuaPHHiAivjstTciM7YlXyDDqBY26FMl3F9Nw04n8Dog1JaxFlZiEIEXKPaigRmkNg=="
       },
       "ZString": {
         "type": "CentralTransitive",

@@ -151,9 +151,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 case CliExecutionMode.Execute:
                     return ExecuteInlineMode(parseResult);
 
-                case CliExecutionMode.Hardwire:
-                    return ExecuteHardwireMode(parseResult);
-
                 case CliExecutionMode.Command:
                     ExecuteCommand(shellContext, parseResult.ReplCommand);
                     return true;
@@ -211,20 +208,6 @@ namespace WallstopStudios.NovaSharp.Cli
                 script.DoString(chunk);
             }
 
-            return true;
-        }
-
-        private static bool ExecuteHardwireMode(CliParseResult parseResult)
-        {
-            HardwireArguments hwArgs = parseResult.HardwireArgs;
-            HardwireCommand.Generate(
-                hwArgs.UseVisualBasic ? "vb" : "cs",
-                hwArgs.DumpFile,
-                hwArgs.DestinationFile,
-                hwArgs.AllowInternals,
-                hwArgs.ClassName,
-                hwArgs.NamespaceName
-            );
             return true;
         }
 

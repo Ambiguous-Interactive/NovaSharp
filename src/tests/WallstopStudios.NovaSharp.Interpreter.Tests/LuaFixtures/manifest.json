@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2197,
-  "novasharp_only": 530,
-  "comparable": 1667,
+  "total_snippets": 2191,
+  "novasharp_only": 526,
+  "comparable": 1665,
   "by_version": {
-    "5.1": 1080,
-    "5.2": 798,
-    "5.3": 1054,
-    "5.4": 1170,
-    "5.5": 1219
+    "5.1": 1078,
+    "5.2": 796,
+    "5.3": 1052,
+    "5.4": 1168,
+    "5.5": 1217
   },
   "snippets": [
     {
@@ -1604,20 +1604,6 @@
       "path": "DispatchingUserDataDescriptorTUnitTests/ConcatOperatorFallsBackToRegisteredMetamethod.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Descriptors/DispatchingUserDataDescriptorTUnitTests.cs:447",
       "test": "DispatchingUserDataDescriptorTUnitTests.ConcatOperatorFallsBackToRegisteredMetamethod",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "HardwiredDescriptorTUnitTests/DynValueMemberDescriptorPrepareForWiringHandlesUnsupportedTypes.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Descriptors/HardwiredDescriptorTUnitTests.cs:351",
-      "test": "HardwiredDescriptorTUnitTests.DynValueMemberDescriptorPrepareForWiringHandlesUnsupportedTypes",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -5706,52 +5692,6 @@
       "lua_versions": [],
       "novasharp_only": true,
       "expects_error": false
-    },
-    {
-      "path": "HardwiredDescriptorsTUnitTests/HardwiredMemberDescriptorSupportsReadAndWrite.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/HardwiredDescriptorsTUnitTests.cs:34",
-      "test": "HardwiredDescriptorsTUnitTests.HardwiredMemberDescriptorSupportsReadAndWrite",
-      "lua_versions": [],
-      "novasharp_only": true,
-      "expects_error": false
-    },
-    {
-      "path": "HardwiredDescriptorsTUnitTests/HardwiredMemberDescriptorRejectsWriteWhenAccessDenied.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/HardwiredDescriptorsTUnitTests.cs:53",
-      "test": "HardwiredDescriptorsTUnitTests.HardwiredMemberDescriptorRejectsWriteWhenAccessDenied",
-      "lua_versions": [],
-      "novasharp_only": true,
-      "expects_error": true
-    },
-    {
-      "path": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorAppliesDefaultArguments.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/HardwiredDescriptorsTUnitTests.cs:96",
-      "test": "HardwiredDescriptorsTUnitTests.HardwiredMethodDescriptorAppliesDefaultArguments",
-      "lua_versions": [],
-      "novasharp_only": true,
-      "expects_error": true
-    },
-    {
-      "path": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorUsesProvidedArguments.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/HardwiredDescriptorsTUnitTests.cs:123",
-      "test": "HardwiredDescriptorsTUnitTests.HardwiredMethodDescriptorUsesProvidedArguments",
-      "lua_versions": [],
-      "novasharp_only": true,
-      "expects_error": false
-    },
-    {
-      "path": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/HardwiredDescriptorsTUnitTests.cs:150",
-      "test": "HardwiredDescriptorsTUnitTests.HardwiredMethodDescriptorRejectsStaticInvocation",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
     },
     {
       "path": "EventMemberDescriptorTUnitTests/RemoveCallbackWithoutExistingSubscriptionDoesNotUnregister.lua",

@@ -738,6 +738,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected abstract char Peek();
         protected abstract int PeekRaw();
         protected abstract void Write(string value);
+
         protected abstract bool SupportsRewind { get; }
         protected abstract long GetCurrentPosition();
         protected abstract void ResetToPosition(long position);

@@ -20,13 +20,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         static DescriptorHelpersTests()
         {
             _ = new VisibilityTargets();
-            _ = new DescriptorHelpersPublicType();
-            _ = new VisibilityFixtures.PublicNested();
-            _ = new VisibilityFixtures.ProtectedInternalNested();
-            _ = Activator.CreateInstance(
-                VisibilityFixtures.Metadata.ProtectedType,
-                nonPublic: true
-            );
             _ = new VisibilityFixtures.GenericHost<string>();
             _ = new VisibilityFixtures.GenericHost<string>.InnerType();
             _ = new MetaFixtures();
@@ -99,32 +92,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         [global::TUnit.Core.Test]
         public async Task DescriptorVisibilityHelpersValidateNullArguments()
         {
-            FieldInfo field = MemberVisibilityFixtures.Metadata.PublicField;
             PropertyInfo property = PropertyFixtures.Metadata.GetterOnly;
-            MethodInfo method = MemberVisibilityFixtures.Metadata.PublicMethod;
-
-            ArgumentNullException typeException = Assert.Throws<ArgumentNullException>(() =>
-                DescriptorHelpers.GetClrVisibility((Type)null)
-            );
-            await Assert.That(typeException.ParamName).IsEqualTo("type").ConfigureAwait(false);
-
-            ArgumentNullException fieldException = Assert.Throws<ArgumentNullException>(() =>
-                DescriptorHelpers.GetClrVisibility((FieldInfo)null)
-            );
-            await Assert.That(fieldException.ParamName).IsEqualTo("info").ConfigureAwait(false);
-
-            ArgumentNullException propertyException = Assert.Throws<ArgumentNullException>(() =>
-                DescriptorHelpers.GetClrVisibility((PropertyInfo)null)
-            );
-            await Assert.That(propertyException.ParamName).IsEqualTo("info").ConfigureAwait(false);
-
-            ArgumentNullException methodBaseException = Assert.Throws<ArgumentNullException>(() =>
-                DescriptorHelpers.GetClrVisibility((MethodBase)null)
-            );
-            await Assert
-                .That(methodBaseException.ParamName)
-                .IsEqualTo("info")
-                .ConfigureAwait(false);
 
             ArgumentNullException propertyInfoException = Assert.Throws<ArgumentNullException>(() =>
                 DescriptorHelpers.IsPropertyInfoPublic(null)
@@ -147,104 +115,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 .IsEqualTo("type")
                 .ConfigureAwait(false);
 
-            await Assert.That(field.GetClrVisibility()).IsEqualTo("public").ConfigureAwait(false);
             await Assert.That(property.IsPropertyInfoPublic()).IsTrue().ConfigureAwait(false);
-            await Assert.That(method.GetClrVisibility()).IsEqualTo("public").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task GetClrVisibilityReturnsExpectedValuesForTypes()
-        {
-            Type protectedInternal = VisibilityFixtures.Metadata.ProtectedInternalType;
-            Type protectedNested = VisibilityFixtures.Metadata.ProtectedType;
-            Type privateNested = VisibilityFixtures.Metadata.PrivateType;
-
-            await Assert
-                .That(typeof(DescriptorHelpersPublicType).GetClrVisibility())
-                .IsEqualTo("public")
-                .ConfigureAwait(false);
-            await Assert
-                .That(typeof(DescriptorHelpersTestsInternalTopLevel).GetClrVisibility())
-                .IsEqualTo("internal")
-                .ConfigureAwait(false);
-            await Assert
-                .That(protectedInternal!.GetClrVisibility())
-                .IsEqualTo("protected-internal")
-                .ConfigureAwait(false);
-            await Assert
-                .That(protectedNested!.GetClrVisibility())
-                .IsEqualTo("protected")
-                .ConfigureAwait(false);
-            await Assert
-                .That(privateNested!.GetClrVisibility())
-                .IsEqualTo("private")
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task GetClrVisibilityReturnsExpectedValuesForMembers()
-        {
-            FieldInfo publicField = MemberVisibilityFixtures.Metadata.PublicField;
-            FieldInfo internalField = MemberVisibilityFixtures.Metadata.InternalField;
-            FieldInfo protectedField = MemberVisibilityFixtures.Metadata.ProtectedField;
-            FieldInfo protectedInternalField = MemberVisibilityFixtures
-                .Metadata
-                .ProtectedInternalField;
-            MethodInfo privateMethod = MemberVisibilityFixtures.Metadata.PrivateMethod;
-            MethodInfo publicMethod = MemberVisibilityFixtures.Metadata.PublicMethod;
-            MethodInfo protectedInternalMethod = MemberVisibilityFixtures
-                .Metadata
-                .ProtectedInternalMethod;
-
-            await Assert
-                .That(publicField.GetClrVisibility())
-                .IsEqualTo("public")
-                .ConfigureAwait(false);
-            await Assert
-                .That(internalField.GetClrVisibility())
-                .IsEqualTo("internal")
-                .ConfigureAwait(false);
-            await Assert
-                .That(protectedField.GetClrVisibility())
-                .IsEqualTo("protected")
-                .ConfigureAwait(false);
-            await Assert
-                .That(protectedInternalField.GetClrVisibility())
-                .IsEqualTo("protected-internal")
-                .ConfigureAwait(false);
-            await Assert
-                .That(privateMethod.GetClrVisibility())
-                .IsEqualTo("private")
-                .ConfigureAwait(false);
-            await Assert
-                .That(publicMethod.GetClrVisibility())
-                .IsEqualTo("public")
-                .ConfigureAwait(false);
-            await Assert
-                .That(protectedInternalMethod.GetClrVisibility())
-                .IsEqualTo("protected-internal")
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task GetClrVisibilityReturnsExpectedValuesForProperties()
-        {
-            PropertyInfo publicProperty = PropertyFixtures.Metadata.GetterOnly;
-            PropertyInfo internalProperty = PropertyFixtures.Metadata.InternalAccessors;
-            PropertyInfo protectedProperty = PropertyFixtures.Metadata.ProtectedGetterOnly;
-
-            await Assert
-                .That(publicProperty.GetClrVisibility())
-                .IsEqualTo("public")
-                .ConfigureAwait(false);
-            await Assert
-                .That(internalProperty.GetClrVisibility())
-                .IsEqualTo("internal")
-                .ConfigureAwait(false);
-            await Assert
-                .That(protectedProperty.GetClrVisibility())
-                .IsEqualTo("protected")
-                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -479,24 +350,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
 
         private static class VisibilityFixtures
         {
-            static VisibilityFixtures()
-            {
-                _ = new PrivateNested();
-                _ = new ProtectedNested();
-            }
-
-            public sealed class PublicNested { }
-
-#pragma warning disable CS0628 // New protected member declared in sealed type
-            protected internal sealed class ProtectedInternalNested { }
-#pragma warning restore CS0628 // New protected member declared in sealed type
-
-#pragma warning disable CS0628 // New protected member declared in sealed type
-            protected sealed class ProtectedNested { }
-#pragma warning restore CS0628 // New protected member declared in sealed type
-
-            private sealed class PrivateNested { }
-
             public sealed class GenericHost<T>
             {
                 private readonly string _instanceLabel;
@@ -509,153 +362,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 internal string InstanceLabel => _instanceLabel;
 
                 public sealed class InnerType { }
-            }
-
-            internal static class Metadata
-            {
-                internal static Type ProtectedInternalType => typeof(ProtectedInternalNested);
-
-                internal static Type ProtectedType => typeof(ProtectedNested);
-
-                internal static Type PrivateType => typeof(PrivateNested);
-            }
-        }
-
-        private abstract class MemberVisibilityFixtures
-        {
-            private int _invocationCount;
-
-            private void TouchInstance()
-            {
-                _invocationCount++;
-            }
-
-            public void PublicMethod()
-            {
-                TouchInstance();
-            }
-
-            private void PrivateMethod()
-            {
-                TouchInstance();
-            }
-
-            protected internal void ProtectedInternalMethod()
-            {
-                TouchInstance();
-            }
-
-            internal static class Metadata
-            {
-                internal static FieldInfo PublicField { get; } =
-                    FieldVisibilityFixtures.PublicField;
-
-                internal static FieldInfo InternalField { get; } =
-                    FieldVisibilityFixtures.InternalField;
-
-                internal static FieldInfo ProtectedField { get; } =
-                    FieldVisibilityFixtures.ProtectedField;
-
-                internal static FieldInfo ProtectedInternalField { get; } =
-                    FieldVisibilityFixtures.ProtectedInternalField;
-
-                internal static MethodInfo PrivateMethod { get; } =
-                    GetInstanceMethod(f => f.PrivateMethod());
-
-                internal static MethodInfo PublicMethod { get; } =
-                    typeof(MemberVisibilityFixtures).GetMethod(nameof(PublicMethod))!;
-
-                internal static MethodInfo ProtectedInternalMethod { get; } =
-                    GetInstanceMethod(f => f.ProtectedInternalMethod());
-
-                private static MethodInfo GetInstanceMethod(
-                    Expression<Action<MemberVisibilityFixtures>> call
-                )
-                {
-                    return ((MethodCallExpression)call.Body).Method;
-                }
-
-                private static MemberExpression GetMemberExpression(Expression expression)
-                {
-                    if (expression is MemberExpression member)
-                    {
-                        return member;
-                    }
-
-                    if (
-                        expression is UnaryExpression unary
-                        && unary.NodeType == ExpressionType.Convert
-                        && unary.Operand is MemberExpression unaryMember
-                    )
-                    {
-                        return unaryMember;
-                    }
-
-                    throw new InvalidOperationException("Expected member expression.");
-                }
-            }
-        }
-
-        private static class FieldVisibilityFixtures
-        {
-            private const string AssemblyNameValue = "DescriptorHelpersFieldFixtures";
-            private const string ModuleName = "FieldVisibilityFixtures";
-            private const string TypeName = "DescriptorHelpers.FieldVisibilityHost";
-            private const string PublicFieldName = "PublicField";
-            private const string InternalFieldName = "InternalField";
-            private const string ProtectedFieldName = "ProtectedField";
-            private const string ProtectedInternalFieldName = "ProtectedInternalField";
-
-            private static readonly Type FieldHostType = CreateFieldHostType();
-
-            internal static readonly FieldInfo PublicField = FieldHostType.GetField(
-                PublicFieldName,
-                BindingFlags.Public | BindingFlags.Static
-            )!;
-
-            internal static readonly FieldInfo InternalField = FieldHostType.GetField(
-                InternalFieldName,
-                BindingFlags.NonPublic | BindingFlags.Static
-            )!;
-
-            internal static readonly FieldInfo ProtectedField = FieldHostType.GetField(
-                ProtectedFieldName,
-                BindingFlags.NonPublic | BindingFlags.Static
-            )!;
-
-            internal static readonly FieldInfo ProtectedInternalField = FieldHostType.GetField(
-                ProtectedInternalFieldName,
-                BindingFlags.NonPublic | BindingFlags.Static
-            )!;
-
-            private static Type CreateFieldHostType()
-            {
-                AssemblyName name = new(AssemblyNameValue);
-                AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-                    name,
-                    AssemblyBuilderAccess.Run
-                );
-                ModuleBuilder module = assembly.DefineDynamicModule(ModuleName);
-                TypeBuilder builder = module.DefineType(
-                    TypeName,
-                    TypeAttributes.Class | TypeAttributes.NotPublic
-                );
-
-                DefineField(builder, PublicFieldName, FieldAttributes.Public);
-                DefineField(builder, InternalFieldName, FieldAttributes.Assembly);
-                DefineField(builder, ProtectedFieldName, FieldAttributes.Family);
-                DefineField(builder, ProtectedInternalFieldName, FieldAttributes.FamORAssem);
-
-                return builder.CreateTypeInfo()!.AsType();
-            }
-
-            private static void DefineField(
-                TypeBuilder builder,
-                string fieldName,
-                FieldAttributes visibility
-            )
-            {
-                builder.DefineField(fieldName, typeof(int), visibility | FieldAttributes.Static);
             }
         }
 
@@ -888,13 +594,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
                 return null;
             }
         }
-    }
-
-    // Must stay public: GetClrVisibility reports the CLR visibility of this fixture.
-    public sealed class DescriptorHelpersPublicType { }
-
-    internal sealed class DescriptorHelpersTestsInternalTopLevel
-    {
-        internal static readonly DescriptorHelpersTestsInternalTopLevel Instance = new();
     }
 }

@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 217 undocumented public/internal type declarations.
+Found 210 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -128,7 +128,7 @@ Found 217 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/UserData.cs
-  - line 682: missing XML docs for `Dispose()`
+  - line 656: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
@@ -196,11 +196,11 @@ Found 217 undocumented public/internal type declarations.
   - line 622: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 641: missing XML docs for `BeginDefaultOptionsScope()`
   - line 771: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2615: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2618: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5162: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5170: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5297: missing XML docs for `Dispose()`
+  - line 2618: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2621: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5165: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5173: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5300: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`
@@ -223,19 +223,12 @@ Found 217 undocumented public/internal type declarations.
 - src/tooling/WallstopStudios.NovaSharp.Cli/ArgumentValidation.cs
   - line 10: missing XML docs for `ThrowIfNull()`
 - src/tooling/WallstopStudios.NovaSharp.Cli/CliArgumentRegistry.cs
-  - line 223: missing XML docs for `ForRepl()`
-  - line 239: missing XML docs for `ForHelp()`
-  - line 255: missing XML docs for `ForScript()`
-  - line 271: missing XML docs for `ForExecute()`
-  - line 290: missing XML docs for `ForHardwire()`
-  - line 306: missing XML docs for `ForCommand()`
-  - line 322: missing XML docs for `ForError()`
-  - line 368: missing XML docs for `DumpFile`
-  - line 369: missing XML docs for `DestinationFile`
-  - line 370: missing XML docs for `AllowInternals`
-  - line 371: missing XML docs for `UseVisualBasic`
-  - line 372: missing XML docs for `ClassName`
-  - line 373: missing XML docs for `NamespaceName`
+  - line 213: missing XML docs for `ForRepl()`
+  - line 228: missing XML docs for `ForHelp()`
+  - line 243: missing XML docs for `ForScript()`
+  - line 258: missing XML docs for `ForExecute()`
+  - line 276: missing XML docs for `ForCommand()`
+  - line 291: missing XML docs for `ForError()`
 - src/tooling/WallstopStudios.NovaSharp.LuaBatchRunner/LuaBatchRunner.cs
   - line 35: missing XML docs for `ExitCode`
   - line 87: missing XML docs for `FilterSupportedCoreModules()`

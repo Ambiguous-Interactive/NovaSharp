@@ -741,6 +741,48 @@ using NovaSharp;
         }
 
         [Test]
+        public async Task AnalyzerReportsOptionalParameters()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using System.Runtime.InteropServices;
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class PlayerApi
+    {
+        [LuaMember(""damage"")]
+        public int Damage(int amount = 5)
+        {
+            return amount;
+        }
+
+        [LuaMember(""heal"")]
+        public int Heal([Optional] int amount)
+        {
+            return amount;
+        }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
+            string messages = CombineMessages(diagnostics);
+            await Assert
+                .That(messages)
+                .Contains("'damage' uses an optional parameter")
+                .ConfigureAwait(false);
+            await Assert
+                .That(messages)
+                .Contains("'heal' uses an optional parameter")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task AnalyzerReportsRefParameters()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(

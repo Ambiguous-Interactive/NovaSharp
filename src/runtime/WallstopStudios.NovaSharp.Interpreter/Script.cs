@@ -792,12 +792,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Invalidates public facade handles backed by this script.
         /// </summary>
-        internal void InvalidateFacadeLifetime()
+        internal bool InvalidateFacadeLifetime()
         {
-            if (Interlocked.Exchange(ref _facadeLifetimeInvalidated, 1) == 0)
+            if (Interlocked.Exchange(ref _facadeLifetimeInvalidated, 1) != 0)
             {
-                _compilationCache?.Clear();
+                return false;
             }
+
+            _compilationCache?.Clear();
+            return true;
         }
 
         /// <summary>

@@ -22,22 +22,22 @@ Use existing extension methods when:
 
 ## Available Extensions
 
-| Class                               | Key Methods                                                           | Use Case                                      |
-| ----------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| `StringSpanExtensions`              | `TrimWhitespace()`, `HasContent()`                                    | Zero-alloc span whitespace handling           |
-| `PathSpanExtensions`                | `SliceAfterLastSeparator()`, `NormalizeDirectorySeparators()`         | Cross-platform path normalization             |
-| `LinqHelpers`                       | `Convert<T>()`, `OfDataType()`, `AsObjects()`                         | Filter/convert `IEnumerable<LuaValue>`        |
-| `SerializationExtensions`           | `Serialize()`, `SerializeValue()`                                     | Table/LuaValue → Lua source string            |
-| `JsonTableConverter`                | `TableToJson()`                                                       | Table → JSON string                           |
-| `IListSortExtensions`               | `Sort<T,TComparer>()`                                                 | Zero-alloc list sorting with struct comparers |
-| `DataTypeExtensions`                | `ToLuaTypeString()`, `ToErrorTypeString()`, `CanHaveTypeMetatables()` | DataType → Lua type names                     |
-| `DescriptorHelpers`                 | `IsDelegateType()`, `GetClrVisibility()`, `IsPropertyInfoPublic()`    | Reflection type analysis                      |
-| `IMemberDescriptorExtensions`       | `CanRead()`, `CanWrite()`, `CanExecute()`                             | Member descriptor access checks               |
-| `CoreModulesExtensionMethods`       | `Has()`                                                               | Flag checking on `CoreModules` enum           |
-| `ModuleRegister`                    | `RegisterCoreModules()`, `RegisterModuleType()`                       | Module registration on `Table`                |
-| `IScriptPrivateResourceExtensions`  | `CheckScriptOwnership()`                                              | Script ownership validation                   |
-| `LuaCompatibilityProfileExtensions` | `GetFeatureSummary()`                                                 | Profile feature description                   |
-| `AsyncExtensions`                   | `DoStringAsync()`, `DoFileAsync()`, `CallAsync()`                     | Async wrappers for Script/Closure             |
+| Class                               | Key Methods                                                                   | Use Case                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
+| `StringSpanExtensions`              | `TrimWhitespace()`, `HasContent()`                                            | Zero-alloc span whitespace handling           |
+| `PathSpanExtensions`                | `SliceAfterLastSeparator()`, `NormalizeDirectorySeparators()`                 | Cross-platform path normalization             |
+| `LinqHelpers`                       | `Convert<T>()`, `OfDataType()`, `AsObjects()`                                 | Filter/convert `IEnumerable<LuaValue>`        |
+| `SerializationExtensions`           | `Serialize()`, `SerializeValue()`                                             | Table/LuaValue → Lua source string            |
+| `JsonTableConverter`                | `TableToJson()`                                                               | Table → JSON string                           |
+| `IListSortExtensions`               | `Sort<T,TComparer>()`                                                         | Zero-alloc list sorting with struct comparers |
+| `DataTypeExtensions`                | `ToLuaTypeString()`, `ToErrorTypeString()`, `CanHaveTypeMetatables()`         | DataType → Lua type names                     |
+| `DescriptorHelpers`                 | `IsDelegateType()`, `GetVisibilityFromAttributes()`, `IsPropertyInfoPublic()` | Reflection type analysis                      |
+| `IMemberDescriptorExtensions`       | `CanRead()`, `CanWrite()`, `CanExecute()`                                     | Member descriptor access checks               |
+| `CoreModulesExtensionMethods`       | `Has()`                                                                       | Flag checking on `CoreModules` enum           |
+| `ModuleRegister`                    | `RegisterCoreModules()`, `RegisterModuleType()`                               | Module registration on `Table`                |
+| `IScriptPrivateResourceExtensions`  | `CheckScriptOwnership()`                                                      | Script ownership validation                   |
+| `LuaCompatibilityProfileExtensions` | `GetFeatureSummary()`                                                         | Profile feature description                   |
+| `AsyncExtensions`                   | `DoStringAsync()`, `DoFileAsync()`, `CallAsync()`                             | Async wrappers for Script/Closure             |
 
 ## Collection Extensions
 

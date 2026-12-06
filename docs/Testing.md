@@ -5,7 +5,7 @@ NovaSharp ships with a comprehensive test suite that blends historical Lua fixtu
 ## Test Topology
 
 - **Lua compatibility (TestMore)**: Lua TAP fixtures exercise language semantics, standard library coverage, and coroutine behaviour. See `docs/testing/tap-suite-index.md` for the canonical mapping between the historical suite numbers and the new category-based folder layout (e.g., `TestMore/StandardLibrary/307-bit.t`). TAP suites that need stdin input must route through `platform.stdin_helper.run(...)`, which feeds the chunk via `TapStdinHelper` so the tests work on every platform without invoking `io.popen`. The helper searches the active working directory (set by `TapRunnerTUnit`), the suite directory, and `AppContext.BaseDirectory`, so create temporary stdin files in the same directory as the suite or inside the process working directory when a test needs to read incremental fixtures.
-- **End-to-end suites**: C# driven TUnit scenarios cover userdata interop, debugger contracts, serialization, hardwire generation, and coroutine pipelines.
+- **End-to-end suites**: C# driven TUnit scenarios cover userdata interop, debugger contracts, serialization, generated interop, and coroutine pipelines.
 - **Units**: Focused checks for low-level structures (stacks, instruction decoding, binary dump/load).
 
 ## Running the Tests Locally
@@ -168,8 +168,6 @@ Track only selected goals in `PLAN.md`; keep the complete testing gaps and shipp
 
   before pushing debugger changes. Keep the analyzer configuration warning-free; document unavoidable suppressions in the closest authoritative analyzer documentation and change record.
 
-- `src/tooling/NovaSharp.Hardwire/NovaSharp.Hardwire.csproj` now also treats warnings as errors. Run `dotnet build src/tooling/NovaSharp.Hardwire/NovaSharp.Hardwire.csproj -c Release -nologo` before committing tooling changes, and keep analyzer suppressions documented.
-
 - `src/debuggers/WallstopStudios.NovaSharp.RemoteDebugger/WallstopStudios.NovaSharp.RemoteDebugger.csproj` now builds with `<TreatWarningsAsErrors>true>` (2025‑11‑24). Before pushing debugger/network changes, run `dotnet build src/debuggers/WallstopStudios.NovaSharp.RemoteDebugger/WallstopStudios.NovaSharp.RemoteDebugger.csproj -c Release -nologo` (or the full solution build) to keep the analyzer set clean. Remote-debugger tests now live in `src/tests/WallstopStudios.NovaSharp.RemoteDebugger.Tests.TUnit`; add coverage there when touching RemoteDebugger code.
 
 - Record every analyzer command you run when filling out `.github/pull_request_template.md`. Reviewers expect to see the solution build plus any scoped project builds/tests for the areas you touched.
@@ -181,7 +179,7 @@ Track only selected goals in `PLAN.md`; keep the complete testing gaps and shipp
 Both debugger stacks now rely on analyzers to catch regressions; any new warning fails the Release build, so keep the following guardrails in mind whenever you touch debugger code.
 
 - **Disposal & ownership (CA1063/CA2213/CA2000)**: `NovaSharpVsCodeDebugServer`, `ProtocolServer`, `DebugSession`, `RemoteDebuggerService`, `HttpServer`, `Utf8TcpServer`, and every socket/listener/`HttpClient` wrapper must implement the full dispose pattern and wrap transient streams/sockets/readers in `using` statements. Tests should assert deterministic disposal by creating helpers such as the blocking channel/queue fixtures already in the suite.
-- **Argument validation & targeted catches (CA1031/CA1062)**: Guard every public/protected entry point (commands, protocol handlers, HTTP endpoints) against `null` or invalid arguments and only catch specific exception types (IO/security/format) so analyzers keep `Program`, `RunCommand`, `HardwireCommand`, and debugger transports free of blanket `catch (Exception)` blocks.
+- **Argument validation & targeted catches (CA1031/CA1062)**: Guard every public/protected entry point (commands, protocol handlers, HTTP endpoints) against `null` or invalid arguments and only catch specific exception types (IO/security/format) so analyzers keep `Program`, `RunCommand`, and debugger transports free of blanket `catch (Exception)` blocks.
 - **Culture/compare invariance (CA1305/CA1310/CA1865/CA1866)**: Always format/parse using `CultureInfo.InvariantCulture` and specify `StringComparison.Ordinal` (or the char overloads) for protocol routing, manifest parsing, and CLI messaging. Remote debugger HTTP payload builders should also stay culture-invariant when emitting JSON or diagnostics.
 - **Collections & API surfaces (CA1002/CA1012/CA1716/CA1822/CA1854/CA1859)**: Expose protocol lists as `IEnumerable<T>`, keep debugger constructors `protected` to enforce abstract entry points, rename identifiers that collide with reserved keywords, and favor `static` helpers when no instance state is touched. Access dictionaries via `TryGetValue` to avoid double lookups, and store concrete list/dictionary instances instead of their interfaces when state mutation is required.
 - **Binary payload & immutability rules (CA1008/CA1056/CA1815/CA1819)**: Remote debugger URIs must use `System.Uri`, byte payloads should flow through `ReadOnlyMemory<byte>`/`ReadOnlySpan<byte>`, and value types such as `RemoteDebuggerOptions` need explicit equality members so analyzers see deterministic semantics.

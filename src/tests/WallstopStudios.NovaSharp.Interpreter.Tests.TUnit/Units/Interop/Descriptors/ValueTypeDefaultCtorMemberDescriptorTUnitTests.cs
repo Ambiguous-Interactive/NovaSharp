@@ -89,37 +89,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         }
 
         [global::TUnit.Core.Test]
-        public async Task PrepareForWiringCapturesDescriptorMetadata()
-        {
-            ValueTypeDefaultCtorMemberDescriptor descriptor = new(typeof(SampleStruct));
-            Table wiring = new(null);
-
-            descriptor.PrepareForWiring(wiring);
-
-            await Assert
-                .That(wiring.Get("class").String)
-                .Contains(nameof(ValueTypeDefaultCtorMemberDescriptor))
-                .ConfigureAwait(false);
-            await Assert
-                .That(wiring.Get("type").String)
-                .IsEqualTo(typeof(SampleStruct).FullName)
-                .ConfigureAwait(false);
-            await Assert.That(wiring.Get("name").String).IsEqualTo("__new").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task PrepareForWiringThrowsWhenTableIsNull()
-        {
-            ValueTypeDefaultCtorMemberDescriptor descriptor = new(typeof(SampleStruct));
-
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                descriptor.PrepareForWiring(null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("t").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task DescriptorMetadataExposesDefaultValues()
         {
             ValueTypeDefaultCtorMemberDescriptor descriptor = new(typeof(SampleStruct));

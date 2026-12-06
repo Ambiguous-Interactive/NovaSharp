@@ -25,7 +25,6 @@ TUNIT_ROOT = REPO_ROOT / "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.
 ALLOW = {
     "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/UserDataTUnitTests.cs",
     "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/UserDataIsolationTUnitTests.cs",
-    "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Tooling/HardwireGeneratorTUnitTests.cs",
 }
 PATTERN = re.compile(r"UserData\.(?:RegisterType|UnregisterType)\s*\(")
 

@@ -558,51 +558,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             await Assert.That(instance.InstanceValue).IsEqualTo(4);
         }
 
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringPopulatesMetadataTable(LuaCompatibilityVersion version)
-        {
-            PropertyMemberDescriptor descriptor = new(
-                SamplePropertiesMetadata.InstanceValue,
-                InteropAccessMode.Reflection
-            );
-            Table metadata = new(CreateScript());
-
-            descriptor.PrepareForWiring(metadata);
-
-            await Assert
-                .That(metadata.Get("name").String)
-                .IsEqualTo(nameof(SampleProperties.InstanceValue));
-            await Assert.That(metadata.Get("static").Boolean).IsFalse();
-            await Assert.That(metadata.Get("read").Boolean).IsTrue();
-            await Assert.That(metadata.Get("write").Boolean).IsTrue();
-            await Assert.That(metadata.Get("declvtype").Boolean).IsFalse();
-        }
-
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringThrowsWhenTableNull(LuaCompatibilityVersion version)
-        {
-            PropertyMemberDescriptor descriptor = new(
-                SamplePropertiesMetadata.InstanceValue,
-                InteropAccessMode.Reflection
-            );
-
-            ArgumentNullException exception = ExpectException<ArgumentNullException>(() =>
-                descriptor.PrepareForWiring(null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("t");
-        }
-
         private static Script CreateScript()
         {
             return new Script();

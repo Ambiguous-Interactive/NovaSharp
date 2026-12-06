@@ -509,17 +509,6 @@
       "nova_error_excerpt": "LuaFixtures/ExtensionMethodsRegistryTUnitTests/ExtensionMethodCanBeCalledFromLua.lua:(6,0-29): attempt to index a nil value [compatibility: Lua 5.1]"
     },
     {
-      "file": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua",
-      "lua_version": "5.1",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "62fc7cfe0364d646179f6c4775ac2aab862b53c1d875207ccae612db6213b395",
-      "nova_error_sha256": "13367c29f634649f797c136f2109c2f26e16580797bd2207853c2413b3d1b8f8",
-      "lua_error_excerpt": "lua: ...HardwiredMethodDescriptorRejectsStaticInvocation.lua:<line>: attempt to index global 'TestHost' (a nil value) | stack traceback: | \t...HardwiredMethodDescriptorRejectsSt...",
-      "nova_error_excerpt": "LuaFixtures/HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua:(6,9-16): attempt to index a nil value [compatibility: Lua 5.1]"
-    },
-    {
       "file": "InteropTUnitTests/ObjectRoundTripTableToClrObjectAndBack.lua",
       "lua_version": "5.1",
       "classification": "unclassified",
@@ -3142,17 +3131,6 @@
       "nova_error_excerpt": "no visible label 'there' for <goto> at line 7"
     },
     {
-      "file": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua",
-      "lua_version": "5.2",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "62e73401066404374903e9cc3cac799e56eb78b7ffd2815f6a1dd89d28da535d",
-      "nova_error_sha256": "ba6abf8e7e890cffc7c362a8e815b7610c945ba19da4e86b108f90a7556b0fdb",
-      "lua_error_excerpt": "lua: ...sts/HardwiredMethodDescriptorRejectsStaticInvocation.lua:<line>: attempt to index global 'TestHost' (a nil value) | stack traceback: | \t...sts/HardwiredMethodDescriptorR...",
-      "nova_error_excerpt": "LuaFixtures/HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua:(6,9-16): attempt to index a nil value [compatibility: Lua 5.2]"
-    },
-    {
       "file": "InteropTUnitTests/ObjectRoundTripTableToClrObjectAndBack.lua",
       "lua_version": "5.2",
       "classification": "unclassified",
@@ -5189,17 +5167,6 @@
       "nova_error_sha256": "77271cf59d4ff6e3acfd7b3afa99b00b9d8da5235b7b7c64ec7d4a3fd4c51b3a",
       "lua_error_excerpt": "lua: LuaFixtures/GotoTUnitTests/GotoUndefinedLabelThrows.lua:<line>: no visible label 'there' for <goto> at line 7",
       "nova_error_excerpt": "no visible label 'there' for <goto> at line 7"
-    },
-    {
-      "file": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua",
-      "lua_version": "5.3",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "15826c6f00953110aa1b2db57dcf3afcfd5a15564ad11a6d3c92c37bacd9860f",
-      "nova_error_sha256": "59cc476918854893571c8064b0b5f0ed553484a38f93b21e693c22a1cd04cce0",
-      "lua_error_excerpt": "lua: ...sts/HardwiredMethodDescriptorRejectsStaticInvocation.lua:<line>: attempt to index a nil value (global 'TestHost') | stack traceback: | \t...sts/HardwiredMethodDescriptorR...",
-      "nova_error_excerpt": "LuaFixtures/HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua:(6,9-16): attempt to index a nil value [compatibility: Lua 5.3]"
     },
     {
       "file": "InteropTUnitTests/ObjectRoundTripTableToClrObjectAndBack.lua",
@@ -8483,17 +8450,6 @@
       "nova_error_excerpt": "no visible label 'there' for <goto> at line 7"
     },
     {
-      "file": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua",
-      "lua_version": "5.4",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "15826c6f00953110aa1b2db57dcf3afcfd5a15564ad11a6d3c92c37bacd9860f",
-      "nova_error_sha256": "cc34768c7332b7588843eaef7164c5f850f6b4baca18985025a85500eeda0ec8",
-      "lua_error_excerpt": "lua: ...sts/HardwiredMethodDescriptorRejectsStaticInvocation.lua:<line>: attempt to index a nil value (global 'TestHost') | stack traceback: | \t...sts/HardwiredMethodDescriptorR...",
-      "nova_error_excerpt": "LuaFixtures/HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua:(6,9-16): attempt to index a nil value [compatibility: Lua 5.4]"
-    },
-    {
       "file": "InteropTUnitTests/ObjectRoundTripTableToClrObjectAndBack.lua",
       "lua_version": "5.4",
       "classification": "unclassified",
@@ -11775,17 +11731,6 @@
       "nova_error_sha256": "77271cf59d4ff6e3acfd7b3afa99b00b9d8da5235b7b7c64ec7d4a3fd4c51b3a",
       "lua_error_excerpt": "lua: LuaFixtures/GotoTUnitTests/GotoUndefinedLabelThrows.lua:<line>: no visible label 'there' for <goto> at line 7",
       "nova_error_excerpt": "no visible label 'there' for <goto> at line 7"
-    },
-    {
-      "file": "HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua",
-      "lua_version": "5.5",
-      "classification": "unclassified",
-      "lua_rc_category": "nonzero",
-      "nova_rc_category": "nonzero",
-      "lua_error_sha256": "15826c6f00953110aa1b2db57dcf3afcfd5a15564ad11a6d3c92c37bacd9860f",
-      "nova_error_sha256": "168bdeca6dcb337b544ad1fc3d0d698dcb946908a4e95b9b892344013169eebb",
-      "lua_error_excerpt": "lua: ...sts/HardwiredMethodDescriptorRejectsStaticInvocation.lua:<line>: attempt to index a nil value (global 'TestHost') | stack traceback: | \t...sts/HardwiredMethodDescriptorR...",
-      "nova_error_excerpt": "LuaFixtures/HardwiredDescriptorsTUnitTests/HardwiredMethodDescriptorRejectsStaticInvocation.lua:(6,9-16): attempt to index a nil value [compatibility: Lua 5.5]"
     },
     {
       "file": "InteropTUnitTests/ObjectRoundTripTableToClrObjectAndBack.lua",

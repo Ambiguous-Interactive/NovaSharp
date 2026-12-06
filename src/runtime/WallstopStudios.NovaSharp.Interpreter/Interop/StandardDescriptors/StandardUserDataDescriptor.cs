@@ -16,7 +16,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// <summary>
     /// Standard descriptor for userdata types.
     /// </summary>
-    internal class StandardUserDataDescriptor : DispatchingUserDataDescriptor, IWireableDescriptor
+    internal class StandardUserDataDescriptor : DispatchingUserDataDescriptor
     {
         /// <summary>
         /// Gets the interop access mode this descriptor uses for members access
@@ -256,68 +256,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
                     AddMember(
                         SpecialNameIndexerGet,
                         new ArrayMemberDescriptor(SpecialNameIndexerGet, false)
-                    );
-                }
-            }
-        }
-
-        /// <summary>
-        /// Serializes the descriptor and its members into a Lua table so tooling can inspect wiring info.
-        /// </summary>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            if (
-                AccessMode == InteropAccessMode.HideMembers
-                || Framework.Do.GetAssembly(Type) == Framework.Do.GetAssembly(GetType())
-            )
-            {
-                t.Set("skip", LuaValue.NewBoolean(true));
-            }
-            else
-            {
-                t.Set("visibility", LuaValue.NewString(Type.GetClrVisibility()));
-
-                t.Set("class", LuaValue.NewString(GetType().FullName));
-                LuaValue tm = LuaValue.NewPrimeTable();
-                t.Set("members", tm);
-                LuaValue tmm = LuaValue.NewPrimeTable();
-                t.Set("metamembers", tmm);
-
-                Serialize(tm.Table, Members);
-                Serialize(tmm.Table, MetaMembers);
-            }
-        }
-
-        private static void Serialize(
-            Table t,
-            IEnumerable<KeyValuePair<string, IMemberDescriptor>> members
-        )
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            foreach (KeyValuePair<string, IMemberDescriptor> pair in members)
-            {
-                if (pair.Value is IWireableDescriptor sd)
-                {
-                    LuaValue mt = LuaValue.NewPrimeTable();
-                    t.Set(pair.Key, mt);
-                    sd.PrepareForWiring(mt.Table);
-                }
-                else
-                {
-                    t.Set(
-                        pair.Key,
-                        LuaValue.NewString(
-                            "unsupported member type : " + pair.Value.GetType().FullName
-                        )
                     );
                 }
             }

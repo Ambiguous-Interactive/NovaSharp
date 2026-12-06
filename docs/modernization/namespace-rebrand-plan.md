@@ -9,9 +9,9 @@ The intentionally small public facade uses the root `NovaSharp` namespace. That
 is not a legacy alias for `NovaSharp.Interpreter`; it is the runtime's only
 public API. The `WallstopStudios.NovaSharp.Interpreter.*` implementation
 namespaces are internal, and repository tooling, tests, and debuggers reach them
-as friend assemblies. Further facade work is B5/B6
-([#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331)) and must
-not recreate the removed namespace surface as a compatibility layer.
+as friend assemblies. [Host API](../HostApi.md#host-capability-decisions) records
+which legacy host capabilities the facade adopts; further facade work must not
+recreate the removed namespace surface as a compatibility layer.
 
 ## Current Naming
 
@@ -21,7 +21,7 @@ not recreate the removed namespace surface as a compatibility layer.
 | Infrastructure    | [`WallstopStudios.NovaSharp.Interpreter.Infrastructure.csproj`](../../src/runtime/WallstopStudios.NovaSharp.Interpreter.Infrastructure/WallstopStudios.NovaSharp.Interpreter.Infrastructure.csproj) owns the matching assembly, namespace, and NuGet ID.            |
 | Public facade     | [`src/runtime/WallstopStudios.NovaSharp.Interpreter/Api`](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/) exposes the selected host API as `NovaSharp.*`.                                                                                             |
 | Debuggers         | The remote and VS Code projects, assemblies, namespaces, and NuGet IDs use `WallstopStudios.NovaSharp.RemoteDebugger` and `WallstopStudios.NovaSharp.VsCodeDebugger`.                                                                                               |
-| Tooling and tests | CLI, Hardwire, benchmark, comparison, batch-runner, sample, and test project/folder names use `WallstopStudios.NovaSharp.*`. Hardwire remains only because B1 replacement work is unfinished, not for naming compatibility.                                         |
+| Tooling and tests | CLI, benchmark, comparison, batch-runner, sample, and test project/folder names use `WallstopStudios.NovaSharp.*`.                                                                                                                                                  |
 | Generated interop | [`WallstopStudios.NovaSharp.Interop.Generator`](../../src/interop/WallstopStudios.NovaSharp.Interop.Generator/) is the current analyzer/source-generator project and package name.                                                                                  |
 | Unity             | The tracked package root and UPM identifier are [`src/unity/com.wallstop-studios.novasharp`](../../src/unity/com.wallstop-studios.novasharp/), distinct from the NuGet naming convention.                                                                           |
 | Packaging         | [`scripts/packaging/README.md`](../../scripts/packaging/README.md) and [`.github/workflows/nuget-publish.yml`](../../.github/workflows/nuget-publish.yml) use the current project and package names.                                                                |

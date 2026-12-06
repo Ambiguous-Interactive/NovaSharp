@@ -1,1 +1,7 @@
+NovaSharp.LuaEngineOptions.StandardError.get -> System.IO.Stream
+NovaSharp.LuaEngineOptions.StandardError.set -> void
+NovaSharp.LuaEngineOptions.StandardInput.get -> System.IO.Stream
+NovaSharp.LuaEngineOptions.StandardInput.set -> void
+NovaSharp.LuaEngineOptions.StandardOutput.get -> System.IO.Stream
+NovaSharp.LuaEngineOptions.StandardOutput.set -> void
 NovaSharp.LuaTable.TryGetNext(NovaSharp.LuaValue key, out NovaSharp.LuaValue nextKey, out NovaSharp.LuaValue value) -> bool

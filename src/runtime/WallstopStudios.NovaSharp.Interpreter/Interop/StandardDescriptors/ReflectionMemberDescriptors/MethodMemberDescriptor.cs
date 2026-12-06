@@ -21,10 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Class providing easier marshalling of CLR functions
     /// </summary>
-    internal class MethodMemberDescriptor
-        : FunctionMemberDescriptorBase,
-            IOptimizableDescriptor,
-            IWireableDescriptor
+    internal class MethodMemberDescriptor : FunctionMemberDescriptorBase, IOptimizableDescriptor
     {
         /// <summary>
         /// Gets the method information (can be a MethodInfo or ConstructorInfo)
@@ -44,7 +41,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
         private Func<object, object[], object> _optimizedFunc;
         private Action<object, object[]> _optimizedAction;
         private readonly bool _isAction;
-        private readonly bool _isArrayCtor;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MethodMemberDescriptor"/> class.
@@ -83,8 +79,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
 
             if (MethodInfo.DeclaringType.IsArray)
             {
-                _isArrayCtor = true;
-
                 int rank = MethodInfo.DeclaringType.GetArrayRank();
 
                 parameters = new ParameterDescriptor[rank];
@@ -412,62 +406,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
                     >(fnc, objinst, ep);
                     Interlocked.Exchange(ref _optimizedFunc, lambda.Compile());
                 }
-            }
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("class", LuaValue.NewString(GetType().FullName));
-            t.Set("name", LuaValue.NewString(Name));
-            t.Set("ctor", LuaValue.NewBoolean(IsConstructor));
-            t.Set("special", LuaValue.NewBoolean(MethodInfo.IsSpecialName));
-            t.Set("visibility", LuaValue.NewString(MethodInfo.GetClrVisibility()));
-
-            if (IsConstructor)
-            {
-                t.Set(
-                    "ret",
-                    LuaValue.NewString(((ConstructorInfo)MethodInfo).DeclaringType.FullName)
-                );
-            }
-            else
-            {
-                t.Set("ret", LuaValue.NewString(((MethodInfo)MethodInfo).ReturnType.FullName));
-            }
-
-            if (_isArrayCtor)
-            {
-                t.Set(
-                    "arraytype",
-                    LuaValue.NewString(MethodInfo.DeclaringType.GetElementType().FullName)
-                );
-            }
-
-            t.Set("decltype", LuaValue.NewString(MethodInfo.DeclaringType.FullName));
-            t.Set("static", LuaValue.NewBoolean(IsStatic));
-            t.Set("extension", LuaValue.NewBoolean(ExtensionMethodType != null));
-
-            LuaValue pars = LuaValue.NewPrimeTable();
-
-            t.Set("params", pars);
-
-            int i = 0;
-
-            foreach (ParameterDescriptor p in Parameters)
-            {
-                LuaValue pt = LuaValue.NewPrimeTable();
-                pars.Table.Set(++i, pt);
-                p.PrepareForWiring(pt.Table);
             }
         }
 

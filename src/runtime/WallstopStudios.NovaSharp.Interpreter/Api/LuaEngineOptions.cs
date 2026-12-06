@@ -1,6 +1,7 @@
 namespace NovaSharp
 {
     using System;
+    using System.IO;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
     /// <summary>
@@ -37,6 +38,9 @@ namespace NovaSharp
             Time = defaults.Time;
             Random = defaults.Random;
             Print = defaults.Print;
+            StandardInput = defaults.StandardInput;
+            StandardOutput = defaults.StandardOutput;
+            StandardError = defaults.StandardError;
             EnableScriptCaching = defaults.EnableScriptCaching;
             ScriptCacheMaxEntries = defaults.ScriptCacheMaxEntries;
         }
@@ -89,7 +93,45 @@ namespace NovaSharp
         /// <summary>
         /// Gets or sets the print handler used by Lua print/debug output.
         /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> writes <c>print</c> lines to <see cref="StandardOutput"/> when it
+        /// is set, otherwise to the platform's default print output.
+        /// </remarks>
         public Action<string> Print { get; set; }
+
+        /// <summary>
+        /// Gets or sets the stream that Lua reads as standard input (<c>io.stdin</c>,
+        /// <c>io.read</c>, and <c>loadfile</c> or <c>dofile</c> without a file name).
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> uses the platform's standard input. A non-null stream must be
+        /// readable. The engine reads from the stream but never disposes it.
+        /// </remarks>
+        public Stream StandardInput { get; set; }
+
+        /// <summary>
+        /// Gets or sets the stream that Lua writes as standard output (<c>io.stdout</c>,
+        /// <c>io.write</c>, and <c>print</c> when <see cref="Print"/> is <see langword="null"/>).
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> uses the platform's standard output. A non-null stream must be
+        /// writable. <c>print</c> writes through the <c>io.stdout</c> handle, so it stays in order
+        /// with writes to <c>io.stdout</c>; in Lua 5.2+ each <c>print</c> line flushes the stream,
+        /// as in reference Lua. Text a script buffered with <c>setvbuf</c> is flushed when the
+        /// engine is disposed. The engine writes to the stream but never disposes it.
+        /// </remarks>
+        public Stream StandardOutput { get; set; }
+
+        /// <summary>
+        /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c>, and
+        /// Lua 5.4+ <c>warn</c> output once a script enables it with <c>warn("@on")</c> and no
+        /// <c>_WARN</c> handler is set).
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> uses the platform's standard error. A non-null stream must be
+        /// writable. The engine writes to the stream but never disposes it.
+        /// </remarks>
+        public Stream StandardError { get; set; }
 
         /// <summary>
         /// Gets or sets whether per-engine script compilation caching is enabled.

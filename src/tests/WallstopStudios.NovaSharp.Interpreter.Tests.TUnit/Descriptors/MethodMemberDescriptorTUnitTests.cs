@@ -433,56 +433,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             await Assert.That(exception.Message).Contains("unresolved generic return type");
         }
 
-        [global::TUnit.Core.Test]
-        public async Task PrepareForWiringPopulatesDescriptorMetadata()
-        {
-            MethodInfo method = MethodMemberDescriptorHostMetadata.SetName;
-            MethodMemberDescriptor descriptor = new(method, InteropAccessMode.LazyOptimized);
-
-            Script script = new();
-            Table table = new(script);
-
-            descriptor.PrepareForWiring(table);
-
-            await Assert.That(table.Get("class").String).Contains("MethodMemberDescriptor");
-            await Assert.That(table.Get("name").String).IsEqualTo("SetName");
-            await Assert.That(table.Get("ctor").Boolean).IsFalse();
-            await Assert
-                .That(table.Get("decltype").String)
-                .IsEqualTo(typeof(MethodMemberDescriptorHost).FullName);
-            await Assert.That(table.Get("static").Boolean).IsFalse();
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task PrepareForWiringArrayConstructorIncludesArrayMetadata()
-        {
-            using UserDataRegistrationScope registrationScope = RegisterArrayUserData();
-            ConstructorInfo ctor =
-                MethodMemberDescriptorArrayMetadata.Int32TwoDimensionalConstructor;
-            MethodMemberDescriptor descriptor = new(ctor, InteropAccessMode.Reflection);
-
-            Script script = new();
-            Table table = new(script);
-
-            descriptor.PrepareForWiring(table);
-
-            await Assert.That(table.Get("ctor").Boolean).IsTrue();
-            await Assert.That(table.Get("arraytype").String).IsEqualTo(typeof(int).FullName);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task PrepareForWiringThrowsWhenTableNull()
-        {
-            MethodInfo method = MethodMemberDescriptorHostMetadata.SetName;
-            MethodMemberDescriptor descriptor = new(method, InteropAccessMode.Reflection);
-
-            ArgumentNullException exception = ExpectException<ArgumentNullException>(() =>
-                descriptor.PrepareForWiring(null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("t");
-        }
-
         private static TException ExpectException<TException>(Action action)
             where TException : Exception
         {

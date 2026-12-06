@@ -10,7 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
     /// <summary>
     /// Member descriptor for indexer of array types
     /// </summary>
-    internal class ArrayMemberDescriptor : ObjectCallbackMemberDescriptor, IWireableDescriptor
+    internal class ArrayMemberDescriptor : ObjectCallbackMemberDescriptor
     {
         private readonly bool _isSetter;
 
@@ -77,39 +77,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
             return _isSetter
                 ? ArrayIndexerSet(obj, context, args)
                 : base.Execute(script, obj, context, args);
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("class", LuaValue.NewString(GetType().FullName));
-            t.Set("name", LuaValue.NewString(Name));
-            t.Set("setter", LuaValue.NewBoolean(_isSetter));
-
-            if (Parameters != null)
-            {
-                LuaValue pars = LuaValue.NewPrimeTable();
-
-                t.Set("params", pars);
-
-                int i = 0;
-
-                foreach (ParameterDescriptor p in Parameters)
-                {
-                    LuaValue pt = LuaValue.NewPrimeTable();
-                    pars.Table.Set(++i, pt);
-                    p.PrepareForWiring(pt.Table);
-                }
-            }
         }
 
         private static int[] BuildArrayIndices(CallbackArguments args, int count)

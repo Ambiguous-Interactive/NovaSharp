@@ -124,6 +124,56 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return s.Registry.Get(StandardFileKey(file));
         }
 
+        /// <summary>
+        /// Returns the script's <c>io.stdout</c> handle, or <see langword="null"/> when the
+        /// <c>io</c> module is not loaded.
+        /// </summary>
+        /// <param name="script">Script whose handle is returned.</param>
+        internal static StreamFileUserDataBase GetStandardOutputFile(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            return AsFile(script.Registry.Get(StandardFileKey(StandardFileType.StdOut)))
+                as StreamFileUserDataBase;
+        }
+
+        /// <summary>
+        /// Flushes text buffered in <c>io.stdout</c>, <c>io.stderr</c>, and the default output
+        /// file, as reference Lua's C runtime does when the interpreter exits. Absent, closed, and
+        /// unwritten handles are skipped, and a failing stream does not stop the others: stream
+        /// failures are ignored, as they are when reference Lua exits.
+        /// </summary>
+        /// <param name="script">Script whose output files are flushed.</param>
+        internal static void FlushOutputFiles(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            Table r = script.Registry;
+            FileUserDataBase stdout = AsFile(r.Get(StandardFileKey(StandardFileType.StdOut)));
+            FileUserDataBase stderr = AsFile(r.Get(StandardFileKey(StandardFileType.StdErr)));
+            FileUserDataBase output = AsFile(r.Get(DefaultFileKey(StandardFileType.StdOut)));
+
+            FlushBuffered(stdout);
+            FlushBuffered(stderr);
+            if (!ReferenceEquals(output, stdout) && !ReferenceEquals(output, stderr))
+            {
+                FlushBuffered(output);
+            }
+        }
+
+        private static FileUserDataBase AsFile(LuaValue value)
+        {
+            return value.Type == DataType.UserData
+                ? value.UserData.Object as FileUserDataBase
+                : null;
+        }
+
+        private static void FlushBuffered(FileUserDataBase file)
+        {
+            if (file is StreamFileUserDataBase stream)
+            {
+                stream.FlushBufferedOutput();
+            }
+        }
+
         private static void SetStandardFile(Script s, StandardFileType file, Stream optionsStream)
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));

@@ -152,7 +152,7 @@
       "name": "change-path-verification",
       "description": "Design red-to-green verification across every changed behavior and failure path. Use when mapping tests, edge cases, Lua-version coverage, or evidence for a code or CI change.",
       "file_path": ".llm/skills/change-path-verification/SKILL.md",
-      "line_count": 52,
+      "line_count": 54,
       "category": "testing",
       "related": [
         "exhaustive-test-coverage",
@@ -169,7 +169,7 @@
       "name": "ci-workflow",
       "description": "Run and troubleshoot NovaSharp pre-commit and CI closure gates. Use before completing code changes or when modifying GitHub Actions, formatting, validation, build, test, coverage, or benchmark workflows.",
       "file_path": ".llm/skills/ci-workflow/SKILL.md",
-      "line_count": 104,
+      "line_count": 109,
       "category": "workflow",
       "related": [
         "tunit-test-writing",

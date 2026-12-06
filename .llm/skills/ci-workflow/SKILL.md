@@ -58,6 +58,11 @@ bash ./scripts/dev/pre-commit.sh
 # 5. Repeat for each significant change
 ```
 
+Pre-commit does not run the analyzer report. When a change adds or removes an
+analyzer or source-generator reference (`OutputItemType="Analyzer"`, analyzer
+packages), run `./scripts/quality/analyzer-report.sh`: CI's `analyzer-report`
+job fails when `docs/quality/analyzer-manifest.json` no longer matches.
+
 ______________________________________________________________________
 
 ## Common Pre-Commit Failures

@@ -462,49 +462,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             await Assert.That(instance._doubleValue).IsEqualTo(2.5d);
         }
 
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringPopulatesMetadataTable(LuaCompatibilityVersion version)
-        {
-            FieldMemberDescriptor descriptor = new(
-                SampleFieldsMetadata.StaticValue,
-                InteropAccessMode.Reflection
-            );
-            Script script = CreateScript();
-            Table table = new(script);
-
-            descriptor.PrepareForWiring(table);
-
-            await Assert.That(table.Get("name").String).IsEqualTo(nameof(SampleFields.StaticValue));
-            await Assert.That(table.Get("static").Boolean).IsTrue();
-            await Assert.That(table.Get("write").Boolean).IsTrue();
-            await Assert.That(table.Get("const").Boolean).IsFalse();
-        }
-
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringThrowsWhenTableNull(LuaCompatibilityVersion version)
-        {
-            FieldMemberDescriptor descriptor = new(
-                SampleFieldsMetadata.StaticValue,
-                InteropAccessMode.Reflection
-            );
-
-            ArgumentNullException exception = ExpectException<ArgumentNullException>(() =>
-                descriptor.PrepareForWiring(null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("t");
-        }
-
         private static Script CreateScript()
         {
             return new Script();

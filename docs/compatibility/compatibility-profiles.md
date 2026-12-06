@@ -93,7 +93,7 @@ Every globals table now exposes `_G._NovaSharp.luacompat`, which holds the activ
 
 1. ✅ **Documentation/diagnostics** – `InterpreterException` now appends `[compatibility: Lua X.Y]` to every decorated message so Syntax/Runtime errors cite the active profile. Guarded by `CompatibilityDiagnosticsTests`.
 
-1. ✅ **Manifest plumbing** – mod manifests now accept a `luaCompatibility` field (e.g., `"Lua54"`, `"5.4"`, `"latest"`). The runtime (internal; see [#331](https://github.com/Ambiguous-Interactive/NovaSharp/issues/331) for a facade decision) parses the JSON via `ModManifest.Parse` / `ModManifest.Load` and calls `manifest.ApplyCompatibility(script.Options, hostCompatibility, warning => …)` to set `ScriptOptions.CompatibilityVersion` and log if the requested version exceeds the host’s baseline. Example:
+1. ✅ **Manifest plumbing** – mod manifests now accept a `luaCompatibility` field (e.g., `"Lua54"`, `"5.4"`, `"latest"`). The runtime (internal; mod hosting has no facade API, see [Host API](../HostApi.md#host-capability-decisions)) parses the JSON via `ModManifest.Parse` / `ModManifest.Load` and calls `manifest.ApplyCompatibility(script.Options, hostCompatibility, warning => …)` to set `ScriptOptions.CompatibilityVersion` and log if the requested version exceeds the host’s baseline. Example:
 
    ```json
    {

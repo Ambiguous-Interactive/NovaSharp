@@ -168,55 +168,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringThrowsWhenTableNull(LuaCompatibilityVersion version)
-        {
-            OverloadedMethodMemberDescriptor descriptor = new("Test", typeof(string));
-
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                descriptor.PrepareForWiring(null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("t").ConfigureAwait(false);
-        }
-
-        [Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringWritesMetadata(LuaCompatibilityVersion version)
-        {
-            OverloadedMethodMemberDescriptor descriptor = new("Method", typeof(TestOverloadClass));
-
-            MethodInfo method = typeof(TestOverloadClass).GetMethod("NoArgs");
-            MethodMemberDescriptor overload = new(method);
-            descriptor.AddOverload(overload);
-
-            Table table = new(owner: null);
-            descriptor.PrepareForWiring(table);
-
-            await Assert
-                .That(table.Get("class").String)
-                .IsEqualTo(typeof(OverloadedMethodMemberDescriptor).FullName)
-                .ConfigureAwait(false);
-            await Assert.That(table.Get("name").String).IsEqualTo("Method").ConfigureAwait(false);
-            await Assert
-                .That(table.Get("decltype").String)
-                .IsEqualTo(typeof(TestOverloadClass).FullName)
-                .ConfigureAwait(false);
-            await Assert
-                .That(table.Get("overloads").Type)
-                .IsEqualTo(DataType.Table)
-                .ConfigureAwait(false);
-        }
-
-        [Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task OptimizeCallsOptimizeOnOverloads(LuaCompatibilityVersion version)
         {
             OverloadedMethodMemberDescriptor descriptor = new("Method", typeof(TestOverloadClass));
@@ -992,30 +943,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
                     .IsTrue()
                     .ConfigureAwait(false);
             }
-        }
-
-        [Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task PrepareForWiringWithNonWireableOverload(LuaCompatibilityVersion version)
-        {
-            // Test that PrepareForWiring handles non-wireable descriptors gracefully
-            OverloadedMethodMemberDescriptor descriptor = new("Method", typeof(TestOverloadClass));
-
-            MethodInfo method = typeof(TestOverloadClass).GetMethod("NoArgs");
-            MethodMemberDescriptor overload = new(method);
-            descriptor.AddOverload(overload);
-
-            Table table = new(owner: null);
-            descriptor.PrepareForWiring(table);
-
-            // The overloads table should exist and have at least one entry
-            LuaValue overloadsTable = table.Get("overloads");
-            await Assert.That(overloadsTable.Type).IsEqualTo(DataType.Table).ConfigureAwait(false);
-            await Assert.That(overloadsTable.Table.Length).IsGreaterThan(0).ConfigureAwait(false);
         }
 
         [Test]

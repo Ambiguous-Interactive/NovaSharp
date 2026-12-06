@@ -22,7 +22,6 @@ EXCLUDED_DIRS = {"bin", "obj", "packages", ".vs"}
 CATEGORY_ROOTS = {"runtime", "tooling", "tests", "debuggers", "samples", "interop", "analyzers"}
 IGNORED_PARTS = {"properties", "tests", "testcases", "benchmarks", "tutorial", "processor"}
 PATH_ALLOWLIST = {
-    Path("src/tests/WallstopStudios.NovaSharp.Interpreter.Tests/_Hardwired.cs"),
     Path("src/debuggers/WallstopStudios.NovaSharp.VsCodeDebugger/SDK/IsExternalInit.cs"),
     Path(
         "src/debuggers/WallstopStudios.NovaSharp.VsCodeDebugger/System/Runtime/CompilerServices/IsExternalInit.cs"

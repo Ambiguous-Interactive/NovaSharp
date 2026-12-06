@@ -13,9 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
     /// <summary>
     /// Member descriptor for the default constructor of value types.
     /// </summary>
-    internal class ValueTypeDefaultCtorMemberDescriptor
-        : IOverloadableMemberDescriptor,
-            IWireableDescriptor
+    internal class ValueTypeDefaultCtorMemberDescriptor : IOverloadableMemberDescriptor
     {
         /// <summary>
         /// Gets a value indicating whether the described method is static.
@@ -156,23 +154,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
         public void SetValue(Script script, object obj, LuaValue value)
         {
             this.CheckAccess(MemberDescriptorAccess.CanWrite, obj);
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("class", LuaValue.NewString(GetType().FullName));
-            t.Set("type", LuaValue.NewString(ValueTypeDefaultCtor.FullName));
-            t.Set("name", LuaValue.NewString(Name));
         }
     }
 }

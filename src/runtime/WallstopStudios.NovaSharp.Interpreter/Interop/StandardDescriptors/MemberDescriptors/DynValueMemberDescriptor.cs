@@ -1,47 +1,16 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.MemberDescriptors
 {
-    using System;
-    using System.Diagnostics.CodeAnalysis;
     using global::NovaSharp;
-    using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
-    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
 
     /// <summary>
     /// Class providing a simple descriptor for constant DynValues in userdata
     /// </summary>
-    internal class DynValueMemberDescriptor : IMemberDescriptor, IWireableDescriptor
+    internal sealed class DynValueMemberDescriptor : IMemberDescriptor
     {
         private readonly LuaValue _value;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="DynValueMemberDescriptor" /> class.
-        /// </summary>
-        /// <param name="name">The name.</param>
-        /// <param name="serializedTableValue">A string containing a table whose first member is the dynvalue to be deserialized (convoluted...).</param>
-        protected DynValueMemberDescriptor(string name, string serializedTableValue)
-        {
-            Script s = new();
-            DynamicExpression exp = s.CreateDynamicExpression(serializedTableValue);
-            LuaValue val = exp.Evaluate();
-
-            _value = val.Table.Get(1);
-            Name = name;
-            MemberAccess = MemberDescriptorAccess.CanRead;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="DynValueMemberDescriptor" /> class.
-        /// </summary>
-        /// <param name="name">The name.</param>
-        protected DynValueMemberDescriptor(string name)
-        {
-            MemberAccess = MemberDescriptorAccess.CanRead;
-            _value = default;
-            Name = name;
-        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DynValueMemberDescriptor"/> class.
@@ -82,19 +51,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
         public MemberDescriptorAccess MemberAccess { get; private set; }
 
         /// <summary>
-        /// Gets the value wrapped by this descriptor
-        /// </summary>
-        [SuppressMessage(
-            "Naming",
-            "CA1721:The property name 'Value' is confusing given the existence of method 'GetValue'",
-            Justification = "IMemberDescriptor exposes GetValue; this property predates the interface and remains for back-compat and hardwire generators."
-        )]
-        public virtual LuaValue Value
-        {
-            get { return _value; }
-        }
-
-        /// <summary>
         /// Gets the value of this member as a <see cref="LuaValue" /> to be exposed to scripts.
         /// </summary>
         /// <param name="script">The script.</param>
@@ -104,7 +60,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
         /// </returns>
         public LuaValue GetValue(Script script, object obj)
         {
-            return Value;
+            return _value;
         }
 
         /// <summary>
@@ -117,85 +73,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Memb
         public void SetValue(Script script, object obj, LuaValue value)
         {
             throw new ScriptRuntimeException("userdata '{0}' cannot be written to.", Name);
-        }
-
-        /// <summary>
-        /// Prepares the descriptor for hard-wiring.
-        /// The descriptor fills the passed table with all the needed data for hardwire generators to generate the appropriate code.
-        /// </summary>
-        /// <param name="t">The table to be filled</param>
-        public void PrepareForWiring(Table t)
-        {
-            if (t == null)
-            {
-                throw new ArgumentNullException(nameof(t));
-            }
-
-            t.Set("class", LuaValue.NewString(GetType().FullName));
-            t.Set("name", LuaValue.NewString(Name));
-
-            switch (Value.Type)
-            {
-                case DataType.Nil:
-                case DataType.Void:
-                case DataType.Boolean:
-                case DataType.Number:
-                case DataType.String:
-                case DataType.Tuple:
-                    t.Set("value", Value);
-                    break;
-                case DataType.Table:
-                    if (Value.Table.OwnerScript == null)
-                    {
-                        t.Set("value", Value);
-                    }
-                    else
-                    {
-                        t.Set(
-                            "error",
-                            LuaValue.NewString(
-                                "Wiring of non-prime table value members not supported."
-                            )
-                        );
-                    }
-
-                    break;
-                case DataType.UserData:
-                    if (Value.UserData.Object == null)
-                    {
-                        t.Set("type", LuaValue.NewString("userdata"));
-                        t.Set(
-                            "staticType",
-                            LuaValue.NewString(Value.UserData.Descriptor.Type.FullName)
-                        );
-                        t.Set(
-                            "visibility",
-                            LuaValue.NewString(Value.UserData.Descriptor.Type.GetClrVisibility())
-                        );
-                    }
-                    else
-                    {
-                        t.Set(
-                            "error",
-                            LuaValue.NewString(
-                                "Wiring of non-static userdata value members not supported."
-                            )
-                        );
-                    }
-                    break;
-                default:
-                    t.Set(
-                        "error",
-                        LuaValue.NewString(
-                            ZString.Concat(
-                                "Wiring of '",
-                                Value.Type.ToErrorTypeString(),
-                                "' value members not supported."
-                            )
-                        )
-                    );
-                    break;
-            }
         }
     }
 }

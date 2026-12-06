@@ -39,11 +39,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
         BackgroundOptimized = 4,
 
         /// <summary>
-        /// Use the hardwired descriptor(s)
-        /// </summary>
-        Hardwired = 5,
-
-        /// <summary>
         /// No optimization is done, and members are not accessible at all.
         /// </summary>
         HideMembers = 6,

@@ -6,6 +6,8 @@ namespace NovaSharp
     using System.Threading.Tasks;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -36,9 +38,49 @@ namespace NovaSharp
                 );
             }
 
+            if (options.StandardInput != null && !options.StandardInput.CanRead)
+            {
+                throw new ArgumentException(
+                    "LuaEngineOptions.StandardInput must be readable.",
+                    nameof(options)
+                );
+            }
+
+            if (options.StandardOutput != null && !options.StandardOutput.CanWrite)
+            {
+                throw new ArgumentException(
+                    "LuaEngineOptions.StandardOutput must be writable.",
+                    nameof(options)
+                );
+            }
+
+            if (options.StandardError != null && !options.StandardError.CanWrite)
+            {
+                throw new ArgumentException(
+                    "LuaEngineOptions.StandardError must be writable.",
+                    nameof(options)
+                );
+            }
+
             ScriptOptions scriptOptions = CreateScriptOptions(options, this);
             _script = new Script(ToCoreModules(options.Modules), scriptOptions);
             _globals = new LuaTable(_script, _script.Globals);
+
+            if (options.Print == null && options.StandardOutput != null)
+            {
+                // Reference Lua's print writes to stdout. Share io.stdout's handle so print and
+                // io.write stay ordered; without the io module, a dedicated unbuffered handle.
+                // Lua 5.2+ lua_writeline flushes stdout after each line; 5.1's print does not.
+                StreamFileUserDataBase stdout = IoModule.GetStandardOutputFile(_script)
+                    ?? StandardIoFileUserDataBase.CreateOutputStream(options.StandardOutput);
+                Script script = _script;
+                _script.Options.DebugPrint = line =>
+                    stdout.WritePrintLine(
+                        line,
+                        LuaVersionDefaults.Resolve(script.CompatibilityVersion)
+                            != LuaCompatibilityVersion.Lua51
+                    );
+            }
         }
 
         /// <summary>
@@ -363,11 +405,21 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Disposes the facade and invalidates handles created by it.
+        /// Flushes Lua's standard output, standard error, and default output files, then
+        /// invalidates handles created by the engine. Host streams are not disposed.
         /// </summary>
+        /// <remarks>
+        /// A host stream that fails or was already disposed does not stop the other outputs, and
+        /// its failure is ignored, as the C runtime ignores flush failures when reference Lua
+        /// exits. A script that must observe them calls <c>io.flush()</c> or
+        /// <c>file:flush()</c> first. A second call does nothing.
+        /// </remarks>
         public void Dispose()
         {
-            _script.InvalidateFacadeLifetime();
+            if (_script.InvalidateFacadeLifetime())
+            {
+                IoModule.FlushOutputFiles(_script);
+            }
         }
 
         /// <summary>
@@ -554,6 +606,10 @@ namespace NovaSharp
             {
                 scriptOptions.DebugPrint = options.Print;
             }
+
+            scriptOptions.Stdin = options.StandardInput;
+            scriptOptions.Stdout = options.StandardOutput;
+            scriptOptions.Stderr = options.StandardError;
 
             return scriptOptions;
         }
