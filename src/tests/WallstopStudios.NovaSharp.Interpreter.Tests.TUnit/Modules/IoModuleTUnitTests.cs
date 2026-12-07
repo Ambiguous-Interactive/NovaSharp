@@ -172,6 +172,62 @@ return file_iterator, path_iterator, default_iterator
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task FilesThatCannotBeWrittenReportErrors(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local name = os.tmpname()
+local r = assert(io.open(name, 'r'))
+local function try(file, ...)
+  local t = { pcall(file.write, file, ...) }
+  if not t[1] then
+    return 'error:' .. string.match(tostring(t[2]), 'bad argument #%d+')
+  end
+  return (rawequal(t[2], file) and 'file' or tostring(t[2])) .. '|' .. tostring(t[3]) .. '|' .. tostring(t[4])
+end
+local out = {
+  try(r, 'a', {}),
+  try(r, {}, 'a'),
+  try(r, '', {}),
+  try(r, 1, {}),
+  try(r, ''),
+  try(r),
+  try(io.stdin, 'x'),
+  tostring(r:flush()),
+  r:read('*a'),
+}
+r:close()
+os.remove(name)
+local _, missing = io.open('/nonexistent-directory-for-novasharp/x.txt')
+out[#out + 1] = missing
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // A file not opened for writing fails each non-empty write with the error number
+            // after checking the remaining arguments, except Lua 5.5, which stops at the first
+            // failure; io.open reports a missing directory as a missing file.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;true|nil|nil;true|nil|nil;nil|Bad file descriptor|9;true;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                LuaCompatibilityVersion.Lua52
+                or LuaCompatibilityVersion.Lua53
+                or LuaCompatibilityVersion.Lua54 =>
+                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;true;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                _ =>
+                    "nil|Bad file descriptor|9;error:bad argument #2;error:bad argument #3;nil|Bad file descriptor|9;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;true;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task DetachedFileMethodsTakeTheFileFromArgumentOne(
             LuaCompatibilityVersion version
         )
@@ -194,6 +250,7 @@ local detached = read(file, '*l')
 assert(seek(file, 'set', 0) == 0)
 local colon = file:read('*l')
 assert(close(file) == true)
+print(detached, colon, ok, string.match(unbound, '%(([^()]*)%)$'))
 return detached, colon, ok, unbound
 "
             );

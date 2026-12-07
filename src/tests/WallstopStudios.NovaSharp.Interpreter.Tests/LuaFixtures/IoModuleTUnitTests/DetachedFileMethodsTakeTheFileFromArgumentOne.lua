@@ -18,4 +18,5 @@ local detached = read(file, '*l')
 assert(seek(file, 'set', 0) == 0)
 local colon = file:read('*l')
 assert(close(file) == true)
+print(detached, colon, ok, string.match(unbound, '%(([^()]*)%)$'))
 return detached, colon, ok, unbound

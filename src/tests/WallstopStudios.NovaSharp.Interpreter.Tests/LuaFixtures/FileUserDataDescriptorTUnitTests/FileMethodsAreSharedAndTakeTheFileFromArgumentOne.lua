@@ -10,4 +10,5 @@ io.stdout.write(tmp, 'ab', 1)
 tmp.seek(tmp, 'set')
 local text = tmp.read(tmp, '*a')
 tmp:close()
+print(same, shared, text)
 return same, shared, text

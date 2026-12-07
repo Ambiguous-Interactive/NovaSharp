@@ -13,7 +13,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
-    using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
     using WallstopStudios.NovaSharp.Interpreter.Utilities;
 
     /// <summary>
@@ -26,6 +25,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// allocate its whole size before the stream ends.
         /// </summary>
         private const int ReadChunkSize = 4096;
+
+        /// <summary>
+        /// The longest numeral Lua 5.3 and later read for the <c>n</c> format
+        /// (<c>L_MAXLENNUM</c>); a longer one fails.
+        /// </summary>
+        private const int MaxNumeralLength = 200;
+
+        /// <summary>
+        /// The message and error number reference Lua reports when a file was not opened for the
+        /// read or write it is asked for (<c>EBADF</c>).
+        /// </summary>
+        private const string BadFileDescriptorMessage = "Bad file descriptor";
+
+        private const int BadFileDescriptorErrno = 9;
 
         /// <summary>
         /// Implements Lua's <c>file:read</c> and <c>io.read</c> (§6.8) as reference Lua's
@@ -66,7 +79,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// number its errors report.
         /// </param>
         /// <param name="functionName">The function name its errors report.</param>
-        /// <returns>One value per format read, or one line when there are no formats.</returns>
+        /// <returns>
+        /// One value per format read, or one line when there are no formats. A file that is not
+        /// open for reading returns <c>nil</c>, a message, and an error number, as reference Lua
+        /// does after its first format fails.
+        /// </returns>
         internal LuaValue ReadFormats(
             Script script,
             CallbackArgumentsView args,
@@ -77,6 +94,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (args.Count <= first)
             {
+                if (!CanRead)
+                {
+                    return CreateBadFileDescriptorResult();
+                }
+
                 string line = ReadLine(false);
                 return line == null ? LuaValue.Nil : LuaValue.NewString(line);
             }
@@ -93,6 +115,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     functionName,
                     out bool read
                 );
+                if (!CanRead)
+                {
+                    return CreateBadFileDescriptorResult();
+                }
+
                 return read ? value : LuaValue.Nil;
             }
 
@@ -111,6 +138,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     out success
                 );
                 results.Add(success ? value : LuaValue.Nil);
+            }
+
+            if (!CanRead)
+            {
+                return CreateBadFileDescriptorResult();
             }
 
             return results.Count == 1
@@ -136,24 +168,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (format.Type == DataType.Number)
             {
-                long count = LuaNumberHelpers.ToLongWithValidation(
-                    version,
-                    format,
-                    functionName,
-                    argumentIndex + 1
-                );
+                long count = GetReadCount(version, format, argumentIndex, functionName);
+                if (!CanRead)
+                {
+                    success = false;
+                    return LuaValue.Nil;
+                }
+
                 if (count == 0)
                 {
                     success = !Eof();
                     return LuaValue.EmptyString;
                 }
 
-                // Reference Lua converts a negative count to size_t, so it reads to the end.
                 string chars = ReadChars(
                     count < 0 || count > int.MaxValue ? int.MaxValue : (int)count
                 );
                 success = chars.Length > 0;
                 return LuaValue.NewString(chars);
+            }
+
+            // Lua 5.1 and 5.2 read the format with lua_tostring, so any other type is an invalid
+            // option; 5.3 and later check for a string.
+            if (format.Type != DataType.String && version < LuaCompatibilityVersion.Lua53)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    argumentIndex,
+                    functionName,
+                    "invalid option"
+                );
             }
 
             string option = format
@@ -165,6 +208,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 )
                 .String;
             char kind = GetReadFormat(version, option, argumentIndex, functionName);
+            if (!CanRead)
+            {
+                success = false;
+                return LuaValue.Nil;
+            }
+
             switch (kind)
             {
                 case 'n':
@@ -180,6 +229,69 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     success = true;
                     return LuaValue.NewString(ReadToEnd());
             }
+        }
+
+        /// <summary>
+        /// Converts a <c>read</c> character count as the version's <c>g_read</c> does.
+        /// </summary>
+        /// <remarks>
+        /// Lua 5.1 and 5.2 truncate a float count toward zero, and 5.3 and later require an
+        /// integer. Every version converts the count to <c>size_t</c>, so a negative count asks
+        /// for more bytes than exist: Lua 5.1 reads in chunks and so reads to the end, while 5.2
+        /// and later allocate the whole buffer first and raise their allocator's error.
+        /// </remarks>
+        private static long GetReadCount(
+            LuaCompatibilityVersion version,
+            LuaValue format,
+            int argumentIndex,
+            string functionName
+        )
+        {
+            long count;
+            if (version >= LuaCompatibilityVersion.Lua53)
+            {
+                count = LuaNumberHelpers.ToLongWithValidation(
+                    version,
+                    format,
+                    functionName,
+                    argumentIndex + 1
+                );
+            }
+            else
+            {
+                double value = format.Number;
+                count =
+                    double.IsNaN(value) || double.IsInfinity(value)
+                        ? long.MinValue
+                        : (long)Math.Truncate(value);
+            }
+
+            if (count >= 0 || version < LuaCompatibilityVersion.Lua52)
+            {
+                return count;
+            }
+
+            string message = version switch
+            {
+                LuaCompatibilityVersion.Lua52 => "memory allocation error: block too big",
+                LuaCompatibilityVersion.Lua53 => "not enough memory for buffer allocation",
+                LuaCompatibilityVersion.Lua54 => "not enough memory",
+                _ => "resulting string too large",
+            };
+            throw new ScriptRuntimeException(message) { DoNotDecorateMessage = true };
+        }
+
+        /// <summary>
+        /// Creates reference Lua's <c>luaL_fileresult</c> failure for a file that was not opened
+        /// for the read or write it is asked for.
+        /// </summary>
+        private static LuaValue CreateBadFileDescriptorResult()
+        {
+            return LuaValue.NewTuple(
+                LuaValue.Nil,
+                LuaValue.NewString(BadFileDescriptorMessage),
+                LuaValue.FromInteger(BadFileDescriptorErrno)
+            );
         }
 
         /// <summary>
@@ -278,7 +390,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <param name="handle">The Lua value of this file, which Lua 5.2 and later return.</param>
         /// <returns>
         /// Boolean <c>true</c> for Lua 5.1, or <paramref name="handle"/> for Lua 5.2 and later so
-        /// callers can chain additional writes.
+        /// callers can chain additional writes. A file not opened for writing returns <c>nil</c>,
+        /// a message, and an error number once a non-empty value fails to write, as reference
+        /// <c>g_write</c> does after checking the remaining arguments (Lua 5.1-5.4) or at once
+        /// (Lua 5.5).
         /// </returns>
         internal LuaValue Write(
             ScriptExecutionContext executionContext,
@@ -290,7 +405,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             try
             {
                 LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
-                for (int i = first; i < args.Count; i++)
+                bool canWrite = CanWrite;
+                bool failed = false;
+
+                // Lua 5.5 stops at the first failed write; earlier versions check every argument.
+                bool stopAtFailure =
+                    LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua55;
+                for (int i = first; i < args.Count && !(failed && stopAtFailure); i++)
                 {
                     // io.write formats numbers itself: Lua 5.1-5.4 use plain %.14g (no
                     // ".0" suffix) while 5.5 uses the tostring format; other values
@@ -307,7 +428,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                                     TypeValidationOptions.AutoConvert
                                 )
                                 .String;
-                    Write(str);
+                    if (canWrite)
+                    {
+                        Write(str);
+                    }
+                    else
+                    {
+                        failed |= str.Length > 0;
+                    }
+                }
+
+                if (failed)
+                {
+                    return CreateBadFileDescriptorResult();
                 }
 
                 if (LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51)
@@ -379,6 +512,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             bool hexExponentHasDigits = false;
             int hexFractionDigitCount = 0;
 
+            // Lua 5.3 and later stop at L_MAXLENNUM characters: the numeral fails, and the
+            // character that would have exceeded the limit stays unread. 5.1 and 5.2 use fscanf.
+            int maxLength =
+                version >= LuaCompatibilityVersion.Lua53 ? MaxNumeralLength : int.MaxValue;
+            bool tooLong = false;
+
             while (true)
             {
                 int peekValue = PeekRaw();
@@ -388,6 +527,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
 
                 char current = (char)peekValue;
+                if (literal.Length >= maxLength)
+                {
+                    tooLong = IsNumeralContinuation(
+                        literal,
+                        current,
+                        isHex,
+                        hasDecimalPoint,
+                        exponentSeen,
+                        hexExponentSeen,
+                        hasDigits || hexDigitsSeen
+                    );
+                    break;
+                }
 
                 if (
                     IsSignAllowed(
@@ -411,7 +563,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
                 if (isHex)
                 {
-                    if (LexerUtils.CharIsHexDigit(current))
+                    // read_number reads the binary exponent's digits as decimal.
+                    if (hexExponentSeen ? IsDecimalDigit(current) : IsHexDigit(current))
                     {
                         if (!TryConsumeChar(ref lastConsumedPosition, canRewind, literal))
                         {
@@ -460,7 +613,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
                 else
                 {
-                    if (char.IsDigit(current))
+                    if (IsDecimalDigit(current))
                     {
                         if (!TryConsumeChar(ref lastConsumedPosition, canRewind, literal))
                         {
@@ -521,6 +674,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             string numericText = literal.ToString();
 
             bool parsedSuccessfully = false;
+            if (tooLong)
+            {
+                if (canRewind)
+                {
+                    ResetToPosition(lastConsumedPosition);
+                }
+
+                return null;
+            }
+
             LuaNumber parsedValue = LuaNumber.Zero;
 
             if (isHex)
@@ -575,8 +738,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     break;
                 }
 
-                char peekChar = (char)peekValue;
-                if (!char.IsWhiteSpace(peekChar))
+                if (!IsCSpace((char)peekValue))
                 {
                     break;
                 }
@@ -597,6 +759,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     lastConsumedPosition = GetCurrentPosition();
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether <paramref name="c"/> is a C <c>isspace</c> character in the C locale.
+        /// </summary>
+        private static bool IsCSpace(char c)
+        {
+            return c == ' ' || (c >= '\t' && c <= '\r');
+        }
+
+        private static bool IsDecimalDigit(char c)
+        {
+            return c >= '0' && c <= '9';
+        }
+
+        private static bool IsHexDigit(char c)
+        {
+            return IsDecimalDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        }
+
+        /// <summary>
+        /// Whether the numeral parser would accept <paramref name="c"/> next, which decides if a
+        /// numeral at the length limit is too long or simply ends there.
+        /// </summary>
+        private static bool IsNumeralContinuation(
+            StringBuilder literal,
+            char c,
+            bool isHex,
+            bool hasDecimalPoint,
+            bool exponentSeen,
+            bool hexExponentSeen,
+            bool hasDigits
+        )
+        {
+            bool inExponent = isHex ? hexExponentSeen : exponentSeen;
+            if (inExponent)
+            {
+                char previous = literal[literal.Length - 1];
+                bool afterMarker =
+                    previous == 'e' || previous == 'E' || previous == 'p' || previous == 'P';
+                return IsDecimalDigit(c) || (afterMarker && (c == '+' || c == '-'));
+            }
+
+            if (isHex ? IsHexDigit(c) : IsDecimalDigit(c))
+            {
+                return true;
+            }
+
+            if (c == '.' && !hasDecimalPoint)
+            {
+                return true;
+            }
+
+            if (hasDigits)
+            {
+                return isHex ? c == 'p' || c == 'P' : c == 'e' || c == 'E';
+            }
+
+            return false;
         }
 
         private bool TryConsumeChar(
@@ -822,6 +1043,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected abstract void Write(string value);
 
         protected abstract bool SupportsRewind { get; }
+
+        /// <summary>
+        /// Gets whether the file was opened for reading. Reads from any other file fail with
+        /// <c>Bad file descriptor</c>.
+        /// </summary>
+        protected virtual bool CanRead => true;
+
+        /// <summary>
+        /// Gets whether the file was opened for writing. Writes to any other file fail with
+        /// <c>Bad file descriptor</c>.
+        /// </summary>
+        protected virtual bool CanWrite => true;
         protected abstract long GetCurrentPosition();
         protected abstract void ResetToPosition(long position);
 

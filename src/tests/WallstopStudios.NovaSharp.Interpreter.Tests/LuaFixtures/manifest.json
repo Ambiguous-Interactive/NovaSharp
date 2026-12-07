@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2203,
+  "total_snippets": 2208,
   "novasharp_only": 525,
-  "comparable": 1678,
+  "comparable": 1683,
   "by_version": {
-    "5.1": 1091,
-    "5.2": 809,
-    "5.3": 1065,
-    "5.4": 1181,
-    "5.5": 1230
+    "5.1": 1096,
+    "5.2": 814,
+    "5.3": 1070,
+    "5.4": 1186,
+    "5.5": 1235
   },
   "snippets": [
     {
@@ -24458,93 +24458,9 @@
       "expects_error": false
     },
     {
-      "path": "FileUserDataDescriptorTUnitTests/FileHandlesReadNilForOtherKeysAndRejectWrites.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:93",
-      "test": "FileUserDataDescriptorTUnitTests.FileHandlesReadNilForOtherKeysAndRejectWrites",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "FileUserDataDescriptorTUnitTests/FileMethodErrorsCountTheReceiverOnlyWhenCalledAsAFunction.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:123",
-      "test": "FileUserDataDescriptorTUnitTests.FileMethodErrorsCountTheReceiverOnlyWhenCalledAsAFunction",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "FileUserDataDescriptorTUnitTests/FileMethodLookupsAndWritesDoNotAllocate.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:199",
       "test": "FileUserDataDescriptorTUnitTests.FileMethodLookupsAndWritesDoNotAllocate",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "FileUserDataDescriptorTUnitTests/FileMethodsAreSharedAndTakeTheFileFromArgumentOne.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:30",
-      "test": "FileUserDataDescriptorTUnitTests.FileMethodsAreSharedAndTakeTheFileFromArgumentOne",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "FileUserDataDescriptorTUnitTests/FileMethodsRaiseLuaErrorsForReceiversThatAreNotFiles.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:55",
-      "test": "FileUserDataDescriptorTUnitTests.FileMethodsRaiseLuaErrorsForReceiversThatAreNotFiles",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "FileUserDataDescriptorTUnitTests/WriteReturnsTheFileItCalledOn.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:171",
-      "test": "FileUserDataDescriptorTUnitTests.WriteReturnsTheFileItCalledOn",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "IoModuleTUnitTests/DetachedFileMethodsTakeTheFileFromArgumentOne.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:180",
-      "test": "IoModuleTUnitTests.DetachedFileMethodsTakeTheFileFromArgumentOne",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -24639,6 +24555,160 @@
       "path": "IoReadFormatsTUnitTests/LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:219",
       "test": "IoReadFormatsTUnitTests.LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/FilesThatCannotBeReadReportErrors.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:369",
+      "test": "IoReadFormatsTUnitTests.FilesThatCannotBeReadReportErrors",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/LinesLimitFormatsAndMethodsNameABadSelf.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:417",
+      "test": "IoReadFormatsTUnitTests.LinesLimitFormatsAndMethodsNameABadSelf",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/ReadAndSeekArgumentsFollowTheVersion.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:319",
+      "test": "IoReadFormatsTUnitTests.ReadAndSeekArgumentsFollowTheVersion",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/ReadNumbersStopWhereReadNumberStops.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:277",
+      "test": "IoReadFormatsTUnitTests.ReadNumbersStopWhereReadNumberStops",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "FileUserDataDescriptorTUnitTests/FileHandlesReadNilForOtherKeysAndRejectWrites.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:98",
+      "test": "FileUserDataDescriptorTUnitTests.FileHandlesReadNilForOtherKeysAndRejectWrites",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "FileUserDataDescriptorTUnitTests/FileMethodErrorsCountTheReceiverOnlyWhenCalledAsAFunction.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:129",
+      "test": "FileUserDataDescriptorTUnitTests.FileMethodErrorsCountTheReceiverOnlyWhenCalledAsAFunction",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "FileUserDataDescriptorTUnitTests/FileMethodsAreSharedAndTakeTheFileFromArgumentOne.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:30",
+      "test": "FileUserDataDescriptorTUnitTests.FileMethodsAreSharedAndTakeTheFileFromArgumentOne",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "FileUserDataDescriptorTUnitTests/FileMethodsRaiseLuaErrorsForReceiversThatAreNotFiles.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:56",
+      "test": "FileUserDataDescriptorTUnitTests.FileMethodsRaiseLuaErrorsForReceiversThatAreNotFiles",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "FileUserDataDescriptorTUnitTests/WriteReturnsTheFileItCalledOn.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:180",
+      "test": "FileUserDataDescriptorTUnitTests.WriteReturnsTheFileItCalledOn",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/DetachedFileMethodsTakeTheFileFromArgumentOne.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:180",
+      "test": "IoModuleTUnitTests.DetachedFileMethodsTakeTheFileFromArgumentOne",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/FilesThatCannotBeWrittenReportErrors.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:179",
+      "test": "IoModuleTUnitTests.FilesThatCannotBeWrittenReportErrors",
       "lua_versions": [
         "5.1",
         "5.2",

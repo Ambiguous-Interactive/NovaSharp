@@ -25,6 +25,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <summary>True when the userdata reads from its stream.</summary>
         protected bool _isInputMode;
 
+        /// <summary>True when the userdata was opened for writing.</summary>
+        private bool _canWrite;
+
         /// <summary>AutoFlush mode applied when a deferred writer is created.</summary>
         private bool _autoFlush = true;
 
@@ -60,6 +63,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamReaderInstance = reader;
             _streamWriterInstance = writer;
             _isInputMode = reader != null;
+            _canWrite = writer != null;
             _autoFlush = writer == null || writer.AutoFlush;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
@@ -78,6 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamReaderInstance = null;
             _streamWriterInstance = null;
             _isInputMode = isInputMode;
+            _canWrite = !isInputMode;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
             _isBinaryMode = isBinaryMode;
@@ -134,6 +139,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 throw new ScriptRuntimeException("attempt to use a closed file");
             }
         }
+
+        /// <inheritdoc />
+        protected override bool CanRead => _isInputMode;
+
+        /// <inheritdoc />
+        protected override bool CanWrite => _canWrite;
 
         /// <inheritdoc />
         protected override bool Eof()

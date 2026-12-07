@@ -509,6 +509,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 false
             ).String;
 
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
             FileUserData fileHandle;
             try
             {
@@ -516,23 +519,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
             catch (Exception ex)
             {
-                throw new ScriptRuntimeException(IoExceptionToLuaMessage(ex, filename));
+                throw CreateLinesOpenError(version, ex, filename);
             }
 
-            LuaValue iterator = FileLineIterator.Create(
-                executionContext.Script,
-                fileHandle,
-                args,
-                1,
-                closeAtEnd: true
-            );
+            LuaValue iterator;
+            try
+            {
+                iterator = FileLineIterator.Create(
+                    executionContext.Script,
+                    fileHandle,
+                    args,
+                    1,
+                    closeAtEnd: true
+                );
+            }
+            catch (ScriptRuntimeException)
+            {
+                fileHandle.Close();
+                throw;
+            }
 
             // Lua 5.4+ also returns the file, so a generic for closes it as its to-be-closed
             // value when the loop ends early.
-            if (
-                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
-                >= LuaCompatibilityVersion.Lua54
-            )
+            if (version >= LuaCompatibilityVersion.Lua54)
             {
                 return LuaValue.NewTuple(
                     iterator,
@@ -661,7 +670,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new ArgumentNullException(nameof(ex));
             }
 
-            if (ex is FileNotFoundException)
+            if (ex is FileNotFoundException || ex is DirectoryNotFoundException)
             {
                 using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
                 sb.Append(filename);
@@ -672,6 +681,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 return ex.Message;
             }
+        }
+
+        /// <summary>
+        /// Creates the error <c>io.lines</c> raises when it cannot open its file: Lua 5.1 reports
+        /// a bad argument holding the <c>io.open</c> message, and 5.2 and later raise
+        /// <c>cannot open file 'name' (reason)</c>.
+        /// </summary>
+        private static ScriptRuntimeException CreateLinesOpenError(
+            LuaCompatibilityVersion version,
+            Exception ex,
+            string filename
+        )
+        {
+            string message = IoExceptionToLuaMessage(ex, filename);
+            if (version == LuaCompatibilityVersion.Lua51)
+            {
+                return ScriptRuntimeException.BadArgument(0, "lines", message);
+            }
+
+            string prefix = filename + ": ";
+            string reason = message.StartsWith(prefix, StringComparison.Ordinal)
+                ? message.Substring(prefix.Length)
+                : message;
+            return new ScriptRuntimeException("cannot open file '{0}' ({1})", filename, reason);
         }
 
         /// <summary>

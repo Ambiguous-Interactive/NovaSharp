@@ -36,6 +36,7 @@ io.stdout.write(tmp, 'ab', 1)
 tmp.seek(tmp, 'set')
 local text = tmp.read(tmp, '*a')
 tmp:close()
+print(same, shared, text)
 return same, shared, text
 "
             );
@@ -59,8 +60,12 @@ local function message(fn, ...)
   local ok, err = pcall(fn, ...)
   return ok and 'no error' or tostring(err)
 end
-return message(f.write, 'x'), message(f.flush, {}), message(f.lines),
-       message(f.seek, 1), message(f.close, f.close), message(f.setvbuf, nil, 'no')
+local results = { message(f.write, 'x'), message(f.flush, {}), message(f.lines),
+       message(f.seek, 1), message(f.close, f.close), message(f.setvbuf, nil, 'no') }
+for i = 1, #results do
+  print(string.match(results[i], 'bad argument #%d+'), string.match(results[i], '%(([^()]*)%)$'))
+end
+return results[1], results[2], results[3], results[4], results[5], results[6]
 "
             );
             string[] expected =
@@ -97,6 +102,7 @@ local reads = f.Write == nil and f.Close == nil and f.ToString == nil and f.foo 
   and f[1] == nil and f[f] == nil
 local okName, nameError = pcall(function() f.foo = 1 end)
 local okNumber, numberError = pcall(function() f[1] = 1 end)
+print(reads, okName, okNumber, f.write ~= nil)
 return reads, okName, tostring(nameError), okNumber, tostring(numberError), f.write ~= nil
 "
             );
@@ -138,6 +144,9 @@ local results = {
   message(function() f:write('x'); f:seek('set'); return f:read('x') end),
 }
 f:close()
+for i = 1, #results do
+  print(string.match(results[i], 'bad argument #%d+'), string.match(results[i], '%(([^()]*)%)$'))
+end
 return results[1], results[2], results[3], results[4], results[5], results[6], results[7],
        results[8]
 "
@@ -175,6 +184,7 @@ local method = f:write('a')
 local call = f.write(f, 'b')
 local module = io.write('')
 f:close()
+print(rawequal(method, f), rawequal(call, f), rawequal(module, io.output()), method == true)
 return method, call, rawequal(method, f), rawequal(call, f), rawequal(module, io.output())
 "
             );

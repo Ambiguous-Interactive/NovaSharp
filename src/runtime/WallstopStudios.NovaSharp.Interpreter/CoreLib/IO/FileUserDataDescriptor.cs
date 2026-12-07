@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
+    using WallstopStudios.NovaSharp.Interpreter.Utilities;
 
     /// <summary>
     /// Describes the <c>io</c> library's file handles without reflection: the file methods, Lua's
@@ -86,7 +87,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         )
         {
             // Reference Lua serves file reads from the shared method table, so any other key
-            // reads nil.
+            // reads nil. Lua 5.1-5.3 also expose the metatable's own fields through __index;
+            // NovaSharp has no file metatable yet (#212).
             LuaValue key = index.ToScalar();
             int method = key.Type == DataType.String ? GetMethodId(key.String) : -1;
             value = method < 0 ? LuaValue.Nil : GetMethod(script, method);
@@ -188,7 +190,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Reads a file method's receiver, argument 1, as reference Lua's <c>tofile</c> does.
+        /// Reads a file method's receiver, argument 1, as reference Lua's <c>tofile</c> does. A
+        /// method call on another value reports a bad self, as <c>luaL_argerror</c> does.
         /// </summary>
         private static FileUserDataBase GetSelf(CallbackArgumentsView args, string name)
         {
@@ -196,6 +199,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (self.Type == DataType.UserData && self.UserData.Object is FileUserDataBase file)
             {
                 return file;
+            }
+
+            if (args.IsMethodCall)
+            {
+                throw new ScriptRuntimeException(
+                    "calling '{0}' on bad self (FILE* expected, got {1})",
+                    name,
+                    self.Type.ToErrorTypeString()
+                );
             }
 
             throw ScriptRuntimeException.BadArgument(
@@ -286,19 +298,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 );
             }
 
-            LuaValue offsetValue = args[2];
-            long offset = offsetValue.IsNil
-                ? 0L
-                : (long)
-                    offsetValue
-                        .CheckType(
-                            "seek",
-                            DataType.Number,
-                            FileUserDataBase.GetArgumentIndex(args, 1, 2),
-                            TypeValidationOptions.AutoConvert
-                        )
-                        .Number;
+            long offset = GetOptionalInteger(
+                executionContext,
+                args,
+                2,
+                "seek",
+                "not an integer in proper range"
+            );
             return LuaValue.NewNumber(file.Seek(whence, offset));
+        }
+
+        /// <summary>
+        /// Reads an optional integer argument as the version's <c>f_seek</c> and
+        /// <c>f_setvbuf</c> do: Lua 5.1 truncates a float, 5.2 rejects one with
+        /// <paramref name="legacyMessage"/>, and 5.3 and later require an integer
+        /// representation.
+        /// </summary>
+        private static long GetOptionalInteger(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            int index,
+            string name,
+            string legacyMessage
+        )
+        {
+            LuaValue value = args[index];
+            if (value.IsNil)
+            {
+                return 0L;
+            }
+
+            int argumentIndex = FileUserDataBase.GetArgumentIndex(args, 1, index);
+            LuaValue number = value.CheckType(
+                name,
+                DataType.Number,
+                argumentIndex,
+                TypeValidationOptions.AutoConvert
+            );
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
+            if (version >= LuaCompatibilityVersion.Lua53)
+            {
+                return LuaNumberHelpers.ToLongWithValidation(
+                    version,
+                    number,
+                    name,
+                    argumentIndex + 1
+                );
+            }
+
+            double raw = number.Number;
+            double truncated = Math.Truncate(raw);
+            bool representable = truncated >= long.MinValue && truncated < 9.2233720368547758E18;
+            if (version == LuaCompatibilityVersion.Lua52 && legacyMessage != null)
+            {
+                if (truncated != raw || !representable)
+                {
+                    throw ScriptRuntimeException.BadArgument(argumentIndex, name, legacyMessage);
+                }
+            }
+
+            return representable ? (long)truncated : long.MinValue;
         }
 
         private static LuaValue SetBuffer(
@@ -327,6 +388,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 );
             }
 
+            // The size is checked like reference Lua's, but buffering ignores it.
+            GetOptionalInteger(executionContext, args, 2, "setvbuf", null);
             return LuaValue.NewBoolean(file.Setvbuf(mode));
         }
 

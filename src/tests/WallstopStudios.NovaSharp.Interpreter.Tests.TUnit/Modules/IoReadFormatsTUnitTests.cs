@@ -268,6 +268,205 @@ return summary
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ReadNumbersStopWhereReadNumberStops(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local function open(text)
+  local f = io.tmpfile()
+  f:write(text)
+  f:seek('set')
+  return f
+end
+local out = {}
+local f = open('0x1p1f')
+out[#out + 1] = tostring(f:read('*n')) .. '+' .. f:read('*a')
+f:close()
+f = open('\160' .. '5 \t\v\f\r\n7')
+out[#out + 1] = tostring(f:read('*n')) .. '/' .. tostring(f:read('*n'))
+f:close()
+f = open(string.rep('1', 200) .. ' ' .. string.rep('2', 201) .. 'x')
+local first = f:read('*n')
+out[#out + 1] = (first and 'ok' or 'nil') .. '/' .. tostring(f:read('*n')) .. '/' .. #f:read('*a')
+f:close()
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // A hex exponent takes decimal digits, only C whitespace precedes a numeral, and from Lua 5.3 a
+            // numeral longer than 200 characters fails and leaves the rest unread.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 or LuaCompatibilityVersion.Lua52 =>
+                    "2+f;nil/nil;ok/2.2222222222222e+200/1",
+                _ => "2.0+f;nil/nil;ok/nil/2",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ReadAndSeekArgumentsFollowTheVersion(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local function message(err)
+  return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.*: ', ''))
+end
+local function try(...)
+  local ok, value = pcall(...)
+  return ok and tostring(value) or 'error:' .. message(value)
+end
+local f = io.tmpfile()
+f:write('abcdef')
+f:seek('set')
+local out = {
+  try(f.read, f, {}),
+  try(f.read, f, true),
+  try(f.read, f, 2.7),
+  try(f.read, f, -0.7),
+  try(f.read, f, -1),
+  try(f.seek, f, 'set', 1.5),
+  try(f.seek, f, 'set', 2),
+  try(f.setvbuf, f, 'no', 'x'),
+  try(f.setvbuf, f, 'no', 1.5),
+}
+f:close()
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // Lua 5.1 and 5.2 call any non-string format an invalid option and truncate float counts; a
+            // negative count raises the allocator's error from 5.2; seek offsets must be integers from 5.2.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "error:invalid option;error:invalid option;ab;;cdef;1;2;error:number expected, got string;true",
+                LuaCompatibilityVersion.Lua52 =>
+                    "error:invalid option;error:invalid option;ab;;error:block too big;error:not an integer in proper range;2;error:number expected, got string;true",
+                LuaCompatibilityVersion.Lua53 =>
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory for buffer allocation;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation",
+                LuaCompatibilityVersion.Lua54 =>
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation",
+                _ =>
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:resulting string too large;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FilesThatCannotBeReadReportErrors(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local function message(err)
+  return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.*: ', ''))
+end
+local function try(...)
+  local ok, a, b, c = pcall(...)
+  if not ok then
+    return 'error:' .. message(a)
+  end
+  return tostring(a) .. '|' .. tostring(b) .. '|' .. tostring(c)
+end
+local name = os.tmpname()
+local w = assert(io.open(name, 'w'))
+local out = {
+  try(w.read, w, '*a'),
+  try(w.read, w, 5),
+  try(w.read, w, 0),
+  try(w.read, w, '*l'),
+  try(w.read, w),
+  try(w:lines()),
+}
+w:close()
+os.remove(name)
+out[#out + 1] = try(io.lines, name)
+local summary = (string.gsub(table.concat(out, ';'), name, 'NAME', 1, true))
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // Reading a file opened for writing fails with the error number, and its line iterator raises the
+            // message; io.lines reports a file it cannot open as each version does.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;error:NAME: No such file or directory",
+                _ =>
+                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;error:No such file or directory",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task LinesLimitFormatsAndMethodsNameABadSelf(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local unpack = table.unpack or unpack
+local f = io.tmpfile()
+local out = {}
+local function count(n, method)
+  local formats = {}
+  for i = 1, n do formats[i] = '*l' end
+  local ok, err
+  if method then
+    ok, err = pcall(function() return f:lines(unpack(formats)) end)
+  else
+    ok, err = pcall(f.lines, f, unpack(formats))
+  end
+  return ok and 'ok' or (string.match(tostring(err), 'bad argument #%d+') .. ' ' .. string.match(tostring(err), '%(([^()]*)%)$'))
+end
+for _, n in ipairs({ 17, 18, 250, 251 }) do
+  out[#out + 1] = n .. '=' .. count(n, false) .. '/' .. count(n, true)
+end
+local ok, err = pcall(function() local o = { read = f.read } return o:read() end)
+out[#out + 1] = string.match(tostring(err), ""calling '%w+' on bad self %b()"")
+ok, err = pcall(function() local o = { seek = f.seek } return o.seek(o) end)
+out[#out + 1] = string.match(tostring(err), ""bad argument #%d+ to '%w+' %b()"") or tostring(err)
+f:close()
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // Lua 5.2 allows 17 line formats and 5.3 allows 250, naming one argument less for a method
+            // call; a method called on another value reports a bad self.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "17=ok/ok;18=ok/ok;250=ok/ok;251=ok/ok;calling 'read' on bad self (FILE* expected, got table);bad argument #1 to 'seek' (FILE* expected, got table)",
+                LuaCompatibilityVersion.Lua52 =>
+                    "17=ok/ok;18=bad argument #17 too many options/bad argument #16 too many options;250=bad argument #17 too many options/bad argument #16 too many options;251=bad argument #17 too many options/bad argument #16 too many options;calling 'read' on bad self (FILE* expected, got table);bad argument #1 to 'seek' (FILE* expected, got table)",
+                _ =>
+                    "17=ok/ok;18=ok/ok;250=ok/ok;251=bad argument #252 too many arguments/bad argument #251 too many arguments;calling 'read' on bad self (FILE* expected, got table);bad argument #1 to 'seek' (FILE* expected, got table)",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
         private static Script CreateScript(LuaCompatibilityVersion version)
         {
             ScriptOptions options = new(Script.DefaultOptions) { CompatibilityVersion = version };

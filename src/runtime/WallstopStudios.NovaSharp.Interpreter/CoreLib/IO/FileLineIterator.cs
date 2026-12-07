@@ -57,13 +57,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             // Lua 5.1 reads lines and ignores the formats.
-            LuaValue[] formats =
-                LuaVersionDefaults.Resolve(script.CompatibilityVersion)
-                >= LuaCompatibilityVersion.Lua52
-                    ? args.GetArray(first)
-                    : Array.Empty<LuaValue>();
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                script.CompatibilityVersion
+            );
+            if (version < LuaCompatibilityVersion.Lua52)
+            {
+                return LuaValue.NewCallbackView(
+                    script,
+                    new FileLineIterator(file, Array.Empty<LuaValue>(), closeAtEnd).Next,
+                    FunctionName
+                );
+            }
+
+            CheckFormatCount(version, args, first);
+            LuaValue[] formats = args.GetArray(first);
             FileLineIterator iterator = new(file, formats, closeAtEnd);
             return LuaValue.NewCallbackView(script, iterator.Next, FunctionName);
+        }
+
+        /// <summary>
+        /// Rejects more formats than reference Lua's iterator can hold: 17 on Lua 5.2
+        /// (<c>LUA_MINSTACK - 3</c>) and 250 from 5.3 (<c>MAXARGLINE</c>). The error names a
+        /// fixed argument number, one less when <c>lines</c> was called as a method.
+        /// </summary>
+        private static void CheckFormatCount(
+            LuaCompatibilityVersion version,
+            CallbackArgumentsView args,
+            int first
+        )
+        {
+            bool legacy = version == LuaCompatibilityVersion.Lua52;
+            int limit = legacy ? 17 : 250;
+            if (args.Count - first <= limit)
+            {
+                return;
+            }
+
+            int argumentNumber = legacy ? 17 : 252;
+            if (first > 0 && args.IsMethodCall)
+            {
+                argumentNumber--;
+            }
+
+            throw ScriptRuntimeException.BadArgument(
+                argumentNumber - 1,
+                "lines",
+                legacy ? "too many options" : "too many arguments"
+            );
         }
 
         private LuaValue Next(ScriptExecutionContext executionContext, CallbackArgumentsView args)
@@ -86,6 +126,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (firstResult.CastToBool())
             {
                 return result;
+            }
+
+            // A failed read that carries a message is a read error, which the iterator raises.
+            if (result.Type == DataType.Tuple && result.Tuple.Length > 1)
+            {
+                throw new ScriptRuntimeException(result.Tuple[1].ToPrintString());
             }
 
             if (_closeAtEnd)
