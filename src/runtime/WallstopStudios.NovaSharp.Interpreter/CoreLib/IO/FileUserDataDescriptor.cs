@@ -190,14 +190,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Reads a file method's receiver, argument 1, as reference Lua's <c>tofile</c> does. A
-        /// method call on another value reports a bad self, as <c>luaL_argerror</c> does.
+        /// Reads a file method's receiver, argument 1, as reference Lua's <c>tofile</c> does: a
+        /// closed file fails before any other argument is checked, and a method call on another
+        /// value reports a bad self, as <c>luaL_argerror</c> does.
         /// </summary>
         private static FileUserDataBase GetSelf(CallbackArgumentsView args, string name)
         {
             LuaValue self = args[0];
             if (self.Type == DataType.UserData && self.UserData.Object is FileUserDataBase file)
             {
+                if (!file.IsOpen())
+                {
+                    throw new ScriptRuntimeException("attempt to use a closed file");
+                }
+
                 return file;
             }
 
@@ -224,6 +230,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
+            // Lua 5.1 and 5.2 use io.close as the close method. With no argument, 5.2 closes the
+            // default output and 5.1 reports a nil receiver.
+            if (args.Count == 0)
+            {
+                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                    executionContext.Script.CompatibilityVersion
+                );
+                if (version == LuaCompatibilityVersion.Lua52)
+                {
+                    return IoModule.CloseDefaultOutput(executionContext);
+                }
+
+                if (version == LuaCompatibilityVersion.Lua51)
+                {
+                    throw ScriptRuntimeException.BadArgument(0, "close", "FILE*", "nil", false);
+                }
+            }
+
             return GetSelf(args, "close").Close();
         }
 

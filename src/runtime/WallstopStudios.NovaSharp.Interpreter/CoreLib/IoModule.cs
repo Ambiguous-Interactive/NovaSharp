@@ -294,9 +294,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             FileUserDataBase outp = args[0]
-                .CheckUserDataType<FileUserDataBase>("close", 0, TypeValidationOptions.AllowNil)
-                ?? GetDefaultFile(executionContext, StandardFileType.StdOut);
-            return outp.Close();
+                .CheckUserDataType<FileUserDataBase>("close", 0, TypeValidationOptions.AllowNil);
+            return outp == null ? CloseDefaultOutput(executionContext) : outp.Close();
+        }
+
+        /// <summary>
+        /// Closes the default output file, as <c>io.close()</c> does without an argument.
+        /// </summary>
+        /// <param name="executionContext">Runtime context owning the default files.</param>
+        /// <returns>The result of closing the file.</returns>
+        internal static LuaValue CloseDefaultOutput(ScriptExecutionContext executionContext)
+        {
+            return GetDefaultFile(executionContext, StandardFileType.StdOut).Close();
         }
 
         /// <summary>
@@ -411,13 +420,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 string fileName = args[0].CastToString();
                 bool isInput = defaultFiles == StandardFileType.StdIn;
-                inp = Open(
-                    executionContext,
-                    fileName,
-                    GetUtf8Encoding(),
-                    isInput ? "r" : "w",
-                    isBinaryMode: false
-                );
+                try
+                {
+                    inp = Open(
+                        executionContext,
+                        fileName,
+                        GetUtf8Encoding(),
+                        isInput ? "r" : "w",
+                        isBinaryMode: false
+                    );
+                }
+                catch (Exception ex) when (IsRecoverableIoOpenException(ex))
+                {
+                    throw CreateOpenFileError(
+                        LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion),
+                        ex,
+                        fileName,
+                        isInput ? "input" : "output"
+                    );
+                }
             }
             else
             {
@@ -519,7 +540,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
             catch (Exception ex)
             {
-                throw CreateLinesOpenError(version, ex, filename);
+                throw CreateOpenFileError(version, ex, filename, "lines");
             }
 
             LuaValue iterator;
@@ -684,20 +705,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
-        /// Creates the error <c>io.lines</c> raises when it cannot open its file: Lua 5.1 reports
-        /// a bad argument holding the <c>io.open</c> message, and 5.2 and later raise
-        /// <c>cannot open file 'name' (reason)</c>.
+        /// Creates the error <c>io.lines</c>, <c>io.input</c>, and <c>io.output</c> raise when
+        /// they cannot open a named file: Lua 5.1 reports a bad argument holding the
+        /// <c>io.open</c> message, and 5.2 and later raise <c>cannot open file 'name' (reason)</c>.
         /// </summary>
-        private static ScriptRuntimeException CreateLinesOpenError(
+        private static ScriptRuntimeException CreateOpenFileError(
             LuaCompatibilityVersion version,
             Exception ex,
-            string filename
+            string filename,
+            string functionName
         )
         {
             string message = IoExceptionToLuaMessage(ex, filename);
             if (version == LuaCompatibilityVersion.Lua51)
             {
-                return ScriptRuntimeException.BadArgument(0, "lines", message);
+                return ScriptRuntimeException.BadArgument(0, functionName, message);
             }
 
             string prefix = filename + ": ";

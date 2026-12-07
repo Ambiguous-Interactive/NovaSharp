@@ -56,7 +56,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(closeResult.Type).IsEqualTo(DataType.Tuple);
             await Assert.That(closeResult.Tuple[0].IsNil).IsTrue();
             await Assert.That(closeResult.Tuple[1].String).Contains("cannot close standard file");
-            await Assert.That(closeResult.Tuple[2].Number).IsEqualTo(-1);
+            await Assert.That(closeResult.Tuple.Length).IsEqualTo(2);
 
             LuaValue handle = FileUserDataDescriptor.CreateValue(context.Script, file);
             LuaValue writeResult = file.Write(

@@ -235,10 +235,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// Converts a <c>read</c> character count as the version's <c>g_read</c> does.
         /// </summary>
         /// <remarks>
-        /// Lua 5.1 and 5.2 truncate a float count toward zero, and 5.3 and later require an
-        /// integer. Every version converts the count to <c>size_t</c>, so a negative count asks
-        /// for more bytes than exist: Lua 5.1 reads in chunks and so reads to the end, while 5.2
-        /// and later allocate the whole buffer first and raise their allocator's error.
+        /// Lua 5.1 and 5.2 truncate a float count toward zero; a value outside the integer range
+        /// becomes the smallest integer, as on x86-64. 5.3 and later require an integer. Every
+        /// version converts the count to <c>size_t</c>, so a negative count asks for more bytes
+        /// than exist: Lua 5.1 reads in chunks and so reads to the end, while 5.2 and later
+        /// allocate the whole buffer first and raise their allocator's error. Lua 5.2 reports a
+        /// request within 42 bytes of <c>SIZE_MAX</c> as too big for a userdata and anything
+        /// smaller as out of memory; 5.3 and 5.5 raise their error with <c>luaL_error</c>, so it
+        /// carries the caller's position, while 5.2 and 5.4 raise a memory error without one.
         /// </remarks>
         private static long GetReadCount(
             LuaCompatibilityVersion version,
@@ -261,9 +265,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 double value = format.Number;
                 count =
-                    double.IsNaN(value) || double.IsInfinity(value)
-                        ? long.MinValue
-                        : (long)Math.Truncate(value);
+                    value >= -9.2233720368547758E18 && value < 9.2233720368547758E18
+                        ? (long)Math.Truncate(value)
+                        : long.MinValue;
             }
 
             if (count >= 0 || version < LuaCompatibilityVersion.Lua52)
@@ -271,14 +275,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return count;
             }
 
-            string message = version switch
+            switch (version)
             {
-                LuaCompatibilityVersion.Lua52 => "memory allocation error: block too big",
-                LuaCompatibilityVersion.Lua53 => "not enough memory for buffer allocation",
-                LuaCompatibilityVersion.Lua54 => "not enough memory",
-                _ => "resulting string too large",
-            };
-            throw new ScriptRuntimeException(message) { DoNotDecorateMessage = true };
+                case LuaCompatibilityVersion.Lua52:
+                    throw new ScriptRuntimeException(
+                        count >= -42
+                            ? "memory allocation error: block too big"
+                            : "not enough memory"
+                    )
+                    {
+                        DoNotDecorateMessage = true,
+                    };
+                case LuaCompatibilityVersion.Lua53:
+                    throw new ScriptRuntimeException("not enough memory for buffer allocation");
+                case LuaCompatibilityVersion.Lua54:
+                    throw new ScriptRuntimeException("not enough memory")
+                    {
+                        DoNotDecorateMessage = true,
+                    };
+                default:
+                    throw new ScriptRuntimeException("resulting string too large");
+            }
         }
 
         /// <summary>
@@ -291,6 +308,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 LuaValue.Nil,
                 LuaValue.NewString(BadFileDescriptorMessage),
                 LuaValue.FromInteger(BadFileDescriptorErrno)
+            );
+        }
+
+        /// <summary>
+        /// Creates the failure of a write to a file not opened for writing. Lua 5.5 also returns
+        /// the number of bytes written before the failure, which is zero for such a file.
+        /// </summary>
+        private static LuaValue CreateBadFileDescriptorWriteResult(LuaCompatibilityVersion version)
+        {
+            if (version < LuaCompatibilityVersion.Lua55)
+            {
+                return CreateBadFileDescriptorResult();
+            }
+
+            return LuaValue.NewTuple(
+                LuaValue.Nil,
+                LuaValue.NewString(BadFileDescriptorMessage),
+                LuaValue.FromInteger(BadFileDescriptorErrno),
+                LuaValue.FromInteger(0)
             );
         }
 
@@ -393,7 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// callers can chain additional writes. A file not opened for writing returns <c>nil</c>,
         /// a message, and an error number once a non-empty value fails to write, as reference
         /// <c>g_write</c> does after checking the remaining arguments (Lua 5.1-5.4) or at once
-        /// (Lua 5.5).
+        /// with the bytes written so far (Lua 5.5).
         /// </returns>
         internal LuaValue Write(
             ScriptExecutionContext executionContext,
@@ -409,8 +445,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 bool failed = false;
 
                 // Lua 5.5 stops at the first failed write; earlier versions check every argument.
-                bool stopAtFailure =
-                    LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua55;
+                LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
+                bool stopAtFailure = resolved >= LuaCompatibilityVersion.Lua55;
                 for (int i = first; i < args.Count && !(failed && stopAtFailure); i++)
                 {
                     // io.write formats numbers itself: Lua 5.1-5.4 use plain %.14g (no
@@ -440,10 +476,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
                 if (failed)
                 {
-                    return CreateBadFileDescriptorResult();
+                    return CreateBadFileDescriptorWriteResult(resolved);
                 }
 
-                if (LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51)
+                if (resolved == LuaCompatibilityVersion.Lua51)
                 {
                     return LuaValue.True;
                 }
@@ -461,7 +497,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Implements Lua's <c>file:close</c> (§6.8), returning <c>true</c> on success or the
+        /// Implements Lua's <c>file:close</c> (§6.8), returning <c>true</c> on success, the
+        /// <c>(nil, message)</c> pair for a standard file, which cannot be closed, or the
         /// <c>(nil, message, code)</c> tuple when closing fails with a recoverable IO error.
         /// </summary>
         /// <returns>A <see cref="LuaValue"/> conveying <c>true</c> or the Lua error tuple.</returns>
@@ -470,18 +507,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             try
             {
                 string msg = CloseCore();
-                if (msg == null)
-                {
-                    return LuaValue.True;
-                }
-                else
-                {
-                    return LuaValue.NewTuple(
-                        LuaValue.Nil,
-                        LuaValue.NewString(msg),
-                        LuaValue.NewNumber(-1)
-                    );
-                }
+                return msg == null
+                    ? LuaValue.True
+                    : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));
             }
             catch (ScriptRuntimeException)
             {

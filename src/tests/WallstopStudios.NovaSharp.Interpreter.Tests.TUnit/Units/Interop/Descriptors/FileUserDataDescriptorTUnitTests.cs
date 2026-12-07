@@ -265,6 +265,57 @@ end
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ClosedFilesFailBeforeTheirArgumentsAreChecked(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local function detail(...)
+  local ok, err = pcall(...)
+  if ok then
+    return 'ok'
+  end
+  return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.-:%(?[%d,%-]+%)?: ', ''))
+end
+local f = io.tmpfile()
+f:close()
+local out = {
+  detail(f.read, f, 'x'), detail(f.read, f, -1), detail(f.read, f, {}),
+  detail(f.seek, f, 'bad'), detail(f.seek, f, 'set', 1.5), detail(f.setvbuf, f),
+  detail(f.write, f, {}), detail(f.write, f), detail(f.lines, f, 'x'),
+  detail(f.flush, f), detail(f.close, f),
+}
+local results = { pcall(io.stdout.close) }
+local count = select('#', pcall(io.stdout.close))
+out[#out + 1] = count .. ':' .. tostring(results[1]) .. ':' .. (string.match(tostring(results[2]), '%(([^()]*)%)$') or tostring(results[2])) .. ':' .. tostring(results[3])
+out[#out + 1] = select('#', io.stdout:close()) .. ':' .. select(2, io.stdout:close())
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // A closed file fails before any argument check. Without an argument, close reads nil
+            // on Lua 5.1, closes the default output on 5.2, and has no value from 5.3; a standard
+            // file cannot be closed and returns two values.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;2:false:FILE* expected, got nil:nil;2:cannot close standard file",
+                LuaCompatibilityVersion.Lua52 =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;3:true:nil:cannot close standard file;2:cannot close standard file",
+                _ =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;2:false:FILE* expected, got no value:nil;2:cannot close standard file",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
         private static Script CreateScript(LuaCompatibilityVersion version)
         {
             ScriptOptions options = new(Script.DefaultOptions) { CompatibilityVersion = version };

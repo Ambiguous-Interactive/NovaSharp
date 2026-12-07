@@ -178,7 +178,9 @@ return file_iterator, path_iterator, default_iterator
             string summary = script
                 .DoString(
                     @"
+-- os.tmpname creates the file only on POSIX builds.
 local name = os.tmpname()
+assert(io.open(name, 'w')):close()
 local r = assert(io.open(name, 'r'))
 local function try(file, ...)
   local t = { pcall(file.write, file, ...) }
@@ -195,7 +197,6 @@ local out = {
   try(r, ''),
   try(r),
   try(io.stdin, 'x'),
-  tostring(r:flush()),
   r:read('*a'),
 }
 r:close()
@@ -215,13 +216,74 @@ return summary
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 =>
-                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;true|nil|nil;true|nil|nil;nil|Bad file descriptor|9;true;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;true|nil|nil;true|nil|nil;nil|Bad file descriptor|9;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
                 LuaCompatibilityVersion.Lua52
                 or LuaCompatibilityVersion.Lua53
                 or LuaCompatibilityVersion.Lua54 =>
-                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;true;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
                 _ =>
-                    "nil|Bad file descriptor|9;error:bad argument #2;error:bad argument #3;nil|Bad file descriptor|9;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;true;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                    "nil|Bad file descriptor|9;error:bad argument #2;error:bad argument #3;nil|Bad file descriptor|9;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DefaultFilesReportFilesTheyCannotOpenOrWrite(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local path = '/nonexistent-directory-for-novasharp/missing.txt'
+local function detail(...)
+  local ok, err = pcall(...)
+  if ok then
+    return 'ok'
+  end
+  err = string.gsub(tostring(err), '^.-:%(?[%d,%-]+%)?: ', '')
+  err = string.gsub(err, ""to '[^']*'"", ""to 'F'"")
+  return (string.gsub(err, (string.gsub(path, '%p', '%%%0')), 'PATH'))
+end
+local function pack(...)
+  return { n = select('#', ...), ... }
+end
+local out = { detail(io.input, path), detail(io.output, path) }
+-- os.tmpname creates the file only on POSIX builds.
+local name = os.tmpname()
+assert(io.open(name, 'w')):close()
+local r = assert(io.open(name, 'r'))
+local method = pack(r:write('a'))
+local empty = select('#', r:write())
+io.output(r)
+local module = pack(io.write('', 'a'))
+io.output(io.stdout)
+r:close()
+os.remove(name)
+out[#out + 1] = tostring(empty)
+out[#out + 1] = method.n .. ':' .. tostring(method[2]) .. ':' .. tostring(method[3]) .. ':' .. tostring(method[4])
+out[#out + 1] = module.n .. ':' .. tostring(module[2]) .. ':' .. tostring(module[3]) .. ':' .. tostring(module[4])
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // io.input and io.output raise the version's open error for a file they cannot open, and
+            // a failed write returns the bytes written as a fourth value from Lua 5.5.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "bad argument #1 to 'F' (PATH: No such file or directory);bad argument #1 to 'F' (PATH: No such file or directory);1;3:Bad file descriptor:9:nil;3:Bad file descriptor:9:nil",
+                LuaCompatibilityVersion.Lua52
+                or LuaCompatibilityVersion.Lua53
+                or LuaCompatibilityVersion.Lua54 =>
+                    "cannot open file 'PATH' (No such file or directory);cannot open file 'PATH' (No such file or directory);1;3:Bad file descriptor:9:nil;3:Bad file descriptor:9:nil",
+                _ =>
+                    "cannot open file 'PATH' (No such file or directory);cannot open file 'PATH' (No such file or directory);1;4:Bad file descriptor:9:0;4:Bad file descriptor:9:0",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }

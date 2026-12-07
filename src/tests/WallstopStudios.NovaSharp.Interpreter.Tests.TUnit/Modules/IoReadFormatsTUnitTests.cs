@@ -75,12 +75,14 @@ f:seek('set')
 local out = {
   show(f:read('*n', '*n', '*l')),
   show(f:read('*l')),
-  show(f:read('*n')),
-  show(f:read('*l')),
-  show(f:read('*l', 10, 0)),
-  show(f:read(0)),
-  show(f:read('*a', '*a')),
 }
+-- A failed number keeps a lone sign consumed. Lua 5.1 and 5.2 read numbers with fscanf, and
+-- BSD libc pushes the sign back, so there only NovaSharp's glibc result is checked.
+exact = show(f:read('*n')) .. ' ' .. show(f:read('*l'))
+out[#out + 1] = (_VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2') and 'fscanf' or exact
+out[#out + 1] = show(f:read('*l', 10, 0))
+out[#out + 1] = show(f:read(0))
+out[#out + 1] = show(f:read('*a', '*a'))
 f:close()
 local summary = table.concat(out, ' ')
 print(summary)
@@ -88,12 +90,19 @@ return summary
 "
                 )
                 .String;
+            LuaValue exactValue = script.Globals.Get("exact");
+            string exact = exactValue.IsNil ? "nil" : exactValue.String;
 
             // A failed number keeps what it consumed: the space before 'abc' and the lone '+'.
-            await Assert
-                .That(summary)
-                .IsEqualTo("2,12,nil 1,abc 1,nil 1, 2,last,nil 1,nil 2,,")
-                .ConfigureAwait(false);
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 or LuaCompatibilityVersion.Lua52 =>
+                    "2,12,nil 1,abc fscanf 2,last,nil 1,nil 2,,",
+                _ => "2,12,nil 1,abc 1,nil 1, 2,last,nil 1,nil 2,,",
+            };
+            string expectedExact = "1,nil 1,";
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(exact).IsEqualTo(expectedExact).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -284,7 +293,10 @@ local function open(text)
 end
 local out = {}
 local f = open('0x1p1f')
-out[#out + 1] = tostring(f:read('*n')) .. '+' .. f:read('*a')
+-- Lua 5.1 and 5.2 read hex numerals only where the C library's fscanf does, so there only
+-- NovaSharp's glibc result is checked.
+exact = tostring(f:read('*n')) .. '+' .. f:read('*a')
+out[#out + 1] = (_VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2') and 'fscanf' or exact
 f:close()
 f = open('\160' .. '5 \t\v\f\r\n7')
 out[#out + 1] = tostring(f:read('*n')) .. '/' .. tostring(f:read('*n'))
@@ -299,16 +311,24 @@ return summary
 "
                 )
                 .String;
+            LuaValue exactValue = script.Globals.Get("exact");
+            string exact = exactValue.IsNil ? "nil" : exactValue.String;
 
             // A hex exponent takes decimal digits, only C whitespace precedes a numeral, and from Lua 5.3 a
             // numeral longer than 200 characters fails and leaves the rest unread.
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 or LuaCompatibilityVersion.Lua52 =>
-                    "2+f;nil/nil;ok/2.2222222222222e+200/1",
+                    "fscanf;nil/nil;ok/2.2222222222222e+200/1",
                 _ => "2.0+f;nil/nil;ok/nil/2",
             };
+            string expectedExact = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 or LuaCompatibilityVersion.Lua52 => "2+f",
+                _ => "2.0+f",
+            };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(exact).IsEqualTo(expectedExact).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -377,43 +397,54 @@ return summary
 local function message(err)
   return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.*: ', ''))
 end
+-- The message and number of a failed read come from the C library (MSVC's leaves errno
+-- unset), so the comparison checks the result's shape and exact keeps NovaSharp's values.
+local shapes, details = {}, {}
 local function try(...)
   local ok, a, b, c = pcall(...)
   if not ok then
-    return 'error:' .. message(a)
+    shapes[#shapes + 1] = 'error'
+    details[#details + 1] = 'error:' .. message(a)
+  else
+    shapes[#shapes + 1] = type(a) .. '|' .. type(b) .. '|' .. type(c)
+    details[#details + 1] = tostring(a) .. '|' .. tostring(b) .. '|' .. tostring(c)
   end
-  return tostring(a) .. '|' .. tostring(b) .. '|' .. tostring(c)
 end
 local name = os.tmpname()
 local w = assert(io.open(name, 'w'))
-local out = {
-  try(w.read, w, '*a'),
-  try(w.read, w, 5),
-  try(w.read, w, 0),
-  try(w.read, w, '*l'),
-  try(w.read, w),
-  try(w:lines()),
-}
+try(w.read, w, '*a')
+try(w.read, w, 5)
+try(w.read, w, 0)
+try(w.read, w, '*l')
+try(w.read, w)
+try(w:lines())
 w:close()
 os.remove(name)
-out[#out + 1] = try(io.lines, name)
-local summary = (string.gsub(table.concat(out, ';'), name, 'NAME', 1, true))
+local _, missing = pcall(io.lines, name)
+shapes[#shapes + 1] = (string.gsub(message(missing), (string.gsub(name, '%p', '%%%0')), 'NAME'))
+exact = table.concat(details, ';')
+local summary = table.concat(shapes, ';')
 print(summary)
 return summary
 "
                 )
                 .String;
+            LuaValue exactValue = script.Globals.Get("exact");
+            string exact = exactValue.IsNil ? "nil" : exactValue.String;
 
             // Reading a file opened for writing fails with the error number, and its line iterator raises the
             // message; io.lines reports a file it cannot open as each version does.
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 =>
-                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;error:NAME: No such file or directory",
+                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;NAME: No such file or directory",
                 _ =>
-                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;error:No such file or directory",
+                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;No such file or directory",
             };
+            string expectedExact =
+                "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor";
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(exact).IsEqualTo(expectedExact).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -465,6 +496,72 @@ return summary
                     "17=ok/ok;18=ok/ok;250=ok/ok;251=bad argument #252 too many arguments/bad argument #251 too many arguments;calling 'read' on bad self (FILE* expected, got table);bad argument #1 to 'seek' (FILE* expected, got table)",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ReadCountErrorsFollowEachAllocator(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local f = io.tmpfile()
+f:write('abc')
+local legacy = _VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2'
+local out = {}
+for _, n in ipairs({ -1, -42, -43, 0 / 0, 1 / 0 }) do
+  f:seek('set')
+  local ok, err = pcall(function() return f:read(n) end)
+  local result
+  if ok then
+    result = 'ok:' .. tostring(err)
+  else
+    err = tostring(err)
+    local positioned = string.find(err, ':%(?%d') ~= nil
+    result = tostring(positioned) .. ':' .. (string.match(err, '%(([^()]*)%)$') or string.gsub(err, '^.-:%(?[%d,%-]+%)?: ', ''))
+  end
+  -- Lua 5.1 and 5.2 convert NaN to an integer as the CPU does (the smallest integer on x86-64,
+  -- zero on ARM64), so there only NovaSharp's x86-64 result is checked.
+  if n ~= n and legacy then
+    exact = result
+    result = 'cpu'
+  end
+  out[#out + 1] = result
+end
+f:close()
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+            LuaValue exactValue = script.Globals.Get("exact");
+            string exact = exactValue.IsNil ? "nil" : exactValue.String;
+
+            // Lua 5.1 reads a negative count to the end. 5.2 reports a request within 42 bytes of
+            // SIZE_MAX as too big and anything else as out of memory; 5.3 and 5.5 raise their
+            // allocator error with a position, and 5.2 and 5.4 without one.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 => "ok:abc;ok:abc;ok:abc;cpu;ok:abc",
+                LuaCompatibilityVersion.Lua52 =>
+                    "false:memory allocation error: block too big;false:memory allocation error: block too big;false:not enough memory;cpu;false:not enough memory",
+                LuaCompatibilityVersion.Lua53 =>
+                    "true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:number has no integer representation;true:number has no integer representation",
+                LuaCompatibilityVersion.Lua54 =>
+                    "false:not enough memory;false:not enough memory;false:not enough memory;true:number has no integer representation;true:number has no integer representation",
+                _ =>
+                    "true:resulting string too large;true:resulting string too large;true:resulting string too large;true:number has no integer representation;true:number has no integer representation",
+            };
+            string expectedExact = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 => "ok:abc",
+                LuaCompatibilityVersion.Lua52 => "false:not enough memory",
+                _ => "nil",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(exact).IsEqualTo(expectedExact).ConfigureAwait(false);
         }
 
         private static Script CreateScript(LuaCompatibilityVersion version)

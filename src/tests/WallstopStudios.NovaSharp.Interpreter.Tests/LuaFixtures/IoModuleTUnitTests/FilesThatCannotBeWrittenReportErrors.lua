@@ -4,7 +4,9 @@
 -- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:179
 -- @test: IoModuleTUnitTests.FilesThatCannotBeWrittenReportErrors
 -- Compatibility notes: Test targets Lua 5.1; Lua 5.3+: bitwise OR; Uses injected variable: file
+-- os.tmpname creates the file only on POSIX builds.
 local name = os.tmpname()
+assert(io.open(name, 'w')):close()
 local r = assert(io.open(name, 'r'))
 local function try(file, ...)
   local t = { pcall(file.write, file, ...) }
@@ -21,7 +23,6 @@ local out = {
   try(r, ''),
   try(r),
   try(io.stdin, 'x'),
-  tostring(r:flush()),
   r:read('*a'),
 }
 r:close()

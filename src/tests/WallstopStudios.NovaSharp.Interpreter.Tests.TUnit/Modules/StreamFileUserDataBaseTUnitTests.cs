@@ -105,7 +105,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple);
             await Assert.That(result.Tuple[0].IsNil).IsTrue();
             await Assert.That(result.Tuple[1].String).Contains("already closed");
-            await Assert.That(result.Tuple[2].Number).IsEqualTo(-1);
+            await Assert.That(result.Tuple.Length).IsEqualTo(2);
         }
 
         [global::TUnit.Core.Test]
