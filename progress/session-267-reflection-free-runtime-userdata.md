@@ -240,8 +240,10 @@ coverage, analyzers, CSharpier, benchmarks, and the Unity package.
 The OpenAI review left three findings:
 
 - Huge read counts: fixed. Lua 5.2 and later allocate a count's buffer before
-  reading, so a count no machine can allocate fails. Counts of 2^47 or more
-  (the whole user address space on 64-bit Linux, Windows, and macOS) now raise
+  reading, so a count the machine cannot allocate fails. Counts of 2^47 or more
+  (NovaSharp's threshold: the user address space of x86-64 Linux without
+  five-level paging, Windows, and macOS; CodeRabbit noted that larger address
+  spaces exist) now raise
   the version's allocator error, and on 5.5 `math.maxinteger` is `resulting
   string too large` as `newbuffsize` checks. Smaller counts still read what
   the file holds, because whether reference can allocate them depends on the
@@ -301,6 +303,22 @@ An independent verifier then checked the fixes against reference 5.1–5.5:
   whitespace in numerals, source code, and `\z` on every version, through
   .NET's `char.IsWhiteSpace`: [#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379).
 
+The reviews of `2a162a70`:
+
+- OpenAI: a write that threw returned at once, so on 5.1–5.4 `f:write('x',
+  {})` to `/dev/full` returned the failure where reference raises a bad
+  argument for the table. Writes now catch per value, write nothing more, and
+  check the rest before 5.5 (red on 5.1–5.4 first, then matched against
+  `/dev/full` on 5.1–5.5). The 5.2 `io.stdout.close == io.close` identity is
+  [#380](https://github.com/Ambiguous-Interactive/NovaSharp/issues/380): module registration order makes a clean fix larger
+  than this PR. The closed default output message is #368 (it raises, with the
+  wrong text), line reads ending at `\r` are #367, and the masked 5.1 depth
+  result now prints `not-compared-see-#376` instead of `unlimited`.
+- CodeRabbit: 2^47 is NovaSharp's threshold, not every machine's address
+  space (five-level paging allows 2^56); the docs and code comment now say so.
+  Luacheck's unused loop variable is renamed; the `boundary` global is
+  deliberate, because the C# test reads it.
+
 ## Follow-ups
 
 Filed, all labelled `bug`:
@@ -340,6 +358,8 @@ Filed, all labelled `bug`:
   exception through `pcall` instead of returning `nil, File too large, 27`.
 - [#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379): bytes 133 and 160 count as whitespace in
   numerals, source code, and `\z` escapes.
+- [#380](https://github.com/Ambiguous-Interactive/NovaSharp/issues/380): Lua 5.2's file `close` method is not the same
+  function as `io.close`.
 
 Not filed: counts below 2^47 that a machine cannot allocate fail in reference
 but read in NovaSharp. Where that happens depends on the machine.

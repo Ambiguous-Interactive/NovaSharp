@@ -270,8 +270,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// The smallest count whose buffer no 64-bit Linux, Windows, or macOS process can
-        /// allocate: 2^47 bytes is the whole user address space on each.
+        /// The smallest count NovaSharp treats as unallocatable: 2^47 bytes is the user address
+        /// space of an x86-64 Linux (without five-level paging), Windows, or macOS process. A
+        /// machine with a larger address space may allocate more in reference Lua; one
+        /// threshold keeps the result independent of the host.
         /// </summary>
         private const long UnallocatableReadCount = 1L << 47;
 
