@@ -100,16 +100,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
             // Hosts receive runtime-owned userdata as LuaValue handles, so a value a callback
             // returns needs no CLR conversion or registered descriptor.
-            LuaValue result = lua.Run(
-                @"
-local prepared = echo(dynamic.prepare('1 + 1'))
-local null = echo(json.parse('{""a"": null}').a)
-local file = echo(io.stdout)
-return tostring(dynamic.eval(prepared)) .. ',' .. tostring(json.isnull(null)) .. ',' .. io.type(file)
-"
-            );
+            LuaValue result = RunCallbackFixture(lua);
 
-            await Assert.That(result.AsString()).IsEqualTo("2,true,file").ConfigureAwait(false);
+            await Assert
+                .That(result.AsString())
+                .IsEqualTo("2,true,file,true")
+                .ConfigureAwait(false);
         }
 
         [Test]
