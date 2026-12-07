@@ -48,11 +48,13 @@ fi
 state_is_usable() {
     [ -d "${config_dir}" ] && [ -O "${config_dir}" ] || return 1
     [ "$(stat -c %a "${config_dir}")" = "700" ] || return 1
-    # Any entry the runtime user does not own, cannot read, or (for a
-    # directory) cannot enter or add files to blocks Claude Code.
+    # Any entry the runtime user does not own blocks Claude Code, as does a
+    # file or directory it cannot read and rewrite, or a directory it cannot
+    # enter. Symlinks are skipped: access checks follow them, and a dangling
+    # link is not a permission problem.
     local blocked
-    blocked="$(find "${config_dir}" \( ! -user "$(id -u)" -o ! -readable \
-        -o \( -type d \( ! -executable -o ! -writable \) \) \) -print -quit 2>/dev/null)" || return 1
+    blocked="$(find "${config_dir}" \( ! -user "$(id -u)" -o \( ! -type l \( ! -readable -o ! -writable \
+        -o \( -type d ! -executable \) \) \) \) -print -quit 2>/dev/null)" || return 1
     [ -z "${blocked}" ]
 }
 

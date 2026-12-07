@@ -364,11 +364,12 @@ and restores mode `0700`. Without `sudo`, it prints the manual repair and lets
 the rest of the container start.
 
 A rebuild that first adds the volume starts it empty. Before that rebuild, copy
-`~/.claude/settings.json`, `~/.claude/projects/*/memory/`, and
-`~/.claude.json` to an ignored workspace folder such as `.claude/home-backup/`.
-Afterwards, sign in again, copy the first two back to the same paths, put
-`.claude.json` at `~/.claude/.claude.json`, and delete the backup. Do not copy
-`.credentials.json`: it holds OAuth tokens, and the workspace is host-visible.
+`~/.claude/settings.json` and `~/.claude/projects/*/memory/` to an ignored
+workspace folder such as `.claude/home-backup/`. Afterwards, sign in again, copy
+them back to the same paths, and delete the backup. The workspace is
+host-visible, so do not copy secrets there: skip `.credentials.json` (OAuth
+tokens) and `~/.claude.json`, whose user-scoped MCP servers can hold API keys.
+Re-add those servers with `claude mcp add --scope user` after the rebuild.
 
 To sign out and discard all Claude Code state, remove every container that uses
 the volume (a stopped container still holds it), remove the volume, and

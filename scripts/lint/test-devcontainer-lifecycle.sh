@@ -528,6 +528,8 @@ claude_home="${TEST_ROOT}/claude-home"
 mkdir -p "${claude_home}/.claude/projects"
 chmod 0700 "${claude_home}/.claude"
 printf '{}\n' > "${claude_home}/.claude/.claude.json"
+# A dangling symlink is not a permission problem and must not trigger repair.
+ln -s "${claude_home}/.claude/missing-target" "${claude_home}/.claude/dangling-link"
 claude_strict_bin="${TEST_ROOT}/claude-strict-bin"
 mkdir -p "${claude_strict_bin}"
 write_executable "${claude_strict_bin}/sudo" \
@@ -609,6 +611,15 @@ else
     fi
     assert_contains "${claude_output}" "Repaired ownership"
     [ -w "${claude_home}/.claude/projects" ] || fail "repaired Claude Code state directories must be writable"
+
+    # Claude Code rewrites .claude.json, so a read-only copy also needs repair.
+    chmod 0400 "${claude_home}/.claude/.claude.json"
+    if ! claude_output="$(run_claude_guard "${claude_home}" "${claude_repair_bin}:${PATH}" \
+        NOVA_TEST_SUDO_LOG="${claude_sudo_log}" 2>&1)"; then
+        fail "a read-only .claude.json should be repaired: ${claude_output}"
+    fi
+    assert_contains "${claude_output}" "Repaired ownership"
+    [ -w "${claude_home}/.claude/.claude.json" ] || fail "repaired .claude.json must be writable"
 
     claude_no_sudo_bin="${TEST_ROOT}/claude-no-sudo-bin"
     mkdir -p "${claude_no_sudo_bin}"
