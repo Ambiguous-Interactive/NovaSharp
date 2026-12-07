@@ -731,6 +731,15 @@ using NovaSharp;
                 engine.CreateObject((ILuaObject)Activator.CreateInstance(vectorApiType, 3d, 4d))
             );
             engine.Globals.Set("closable", engine.CreateObject((ILuaObject)closable));
+            engine.Globals.Set(
+                "point",
+                engine.CreateObject(
+                    (ILuaObject)
+                        Activator.CreateInstance(
+                            assembly.GetType("Fixtures.PointApi", throwOnError: true)
+                        )
+                )
+            );
             LuaFixtureHelper fixture = new LuaFixtureHelper(
                 nameof(LuaInteropGeneratorTUnitTests),
                 nameof(GeneratedMetamethodsRunFromTheTypeMetatable)
@@ -1417,6 +1426,19 @@ using NovaSharp;
         public void Close()
         {
             Closed = true;
+        }
+    }
+
+    [LuaObject(""point"")]
+    internal partial class PointApi
+    {
+        [LuaMember(""x"")]
+        public double X { get; set; }
+
+        [LuaMetamethod(LuaMetamethodKind.Equal)]
+        public bool IsSame(PointApi other)
+        {
+            return X == other.X;
         }
     }
 }

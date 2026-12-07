@@ -3,7 +3,8 @@
 -- @expects-error: false
 
 -- The host binds generated VectorApi instances (1, 2) as `a`, (3, 4) as `b`, and (1, 2) as
--- `closable`, and binds the instance behind `a` again as `again`. Every [LuaMetamethod] lives in the type's shared metatable, so Lua's
+-- `closable`, binds the instance behind `a` again as `again`, and binds a PointApi, a second
+-- generated type with its own __eq, as `point`. Every [LuaMetamethod] lives in the type's shared metatable, so Lua's
 -- operators reach it. Static metamethods receive the operands in Lua's order, so the bound
 -- value may be on either side; instance metamethods take the receiver from operand 1.
 local function expect(actual, expected)
@@ -35,7 +36,8 @@ if _VERSION >= "Lua 5.3" then
   assert(not flipped and string.find(tostring(flipError), "'__bnot' expects 1 argument", 1, true), tostring(flipError))
 end
 
--- Comparisons share one handler per type, as Lua 5.1 and 5.2 require.
+-- Comparisons share one handler per type, which Lua 5.1 and 5.2 require for __eq (and 5.1
+-- for __lt and __le).
 expect(a == a:new(1, 2), true)
 expect(a == b, false)
 expect(a ~= b, true)
@@ -55,7 +57,25 @@ expect(a == {}, false)
 expect(rawequal(a, again), true)
 expect(a == again, true)
 
--- Lua 5.1 orders only operands that share the handler; later versions call the bound value's.
+-- Two bound types: Lua 5.1 and 5.2 call __eq only for a shared handler, so they are unequal;
+-- 5.3+ call the first operand's, which rejects the other type.
+local equalTypes, equalError = pcall(function()
+  return a == point
+end)
+if _VERSION == "Lua 5.1" or _VERSION == "Lua 5.2" then
+  assert(equalTypes and equalError == false, tostring(equalError))
+else
+  assert(not equalTypes and string.find(tostring(equalError), "bad argument #2 to '__eq' (vector expected, got userdata)", 1, true), tostring(equalError))
+end
+
+-- Lua 5.1 orders only operands that share the handler; later versions call the first operand's.
+local orderedTypes, orderError = pcall(function()
+  return a < point
+end)
+local expectedOrderError = _VERSION == "Lua 5.1" and "attempt to compare"
+  or "bad argument #2 to '__lt' (vector expected, got userdata)"
+assert(not orderedTypes and string.find(tostring(orderError), expectedOrderError, 1, true), tostring(orderError))
+
 local compared, compareError = pcall(function()
   return a < 1
 end)

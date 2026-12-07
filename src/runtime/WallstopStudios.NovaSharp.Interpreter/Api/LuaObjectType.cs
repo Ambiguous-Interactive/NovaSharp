@@ -108,6 +108,11 @@ namespace NovaSharp
         // on every lookup, not only on the first.
         private LuaValue CreateMethod(LuaEngine engine, int id, string name)
         {
+            if (id < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(id));
+            }
+
             if (name == null)
             {
                 throw new ArgumentNullException(nameof(name));

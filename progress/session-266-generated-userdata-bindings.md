@@ -101,9 +101,12 @@ per-instance closure without changing the VM call path (A5, #108).
   fixtures' first assertions (`type(a) == "userdata"`,
   `tostring(a) == "(1, 2)"`, `rawequal(first, second)`) fail, and
   `player.move(other, 1, 1)` raises the bad-self error.
-- Focused: `*LuaInterop*` classes 113 passed, `PublicFacade*` passed.
+- Focused: `*LuaInterop*` classes 113 passed at the first push and 130 after
+  the review fixes; `PublicFacade*`, `InteropMeta*`, and the debug-metatable
+  host-dispatch tests passed.
 - Full quick suite: 16,955 tests, 16,954 passed before the facade API listing
-  gained `LuaObjectType<T>`; that test then passed.
+  gained `LuaObjectType<T>`; that test then passed. On the final code
+  (`a61d97a5`), 16,972 of 16,972 passed.
 - `B0Samples`: `generated: name=champion; remaining=75; healed=85;
   health=85; described=champion at 85`, exit 0. It is a non-friend consumer,
   so the protected `LuaObjectType<T>` surface works outside the runtime.
@@ -157,6 +160,14 @@ separate method; `GeneratedMethodCallsAndReadsDoNotAllocate` fails with
 320,000 B over 10,000 calls on the closure version and passes now. After the
 fix: `u:zz()` 155–161 ns, `u:move(1, 1)` 183–189 ns, `u.hp` 75–77 ns, all
 0 B per iteration.
+
+A second independent review of the fix commits found no correctness defects.
+It asked for tests of the shared-handler rules across two bound types (5.1/5.2
+`==` is `false` without a call, 5.3+ calls the first operand's `__eq`, and 5.1
+`<` raises "attempt to compare"), a guard against a negative `GetMethod` id,
+and docs that limit the ordering rule to 5.1. All three are done. Still
+untested: `TryMetaIndex` exception translation and cross-engine rejection, and
+the untyped `Read<object>()` unwrap of a bound struct.
 
 `tostring` still prints different addresses for two values of one instance
 (noted on #354).
