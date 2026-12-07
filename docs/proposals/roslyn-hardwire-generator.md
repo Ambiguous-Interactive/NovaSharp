@@ -30,7 +30,7 @@ descriptors internal.
 - [`LuaInteropSourceGenerator`](../../src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs)
   scans top-level, non-generic partial classes, structs, records, and record
   structs marked `[LuaObject]`. It emits deterministic companion partials with a
-  private `LuaObjectType<T>` subclass (shared method values, direct synchronous
+  private `LuaObjectType<T>` subclass (per-engine method values, direct synchronous
   dispatch by member id, property/field reads and writes, metamethods, and
   per-engine enum tables), an explicit `ILuaObject.CreateLuaValue`
   implementation, and a private manifest string. Hosts bind an instance with

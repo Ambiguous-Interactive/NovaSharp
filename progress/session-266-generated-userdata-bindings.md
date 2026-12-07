@@ -21,11 +21,11 @@ reflection removal can build on.
 
 - **Representation.** A bound value is now Lua userdata. The generator emits a
   private `LuaObjectType<T>` subclass per `[LuaObject]` type with one instance.
-  It holds the type's method values, created once as owner-less callbacks that
-  every engine shares, and serves member reads, writes, and metamethods through
-  the internal userdata descriptor contract. `ILuaObject.CreateLuaValue` calls
+  It creates the type's method values once per engine, as functions that
+  engine owns, and serves member reads, writes, and metamethods through the
+  internal userdata descriptor contract. `ILuaObject.CreateLuaValue` calls
   `LuaObjectType<T>.CreateValue`, which stores reference types directly and
-  value types in a runtime-owned box that members read and write in place.
+  value types in a runtime-owned box that members read in place.
 - **Methods.** A method recovers its receiver from argument 1, so `a.m(b, x)`
   runs `m` on `b` and `a.m == b.m`, as in reference Lua. Other argument-1
   values keep the `bad argument #1 to 'm' (T expected, got X)` wording.
@@ -107,16 +107,78 @@ per-instance closure without changing the VM call path (A5, #108).
 - `B0Samples`: `generated: name=champion; remaining=75; healed=85;
   health=85; described=champion at 85`, exit 0. It is a non-friend consumer,
   so the protected `LuaObjectType<T>` surface works outside the runtime.
+- `build-unity-package.sh` passed, including its generator verification. A
+  C# 9 scratch console compiled the IL2CPP spot check's `SpotCheckCounter`
+  and a `readonly partial struct` with static `__add`, `__tostring`, and
+  `__eq` against the packaged netstandard2.1 runtime and packaged generator,
+  and printed `result=84 total=42 vec=(4, 6) userdata true`.
 - The corpus extractor added the new fixture and reported no other drift; the
   fixtures are NovaSharp-only (they need a host binding), so no reference-Lua
   comparison applies.
 
+## Adversarial review
+
+An independent sub-agent reviewed the pushed branch with probe tests and found:
+
+- **`obj == nil` raised an error** when the type had `__eq`: `ExecEq` called
+  `__eq` whenever either operand was userdata. Reference Lua compares types
+  first and calls `__eq` only for two userdata (or two tables) that are not
+  raw-equal; 5.1 and 5.2 also require a shared handler. Fixed in the VM for
+  generated bindings, with the descriptor standing in for the metatable. The
+  first attempt applied the rule to every userdata and failed 11 tests that
+  pin the reflection descriptors' CLR-operator extension (`o1 == 5`,
+  `thread == hostEquality`, 5.1 `o1 <= 5`); those descriptors keep it until
+  #339 removes them.
+- **Methods could not become a host `LuaFunction`**: owner-less callbacks have
+  no engine, so `AsFunction()` threw, which also broke generated `LuaFunction`
+  parameters receiving `obj.method`. Methods are now engine-owned values,
+  created on first use and cached per engine in an array indexed by type
+  (`LuaObjectType<T>.GetMethod`), so they stay shared by every value of the
+  type at two array loads per lookup.
+- **Values for one instance called `__eq`**: the VM's same-object check
+  compared userdata wrappers. `ExecEq` now treats raw equality as conclusive
+  for userdata.
+- **Optional parameters on unary metamethods** received Lua 5.2+'s duplicate
+  operand; single-overload metamethods now take at most their event's
+  operands.
+- **Lua 5.1 ordering against other types** called the bound type's `__lt`;
+  on 5.1 a generated binding's hook now runs only for two userdata sharing it.
+- **`Read<T>()` of a bound struct** returned the runtime's box (CodeRabbit);
+  the reflection converters now unwrap generated storage.
+- `TryMetaIndex` now checks engine ownership and translates exceptions like
+  `TryIndex`; `IsValueType` is cached in a static field for Mono and IL2CPP
+  shared generics; docs no longer claim struct members write the bound copy
+  (#353).
+
+The first version of the per-engine lookup allocated 32 B on every method
+call: `GetMethod`'s lambda captured its `id` parameter, so the compiler
+allocated the closure at method entry, even on cache hits. Creation moved to a
+separate method; `GeneratedMethodCallsAndReadsDoNotAllocate` fails with
+320,000 B over 10,000 calls on the closure version and passes now. After the
+fix: `u:zz()` 155–161 ns, `u:move(1, 1)` 183–189 ns, `u.hp` 75–77 ns, all
+0 B per iteration.
+
+`tostring` still prints different addresses for two values of one instance
+(noted on #354).
+
+The first bot round (CodeRabbit, OpenAI) also found that metamethod overload
+groups could mix static and instance overloads, overload fixed-operand events,
+or share a name with a member, and that custom names without `__` became
+unreachable. The analyzer now reports those shapes (`NS0004`, `NS0003`); only
+`__call` overloads. A referenced `[LuaObject]` built by an earlier generator
+still returns a table; the change is breaking and the package ships the
+generator with the runtime, so dependencies are rebuilt together.
+
 ## Follow-ups
 
-- Bind mutating value-type members, now that bound structs live in a box.
-- Decide `getmetatable(obj)` and `__name` for bound types.
-- A reflection-free host API to read a bound instance from a `LuaValue`
-  (`Read<T>` uses the converters #339 removes).
+- [#353](https://github.com/Ambiguous-Interactive/NovaSharp/issues/353): bind
+  mutating value-type members, now that bound structs live in a box.
+- [#354](https://github.com/Ambiguous-Interactive/NovaSharp/issues/354): decide
+  `getmetatable(obj)` and `__name` for bound types.
+- [#355](https://github.com/Ambiguous-Interactive/NovaSharp/issues/355): a
+  reflection-free host API to read a bound instance from a `LuaValue`.
+- [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339#issuecomment-7467126587)
+  records which descriptor members generated bindings still need.
 
 ## Reflection
 
