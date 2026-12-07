@@ -172,6 +172,12 @@ return summary
 local function message(err)
   return string.match(tostring(err), '%((.-)%)$') or (string.gsub(tostring(err), '^.*: ', ''))
 end
+-- Reading to the end closes the file io.lines opened, so the file can be removed on Windows.
+local function countAndDrain(iterator, ...)
+  for _ in iterator do
+  end
+  return select('#', ...) + 1
+end
 local name = os.tmpname()
 local file = assert(io.open(name, 'w'))
 file:write('4\n5\n')
@@ -195,8 +201,8 @@ out[#out + 1] = type(owned())
 out[#out + 1] = type(owned())
 out[#out + 1] = select('#', owned())
 out[#out + 1] = message(select(2, pcall(owned)))
-out[#out + 1] = select('#', io.lines(name))
-os.remove(name)
+out[#out + 1] = countAndDrain(io.lines(name))
+out[#out + 1] = tostring(os.remove(name))
 local summary = table.concat(out, ';')
 print(summary)
 return summary
@@ -209,10 +215,11 @@ return summary
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 =>
-                    "function;1;FILE* expected, got nil;file;string;string;0;file is already closed;1",
+                    "function;1;FILE* expected, got nil;file;string;string;0;file is already closed;1;true",
                 LuaCompatibilityVersion.Lua52 or LuaCompatibilityVersion.Lua53 =>
-                    "function;1;number;number;0;file;number;number;0;file is already closed;1",
-                _ => "function;1;number;number;0;file;number;number;0;file is already closed;4",
+                    "function;1;number;number;0;file;number;number;0;file is already closed;1;true",
+                _ =>
+                    "function;1;number;number;0;file;number;number;0;file is already closed;4;true",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }
@@ -246,10 +253,10 @@ out[#out + 1] = tostring(ok) .. ':' .. message(err)
 out[#out + 1] = io.type(f)
 out[#out + 1] = f:read('*l')
 f:close()
-local handle
+local handle, iterator
 local function owned()
   local it, state, control, closing = io.lines(name)
-  handle = closing
+  handle, iterator = closing, it
   return it, state, control, closing
 end
 for line in owned() do
@@ -257,7 +264,13 @@ for line in owned() do
   break
 end
 out[#out + 1] = handle and io.type(handle) or 'no handle'
-os.remove(name)
+-- Before 5.4 the break leaves the file open; reading to the end closes it, so the file can
+-- be removed on Windows.
+if not handle then
+  for _ in iterator do
+  end
+end
+out[#out + 1] = tostring(os.remove(name))
 local summary = table.concat(out, ';')
 print(summary)
 return summary
@@ -269,10 +282,10 @@ return summary
             // the generic for's closing value, so a break closes it.
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
-                LuaCompatibilityVersion.Lua51 => "1;file;true:2;file;3;1;no handle",
+                LuaCompatibilityVersion.Lua51 => "1;file;true:2;file;3;1;no handle;true",
                 LuaCompatibilityVersion.Lua52 or LuaCompatibilityVersion.Lua53 =>
-                    "1;file;false:invalid format;file;2;1;no handle",
-                _ => "1;file;false:invalid format;file;2;1;closed file",
+                    "1;file;false:invalid format;file;2;1;no handle;true",
+                _ => "1;file;false:invalid format;file;2;1;closed file;true",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }

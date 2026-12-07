@@ -24498,37 +24498,9 @@
       "expects_error": false
     },
     {
-      "path": "IoReadFormatsTUnitTests/IoLinesReadsTheDefaultInputOrANamedFileWithFormats.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:161",
-      "test": "IoReadFormatsTUnitTests.IoLinesReadsTheDefaultInputOrANamedFileWithFormats",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "IoReadFormatsTUnitTests/ReadFormatSpellingsFollowTheLuaVersion.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:26",
       "test": "IoReadFormatsTUnitTests.ReadFormatSpellingsFollowTheLuaVersion",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "IoReadFormatsTUnitTests/LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:219",
-      "test": "IoReadFormatsTUnitTests.LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -24805,6 +24777,34 @@
       "path": "IoModuleTUnitTests/DefaultFilesReportFilesTheyCannotOpenOrWrite.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:238",
       "test": "IoModuleTUnitTests.DefaultFilesReportFilesTheyCannotOpenOrWrite",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/IoLinesReadsTheDefaultInputOrANamedFileWithFormats.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:170",
+      "test": "IoReadFormatsTUnitTests.IoLinesReadsTheDefaultInputOrANamedFileWithFormats",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:234",
+      "test": "IoReadFormatsTUnitTests.LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak",
       "lua_versions": [
         "5.1",
         "5.2",
