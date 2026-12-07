@@ -340,6 +340,24 @@ The OpenAI reviews of `05550e7f` and `1e610466`:
   difference for a lone `+` on 5.1/5.2 belongs with #366, because NovaSharp
   follows glibc there.
 
+The reviews of `8cbc9a4b` through `0fbd03d0`:
+
+- A test passed a fixed path under a missing directory to `io.output`, which
+  truncates an existing file; the test and fixture now assert first that the
+  path does not exist. The path stays fixed, because the compared messages
+  include it.
+- Two read-format tests removed a file while an owned line iterator still held
+  it open: one discarded the iterator, and one broke out of it, which closes
+  the file only from 5.4. On Windows the removal fails and leaves the file
+  behind. Both now read to the end and compare `os.remove`'s result; both
+  fixtures match reference 5.1–5.5.
+- The userdata callback test inlined its Lua, so the corpus had no fixture for
+  it; it now loads a NovaSharp-only fixture like the class's other callback
+  tests, and a mutated fixture fails it.
+- The docs now give `io.lines(name)`'s four 5.4 results, the units of the 5.5
+  write count, UTF-8 as the default rather than the only text encoding, and
+  the .NET string limit on one read.
+
 ## Follow-ups
 
 Filed, all labelled `bug`:

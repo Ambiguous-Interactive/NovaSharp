@@ -147,4 +147,4 @@ ______________________________________________________________________
 
 ## Additional guidance
 
-Read [the detailed reference](references/REFERENCE.md) for Fixture Examples, Directory Structure, Validation Checklist.
+Read [the detailed reference](references/REFERENCE.md) for Fixture Examples, Directory Structure, Validation Checklist, and temporary-file cleanup.
