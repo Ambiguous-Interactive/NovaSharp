@@ -220,8 +220,7 @@ write-only read combinations, every default-file argument type, and errors
 caught mid-match; all matched reference. It found one remaining depth
 difference: an empty `*` or `-` item still cost a level, so 200 optional
 items, such as a 100-field CSV pattern, failed where reference matches. That
-is fixed. Its other findings are older and are listed below to file as
-issues. A fifth verifier approved that fix after comparing about 3.3 million
+is fixed. Its other findings are older and are filed as issues (below). A fifth verifier approved that fix after comparing about 3.3 million
 generated pattern results per version against the previous build and
 reference: only depth errors changed.
 
