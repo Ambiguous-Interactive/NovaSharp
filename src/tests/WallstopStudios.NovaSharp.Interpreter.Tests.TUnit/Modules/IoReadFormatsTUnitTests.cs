@@ -359,6 +359,10 @@ local out = {
   try(f.seek, f, 'set', 2),
   try(f.setvbuf, f, 'no', 'x'),
   try(f.setvbuf, f, 'no', 1.5),
+  -- Numeral strings convert as lua_tonumber does, hexadecimal and padded ones included.
+  try(f.seek, f, 'set', '0x2'),
+  try(f.seek, f, 'cur', ' 1 '),
+  try(f.setvbuf, f, 'no', '0x10'),
 }
 f:close()
 local summary = table.concat(out, ';')
@@ -373,15 +377,15 @@ return summary
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 =>
-                    "error:invalid option;error:invalid option;ab;;cdef;1;2;error:number expected, got string;true",
+                    "error:invalid option;error:invalid option;ab;;cdef;1;2;error:number expected, got string;true;2;3;true",
                 LuaCompatibilityVersion.Lua52 =>
-                    "error:invalid option;error:invalid option;ab;;error:block too big;error:not an integer in proper range;2;error:number expected, got string;true",
+                    "error:invalid option;error:invalid option;ab;;error:block too big;error:not an integer in proper range;2;error:number expected, got string;true;2;3;true",
                 LuaCompatibilityVersion.Lua53 =>
-                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory for buffer allocation;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation",
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory for buffer allocation;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true",
                 LuaCompatibilityVersion.Lua54 =>
-                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation",
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true",
                 _ =>
-                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:resulting string too large;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation",
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:resulting string too large;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }

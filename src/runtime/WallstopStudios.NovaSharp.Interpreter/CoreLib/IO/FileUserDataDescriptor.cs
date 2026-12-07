@@ -353,7 +353,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// Reads an optional integer argument as the version's <c>f_seek</c> and
         /// <c>f_setvbuf</c> do: Lua 5.1 truncates a float, 5.2 rejects one with
         /// <paramref name="legacyMessage"/>, and 5.3 and later require an integer
-        /// representation.
+        /// representation. A string converts with the version's numeral grammar, as
+        /// <c>lua_tonumber</c> does, so <c>"0x10"</c> is 16.
         /// </summary>
         private static long GetOptionalInteger(
             ScriptExecutionContext executionContext,
@@ -370,15 +371,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             int argumentIndex = FileUserDataBase.GetArgumentIndex(args, 1, index);
-            LuaValue number = value.CheckType(
-                name,
-                DataType.Number,
-                argumentIndex,
-                TypeValidationOptions.AutoConvert
-            );
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 executionContext.Script.CompatibilityVersion
             );
+            LuaNumber? converted = value.CastToLuaNumber(version);
+            LuaValue number = converted.HasValue
+                ? LuaValue.NewNumber(converted.Value)
+                : value.CheckType(
+                    name,
+                    DataType.Number,
+                    argumentIndex,
+                    TypeValidationOptions.AutoConvert
+                );
             if (version >= LuaCompatibilityVersion.Lua53)
             {
                 return LuaNumberHelpers.ToLongWithValidation(
