@@ -88,6 +88,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task CallbacksReturnRuntimeUserdataUnchanged(LuaCompatibilityVersion version)
+        {
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
+            options.Modules |= LuaCoreModules.Dynamic | LuaCoreModules.Json | LuaCoreModules.Io;
+            using LuaEngine lua = LuaEngine.Create(options);
+            lua.Globals["echo"] = lua.CreateCallback((context, args) => args[0], "echo");
+
+            // Hosts receive runtime-owned userdata as LuaValue handles, so a value a callback
+            // returns needs no CLR conversion or registered descriptor.
+            LuaValue result = lua.Run(
+                @"
+local prepared = echo(dynamic.prepare('1 + 1'))
+local null = echo(json.parse('{""a"": null}').a)
+local file = echo(io.stdout)
+return tostring(dynamic.eval(prepared)) .. ',' .. tostring(json.isnull(null)) .. ',' .. io.type(file)
+"
+            );
+
+            await Assert.That(result.AsString()).IsEqualTo("2,true,file").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CallbackLuaRuntimeExceptionRaisesCatchableLuaError(
             LuaCompatibilityVersion version
         )
