@@ -13,20 +13,10 @@ namespace Fixtures
         private sealed class __NovaSharpGeneratedLuaType : global::NovaSharp.LuaObjectType<OptionsApi>
         {
             internal static readonly __NovaSharpGeneratedLuaType Instance = new __NovaSharpGeneratedLuaType();
-            private readonly global::NovaSharp.LuaValue _method0;
-            private readonly global::NovaSharp.LuaValue _method1;
-            private readonly global::NovaSharp.LuaValue _method2;
-            private readonly global::NovaSharp.LuaValue _method3;
-            private readonly global::NovaSharp.LuaValue _method4;
 
             private __NovaSharpGeneratedLuaType()
                 : base(@"options")
             {
-                _method0 = CreateMethod(0, @"clamp");
-                _method1 = CreateMethod(1, @"move");
-                _method2 = CreateMethod(2, @"pick");
-                _method3 = CreateMethod(3, @"scale");
-                _method4 = CreateMethod(4, @"spawn");
             }
 
             protected override bool TryGetMember(global::NovaSharp.LuaContext context, object self, string name, out global::NovaSharp.LuaValue value)
@@ -34,7 +24,7 @@ namespace Fixtures
                 switch (name)
                 {
                     case @"clamp":
-                        value = _method0;
+                        value = GetMethod(context, 0, @"clamp");
                         return true;
                     case @"lastReason":
                     {
@@ -53,16 +43,16 @@ namespace Fixtures
                         return true;
                     }
                     case @"move":
-                        value = _method1;
+                        value = GetMethod(context, 1, @"move");
                         return true;
                     case @"pick":
-                        value = _method2;
+                        value = GetMethod(context, 2, @"pick");
                         return true;
                     case @"scale":
-                        value = _method3;
+                        value = GetMethod(context, 3, @"scale");
                         return true;
                     case @"spawn":
-                        value = _method4;
+                        value = GetMethod(context, 4, @"spawn");
                         return true;
                     case @"spawned":
                     {

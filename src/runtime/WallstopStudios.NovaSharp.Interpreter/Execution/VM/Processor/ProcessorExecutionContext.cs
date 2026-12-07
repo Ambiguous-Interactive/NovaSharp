@@ -85,8 +85,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return true;
             }
 
-            // CLR descriptors supply host operators independently of Lua type metatables.
+            // Generated bindings follow Lua 5.1: the descriptor stands in for the metatable, so
+            // its hook runs only for two userdata sharing it.
+            if (IsLuaObjectValue(left) || IsLuaObjectValue(right))
+            {
+                if (
+                    left.Type == DataType.UserData
+                    && right.Type == DataType.UserData
+                    && ReferenceEquals(left.UserData.Descriptor, right.UserData.Descriptor)
+                )
+                {
+                    return TryGetBinaryDescriptorMetamethod(left, right, eventName, out metamethod);
+                }
+
+                metamethod = LuaValue.Nil;
+                return false;
+            }
+
+            // Reflection descriptors supply CLR operators independently of Lua type metatables.
             return TryGetBinaryDescriptorMetamethod(left, right, eventName, out metamethod);
+        }
+
+        /// <summary>
+        /// Gets whether a value is bound by a generated <c>LuaObjectType</c>, whose metamethods
+        /// follow Lua's operand rules rather than the reflection descriptors' CLR operators.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsLuaObjectValue(LuaValue value)
+        {
+            return value.Type == DataType.UserData
+                && value.UserData.Descriptor is ILuaObjectTypeDescriptor;
         }
 
         private static DataType GetOrderingType(DataType type)

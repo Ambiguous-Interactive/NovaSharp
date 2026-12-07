@@ -15,19 +15,23 @@ namespace NovaSharp
     /// <remarks>
     /// <para>
     /// The <c>[LuaObject]</c> source generator emits one sealed subclass per bound type and
-    /// creates one instance of it. <see cref="CreateValue"/> binds an instance as Lua userdata
-    /// whose methods and metamethods are shared by every value of the type in every engine, as a
-    /// C library shares one metatable per type, so a bound value costs one userdata.
+    /// creates one instance of it; the members are meant for that generated code. <see
+    /// cref="CreateValue"/> binds an instance as Lua userdata whose methods and metamethods every
+    /// value of the type shares, created once per engine, as a C library shares one metatable per
+    /// type, so a bound value costs one userdata.
     /// </para>
     /// <para>
     /// Methods take the bound value as argument 1, so <c>obj:m(x)</c> and <c>obj.m(obj, x)</c>
     /// are the same call, and <c>a.m(b, x)</c> runs <c>m</c> on <c>b</c>. Value types are bound
-    /// as a copy that the value's members read and write.
+    /// as a boxed copy that the value's members read.
     /// </para>
     /// </remarks>
     /// <typeparam name="T">The bound CLR type.</typeparam>
     public abstract class LuaObjectType<T> : ILuaObjectTypeDescriptor
     {
+        private static readonly bool IsValueType = typeof(T).IsValueType;
+
+        private readonly int _typeIndex = LuaEngine.NextObjectTypeIndex();
         private readonly string _name;
 
         /// <summary>
@@ -75,37 +79,44 @@ namespace NovaSharp
                 throw new ArgumentNullException(nameof(instance));
             }
 
-            object storage = typeof(T).IsValueType ? new ValueBox(instance) : instance;
+            object storage = IsValueType ? new ValueBox(instance) : instance;
             return engine.CreateUserData(storage, this);
         }
 
         /// <summary>
-        /// Creates the function value for a method or metamethod. Call it once per member, from
-        /// the constructor, and serve the result from <see cref="TryGetMember"/> or
-        /// <see cref="TryGetMetamethod"/>.
+        /// Gets the engine's function value for a method or metamethod, creating it on first use;
+        /// serve it from <see cref="TryGetMember"/> or <see cref="TryGetMetamethod"/>.
         /// </summary>
+        /// <param name="context">The engine that reads the member.</param>
         /// <param name="id">The identifier <see cref="Invoke"/> receives for this member.</param>
         /// <param name="name">The member's Lua name.</param>
-        /// <returns>A function value that every engine can share.</returns>
-        protected LuaValue CreateMethod(int id, string name)
+        /// <returns>
+        /// A function value owned by the engine, the same for every value of the type.
+        /// </returns>
+        protected LuaValue GetMethod(LuaContext context, int id, string name)
         {
+            LuaEngine engine = context.Engine;
+            if (engine.TryGetObjectTypeMethod(_typeIndex, id, out LuaValue method))
+            {
+                return method;
+            }
+
             if (name == null)
             {
                 throw new ArgumentNullException(nameof(name));
             }
 
-            CallbackFunction function = CallbackFunction.FromArgumentView(
-                (ScriptFunctionCallbackView)(
-                    (executionContext, args) => InvokeShared(executionContext, id, args)
-                ),
+            method = engine.CreateObjectTypeMethod(
+                (executionContext, args) => InvokeShared(executionContext, id, args),
                 string.Concat(_name, ".", name)
             );
-            return LuaValue.NewCallback(function);
+            engine.AddObjectTypeMethod(_typeIndex, id, method);
+            return method;
         }
 
         /// <summary>
         /// Reads the member <paramref name="name"/> of a bound value: a property or field value,
-        /// a method from <see cref="CreateMethod"/>, or a table from <see cref="GetTable"/>.
+        /// a method from <see cref="GetMethod"/>, or a table from <see cref="GetTable"/>.
         /// </summary>
         /// <param name="context">The engine that reads the member.</param>
         /// <param name="self">The bound value's storage; pass it to <see cref="GetInstance"/>.</param>
@@ -141,17 +152,18 @@ namespace NovaSharp
         /// Gets the metamethod Lua uses for the event <paramref name="name"/>, such as
         /// <c>__tostring</c> or <c>__add</c>.
         /// </summary>
+        /// <param name="context">The engine that looks up the metamethod.</param>
         /// <param name="name">The event's metatable key.</param>
-        /// <param name="value">A function from <see cref="CreateMethod"/>.</param>
+        /// <param name="value">A function from <see cref="GetMethod"/>.</param>
         /// <returns><c>false</c> when the type does not handle the event.</returns>
-        protected virtual bool TryGetMetamethod(string name, out LuaValue value)
+        protected virtual bool TryGetMetamethod(LuaContext context, string name, out LuaValue value)
         {
             value = LuaValue.Nil;
             return false;
         }
 
         /// <summary>
-        /// Runs the method or metamethod that <see cref="CreateMethod"/> created with
+        /// Runs the method or metamethod that <see cref="GetMethod"/> created with
         /// <paramref name="id"/>.
         /// </summary>
         /// <param name="context">The calling engine.</param>
@@ -230,7 +242,7 @@ namespace NovaSharp
 
         /// <summary>
         /// Gets a reference to the value-type instance that a bound value's storage holds, so
-        /// methods and setters change the bound copy.
+        /// members read the bound copy in place.
         /// </summary>
         /// <param name="self">Storage from <see cref="GetSelf"/> or a member accessor.</param>
         /// <returns>A reference to the bound copy.</returns>
@@ -372,7 +384,30 @@ namespace NovaSharp
             out LuaValue value
         )
         {
-            return TryGetMetamethod(metaname, out value);
+            value = LuaValue.Nil;
+            LuaEngine engine = GetEngine(script);
+            try
+            {
+                if (
+                    !TryGetMetamethod(new LuaContext(engine), metaname, out LuaValue metamethod)
+                    || metamethod.IsNil
+                )
+                {
+                    return false;
+                }
+
+                value = metamethod.ToDynValue(script);
+                return true;
+            }
+            catch (Exception exception) when (LuaEngine.IsTranslatedCallbackException(exception))
+            {
+                throw engine.TranslateCallbackException(exception);
+            }
+        }
+
+        object ILuaObjectTypeDescriptor.GetClrObject(object storage)
+        {
+            return storage is ValueBox box ? box._value : storage;
         }
 
         bool IUserDataDescriptor.IsTypeCompatible(Type type, object obj)
@@ -385,7 +420,7 @@ namespace NovaSharp
             if (value.Type == DataType.UserData)
             {
                 object obj = value.UserData.Object;
-                if (typeof(T).IsValueType ? obj is ValueBox : obj is T)
+                if (IsValueType ? obj is ValueBox : obj is T)
                 {
                     storage = obj;
                     return true;

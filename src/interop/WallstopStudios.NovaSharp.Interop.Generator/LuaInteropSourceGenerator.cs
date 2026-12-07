@@ -1142,6 +1142,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         /// </summary>
         internal static bool IsUnreachableMetamethod(string name)
         {
+            // Lua requests only "__"-prefixed events; an ordinary name belongs on [LuaMember].
+            if (name != null && !name.StartsWith("__", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
             switch (name)
             {
                 case "__index":
@@ -1625,13 +1631,12 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         /// <summary>
         /// Emits the nested <c>LuaObjectType&lt;T&gt;</c> subclass: one instance per bound type
-        /// whose shared method values and metamethods serve every bound value.
+        /// whose methods and metamethods, created once per engine, serve every bound value.
         /// </summary>
         private static void AppendGeneratedLuaType(StringBuilder builder, LuaObjectModel model)
         {
             int classIndent = model.NamespaceName.Length > 0 ? 2 : 1;
             int memberIndent = classIndent + 1;
-            int bodyIndent = memberIndent + 1;
             List<MemberModel> callables = new List<MemberModel>();
             foreach (MemberModel member in model.Members)
             {
@@ -1655,33 +1660,10 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 memberIndent,
                 "internal static readonly __NovaSharpGeneratedLuaType Instance = new __NovaSharpGeneratedLuaType();"
             );
-            for (int i = 0; i < callables.Count; i++)
-            {
-                AppendLine(
-                    builder,
-                    memberIndent,
-                    "private readonly global::NovaSharp.LuaValue " + MethodField(i) + ";"
-                );
-            }
-
             builder.AppendLine();
             AppendLine(builder, memberIndent, "private __NovaSharpGeneratedLuaType()");
             AppendLine(builder, memberIndent + 1, ": base(" + Literal(model.LuaName) + ")");
             AppendLine(builder, memberIndent, "{");
-            for (int i = 0; i < callables.Count; i++)
-            {
-                AppendLine(
-                    builder,
-                    bodyIndent,
-                    MethodField(i)
-                        + " = CreateMethod("
-                        + i.ToString(CultureInfo.InvariantCulture)
-                        + ", "
-                        + Literal(callables[i].LuaName)
-                        + ");"
-                );
-            }
-
             AppendLine(builder, memberIndent, "}");
             builder.AppendLine();
             AppendTryGetMember(builder, model, callables, memberIndent);
@@ -1723,7 +1705,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     AppendLine(
                         builder,
                         indent + 3,
-                        "value = " + MethodField(callables.IndexOf(member)) + ";"
+                        "value = " + GetMethodCall(callables.IndexOf(member), member) + ";"
                     );
                     AppendLine(builder, indent + 3, "return true;");
                     continue;
@@ -1868,7 +1850,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     AppendLine(
                         builder,
                         indent,
-                        "protected override bool TryGetMetamethod(string name, out global::NovaSharp.LuaValue value)"
+                        "protected override bool TryGetMetamethod(global::NovaSharp.LuaContext context, string name, out global::NovaSharp.LuaValue value)"
                     );
                     AppendLine(builder, indent, "{");
                     AppendLine(builder, indent + 1, "switch (name)");
@@ -1877,7 +1859,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 }
 
                 AppendLine(builder, indent + 2, "case " + Literal(callables[i].LuaName) + ":");
-                AppendLine(builder, indent + 3, "value = " + MethodField(i) + ";");
+                AppendLine(builder, indent + 3, "value = " + GetMethodCall(i, callables[i]) + ";");
                 AppendLine(builder, indent + 3, "return true;");
             }
 
@@ -2022,9 +2004,13 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 : model.TypeName + " instance = GetInstance(" + storage + ");";
         }
 
-        private static string MethodField(int index)
+        private static string GetMethodCall(int id, MemberModel member)
         {
-            return "_method" + index.ToString(CultureInfo.InvariantCulture);
+            return "GetMethod(context, "
+                + id.ToString(CultureInfo.InvariantCulture)
+                + ", "
+                + Literal(member.LuaName)
+                + ")";
         }
 
         private static string Literal(string value)
@@ -2063,6 +2049,22 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     AppendLine(builder, bodyIndent, "}");
                 }
 
+                // Optional parameters past the event's operands keep their defaults.
+                int operands = GetMetamethodOperandCount(member.LuaName);
+                if (operands >= 0 && !member.IsStatic)
+                {
+                    operands--;
+                }
+
+                if (operands >= 0 && member.Parameters.Length > operands)
+                {
+                    string count = operands.ToString(CultureInfo.InvariantCulture);
+                    AppendLine(builder, bodyIndent, "if (args.Length > " + count + ")");
+                    AppendLine(builder, bodyIndent, "{");
+                    AppendLine(builder, bodyIndent + 1, "args = args.Slice(0, " + count + ");");
+                    AppendLine(builder, bodyIndent, "}");
+                }
+
                 AppendOverloadCall(builder, bodyIndent, member);
                 return;
             }
@@ -2097,6 +2099,42 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             AppendArityError(builder, bodyIndent, member);
+        }
+
+        /// <summary>
+        /// Gets how many operands Lua's event passes a metamethod, receiver included, or -1 when
+        /// the count is open (<c>__call</c> and custom names).
+        /// </summary>
+        private static int GetMetamethodOperandCount(string name)
+        {
+            switch (name)
+            {
+                case "__unm":
+                case "__len":
+                case "__bnot":
+                case "__tostring":
+                    return 1;
+                case "__add":
+                case "__sub":
+                case "__mul":
+                case "__div":
+                case "__mod":
+                case "__pow":
+                case "__idiv":
+                case "__band":
+                case "__bor":
+                case "__bxor":
+                case "__shl":
+                case "__shr":
+                case "__concat":
+                case "__eq":
+                case "__lt":
+                case "__le":
+                case "__close":
+                    return 2;
+                default:
+                    return -1;
+            }
         }
 
         private static void AppendArityCondition(

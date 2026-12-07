@@ -12,10 +12,10 @@ NovaSharp.LuaObjectType<T>
 NovaSharp.LuaObjectType<T>.LuaObjectType(string name) -> void
 NovaSharp.LuaObjectType<T>.Name.get -> string
 NovaSharp.LuaObjectType<T>.CreateValue(NovaSharp.LuaEngine engine, T instance) -> NovaSharp.LuaValue
-NovaSharp.LuaObjectType<T>.CreateMethod(int id, string name) -> NovaSharp.LuaValue
+NovaSharp.LuaObjectType<T>.GetMethod(NovaSharp.LuaContext context, int id, string name) -> NovaSharp.LuaValue
 abstract NovaSharp.LuaObjectType<T>.TryGetMember(NovaSharp.LuaContext context, object self, string name, out NovaSharp.LuaValue value) -> bool
 abstract NovaSharp.LuaObjectType<T>.TrySetMember(NovaSharp.LuaContext context, object self, string name, NovaSharp.LuaValue value) -> bool
-virtual NovaSharp.LuaObjectType<T>.TryGetMetamethod(string name, out NovaSharp.LuaValue value) -> bool
+virtual NovaSharp.LuaObjectType<T>.TryGetMetamethod(NovaSharp.LuaContext context, string name, out NovaSharp.LuaValue value) -> bool
 abstract NovaSharp.LuaObjectType<T>.Invoke(NovaSharp.LuaContext context, int id, System.ReadOnlySpan<NovaSharp.LuaValue> args) -> NovaSharp.LuaValue
 virtual NovaSharp.LuaObjectType<T>.CreateTable(NovaSharp.LuaEngine engine, int id) -> NovaSharp.LuaTable
 NovaSharp.LuaObjectType<T>.GetTable(NovaSharp.LuaContext context, int id) -> NovaSharp.LuaValue

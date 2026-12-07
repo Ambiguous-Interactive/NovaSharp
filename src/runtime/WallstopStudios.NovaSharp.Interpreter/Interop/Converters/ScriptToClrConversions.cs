@@ -84,7 +84,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                 case DataType.UserData:
                     if (value.UserData.Object != null)
                     {
-                        return value.UserData.Object;
+                        return value.UserData.Descriptor is ILuaObjectTypeDescriptor bound
+                            ? bound.GetClrObject(value.UserData.Object)
+                            : value.UserData.Object;
                     }
                     else if (value.UserData.Descriptor != null)
                     {
@@ -276,7 +278,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
 
                         if (udDesc.IsTypeCompatible(desiredType, udObj))
                         {
-                            return udObj;
+                            return udDesc is ILuaObjectTypeDescriptor bound
+                                ? bound.GetClrObject(udObj)
+                                : udObj;
                         }
 
                         if (stringSubType != default)

@@ -13,14 +13,10 @@ namespace Fixtures
         private sealed class __NovaSharpGeneratedLuaType : global::NovaSharp.LuaObjectType<PlayerApi>
         {
             internal static readonly __NovaSharpGeneratedLuaType Instance = new __NovaSharpGeneratedLuaType();
-            private readonly global::NovaSharp.LuaValue _method0;
-            private readonly global::NovaSharp.LuaValue _method1;
 
             private __NovaSharpGeneratedLuaType()
                 : base(@"player")
             {
-                _method0 = CreateMethod(0, @"__tostring");
-                _method1 = CreateMethod(1, @"move");
             }
 
             protected override bool TryGetMember(global::NovaSharp.LuaContext context, object self, string name, out global::NovaSharp.LuaValue value)
@@ -40,7 +36,7 @@ namespace Fixtures
                         return true;
                     }
                     case @"move":
-                        value = _method1;
+                        value = GetMethod(context, 1, @"move");
                         return true;
                     case @"Fixtures.Team":
                         value = GetTable(context, 0);
@@ -72,12 +68,12 @@ namespace Fixtures
                 return false;
             }
 
-            protected override bool TryGetMetamethod(string name, out global::NovaSharp.LuaValue value)
+            protected override bool TryGetMetamethod(global::NovaSharp.LuaContext context, string name, out global::NovaSharp.LuaValue value)
             {
                 switch (name)
                 {
                     case @"__tostring":
-                        value = _method0;
+                        value = GetMethod(context, 0, @"__tostring");
                         return true;
                 }
 

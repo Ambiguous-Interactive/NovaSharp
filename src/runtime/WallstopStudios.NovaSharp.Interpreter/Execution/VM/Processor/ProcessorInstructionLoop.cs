@@ -4152,13 +4152,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
             }
 
-            // then if they are userdatas, attempt meta
             if (l.Type == DataType.UserData || r.Type == DataType.UserData)
             {
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Eq, instructionPtr);
-                if (ip != -1)
+                if (IsLuaObjectValue(l) || IsLuaObjectValue(r))
                 {
-                    return ip;
+                    // Generated bindings follow Lua: __eq runs only for two userdata that are not
+                    // raw-equal, and Lua 5.1 and 5.2 also require a shared handler, for which the
+                    // descriptor stands in as the metatable.
+                    if (l.Type == r.Type)
+                    {
+                        if (r.Equals(l, _script.CompatibilityVersion))
+                        {
+                            return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
+                        }
+
+                        if (
+                            _script.CompatibilityVersion
+                                is not (
+                                    LuaCompatibilityVersion.Lua51
+                                    or LuaCompatibilityVersion.Lua52
+                                )
+                            || ReferenceEquals(l.UserData.Descriptor, r.UserData.Descriptor)
+                        )
+                        {
+                            int ip = InternalInvokeBinaryMetaMethod(
+                                l,
+                                r,
+                                Metamethods.Eq,
+                                instructionPtr
+                            );
+                            if (ip != -1)
+                            {
+                                return ip;
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    // Reflection descriptors also compare CLR operands of other Lua types.
+                    int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Eq, instructionPtr);
+                    if (ip != -1)
+                    {
+                        return ip;
+                    }
                 }
             }
 

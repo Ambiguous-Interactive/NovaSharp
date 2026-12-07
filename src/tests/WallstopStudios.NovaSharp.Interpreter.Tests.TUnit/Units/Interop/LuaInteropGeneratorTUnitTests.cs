@@ -493,6 +493,66 @@ using NovaSharp;
 
         [Test]
         [AllLuaVersions]
+        public async Task GeneratedMethodsAreFunctionsOfTheEngine(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
+            ILuaObject player = (ILuaObject)Activator.CreateInstance(playerApiType);
+            PropertyInfo healthProperty = playerApiType.GetProperty("Health");
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
+
+            using LuaEngine engine = LuaEngine.Create(options);
+            LuaValue playerValue = engine.CreateObject(player);
+            engine.Globals.Set("player", playerValue);
+            engine.Globals.Set(
+                "apply",
+                engine.CreateCallback(
+                    static (context, args) =>
+                        context.Engine.Call(args[0].AsFunction(), args.Slice(1))
+                )
+            );
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedMethodsAreFunctionsOfTheEngine)
+            );
+
+            LuaValue applied = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+            LuaValue move = await engine.RunAsync("return player.move").ConfigureAwait(false);
+            LuaValue called = engine.Call(
+                move.AsFunction(),
+                playerValue,
+                LuaValue.FromInteger(1),
+                LuaValue.FromInteger(1)
+            );
+
+            // Each engine creates its own method values, so a second engine's are its functions.
+            using LuaEngine second = LuaEngine.Create(options);
+            second.Globals.Set("player", second.CreateObject(player));
+            LuaValue secondMove = await second.RunAsync("return player.move").ConfigureAwait(false);
+            LuaValue secondCalled = second.Call(
+                secondMove.AsFunction(),
+                second.Globals.Get("player"),
+                LuaValue.FromInteger(1),
+                LuaValue.FromInteger(1)
+            );
+
+            await Assert.That(applied.AsInteger()).IsEqualTo(7).ConfigureAwait(false);
+            await Assert.That(called.AsInteger()).IsEqualTo(9).ConfigureAwait(false);
+            await Assert.That(secondCalled.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
+            await Assert
+                .That((int)healthProperty.GetValue(player))
+                .IsEqualTo(11)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task GeneratedBindingsIncludeInheritedMembers(LuaCompatibilityVersion version)
         {
             GeneratorOutput output = RunGeneratorWithCompilation(HierarchyApiSource);
@@ -624,14 +684,13 @@ using NovaSharp;
             Assembly assembly = EmitAssembly(output.Compilation);
             Type vectorApiType = assembly.GetType("Fixtures.VectorApi", throwOnError: true);
             object closable = Activator.CreateInstance(vectorApiType, 1d, 2d);
+            ILuaObject first = (ILuaObject)Activator.CreateInstance(vectorApiType, 1d, 2d);
 
             using LuaEngine engine = LuaEngine.Create(
                 new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
             );
-            engine.Globals.Set(
-                "a",
-                engine.CreateObject((ILuaObject)Activator.CreateInstance(vectorApiType, 1d, 2d))
-            );
+            engine.Globals.Set("a", engine.CreateObject(first));
+            engine.Globals.Set("again", engine.CreateObject(first));
             engine.Globals.Set(
                 "b",
                 engine.CreateObject((ILuaObject)Activator.CreateInstance(vectorApiType, 3d, 4d))
@@ -650,6 +709,12 @@ using NovaSharp;
             await Assert
                 .That((bool)vectorApiType.GetProperty("Closed").GetValue(closable))
                 .IsEqualTo(version >= LuaCompatibilityVersion.Lua54)
+                .ConfigureAwait(false);
+
+            // Only the three comparisons of distinct vectors reach __eq.
+            await Assert
+                .That((int)vectorApiType.GetField("EqualCalls").GetValue(null))
+                .IsEqualTo(3)
                 .ConfigureAwait(false);
         }
 
@@ -828,11 +893,19 @@ using NovaSharp;
             object counterApi = Activator.CreateInstance(counterApiType, new object[] { 42 });
 
             using LuaEngine engine = LuaEngine.Create();
-            engine.Globals.Set("counter", engine.CreateObject((ILuaObject)counterApi));
+            LuaValue counter = engine.CreateObject((ILuaObject)counterApi);
+            engine.Globals.Set("counter", counter);
 
             LuaValue result = await engine.RunAsync("return counter:count()").ConfigureAwait(false);
 
+            // Reading the value back returns a copy of the bound struct, not its storage.
+            object read = typeof(LuaValue)
+                .GetMethod(nameof(LuaValue.Read))
+                .MakeGenericMethod(counterApiType)
+                .Invoke(counter, null);
+
             await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            await Assert.That(read).IsEqualTo(counterApi).ConfigureAwait(false);
         }
 
         [Test]
@@ -1222,6 +1295,8 @@ using NovaSharp;
 
         public bool Closed { get; private set; }
 
+        public static int EqualCalls;
+
         [LuaMember(""new"")]
         public static VectorApi Create(double x, double y)
         {
@@ -1264,15 +1339,17 @@ using NovaSharp;
             return new VectorApi(-X, -Y);
         }
 
+        // Lua 5.2+ passes the operand twice; the optional parameter keeps its default.
         [LuaMetamethod(LuaMetamethodKind.Length)]
-        public int Length()
+        public int Length(int extra = 0)
         {
-            return 2;
+            return 2 + extra;
         }
 
         [LuaMetamethod(LuaMetamethodKind.Equal)]
         public bool IsSame(VectorApi other)
         {
+            EqualCalls++;
             return X == other.X && Y == other.Y;
         }
 

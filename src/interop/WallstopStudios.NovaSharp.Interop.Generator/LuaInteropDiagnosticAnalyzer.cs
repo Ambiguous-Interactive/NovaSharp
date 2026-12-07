@@ -241,7 +241,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                                 )
                             )
                             {
-                                collides = !CanOverloadByArgumentCount(ownerSymbols, member);
+                                collides = !CanOverloadByArgumentCount(
+                                    ownerSymbols,
+                                    member,
+                                    luaName
+                                );
                             }
                             else if (!collides)
                             {
@@ -271,7 +275,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         if (
                             fromMetadata
                             && level.TryGetValue(luaName, out siblings)
-                            && !CanOverloadByArgumentCount(siblings, member)
+                            && !CanOverloadByArgumentCount(siblings, member, luaName)
                         )
                         {
                             context.ReportDiagnostic(
@@ -773,7 +777,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return;
             }
 
-            if (!CanOverloadByArgumentCount(existing, member))
+            if (!CanOverloadByArgumentCount(existing, member, luaName))
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(
@@ -791,12 +795,24 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         /// <summary>
         /// Generated dispatch selects an overload by Lua argument count, so methods may share a
-        /// Lua name only when their accepted argument counts are disjoint.
+        /// Lua name only when their accepted argument counts are disjoint. A member and a
+        /// metamethod never share a name, and only <c>__call</c> overloads, with every overload
+        /// static or every overload instance, since operator events pass fixed operands.
         /// </summary>
-        private static bool CanOverloadByArgumentCount(List<ISymbol> existing, ISymbol member)
+        private static bool CanOverloadByArgumentCount(
+            List<ISymbol> existing,
+            ISymbol member,
+            string luaName
+        )
         {
             IMethodSymbol method = member as IMethodSymbol;
             if (method == null)
+            {
+                return false;
+            }
+
+            bool isMetamethod = HasMetamethodAttribute(method);
+            if (isMetamethod && !string.Equals(luaName, "__call", StringComparison.Ordinal))
             {
                 return false;
             }
@@ -805,7 +821,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             foreach (ISymbol other in existing)
             {
                 IMethodSymbol otherMethod = other as IMethodSymbol;
-                if (otherMethod == null)
+                if (
+                    otherMethod == null
+                    || HasMetamethodAttribute(otherMethod) != isMetamethod
+                    || (isMetamethod && otherMethod.IsStatic != method.IsStatic)
+                )
                 {
                     return false;
                 }
@@ -820,6 +840,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             return true;
+        }
+
+        private static bool HasMetamethodAttribute(ISymbol symbol)
+        {
+            foreach (AttributeData attribute in symbol.GetAttributes())
+            {
+                if (IsAttribute(attribute, AttributeNames.LuaMetamethod))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static int GetRequiredArgumentCount(IMethodSymbol method)
@@ -919,15 +952,15 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             string customName = value as string;
             if (customName != null || value == null)
             {
-                if (LuaInteropSourceGenerator.IsUnreachableMetamethod(customName))
-                {
-                    ReportUnreachableMetamethod(context, member, customName);
-                    return true;
-                }
-
                 if (IsValidLuaName(customName))
                 {
-                    return false;
+                    if (!LuaInteropSourceGenerator.IsUnreachableMetamethod(customName))
+                    {
+                        return false;
+                    }
+
+                    ReportUnreachableMetamethod(context, member, customName);
+                    return true;
                 }
 
                 ReportInvalidAttributeArgument(
@@ -979,11 +1012,17 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     LuaInteropDiagnostics.UnsupportedSignatureShape,
                     GetLocation(member),
                     GetMemberDisplayName(member),
-                    string.Concat(
-                        "the ",
-                        name,
-                        " metamethod, which bound values never call (members serve indexing, and the host GC owns their lifetime)"
-                    )
+                    name.StartsWith("__", StringComparison.Ordinal)
+                        ? string.Concat(
+                            "the ",
+                            name,
+                            " metamethod, which bound values never call (members serve indexing, and the host GC owns their lifetime)"
+                        )
+                        : string.Concat(
+                            "the ",
+                            name,
+                            " metamethod, which no Lua event requests (bind an ordinary member with [LuaMember])"
+                        )
                 )
             );
         }
