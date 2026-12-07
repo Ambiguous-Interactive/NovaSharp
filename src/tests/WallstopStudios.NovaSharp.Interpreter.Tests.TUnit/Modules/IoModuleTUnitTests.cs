@@ -644,9 +644,9 @@ end
             await Assert.That(typeValue.Tuple[1].String).IsEqualTo("temp-data");
         }
 
+        // Lua 5.1 and 5.2 read numbers with fscanf, which glibc completes as 123 here; NovaSharp
+        // does not yet follow it (#366), so only 5.3's read_number is checked.
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
@@ -654,7 +654,7 @@ end
             LuaCompatibilityVersion version
         )
         {
-            LuaValue tuple = await ReadNumberFromContent("123e").ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent("123e", version).ConfigureAwait(false);
 
             await Assert.That(tuple.Type).IsEqualTo(DataType.Tuple);
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Nil);
@@ -670,7 +670,7 @@ end
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task ReadNumberParsesHexLiteralInput(LuaCompatibilityVersion version)
         {
-            LuaValue tuple = await ReadNumberFromContent("0x1p2\n").ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent("0x1p2\n", version).ConfigureAwait(false);
 
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Number);
             await Assert.That(tuple.Tuple[0].Number).IsEqualTo(4d);
@@ -869,7 +869,7 @@ end
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task ReadNumberReturnsInfinityForHugeExponent(LuaCompatibilityVersion version)
         {
-            LuaValue tuple = await ReadNumberFromContent("1e400").ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent("1e400", version).ConfigureAwait(false);
 
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Number);
             await Assert.That(double.IsPositiveInfinity(tuple.Tuple[0].Number)).IsTrue();
@@ -885,7 +885,7 @@ end
         public async Task ReadNumberParsesHugeInteger(LuaCompatibilityVersion version)
         {
             const string literal = "123456789012345678901234567890\n";
-            LuaValue tuple = await ReadNumberFromContent(literal).ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent(literal, version).ConfigureAwait(false);
             double expected = double.Parse(
                 "123456789012345678901234567890",
                 CultureInfo.InvariantCulture
@@ -1250,7 +1250,8 @@ end
 
             foreach ((string literal, double expected, string remainder) in cases)
             {
-                LuaValue tuple = await ReadNumberFromContent(literal).ConfigureAwait(false);
+                LuaValue tuple = await ReadNumberFromContent(literal, version)
+                    .ConfigureAwait(false);
 
                 await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Number);
                 await Assert.That(tuple.Tuple[0].Number).IsEqualTo(expected);
@@ -1823,12 +1824,15 @@ end
         private static string EscapePath(string path) =>
             path.Replace("\\", "\\\\", StringComparison.Ordinal);
 
-        private static async Task<LuaValue> ReadNumberFromContent(string content)
+        private static async Task<LuaValue> ReadNumberFromContent(
+            string content,
+            LuaCompatibilityVersion version
+        )
         {
             await Task.CompletedTask.ConfigureAwait(false);
             using TempFileScope temp = TempFileScope.CreateWithText(content);
             string escapedPath = temp.EscapedPath;
-            Script script = CreateScript();
+            Script script = CreateScriptWithVersion(version);
 
             LuaValue tuple = script.DoString(
                 $@"
