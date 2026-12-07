@@ -493,6 +493,41 @@ using NovaSharp;
 
         [Test]
         [AllLuaVersions]
+        public async Task GeneratedMethodCallsAndReadsDoNotAllocate(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
+            ILuaObject player = (ILuaObject)Activator.CreateInstance(playerApiType);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            LuaValue playerValue = engine.CreateObject(player);
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedMethodCallsAndReadsDoNotAllocate)
+            );
+            LuaFunction loop = (
+                await engine.RunAsync(fixture.LoadFixtureContent()).ConfigureAwait(false)
+            ).AsFunction();
+
+            // Warm up method creation and the call paths before measuring.
+            engine.Call(loop, playerValue, LuaValue.FromInteger(100));
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            LuaValue result = engine.Call(loop, playerValue, LuaValue.FromInteger(10_000));
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            await Assert.That(result.AsInteger()).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(allocated)
+                .IsLessThan(1_000)
+                .Because("method lookup, calls, and property reads must not allocate per call")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task GeneratedMethodsAreFunctionsOfTheEngine(LuaCompatibilityVersion version)
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);

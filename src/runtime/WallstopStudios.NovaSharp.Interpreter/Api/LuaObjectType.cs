@@ -101,12 +101,19 @@ namespace NovaSharp
                 return method;
             }
 
+            return CreateMethod(engine, id, name);
+        }
+
+        // Kept apart from GetMethod: the lambda's captured id would otherwise allocate its closure
+        // on every lookup, not only on the first.
+        private LuaValue CreateMethod(LuaEngine engine, int id, string name)
+        {
             if (name == null)
             {
                 throw new ArgumentNullException(nameof(name));
             }
 
-            method = engine.CreateObjectTypeMethod(
+            LuaValue method = engine.CreateObjectTypeMethod(
                 (executionContext, args) => InvokeShared(executionContext, id, args),
                 string.Concat(_name, ".", name)
             );
