@@ -74,7 +74,7 @@ local function show(...)
 end
 local partial = show(file:read(2, '*l'))
 local all = show(file:read('*a'))
-local ok, err = pcall(function() for line in file:lines() do end end)
+local ok, err = pcall(function() for _ in file:lines() do end end)
 return partial .. ';' .. all .. ';' .. tostring(ok) .. ':' .. string.gsub(tostring(err), '^.*: ', '')
 "
                 )
@@ -118,6 +118,50 @@ return show(file:write('ab', 'c'))
                     ? "4,nil,write failure,-1,2"
                     : "3,nil,write failure,-1";
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WriteFailureChecksRemainingArgumentsBeforeLua55(
+            LuaCompatibilityVersion version
+        )
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript(version);
+            TestStreamFileUserData file = new("seed", allowWrite: true) { WritesBeforeFailure = 1 };
+
+            script.Globals["file"] = FileUserDataDescriptor.CreateValue(script, file);
+
+            // Reference g_write stops writing after a failed write but, before Lua 5.5, still
+            // checks every remaining argument, so a table after the failure raises.
+            string summary = script
+                .DoString(
+                    @"
+local function show(...)
+  local out = { select('#', ...) }
+  for i = 1, select('#', ...) do
+    local v = select(i, ...)
+    out[#out + 1] = type(v) == 'number' and string.format('%d', v) or tostring(v)
+  end
+  return table.concat(out, ',')
+end
+local first = show(file:write('ab', 'c', 'd'))
+local ok, result = pcall(function()
+  return show(file:write('ab', 'c', {}))
+end)
+local second = ok and result or string.match(tostring(result), 'bad argument #%d+')
+  .. ' ' .. string.match(tostring(result), '%(([^()]*)%)$')
+return first .. ';' .. tostring(ok) .. ':' .. second
+"
+                )
+                .String;
+
+            string expected =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua55
+                    ? "4,nil,write failure,-1,2;true:4,nil,write failure,-1,0"
+                    : "3,nil,write failure,-1;false:bad argument #3 string expected, got table";
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(file.WriteAttempts).IsEqualTo(3).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -1601,6 +1645,8 @@ return show(file:write('ab', 'c'))
             /// </summary>
             internal int WritesBeforeFailure { get; set; } = -1;
 
+            internal int WriteAttempts { get; private set; }
+
             /// <summary>
             /// The number of <c>ReadBuffer</c> calls that succeed before every later call throws
             /// an <see cref="IOException"/>; negative to never fail.
@@ -1653,6 +1699,7 @@ return show(file:write('ab', 'c'))
 
             protected override void Write(string value)
             {
+                WriteAttempts++;
                 if (WritesBeforeFailure == 0)
                 {
                     throw new IOException("write failure");

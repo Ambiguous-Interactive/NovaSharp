@@ -491,8 +491,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// a message, and an error number once a non-empty value fails to write, as reference
         /// <c>g_write</c> does after checking the remaining arguments (Lua 5.1-5.4) or at once
         /// with the bytes written so far (Lua 5.5). A stream that throws a recoverable IO
-        /// exception returns the same failure, with the bytes of the values written before it
-        /// on Lua 5.5.
+        /// exception fails the same way: nothing more is written, Lua 5.1-5.4 still check the
+        /// remaining arguments, and Lua 5.5 returns the bytes of the values written before it.
         /// </returns>
         internal LuaValue Write(
             ScriptExecutionContext executionContext,
@@ -504,68 +504,77 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
             LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
             long written = 0;
-            try
+            bool canWrite = CanWrite;
+            bool failed = false;
+            Exception writeFailure = null;
+
+            // After a failed write, reference g_write writes nothing more. Lua 5.5 returns at
+            // once; earlier versions still check every remaining argument.
+            bool stopAtFailure = resolved >= LuaCompatibilityVersion.Lua55;
+            for (int i = first; i < args.Count && !(failed && stopAtFailure); i++)
             {
-                bool canWrite = CanWrite;
-                bool failed = false;
-
-                // Lua 5.5 stops at the first failed write; earlier versions check every argument.
-                bool stopAtFailure = resolved >= LuaCompatibilityVersion.Lua55;
-                for (int i = first; i < args.Count && !(failed && stopAtFailure); i++)
-                {
-                    // io.write formats numbers itself: Lua 5.1-5.4 use plain %.14g (no
-                    // ".0" suffix) while 5.5 uses the tostring format; other values
-                    // coerce like luaL_checklstring
-                    LuaValue argument = args[i];
-                    string str =
-                        argument.Type == DataType.Number
-                            ? argument.LuaNumber.ToIoWriteString(version)
-                            : argument
-                                .CheckType(
-                                    "write",
-                                    DataType.String,
-                                    GetArgumentIndex(args, first, i),
-                                    TypeValidationOptions.AutoConvert
-                                )
-                                .String;
-                    if (canWrite)
-                    {
-                        Write(str);
-                        written += str.Length;
-                    }
-                    else
-                    {
-                        failed |= str.Length > 0;
-                    }
-                }
-
+                // io.write formats numbers itself: Lua 5.1-5.4 use plain %.14g (no
+                // ".0" suffix) while 5.5 uses the tostring format; other values
+                // coerce like luaL_checklstring
+                LuaValue argument = args[i];
+                string str =
+                    argument.Type == DataType.Number
+                        ? argument.LuaNumber.ToIoWriteString(version)
+                        : argument
+                            .CheckType(
+                                "write",
+                                DataType.String,
+                                GetArgumentIndex(args, first, i),
+                                TypeValidationOptions.AutoConvert
+                            )
+                            .String;
                 if (failed)
                 {
-                    return CreateBadFileDescriptorWriteResult(resolved);
+                    continue;
                 }
 
-                if (resolved == LuaCompatibilityVersion.Lua51)
+                if (!canWrite)
                 {
-                    return LuaValue.True;
+                    failed = str.Length > 0;
+                    continue;
                 }
 
-                return handle;
+                try
+                {
+                    Write(str);
+                    written += str.Length;
+                }
+                catch (Exception ex)
+                    when (ex is not ScriptRuntimeException && IsRecoverableIoException(ex))
+                {
+                    writeFailure = ex;
+                    failed = true;
+                }
             }
-            catch (ScriptRuntimeException)
-            {
-                throw;
-            }
-            catch (Exception ex) when (IsRecoverableIoException(ex))
+
+            if (writeFailure != null)
             {
                 return resolved >= LuaCompatibilityVersion.Lua55
                     ? LuaValue.NewTuple(
                         LuaValue.Nil,
-                        LuaValue.NewString(ex.Message),
+                        LuaValue.NewString(writeFailure.Message),
                         LuaValue.NewNumber(-1),
                         LuaValue.FromInteger(written)
                     )
-                    : CreateIoFailure(ex);
+                    : CreateIoFailure(writeFailure);
             }
+
+            if (failed)
+            {
+                return CreateBadFileDescriptorWriteResult(resolved);
+            }
+
+            if (resolved == LuaCompatibilityVersion.Lua51)
+            {
+                return LuaValue.True;
+            }
+
+            return handle;
         }
 
         /// <summary>

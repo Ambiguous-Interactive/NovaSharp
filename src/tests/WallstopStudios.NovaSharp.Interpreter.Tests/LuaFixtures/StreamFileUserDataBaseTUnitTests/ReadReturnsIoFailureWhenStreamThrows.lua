@@ -14,5 +14,5 @@ local function show(...)
 end
 local partial = show(file:read(2, '*l'))
 local all = show(file:read('*a'))
-local ok, err = pcall(function() for line in file:lines() do end end)
+local ok, err = pcall(function() for _ in file:lines() do end end)
 return partial .. ';' .. all .. ';' .. tostring(ok) .. ':' .. string.gsub(tostring(err), '^.*: ', '')
