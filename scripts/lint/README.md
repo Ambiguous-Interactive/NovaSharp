@@ -131,9 +131,10 @@ configuration. The check fails when:
 - Codex, Claude/Copilot/Nanocoder, VS Code, or OpenCode loses its secret-free GitHub MCP definition
 - a named volume mounted under `/home/vscode` has no `vscode`-owned seed in `.devcontainer/Dockerfile`
 - the devcontainer stops keeping Claude Code state in the `novasharp-claude-config` volume, or `containerEnv.CLAUDE_CONFIG_DIR` no longer points at it
+- a tracked shell script asks git for the repository root from its own directory; hooks in linked worktrees export `GIT_DIR`, so `git rev-parse --show-toplevel` returns that directory instead
 
-`test_check_tooling_consistency.py` unit-tests the home-volume rules against
-temporary devcontainer configurations and the repository's own files.
+`test_check_tooling_consistency.py` unit-tests the home-volume and script-root
+rules against temporary inputs and the repository's own files.
 
 The check also runs `test-devcontainer-lifecycle.sh`, a network-free harness that
 covers strict and offline npm failures, broken CLI fallbacks, permission checks,

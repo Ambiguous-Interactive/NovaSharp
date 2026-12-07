@@ -670,6 +670,28 @@ def check_github_mcp_configs(violations: list[str]) -> None:
             violations.append(f"{repo_path(config_path)} appears to contain a GitHub credential.")
 
 
+def script_dir_git_root_lines(text: str) -> list[int]:
+    """Return lines that ask git for the repository root from the script's own directory."""
+    return [
+        line_number
+        for line_number, line in enumerate(text.splitlines(), start=1)
+        if not line.lstrip().startswith("#")
+        and re.search(r"\bscript_dir\b", line)
+        and re.search(r"\brev-parse\s+--show-toplevel\b", line)
+    ]
+
+
+def check_shell_repo_root_resolution(violations: list[str]) -> None:
+    for path in get_tracked_shell_entrypoints():
+        for line_number in script_dir_git_root_lines(read_text(path)):
+            violations.append(
+                f"{repo_path(path)}:{line_number} asks git for the repository root from the "
+                "script directory. Git hooks in linked worktrees export GIT_DIR, so "
+                "`git rev-parse --show-toplevel` returns that directory instead; derive "
+                "the root from the script path."
+            )
+
+
 def check_shell_dotnet_tool_restore(violations: list[str]) -> None:
     tool_commands = "|".join(re.escape(command) for command in sorted(local_tool_commands()))
     if not tool_commands:
@@ -780,6 +802,7 @@ def main() -> int:
     check_devcontainer_ai_backends(violations)
     check_github_mcp_configs(violations)
     check_shell_dotnet_tool_restore(violations)
+    check_shell_repo_root_resolution(violations)
     check_unpinned_template_installs(violations)
 
     if violations:

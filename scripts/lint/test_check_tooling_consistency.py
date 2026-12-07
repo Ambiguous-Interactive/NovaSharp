@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused tests for the devcontainer home-volume rules in check-tooling-consistency.py."""
+"""Focused tests for the home-volume and script-root rules in check-tooling-consistency.py."""
 
 from __future__ import annotations
 
@@ -84,10 +84,33 @@ class DockerfileSeedTests(unittest.TestCase):
         self.assertFalse(self.seeds("LABEL note=\"install -d -o vscode -g vscode /home/vscode/.claude\"\n"))
 
 
-class RepositoryHomeVolumeTests(unittest.TestCase):
-    def test_repository_configuration_passes(self) -> None:
+class ScriptRootResolutionTests(unittest.TestCase):
+    def test_flags_git_root_lookups_from_the_script_directory(self) -> None:
+        script = (
+            'script_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\n'
+            'repo_root="$(cd "$script_dir" && git rev-parse --show-toplevel 2>/dev/null || true)"\n'
+            'root="$(git -C "$script_dir" rev-parse --show-toplevel)"\n'
+        )
+        self.assertEqual(MODULE.script_dir_git_root_lines(script), [2, 3])
+
+    def test_allows_path_based_roots_comments_and_cwd_lookups(self) -> None:
+        script = (
+            "# Never run git rev-parse --show-toplevel from script_dir in a hook.\n"
+            'repo_root="$(dirname "$(dirname "$script_dir")")"\n'
+            'repo_root="$(git rev-parse --show-toplevel 2>/dev/null || printf \'\')"\n'
+        )
+        self.assertEqual(MODULE.script_dir_git_root_lines(script), [])
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_repository_home_volumes_pass(self) -> None:
         violations: list[str] = []
         MODULE.check_devcontainer_home_volumes(violations)
+        self.assertEqual(violations, [])
+
+    def test_repository_scripts_resolve_root_from_their_path(self) -> None:
+        violations: list[str] = []
+        MODULE.check_shell_repo_root_resolution(violations)
         self.assertEqual(violations, [])
 
 
