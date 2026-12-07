@@ -753,12 +753,18 @@ local out = {
   try(string.gsub, s .. ' ', '%s+$', ''),
   try(string.match, s, '^(.*)b'),
   tostring(count),
+  -- An item that matches nothing costs no depth.
+  try(string.find, 'b', string.rep('a*', 1000) .. 'b'),
+  try(string.find, 'b', string.rep('a-', 1000) .. 'b'),
+  try(string.find, string.rep('x,', 100), '^' .. string.rep('[^,]*,%s*', 100) .. '$'),
 }
 -- Lua 5.2 and later limit the recursion depth to 200. Lua 5.1 has no limit; NovaSharp keeps it
 -- there too, because a deeper .NET stack cannot be caught.
 exact = try(string.match, string.rep('a', 199), string.rep('a?', 199))
   .. ' '
   .. try(string.match, string.rep('a', 200), string.rep('a?', 200))
+  .. ' '
+  .. try(string.find, string.rep('a', 200) .. 'b', string.rep('a-', 200) .. 'b')
 out[#out + 1] = _VERSION == 'Lua 5.1' and 'unlimited' or exact
 local summary = table.concat(out, ' ')
 print(summary)
@@ -768,16 +774,17 @@ return summary
                 .String;
             string exact = script.Globals.Get("exact").String;
 
-            // A match step gives its depth back when it returns, so long subjects match; only
-            // nesting 200 deep fails, as from Lua 5.2. NovaSharp keeps the limit on Lua 5.1.
+            // A match step gives its depth back when it returns, and an item that matches nothing
+            // costs none, so long subjects match; only nesting 200 deep fails, as from Lua 5.2.
+            // NovaSharp keeps the limit on Lua 5.1.
             string expected =
                 LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51
-                    ? "1000/nil 1000/nil 1/1001 1000/1 nil/nil 3000 unlimited"
-                    : "1000/nil 1000/nil 1/1001 1000/1 nil/nil 3000 199/nil error:pattern too complex";
+                    ? "1000/nil 1000/nil 1/1001 1000/1 nil/nil 3000 1/1 1/1 1/200 unlimited"
+                    : "1000/nil 1000/nil 1/1001 1000/1 nil/nil 3000 1/1 1/1 1/200 199/nil error:pattern too complex error:pattern too complex";
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
             await Assert
                 .That(exact)
-                .IsEqualTo("199/nil error:pattern too complex")
+                .IsEqualTo("199/nil error:pattern too complex error:pattern too complex")
                 .ConfigureAwait(false);
         }
 
