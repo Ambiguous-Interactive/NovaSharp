@@ -7,6 +7,8 @@ Issues: [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339)
 pattern-matching bug on `main`, listed as an upstream backlog item in the
 issue audit.
 
+Pull request: [#375](https://github.com/Ambiguous-Interactive/NovaSharp/pull/375).
+
 ## Inventory and baseline
 
 The GitHub MCP `list_issues` call returned 100 open issues across pages that
@@ -229,6 +231,32 @@ Documented rather than fixed: a runtime userdata handed back to the CLR as
 reach and #339 step 3 deletes; and 5.1–5.3 expose metatable fields such as
 `f.__index` through file handles, which belongs to #212.
 
+## Pull request review
+
+CI on [#375](https://github.com/Ambiguous-Interactive/NovaSharp/pull/375) at `58a65de5` passed every job: .NET tests on
+Linux, Windows, and macOS; the Lua comparison for 5.1–5.5 on all three; lint,
+coverage, analyzers, CSharpier, benchmarks, and the Unity package.
+
+The OpenAI review left three findings:
+
+- Huge read counts: fixed. Lua 5.2 and later allocate a count's buffer before
+  reading, so a count no machine can allocate fails. Counts of 2^47 or more
+  (the whole user address space on 64-bit Linux, Windows, and macOS) now raise
+  the version's allocator error, and on 5.5 `math.maxinteger` is `resulting
+  string too large` as `newbuffsize` checks. Smaller counts still read what
+  the file holds, because whether reference can allocate them depends on the
+  machine's memory and overcommit policy (this machine allocates 2^46 and
+  fails 2^47). `ReadCountErrorsFollowEachAllocator` was red on 5.2–5.5 first;
+  its fixture prints only counts of 2^52 or more and asserts the 2^47 boundary
+  through a global it does not print.
+- JSON null's `IsNull()` method: kept removed. It was a reflection side effect
+  of registering `JsonNull`, nothing in the repository calls it, `json.isnull`
+  is the supported check, and the PR lists the break.
+- Lua 5.1 pattern depth: filed as [#376](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376). Reference 5.1
+  matches 100,000 nested items and crashes at 200,000; an unlimited .NET port
+  would crash the host instead, so lifting the limit needs an iterative
+  matcher. The compatibility table now marks the row partial.
+
 ## Follow-ups
 
 Filed, all labelled `bug`:
@@ -260,9 +288,11 @@ Filed, all labelled `bug`:
   `C-call`.
 - [#374](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374): the CLI aborts with an unhandled .NET exception (exit 134) when a
   script raises an error.
+- [#376](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376): Lua 5.1 patterns fail at 200 nested items, where
+  reference 5.1 has no recursion limit.
 
-Not filed: requests for huge counts (2^47 and up) fail in the reference
-allocator but read to the end in NovaSharp. This is machine-dependent.
+Not filed: counts below 2^47 that a machine cannot allocate fail in reference
+but read in NovaSharp. Where that happens depends on the machine.
 
 Already tracked: `and`/`or` returning every value of a multi-value operand
 (`select('#', true and f() or nil)` is 3 where reference gives 1) is
@@ -270,6 +300,11 @@ Already tracked: `and`/`or` returning every value of a multi-value operand
 
 ## Reflection
 
+- The first run of the extended read-count test passed before the fix:
+  `quick.sh -m` without `--full` reused the old test assembly, as the
+  `tunit-test-writing` skill warns. A test that passes before its fix means
+  the build is stale or the test misses the change; the CLI showed the
+  divergence, and `--full` gave the expected red.
 - `git checkout --` on a file with uncommitted work destroyed the previous
   session's rewrite of `FileUserDataDescriptorTUnitTests`. It was rebuilt from
   the compiled test assembly with `ilspycmd`. Snapshot uncommitted work to a
