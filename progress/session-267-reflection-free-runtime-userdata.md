@@ -332,8 +332,9 @@ The OpenAI reviews of `05550e7f` and `1e610466`:
 - The 5.5 byte count stays `str.Length`, so it is measured in the same units
   as the script's `#s`, as reference's count is. It covers whole values only:
   reference also counts the part of the failing value that was written, so a
-  script cannot resume every partial write from it. The file receives UTF-8
-  bytes until #201 makes strings bytes.
+  script cannot resume every partial write from it. A text file opened with
+  the default encoding receives UTF-8, so for non-ASCII text the count is
+  smaller than the bytes written, until #201 makes strings bytes.
 - Answered with the earlier decisions: JSON null's reflection-only `IsNull()`
   stays removed, the 5.1 pattern depth limit is #376, and the BSD `fscanf`
   difference for a lone `+` on 5.1/5.2 belongs with #366, because NovaSharp
