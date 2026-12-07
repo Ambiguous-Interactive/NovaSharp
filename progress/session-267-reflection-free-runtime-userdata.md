@@ -3,7 +3,9 @@
 Issues: [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339)
 (step 2: runtime-owned userdata) and
 [#175](https://github.com/Ambiguous-Interactive/NovaSharp/issues/175)
-(line iterators and read formats).
+(line iterators and read formats). The review loop also found and fixed a
+pattern-matching bug on `main`, listed as an upstream backlog item in the
+issue audit.
 
 ## Inventory and baseline
 
@@ -48,17 +50,30 @@ finished that work and fixed the `read`/`lines` divergences it exposed.
   `NullReferenceException` that escaped `pcall` (the write case also on
   `main`). Both now return what reference Lua returns on Linux,
   `nil, "Bad file descriptor", 9` (plus the bytes written for a 5.5 write),
-  and a line iterator raises the message. The message and number come from
-  the C library: MSVC's leaves errno unset on reads, and on 5.1/5.2 glibc's
-  `fscanf` returns a lone `nil` for `*n`. Writes still check every argument,
-  except on 5.5, which stops at the first failed write.
+  and a line iterator raises the message. `*a` still counts as a success, so
+  later formats are checked. On 5.1/5.2, glibc's `fscanf` fails `*n` without
+  setting the error flag, so that read returns only `nil` and the 5.2 line
+  iterator ends. The message and number come from the C library (MSVC's
+  leaves errno unset on reads). Writes still check every argument, except on
+  5.5, which stops at the first failed write.
 - **Argument checks follow the version.** `lines` rejects more than 17
   formats on 5.2 and 250 from 5.3. A method called on a non-file reports
   `calling 'read' on bad self`. `seek` offsets and `setvbuf` sizes truncate on
   5.1, and offsets must be integers from 5.2. `io.lines` on a missing file
   reports `cannot open file 'x' (No such file or directory)` from 5.2 and a
   bad argument on 5.1, and `io.open` reports a missing directory as a missing
-  file.
+  file. `io.input`, `io.output`, and `io.close` check their argument as
+  `tofile` does: a closed file fails, other values are `FILE* expected`, and
+  `io.close(nil)` is a bad argument. A numeric file name converts as
+  `tostring` does (`8`, not `8.0`, on 5.1/5.2), and `io.flush` ignores its
+  arguments.
+- **Patterns limit recursion depth, not steps.** KopiLua's `match` never gave
+  back the depth it took, so any pattern that backtracked through about 200
+  characters failed with `pattern too complex` on every version, including
+  the trim idiom `^%s*(.-)%s*$` and `(.-),`. It now restores the depth as
+  Lua 5.2+ do, so only nesting 200 calls deep fails. Lua 5.1 has no limit;
+  NovaSharp keeps it there because a .NET stack overflow cannot be caught.
+  A `gmatch`/`gsub`/`find`/`match` loop timed the same before and after.
 - **`lines` returns one lazy function** (#175). `io.lines()` and
   `file:lines()` returned a callable userdata plus two values over an eagerly
   read list, and ignored formats. `FileLineIterator` now reads per call with
@@ -75,21 +90,22 @@ Same machine, `main` worktree at `74603937` against this branch, Release.
 
 | Metric | `main` | This branch |
 | --- | ---: | ---: |
-| Runtime DLL (`netstandard2.1`) | 882,688 B | 886,784 B |
+| Runtime DLL (`netstandard2.1`) | 882,688 B | 887,296 B |
 | `new Script(Lua54, Complete)` retained | 71,926 B | 71,934 B |
 | `new Script(Lua54, Complete)` allocated | 120,222 B | 105,633 B |
 
 Retained and allocated bytes come from
 `ScriptConstructionRetainsLessThanTheA5Budget` with its budget temporarily set
 to 1 B so it prints them; three runs each were identical. The 8 retained bytes
-are the per-script file-method array. The DLL grew 4 KB: the hand-written
+are the per-script file-method array. The DLL grew 4.5 KB: the hand-written
 descriptor, iterator, format parser, and version-specific argument checks
 outweigh the deleted wrapper. The
 size win in #339 comes from deleting the reflection machinery itself, which
 nothing in the runtime now needs for its own userdata.
 `build-unity-package.sh` passed before and after the review fixes; the
 interpreter DLL is the only package file that changed. The review fixes left
-retained and allocated bytes unchanged.
+retained and allocated bytes unchanged, and the third round's fixes left the
+DLL size unchanged.
 
 ## Verification
 
@@ -114,8 +130,10 @@ retained and allocated bytes unchanged.
 - The first commit (non-io userdata) builds alone and passes the Json,
   Dynamic, Enumerable, Event, UserData, and Io classes.
 - Full quick suite: 17,006 of 17,006 passed at the docs commit, 17,031 of
-  17,031 after the first review's fixes, and 17,046 of 17,046 after the
-  second round.
+  17,031 after the first review's fixes, 17,046 of 17,046 after the second
+  round, and 17,056 of 17,056 after the third.
+- The pattern test fails 5 of 5 without the KopiLua change. Before the third
+  round's io fixes, the CLI showed every divergence its new tests cover.
 - Review fixes: every probe script matched reference Lua 5.1–5.5 before it
   became a test. `FilesThatCannotBeWrittenReportErrors` crashes the commit
   before the fixes with an unhandled `NullReferenceException`.
@@ -130,7 +148,7 @@ retained and allocated bytes unchanged.
   update touches only those ten entries. After the review fixes the same
   comparison gave the same two 5.4 mismatches and nothing else, and the
   ratchet was unchanged (1,320 entries). The second round gave the same
-  result over 2,703 fixtures.
+  result over 2,703 fixtures, and the third over 2,705.
 
 ## Adversarial review
 
@@ -185,6 +203,16 @@ The C# tests still assert NovaSharp's exact Linux/x86-64 values through an
 CLR-only fixtures that printed nothing being retagged `novasharp-only`, and
 to corrections to the documentation's claims.
 
+A third round sent a fresh verifier to `8bd9b9c8` with both reports. It
+confirmed every claimed fix and found no runtime regression, but found that a
+new fixture stripped positions with the lazy pattern `^.-:`, which NovaSharp
+rejected as too complex once the fixture path passed about 195 characters.
+That exposed the pattern bug above. It also found that `io.input` and
+`io.output` accepted closed files and named numeric files `8.0` on 5.1/5.2,
+and that the documentation claimed Linux results for a 5.1/5.2 `*n` read
+that NovaSharp did not yet give. All are fixed. Probing next to them found
+the `*a` continuation, the `FILE*` argument errors, and `io.flush`.
+
 Documented rather than fixed: a runtime userdata handed back to the CLR as
 `object` still goes through `ClrToScriptConversions`, which hosts cannot
 reach and #339 step 3 deletes; and 5.1–5.3 expose metatable fields such as
@@ -201,17 +229,21 @@ To file as issues:
   partial numerals that NovaSharp rejects.
 - `seek` failures such as `f:seek('set', -1)` should return
   `nil, msg, errno` rather than raise.
-- A closed default input reports `standard input file is closed` (5.1–5.3)
-  and `default input file is closed` (5.4+) in reference.
+- A closed default input or output reports `standard input file is closed`
+  (5.1–5.3) or `default input file is closed` (5.4+) in reference, and the
+  same for output.
 - `io.tmpfile` files are never deleted.
 - `io.open` modes: `a`, `ab`, and `a+` always fail, `r+` creates missing
   files, and `w+` rejects them.
-- `io.type()`, `io.close`, `io.input`, and `io.output` argument errors, and
-  directories opened with `io.open` or `io.lines`.
+- `io.type()` with no argument, and directories opened with `io.open` or
+  `io.lines`.
 - Lua 5.5's `#{nil,1,2,3}` is 4 in reference and 0 in NovaSharp.
-- A tail call whose last argument is a call returning no values binds the
+- A Lua call whose last argument is a call returning no values binds the
   callee's missing parameter to `Void` instead of `nil`
-  (`return h(1, none())`; `main` too).
+  (`local r = h(1, none())`, tail calls too; `main` too).
+- On 5.3+, `gsub` and `gmatch` do not skip an empty match where the previous
+  match ended (`lastmatch`), so `string.gsub('abc', '.-$', '-')` makes two
+  replacements where reference makes one.
 - Requests for huge counts (2^47 and up) fail in the reference allocator but
   read to the end in NovaSharp. This is machine-dependent and not filed.
 
@@ -249,3 +281,7 @@ Already tracked: `and`/`or` returning every value of a multi-value operand
   differed. Checking every method against `HEAD` caught it before a commit.
   Delimit methods by their attributes, and compare method sets after any
   scripted rewrite.
+- A fixture that failed only in a verifier worktree with a long path was a
+  real runtime bug, not a fragile test: the pattern limit counted steps. When
+  a result depends on input length, measure where it starts to fail before
+  changing the test.
