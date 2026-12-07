@@ -190,6 +190,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return (FileUserDataBase)GetDefaultFileValue(executionContext, file).UserData.Object;
         }
 
+        /// <summary>
+        /// Returns the default input or output for <c>io.read</c>, <c>io.write</c>, and
+        /// <c>io.flush</c>, as reference <c>getiofile</c> does: a closed default file raises
+        /// "standard output file is closed" through Lua 5.3 and "default output file is closed"
+        /// from 5.4, even when the call reads or writes nothing.
+        /// </summary>
+        private static LuaValue GetIoFileValue(
+            ScriptExecutionContext executionContext,
+            StandardFileType file
+        )
+        {
+            LuaValue value = GetDefaultFileValue(executionContext, file);
+            if (((FileUserDataBase)value.UserData.Object).IsOpen())
+            {
+                return value;
+            }
+
+            bool input = file == StandardFileType.StdIn;
+            string message =
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                >= LuaCompatibilityVersion.Lua54
+                    ? input
+                        ? "default input file is closed"
+                        : "default output file is closed"
+                    : input
+                        ? "standard input file is closed"
+                        : "standard output file is closed";
+            throw new ScriptRuntimeException(message);
+        }
+
         private static LuaValue GetDefaultFileValue(
             ScriptExecutionContext executionContext,
             StandardFileType file
@@ -338,7 +368,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             // Reference io.flush ignores its arguments.
-            GetDefaultFile(executionContext, StandardFileType.StdOut).Flush();
+            (
+                (FileUserDataBase)
+                    GetIoFileValue(executionContext, StandardFileType.StdOut).UserData.Object
+            ).Flush();
             return LuaValue.True;
         }
 
@@ -797,7 +830,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            FileUserDataBase file = GetDefaultFile(executionContext, StandardFileType.StdIn);
+            FileUserDataBase file = (FileUserDataBase)
+                GetIoFileValue(executionContext, StandardFileType.StdIn).UserData.Object;
             return file.Read(executionContext, args, 0);
         }
 
@@ -828,7 +862,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            LuaValue handle = GetDefaultFileValue(executionContext, StandardFileType.StdOut);
+            LuaValue handle = GetIoFileValue(executionContext, StandardFileType.StdOut);
             return ((FileUserDataBase)handle.UserData.Object).Write(
                 executionContext,
                 args,

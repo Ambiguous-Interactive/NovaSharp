@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2216,
+  "total_snippets": 2217,
   "novasharp_only": 530,
-  "comparable": 1686,
+  "comparable": 1687,
   "by_version": {
-    "5.1": 1099,
-    "5.2": 817,
-    "5.3": 1073,
-    "5.4": 1189,
-    "5.5": 1238
+    "5.1": 1100,
+    "5.2": 818,
+    "5.3": 1074,
+    "5.4": 1190,
+    "5.5": 1239
   },
   "snippets": [
     {
@@ -24791,6 +24791,20 @@
       "path": "StringModuleTUnitTests/PatternsLimitRecursionDepthRatherThanSubjectLength.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:735",
       "test": "StringModuleTUnitTests.PatternsLimitRecursionDepthRatherThanSubjectLength",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/ClosedDefaultFilesRaiseTheVersionMessage.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:693",
+      "test": "IoModuleTUnitTests.ClosedDefaultFilesRaiseTheVersionMessage",
       "lua_versions": [
         "5.1",
         "5.2",

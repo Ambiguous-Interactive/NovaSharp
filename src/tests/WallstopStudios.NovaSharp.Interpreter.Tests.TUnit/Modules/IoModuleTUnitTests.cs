@@ -677,6 +677,72 @@ end
             await Assert.That(tuple.Tuple[1].String).IsEqualTo("\n");
         }
 
+        // Reference io.read, io.write, and io.flush find the default file with getiofile, which
+        // raises its own message for a closed default file even when no value is written;
+        // io.lines and io.close use tofile's message.
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task ClosedDefaultFilesRaiseTheVersionMessage(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local function try(f, ...)
+  local ok, value = pcall(f, ...)
+  if ok then
+    return 'ok:' .. tostring(io.type(value) or value)
+  end
+  return (string.gsub(tostring(value), '^.*: ', ''))
+end
+local stdout, stdin = io.output(), io.input()
+local out = io.tmpfile()
+io.output(out)
+out:close()
+local input = io.tmpfile()
+io.input(input)
+input:close()
+local results = {
+  try(io.write),
+  try(io.write, 'x'),
+  try(io.flush),
+  try(io.read),
+  try(io.read, 0),
+  try(io.lines),
+  try(io.close),
+}
+io.output(stdout)
+io.input(stdin)
+local summary = table.concat(results, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            string kind =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua54
+                    ? "default"
+                    : "standard";
+            string output = kind + " output file is closed";
+            string input = kind + " input file is closed";
+            string expected = string.Join(
+                ";",
+                output,
+                output,
+                output,
+                input,
+                input,
+                "attempt to use a closed file",
+                "attempt to use a closed file"
+            );
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
