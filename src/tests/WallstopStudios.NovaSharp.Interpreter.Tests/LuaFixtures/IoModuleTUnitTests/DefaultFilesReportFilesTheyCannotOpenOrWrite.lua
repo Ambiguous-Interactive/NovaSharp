@@ -5,6 +5,8 @@
 -- @test: IoModuleTUnitTests.DefaultFilesReportFilesTheyCannotOpenOrWrite
 -- Compatibility notes: Test targets Lua 5.1; Uses injected variable: file
 local path = '/nonexistent-directory-for-novasharp/missing.txt'
+-- io.output creates or truncates its file, so fail rather than touch a real one.
+assert(not io.open(path), 'the reserved test path exists: ' .. path)
 local function detail(...)
   local ok, err = pcall(...)
   if ok then

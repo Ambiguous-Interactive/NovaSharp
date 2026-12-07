@@ -24708,20 +24708,6 @@
       "expects_error": false
     },
     {
-      "path": "IoModuleTUnitTests/DefaultFilesReportFilesTheyCannotOpenOrWrite.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:238",
-      "test": "IoModuleTUnitTests.DefaultFilesReportFilesTheyCannotOpenOrWrite",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "IoReadFormatsTUnitTests/FilesThatCannotBeReadReportErrors.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:395",
       "test": "IoReadFormatsTUnitTests.FilesThatCannotBeReadReportErrors",
@@ -24805,6 +24791,20 @@
       "path": "IoModuleTUnitTests/ClosedDefaultFilesRaiseTheVersionMessage.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:693",
       "test": "IoModuleTUnitTests.ClosedDefaultFilesRaiseTheVersionMessage",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/DefaultFilesReportFilesTheyCannotOpenOrWrite.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:238",
+      "test": "IoModuleTUnitTests.DefaultFilesReportFilesTheyCannotOpenOrWrite",
       "lua_versions": [
         "5.1",
         "5.2",
