@@ -129,8 +129,8 @@ configuration. The check fails when:
 - the devcontainer stops resolving Nanocoder, OpenCode, or Codex from npm's `latest` dist-tag as the non-root user
 - container creation/startup no longer performs the configured generated-artifact cleanup
 - Codex, Claude/Copilot/Nanocoder, VS Code, or OpenCode loses its secret-free GitHub MCP definition
-- a named volume mounted under `/home/vscode` has no `vscode`-owned seed in `.devcontainer/Dockerfile`
-- the devcontainer stops keeping Claude Code state in the `novasharp-claude-config` volume, or `containerEnv.CLAUDE_CONFIG_DIR` no longer points at it
+- a named volume mounted under `/home/vscode` has no `vscode`-owned `install -d` seed in `.devcontainer/Dockerfile`
+- the devcontainer stops keeping Claude Code state in the per-devcontainer `novasharp-claude-config-${devcontainerId}` volume, its seed is not mode `0700`, or `containerEnv.CLAUDE_CONFIG_DIR` no longer points at it
 - a tracked shell script asks git for the repository root from its own directory; hooks in linked worktrees export `GIT_DIR`, so `git rev-parse --show-toplevel` returns that directory instead
 
 `test_check_tooling_consistency.py` unit-tests the home-volume and script-root

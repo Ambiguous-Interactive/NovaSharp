@@ -117,3 +117,4 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#300](https://github.com/Ambiguous-Interactive/NovaSharp/issues/300),
    [#223](https://github.com/Ambiguous-Interactive/NovaSharp/issues/223),
    [#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99)).
+1. Run `python scripts/test/devcontainer-smoke.py` on a Docker host; its Claude Code state-volume checks have never run.
