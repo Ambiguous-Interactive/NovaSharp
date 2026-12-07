@@ -28,6 +28,10 @@ local out = {
   try(f.seek, f, 'set', '0x2'),
   try(f.seek, f, 'cur', ' 1 '),
   try(f.setvbuf, f, 'no', '0x10'),
+  -- Other strings fail even where .NET would parse them, as lua_tonumber rejects them.
+  try(f.seek, f, 'set', '1,0'),
+  try(f.seek, f, 'set', '(1)'),
+  try(f.setvbuf, f, 'no', '1-'),
 }
 f:close()
 local summary = table.concat(out, ';')

@@ -354,7 +354,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <c>f_setvbuf</c> do: Lua 5.1 truncates a float, 5.2 rejects one with
         /// <paramref name="legacyMessage"/>, and 5.3 and later require an integer
         /// representation. A string converts with the version's numeral grammar, as
-        /// <c>lua_tonumber</c> does, so <c>"0x10"</c> is 16.
+        /// <c>lua_tonumber</c> does, so <c>"0x10"</c> is 16 and <c>"1,0"</c> is not a number.
         /// </summary>
         private static long GetOptionalInteger(
             ScriptExecutionContext executionContext,
@@ -377,12 +377,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             LuaNumber? converted = value.CastToLuaNumber(version);
             LuaValue number = converted.HasValue
                 ? LuaValue.NewNumber(converted.Value)
-                : value.CheckType(
-                    name,
-                    DataType.Number,
-                    argumentIndex,
-                    TypeValidationOptions.AutoConvert
-                );
+                : value.CheckType(name, DataType.Number, argumentIndex);
             if (version >= LuaCompatibilityVersion.Lua53)
             {
                 return LuaNumberHelpers.ToLongWithValidation(

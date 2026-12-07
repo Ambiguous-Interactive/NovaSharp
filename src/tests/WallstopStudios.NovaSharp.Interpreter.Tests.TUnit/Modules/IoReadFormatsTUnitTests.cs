@@ -363,6 +363,10 @@ local out = {
   try(f.seek, f, 'set', '0x2'),
   try(f.seek, f, 'cur', ' 1 '),
   try(f.setvbuf, f, 'no', '0x10'),
+  -- Other strings fail even where .NET would parse them, as lua_tonumber rejects them.
+  try(f.seek, f, 'set', '1,0'),
+  try(f.seek, f, 'set', '(1)'),
+  try(f.setvbuf, f, 'no', '1-'),
 }
 f:close()
 local summary = table.concat(out, ';')
@@ -377,15 +381,15 @@ return summary
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 =>
-                    "error:invalid option;error:invalid option;ab;;cdef;1;2;error:number expected, got string;true;2;3;true",
+                    "error:invalid option;error:invalid option;ab;;cdef;1;2;error:number expected, got string;true;2;3;true;error:number expected, got string;error:number expected, got string;error:number expected, got string",
                 LuaCompatibilityVersion.Lua52 =>
-                    "error:invalid option;error:invalid option;ab;;error:block too big;error:not an integer in proper range;2;error:number expected, got string;true;2;3;true",
+                    "error:invalid option;error:invalid option;ab;;error:block too big;error:not an integer in proper range;2;error:number expected, got string;true;2;3;true;error:number expected, got string;error:number expected, got string;error:number expected, got string",
                 LuaCompatibilityVersion.Lua53 =>
-                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory for buffer allocation;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true",
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory for buffer allocation;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true;error:number expected, got string;error:number expected, got string;error:number expected, got string",
                 LuaCompatibilityVersion.Lua54 =>
-                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true",
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:not enough memory;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true;error:number expected, got string;error:number expected, got string;error:number expected, got string",
                 _ =>
-                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:resulting string too large;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true",
+                    "error:string expected, got table;error:string expected, got boolean;error:number has no integer representation;error:number has no integer representation;error:resulting string too large;error:number has no integer representation;2;error:number expected, got string;error:number has no integer representation;2;3;true;error:number expected, got string;error:number expected, got string;error:number expected, got string",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }
