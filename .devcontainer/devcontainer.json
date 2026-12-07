@@ -32,8 +32,8 @@
         // Cache NuGet packages; ensure-nuget-cache.sh repairs old volumes.
         "source=novasharp-nuget-cache,target=/home/vscode/.nuget,type=volume",
         // Keep Claude Code logins, settings, memory, and transcripts. The
-        // devcontainerId suffix survives rebuilds but keeps each checkout's
-        // login private from other checkouts and users on one Docker engine.
+        // devcontainerId suffix survives rebuilds and stops other checkouts from
+        // mounting this login automatically; it is not access control.
         "source=novasharp-claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
     ],
     // VS Code customizations

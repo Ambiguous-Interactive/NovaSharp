@@ -130,6 +130,18 @@ class ScriptRootResolutionTests(unittest.TestCase):
         )
         self.assertEqual(MODULE.script_dir_git_root_lines(script), [2, 3])
 
+    def test_flags_lookups_after_a_standalone_cd_into_the_script_directory(self) -> None:
+        script = (
+            'cd "$script_dir"\n'
+            "# comment lines do not change directory\n"
+            'repo_root="$(git rev-parse --show-toplevel)"\n'
+            "pushd -- ${script_dir} >/dev/null && true\n"
+            "top=$(git rev-parse --show-toplevel)\n"
+            'cd "$repo_root"\n'
+            'root="$(git rev-parse --show-toplevel)"\n'
+        )
+        self.assertEqual(MODULE.script_dir_git_root_lines(script), [3, 5])
+
     def test_allows_path_based_roots_comments_and_cwd_lookups(self) -> None:
         script = (
             "# Never run git rev-parse --show-toplevel from script_dir in a hook.\n"

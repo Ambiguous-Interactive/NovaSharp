@@ -347,12 +347,21 @@ moves `.claude.json` (user MCP servers, project trust, onboarding state) from
 `/home/vscode/.claude.json` into the volume. Because it is container
 environment, `docker exec` sessions see it too.
 
-`${devcontainerId}` is stable across rebuilds of one checkout, but differs
-between checkouts and host users, so no other devcontainer on the same Docker
-engine can mount this login. The image seeds the mount point as
-`vscode`-owned mode `0700`, and Docker copies that owner and mode into a new
-volume. `claude-zai` keeps its separate `~/.claude-zai` state outside the
-volume, so that state is still lost on rebuild.
+`${devcontainerId}` is stable across rebuilds of one checkout but differs
+between checkouts, so other NovaSharp devcontainers do not mount this login
+automatically. That is scoping, not access control: anyone who can use the
+Docker engine can mount any volume, and root in a container can read it. Use
+separate Docker engines for users who must not share credentials. The image
+seeds the mount point as `vscode`-owned mode `0700`, and Docker copies that
+owner and mode into a new volume. `claude-zai` keeps its separate
+`~/.claude-zai` state outside the volume, so that state is still lost on
+rebuild.
+
+Docker applies the image seed only to an empty volume. After the host user's
+UID changes, `ensure-claude-config.sh` runs during container creation and start,
+hands the existing state to the current runtime UID through passwordless `sudo`,
+and restores mode `0700`. Without `sudo`, it prints the manual repair and lets
+the rest of the container start.
 
 A rebuild that first adds the volume starts it empty. Before that rebuild, copy
 `~/.claude/settings.json`, `~/.claude/projects/*/memory/`, and
@@ -361,13 +370,14 @@ Afterwards, sign in again, copy the first two back to the same paths, put
 `.claude.json` at `~/.claude/.claude.json`, and delete the backup. Do not copy
 `.credentials.json`: it holds OAuth tokens, and the workspace is host-visible.
 
-If the volume becomes unusable, for example after the host user's UID changes,
-Claude Code reports that its config directory is not writable. To sign out and
-discard all Claude Code state, stop the container, remove its volume, and
+To sign out and discard all Claude Code state, remove every container that uses
+the volume (a stopped container still holds it), remove the volume, and
 rebuild:
 
 ```bash
 docker volume ls --filter name=novasharp-claude-config-
+docker ps -a --filter volume=novasharp-claude-config-<devcontainer-id>
+docker rm -f <container-id>
 docker volume rm novasharp-claude-config-<devcontainer-id>
 ```
 

@@ -138,8 +138,8 @@ rules against temporary inputs and the repository's own files.
 
 The check also runs `test-devcontainer-lifecycle.sh`, a network-free harness that
 covers strict and offline npm failures, broken CLI fallbacks, permission checks,
-exact retention boundaries, source preservation, and the legacy build-cache
-exception. When Docker is available, `test-devcontainer-build-cache.sh` also
+the NuGet and Claude Code volume repair guards, exact retention boundaries,
+source preservation, and the legacy build-cache exception. When Docker is available, `test-devcontainer-build-cache.sh` also
 performs a primed-cache rebuild and proves that Docker's no-cache option does
 not report cached steps.
 

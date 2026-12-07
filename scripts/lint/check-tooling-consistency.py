@@ -748,14 +748,27 @@ def check_github_mcp_configs(violations: list[str]) -> None:
 
 
 def script_dir_git_root_lines(text: str) -> list[int]:
-    """Return lines that ask git for the repository root from the script's own directory."""
-    return [
-        line_number
-        for line_number, line in enumerate(text.splitlines(), start=1)
-        if not line.lstrip().startswith("#")
-        and re.search(r"\bscript_dir\b", line)
-        and re.search(r"\brev-parse\s+--show-toplevel\b", line)
-    ]
+    """Return lines that ask git for the repository root from the script's own directory.
+
+    Covers one-line lookups that mention `script_dir` and lookups that follow a
+    standalone `cd` or `pushd` into it.
+    """
+    flagged: list[int] = []
+    in_script_dir = False
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if re.search(r"\brev-parse\s+--show-toplevel\b", stripped) and (
+            in_script_dir or re.search(r"\bscript_dir\b", stripped)
+        ):
+            flagged.append(line_number)
+        directory_change = re.match(r"(?:cd|pushd|popd)\b(.*)", stripped)
+        if directory_change:
+            in_script_dir = bool(
+                re.match(r'\s+(?:--\s+)?"?\$\{?script_dir\}?"?(?:\s|$|;|&)', directory_change.group(1))
+            )
+    return flagged
 
 
 def check_shell_repo_root_resolution(violations: list[str]) -> None:
