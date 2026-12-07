@@ -135,7 +135,9 @@ jobs:
         run: ./scripts/ci/check-shell-python-invocation.sh
         shell: bash
       - name: Enforce tooling setup consistency
-        run: ./scripts/ci/check-tooling-consistency.sh
+        run: |
+          python3 scripts/lint/test_check_tooling_consistency.py
+          ./scripts/ci/check-tooling-consistency.sh
         shell: bash
       - name: Enforce inactive-branch VM hot-path allocation guard
         run: ./scripts/ci/check-vm-hotpath-allocations.sh

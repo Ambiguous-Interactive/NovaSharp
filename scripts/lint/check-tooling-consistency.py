@@ -36,6 +36,10 @@ SHARED_MCP_CONFIG = REPO_ROOT / ".mcp.json"
 VSCODE_MCP_CONFIG = REPO_ROOT / ".vscode" / "mcp.json"
 OPENCODE_CONFIG = REPO_ROOT / "opencode.json"
 
+DEVCONTAINER_USER_HOME = "/home/vscode"
+CLAUDE_CONFIG_VOLUME = "novasharp-claude-config"
+CLAUDE_CONFIG_HOME = f"{DEVCONTAINER_USER_HOME}/.claude"
+
 GITHUB_MCP_SERVER_NAME = "github-mcp-server"
 GITHUB_MCP_URL = "https://api.githubcopilot.com/mcp/"
 GITHUB_MCP_TOKEN_ENV = "GITHUB_PERSONAL_ACCESS_TOKEN"
@@ -410,22 +414,6 @@ def check_devcontainer_nuget_cache(violations: list[str]) -> None:
             "so ownership repair survives updateRemoteUserUID."
         )
 
-    dockerfile = read_text(DEVCONTAINER_DOCKERFILE)
-    dockerfile_instructions = "\n".join(
-        line for line in dockerfile.splitlines() if not line.lstrip().startswith("#")
-    )
-    seed_pattern = (
-        r"^\s*RUN\s+install\s+-d\b"
-        r"(?=[^\n]*\s-o\s+vscode\b)"
-        r"(?=[^\n]*\s-g\s+vscode\b)"
-        r"[^\n]*/home/vscode/\.nuget\b"
-    )
-    if not re.search(seed_pattern, dockerfile_instructions, flags=re.MULTILINE):
-        violations.append(
-            f"{repo_path(DEVCONTAINER_DOCKERFILE)} must seed /home/vscode/.nuget with "
-            "vscode ownership so Docker initializes new named volumes correctly."
-        )
-
     devcontainer = strip_jsonc_comments(read_text(DEVCONTAINER_JSON))
     if not re.search(r'\btarget=/home/vscode/\.nuget(?:,|")', devcontainer):
         violations.append(
@@ -456,6 +444,77 @@ def check_devcontainer_nuget_cache(violations: list[str]) -> None:
                 f"{repo_path(lifecycle_path)} must repair the NuGet cache volume "
                 f"before its first dotnet command."
             )
+
+
+def devcontainer_named_volumes(config: dict) -> dict[str, str]:
+    """Map each named-volume mount target in a devcontainer config to its source."""
+    volumes: dict[str, str] = {}
+    for mount in config.get("mounts", []):
+        if isinstance(mount, str):
+            fields = dict(part.split("=", 1) for part in mount.split(",") if "=" in part)
+        elif isinstance(mount, dict):
+            fields = {key: str(value) for key, value in mount.items()}
+        else:
+            continue
+        target = fields.get("target") or fields.get("dst") or fields.get("destination")
+        source = fields.get("source") or fields.get("src")
+        if fields.get("type") == "volume" and target and source:
+            volumes[target.rstrip("/")] = source
+    return volumes
+
+
+def dockerfile_seeds_vscode_directory(dockerfile: str, path: str) -> bool:
+    """Return whether a RUN instruction creates `path` with vscode ownership."""
+    for instruction in dockerfile_instructions(dockerfile):
+        if not re.match(r"RUN\s", instruction):
+            continue
+        for command in re.split(r"\s*(?:&&|;)\s*", instruction[3:].strip()):
+            tokens = command.split()
+            if (
+                tokens[:2] == ["install", "-d"]
+                and path in tokens
+                and re.search(r"(?:^|\s)-o\s+vscode(?:\s|$)", command)
+                and re.search(r"(?:^|\s)-g\s+vscode(?:\s|$)", command)
+            ):
+                return True
+    return False
+
+
+def check_devcontainer_home_volumes(violations: list[str]) -> None:
+    try:
+        config = json.loads(strip_jsonc_comments(read_text(DEVCONTAINER_JSON)))
+    except json.JSONDecodeError as exc:
+        violations.append(
+            f"{repo_path(DEVCONTAINER_JSON)} must be JSON apart from whole-line // comments: {exc}"
+        )
+        return
+
+    volumes = devcontainer_named_volumes(config)
+    dockerfile = read_text(DEVCONTAINER_DOCKERFILE)
+    for target, source in sorted(volumes.items()):
+        if not target.startswith(f"{DEVCONTAINER_USER_HOME}/"):
+            continue
+        if not dockerfile_seeds_vscode_directory(dockerfile, target):
+            violations.append(
+                f"{repo_path(DEVCONTAINER_DOCKERFILE)} must seed {target} with "
+                f"`install -d -o vscode -g vscode {target}` so Docker initializes the "
+                f"{source} volume for vscode instead of root:root."
+            )
+
+    if volumes.get(CLAUDE_CONFIG_HOME) != CLAUDE_CONFIG_VOLUME:
+        violations.append(
+            f"{repo_path(DEVCONTAINER_JSON)} must mount the {CLAUDE_CONFIG_VOLUME} named "
+            f"volume at {CLAUDE_CONFIG_HOME} so Claude Code logins, settings, and memory "
+            "survive container rebuilds."
+        )
+
+    container_env = config.get("containerEnv")
+    if not isinstance(container_env, dict) or container_env.get("CLAUDE_CONFIG_DIR") != CLAUDE_CONFIG_HOME:
+        violations.append(
+            f"{repo_path(DEVCONTAINER_JSON)} must set containerEnv.CLAUDE_CONFIG_DIR to "
+            f"{CLAUDE_CONFIG_HOME}; otherwise Claude Code keeps .claude.json in the "
+            "unpersisted home directory."
+        )
 
 
 def check_devcontainer_lifecycle_behavior(violations: list[str]) -> None:
@@ -715,6 +774,7 @@ def main() -> int:
     check_devcontainer_npm_tooling(violations)
     check_devcontainer_artifact_cleanup(violations)
     check_devcontainer_nuget_cache(violations)
+    check_devcontainer_home_volumes(violations)
     check_devcontainer_lifecycle_behavior(violations)
     check_devcontainer_build_cache_behavior(violations)
     check_devcontainer_ai_backends(violations)

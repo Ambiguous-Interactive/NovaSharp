@@ -337,6 +337,33 @@ docker volume rm novasharp-nuget-cache
 
 `docker volume rm` fails while a container is still using the volume.
 
+## Claude Code state volume
+
+The container's home directory is recreated from the image on every rebuild.
+`novasharp-claude-config` is mounted at `/home/vscode/.claude` so native Claude
+Code keeps its login, user settings, auto-memory, transcripts, and plugins.
+`containerEnv` also sets `CLAUDE_CONFIG_DIR` to that path, which moves
+`.claude.json` from `/home/vscode/.claude.json` into the volume. Because it is
+container environment, `docker exec` sessions see it too.
+
+The image seeds the mount point as `vscode`-owned mode `0700`, so Docker
+initializes a new volume privately for the non-root user. The volume name is
+fixed: every NovaSharp devcontainer on one Docker engine shares this state.
+`claude-zai` sets its own `CLAUDE_CONFIG_DIR` (`~/.claude-zai`) and does not
+use the volume.
+
+A rebuild that first adds the volume starts it empty. Before that rebuild, copy
+anything worth keeping, such as `~/.claude/settings.json` and
+`~/.claude/projects/*/memory/`, to an ignored workspace folder like
+`.claude/home-backup/`, then copy it back afterwards.
+
+To sign out and discard all Claude Code state, stop every container that uses
+the volume, remove it, and rebuild:
+
+```bash
+docker volume rm novasharp-claude-config
+```
+
 ## Generated artifact retention
 
 Container creation removes all ignored build output under `artifacts/`,

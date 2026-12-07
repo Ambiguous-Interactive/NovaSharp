@@ -129,6 +129,11 @@ configuration. The check fails when:
 - the devcontainer stops resolving Nanocoder, OpenCode, or Codex from npm's `latest` dist-tag as the non-root user
 - container creation/startup no longer performs the configured generated-artifact cleanup
 - Codex, Claude/Copilot/Nanocoder, VS Code, or OpenCode loses its secret-free GitHub MCP definition
+- a named volume mounted under `/home/vscode` has no `vscode`-owned seed in `.devcontainer/Dockerfile`
+- the devcontainer stops keeping Claude Code state in the `novasharp-claude-config` volume, or `containerEnv.CLAUDE_CONFIG_DIR` no longer points at it
+
+`test_check_tooling_consistency.py` unit-tests the home-volume rules against
+temporary devcontainer configurations and the repository's own files.
 
 The check also runs `test-devcontainer-lifecycle.sh`, a network-free harness that
 covers strict and offline npm failures, broken CLI fallbacks, permission checks,
@@ -149,6 +154,7 @@ project-specific credentials. On Windows, run
 the configured host command from a spaced path and check the native ACLs.
 
 ```bash
+python scripts/lint/test_check_tooling_consistency.py
 python scripts/lint/check-tooling-consistency.py
 ```
 
