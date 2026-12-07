@@ -25,6 +25,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <summary>True when the userdata reads from its stream.</summary>
         protected bool _isInputMode;
 
+        /// <summary>True when the userdata was opened for writing.</summary>
+        private bool _canWrite;
+
         /// <summary>AutoFlush mode applied when a deferred writer is created.</summary>
         private bool _autoFlush = true;
 
@@ -60,6 +63,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamReaderInstance = reader;
             _streamWriterInstance = writer;
             _isInputMode = reader != null;
+            _canWrite = writer != null;
             _autoFlush = writer == null || writer.AutoFlush;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
@@ -78,6 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _streamReaderInstance = null;
             _streamWriterInstance = null;
             _isInputMode = isInputMode;
+            _canWrite = !isInputMode;
             _logicalPosition =
                 _streamInstance != null && _streamInstance.CanSeek ? _streamInstance.Position : 0;
             _isBinaryMode = isBinaryMode;
@@ -136,6 +141,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <inheritdoc />
+        protected override bool CanRead => _isInputMode;
+
+        /// <inheritdoc />
+        protected override bool CanWrite => _canWrite;
+
+        /// <inheritdoc />
         protected override bool Eof()
         {
             CheckFileIsNotClosed();
@@ -162,13 +173,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <inheritdoc />
-        protected override string ReadLine()
+        protected override string ReadLine(bool keepNewline)
         {
             CheckFileIsNotClosed();
 
             using Utf16ValueStringBuilder line = ZStringBuilder.Create();
             bool readAny = false;
             bool reachedEof = false;
+            bool readNewline = false;
 
             while (true)
             {
@@ -184,6 +196,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 if (current == '\n')
                 {
                     ReadBuffer(1);
+                    readNewline = true;
                     break;
                 }
 
@@ -194,6 +207,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     {
                         ReadBuffer(1);
                     }
+                    readNewline = true;
                     break;
                 }
 
@@ -210,6 +224,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (!readAny && line.Length == 0 && reachedEof)
             {
                 return null;
+            }
+
+            if (keepNewline && readNewline)
+            {
+                line.Append('\n');
             }
 
             return line.ToString();

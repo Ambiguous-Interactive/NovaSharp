@@ -29,8 +29,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             StandardIoFileUserDataBase file = StandardIoFileUserDataBase.CreateInputStream(stream);
             ScriptExecutionContext context = CreateExecutionContext();
 
-            LuaValue firstLine = file.Read(context, TestHelpers.CreateArguments());
-            LuaValue eof = file.Read(context, TestHelpers.CreateArguments());
+            LuaValue firstLine = file.Read(
+                context,
+                new CallbackArgumentsView(TestHelpers.CreateArguments()),
+                0
+            );
+            LuaValue eof = file.Read(
+                context,
+                new CallbackArgumentsView(TestHelpers.CreateArguments()),
+                0
+            );
 
             await Assert.That(firstLine.String).IsEqualTo("first");
             await Assert.That(eof.IsNil).IsTrue();
@@ -48,14 +56,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(closeResult.Type).IsEqualTo(DataType.Tuple);
             await Assert.That(closeResult.Tuple[0].IsNil).IsTrue();
             await Assert.That(closeResult.Tuple[1].String).Contains("cannot close standard file");
-            await Assert.That(closeResult.Tuple[2].Number).IsEqualTo(-1);
+            await Assert.That(closeResult.Tuple.Length).IsEqualTo(2);
 
+            LuaValue handle = FileUserDataDescriptor.CreateValue(context.Script, file);
             LuaValue writeResult = file.Write(
                 context,
-                TestHelpers.CreateArguments(LuaValue.NewString("payload"))
+                new CallbackArgumentsView(
+                    TestHelpers.CreateArguments(LuaValue.NewString("payload"))
+                ),
+                0,
+                handle
             );
 
-            await Assert.That(writeResult.Type).IsEqualTo(DataType.UserData);
+            await Assert.That(writeResult).IsEqualTo(handle);
             await Assert.That(file.Flush()).IsTrue();
 
             stream.Position = 0;

@@ -810,6 +810,12 @@ namespace WallstopStudios.NovaSharp.Interpreter
         internal global::NovaSharp.LuaEngine FacadeEngine { get; set; }
 
         /// <summary>
+        /// Gets or sets this script's function values for the <c>io</c> library's file methods,
+        /// which <see cref="CoreLib.IO.FileUserDataDescriptor"/> creates on first use.
+        /// </summary>
+        internal LuaValue[] FileMethods { get; set; }
+
+        /// <summary>
         /// Throws when the public facade lifetime associated with this script has ended.
         /// </summary>
         internal void ThrowIfDisposed()

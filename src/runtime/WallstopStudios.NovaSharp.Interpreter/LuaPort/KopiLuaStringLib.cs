@@ -475,14 +475,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
         }
 
+        /// <summary>
+        /// Matches pattern <paramref name="p"/> at <paramref name="s"/>, as reference Lua's
+        /// <c>match</c> does. Like Lua 5.2 and later, it limits the recursion depth rather than
+        /// the number of steps, so each call gives its level back when it returns, and an item
+        /// that matches nothing costs no level. Lua 5.1 has no limit; NovaSharp keeps it there
+        /// too, because a deeper .NET stack cannot be caught.
+        /// </summary>
         private static CharPtr Match(MatchState ms, CharPtr s, CharPtr p)
         {
-            s = new CharPtr(s);
-            p = new CharPtr(p);
             if (ms.matchdepth-- == 0)
             {
                 LuaLError(ms.l, "pattern too complex");
             }
+
+            CharPtr result = MatchStep(ms, s, p);
+            ms.matchdepth++;
+            return result;
+        }
+
+        private static CharPtr MatchStep(MatchState ms, CharPtr s, CharPtr p)
+        {
+            s = new CharPtr(s);
+            p = new CharPtr(p);
 
             init: /* using goto's to optimize tail recursion */
             switch (p[0])
@@ -582,6 +597,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                                     }
                                     case '*':
                                     { /* 0 or more repetitions */
+                                        // An item that matches nothing here is skipped without recursing, as in
+                                        // reference Lua, so it costs no depth.
+                                        if (m == 0)
+                                        {
+                                            p = ep + 1;
+                                            goto init;
+                                        }
+
                                         return max_expand(ms, s, p, ep);
                                     }
                                     case '+':
@@ -590,6 +613,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                                     }
                                     case '-':
                                     { /* 0 or more repetitions (minimum) */
+                                        if (m == 0)
+                                        {
+                                            p = ep + 1;
+                                            goto init;
+                                        }
+
                                         return min_expand(ms, s, p, ep);
                                     }
                                     default:
@@ -644,6 +673,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                             }
                             case '*':
                             { /* 0 or more repetitions */
+                                // An item that matches nothing here is skipped without recursing, as in
+                                // reference Lua, so it costs no depth.
+                                if (m == 0)
+                                {
+                                    p = ep + 1;
+                                    goto init;
+                                }
+
                                 return max_expand(ms, s, p, ep);
                             }
                             case '+':
@@ -652,6 +689,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                             }
                             case '-':
                             { /* 0 or more repetitions (minimum) */
+                                if (m == 0)
+                                {
+                                    p = ep + 1;
+                                    goto init;
+                                }
+
                                 return min_expand(ms, s, p, ep);
                             }
                             default:

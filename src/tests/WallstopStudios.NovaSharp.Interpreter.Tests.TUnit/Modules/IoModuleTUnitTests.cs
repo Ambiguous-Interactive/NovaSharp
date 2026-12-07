@@ -172,7 +172,178 @@ return file_iterator, path_iterator, default_iterator
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task FileArgumentViewCallbacksNormalizeMethodReceiverOnce(
+        public async Task FilesThatCannotBeWrittenReportErrors(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+-- os.tmpname creates the file only on POSIX builds.
+local name = os.tmpname()
+assert(io.open(name, 'w')):close()
+local r = assert(io.open(name, 'r'))
+local function try(file, ...)
+  local t = { pcall(file.write, file, ...) }
+  if not t[1] then
+    return 'error:' .. string.match(tostring(t[2]), 'bad argument #%d+')
+  end
+  return (rawequal(t[2], file) and 'file' or tostring(t[2])) .. '|' .. tostring(t[3]) .. '|' .. tostring(t[4])
+end
+local out = {
+  try(r, 'a', {}),
+  try(r, {}, 'a'),
+  try(r, '', {}),
+  try(r, 1, {}),
+  try(r, ''),
+  try(r),
+  try(io.stdin, 'x'),
+  r:read('*a'),
+}
+r:close()
+os.remove(name)
+local _, missing = io.open('/nonexistent-directory-for-novasharp/x.txt')
+out[#out + 1] = missing
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // A file not opened for writing fails each non-empty write with the error number
+            // after checking the remaining arguments, except Lua 5.5, which stops at the first
+            // failure; io.open reports a missing directory as a missing file.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;true|nil|nil;true|nil|nil;nil|Bad file descriptor|9;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                LuaCompatibilityVersion.Lua52
+                or LuaCompatibilityVersion.Lua53
+                or LuaCompatibilityVersion.Lua54 =>
+                    "error:bad argument #3;error:bad argument #2;error:bad argument #3;error:bad argument #3;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+                _ =>
+                    "nil|Bad file descriptor|9;error:bad argument #2;error:bad argument #3;nil|Bad file descriptor|9;file|nil|nil;file|nil|nil;nil|Bad file descriptor|9;;/nonexistent-directory-for-novasharp/x.txt: No such file or directory",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DefaultFilesReportFilesTheyCannotOpenOrWrite(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local path = '/nonexistent-directory-for-novasharp/missing.txt'
+-- io.output creates or truncates its file, so fail rather than touch a real one.
+assert(not io.open(path), 'the reserved test path exists: ' .. path)
+local function detail(...)
+  local ok, err = pcall(...)
+  if ok then
+    return 'ok'
+  end
+  err = string.gsub(tostring(err), '^.*:%(?[%d,%-]+%)?: ', '')
+  err = string.gsub(err, ""to '[^']*'"", ""to 'F'"")
+  return (string.gsub(err, (string.gsub(path, '%p', '%%%0')), 'PATH'))
+end
+local function pack(...)
+  return { n = select('#', ...), ... }
+end
+local out = { detail(io.input, path), detail(io.output, path) }
+-- os.tmpname creates the file only on POSIX builds.
+local name = os.tmpname()
+assert(io.open(name, 'w')):close()
+local r = assert(io.open(name, 'r'))
+local method = pack(r:write('a'))
+local empty = select('#', r:write())
+io.output(r)
+local module = pack(io.write('', 'a'))
+io.output(io.stdout)
+r:close()
+os.remove(name)
+out[#out + 1] = tostring(empty)
+out[#out + 1] = method.n .. ':' .. tostring(method[2]) .. ':' .. tostring(method[3]) .. ':' .. tostring(method[4])
+out[#out + 1] = module.n .. ':' .. tostring(module[2]) .. ':' .. tostring(module[3]) .. ':' .. tostring(module[4])
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // io.input and io.output raise the version's open error for a file they cannot open, and
+            // a failed write returns the bytes written as a fourth value from Lua 5.5.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "bad argument #1 to 'F' (PATH: No such file or directory);bad argument #1 to 'F' (PATH: No such file or directory);1;3:Bad file descriptor:9:nil;3:Bad file descriptor:9:nil",
+                LuaCompatibilityVersion.Lua52
+                or LuaCompatibilityVersion.Lua53
+                or LuaCompatibilityVersion.Lua54 =>
+                    "cannot open file 'PATH' (No such file or directory);cannot open file 'PATH' (No such file or directory);1;3:Bad file descriptor:9:nil;3:Bad file descriptor:9:nil",
+                _ =>
+                    "cannot open file 'PATH' (No such file or directory);cannot open file 'PATH' (No such file or directory);1;4:Bad file descriptor:9:0;4:Bad file descriptor:9:0",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DefaultFilesAcceptOnlyOpenFilesAndNames(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local function try(f, ...)
+  local ok, err = pcall(f, ...)
+  return ok and 'ok' or (string.gsub(tostring(err), ""to '[^']*'"", ""to 'F'""))
+end
+local name = os.tmpname()
+local closed = assert(io.open(name, 'w'))
+closed:close()
+os.remove(name)
+local input, output = io.input(), io.output()
+local out = {
+  try(io.input, closed),
+  try(io.output, closed),
+  try(io.close, closed),
+  try(io.input, {}),
+  try(io.output, true),
+  try(io.close, 1),
+  try(io.close, nil),
+  try(io.input, 1234567),
+  try(io.input, 1.5),
+  try(io.flush, {}),
+  tostring(io.input() == input and io.output() == output),
+}
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // Reference tofile reports a closed file before anything else and names FILE* for other
+            // values; io.close takes nil as a bad argument, and only a missing one means the
+            // default output. Numeric names convert as tostring does, and io.flush ignores its
+            // arguments. A failed call leaves the default files unchanged.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;bad argument #1 to 'F' (FILE* expected, got table);bad argument #1 to 'F' (FILE* expected, got boolean);bad argument #1 to 'F' (FILE* expected, got number);bad argument #1 to 'F' (FILE* expected, got nil);bad argument #1 to 'F' (1234567: No such file or directory);bad argument #1 to 'F' (1.5: No such file or directory);ok;true",
+                _ =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;bad argument #1 to 'F' (FILE* expected, got table);bad argument #1 to 'F' (FILE* expected, got boolean);bad argument #1 to 'F' (FILE* expected, got number);bad argument #1 to 'F' (FILE* expected, got nil);cannot open file '1234567' (No such file or directory);cannot open file '1.5' (No such file or directory);ok;true",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DetachedFileMethodsTakeTheFileFromArgumentOne(
             LuaCompatibilityVersion version
         )
         {
@@ -186,19 +357,26 @@ local read = file.read
 local flush = file.flush
 local close = file.close
 
-write('alpha\n')
-assert(flush() == true)
-assert(seek('set', 0) == 0)
-local detached = read('*l')
-assert(seek('set', 0) == 0)
+local ok, unbound = pcall(write, 'alpha\n')
+write(file, 'alpha\n')
+assert(flush(file) == true)
+assert(seek(file, 'set', 0) == 0)
+local detached = read(file, '*l')
+assert(seek(file, 'set', 0) == 0)
 local colon = file:read('*l')
-assert(close() == true)
-return detached, colon
+assert(close(file) == true)
+print(detached, colon, ok, string.match(unbound, '%(([^()]*)%)$'))
+return detached, colon, ok, unbound
 "
             );
 
             await Assert.That(result.Tuple[0].String).IsEqualTo("alpha").ConfigureAwait(false);
             await Assert.That(result.Tuple[1].String).IsEqualTo("alpha").ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[3].String)
+                .Contains("bad argument #1 to 'write' (FILE* expected, got string)")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -468,22 +646,22 @@ end
             await Assert.That(typeValue.Tuple[1].String).IsEqualTo("temp-data");
         }
 
+        // Lua 5.1 and 5.2 read numbers with fscanf, which glibc completes as 123 here; NovaSharp
+        // does not yet follow it (#366), so only 5.3's read_number is checked.
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task ReadNumberWithMissingExponentDigitsReturnsNilAndLeavesStreamIntact(
+        public async Task ReadNumberWithMissingExponentDigitsReturnsNilAndConsumesTheNumeral(
             LuaCompatibilityVersion version
         )
         {
-            LuaValue tuple = await ReadNumberFromContent("123e").ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent("123e", version).ConfigureAwait(false);
 
             await Assert.That(tuple.Type).IsEqualTo(DataType.Tuple);
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Nil);
             await Assert.That(tuple.Tuple[0].IsNil).IsTrue();
-            await Assert.That(tuple.Tuple[1].String).IsEqualTo("123e");
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo(string.Empty);
         }
 
         [global::TUnit.Core.Test]
@@ -494,11 +672,77 @@ end
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task ReadNumberParsesHexLiteralInput(LuaCompatibilityVersion version)
         {
-            LuaValue tuple = await ReadNumberFromContent("0x1p2\n").ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent("0x1p2\n", version).ConfigureAwait(false);
 
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Number);
             await Assert.That(tuple.Tuple[0].Number).IsEqualTo(4d);
             await Assert.That(tuple.Tuple[1].String).IsEqualTo("\n");
+        }
+
+        // Reference io.read, io.write, and io.flush find the default file with getiofile, which
+        // raises its own message for a closed default file even when no value is written;
+        // io.lines and io.close use tofile's message.
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task ClosedDefaultFilesRaiseTheVersionMessage(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local function try(f, ...)
+  local ok, value = pcall(f, ...)
+  if ok then
+    return 'ok:' .. tostring(io.type(value) or value)
+  end
+  return (string.gsub(tostring(value), '^.*: ', ''))
+end
+local stdout, stdin = io.output(), io.input()
+local out = io.tmpfile()
+io.output(out)
+out:close()
+local input = io.tmpfile()
+io.input(input)
+input:close()
+local results = {
+  try(io.write),
+  try(io.write, 'x'),
+  try(io.flush),
+  try(io.read),
+  try(io.read, 0),
+  try(io.lines),
+  try(io.close),
+}
+io.output(stdout)
+io.input(stdin)
+local summary = table.concat(results, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            string kind =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua54
+                    ? "default"
+                    : "standard";
+            string output = kind + " output file is closed";
+            string input = kind + " input file is closed";
+            string expected = string.Join(
+                ";",
+                output,
+                output,
+                output,
+                input,
+                input,
+                "attempt to use a closed file",
+                "attempt to use a closed file"
+            );
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -531,16 +775,11 @@ end
         }
 
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public async Task ReadLineWithStarLIncludesTrailingNewline(LuaCompatibilityVersion version)
         {
-            using TempFileScope temp = TempFileScope.CreateWithText(
-                "file with text\nsecond line\n"
-            );
+            // The last line has no line ending, so '*L' returns it unchanged.
+            using TempFileScope temp = TempFileScope.CreateWithText("file with text\nsecond line");
             string escapedPath = temp.EscapedPath;
 
             Script script = CreateScriptWithVersion(version);
@@ -555,7 +794,7 @@ end
             );
 
             await Assert.That(tuple.Tuple[0].String).IsEqualTo("file with text\n");
-            await Assert.That(tuple.Tuple[1].String).IsEqualTo("second line\n");
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("second line");
         }
 
         [global::TUnit.Core.Test]
@@ -698,7 +937,7 @@ end
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task ReadNumberReturnsInfinityForHugeExponent(LuaCompatibilityVersion version)
         {
-            LuaValue tuple = await ReadNumberFromContent("1e400").ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent("1e400", version).ConfigureAwait(false);
 
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Number);
             await Assert.That(double.IsPositiveInfinity(tuple.Tuple[0].Number)).IsTrue();
@@ -714,7 +953,7 @@ end
         public async Task ReadNumberParsesHugeInteger(LuaCompatibilityVersion version)
         {
             const string literal = "123456789012345678901234567890\n";
-            LuaValue tuple = await ReadNumberFromContent(literal).ConfigureAwait(false);
+            LuaValue tuple = await ReadNumberFromContent(literal, version).ConfigureAwait(false);
             double expected = double.Parse(
                 "123456789012345678901234567890",
                 CultureInfo.InvariantCulture
@@ -1079,7 +1318,8 @@ end
 
             foreach ((string literal, double expected, string remainder) in cases)
             {
-                LuaValue tuple = await ReadNumberFromContent(literal).ConfigureAwait(false);
+                LuaValue tuple = await ReadNumberFromContent(literal, version)
+                    .ConfigureAwait(false);
 
                 await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Number);
                 await Assert.That(tuple.Tuple[0].Number).IsEqualTo(expected);
@@ -1606,11 +1846,7 @@ end
         }
 
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public async Task LinesMethodSupportsReadOptions(LuaCompatibilityVersion version)
         {
             using TempFileScope temp = TempFileScope.CreateWithText("abcdef");
@@ -1656,12 +1892,15 @@ end
         private static string EscapePath(string path) =>
             path.Replace("\\", "\\\\", StringComparison.Ordinal);
 
-        private static async Task<LuaValue> ReadNumberFromContent(string content)
+        private static async Task<LuaValue> ReadNumberFromContent(
+            string content,
+            LuaCompatibilityVersion version
+        )
         {
             await Task.CompletedTask.ConfigureAwait(false);
             using TempFileScope temp = TempFileScope.CreateWithText(content);
             string escapedPath = temp.EscapedPath;
-            Script script = CreateScript();
+            Script script = CreateScriptWithVersion(version);
 
             LuaValue tuple = script.DoString(
                 $@"

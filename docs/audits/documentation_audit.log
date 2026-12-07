@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 211 undocumented public/internal type declarations.
+Found 202 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -28,16 +28,6 @@ Found 211 undocumented public/internal type declarations.
   - line 1720: missing XML docs for `AsString()`
   - line 1730: missing XML docs for `TryMetaIndex()`
   - line 1736: missing XML docs for `IsTypeCompatible()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/FileUserDataDescriptor.cs
-  - line 27: missing XML docs for `Name`
-  - line 29: missing XML docs for `Type`
-  - line 31: missing XML docs for `Index()`
-  - line 38: missing XML docs for `TryIndex()`
-  - line 181: missing XML docs for `SetIndex()`
-  - line 198: missing XML docs for `AsString()`
-  - line 203: missing XML docs for `MetaIndex()`
-  - line 210: missing XML docs for `TryMetaIndex()`
-  - line 221: missing XML docs for `IsTypeCompatible()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
   - line 14: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
@@ -130,7 +120,7 @@ Found 211 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/UserData.cs
-  - line 660: missing XML docs for `Dispose()`
+  - line 651: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
@@ -198,11 +188,11 @@ Found 211 undocumented public/internal type declarations.
   - line 622: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 641: missing XML docs for `BeginDefaultOptionsScope()`
   - line 771: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2624: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2627: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5171: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5179: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5306: missing XML docs for `Dispose()`
+  - line 2630: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2633: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5177: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5185: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5312: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

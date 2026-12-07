@@ -117,6 +117,29 @@ ______________________________________________________________________
 | **Float precision** (`0.3` vs `0.30...4`) | Display formatting   | NovaSharp must be byte-identical to Lua      |
 | **Version-specific**                      | Feature availability | Check `@lua-versions` metadata               |
 
+**Both-error ratchet changes**: when `--enforce` reports `[CHANGED BOTH_ERROR]`
+because NovaSharp's message moved closer to reference Lua, update only those
+entries' `nova_error_sha256` and `nova_error_excerpt` in
+`docs/testing/lua-error-ratchet.json` from the new `comparison.json`, keeping
+the file's ASCII escapes, then re-run `python3 tools/lua_error_ratchet.py`
+with one `--comparison-file` per version. `--write-baseline` rewrites every
+entry and drops the legacy `nova_error`/`lua_error` text fields.
+
+**Local reference versions**: compare `lua5.4 -v` with the `FULL_VERSION`
+pins in `.github/workflows/tests.yml` before treating a single-version
+mismatch in a fixture your change did not touch as a regression. The
+devcontainer's `lua5.4` 5.4.4 fails `OperationsUseVersionedIndexingAndLength`
+and `GenericForClosingValueFollowsLexicalExitOrder`, which pass against CI's
+5.4.7; confirm such a case by running the fixture through a `main` build, which
+should print the same NovaSharp output.
+
+**Platform-dependent reference output**: CI compares on Linux, Windows, and
+macOS (ARM64). `io` errors take `errno` and `strerror` from the C library,
+5.1/5.2 read numbers with `fscanf`, Windows `os.tmpname` does not create the
+file, and C converts NaN to an integer as the CPU does. Compare only
+platform-independent facts, and assert NovaSharp's exact values in C# through
+a global the fixture does not print.
+
 **🔴 Error message "format differences" are ONLY acceptable for**: chunk name formatting (`stdin:1` vs `[string "test"]:1`), path representation, whitespace. Different error TYPE, CAUSE, or line numbers are BUGS.
 
 ______________________________________________________________________

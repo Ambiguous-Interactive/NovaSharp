@@ -73,3 +73,13 @@ ______________________________________________________________________
 - [ ] Runs on reference Lua: `lua5.4 fixture.lua`
 - [ ] Output is deterministic
 - [ ] Corpus regenerated: `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py`
+- [ ] Every temporary file is closed before `os.remove`, and the removal's result is printed
+
+## Temporary Files
+
+Windows refuses to remove an open file, so a fixture that removes a file it
+still holds open leaves the file behind while its test passes. Close every
+handle before `os.remove`, and print the removal's result so a leaked handle
+fails the comparison. Before 5.4, breaking out of an `io.lines(name)` loop or
+discarding its iterator leaves the file open; reading to the end closes it on
+every version.

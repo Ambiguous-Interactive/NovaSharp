@@ -1,327 +1,327 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descriptors
 {
     using System;
+    using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
-    using global::TUnit.Assertions.Extensions;
     using WallstopStudios.NovaSharp.Interpreter;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
-    using WallstopStudios.NovaSharp.Interpreter.Errors;
-    using WallstopStudios.NovaSharp.Interpreter.Interop;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
-    /// Tests for the <see cref="CoreLib.IO.FileUserDataDescriptor"/> wrapper
-    /// that enforces Lua-style indexing semantics for file handles.
+    /// Tests for <see cref="FileUserDataDescriptor"/>, the reflection-free descriptor of the
+    /// <c>io</c> library's file handles.
     /// </summary>
+    [ScriptGlobalOptionsIsolation]
     internal sealed class FileUserDataDescriptorTUnitTests
     {
         [global::TUnit.Core.Test]
-        public async Task ConstructorThrowsWhenInnerDescriptorIsNull()
+        [AllLuaVersions]
+        public async Task FileMethodsAreSharedAndTakeTheFileFromArgumentOne(
+            LuaCompatibilityVersion version
+        )
         {
-            System.Reflection.TargetInvocationException exception =
-                Assert.Throws<System.Reflection.TargetInvocationException>(() =>
-                    CreateDescriptor(null!)
-                )!;
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+local tmp = io.tmpfile()
+local same = tmp.write == tmp.write
+local shared = tmp.write == io.stdout.write and tmp.seek == io.stdin.seek
+io.stdout.write(tmp, 'ab', 1)
+tmp.seek(tmp, 'set')
+local text = tmp.read(tmp, '*a')
+tmp:close()
+print(same, shared, text)
+return same, shared, text
+"
+            );
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].String).IsEqualTo("ab1").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FileMethodsRaiseLuaErrorsForReceiversThatAreNotFiles(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+local f = io.stdout
+local function message(fn, ...)
+  local ok, err = pcall(fn, ...)
+  return ok and 'no error' or tostring(err)
+end
+local results = { message(f.write, 'x'), message(f.flush, {}), message(f.lines),
+       message(f.seek, 1), message(f.close, f.close), message(f.setvbuf, nil, 'no') }
+for i = 1, #results do
+  print(string.match(results[i], 'bad argument #%d+'), string.match(results[i], '%(([^()]*)%)$'))
+end
+return results[1], results[2], results[3], results[4], results[5], results[6]
+"
+            );
+            string[] expected =
+            {
+                "(FILE* expected, got string)",
+                "(FILE* expected, got table)",
+                "(FILE* expected, got no value)",
+                "(FILE* expected, got number)",
+                "(FILE* expected, got function)",
+                "(FILE* expected, got nil)",
+            };
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                await Assert
+                    .That(result.Tuple[i].String)
+                    .Contains("bad argument #1 to '")
+                    .And.Contains(expected[i])
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FileHandlesReadNilForOtherKeysAndRejectWrites(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+local f = io.stdout
+local reads = f.Write == nil and f.Close == nil and f.ToString == nil and f.foo == nil
+  and f[1] == nil and f[f] == nil
+local okName, nameError = pcall(function() f.foo = 1 end)
+local okNumber, numberError = pcall(function() f[1] = 1 end)
+print(reads, okName, okNumber, f.write ~= nil)
+return reads, okName, tostring(nameError), okNumber, tostring(numberError), f.write ~= nil
+"
+            );
+            string expected =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53
+                    ? "attempt to index a FILE* value"
+                    : "attempt to index a userdata value";
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].String).Contains(expected).ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].String).Contains(expected).ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FileMethodErrorsCountTheReceiverOnlyWhenCalledAsAFunction(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+local f = io.tmpfile()
+local function message(fn)
+  local ok, err = pcall(fn)
+  return ok and 'no error' or tostring(err)
+end
+local results = {
+  message(function() return f:write({}) end),
+  message(function() return f.write(f, 'a', {}) end),
+  message(function() return f:seek('bad') end),
+  message(function() return f.seek(f, 'bad') end),
+  message(function() return f:seek('set', {}) end),
+  message(function() return f:setvbuf('bad') end),
+  message(function() return f.setvbuf(f, 'bad') end),
+  message(function() f:write('x'); f:seek('set'); return f:read('x') end),
+}
+f:close()
+for i = 1, #results do
+  print(string.match(results[i], 'bad argument #%d+'), string.match(results[i], '%(([^()]*)%)$'))
+end
+return results[1], results[2], results[3], results[4], results[5], results[6], results[7],
+       results[8]
+"
+            );
+            string[] expected =
+            {
+                "bad argument #1 to 'write' (string expected, got table)",
+                "bad argument #3 to 'write' (string expected, got table)",
+                "bad argument #1 to 'seek' (invalid option 'bad')",
+                "bad argument #2 to 'seek' (invalid option 'bad')",
+                "bad argument #2 to 'seek' (number expected, got table)",
+                "bad argument #1 to 'setvbuf' (invalid option 'bad')",
+                "bad argument #2 to 'setvbuf' (invalid option 'bad')",
+                "bad argument #1 to 'read' (invalid ",
+            };
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                await Assert
+                    .That(result.Tuple[i].String)
+                    .Contains(expected[i])
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WriteReturnsTheFileItCalledOn(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+local f = io.tmpfile()
+local method = f:write('a')
+local call = f.write(f, 'b')
+local module = io.write('')
+f:close()
+print(rawequal(method, f), rawequal(call, f), rawequal(module, io.output()), method == true)
+return method, call, rawequal(method, f), rawequal(call, f), rawequal(module, io.output())
+"
+            );
+
+            if (LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51)
+            {
+                await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+                await Assert.That(result.Tuple[1].Boolean).IsTrue().ConfigureAwait(false);
+            }
+            else
+            {
+                await Assert.That(result.Tuple[2].Boolean).IsTrue().ConfigureAwait(false);
+                await Assert.That(result.Tuple[3].Boolean).IsTrue().ConfigureAwait(false);
+                await Assert.That(result.Tuple[4].Boolean).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task FileMethodLookupsAndWritesDoNotAllocate()
+        {
+            Script script = CreateScript(LuaCompatibilityVersion.Lua54);
+            script.DoString(
+                @"
+handle = io.tmpfile()
+probe = function(n)
+  local f, w = handle, nil
+  for i = 1, n do
+    w = f.write
+    f:write('')
+  end
+  return w
+end
+"
+            );
+            const int iterations = 10_000;
+            LuaValue probe = script.Globals.Get("probe");
+            LuaValue count = LuaValue.FromNumber(iterations);
+            for (int i = 0; i < 5; i++)
+            {
+                script.Call(probe, count);
+            }
+
+            // A shared pool can drop its buffers after a gen-2 collection, which charges one
+            // refill to whichever call runs next; the least of three runs excludes it.
+            long allocated = long.MaxValue;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                script.Call(probe, count);
+                allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
 
             await Assert
-                .That(exception.InnerException)
-                .IsTypeOf<ArgumentNullException>()
+                .That(allocated / (double)iterations)
+                .IsLessThan(1.0)
+                .Because(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"file methods are shared values and write returns its receiver; measured {allocated} B"
+                    )
+                )
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task FileHandlesDoNotUseTheReflectionRegistry()
+        {
+            Script script = CreateScript(LuaCompatibilityVersion.Lua54);
+            LuaValue handle = script.DoString("local f = io.tmpfile() f:write('x') return f");
 
             await Assert
-                .That(exception.InnerException!.Message)
-                .Contains("inner")
+                .That(handle.UserData.Descriptor)
+                .IsSameReferenceAs(FileUserDataDescriptor.Instance)
+                .ConfigureAwait(false);
+            await Assert
+                .That(UserData.IsTypeRegistered<FileUserDataBase>())
+                .IsFalse()
                 .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
-        public async Task NameDelegatesToInnerDescriptor()
+        [AllLuaVersions]
+        public async Task ClosedFilesFailBeforeTheirArgumentsAreChecked(
+            LuaCompatibilityVersion version
+        )
         {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object));
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-
-            await Assert.That(wrapper.Name).IsEqualTo("TestFile").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task TypeDelegatesToInnerDescriptor()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(string));
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-
-            await Assert.That(wrapper.Type).IsEqualTo(typeof(string)).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task IndexWithNonStringIndexReturnsNil()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object));
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            bool found = wrapper.TryIndex(
-                script,
-                new object(),
-                LuaValue.NewNumber(42),
-                isDirectIndexing: true,
-                out LuaValue result
-            );
-
-            await Assert.That(result.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
-            await Assert.That(found).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task IndexWithStringIndexDelegatesToInner()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object))
-            {
-                IndexResult = LuaValue.NewString("method-result"),
-            };
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            bool found = wrapper.TryIndex(
-                script,
-                new object(),
-                LuaValue.NewString("read"),
-                isDirectIndexing: true,
-                out LuaValue result
-            );
-
-            await Assert.That(found).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.Type).IsEqualTo(DataType.String).ConfigureAwait(false);
-            await Assert.That(result.String).IsEqualTo("method-result").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task IndexWithNullIndexDelegatesToInner()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object))
-            {
-                IndexResult = LuaValue.NewString("null-index-result"),
-            };
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            bool found = wrapper.TryIndex(
-                script,
-                new object(),
-                index: default,
-                isDirectIndexing: true,
-                out LuaValue result
-            );
-
-            await Assert.That(found).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task SetIndexWithNonStringIndexThrowsIndexTypeError()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object));
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                wrapper.SetIndex(
-                    script,
-                    new object(),
-                    LuaValue.NewNumber(42),
-                    LuaValue.NewString("value"),
-                    isDirectIndexing: true
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local function detail(...)
+  local ok, err = pcall(...)
+  if ok then
+    return 'ok'
+  end
+  return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.*:%(?[%d,%-]+%)?: ', ''))
+end
+local f = io.tmpfile()
+f:close()
+local out = {
+  detail(f.read, f, 'x'), detail(f.read, f, -1), detail(f.read, f, {}),
+  detail(f.seek, f, 'bad'), detail(f.seek, f, 'set', 1.5), detail(f.setvbuf, f),
+  detail(f.write, f, {}), detail(f.write, f), detail(f.lines, f, 'x'),
+  detail(f.flush, f), detail(f.close, f),
+}
+local results = { pcall(io.stdout.close) }
+local count = select('#', pcall(io.stdout.close))
+out[#out + 1] = count .. ':' .. tostring(results[1]) .. ':' .. (string.match(tostring(results[2]), '%(([^()]*)%)$') or tostring(results[2])) .. ':' .. tostring(results[3])
+out[#out + 1] = select('#', io.stdout:close()) .. ':' .. select(2, io.stdout:close())
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
                 )
-            )!;
+                .String;
 
-            await Assert.That(exception.Message).Contains("index").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task SetIndexWithStringIndexDelegatesToInner()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object));
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            bool result = wrapper.SetIndex(
-                script,
-                new object(),
-                LuaValue.NewString("field"),
-                LuaValue.NewString("value"),
-                isDirectIndexing: true
-            );
-
-            await Assert.That(result).IsTrue().ConfigureAwait(false);
-            await Assert.That(inner.SetIndexCallCount).IsEqualTo(1).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task SetIndexWithNullIndexDelegatesToInner()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object));
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            Assert.Throws<ScriptRuntimeException>(() =>
-                wrapper.SetIndex(
-                    script,
-                    new object(),
-                    index: default,
-                    LuaValue.NewString("value"),
-                    isDirectIndexing: true
-                )
-            );
-
-            await Assert.That(inner.SetIndexCallCount).IsEqualTo(0).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task AsStringDelegatesToInnerDescriptor()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object))
+            // A closed file fails before any argument check. Without an argument, close reads nil
+            // on Lua 5.1, closes the default output on 5.2, and has no value from 5.3; a standard
+            // file cannot be closed and returns two values.
+            string expected = LuaVersionDefaults.Resolve(version) switch
             {
-                AsStringResult = "file: 0x12345",
+                LuaCompatibilityVersion.Lua51 =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;2:false:FILE* expected, got nil:nil;2:cannot close standard file",
+                LuaCompatibilityVersion.Lua52 =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;3:true:nil:cannot close standard file;2:cannot close standard file",
+                _ =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;2:false:FILE* expected, got no value:nil;2:cannot close standard file",
             };
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-
-            string result = wrapper.AsString(new object());
-
-            await Assert.That(result).IsEqualTo("file: 0x12345").ConfigureAwait(false);
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }
 
-        [global::TUnit.Core.Test]
-        public async Task MetaIndexDelegatesToInnerDescriptor()
+        private static Script CreateScript(LuaCompatibilityVersion version)
         {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object))
-            {
-                MetaIndexResult = LuaValue.NewString("__gc"),
-            };
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-            Script script = new();
-
-            bool found = wrapper.TryMetaIndex(script, new object(), "__gc", out LuaValue result);
-
-            await Assert.That(found).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.Type).IsEqualTo(DataType.String).ConfigureAwait(false);
-            await Assert.That(result.String).IsEqualTo("__gc").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task IsTypeCompatibleDelegatesToInnerDescriptor()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object))
-            {
-                IsTypeCompatibleResult = true,
-            };
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-
-            bool result = wrapper.IsTypeCompatible(typeof(string), new object());
-
-            await Assert.That(result).IsTrue().ConfigureAwait(false);
-            await Assert.That(inner.IsTypeCompatibleCallCount).IsEqualTo(1).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task IsTypeCompatibleReturnsFalseWhenInnerReturnsFalse()
-        {
-            StubUserDataDescriptor inner = new("TestFile", typeof(object))
-            {
-                IsTypeCompatibleResult = false,
-            };
-            IUserDataDescriptor wrapper = CreateDescriptor(inner);
-
-            bool result = wrapper.IsTypeCompatible(typeof(int), new object());
-
-            await Assert.That(result).IsFalse().ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// Creates a FileUserDataDescriptor by reflection since the type is internal.
-        /// </summary>
-        private static IUserDataDescriptor CreateDescriptor(IUserDataDescriptor inner)
-        {
-            Type fileUserDataDescriptorType = typeof(Script).Assembly.GetType(
-                "WallstopStudios.NovaSharp.Interpreter.CoreLib.IO.FileUserDataDescriptor",
-                throwOnError: true
-            )!;
-
-            return (IUserDataDescriptor)
-                Activator.CreateInstance(
-                    fileUserDataDescriptorType,
-                    System.Reflection.BindingFlags.Instance
-                        | System.Reflection.BindingFlags.NonPublic,
-                    binder: null,
-                    args: new object[] { inner! },
-                    culture: null
-                )!;
-        }
-
-        private sealed class StubUserDataDescriptor : IUserDataDescriptor
-        {
-            public StubUserDataDescriptor(string name, Type type)
-            {
-                Name = name;
-                Type = type;
-            }
-
-            public string Name { get; }
-
-            public Type Type { get; }
-
-            public LuaValue IndexResult { get; set; } = LuaValue.Nil;
-
-            public string AsStringResult { get; set; } = "stub";
-
-            public LuaValue MetaIndexResult { get; set; } = LuaValue.Nil;
-
-            public bool IsTypeCompatibleResult { get; set; }
-
-            public int SetIndexCallCount { get; private set; }
-
-            public int IsTypeCompatibleCallCount { get; private set; }
-
-            public bool TryIndex(
-                Script script,
-                object obj,
-                LuaValue index,
-                bool isDirectIndexing,
-                out LuaValue value
-            )
-            {
-                value = IndexResult;
-                return true;
-            }
-
-            public bool SetIndex(
-                Script script,
-                object obj,
-                LuaValue index,
-                LuaValue value,
-                bool isDirectIndexing
-            )
-            {
-                SetIndexCallCount++;
-                return true;
-            }
-
-            public string AsString(object obj)
-            {
-                return AsStringResult;
-            }
-
-            public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
-            {
-                value = MetaIndexResult;
-                return true;
-            }
-
-            public bool IsTypeCompatible(Type type, object obj)
-            {
-                IsTypeCompatibleCallCount++;
-                return IsTypeCompatibleResult;
-            }
+            ScriptOptions options = new(Script.DefaultOptions) { CompatibilityVersion = version };
+            Script script = new(CoreModulePresets.Complete, options);
+            script.Options.DebugPrint = _ => { };
+            return script;
         }
     }
 }

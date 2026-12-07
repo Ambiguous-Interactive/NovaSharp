@@ -9,12 +9,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData;
     using WallstopStudios.NovaSharp.Interpreter.Interop.ProxyObjects;
     using WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Interop.UserDataRegistries;
-    using WallstopStudios.NovaSharp.Interpreter.Serialization.Json;
 
     /// <summary>
     /// Class exposing C# objects as Lua userdata.
@@ -92,12 +89,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         static UserData()
         {
             RegistrationPolicy = InteropRegistrationPolicy.Default;
-
-            RegisterType<EventFacade>(InteropAccessMode.NoReflectionAllowed);
-            RegisterType<AnonWrapper>(InteropAccessMode.HideMembers);
-            RegisterType<EnumerableWrapper>(InteropAccessMode.NoReflectionAllowed);
-            RegisterType<JsonNull>(InteropAccessMode.Reflection);
-
             DefaultAccessMode = InteropAccessMode.LazyOptimized;
         }
 

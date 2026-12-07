@@ -12,6 +12,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors
     /// </summary>
     internal class EventFacade : IUserDataTypeTryAccess
     {
+        /// <summary>
+        /// The descriptor of every event facade, which describes itself without reflection.
+        /// </summary>
+        internal static readonly AutoDescribingUserDataDescriptor Descriptor = new(
+            typeof(EventFacade),
+            nameof(EventFacade)
+        );
+
         private readonly Func<
             object,
             ScriptExecutionContext,

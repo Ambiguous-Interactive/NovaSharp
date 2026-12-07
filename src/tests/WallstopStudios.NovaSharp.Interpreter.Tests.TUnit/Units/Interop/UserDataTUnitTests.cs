@@ -8,15 +8,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using global::NovaSharp;
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
     using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
+    using WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData;
     using WallstopStudios.NovaSharp.Interpreter.Interop.ProxyObjects;
     using WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies;
     using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Interop.UserDataRegistries;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Tests;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
@@ -26,6 +29,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         private static UserDataRegistrationScope TrackCustomDescriptorHost()
         {
             return UserDataRegistrationScope.Track<CustomDescriptorHost>(ensureUnregistered: true);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task RuntimeUserDataUsesDescriptorsOutsideTheRegistry()
+        {
+            Script script = new(CoreModulePresets.Complete);
+            LuaValue values = script.DoString(
+                "return io.tmpfile(), dynamic.prepare('1 + 1'), json.null()"
+            );
+            LuaValue iterator = EnumerableWrapper.ConvertTable(new Table(script)).Tuple[0];
+
+            await Assert
+                .That(values.Tuple[0].UserData.Descriptor)
+                .IsSameReferenceAs(FileUserDataDescriptor.Instance)
+                .ConfigureAwait(false);
+            await Assert
+                .That(values.Tuple[1].UserData.Descriptor)
+                .IsTypeOf<OpaqueUserDataDescriptor>()
+                .ConfigureAwait(false);
+            await Assert
+                .That(values.Tuple[2].UserData.Descriptor)
+                .IsTypeOf<OpaqueUserDataDescriptor>()
+                .ConfigureAwait(false);
+            await Assert
+                .That(iterator.UserData.Descriptor)
+                .IsTypeOf<AutoDescribingUserDataDescriptor>()
+                .ConfigureAwait(false);
+
+            // Nothing the runtime creates for itself, nor UserData's type initializer, registers
+            // a type through reflection.
+            Type[] runtimeTypes =
+            {
+                values.Tuple[0].UserData.Descriptor.Type,
+                values.Tuple[1].UserData.Descriptor.Type,
+                values.Tuple[2].UserData.Descriptor.Type,
+                typeof(EnumerableWrapper),
+                typeof(EventFacade),
+            };
+            foreach (Type type in runtimeTypes)
+            {
+                await Assert.That(UserData.IsTypeRegistered(type)).IsFalse().ConfigureAwait(false);
+            }
         }
 
         [global::TUnit.Core.Test]
