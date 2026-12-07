@@ -71,7 +71,9 @@ finished that work and fixed the `read`/`lines` divergences it exposed.
   back the depth it took, so any pattern that backtracked through about 200
   characters failed with `pattern too complex` on every version, including
   the trim idiom `^%s*(.-)%s*$` and `(.-),`. It now restores the depth as
-  Lua 5.2+ do, so only nesting 200 calls deep fails. Lua 5.1 has no limit;
+  Lua 5.2+ do, and skips a `*` or `-` item that matches nothing without
+  recursing, as reference does for every optional item, so only nesting 200
+  calls deep fails. Lua 5.1 has no limit;
   NovaSharp keeps it there because a .NET stack overflow cannot be caught.
   A `gmatch`/`gsub`/`find`/`match` loop timed the same before and after.
 - **`lines` returns one lazy function** (#175). `io.lines()` and
@@ -131,8 +133,8 @@ DLL size unchanged.
   Dynamic, Enumerable, Event, UserData, and Io classes.
 - Full quick suite: 17,006 of 17,006 passed at the docs commit, 17,031 of
   17,031 after the first review's fixes, 17,046 of 17,046 after the second
-  round, and 17,056 of 17,056 after the third.
-- The pattern test fails 5 of 5 without the KopiLua change. Before the third
+  round, and 17,056 of 17,056 after the third and fourth.
+- The pattern test fails 5 of 5 without either KopiLua change. Before the third
   round's io fixes, the CLI showed every divergence its new tests cover.
 - Review fixes: every probe script matched reference Lua 5.1–5.5 before it
   became a test. `FilesThatCannotBeWrittenReportErrors` crashes the commit
@@ -213,6 +215,13 @@ and that the documentation claimed Linux results for a 5.1/5.2 `*n` read
 that NovaSharp did not yet give. All are fixed. Probing next to them found
 the `*a` continuation, the `FILE*` argument errors, and `io.flush`.
 
+A fourth verifier on `d0efeafa` confirmed all of those and ran about 45
+write-only read combinations, every default-file argument type, and errors
+caught mid-match; all matched reference. It found one remaining depth
+difference: an empty `*` or `-` item still cost a level, so 200 optional
+items, such as a 100-field CSV pattern, failed where reference matches. That
+is fixed. Its other findings are older and are filed as follow-ups.
+
 Documented rather than fixed: a runtime userdata handed back to the CLR as
 `object` still goes through `ClrToScriptConversions`, which hosts cannot
 reach and #339 step 3 deletes; and 5.1–5.3 expose metatable fields such as
@@ -244,6 +253,14 @@ To file as issues:
 - On 5.3+, `gsub` and `gmatch` do not skip an empty match where the previous
   match ended (`lastmatch`), so `string.gsub('abc', '.-$', '-')` makes two
   replacements where reference makes one.
+- `gmatch` returns one `nil` after its last match, `find` with `init` past
+  the end matches on 5.2+, `gsub` ignores `__index` on a replacement table,
+  and two pattern errors use older wording.
+- Argument errors say `coroutine` for threads and ignore `__name` from 5.3,
+  and a yield inside a library callback says `CLR-call` instead of `C-call`.
+- The CLI aborts with an unhandled .NET exception (exit 134) when a script
+  raises an error.
+- `io.open('')` returns .NET text instead of `No such file or directory`.
 - Requests for huge counts (2^47 and up) fail in the reference allocator but
   read to the end in NovaSharp. This is machine-dependent and not filed.
 
