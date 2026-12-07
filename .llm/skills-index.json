@@ -500,7 +500,7 @@
       "name": "test-failure-investigation",
       "description": "Investigate every NovaSharp test failure to root cause under the zero-flaky policy. Use for failing, intermittent, unrelated-looking, platform-specific, or CI-only tests.",
       "file_path": ".llm/skills/test-failure-investigation/SKILL.md",
-      "line_count": 116,
+      "line_count": 117,
       "category": "testing",
       "related": [
         "codebase-navigation",

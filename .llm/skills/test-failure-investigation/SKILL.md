@@ -32,6 +32,7 @@ When a test appears flaky, it means one of:
 | Random failures       | Race condition in production code | Fix thread safety in interpreter          |
 | Intermittent failures | Non-deterministic test setup      | Fix test isolation properly               |
 | Environment-dependent | Platform-specific bug             | Fix production code for all platforms     |
+| Input-size-dependent  | A limit counted in the wrong unit | Find the size where it starts failing     |
 | Order-dependent       | Test pollution or shared state    | Fix test isolation with proper attributes |
 | Timing-dependent      | Concurrency bug                   | Fix synchronization in production code    |
 
@@ -58,7 +59,7 @@ Read the test. What behavior is it verifying? What Lua version(s)? Is there a `.
 
 ### Step 4: Production Bug Investigation
 
-Verify behavior with reference Lua: `lua5.4 -e "print(...)"`. Compare with NovaSharp. Then follow [codebase-navigation](../codebase-navigation/SKILL.md).
+Verify behavior with reference Lua: `lua5.4 -e "print(...)"`. Compare with NovaSharp. Then follow [codebase-navigation](../codebase-navigation/SKILL.md). A failure that appears only with a long path, string, or file is evidence too: session 267's fixture failed only from a long worktree path because the pattern depth limit counted steps instead of nesting.
 
 ### Step 5: Test Bug Investigation
 

@@ -72,7 +72,7 @@ finished that work and fixed the `read`/`lines` divergences it exposed.
   characters failed with `pattern too complex` on every version, including
   the trim idiom `^%s*(.-)%s*$` and `(.-),`. It now restores the depth as
   Lua 5.2+ do, and skips a `*` or `-` item that matches nothing without
-  recursing, as reference does for every optional item, so only nesting 200
+  recursing, as reference 5.2+ does for every optional item, so only nesting 200
   calls deep fails. Lua 5.1 has no limit;
   NovaSharp keeps it there because a .NET stack overflow cannot be caught.
   A `gmatch`/`gsub`/`find`/`match` loop timed the same before and after.
@@ -220,7 +220,10 @@ write-only read combinations, every default-file argument type, and errors
 caught mid-match; all matched reference. It found one remaining depth
 difference: an empty `*` or `-` item still cost a level, so 200 optional
 items, such as a 100-field CSV pattern, failed where reference matches. That
-is fixed. Its other findings are older and are filed as follow-ups.
+is fixed. Its other findings are older and are listed below to file as
+issues. A fifth verifier approved that fix after comparing about 3.3 million
+generated pattern results per version against the previous build and
+reference: only depth errors changed.
 
 Documented rather than fixed: a runtime userdata handed back to the CLR as
 `object` still goes through `ClrToScriptConversions`, which hosts cannot
