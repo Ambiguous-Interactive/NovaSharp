@@ -232,40 +232,38 @@ reach and #339 step 3 deletes; and 5.1–5.3 expose metatable fields such as
 
 ## Follow-ups
 
-To file as issues:
+Filed, all labelled `bug`:
 
-- Line reads end at `\r` and `\r\n` as well as `\n`.
-- `io.open` and other file failures return .NET messages and errno `-1` (or
-  no errno) instead of `strerror` text and the C errno.
-- 5.1/5.2 `*n` reads through `fscanf`, which accepts `inf`, `nan`, and
-  partial numerals that NovaSharp rejects.
-- `seek` failures such as `f:seek('set', -1)` should return
-  `nil, msg, errno` rather than raise.
-- A closed default input or output reports `standard input file is closed`
-  (5.1–5.3) or `default input file is closed` (5.4+) in reference, and the
-  same for output.
-- `io.tmpfile` files are never deleted.
-- `io.open` modes: `a`, `ab`, and `a+` always fail, `r+` creates missing
-  files, and `w+` rejects them.
-- `io.type()` with no argument, and directories opened with `io.open` or
-  `io.lines`.
-- Lua 5.5's `#{nil,1,2,3}` is 4 in reference and 0 in NovaSharp.
-- A Lua call whose last argument is a call returning no values binds the
-  callee's missing parameter to `Void` instead of `nil`
-  (`local r = h(1, none())`, tail calls too; `main` too).
-- On 5.3+, `gsub` and `gmatch` do not skip an empty match where the previous
-  match ended (`lastmatch`), so `string.gsub('abc', '.-$', '-')` makes two
-  replacements where reference makes one.
-- `gmatch` returns one `nil` after its last match, `find` with `init` past
-  the end matches on 5.2+, `gsub` ignores `__index` on a replacement table,
-  and two pattern errors use older wording.
-- Argument errors say `coroutine` for threads and ignore `__name` from 5.3,
-  and a yield inside a library callback says `CLR-call` instead of `C-call`.
-- The CLI aborts with an unhandled .NET exception (exit 134) when a script
-  raises an error.
-- `io.open('')` returns .NET text instead of `No such file or directory`.
-- Requests for huge counts (2^47 and up) fail in the reference allocator but
-  read to the end in NovaSharp. This is machine-dependent and not filed.
+- [#362](https://github.com/Ambiguous-Interactive/NovaSharp/issues/362): `io.open` modes `a`, `ab`, and `a+` always fail, `r+` creates
+  missing files, and `w+` rejects them.
+- [#363](https://github.com/Ambiguous-Interactive/NovaSharp/issues/363): a call whose last argument returns no values binds the callee's
+  missing parameter to `Void` instead of `nil` (`local r = h(1, none())`,
+  tail calls too).
+- [#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364): on 5.3+, `gsub` and `gmatch` do not skip an empty match where the
+  previous match ended (`lastmatch`), so `string.gsub('abc', '.-$', '-')`
+  makes two replacements where reference makes one.
+- [#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365): `io` failures return .NET messages and errno `-1` (or no errno)
+  instead of `strerror` text and the C errno; `seek` failures raise instead
+  of returning `nil, msg, errno`; `io.open('')` returns .NET text.
+- [#366](https://github.com/Ambiguous-Interactive/NovaSharp/issues/366): 5.1/5.2 `*n` reads through `fscanf`, which accepts `inf`, `nan`,
+  and partial numerals that NovaSharp rejects.
+- [#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367): line reads end at `\r` and `\r\n` as well as `\n`.
+- [#368](https://github.com/Ambiguous-Interactive/NovaSharp/issues/368): a closed default input or output reports the wrong message.
+- [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369): `io.tmpfile` files are never deleted.
+- [#370](https://github.com/Ambiguous-Interactive/NovaSharp/issues/370): `io.type()` with no argument, and directories opened with
+  `io.open` or `io.lines`.
+- [#371](https://github.com/Ambiguous-Interactive/NovaSharp/issues/371): Lua 5.5's `#{nil,1,2,3}` is 4 in reference and 0 in NovaSharp.
+- [#372](https://github.com/Ambiguous-Interactive/NovaSharp/issues/372): `gmatch` returns one `nil` after its last match, `find` with
+  `init` past the end matches on 5.2+, `gsub` ignores `__index` on a
+  replacement table, and two pattern errors use older wording.
+- [#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373): argument errors say `coroutine` for threads and ignore `__name`
+  from 5.3, and a yield inside a library callback says `CLR-call` instead of
+  `C-call`.
+- [#374](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374): the CLI aborts with an unhandled .NET exception (exit 134) when a
+  script raises an error.
+
+Not filed: requests for huge counts (2^47 and up) fail in the reference
+allocator but read to the end in NovaSharp. This is machine-dependent.
 
 Already tracked: `and`/`or` returning every value of a multi-value operand
 (`select('#', true and f() or nil)` is 3 where reference gives 1) is

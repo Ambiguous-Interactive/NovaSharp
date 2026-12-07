@@ -49,6 +49,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    [yieldable close handlers](https://github.com/Ambiguous-Interactive/NovaSharp/issues/169),
    then close the remaining
    [coroutine-close audit cases](https://github.com/Ambiguous-Interactive/NovaSharp/issues/229).
+1. Fix the session 267 parity bugs, worst first: [`io.open` append and update modes](https://github.com/Ambiguous-Interactive/NovaSharp/issues/362),
+   [`Void` parameters](https://github.com/Ambiguous-Interactive/NovaSharp/issues/363), [5.3+ empty `gsub` matches](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364), and the [CLI abort](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374);
+   then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373)).
 1. A1d: measure remaining `LuaValue` copy sites and `in`/`ref` call-site changes;
    retain only demonstrated wins. The 24-byte value layout landed in session 256.
 1. A2: pack instructions and constants into contiguous chunk storage, version the
@@ -93,12 +96,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    Lua-CSharp; evaluate the gated
    [stackless/fuel model](docs/proposals/runtime-research-gates.md#stacklessfuel-execution-model)
    in the same study.
-1. Lua parity backlog: [call-context error names](https://github.com/Ambiguous-Interactive/NovaSharp/issues/124),
-   [closer source lines on generic-for jumps](https://github.com/Ambiguous-Interactive/NovaSharp/issues/176),
-   [optional-argument validation](https://github.com/Ambiguous-Interactive/NovaSharp/issues/125),
-   [residual number/string parity nits](https://github.com/Ambiguous-Interactive/NovaSharp/issues/138),
-   [reference builds for legacy floating modulo](https://github.com/Ambiguous-Interactive/NovaSharp/issues/188),
-   [Lua string byte identity](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201)
+1. Lua parity backlog: [call-context error names](https://github.com/Ambiguous-Interactive/NovaSharp/issues/124), [closer source lines on generic-for jumps](https://github.com/Ambiguous-Interactive/NovaSharp/issues/176),
+   [optional-argument validation](https://github.com/Ambiguous-Interactive/NovaSharp/issues/125), [residual number/string parity nits](https://github.com/Ambiguous-Interactive/NovaSharp/issues/138),
+   [reference builds for legacy floating modulo](https://github.com/Ambiguous-Interactive/NovaSharp/issues/188), [Lua string byte identity](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201)
    and the remaining [string ordering](https://github.com/Ambiguous-Interactive/NovaSharp/issues/199)
    byte-escape cases it gates,
    [NUL handling in numeric callback arguments](https://github.com/Ambiguous-Interactive/NovaSharp/issues/192),
