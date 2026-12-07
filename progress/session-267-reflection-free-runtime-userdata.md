@@ -257,6 +257,47 @@ The OpenAI review left three findings:
   would crash the host instead, so lifting the limit needs an iterative
   matcher. The compatibility table now marks the row partial.
 
+CodeRabbit reviewed `58a65de5` and requested changes:
+
+- `read(math.maxinteger)` on 5.4: already fixed by the huge-count change.
+- Fixed with tests that were red first:
+  - A host stream that throws while reading escaped `read` and its line
+    iterators; `ReadFormats` now returns `nil`, the message, and `-1` as
+    `write` and `close` do, and an iterator raises the message.
+  - A 5.5 write that throws now also returns the bytes written before it.
+  - `seek` offsets and `setvbuf` sizes rejected numeral strings such as
+    `'0x2'`; they now convert with the version's grammar, matching reference
+    5.1–5.5.
+  - `ReadNumberFromContent` ignored its tests' versions. They now run on each
+    version, and the incomplete-exponent test covers only 5.3+, because 5.1
+    and 5.2 follow the C library's `fscanf` ([#366](https://github.com/Ambiguous-Interactive/NovaSharp/issues/366)).
+  - The `lua-fixture-creation` skill assumed a changed snippet lands in
+    `_1`; a test with several snippets uses the next free slot.
+- Answered without code changes:
+  - A runtime userdata returned through a CLR `object` callback cannot reach
+    hosts: generated bindings reject `object` (`NS0002`) and callbacks pass
+    `LuaValue` handles. `CallbacksReturnRuntimeUserdataUnchanged` checks the
+    public path; #339 step 3 deletes the internal one.
+  - Windows text-mode counted reads lose or add a `\r` at read boundaries.
+    This predates the PR (any `read(n)` whose last character is `\r`), and
+    Linux tests cannot reach it: [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377).
+  - Missing-file tests use a reserved absolute path and the name `1234567`,
+    because their fixtures also run under reference Lua and compare the path.
+  - The out-of-scope check asked to split the PR; this session ships one
+    pull request by request.
+
+An independent verifier then checked the fixes against reference 5.1–5.5:
+
+- `seek` and `setvbuf` still accepted `'1,0'`, `'(1)'`, and `'1-'`: when the
+  version's grammar rejected a string, `GetOptionalInteger` fell back to
+  `CheckType` with `AutoConvert`, which parses with .NET's `NumberStyles.Any`.
+  The fallback now only raises `number expected, got string`, and the fixture
+  prints all three on every version (red on 5 of 5 first).
+- A write past the file-size limit throws `ArgumentOutOfRangeException`
+  through `pcall` on `main` as well: [#378](https://github.com/Ambiguous-Interactive/NovaSharp/issues/378).
+- On 5.5, reference also counts the part of the failing value that fit;
+  NovaSharp counts whole values, and the compatibility row says so.
+
 ## Follow-ups
 
 Filed, all labelled `bug`:
@@ -290,6 +331,10 @@ Filed, all labelled `bug`:
   script raises an error.
 - [#376](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376): Lua 5.1 patterns fail at 200 nested items, where
   reference 5.1 has no recursion limit.
+- [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377): Windows text-mode counted reads drop or add a
+  carriage return at read boundaries.
+- [#378](https://github.com/Ambiguous-Interactive/NovaSharp/issues/378): a write past the file-size limit throws a .NET
+  exception through `pcall` instead of returning `nil, File too large, 27`.
 
 Not filed: counts below 2^47 that a machine cannot allocate fail in reference
 but read in NovaSharp. Where that happens depends on the machine.
@@ -300,6 +345,10 @@ Already tracked: `and`/`or` returning every value of a multi-value operand
 
 ## Reflection
 
+- The first numeral-string fix kept a lenient fallback after the strict
+  parse, so strings the strict parse rejected came back through .NET's
+  parser. A conversion fix needs negative probes too: strings .NET parses and
+  Lua rejects (`'1,0'`, `'(1)'`, `'1-'`, `'nan'` on 5.2+).
 - The first run of the extended read-count test passed before the fix:
   `quick.sh -m` without `--full` reused the old test assembly, as the
   `tunit-test-writing` skill warns. A test that passes before its fix means

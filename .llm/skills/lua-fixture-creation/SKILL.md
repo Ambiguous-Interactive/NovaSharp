@@ -120,12 +120,12 @@ on every reference interpreter, and set the three curated keys by hand;
 curated headers survive later extractions.
 
 When a test's Lua body changes, the extractor keeps the curated fixture and
-writes the new body to `<Method>_1.lua`
-([#317](https://github.com/Ambiguous-Interactive/NovaSharp/issues/317)).
-Move that file over the original,
-re-curate its header, and extract again so the manifest names the original
-path. The extracted fixture must `print` the values its test asserts:
-a fixture that only returns values compares nothing against reference Lua.
+writes the new body to the next free `<Method>_N.lua` slot
+([#317](https://github.com/Ambiguous-Interactive/NovaSharp/issues/317)). A test
+with several snippets already uses `_1` and up, so find the new file by its body.
+Move it over the fixture it replaces, re-curate the header, and extract again so
+the manifest names the original path. The fixture must `print` the values its
+test asserts: a fixture that only returns values compares nothing.
 
 ______________________________________________________________________
 
