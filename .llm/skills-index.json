@@ -364,7 +364,7 @@
       "name": "lua-comparison-harness",
       "description": "Run and diagnose NovaSharp fixtures against reference Lua 5.1 through 5.5. Use for cross-interpreter comparison, corpus verification, expected-output diffs, or reference-Lua compliance checks.",
       "file_path": ".llm/skills/lua-comparison-harness/SKILL.md",
-      "line_count": 126,
+      "line_count": 142,
       "category": "lua",
       "related": [
         "lua-fixture-creation",
@@ -381,7 +381,7 @@
       "name": "lua-fixture-creation",
       "description": "Create standalone Lua fixtures and corpus metadata for cross-interpreter verification. Use when adding .lua tests, version-specific fixtures, expected errors, or NovaSharp-only interop fixtures.",
       "file_path": ".llm/skills/lua-fixture-creation/SKILL.md",
-      "line_count": 123,
+      "line_count": 150,
       "category": "lua",
       "related": [
         "lua-comparison-harness",

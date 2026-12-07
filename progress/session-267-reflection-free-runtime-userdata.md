@@ -35,9 +35,26 @@ finished that work and fixed the `read`/`lines` divergences it exposed.
   Previously 5.3+ rejected `n`, `l`, `L`, and `a`. Reading stops at the first
   failed format, which returns nil, so `read('*n', '*n', '*l')` on `12 abc`
   returns `12, nil` rather than three values. A failed number keeps what it
-  consumed, `read(0)` tests for end of file, negative counts read to the end,
-  and 5.3+ counts must be integers. `*L` keeps an unterminated last line
-  unchanged instead of appending `\n`.
+  consumed, and `read(0)` tests for end of file. Counts truncate toward zero
+  on 5.1 and 5.2 and must be integers from 5.3; a negative count reads to the
+  end on 5.1 and raises that version's allocator error from 5.2. `*L` keeps
+  an unterminated last line unchanged instead of appending `\n`. Numbers stop
+  where `read_number` stops: C `isspace` only, decimal digits in a hex
+  exponent, and from 5.3 a 200-character limit. A non-string format is an
+  `invalid option` on 5.1 and 5.2.
+- **Files not opened for the operation fail like reference.** Reading a
+  write-only file and writing a read-only one threw an unhandled
+  `NullReferenceException` that escaped `pcall` (the write case also on
+  `main`). Both now return `nil, "Bad file descriptor", 9`, and a line
+  iterator raises the message. Writes still check every argument, except on
+  5.5, which stops at the first failed write.
+- **Argument checks follow the version.** `lines` rejects more than 17
+  formats on 5.2 and 250 from 5.3. A method called on a non-file reports
+  `calling 'read' on bad self`. `seek` offsets and `setvbuf` sizes truncate on
+  5.1, and offsets must be integers from 5.2. `io.lines` on a missing file
+  reports `cannot open file 'x' (No such file or directory)` from 5.2 and a
+  bad argument on 5.1, and `io.open` reports a missing directory as a missing
+  file.
 - **`lines` returns one lazy function** (#175). `io.lines()` and
   `file:lines()` returned a callable userdata plus two values over an eagerly
   read list, and ignored formats. `FileLineIterator` now reads per call with
@@ -54,17 +71,21 @@ Same machine, `main` worktree at `74603937` against this branch, Release.
 
 | Metric | `main` | This branch |
 | --- | ---: | ---: |
-| Runtime DLL (`netstandard2.1`) | 882,688 B | 884,224 B |
+| Runtime DLL (`netstandard2.1`) | 882,688 B | 886,784 B |
 | `new Script(Lua54, Complete)` retained | 71,926 B | 71,934 B |
 | `new Script(Lua54, Complete)` allocated | 120,222 B | 105,633 B |
 
 Retained and allocated bytes come from
 `ScriptConstructionRetainsLessThanTheA5Budget` with its budget temporarily set
 to 1 B so it prints them; three runs each were identical. The 8 retained bytes
-are the per-script file-method array. The DLL grew 1.5 KB: the hand-written
-descriptor, iterator, and format parser outweigh the deleted wrapper. The
+are the per-script file-method array. The DLL grew 4 KB: the hand-written
+descriptor, iterator, format parser, and version-specific argument checks
+outweigh the deleted wrapper. The
 size win in #339 comes from deleting the reflection machinery itself, which
 nothing in the runtime now needs for its own userdata.
+`build-unity-package.sh` passed before and after the review fixes; the
+interpreter DLL is the only package file that changed. The review fixes left
+retained and allocated bytes unchanged.
 
 ## Verification
 
@@ -86,10 +107,66 @@ nothing in the runtime now needs for its own userdata.
   `FileUserDataDescriptorTUnitTests` check the descriptors and that no runtime
   type is registered. `FileMethodLookupsAndWritesDoNotAllocate` holds method
   lookup plus `f:write('')` under 1 B per iteration.
+- The first commit (non-io userdata) builds alone and passes the Json,
+  Dynamic, Enumerable, Event, UserData, and Io classes.
+- Full quick suite: 17,006 of 17,006 passed at the docs commit, and 17,031
+  of 17,031 after the review fixes.
+- Review fixes: every probe script matched reference Lua 5.1–5.5 before it
+  became a test. `FilesThatCannotBeWrittenReportErrors` crashes the commit
+  before the fixes with an unhandled `NullReferenceException`.
+- Reference comparison of every fixture on 5.1–5.5 (local `lua5.4` is 5.4.4):
+  no mismatch from this change. Two 5.4 mismatches,
+  `OperationsUseVersionedIndexingAndLength` and
+  `GenericForClosingValueFollowsLexicalExitOrder`, give identical NovaSharp
+  output on `main` and come from 5.4.4 versus CI's 5.4.7. The both-error
+  ratchet changed only for `io.stdin[1] = 42` and `io.stdout[1] = 42`: `main`
+  reported `attempt to index a number value`, and the branch names a
+  `userdata` (5.1/5.2) or `FILE*` (5.3+) value as reference does. The ratchet
+  update touches only those ten entries. After the review fixes the same
+  comparison gave the same two 5.4 mismatches and nothing else, and the
+  ratchet was unchanged (1,320 entries).
 
 ## Adversarial review
 
+A zero-knowledge verifier and an adversarial reviewer each received the
+neutral handoff for `3426050b`. They ran in parallel, so the reviewer did not
+see the verifier's evidence first; that limits their independence. Both
+returned `REQUEST_CHANGES`. Every reproducible finding in the touched code was
+fixed with reference-captured tests:
+
+- Reading a write-only file crashed the process (above), and writing a
+  read-only one did the same; both found by probing after the review.
+- Count truncation and negative counts on 5.1–5.5, non-string formats on 5.1
+  and 5.2, hex exponent digits, C `isspace`, and the 5.3+ numeral limit.
+- `lines` format limits, bad-self wording, `seek`/`setvbuf` integer checks,
+  and the `io.lines` open error.
+- Six fixtures returned values without printing them, so the comparison only
+  proved they did not error. They now print normalized results (argument
+  numbers, parenthesized details, booleans).
+
+Documented rather than fixed: a runtime userdata handed back to the CLR as
+`object` still goes through `ClrToScriptConversions`, which hosts cannot
+reach and #339 step 3 deletes; and 5.1–5.3 expose metatable fields such as
+`f.__index` through file handles, which belongs to #212.
+
 ## Follow-ups
+
+To file as issues:
+
+- Line reads end at `\r` and `\r\n` as well as `\n`.
+- `io.open` and other file failures return .NET messages and errno `-1` (or
+  no errno) instead of `strerror` text and the C errno.
+- 5.1/5.2 `*n` reads through `fscanf`, which accepts `inf`, `nan`, and
+  partial numerals that NovaSharp rejects.
+- `seek` failures such as `f:seek('set', -1)` should return
+  `nil, msg, errno` rather than raise.
+- A closed default input reports `standard input file is closed` (5.1–5.3)
+  and `default input file is closed` (5.4+) in reference.
+- `io.tmpfile` files are never deleted.
+
+Already tracked: `and`/`or` returning every value of a multi-value operand
+(`select('#', true and f() or nil)` is 3 where reference gives 1) is
+[#326](https://github.com/Ambiguous-Interactive/NovaSharp/issues/326).
 
 ## Reflection
 
@@ -101,4 +178,13 @@ nothing in the runtime now needs for its own userdata.
   any `Lua51` token near the snippet and from `|` in Lua strings. A shared
   `Run(code)` helper hid four snippets, and the extracted headers came out as
   `5.1` or `none`; they were curated to `5.1+` after running each fixture on
-  every reference interpreter (#300 tracks the heuristics).
+  every reference interpreter (reported on #223).
+- When a test's Lua changes, the extractor writes the new body to a fresh
+  `_1` slot instead of replacing the curated fixture
+  ([#317](https://github.com/Ambiguous-Interactive/NovaSharp/issues/317)).
+  Move it over the old file and re-extract; the `lua-fixture-creation` skill
+  now says so.
+- A fixture that returns values without printing them compares nothing.
+  Every extracted snippet should print the values its test asserts.
+- Probing the symmetric case of a confirmed bug (read-only writes after
+  write-only reads) found a second crash the review had not.
