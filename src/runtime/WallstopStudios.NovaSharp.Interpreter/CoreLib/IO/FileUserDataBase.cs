@@ -93,6 +93,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             string functionName
         )
         {
+            // A stream that fails mid-read sets the C error flag in reference Lua, which then
+            // discards what it read and returns the error, as write and close do here.
+            try
+            {
+                return ReadFormatsCore(script, args, first, argumentShift, functionName);
+            }
+            catch (ScriptRuntimeException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (IsRecoverableIoException(ex))
+            {
+                return CreateIoFailure(ex);
+            }
+        }
+
+        private LuaValue ReadFormatsCore(
+            Script script,
+            CallbackArgumentsView args,
+            int first,
+            int argumentShift,
+            string functionName
+        )
+        {
             if (args.Count <= first)
             {
                 if (!CanRead)
@@ -466,7 +490,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// callers can chain additional writes. A file not opened for writing returns <c>nil</c>,
         /// a message, and an error number once a non-empty value fails to write, as reference
         /// <c>g_write</c> does after checking the remaining arguments (Lua 5.1-5.4) or at once
-        /// with the bytes written so far (Lua 5.5).
+        /// with the bytes written so far (Lua 5.5). A stream that throws a recoverable IO
+        /// exception returns the same failure, with the bytes of the values written before it
+        /// on Lua 5.5.
         /// </returns>
         internal LuaValue Write(
             ScriptExecutionContext executionContext,
@@ -475,14 +501,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             LuaValue handle
         )
         {
+            LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
+            LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
+            long written = 0;
             try
             {
-                LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
                 bool canWrite = CanWrite;
                 bool failed = false;
 
                 // Lua 5.5 stops at the first failed write; earlier versions check every argument.
-                LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
                 bool stopAtFailure = resolved >= LuaCompatibilityVersion.Lua55;
                 for (int i = first; i < args.Count && !(failed && stopAtFailure); i++)
                 {
@@ -504,6 +531,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     if (canWrite)
                     {
                         Write(str);
+                        written += str.Length;
                     }
                     else
                     {
@@ -529,7 +557,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
             catch (Exception ex) when (IsRecoverableIoException(ex))
             {
-                return CreateIoFailure(ex);
+                return resolved >= LuaCompatibilityVersion.Lua55
+                    ? LuaValue.NewTuple(
+                        LuaValue.Nil,
+                        LuaValue.NewString(ex.Message),
+                        LuaValue.NewNumber(-1),
+                        LuaValue.FromInteger(written)
+                    )
+                    : CreateIoFailure(ex);
             }
         }
 

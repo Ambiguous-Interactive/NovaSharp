@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2213,
-  "novasharp_only": 527,
+  "total_snippets": 2215,
+  "novasharp_only": 529,
   "comparable": 1686,
   "by_version": {
     "5.1": 1099,
@@ -24554,20 +24554,6 @@
       "expects_error": false
     },
     {
-      "path": "IoReadFormatsTUnitTests/ReadAndSeekArgumentsFollowTheVersion.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:319",
-      "test": "IoReadFormatsTUnitTests.ReadAndSeekArgumentsFollowTheVersion",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "FileUserDataDescriptorTUnitTests/FileHandlesReadNilForOtherKeysAndRejectWrites.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:98",
       "test": "FileUserDataDescriptorTUnitTests.FileHandlesReadNilForOtherKeysAndRejectWrites",
@@ -24767,6 +24753,36 @@
       "path": "IoReadFormatsTUnitTests/ReadCountErrorsFollowEachAllocator.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:541",
       "test": "IoReadFormatsTUnitTests.ReadCountErrorsFollowEachAllocator",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StreamFileUserDataBaseTUnitTests/ReadReturnsIoFailureWhenStreamThrows.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StreamFileUserDataBaseTUnitTests.cs:65",
+      "test": "StreamFileUserDataBaseTUnitTests.ReadReturnsIoFailureWhenStreamThrows",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "StreamFileUserDataBaseTUnitTests/WriteFailureReportsBytesWrittenFromLua55.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StreamFileUserDataBaseTUnitTests.cs:101",
+      "test": "StreamFileUserDataBaseTUnitTests.WriteFailureReportsBytesWrittenFromLua55",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/ReadAndSeekArgumentsFollowTheVersion.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:340",
+      "test": "IoReadFormatsTUnitTests.ReadAndSeekArgumentsFollowTheVersion",
       "lua_versions": [
         "5.1",
         "5.2",

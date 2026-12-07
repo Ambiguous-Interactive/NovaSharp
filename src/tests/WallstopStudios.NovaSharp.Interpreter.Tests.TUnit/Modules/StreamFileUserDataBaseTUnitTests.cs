@@ -50,6 +50,77 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task ReadReturnsIoFailureWhenStreamThrows(LuaCompatibilityVersion version)
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript(version);
+            TestStreamFileUserData file = new("seed\nnext\n") { ReadBufferCallsBeforeFailure = 1 };
+
+            script.Globals["file"] = FileUserDataDescriptor.CreateValue(script, file);
+
+            // The count reads and then the line read fails, so the call returns only the error,
+            // as reference g_read does once the C error flag is set; a line iterator raises it.
+            string summary = script
+                .DoString(
+                    @"
+local function show(...)
+  local out = { select('#', ...) }
+  for i = 1, select('#', ...) do
+    local v = select(i, ...)
+    out[#out + 1] = type(v) == 'number' and string.format('%d', v) or tostring(v)
+  end
+  return table.concat(out, ',')
+end
+local partial = show(file:read(2, '*l'))
+local all = show(file:read('*a'))
+local ok, err = pcall(function() for line in file:lines() do end end)
+return partial .. ';' .. all .. ';' .. tostring(ok) .. ':' .. string.gsub(tostring(err), '^.*: ', '')
+"
+                )
+                .String;
+
+            await Assert
+                .That(summary)
+                .IsEqualTo("3,nil,read failure,-1;3,nil,read failure,-1;false:read failure")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WriteFailureReportsBytesWrittenFromLua55(LuaCompatibilityVersion version)
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript(version);
+            TestStreamFileUserData file = new("seed", allowWrite: true) { WritesBeforeFailure = 1 };
+
+            script.Globals["file"] = FileUserDataDescriptor.CreateValue(script, file);
+
+            // 'ab' is written and 'c' fails. Lua 5.5's g_write also returns the bytes written.
+            string summary = script
+                .DoString(
+                    @"
+local function show(...)
+  local out = { select('#', ...) }
+  for i = 1, select('#', ...) do
+    local v = select(i, ...)
+    out[#out + 1] = type(v) == 'number' and string.format('%d', v) or tostring(v)
+  end
+  return table.concat(out, ',')
+end
+return show(file:write('ab', 'c'))
+"
+                )
+                .String;
+
+            string expected =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua55
+                    ? "4,nil,write failure,-1,2"
+                    : "3,nil,write failure,-1";
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task WritereturnsTupleWhenExceptionOccurs()
         {
             using PlatformDetectorOverrideScope scope = InitializeTest();
@@ -1524,6 +1595,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             internal bool ThrowOnWrite { get; set; }
 
+            /// <summary>
+            /// The number of writes that succeed before every later write throws an
+            /// <see cref="IOException"/>; negative to never fail.
+            /// </summary>
+            internal int WritesBeforeFailure { get; set; } = -1;
+
+            /// <summary>
+            /// The number of <c>ReadBuffer</c> calls that succeed before every later call throws
+            /// an <see cref="IOException"/>; negative to never fail.
+            /// </summary>
+            internal int ReadBufferCallsBeforeFailure { get; set; } = -1;
+
             internal bool ThrowScriptRuntimeOnWrite { get; set; }
 
             internal bool ThrowOnClose { get; set; }
@@ -1570,6 +1653,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             protected override void Write(string value)
             {
+                if (WritesBeforeFailure == 0)
+                {
+                    throw new IOException("write failure");
+                }
+
+                if (WritesBeforeFailure > 0)
+                {
+                    WritesBeforeFailure--;
+                }
+
                 if (ThrowOnWrite)
                 {
                     throw new InvalidOperationException("write failure");
@@ -1586,6 +1679,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             protected override string ReadBuffer(int p)
             {
+                if (ReadBufferCallsBeforeFailure == 0)
+                {
+                    throw new IOException("read failure");
+                }
+
+                if (ReadBufferCallsBeforeFailure > 0)
+                {
+                    ReadBufferCallsBeforeFailure--;
+                }
+
                 if (_remainingForcedReadFailures > 0 && p == 1)
                 {
                     _remainingForcedReadFailures--;
