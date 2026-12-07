@@ -322,6 +322,21 @@ The reviews of `2a162a70`:
   found that failed bytes stay queued in the .NET writer and `flush` raises:
   [#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381).
 
+The OpenAI reviews of `05550e7f` and `1e610466`:
+
+- `io.write()` with no values on a closed default output returned the handle,
+  because only writing a value reached the closed check. `io.read`,
+  `io.write`, and `io.flush` now look up the default file as `getiofile`
+  does and raise the version's message, which also fixes #368 (red on 5 of 5
+  first; the fixture matches reference 5.1–5.5).
+- The 5.5 byte count stays `str.Length`: it equals the script's `#s`, as
+  reference's count does, so `s:sub(n + 1)` resumes a partial write. The file
+  receives UTF-8 bytes until #201 makes strings bytes.
+- Answered with the earlier decisions: JSON null's reflection-only `IsNull()`
+  stays removed, the 5.1 pattern depth limit is #376, and the BSD `fscanf`
+  difference for a lone `+` on 5.1/5.2 belongs with #366, because NovaSharp
+  follows glibc there.
+
 ## Follow-ups
 
 Filed, all labelled `bug`:
@@ -340,7 +355,8 @@ Filed, all labelled `bug`:
 - [#366](https://github.com/Ambiguous-Interactive/NovaSharp/issues/366): 5.1/5.2 `*n` reads through `fscanf`, which accepts `inf`, `nan`,
   and partial numerals that NovaSharp rejects.
 - [#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367): line reads end at `\r` and `\r\n` as well as `\n`.
-- [#368](https://github.com/Ambiguous-Interactive/NovaSharp/issues/368): a closed default input or output reports the wrong message.
+- [#368](https://github.com/Ambiguous-Interactive/NovaSharp/issues/368): a closed default input or output reports the wrong message. Fixed
+  in this PR after the third OpenAI review.
 - [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369): `io.tmpfile` files are never deleted.
 - [#370](https://github.com/Ambiguous-Interactive/NovaSharp/issues/370): `io.type()` with no argument, and directories opened with
   `io.open` or `io.lines`.
