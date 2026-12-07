@@ -1381,6 +1381,13 @@ using NovaSharp;
             return 2 + extra;
         }
 
+        // A required parameter never takes Lua's duplicate unary operand.
+        [LuaMetamethod(LuaMetamethodKind.BitwiseNot)]
+        public int Flip(int required)
+        {
+            return required;
+        }
+
         [LuaMetamethod(LuaMetamethodKind.Equal)]
         public bool IsSame(VectorApi other)
         {

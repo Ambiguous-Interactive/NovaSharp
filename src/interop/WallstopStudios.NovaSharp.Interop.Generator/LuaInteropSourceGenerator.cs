@@ -2035,21 +2035,9 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             if (member.Overloads.Length == 1 && member.IsMetamethod)
             {
                 // Lua passes metamethods extra operands (the operand twice for unary events in
-                // 5.2+, the error for __close), which they ignore, as Lua functions do.
-                int required = member.RequiredParameterCount;
-                if (required > 0)
-                {
-                    AppendLine(
-                        builder,
-                        bodyIndent,
-                        "if (args.Length < " + required.ToString(CultureInfo.InvariantCulture) + ")"
-                    );
-                    AppendLine(builder, bodyIndent, "{");
-                    AppendArityError(builder, bodyIndent + 1, member);
-                    AppendLine(builder, bodyIndent, "}");
-                }
-
-                // Optional parameters past the event's operands keep their defaults.
+                // 5.2+, the error for __close), which they ignore, as Lua functions do. Trim them
+                // before the arity check, so optional parameters keep their defaults and a
+                // required one never takes an extra operand.
                 int operands = GetMetamethodOperandCount(member.LuaName);
                 if (operands >= 0 && !member.IsStatic)
                 {
@@ -2062,6 +2050,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                     AppendLine(builder, bodyIndent, "if (args.Length > " + count + ")");
                     AppendLine(builder, bodyIndent, "{");
                     AppendLine(builder, bodyIndent + 1, "args = args.Slice(0, " + count + ");");
+                    AppendLine(builder, bodyIndent, "}");
+                }
+
+                int required = member.RequiredParameterCount;
+                if (required > 0)
+                {
+                    AppendLine(
+                        builder,
+                        bodyIndent,
+                        "if (args.Length < " + required.ToString(CultureInfo.InvariantCulture) + ")"
+                    );
+                    AppendLine(builder, bodyIndent, "{");
+                    AppendArityError(builder, bodyIndent + 1, member);
                     AppendLine(builder, bodyIndent, "}");
                 }
 

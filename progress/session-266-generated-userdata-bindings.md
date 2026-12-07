@@ -167,6 +167,9 @@ or share a name with a member, and that custom names without `__` became
 unreachable. The analyzer now reports those shapes (`NS0004`, `NS0003`); only
 `__call` overloads. An unreachable metamethod inherited from a referenced
 assembly built without the analyzer now reports `NS0003` on the derived type.
+The second OpenAI round found that the operand trim ran after the arity
+check, so a unary metamethod with a required parameter indexed an empty span
+on 5.2+; the trim now runs first, and `~v` raises the arity error.
 A referenced `[LuaObject]` built by an earlier generator
 still returns a table; the change is breaking and the package ships the
 generator with the runtime, so dependencies are rebuilt together.

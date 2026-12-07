@@ -30,6 +30,10 @@ expect(a .. "!", "<vector>!")
 -- Unary operators; Lua 5.2+ passes the operand twice, which metamethods ignore.
 expect(tostring(-a), "(-1, -2)")
 expect(#a, 2)
+if _VERSION >= "Lua 5.3" then
+  local flipped, flipError = pcall(assert(load("return ~a")))
+  assert(not flipped and string.find(tostring(flipError), "'__bnot' expects 1 argument", 1, true), tostring(flipError))
+end
 
 -- Comparisons share one handler per type, as Lua 5.1 and 5.2 require.
 expect(a == a:new(1, 2), true)
