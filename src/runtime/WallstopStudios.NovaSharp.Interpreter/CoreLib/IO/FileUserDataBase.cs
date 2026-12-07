@@ -13,8 +13,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData;
     using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
+    using WallstopStudios.NovaSharp.Interpreter.Utilities;
 
     /// <summary>
     /// Abstract class implementing a file Lua userdata. Methods are meant to be called by Lua code.
@@ -22,171 +22,247 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     internal abstract class FileUserDataBase : RefIdObject
     {
         /// <summary>
-        /// Implements <c>file:lines</c> as defined by the Lua 5.4 manual (§6.8 I/O Facilities),
-        /// repeatedly invoking <see cref="Read(ScriptExecutionContext, CallbackArguments)"/> with
-        /// the supplied arguments until <c>nil</c> is returned.
+        /// The number of characters a count format reads per chunk, so a large count does not
+        /// allocate its whole size before the stream ends.
         /// </summary>
-        /// <param name="executionContext">Execution context owning the Lua script.</param>
-        /// <param name="args">Optional format arguments (mirroring <c>file:read</c>).</param>
-        /// <returns>A tuple whose elements contain each successful read followed by the final <c>nil</c>.</returns>
-        public LuaValue Lines(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            return Lines(executionContext, new CallbackArgumentsView(args));
-        }
+        private const int ReadChunkSize = 4096;
 
         /// <summary>
-        /// Implements <c>file:lines</c> from a stack-only callback argument view.
+        /// Implements Lua's <c>file:read</c> and <c>io.read</c> (§6.8) as reference Lua's
+        /// <c>g_read</c> does: each format reads one value, and reading stops at the first
+        /// format that fails, whose result is <c>nil</c>.
         /// </summary>
-        internal LuaValue Lines(ScriptExecutionContext executionContext, CallbackArgumentsView args)
+        /// <param name="executionContext">Execution context owning the current script.</param>
+        /// <param name="args">The call's arguments: byte counts or format specifiers.</param>
+        /// <param name="first">
+        /// Index of the first format in <paramref name="args"/>: 1 for a file method, whose
+        /// receiver is argument 1, and 0 for an <c>io</c> function.
+        /// </param>
+        /// <returns>One value per format read, or one line when there are no formats.</returns>
+        internal LuaValue Read(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            int first
+        )
         {
-            List<LuaValue> readLines = new();
-
-            LuaValue readValue;
-
-            do
-            {
-                readValue = Read(executionContext, args);
-                readLines.Add(readValue);
-            } while (readValue.IsNotNil());
-
-            return EnumerableWrapper.ConvertIterator(
+            return ReadFormats(
                 executionContext.Script,
-                readLines.GetEnumerator()
+                args,
+                first,
+                first > 0 && args.IsMethodCall ? -1 : 0,
+                "read"
             );
         }
 
         /// <summary>
-        /// Implements Lua's <c>file:read</c> contract (§6.8) by returning strings, numbers, or
-        /// tuples according to the provided format specifiers or byte counts.
+        /// Reads the formats <paramref name="args"/> holds from index <paramref name="first"/>,
+        /// as reference Lua's <c>g_read</c>.
         /// </summary>
-        /// <param name="executionContext">Execution context owning the current script.</param>
-        /// <param name="args">Lua-style parameters describing byte counts or format specifiers.</param>
-        /// <returns>A tuple containing the requested values, or <c>nil</c> when the stream reaches EOF.</returns>
-        public LuaValue Read(ScriptExecutionContext executionContext, CallbackArguments args)
+        /// <param name="script">The script whose Lua version selects the format rules.</param>
+        /// <param name="args">The values that hold the formats.</param>
+        /// <param name="first">Index of the first format in <paramref name="args"/>.</param>
+        /// <param name="argumentShift">
+        /// Added to a format's index in <paramref name="args"/> to give the 0-based argument
+        /// number its errors report.
+        /// </param>
+        /// <param name="functionName">The function name its errors report.</param>
+        /// <returns>One value per format read, or one line when there are no formats.</returns>
+        internal LuaValue ReadFormats(
+            Script script,
+            CallbackArgumentsView args,
+            int first,
+            int argumentShift,
+            string functionName
+        )
         {
-            return Read(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>
-        /// Implements <c>file:read</c> from a stack-only callback argument view.
-        /// </summary>
-        internal LuaValue Read(ScriptExecutionContext executionContext, CallbackArgumentsView args)
-        {
-            if (args.Count == 0)
+            if (args.Count <= first)
             {
-                string str = ReadLine();
-
-                if (str == null)
-                {
-                    return LuaValue.Nil;
-                }
-
-                str = TrimLineEnding(str);
-                return LuaValue.NewString(str);
+                string line = ReadLine(false);
+                return line == null ? LuaValue.Nil : LuaValue.NewString(line);
             }
-            else
+
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                script.CompatibilityVersion
+            );
+            if (args.Count == first + 1)
             {
-                using PooledResource<List<LuaValue>> pooled = ListPool<LuaValue>.Get(
-                    args.Count,
-                    out List<LuaValue> rets
+                LuaValue value = ReadFormat(
+                    version,
+                    args[first],
+                    first + argumentShift,
+                    functionName,
+                    out bool read
                 );
+                return read ? value : LuaValue.Nil;
+            }
 
-                for (int i = 0; i < args.Count; i++)
+            using PooledResource<List<LuaValue>> pooled = ListPool<LuaValue>.Get(
+                args.Count - first,
+                out List<LuaValue> results
+            );
+            bool success = true;
+            for (int i = first; i < args.Count && success; i++)
+            {
+                LuaValue value = ReadFormat(
+                    version,
+                    args[i],
+                    i + argumentShift,
+                    functionName,
+                    out success
+                );
+                results.Add(success ? value : LuaValue.Nil);
+            }
+
+            return results.Count == 1
+                ? results[0]
+                : LuaValue.NewTuple(ListPool<LuaValue>.ToExactArray(results));
+        }
+
+        /// <summary>
+        /// Reads one value for a <c>read</c> format.
+        /// </summary>
+        /// <param name="version">The script's resolved Lua version.</param>
+        /// <param name="format">A character count or a format string.</param>
+        /// <param name="argumentIndex">The 0-based argument number errors report.</param>
+        /// <param name="functionName">The function name errors report.</param>
+        /// <param name="success">Whether the format read a value; Lua reports <c>nil</c> if not.</param>
+        private LuaValue ReadFormat(
+            LuaCompatibilityVersion version,
+            LuaValue format,
+            int argumentIndex,
+            string functionName,
+            out bool success
+        )
+        {
+            if (format.Type == DataType.Number)
+            {
+                long count = LuaNumberHelpers.ToLongWithValidation(
+                    version,
+                    format,
+                    functionName,
+                    argumentIndex + 1
+                );
+                if (count == 0)
                 {
-                    LuaValue v;
-
-                    if (args[i].Type == DataType.Number)
-                    {
-                        if (Eof())
-                        {
-                            return LuaValue.Nil;
-                        }
-
-                        int howmany = (int)args[i].Number;
-
-                        string str = ReadBuffer(howmany);
-                        v = LuaValue.NewString(str);
-                    }
-                    else
-                    {
-                        string opt = args.AsType(i, "read", DataType.String, false).String;
-
-                        if (Eof())
-                        {
-                            v = opt.StartsWith("*a", StringComparison.Ordinal)
-                                ? LuaValue.NewString(string.Empty)
-                                : LuaValue.Nil;
-                        }
-                        else if (opt.StartsWith("*n", StringComparison.Ordinal))
-                        {
-                            LuaNumber? d = ReadNumber(executionContext.Script.CompatibilityVersion);
-
-                            if (d.HasValue)
-                            {
-                                v = LuaValue.NewNumber(d.Value);
-                            }
-                            else
-                            {
-                                v = LuaValue.Nil;
-                            }
-                        }
-                        else if (opt.StartsWith("*a", StringComparison.Ordinal))
-                        {
-                            string str = ReadToEnd();
-                            v = LuaValue.NewString(str);
-                        }
-                        else if (opt.StartsWith("*l", StringComparison.Ordinal))
-                        {
-                            string str = ReadLine();
-                            str = TrimLineEnding(str);
-                            v = LuaValue.NewString(str);
-                        }
-                        else if (opt.StartsWith("*L", StringComparison.Ordinal))
-                        {
-                            string str = ReadLine();
-
-                            str = TrimLineEnding(str);
-                            str += "\n";
-
-                            v = LuaValue.NewString(str);
-                        }
-                        else
-                        {
-                            throw ScriptRuntimeException.BadArgument(i, "read", "invalid option");
-                        }
-                    }
-
-                    rets.Add(v);
+                    success = !Eof();
+                    return LuaValue.EmptyString;
                 }
 
-                // Fast path for single result - avoid array allocation
-                if (rets.Count == 1)
-                {
-                    return rets[0];
-                }
+                // Reference Lua converts a negative count to size_t, so it reads to the end.
+                string chars = ReadChars(
+                    count < 0 || count > int.MaxValue ? int.MaxValue : (int)count
+                );
+                success = chars.Length > 0;
+                return LuaValue.NewString(chars);
+            }
 
-                return LuaValue.NewTuple(ListPool<LuaValue>.ToExactArray(rets));
+            string option = format
+                .CheckType(
+                    functionName,
+                    DataType.String,
+                    argumentIndex,
+                    TypeValidationOptions.AutoConvert
+                )
+                .String;
+            char kind = GetReadFormat(version, option, argumentIndex, functionName);
+            switch (kind)
+            {
+                case 'n':
+                    LuaNumber? number = ReadNumber(version);
+                    success = number.HasValue;
+                    return number.HasValue ? LuaValue.NewNumber(number.Value) : LuaValue.Nil;
+                case 'l':
+                case 'L':
+                    string line = ReadLine(kind == 'L');
+                    success = line != null;
+                    return success ? LuaValue.NewString(line) : LuaValue.Nil;
+                default:
+                    success = true;
+                    return LuaValue.NewString(ReadToEnd());
             }
         }
 
         /// <summary>
-        /// Trims trailing newline characters from a string.
-        /// Short-circuits if no trimming is needed to avoid allocation.
+        /// Returns the kind of a <c>read</c> format string: <c>'n'</c>, <c>'l'</c>,
+        /// <c>'L'</c>, or <c>'a'</c>.
         /// </summary>
-        private static string TrimLineEnding(string str)
+        /// <remarks>
+        /// Lua 5.1 and 5.2 require the leading <c>*</c> ("invalid option" without it), and only
+        /// 5.2 and later have <c>L</c>. From 5.3 the <c>*</c> is optional. Every version reads
+        /// only the first character after it, so <c>"*line"</c> is <c>"*l"</c>.
+        /// </remarks>
+        private static char GetReadFormat(
+            LuaCompatibilityVersion version,
+            string option,
+            int argumentIndex,
+            string functionName
+        )
         {
-            if (string.IsNullOrEmpty(str))
+            int start = 0;
+            if (option.Length > 0 && option[0] == '*')
             {
-                return str;
+                start = 1;
+            }
+            else if (version < LuaCompatibilityVersion.Lua53)
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    argumentIndex,
+                    functionName,
+                    "invalid option"
+                );
             }
 
-            char lastChar = str[str.Length - 1];
-            if (lastChar != '\n' && lastChar != '\r')
+            char kind = start < option.Length ? option[start] : '\0';
+            switch (kind)
             {
-                return str;
+                case 'n':
+                case 'l':
+                case 'a':
+                    return kind;
+                case 'L' when version >= LuaCompatibilityVersion.Lua52:
+                    return kind;
+                default:
+                    throw ScriptRuntimeException.BadArgument(
+                        argumentIndex,
+                        functionName,
+                        "invalid format"
+                    );
+            }
+        }
+
+        /// <summary>
+        /// Reads up to <paramref name="count"/> characters, in chunks when the count is large.
+        /// </summary>
+        private string ReadChars(int count)
+        {
+            if (count <= ReadChunkSize)
+            {
+                return ReadBuffer(count);
             }
 
-            return str.TrimEnd('\n', '\r');
+            using Utf16ValueStringBuilder chars = ZStringBuilder.Create();
+            while (count > 0)
+            {
+                string chunk = ReadBuffer(Math.Min(count, ReadChunkSize));
+                if (chunk.Length == 0)
+                {
+                    break;
+                }
+
+                chars.Append(chunk);
+                count -= chunk.Length;
+            }
+
+            return chars.ToString();
+        }
+
+        /// <summary>
+        /// Converts an index into a callback's arguments to the 0-based argument number Lua
+        /// reports. Like <c>luaL_argerror</c>, a method call does not count its receiver.
+        /// </summary>
+        internal static int GetArgumentIndex(CallbackArgumentsView args, int first, int index)
+        {
+            return first > 0 && args.IsMethodCall ? index - 1 : index;
         }
 
         /// <summary>
@@ -194,25 +270,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// underlying stream using the current encoding.
         /// </summary>
         /// <param name="executionContext">Execution context owning the current script.</param>
-        /// <param name="args">Arguments that should be written sequentially to the stream.</param>
+        /// <param name="args">The call's arguments.</param>
+        /// <param name="first">
+        /// Index of the first value to write in <paramref name="args"/>: 1 for a file method,
+        /// whose receiver is argument 1, and 0 for an <c>io</c> function.
+        /// </param>
+        /// <param name="handle">The Lua value of this file, which Lua 5.2 and later return.</param>
         /// <returns>
-        /// Boolean <c>true</c> for Lua 5.1, or the userdata handle for Lua 5.2 and later so callers
-        /// can chain additional writes.
+        /// Boolean <c>true</c> for Lua 5.1, or <paramref name="handle"/> for Lua 5.2 and later so
+        /// callers can chain additional writes.
         /// </returns>
-        public LuaValue Write(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            return Write(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>
-        /// Implements <c>file:write</c> from a stack-only callback argument view.
-        /// </summary>
-        internal LuaValue Write(ScriptExecutionContext executionContext, CallbackArgumentsView args)
+        internal LuaValue Write(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            int first,
+            LuaValue handle
+        )
         {
             try
             {
                 LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
-                for (int i = 0; i < args.Count; i++)
+                for (int i = first; i < args.Count; i++)
                 {
                     // io.write formats numbers itself: Lua 5.1-5.4 use plain %.14g (no
                     // ".0" suffix) while 5.5 uses the tostring format; other values
@@ -221,7 +299,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     string str =
                         argument.Type == DataType.Number
                             ? argument.LuaNumber.ToIoWriteString(version)
-                            : args.AsType(i, "write", DataType.String, false).String;
+                            : argument
+                                .CheckType(
+                                    "write",
+                                    DataType.String,
+                                    GetArgumentIndex(args, first, i),
+                                    TypeValidationOptions.AutoConvert
+                                )
+                                .String;
                     Write(str);
                 }
 
@@ -230,9 +315,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     return LuaValue.True;
                 }
 
-                return UserData.TryCreate(executionContext.Script, this, out LuaValue value)
-                    ? value
-                    : LuaValue.Nil;
+                return handle;
             }
             catch (ScriptRuntimeException)
             {
@@ -280,8 +363,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private LuaNumber? ReadNumber(LuaCompatibilityVersion version)
         {
             bool canRewind = SupportsRewind;
-            long startPosition = canRewind ? GetCurrentPosition() : 0;
-            long lastConsumedPosition = startPosition;
+            long lastConsumedPosition = canRewind ? GetCurrentPosition() : 0;
 
             ConsumeLeadingWhitespace(canRewind, ref lastConsumedPosition);
 
@@ -473,22 +555,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
             }
 
-            if (!parsedSuccessfully)
-            {
-                if (canRewind)
-                {
-                    ResetToPosition(startPosition);
-                }
-
-                return null;
-            }
-
+            // Like reference Lua's read_number, a failed read keeps what it consumed: the
+            // leading whitespace and the partial numeral. Only the look-ahead is unread.
             if (canRewind)
             {
                 ResetToPosition(lastConsumedPosition);
             }
 
-            return parsedValue;
+            return parsedSuccessfully ? parsedValue : null;
         }
 
         private void ConsumeLeadingWhitespace(bool canRewind, ref long lastConsumedPosition)
@@ -732,7 +806,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         protected abstract bool Eof();
-        protected abstract string ReadLine();
+
+        /// <summary>
+        /// Reads the next line, or returns <c>null</c> at the end of the stream.
+        /// </summary>
+        /// <param name="keepNewline">
+        /// Whether to end the line with <c>"\n"</c> when a line ending was read, as the
+        /// <c>L</c> format does.
+        /// </param>
+        protected abstract string ReadLine(bool keepNewline);
         protected abstract string ReadBuffer(int p);
         protected abstract string ReadToEnd();
         protected abstract char Peek();
@@ -745,28 +827,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         protected internal abstract bool IsOpen();
         protected abstract string CloseCore();
-
-        /// <summary>
-        /// Advances the iterator that owns this file for <c>io.lines(filename)</c>.
-        /// </summary>
-        /// <param name="args">Ignored iterator state and control arguments.</param>
-        /// <returns>The next line or no values at end of input.</returns>
-        internal LuaValue ReadOwnedLine(CallbackArgumentsView args)
-        {
-            if (!IsOpen())
-            {
-                throw new ScriptRuntimeException("file is already closed");
-            }
-
-            string line = Eof() ? null : ReadLine();
-            if (line == null)
-            {
-                Close();
-                return LuaValue.Void;
-            }
-
-            return LuaValue.NewString(TrimLineEnding(line));
-        }
 
         /// <summary>
         /// Flushes buffered content to the underlying stream, mirroring Lua's <c>file:flush</c>.

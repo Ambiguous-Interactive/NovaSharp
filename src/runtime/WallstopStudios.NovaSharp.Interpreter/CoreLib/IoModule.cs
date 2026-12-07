@@ -14,7 +14,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
     /// <summary>
@@ -38,13 +37,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 globalTable.OwnerScript,
                 nameof(globalTable)
             );
-
-            StandardUserDataDescriptor baseDescriptor = new(
-                typeof(FileUserDataBase),
-                InteropAccessMode.Default,
-                "file"
-            );
-            UserData.RegisterType<FileUserDataBase>(new FileUserDataDescriptor(baseDescriptor));
 
             Table meta = new(ioTable.OwnerScript);
             LuaValue index = LuaValue.NewCallback(
@@ -187,15 +179,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     ? StandardIoFileUserDataBase.CreateInputStream(optionsStream)
                     : StandardIoFileUserDataBase.CreateOutputStream(optionsStream);
 
-            if (!UserData.TryCreate(s, udb, out LuaValue handle))
-            {
-                throw new InvalidOperationException("Failed to create standard IO userdata.");
-            }
-
-            r.Set(StandardFileKey(file), handle);
+            r.Set(StandardFileKey(file), FileUserDataDescriptor.CreateValue(s, udb));
         }
 
         private static FileUserDataBase GetDefaultFile(
+            ScriptExecutionContext executionContext,
+            StandardFileType file
+        )
+        {
+            return (FileUserDataBase)GetDefaultFileValue(executionContext, file).UserData.Object;
+        }
+
+        private static LuaValue GetDefaultFileValue(
             ScriptExecutionContext executionContext,
             StandardFileType file
         )
@@ -213,9 +208,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 ff = GetStandardFile(executionContext.Script, file);
             }
 
-            return ff.CheckUserDataType<FileUserDataBase>(
+            ff.CheckUserDataType<FileUserDataBase>(
                 "getdefaultfile(" + GetStandardFileName(file) + ")"
             );
+            return ff;
         }
 
         /// <summary>
@@ -247,12 +243,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             script = ModuleArgumentValidation.RequireScript(script, nameof(script));
             Table r = script.Registry;
-            if (!UserData.TryCreate(script, fileHandle, out LuaValue handle))
-            {
-                throw new InvalidOperationException("Failed to create standard IO userdata.");
-            }
-
-            r.Set(DefaultFileKey(file), handle);
+            r.Set(DefaultFileKey(file), FileUserDataDescriptor.CreateValue(script, fileHandle));
         }
 
         /// <summary>
@@ -449,14 +440,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
-        /// Implements Lua's <c>io.lines</c> iterator (§6.8) by streaming a host file line-by-line.
+        /// Implements Lua's <c>io.lines</c> iterator (§6.8), which reads a file lazily with the
+        /// formats that follow the file name (Lua 5.2 and later).
         /// </summary>
         /// <param name="executionContext">Runtime context owning the script and platform accessor.</param>
-        /// <param name="args">Argument zero is the path to read.</param>
+        /// <param name="args">
+        /// The path to read, or <c>nil</c> or nothing for the default input, then the formats.
+        /// </param>
         /// <returns>
-        /// In Lua 5.1-5.3: The iterator function.
-        /// In Lua 5.4+: A quadruple <c>(iterator, nil, nil, file_handle)</c> where the file handle
-        /// can be used with to-be-closed variables or manual cleanup.
+        /// The iterator function. For a file name in Lua 5.4+, the quadruple
+        /// <c>(iterator, nil, nil, file_handle)</c>, whose file handle can be a to-be-closed
+        /// variable. The iterator closes a file it opened at the end of the file; it leaves the
+        /// default input open.
         /// </returns>
         [NovaSharpModuleMethod(Name = "lines")]
         public static LuaValue Lines(
@@ -479,13 +474,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            if (args.Count == 0)
+            LuaValue name = args[0];
+            if (name.IsNil)
             {
+                // Lua 5.1 reads the default input only when the name is absent: its f_lines
+                // checks argument 1, so an explicit nil is not a file.
+                if (
+                    name.Type == DataType.Nil
+                    && LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                        == LuaCompatibilityVersion.Lua51
+                )
+                {
+                    throw ScriptRuntimeException.BadArgument(0, "lines", "FILE*", "nil", false);
+                }
+
                 FileUserDataBase defaultInput = GetDefaultFile(
                     executionContext,
                     StandardFileType.StdIn
                 );
-                return defaultInput.Lines(executionContext, args);
+                return FileLineIterator.Create(
+                    executionContext.Script,
+                    defaultInput,
+                    args,
+                    1,
+                    closeAtEnd: false
+                );
             }
 
             string filename = args.AsType(
@@ -496,45 +509,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 false
             ).String;
 
+            FileUserData fileHandle;
             try
             {
-                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                    executionContext.Script.CompatibilityVersion
-                );
-
-                // Open the file for reading - keep it open for lazy iteration
-                FileUserData fileHandle = Open(
-                    executionContext,
-                    filename,
-                    GetUtf8Encoding(),
-                    "r",
-                    false
-                );
-
-                LuaValue iterator = LuaValue.NewCallbackView(
-                    executionContext.Script,
-                    fileHandle.ReadOwnedLine,
-                    "io.lines"
-                );
-
-                // Lua 5.4+ returns 4 values: (iterator, nil, nil, file_handle)
-                // This allows use with to-be-closed variables
-                if (version >= LuaCompatibilityVersion.Lua54)
-                {
-                    return LuaValue.NewTuple(
-                        iterator,
-                        LuaValue.Nil, // state
-                        LuaValue.Nil, // initial value
-                        CreateFileUserData(executionContext.Script, fileHandle) // file handle for to-be-closed
-                    );
-                }
-
-                return iterator;
+                fileHandle = Open(executionContext, filename, GetUtf8Encoding(), "r", false);
             }
             catch (Exception ex)
             {
                 throw new ScriptRuntimeException(IoExceptionToLuaMessage(ex, filename));
             }
+
+            LuaValue iterator = FileLineIterator.Create(
+                executionContext.Script,
+                fileHandle,
+                args,
+                1,
+                closeAtEnd: true
+            );
+
+            // Lua 5.4+ also returns the file, so a generic for closes it as its to-be-closed
+            // value when the loop ends early.
+            if (
+                LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion)
+                >= LuaCompatibilityVersion.Lua54
+            )
+            {
+                return LuaValue.NewTuple(
+                    iterator,
+                    LuaValue.Nil,
+                    LuaValue.Nil,
+                    CreateFileUserData(executionContext.Script, fileHandle)
+                );
+            }
+
+            return iterator;
         }
 
         /// <summary>
@@ -714,7 +722,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </summary>
         /// <param name="executionContext">Runtime context used to locate stdin.</param>
         /// <param name="args">Format specifiers or byte counts passed from Lua.</param>
-        /// <returns>The values produced by <see cref="FileUserDataBase.Read(ScriptExecutionContext, CallbackArguments)"/>.</returns>
+        /// <returns>The values produced by <c>file:read</c> on the default input.</returns>
         [NovaSharpModuleMethod(Name = "read")]
         public static LuaValue Read(ScriptExecutionContext executionContext, CallbackArguments args)
         {
@@ -734,7 +742,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             FileUserDataBase file = GetDefaultFile(executionContext, StandardFileType.StdIn);
-            return file.Read(executionContext, args);
+            return file.Read(executionContext, args, 0);
         }
 
         /// <summary>
@@ -764,8 +772,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            FileUserDataBase file = GetDefaultFile(executionContext, StandardFileType.StdOut);
-            return file.Write(executionContext, args);
+            LuaValue handle = GetDefaultFileValue(executionContext, StandardFileType.StdOut);
+            return ((FileUserDataBase)handle.UserData.Object).Write(
+                executionContext,
+                args,
+                0,
+                handle
+            );
         }
 
         /// <summary>
@@ -808,12 +821,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue CreateFileUserData(Script script, FileUserDataBase file)
         {
-            if (!UserData.TryCreate(script, file, out LuaValue value))
-            {
-                throw new InvalidOperationException("Failed to create standard IO userdata.");
-            }
-
-            return value;
+            return FileUserDataDescriptor.CreateValue(script, file);
         }
 
         /// <summary>

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 {
     using System;
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -9,32 +10,73 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     using WallstopStudios.NovaSharp.Interpreter.Interop;
 
     /// <summary>
-    /// Provides Lua file methods, numeric indexing behavior, and scope-exit closing.
+    /// Describes the <c>io</c> library's file handles without reflection: the file methods, Lua's
+    /// indexing rules for them, and scope-exit closing.
     /// </summary>
+    /// <remarks>
+    /// As in reference Lua, the methods are functions shared by every handle of a script. Each
+    /// takes its file from argument 1, so <c>f.write(g, s)</c> writes to <c>g</c>, and a value
+    /// that is not a file raises <c>bad argument #1 to 'write' (FILE* expected, got ...)</c>.
+    /// </remarks>
     internal sealed class FileUserDataDescriptor : IUserDataDescriptorTryAccess
     {
+        /// <summary>
+        /// The descriptor of every file handle.
+        /// </summary>
+        internal static readonly FileUserDataDescriptor Instance = new();
+
+        private const int CloseMethod = 0;
+        private const int FlushMethod = 1;
+        private const int LinesMethod = 2;
+        private const int ReadMethod = 3;
+        private const int SeekMethod = 4;
+        private const int SetBufferMethod = 5;
+        private const int WriteMethod = 6;
+        private const int MethodCount = 7;
+
+        private static readonly string[] MethodNames =
+        {
+            "close",
+            "flush",
+            "lines",
+            "read",
+            "seek",
+            "setvbuf",
+            "write",
+        };
+
+        private static readonly ScriptFunctionCallbackView[] MethodCallbacks =
+        {
+            Close,
+            Flush,
+            Lines,
+            Read,
+            Seek,
+            SetBuffer,
+            Write,
+        };
+
         private static readonly LuaValue CloseOnExitCallback = LuaValue.NewCallback(
             CallbackFunction.FromArgumentView(CloseOnExit, Metamethods.Close)
         );
 
-        private readonly IUserDataDescriptor _inner;
+        private FileUserDataDescriptor() { }
 
-        internal FileUserDataDescriptor(IUserDataDescriptor inner)
+        /// <inheritdoc />
+        public string Name => "file";
+
+        /// <inheritdoc />
+        public Type Type => typeof(FileUserDataBase);
+
+        /// <summary>
+        /// Creates the Lua value of <paramref name="file"/>, owned by <paramref name="script"/>.
+        /// </summary>
+        internal static LuaValue CreateValue(Script script, FileUserDataBase file)
         {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+            return UserData.Create(script, file, Instance);
         }
 
-        public string Name => _inner.Name;
-
-        public Type Type => _inner.Type;
-
-        public LuaValue? Index(Script script, object obj, LuaValue index, bool isDirectIndexing)
-        {
-            return TryIndex(script, obj, index, isDirectIndexing, out LuaValue value)
-                ? value
-                : (LuaValue?)null;
-        }
-
+        /// <inheritdoc />
         public bool TryIndex(
             Script script,
             object obj,
@@ -43,52 +85,126 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             out LuaValue value
         )
         {
-            LuaValue scalar = index.ToScalar();
-            if (scalar.Type != DataType.String)
-            {
-                value = LuaValue.Nil;
-                return true;
-            }
-
-            if (
-                obj is FileUserDataBase file
-                && TryCreateArgumentViewCallback(script, file, scalar.String, out value)
-            )
-            {
-                return true;
-            }
-
-            return UserDataAccess.TryIndex(_inner, script, obj, index, isDirectIndexing, out value);
+            // Reference Lua serves file reads from the shared method table, so any other key
+            // reads nil.
+            LuaValue key = index.ToScalar();
+            int method = key.Type == DataType.String ? GetMethodId(key.String) : -1;
+            value = method < 0 ? LuaValue.Nil : GetMethod(script, method);
+            return true;
         }
 
-        private static bool TryCreateArgumentViewCallback(
+        /// <inheritdoc />
+        public bool SetIndex(
             Script script,
-            FileUserDataBase file,
-            string name,
-            out LuaValue value
+            object obj,
+            LuaValue index,
+            LuaValue value,
+            bool isDirectIndexing
         )
         {
-            ScriptFunctionCallbackView callback = name switch
+            // The file metatable has no __newindex, so every write fails like indexing any
+            // other value; Lua 5.3 and later name the value by its metatable's __name.
+            bool useName =
+                script != null
+                && LuaVersionDefaults.Resolve(script.CompatibilityVersion)
+                    >= LuaCompatibilityVersion.Lua53;
+            throw new ScriptRuntimeException(
+                "attempt to index a {0} value",
+                useName ? "FILE*" : "userdata"
+            );
+        }
+
+        /// <inheritdoc />
+        public string AsString(object obj)
+        {
+            return obj != null ? obj.ToString() : null;
+        }
+
+        /// <inheritdoc />
+        public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
+        {
+            if (metaname == Metamethods.Close && obj is FileUserDataBase)
             {
-                "close" => Close,
-                "flush" => Flush,
-                "lines" => Lines,
-                "read" => Read,
-                "seek" => Seek,
-                "setvbuf" => SetBuffer,
-                "write" => Write,
-                _ => null,
-            };
-            if (callback == null)
-            {
-                value = LuaValue.Nil;
-                return false;
+                value = CloseOnExitCallback;
+                return true;
             }
 
-            CallbackFunction function = CallbackFunction.FromArgumentView(script, callback, name);
-            function.AdditionalData = file;
-            value = LuaValue.NewCallback(function);
-            return true;
+            value = LuaValue.Nil;
+            return false;
+        }
+
+        /// <inheritdoc />
+        public bool IsTypeCompatible(Type type, object obj)
+        {
+            return type != null && type.IsInstanceOfType(obj);
+        }
+
+        private static int GetMethodId(string name)
+        {
+            switch (name)
+            {
+                case "close":
+                    return CloseMethod;
+                case "flush":
+                    return FlushMethod;
+                case "lines":
+                    return LinesMethod;
+                case "read":
+                    return ReadMethod;
+                case "seek":
+                    return SeekMethod;
+                case "setvbuf":
+                    return SetBufferMethod;
+                case "write":
+                    return WriteMethod;
+                default:
+                    return -1;
+            }
+        }
+
+        private static LuaValue GetMethod(Script script, int method)
+        {
+            LuaValue[] methods = script.FileMethods;
+            if (methods == null)
+            {
+                methods = CreateMethods(script);
+                script.FileMethods = methods;
+            }
+
+            return methods[method];
+        }
+
+        private static LuaValue[] CreateMethods(Script script)
+        {
+            LuaValue[] methods = new LuaValue[MethodCount];
+            for (int i = 0; i < MethodCount; i++)
+            {
+                methods[i] = LuaValue.NewCallback(
+                    CallbackFunction.FromArgumentView(script, MethodCallbacks[i], MethodNames[i])
+                );
+            }
+
+            return methods;
+        }
+
+        /// <summary>
+        /// Reads a file method's receiver, argument 1, as reference Lua's <c>tofile</c> does.
+        /// </summary>
+        private static FileUserDataBase GetSelf(CallbackArgumentsView args, string name)
+        {
+            LuaValue self = args[0];
+            if (self.Type == DataType.UserData && self.UserData.Object is FileUserDataBase file)
+            {
+                return file;
+            }
+
+            throw ScriptRuntimeException.BadArgument(
+                0,
+                name,
+                "FILE*",
+                self.Type.ToErrorTypeString(),
+                false
+            );
         }
 
         private static LuaValue Close(
@@ -96,7 +212,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            return GetFile(executionContext).Close();
+            return GetSelf(args, "close").Close();
         }
 
         private static LuaValue CloseOnExit(CallbackArgumentsView args)
@@ -116,7 +232,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            return LuaValue.NewBoolean(GetFile(executionContext).Flush());
+            return LuaValue.NewBoolean(GetSelf(args, "flush").Flush());
         }
 
         private static LuaValue Lines(
@@ -124,7 +240,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            return GetFile(executionContext).Lines(executionContext, args.SkipMethodCall());
+            return FileLineIterator.Create(
+                executionContext.Script,
+                GetSelf(args, "lines"),
+                args,
+                1,
+                closeAtEnd: false
+            );
         }
 
         private static LuaValue Read(
@@ -132,7 +254,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            return GetFile(executionContext).Read(executionContext, args.SkipMethodCall());
+            return GetSelf(args, "read").Read(executionContext, args, 1);
         }
 
         private static LuaValue Seek(
@@ -140,14 +262,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            CallbackArgumentsView normalized = args.SkipMethodCall();
-            LuaValue whenceValue = normalized[0];
-            string whence = whenceValue.ToObject<string>();
-            LuaValue offsetValue = normalized[1];
-            long offset = offsetValue.Type is DataType.Void or DataType.Nil
+            FileUserDataBase file = GetSelf(args, "seek");
+            int whenceIndex = FileUserDataBase.GetArgumentIndex(args, 1, 1);
+            LuaValue whenceValue = args[1];
+            string whence = whenceValue.IsNil
+                ? "cur"
+                : CallbackArguments
+                    .CheckTypeWithOwner(
+                        whenceValue,
+                        "seek",
+                        DataType.String,
+                        whenceIndex,
+                        TypeValidationOptions.AutoConvert,
+                        executionContext.Script
+                    )
+                    .String;
+            if (whence != "set" && whence != "cur" && whence != "end")
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    whenceIndex,
+                    "seek",
+                    "invalid option '" + whence + "'"
+                );
+            }
+
+            LuaValue offsetValue = args[2];
+            long offset = offsetValue.IsNil
                 ? 0L
-                : offsetValue.ToObject<long>();
-            return LuaValue.NewNumber(GetFile(executionContext).Seek(whence, offset));
+                : (long)
+                    offsetValue
+                        .CheckType(
+                            "seek",
+                            DataType.Number,
+                            FileUserDataBase.GetArgumentIndex(args, 1, 2),
+                            TypeValidationOptions.AutoConvert
+                        )
+                        .Number;
+            return LuaValue.NewNumber(file.Seek(whence, offset));
         }
 
         private static LuaValue SetBuffer(
@@ -155,9 +306,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            CallbackArgumentsView normalized = args.SkipMethodCall();
-            string mode = normalized[0].ToObject<string>();
-            return LuaValue.NewBoolean(GetFile(executionContext).Setvbuf(mode));
+            FileUserDataBase file = GetSelf(args, "setvbuf");
+            int modeIndex = FileUserDataBase.GetArgumentIndex(args, 1, 1);
+            string mode = CallbackArguments
+                .CheckTypeWithOwner(
+                    args[1],
+                    "setvbuf",
+                    DataType.String,
+                    modeIndex,
+                    TypeValidationOptions.AutoConvert,
+                    executionContext.Script
+                )
+                .String;
+            if (mode != "no" && mode != "full" && mode != "line")
+            {
+                throw ScriptRuntimeException.BadArgument(
+                    modeIndex,
+                    "setvbuf",
+                    "invalid option '" + mode + "'"
+                );
+            }
+
+            return LuaValue.NewBoolean(file.Setvbuf(mode));
         }
 
         private static LuaValue Write(
@@ -165,62 +335,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CallbackArgumentsView args
         )
         {
-            return GetFile(executionContext).Write(executionContext, args.SkipMethodCall());
-        }
-
-        private static FileUserDataBase GetFile(ScriptExecutionContext executionContext)
-        {
-            if (executionContext.AdditionalData is not FileUserDataBase file)
-            {
-                throw new InvalidOperationException("File callback target is unavailable.");
-            }
-
-            return file;
-        }
-
-        public bool SetIndex(
-            Script script,
-            object obj,
-            LuaValue index,
-            LuaValue value,
-            bool isDirectIndexing
-        )
-        {
-            LuaValue scalar = index.ToScalar();
-            if (scalar.Type != DataType.String)
-            {
-                throw ScriptRuntimeException.IndexType(scalar);
-            }
-
-            return _inner.SetIndex(script, obj, index, value, isDirectIndexing);
-        }
-
-        public string AsString(object obj)
-        {
-            return _inner.AsString(obj);
-        }
-
-        public LuaValue? MetaIndex(Script script, object obj, string metaname)
-        {
-            return TryMetaIndex(script, obj, metaname, out LuaValue value)
-                ? value
-                : (LuaValue?)null;
-        }
-
-        public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
-        {
-            if (metaname == Metamethods.Close && obj is FileUserDataBase)
-            {
-                value = CloseOnExitCallback;
-                return true;
-            }
-
-            return UserDataAccess.TryMetaIndex(_inner, script, obj, metaname, out value);
-        }
-
-        public bool IsTypeCompatible(Type type, object obj)
-        {
-            return _inner.IsTypeCompatible(type, obj);
+            return GetSelf(args, "write").Write(executionContext, args, 1, args[0]);
         }
     }
 }

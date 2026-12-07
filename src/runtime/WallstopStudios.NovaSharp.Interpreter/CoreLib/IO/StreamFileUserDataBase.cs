@@ -162,13 +162,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <inheritdoc />
-        protected override string ReadLine()
+        protected override string ReadLine(bool keepNewline)
         {
             CheckFileIsNotClosed();
 
             using Utf16ValueStringBuilder line = ZStringBuilder.Create();
             bool readAny = false;
             bool reachedEof = false;
+            bool readNewline = false;
 
             while (true)
             {
@@ -184,6 +185,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 if (current == '\n')
                 {
                     ReadBuffer(1);
+                    readNewline = true;
                     break;
                 }
 
@@ -194,6 +196,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     {
                         ReadBuffer(1);
                     }
+                    readNewline = true;
                     break;
                 }
 
@@ -210,6 +213,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (!readAny && line.Length == 0 && reachedEof)
             {
                 return null;
+            }
+
+            if (keepNewline && readNewline)
+            {
+                line.Append('\n');
             }
 
             return line.ToString();

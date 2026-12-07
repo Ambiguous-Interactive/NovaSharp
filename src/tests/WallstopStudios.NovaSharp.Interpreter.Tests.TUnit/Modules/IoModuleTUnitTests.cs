@@ -172,7 +172,7 @@ return file_iterator, path_iterator, default_iterator
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task FileArgumentViewCallbacksNormalizeMethodReceiverOnce(
+        public async Task DetachedFileMethodsTakeTheFileFromArgumentOne(
             LuaCompatibilityVersion version
         )
         {
@@ -186,19 +186,25 @@ local read = file.read
 local flush = file.flush
 local close = file.close
 
-write('alpha\n')
-assert(flush() == true)
-assert(seek('set', 0) == 0)
-local detached = read('*l')
-assert(seek('set', 0) == 0)
+local ok, unbound = pcall(write, 'alpha\n')
+write(file, 'alpha\n')
+assert(flush(file) == true)
+assert(seek(file, 'set', 0) == 0)
+local detached = read(file, '*l')
+assert(seek(file, 'set', 0) == 0)
 local colon = file:read('*l')
-assert(close() == true)
-return detached, colon
+assert(close(file) == true)
+return detached, colon, ok, unbound
 "
             );
 
             await Assert.That(result.Tuple[0].String).IsEqualTo("alpha").ConfigureAwait(false);
             await Assert.That(result.Tuple[1].String).IsEqualTo("alpha").ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[3].String)
+                .Contains("bad argument #1 to 'write' (FILE* expected, got string)")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -474,7 +480,7 @@ end
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task ReadNumberWithMissingExponentDigitsReturnsNilAndLeavesStreamIntact(
+        public async Task ReadNumberWithMissingExponentDigitsReturnsNilAndConsumesTheNumeral(
             LuaCompatibilityVersion version
         )
         {
@@ -483,7 +489,7 @@ end
             await Assert.That(tuple.Type).IsEqualTo(DataType.Tuple);
             await Assert.That(tuple.Tuple[0].Type).IsEqualTo(DataType.Nil);
             await Assert.That(tuple.Tuple[0].IsNil).IsTrue();
-            await Assert.That(tuple.Tuple[1].String).IsEqualTo("123e");
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo(string.Empty);
         }
 
         [global::TUnit.Core.Test]
@@ -531,16 +537,11 @@ end
         }
 
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public async Task ReadLineWithStarLIncludesTrailingNewline(LuaCompatibilityVersion version)
         {
-            using TempFileScope temp = TempFileScope.CreateWithText(
-                "file with text\nsecond line\n"
-            );
+            // The last line has no line ending, so '*L' returns it unchanged.
+            using TempFileScope temp = TempFileScope.CreateWithText("file with text\nsecond line");
             string escapedPath = temp.EscapedPath;
 
             Script script = CreateScriptWithVersion(version);
@@ -555,7 +556,7 @@ end
             );
 
             await Assert.That(tuple.Tuple[0].String).IsEqualTo("file with text\n");
-            await Assert.That(tuple.Tuple[1].String).IsEqualTo("second line\n");
+            await Assert.That(tuple.Tuple[1].String).IsEqualTo("second line");
         }
 
         [global::TUnit.Core.Test]
@@ -1606,11 +1607,7 @@ end
         }
 
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public async Task LinesMethodSupportsReadOptions(LuaCompatibilityVersion version)
         {
             using TempFileScope temp = TempFileScope.CreateWithText("abcdef");

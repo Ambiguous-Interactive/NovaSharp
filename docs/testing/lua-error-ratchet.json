@@ -537,9 +537,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "c5d5eaab691ba257b88e43dc715c04673d490edc955304b9689ced19682a4767",
-      "nova_error_sha256": "9fb9c4658a893ffc477159a8aac3377e204001d485c8b8c69c1fcb5719fa7249",
+      "nova_error_sha256": "77deaa4d267ca34b2bc4de882e2e4b6c527c8e5a14dfef984b34691913d7c508",
       "lua_error_excerpt": "lua: ...rDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index field 'stdin' (a userdata value) | stack traceback: | \t...rDataTUnitTests/StdInCannotBeInde...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a number value [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a userdata value [compatibility: Lua 5.1]"
     },
     {
       "file": "IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua",
@@ -548,9 +548,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "4b02b4f791a10c7131f4408129fb1544353605b2fe8a1c4f2768ff3468d1ef6a",
-      "nova_error_sha256": "01bd9e3082183c33595f5db4c1808d8578eb3cfec230fabe3f04f4fbbf84e3b5",
+      "nova_error_sha256": "dbd05c1d3b68de1d32783243c3efc52778a8e12594c521efec6d2e869b1f94df",
       "lua_error_excerpt": "lua: ...DataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index field 'stdout' (a userdata value) | stack traceback: | \t...DataTUnitTests/StdOutCannotBeInd...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a number value [compatibility: Lua 5.1]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a userdata value [compatibility: Lua 5.1]"
     },
     {
       "file": "LoadModuleTUnitTests/DoFileExecutesLoadedChunk.lua",
@@ -3170,9 +3170,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "efe7980a7bdaff3e0a182a481972aa738af7b0fbe39e4b48918ae6740933dc20",
-      "nova_error_sha256": "f06bbbc4f4c55ace7bea2e5de06a1d145f736b9b99f817a84b8990ee86a9d3bb",
+      "nova_error_sha256": "1a23a7de30159d453da2457bffe85388bf1fb73395f0cfa829ffc96b3f9a4927",
       "lua_error_excerpt": "lua: ...eUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index field 'stdin' (a userdata value) | stack traceback: | \t...eUserDataTUnitTests/StdInCann...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a number value [compatibility: Lua 5.2]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a userdata value [compatibility: Lua 5.2]"
     },
     {
       "file": "IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua",
@@ -3181,9 +3181,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "1271fb0afb560a430182ab65a4f48e237d80f4b38de548947dc4a6a07ff5104a",
-      "nova_error_sha256": "b322a3e59a766828a8cb54c329802fdb7666cdf70283b21c536f4c66c6df8d4b",
+      "nova_error_sha256": "93f83a389f953ebc461b707473c8f266cb4aad7b54dfd758e78434dcf518bf7d",
       "lua_error_excerpt": "lua: ...UserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index field 'stdout' (a userdata value) | stack traceback: | \t...UserDataTUnitTests/StdOutCan...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a number value [compatibility: Lua 5.2]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a userdata value [compatibility: Lua 5.2]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua",
@@ -5208,9 +5208,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "8d00344fd7474688e5d611871df92259eed81d70c73cf9644fef389d69a96c72",
-      "nova_error_sha256": "18894abafdd5bdd7f7dbbf27cc5976add0123c3741a72030fc99343e42b8f0d3",
+      "nova_error_sha256": "1bd999c1e081f6a712ebbf58764db734baee70dc3e5e64be6dd8d00b0218ff39",
       "lua_error_excerpt": "lua: ...eUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index a FILE* value (field 'stdin') | stack traceback: | \t...eUserDataTUnitTests/StdInCannotB...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a number value [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a FILE* value [compatibility: Lua 5.3]"
     },
     {
       "file": "IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua",
@@ -5219,9 +5219,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "f9a426bbccbb33b3f6a1b126ed5838a7470372f9456aa40c2d34fd6f3ab3d35c",
-      "nova_error_sha256": "65a4df2f0cfae6b8072a85f1bbb0e2539dd56a031376a571652d35379ba6293a",
+      "nova_error_sha256": "9f546178dc7b387095e860592bc6313f7c079ea4042c696bed4ff55282595258",
       "lua_error_excerpt": "lua: ...UserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index a FILE* value (field 'stdout') | stack traceback: | \t...UserDataTUnitTests/StdOutCannot...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a number value [compatibility: Lua 5.3]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a FILE* value [compatibility: Lua 5.3]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua",
@@ -8489,9 +8489,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "8d00344fd7474688e5d611871df92259eed81d70c73cf9644fef389d69a96c72",
-      "nova_error_sha256": "6be03138e8db3e1e2fd1b6a9ea8c20de5fb552bf99fb5d731fd6d8a93e4345ca",
+      "nova_error_sha256": "f25535bc589e6da680beae607a37ecb5bbdb01e959f6b6bb4b0ad3a26a8fbdae",
       "lua_error_excerpt": "lua: ...eUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index a FILE* value (field 'stdin') | stack traceback: | \t...eUserDataTUnitTests/StdInCannotB...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a number value [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a FILE* value [compatibility: Lua 5.4]"
     },
     {
       "file": "IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua",
@@ -8500,9 +8500,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "f9a426bbccbb33b3f6a1b126ed5838a7470372f9456aa40c2d34fd6f3ab3d35c",
-      "nova_error_sha256": "048b5f2a683055e70176cbac1282ba37fadd2a47eb09d261877c976a51962772",
+      "nova_error_sha256": "d05ac656f845edddf31a1a1213cf60ae1a6216c983601c74435c62f75258b293",
       "lua_error_excerpt": "lua: ...UserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index a FILE* value (field 'stdout') | stack traceback: | \t...UserDataTUnitTests/StdOutCannot...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a number value [compatibility: Lua 5.4]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a FILE* value [compatibility: Lua 5.4]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua",
@@ -11772,9 +11772,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "8d00344fd7474688e5d611871df92259eed81d70c73cf9644fef389d69a96c72",
-      "nova_error_sha256": "c2a67175f7651099b5bf70b76f13c0f8b5fd061c7aaf8c6170ccb0c98c0cb00b",
+      "nova_error_sha256": "d88f1fe59b66c7f2aac7d2642eecdd30b24ad681f080f79e886112a2eff9ebc3",
       "lua_error_excerpt": "lua: ...eUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index a FILE* value (field 'stdin') | stack traceback: | \t...eUserDataTUnitTests/StdInCannotB...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a number value [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdInCannotBeIndexedOrAssigned_1.lua:(6,0-16): attempt to index a FILE* value [compatibility: Lua 5.5]"
     },
     {
       "file": "IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua",
@@ -11783,9 +11783,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "f9a426bbccbb33b3f6a1b126ed5838a7470372f9456aa40c2d34fd6f3ab3d35c",
-      "nova_error_sha256": "0f0fbfb3e867c44e532f733d61f512b8a6fd3ea00877cb1702bddb6b9f35daca",
+      "nova_error_sha256": "b327bd8840adf267ee747af36bd45af9d7f3d7e4f178bf9e7ea1906c894ecab3",
       "lua_error_excerpt": "lua: ...UserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:<line>: attempt to index a FILE* value (field 'stdout') | stack traceback: | \t...UserDataTUnitTests/StdOutCannot...",
-      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a number value [compatibility: Lua 5.5]"
+      "nova_error_excerpt": "LuaFixtures/IoStdHandleUserDataTUnitTests/StdOutCannotBeIndexedOrAssigned_1.lua:(6,0-17): attempt to index a FILE* value [compatibility: Lua 5.5]"
     },
     {
       "file": "LoadModuleTUnitTests/RequireErrorListsSearchedPaths.lua",
