@@ -726,6 +726,63 @@ return iterator, upper, substring, formatted
 
         [Test]
         [AllLuaVersions]
+        public async Task PatternsLimitRecursionDepthRatherThanSubjectLength(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string summary = script
+                .DoString(
+                    @"
+local function try(f, ...)
+  local ok, a, b = pcall(f, ...)
+  if not ok then
+    return 'error:' .. string.match(tostring(a), '[^:]*$')
+  end
+  return tostring(type(a) == 'string' and #a or a) .. '/' .. tostring(type(b) == 'string' and #b or b)
+end
+local s = string.rep('a', 1000)
+local count = 0
+for part in string.gmatch(string.rep(s .. ';', 3), '(.-);') do
+  count = count + #part
+end
+local out = {
+  try(string.match, '  ' .. s .. '  ', '^%s*(.-)%s*$'),
+  try(string.match, s .. ',x', '(.-),'),
+  try(string.find, s .. 'b', 'a-b'),
+  try(string.gsub, s .. ' ', '%s+$', ''),
+  try(string.match, s, '^(.*)b'),
+  tostring(count),
+}
+-- Lua 5.2 and later limit the recursion depth to 200. Lua 5.1 has no limit; NovaSharp keeps it
+-- there too, because a deeper .NET stack cannot be caught.
+exact = try(string.match, string.rep('a', 199), string.rep('a?', 199))
+  .. ' '
+  .. try(string.match, string.rep('a', 200), string.rep('a?', 200))
+out[#out + 1] = _VERSION == 'Lua 5.1' and 'unlimited' or exact
+local summary = table.concat(out, ' ')
+print(summary)
+return summary
+"
+                )
+                .String;
+            string exact = script.Globals.Get("exact").String;
+
+            // A match step gives its depth back when it returns, so long subjects match; only
+            // nesting 200 deep fails, as from Lua 5.2. NovaSharp keeps the limit on Lua 5.1.
+            string expected =
+                LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51
+                    ? "1000/nil 1000/nil 1/1001 1000/1 nil/nil 3000 unlimited"
+                    : "1000/nil 1000/nil 1/1001 1000/1 nil/nil 3000 199/nil error:pattern too complex";
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(exact)
+                .IsEqualTo("199/nil error:pattern too complex")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task ReverseReturnsEmptyStringForEmptyInput(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);
