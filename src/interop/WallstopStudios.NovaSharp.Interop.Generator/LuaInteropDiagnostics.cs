@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             Category,
             DiagnosticSeverity.Error,
             true,
-            "Generated interop supports Lua facade types, primitives, and enums."
+            "Generated interop supports Lua facade types, primitives, enums, and [LuaObject] types."
         );
 
         public static readonly DiagnosticDescriptor UnsupportedSignatureShape =
@@ -36,7 +36,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 Category,
                 DiagnosticSeverity.Error,
                 true,
-                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, explicit interface implementations, operators, accessors, indexers, mutable value-type receivers, properties without a usable accessor, static LuaObject types, LuaObject types that derive from a type implementing ILuaObject by hand, or inherited members their generated code cannot reach or bind."
+                "Generated interop cannot bind ref/out/in parameters, ref returns, pointers, open generic signatures, explicit interface implementations, operators, accessors, indexers, mutable value-type receivers, properties without a usable accessor, __index, __newindex, __gc, __mode, or __name metamethods, static LuaObject types, LuaObject types that derive from a type implementing ILuaObject by hand, or inherited members their generated code cannot reach or bind."
             );
 
         public static readonly DiagnosticDescriptor NameCollision = new DiagnosticDescriptor(

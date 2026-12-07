@@ -1635,6 +1635,13 @@ namespace NovaSharp
                         return false;
                     }
 
+                    if (ud1.Descriptor is Interop.ILuaObjectTypeDescriptor)
+                    {
+                        // Generated bindings compare by instance identity, as raw Lua equality
+                        // does, and never run the bound type's own Equals.
+                        return ReferenceEquals(ud1.Object, ud2.Object);
+                    }
+
                     if (ud1.Object == null && ud2.Object == null)
                     {
                         return true;

@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.B0Samples
 {
+    using System.Globalization;
     using Facade = global::NovaSharp;
 
     /// <summary>
@@ -19,6 +20,13 @@ namespace WallstopStudios.NovaSharp.B0Samples
         {
             Health -= amount;
             return Health;
+        }
+
+        // Lua's tostring reaches this through the type's shared metatable.
+        [Facade.LuaMetamethod(Facade.LuaMetamethodKind.ToString)]
+        public string Describe()
+        {
+            return Name + " at " + Health.ToString(CultureInfo.InvariantCulture);
         }
     }
 
@@ -47,23 +55,33 @@ return player:damage(player.health // 4)"
                 Facade.LuaValue.FromInteger(10)
             );
 
+            Facade.LuaValue described = lua.Run("return tostring(player)");
+
             return new GeneratedInteropResult(
                 player.Name,
                 remaining.AsInteger(),
                 healed.AsInteger(),
-                player.Health
+                player.Health,
+                described.AsString()
             );
         }
     }
 
     internal sealed class GeneratedInteropResult
     {
-        public GeneratedInteropResult(string name, long remaining, long healed, int health)
+        public GeneratedInteropResult(
+            string name,
+            long remaining,
+            long healed,
+            int health,
+            string described
+        )
         {
             Name = name;
             Remaining = remaining;
             Healed = healed;
             Health = health;
+            Described = described;
         }
 
         public string Name { get; }
@@ -73,5 +91,7 @@ return player:damage(player.health // 4)"
         public long Healed { get; }
 
         public int Health { get; }
+
+        public string Described { get; }
     }
 }

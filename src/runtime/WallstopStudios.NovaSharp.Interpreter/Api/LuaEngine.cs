@@ -1,6 +1,7 @@
 namespace NovaSharp
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using WallstopStudios.NovaSharp.Interpreter;
@@ -10,6 +11,7 @@ namespace NovaSharp
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
 
@@ -20,6 +22,10 @@ namespace NovaSharp
     {
         private readonly Script _script;
         private readonly LuaTable _globals;
+        private static int ObjectTypeCount;
+
+        private Dictionary<(object Type, int Id), LuaValue> _objectTypeTables;
+        private LuaValue[][] _objectTypeMethods;
 
         private LuaEngine(LuaEngineOptions options)
         {
@@ -63,6 +69,7 @@ namespace NovaSharp
 
             ScriptOptions scriptOptions = CreateScriptOptions(options, this);
             _script = new Script(ToCoreModules(options.Modules), scriptOptions);
+            _script.FacadeEngine = this;
             _globals = new LuaTable(_script, _script.Globals);
 
             if (options.Print == null && options.StandardOutput != null)
@@ -363,8 +370,10 @@ namespace NovaSharp
         /// </summary>
         /// <remarks>
         /// Store the result where Lua can reach it: a global, a table field, a callback result, or
-        /// a <see cref="Call(LuaFunction, LuaValue)"/> argument. Each call creates a distinct
-        /// value. Value types are bound as a copy.
+        /// a <see cref="Call(LuaFunction, LuaValue)"/> argument. The value is Lua userdata whose
+        /// members and metamethods come from the type's <see cref="LuaObjectType{T}"/>. Values for
+        /// the same reference-type instance are equal in Lua. Value types are bound as a copy, so
+        /// each call creates a distinct value.
         /// </remarks>
         /// <typeparam name="T">The bound type; value types are not boxed.</typeparam>
         /// <param name="instance">The object to expose.</param>
@@ -463,6 +472,121 @@ namespace NovaSharp
             return LuaValue.WrapResult(_script, value);
         }
 
+        /// <summary>
+        /// Creates a userdata value owned by this engine.
+        /// </summary>
+        internal LuaValue CreateUserData(object storage, IUserDataDescriptor descriptor)
+        {
+            ThrowIfDisposed();
+            return UserData.Create(_script, storage, descriptor);
+        }
+
+        /// <summary>
+        /// Gets a table that a <see cref="LuaObjectType{T}"/> created on this engine.
+        /// </summary>
+        internal bool TryGetObjectTypeTable(object type, int id, out LuaValue table)
+        {
+            if (_objectTypeTables != null && _objectTypeTables.TryGetValue((type, id), out table))
+            {
+                return true;
+            }
+
+            table = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Records a table that a <see cref="LuaObjectType{T}"/> created on this engine.
+        /// </summary>
+        internal void AddObjectTypeTable(object type, int id, LuaValue table)
+        {
+            _objectTypeTables ??= new Dictionary<(object Type, int Id), LuaValue>();
+            _objectTypeTables[(type, id)] = table;
+        }
+
+        /// <summary>
+        /// Reserves the index that keys a <see cref="LuaObjectType{T}"/>'s methods in every engine.
+        /// </summary>
+        internal static int NextObjectTypeIndex()
+        {
+            return Interlocked.Increment(ref ObjectTypeCount) - 1;
+        }
+
+        /// <summary>
+        /// Gets a method value that a <see cref="LuaObjectType{T}"/> created on this engine.
+        /// </summary>
+        internal bool TryGetObjectTypeMethod(int typeIndex, int id, out LuaValue method)
+        {
+            LuaValue[][] types = _objectTypeMethods;
+            if (types != null && (uint)typeIndex < (uint)types.Length)
+            {
+                LuaValue[] methods = types[typeIndex];
+                if (methods != null && (uint)id < (uint)methods.Length)
+                {
+                    method = methods[id];
+                    return !method.IsNil;
+                }
+            }
+
+            method = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Creates an engine-owned function value for a <see cref="LuaObjectType{T}"/> member.
+        /// </summary>
+        internal LuaValue CreateObjectTypeMethod(ScriptFunctionCallbackView callback, string name)
+        {
+            ThrowIfDisposed();
+            return Wrap(
+                LuaValue.FromCallback(CallbackFunction.FromArgumentView(_script, callback, name))
+            );
+        }
+
+        /// <summary>
+        /// Records a method value that a <see cref="LuaObjectType{T}"/> created on this engine.
+        /// </summary>
+        internal void AddObjectTypeMethod(int typeIndex, int id, LuaValue method)
+        {
+            if (_objectTypeMethods == null || typeIndex >= _objectTypeMethods.Length)
+            {
+                Array.Resize(ref _objectTypeMethods, Math.Max(typeIndex + 1, 8));
+            }
+
+            LuaValue[] methods = _objectTypeMethods[typeIndex];
+            if (methods == null || id >= methods.Length)
+            {
+                Array.Resize(ref methods, Math.Max(id + 1, 4));
+                _objectTypeMethods[typeIndex] = methods;
+            }
+
+            methods[id] = method;
+        }
+
+        /// <summary>
+        /// Gets whether a host callback's exception becomes a Lua error through
+        /// <see cref="TranslateCallbackException"/>; any other exception propagates unchanged.
+        /// </summary>
+        internal static bool IsTranslatedCallbackException(Exception exception)
+        {
+            return exception is LuaException
+                || exception is ArgumentException
+                || exception is InvalidOperationException
+                || exception is ArithmeticException
+                || exception is FormatException
+                || exception is NotSupportedException;
+        }
+
+        /// <summary>
+        /// Converts an exception that escaped a host callback into the Lua error it raises.
+        /// </summary>
+        internal ScriptRuntimeException TranslateCallbackException(Exception exception)
+        {
+            return exception is LuaException luaException
+                ? CreateCallbackError(luaException)
+                : new ScriptRuntimeException(exception);
+        }
+
         private LuaValue InvokeCallback(LuaCallback callback, CallbackArgumentsView args)
         {
             try
@@ -491,23 +615,9 @@ namespace NovaSharp
                 return callback(new LuaContext(this), new ReadOnlySpan<LuaValue>(values, 0, count))
                     .ToDynValue(_script);
             }
-            catch (InterpreterException)
+            catch (Exception exception) when (IsTranslatedCallbackException(exception))
             {
-                throw;
-            }
-            catch (LuaException exception)
-            {
-                throw CreateCallbackError(exception);
-            }
-            catch (Exception exception)
-                when (exception is ArgumentException
-                    || exception is InvalidOperationException
-                    || exception is ArithmeticException
-                    || exception is FormatException
-                    || exception is NotSupportedException
-                )
-            {
-                throw new ScriptRuntimeException(exception);
+                throw TranslateCallbackException(exception);
             }
         }
 

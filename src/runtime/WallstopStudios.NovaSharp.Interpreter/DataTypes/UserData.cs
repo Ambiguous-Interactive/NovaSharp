@@ -438,7 +438,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (obj != null)
             {
-                hash.AddInt(obj.GetHashCode());
+                hash.AddInt(
+                    descriptor is ILuaObjectTypeDescriptor
+                        ? RuntimeHelpers.GetHashCode(obj)
+                        : obj.GetHashCode()
+                );
             }
 
             return hash.ToHashCode();

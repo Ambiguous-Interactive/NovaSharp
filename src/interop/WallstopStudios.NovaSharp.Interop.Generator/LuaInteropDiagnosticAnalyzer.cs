@@ -229,6 +229,31 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             continue;
                         }
 
+                        // A referenced assembly may have been built without this analyzer; the
+                        // generator drops a metamethod Lua never requests, so report it here.
+                        if (
+                            member.DeclaringSyntaxReferences.Length == 0
+                            && IsAttribute(attribute, AttributeNames.LuaMetamethod)
+                            && LuaInteropSourceGenerator.IsUnreachableMetamethod(luaName)
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    "inherited member '"
+                                        + baseType.Name
+                                        + "."
+                                        + member.Name
+                                        + "' from a referenced assembly, which binds the "
+                                        + luaName
+                                        + " metamethod that bound values never call"
+                                )
+                            );
+                            continue;
+                        }
+
                         List<ISymbol> ownerSymbols;
                         if (owners.TryGetValue(luaName, out ownerSymbols))
                         {
@@ -241,7 +266,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                                 )
                             )
                             {
-                                collides = !CanOverloadByArgumentCount(ownerSymbols, member);
+                                collides = !CanOverloadByArgumentCount(
+                                    ownerSymbols,
+                                    member,
+                                    luaName
+                                );
                             }
                             else if (!collides)
                             {
@@ -271,7 +300,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         if (
                             fromMetadata
                             && level.TryGetValue(luaName, out siblings)
-                            && !CanOverloadByArgumentCount(siblings, member)
+                            && !CanOverloadByArgumentCount(siblings, member, luaName)
                         )
                         {
                             context.ReportDiagnostic(
@@ -773,7 +802,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return;
             }
 
-            if (!CanOverloadByArgumentCount(existing, member))
+            if (!CanOverloadByArgumentCount(existing, member, luaName))
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(
@@ -791,12 +820,24 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
         /// <summary>
         /// Generated dispatch selects an overload by Lua argument count, so methods may share a
-        /// Lua name only when their accepted argument counts are disjoint.
+        /// Lua name only when their accepted argument counts are disjoint. A member and a
+        /// metamethod never share a name, and only <c>__call</c> overloads, with every overload
+        /// static or every overload instance, since operator events pass fixed operands.
         /// </summary>
-        private static bool CanOverloadByArgumentCount(List<ISymbol> existing, ISymbol member)
+        private static bool CanOverloadByArgumentCount(
+            List<ISymbol> existing,
+            ISymbol member,
+            string luaName
+        )
         {
             IMethodSymbol method = member as IMethodSymbol;
             if (method == null)
+            {
+                return false;
+            }
+
+            bool isMetamethod = HasMetamethodAttribute(method);
+            if (isMetamethod && !string.Equals(luaName, "__call", StringComparison.Ordinal))
             {
                 return false;
             }
@@ -805,7 +846,11 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             foreach (ISymbol other in existing)
             {
                 IMethodSymbol otherMethod = other as IMethodSymbol;
-                if (otherMethod == null)
+                if (
+                    otherMethod == null
+                    || HasMetamethodAttribute(otherMethod) != isMetamethod
+                    || (isMetamethod && otherMethod.IsStatic != method.IsStatic)
+                )
                 {
                     return false;
                 }
@@ -820,6 +865,19 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             return true;
+        }
+
+        private static bool HasMetamethodAttribute(ISymbol symbol)
+        {
+            foreach (AttributeData attribute in symbol.GetAttributes())
+            {
+                if (IsAttribute(attribute, AttributeNames.LuaMetamethod))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static int GetRequiredArgumentCount(IMethodSymbol method)
@@ -921,7 +979,13 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             {
                 if (IsValidLuaName(customName))
                 {
-                    return false;
+                    if (!LuaInteropSourceGenerator.IsUnreachableMetamethod(customName))
+                    {
+                        return false;
+                    }
+
+                    ReportUnreachableMetamethod(context, member, customName);
+                    return true;
                 }
 
                 ReportInvalidAttributeArgument(
@@ -942,6 +1006,13 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             int kind = (int)value;
             if (IsValidStandardMetamethodKind(kind))
             {
+                string name = GetMetamethodName(attribute);
+                if (LuaInteropSourceGenerator.IsUnreachableMetamethod(name))
+                {
+                    ReportUnreachableMetamethod(context, member, name);
+                    return true;
+                }
+
                 return false;
             }
 
@@ -953,6 +1024,32 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 FormatInvalidMetamethodKind(kind)
             );
             return true;
+        }
+
+        private static void ReportUnreachableMetamethod(
+            SymbolAnalysisContext context,
+            ISymbol member,
+            string name
+        )
+        {
+            context.ReportDiagnostic(
+                Diagnostic.Create(
+                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                    GetLocation(member),
+                    GetMemberDisplayName(member),
+                    name.StartsWith("__", StringComparison.Ordinal)
+                        ? string.Concat(
+                            "the ",
+                            name,
+                            " metamethod, which bound values never call (members serve indexing, and the host GC owns their lifetime)"
+                        )
+                        : string.Concat(
+                            "the ",
+                            name,
+                            " metamethod, which no Lua event requests (bind an ordinary member with [LuaMember])"
+                        )
+                )
+            );
         }
 
         private static void ReportInvalidAttributeArgument(
@@ -1429,7 +1526,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             return IsNamedType(namedType, "NovaSharp", "LuaValue")
                 || IsNamedType(namedType, "NovaSharp", "LuaTable")
                 || IsNamedType(namedType, "NovaSharp", "LuaFunction")
-                || IsNamedType(namedType, "NovaSharp", "LuaCoroutine");
+                || IsNamedType(namedType, "NovaSharp", "LuaCoroutine")
+                || LuaInteropSourceGenerator.IsBindableObjectType(namedType);
         }
 
         private static bool IsAsyncReturnType(ITypeSymbol type)

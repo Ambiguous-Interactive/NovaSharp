@@ -16,8 +16,9 @@ namespace NovaSharp
         /// </summary>
         /// <param name="engine">The engine that owns the created value.</param>
         /// <returns>
-        /// A value owned by <paramref name="engine"/>. Each call creates a distinct value, so two
-        /// calls for the same instance are not equal in Lua.
+        /// A userdata value owned by <paramref name="engine"/>, created by the type's
+        /// <see cref="LuaObjectType{T}"/>. Values for the same reference-type instance are equal
+        /// in Lua; a value type is copied, so each call creates a distinct value.
         /// </returns>
         public LuaValue CreateLuaValue(LuaEngine engine);
     }

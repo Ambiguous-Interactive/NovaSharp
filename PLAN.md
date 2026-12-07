@@ -40,7 +40,6 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Finish the
    [B1 source-generator MVP](docs/proposals/roslyn-hardwire-generator.md): async
    suspension output, the NS0002 code fix after adapter contracts settle,
-   [metamethods that operators reach](https://github.com/Ambiguous-Interactive/NovaSharp/issues/349),
    LuaLS stubs and docs from the facade's `PublicAPI.Shipped.txt` ([gate](docs/proposals/runtime-research-gates.md#machine-readable-api-authority)),
    and reflection-free trimmed-publish evidence.
 
