@@ -16,9 +16,11 @@ error() {
 }
 
 recovery_message() {
+    local quoted
+    quoted="$(printf '%q' "${config_dir}")"
     printf '[devcontainer:claude] Claude Code cannot use %s.\n' "${config_dir}" >&2
-    printf '[devcontainer:claude] Repair it as root: chown -R %s:%s %s && chmod 700 %s\n' \
-        "$(id -u)" "$(id -g)" "${config_dir}" "${config_dir}" >&2
+    printf '[devcontainer:claude] Repair it as root: chmod -R u+rwX %s && chown -R %s:%s %s && chmod 700 %s\n' \
+        "${quoted}" "$(id -u)" "$(id -g)" "${quoted}" "${quoted}" >&2
     printf '[devcontainer:claude] Or discard the state: remove this container, then\n' >&2
     printf '[devcontainer:claude]   docker volume rm novasharp-claude-config-<devcontainer-id>\n' >&2
     printf '[devcontainer:claude] See .devcontainer/README.md, "Claude Code state volume".\n' >&2
@@ -45,13 +47,22 @@ fi
 
 state_is_usable() {
     [ -d "${config_dir}" ] && [ -O "${config_dir}" ] || return 1
-    [ -r "${config_dir}" ] && [ -w "${config_dir}" ] && [ -x "${config_dir}" ] || return 1
-    # Any entry the runtime user does not own or cannot open blocks Claude Code.
+    [ "$(stat -c %a "${config_dir}")" = "700" ] || return 1
+    # Any entry the runtime user does not own, cannot read, or (for a
+    # directory) cannot enter or add files to blocks Claude Code.
     local blocked
     blocked="$(find "${config_dir}" \( ! -user "$(id -u)" -o ! -readable \
-        -o \( -type d ! -executable \) \) -print -quit 2>/dev/null)" || return 1
+        -o \( -type d \( ! -executable -o ! -writable \) \) \) -print -quit 2>/dev/null)" || return 1
     [ -z "${blocked}" ]
 }
+
+# The state holds credentials and transcripts. Its owner can make it private
+# without privilege, so the common case never needs sudo.
+if [ -d "${config_dir}" ] && [ -O "${config_dir}" ] \
+    && [ "$(stat -c %a "${config_dir}")" != "700" ]; then
+    chmod 700 "${config_dir}"
+    printf '[devcontainer:claude] Restricted %s to mode 0700.\n' "${config_dir}"
+fi
 
 if state_is_usable; then
     exit 0

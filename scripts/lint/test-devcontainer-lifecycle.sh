@@ -562,6 +562,16 @@ if claude_output="$(CLAUDE_CONFIG_DIR=relative/.claude PATH="${claude_strict_bin
 fi
 assert_contains "${claude_output}" "refusing to repair a relative path"
 
+# An owned but group- or world-readable directory is made private without sudo.
+claude_open_home="${TEST_ROOT}/claude-open-home"
+mkdir -p "${claude_open_home}/.claude"
+chmod 0755 "${claude_open_home}/.claude"
+if ! claude_output="$(run_claude_guard "${claude_open_home}" "${claude_strict_bin}:${PATH}" 2>&1)"; then
+    fail "an owned 0755 Claude Code config directory should be tightened without sudo: ${claude_output}"
+fi
+assert_contains "${claude_output}" "Restricted"
+[ "$(stat -c %a "${claude_open_home}/.claude")" = "700" ] || fail "Claude Code config directory must become 0700"
+
 if [ "$(id -u)" = "0" ]; then
     echo "Skipping non-root Claude Code state cases because the test suite is running as root."
 else
@@ -591,9 +601,18 @@ else
     [ -r "${claude_home}/.claude/.claude.json" ] && [ -x "${claude_home}/.claude/projects" ] ||
         fail "repaired Claude Code state must be readable by its owner"
 
+    # A state directory Claude Code cannot add files to also needs repair.
+    chmod 0500 "${claude_home}/.claude/projects"
+    if ! claude_output="$(run_claude_guard "${claude_home}" "${claude_repair_bin}:${PATH}" \
+        NOVA_TEST_SUDO_LOG="${claude_sudo_log}" 2>&1)"; then
+        fail "a read-only Claude Code state directory should be repaired: ${claude_output}"
+    fi
+    assert_contains "${claude_output}" "Repaired ownership"
+    [ -w "${claude_home}/.claude/projects" ] || fail "repaired Claude Code state directories must be writable"
+
     claude_no_sudo_bin="${TEST_ROOT}/claude-no-sudo-bin"
     mkdir -p "${claude_no_sudo_bin}"
-    for command_name in id find mkdir chmod; do
+    for command_name in id find mkdir chmod stat; do
         ln -s "$(command -v "${command_name}")" "${claude_no_sudo_bin}/${command_name}"
     done
     chmod 0000 "${claude_home}/.claude/.claude.json"
@@ -613,8 +632,21 @@ else
         fail "password-required sudo must fail the Claude Code state repair"
     fi
     assert_contains "${claude_output}" "passwordless sudo is unavailable"
-    assert_contains "${claude_output}" "chown -R $(id -u):$(id -g) ${claude_home}/.claude"
+    assert_contains "${claude_output}" "chmod -R u+rwX ${claude_home}/.claude && chown -R $(id -u):$(id -g) ${claude_home}/.claude"
     chmod 0600 "${claude_home}/.claude/.claude.json"
+
+    # The printed manual repair must survive paths that need shell quoting.
+    claude_spaced_dir="${TEST_ROOT}/claude spaced/.claude"
+    mkdir -p "${claude_spaced_dir}"
+    chmod 0700 "${claude_spaced_dir}"
+    printf '{}\n' > "${claude_spaced_dir}/.claude.json"
+    chmod 0000 "${claude_spaced_dir}/.claude.json"
+    if claude_output="$(CLAUDE_CONFIG_DIR="${claude_spaced_dir}" PATH="${claude_denied_bin}:${PATH}" \
+        bash "${claude_guard}" 2>&1)"; then
+        fail "password-required sudo must fail the Claude Code state repair for a spaced path"
+    fi
+    assert_contains "${claude_output}" "chmod 700 $(printf '%q' "${claude_spaced_dir}")"
+    chmod 0600 "${claude_spaced_dir}/.claude.json"
 fi
 
 echo "Devcontainer lifecycle behavior checks passed."
