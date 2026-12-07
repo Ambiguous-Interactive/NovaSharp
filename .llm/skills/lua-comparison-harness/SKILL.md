@@ -133,6 +133,13 @@ and `GenericForClosingValueFollowsLexicalExitOrder`, which pass against CI's
 5.4.7; confirm such a case by running the fixture through a `main` build, which
 should print the same NovaSharp output.
 
+**Platform-dependent reference output**: CI compares on Linux, Windows, and
+macOS (ARM64). `io` errors take `errno` and `strerror` from the C library,
+5.1/5.2 read numbers with `fscanf`, Windows `os.tmpname` does not create the
+file, and C converts NaN to an integer as the CPU does. Compare only
+platform-independent facts, and assert NovaSharp's exact values in C# through
+a global the fixture does not print.
+
 **🔴 Error message "format differences" are ONLY acceptable for**: chunk name formatting (`stdin:1` vs `[string "test"]:1`), path representation, whitespace. Different error TYPE, CAUSE, or line numbers are BUGS.
 
 ______________________________________________________________________

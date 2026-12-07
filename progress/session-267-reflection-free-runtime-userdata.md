@@ -22,8 +22,9 @@ finished that work and fixed the `read`/`lines` divergences it exposed.
 - **Runtime-owned userdata bypass the reflection registry.** `io` file
   handles use `FileUserDataDescriptor`: one set of method functions per
   script, which take the file from argument 1 (`f.write(g, s)` writes to `g`,
-  `f.write == g.write`), a Lua `FILE* expected` error for other receivers, and
-  `__close`/`__tostring`. Prepared `dynamic` expressions and JSON null use
+  `f.write == g.write`), a Lua `FILE* expected` error for other receivers,
+  `__close`, and `tostring` text. There is still no file metatable (#212).
+  Prepared `dynamic` expressions and JSON null use
   `OpaqueUserDataDescriptor`, which behaves like userdata without a metatable.
   `EnumerableWrapper` and `EventFacade` carry static descriptors.
   `UserData`'s static constructor no longer registers any type, and
@@ -45,9 +46,12 @@ finished that work and fixed the `read`/`lines` divergences it exposed.
 - **Files not opened for the operation fail like reference.** Reading a
   write-only file and writing a read-only one threw an unhandled
   `NullReferenceException` that escaped `pcall` (the write case also on
-  `main`). Both now return `nil, "Bad file descriptor", 9`, and a line
-  iterator raises the message. Writes still check every argument, except on
-  5.5, which stops at the first failed write.
+  `main`). Both now return what reference Lua returns on Linux,
+  `nil, "Bad file descriptor", 9` (plus the bytes written for a 5.5 write),
+  and a line iterator raises the message. The message and number come from
+  the C library: MSVC's leaves errno unset on reads, and on 5.1/5.2 glibc's
+  `fscanf` returns a lone `nil` for `*n`. Writes still check every argument,
+  except on 5.5, which stops at the first failed write.
 - **Argument checks follow the version.** `lines` rejects more than 17
   formats on 5.2 and 250 from 5.3. A method called on a non-file reports
   `calling 'read' on bad self`. `seek` offsets and `setvbuf` sizes truncate on
@@ -109,8 +113,9 @@ retained and allocated bytes unchanged.
   lookup plus `f:write('')` under 1 B per iteration.
 - The first commit (non-io userdata) builds alone and passes the Json,
   Dynamic, Enumerable, Event, UserData, and Io classes.
-- Full quick suite: 17,006 of 17,006 passed at the docs commit, and 17,031
-  of 17,031 after the review fixes.
+- Full quick suite: 17,006 of 17,006 passed at the docs commit, 17,031 of
+  17,031 after the first review's fixes, and 17,046 of 17,046 after the
+  second round.
 - Review fixes: every probe script matched reference Lua 5.1–5.5 before it
   became a test. `FilesThatCannotBeWrittenReportErrors` crashes the commit
   before the fixes with an unhandled `NullReferenceException`.
@@ -124,7 +129,8 @@ retained and allocated bytes unchanged.
   `userdata` (5.1/5.2) or `FILE*` (5.3+) value as reference does. The ratchet
   update touches only those ten entries. After the review fixes the same
   comparison gave the same two 5.4 mismatches and nothing else, and the
-  ratchet was unchanged (1,320 entries).
+  ratchet was unchanged (1,320 entries). The second round gave the same
+  result over 2,703 fixtures.
 
 ## Adversarial review
 
@@ -143,6 +149,41 @@ fixed with reference-captured tests:
 - Six fixtures returned values without printing them, so the comparison only
   proved they did not error. They now print normalized results (argument
   numbers, parenthesized details, booleans).
+
+A second round ran in order: a fresh verifier on `2cae3c96` first, then an
+adversarial reviewer that also had the verifier's report. The verifier found
+one regression from the first round: file methods checked their arguments
+before reporting `attempt to use a closed file`, which reference `tofile`
+reports first. It also found these remaining gaps, now fixed with
+reference-captured tests:
+
+- A failed write returns the bytes written as a fourth value on 5.5.
+- Negative-count errors carry a position on 5.3 and 5.5. On 5.2 the message
+  depends on the count: within 42 bytes of `SIZE_MAX` (`MAX_SIZET` there is
+  `~0 - 2`, and a userdata header is 40 bytes) is `block too big`, and
+  anything else is `not enough memory`.
+- `f.close()` with no argument closes the default output on 5.2 and reports
+  `got nil` on 5.1.
+- A standard file's close returns two values, not three.
+- `io.input` and `io.output` on a file they cannot open threw an unhandled
+  .NET exception (also on `main`); they now raise the version's open error.
+
+The reviewer then found that several compared fixtures would fail CI's
+Windows or macOS comparison legs, because reference output there comes from a
+different C library:
+
+- Windows `os.tmpname` does not create the file, so opening it for reading
+  fails. Fixtures now create the file first.
+- MSVC leaves errno unset when reading a write-only file, so that fixture
+  compares only the shape of each result.
+- BSD `fscanf` pushes back a lone sign.
+- ARM64 converts a NaN count to 0.
+- macOS `fflush` on a read-only file may fail.
+
+The C# tests still assert NovaSharp's exact Linux/x86-64 values through an
+`exact` global that the fixture does not print. The same review led to two
+CLR-only fixtures that printed nothing being retagged `novasharp-only`, and
+to corrections to the documentation's claims.
 
 Documented rather than fixed: a runtime userdata handed back to the CLR as
 `object` still goes through `ClrToScriptConversions`, which hosts cannot
@@ -163,6 +204,16 @@ To file as issues:
 - A closed default input reports `standard input file is closed` (5.1–5.3)
   and `default input file is closed` (5.4+) in reference.
 - `io.tmpfile` files are never deleted.
+- `io.open` modes: `a`, `ab`, and `a+` always fail, `r+` creates missing
+  files, and `w+` rejects them.
+- `io.type()`, `io.close`, `io.input`, and `io.output` argument errors, and
+  directories opened with `io.open` or `io.lines`.
+- Lua 5.5's `#{nil,1,2,3}` is 4 in reference and 0 in NovaSharp.
+- A tail call whose last argument is a call returning no values binds the
+  callee's missing parameter to `Void` instead of `nil`
+  (`return h(1, none())`; `main` too).
+- Requests for huge counts (2^47 and up) fail in the reference allocator but
+  read to the end in NovaSharp. This is machine-dependent and not filed.
 
 Already tracked: `and`/`or` returning every value of a multi-value operand
 (`select('#', true and f() or nil)` is 3 where reference gives 1) is
@@ -188,3 +239,13 @@ Already tracked: `and`/`or` returning every value of a multi-value operand
   Every extracted snippet should print the values its test asserts.
 - Probing the symmetric case of a confirmed bug (read-only writes after
   write-only reads) found a second crash the review had not.
+- Reference output for `io` failures depends on the C library and CPU, and CI
+  compares on Linux, Windows, and macOS (ARM64). Before adding an `io`
+  fixture, ask which values come from `errno`, `fscanf`, `tmpnam`, or
+  float-to-integer conversion, and compare only the platform-independent
+  facts.
+- A generator that replaced test methods found each method's end by searching
+  for the next matching assertion, and deleted two tests whose assertion
+  differed. Checking every method against `HEAD` caught it before a commit.
+  Delimit methods by their attributes, and compare method sets after any
+  scripted rewrite.
