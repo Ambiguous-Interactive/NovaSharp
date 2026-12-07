@@ -318,6 +318,9 @@ The reviews of `2a162a70`:
   space (five-level paging allows 2^56); the docs and code comment now say so.
   Luacheck's unused loop variable is renamed; the `boundary` global is
   deliberate, because the C# test reads it.
+- The verifier approved the write fix after 19 argument mixes on 5.1–5.5 and
+  found that failed bytes stay queued in the .NET writer and `flush` raises:
+  [#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381).
 
 ## Follow-ups
 
@@ -360,6 +363,8 @@ Filed, all labelled `bug`:
   numerals, source code, and `\z` escapes.
 - [#380](https://github.com/Ambiguous-Interactive/NovaSharp/issues/380): Lua 5.2's file `close` method is not the same
   function as `io.close`.
+- [#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381): a failed write stays queued and is retried, and
+  `flush` raises instead of returning `nil, msg, errno`.
 
 Not filed: counts below 2^47 that a machine cannot allocate fail in reference
 but read in NovaSharp. Where that happens depends on the machine.
