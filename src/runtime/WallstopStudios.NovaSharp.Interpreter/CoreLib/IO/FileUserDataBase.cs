@@ -82,7 +82,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <returns>
         /// One value per format read, or one line when there are no formats. A file that is not
         /// open for reading returns <c>nil</c>, a message, and an error number, as reference Lua
-        /// does after its first format fails.
+        /// does when a read sets the C error flag. On Lua 5.1 and 5.2 a number read leaves the
+        /// flag clear, as glibc's <c>fscanf</c> does, so it returns only <c>nil</c>.
         /// </returns>
         internal LuaValue ReadFormats(
             Script script,
@@ -106,6 +107,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 script.CompatibilityVersion
             );
+            bool readError = false;
             if (args.Count == first + 1)
             {
                 LuaValue value = ReadFormat(
@@ -113,9 +115,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     args[first],
                     first + argumentShift,
                     functionName,
+                    ref readError,
                     out bool read
                 );
-                if (!CanRead)
+                if (readError)
                 {
                     return CreateBadFileDescriptorResult();
                 }
@@ -135,12 +138,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     args[i],
                     i + argumentShift,
                     functionName,
+                    ref readError,
                     out success
                 );
                 results.Add(success ? value : LuaValue.Nil);
             }
 
-            if (!CanRead)
+            if (readError)
             {
                 return CreateBadFileDescriptorResult();
             }
@@ -157,12 +161,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <param name="format">A character count or a format string.</param>
         /// <param name="argumentIndex">The 0-based argument number errors report.</param>
         /// <param name="functionName">The function name errors report.</param>
+        /// <param name="readError">
+        /// Set when the read fails in a way that sets the C error flag, as every read from a file
+        /// not opened for reading does except a Lua 5.1 or 5.2 number read.
+        /// </param>
         /// <param name="success">Whether the format read a value; Lua reports <c>nil</c> if not.</param>
         private LuaValue ReadFormat(
             LuaCompatibilityVersion version,
             LuaValue format,
             int argumentIndex,
             string functionName,
+            ref bool readError,
             out bool success
         )
         {
@@ -171,6 +180,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 long count = GetReadCount(version, format, argumentIndex, functionName);
                 if (!CanRead)
                 {
+                    readError = true;
                     success = false;
                     return LuaValue.Nil;
                 }
@@ -210,8 +220,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             char kind = GetReadFormat(version, option, argumentIndex, functionName);
             if (!CanRead)
             {
-                success = false;
-                return LuaValue.Nil;
+                // Reading everything still succeeds, so g_read goes on to check later formats.
+                // Lua 5.1 and 5.2 read a number with fscanf, which glibc fails without setting
+                // the error flag.
+                readError |= kind != 'n' || version >= LuaCompatibilityVersion.Lua53;
+                success = kind == 'a';
+                return success ? LuaValue.EmptyString : LuaValue.Nil;
             }
 
             switch (kind)

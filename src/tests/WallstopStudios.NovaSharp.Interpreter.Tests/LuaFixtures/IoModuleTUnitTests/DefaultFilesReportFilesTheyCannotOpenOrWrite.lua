@@ -10,7 +10,7 @@ local function detail(...)
   if ok then
     return 'ok'
   end
-  err = string.gsub(tostring(err), '^.-:%(?[%d,%-]+%)?: ', '')
+  err = string.gsub(tostring(err), '^.*:%(?[%d,%-]+%)?: ', '')
   err = string.gsub(err, "to '[^']*'", "to 'F'")
   return (string.gsub(err, (string.gsub(path, '%p', '%%%0')), 'PATH'))
 end

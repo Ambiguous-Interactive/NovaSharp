@@ -28,6 +28,29 @@ try(w.read, w, 0)
 try(w.read, w, '*l')
 try(w.read, w)
 try(w:lines())
+-- Reading everything succeeds, so the formats after it are still checked.
+local _, bad = pcall(w.read, w, '*a', 'x')
+bad = (string.gsub(tostring(bad), "to '[^']*'", "to 'F'"))
+shapes[#shapes + 1] = bad
+details[#details + 1] = bad
+-- Lua 5.1 and 5.2 read numbers with fscanf, which glibc fails without setting the error flag,
+-- so these return only nil and the 5.2 line iterator just ends.
+local legacy = #shapes
+try(w.read, w, '*n')
+try(w.read, w, '*n', '*l')
+try(w.read, w, '*a', '*n')
+try(function()
+  local n = 0
+  for _ in w:lines('*n') do
+    n = n + 1
+  end
+  return n
+end)
+if _VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2' then
+  for i = legacy + 1, #shapes do
+    shapes[i] = 'fscanf'
+  end
+end
 w:close()
 os.remove(name)
 local _, missing = pcall(io.lines, name)

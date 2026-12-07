@@ -197,7 +197,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private static FileUserDataBase GetSelf(CallbackArgumentsView args, string name)
         {
             LuaValue self = args[0];
-            if (self.Type == DataType.UserData && self.UserData.Object is FileUserDataBase file)
+            if (
+                args.IsMethodCall
+                && !(self.Type == DataType.UserData && self.UserData.Object is FileUserDataBase)
+            )
+            {
+                throw new ScriptRuntimeException(
+                    "calling '{0}' on bad self (FILE* expected, got {1})",
+                    name,
+                    self.Type.ToErrorTypeString()
+                );
+            }
+
+            return CheckFile(self, name);
+        }
+
+        /// <summary>
+        /// Reads an open file from argument 1, as reference Lua's <c>tofile</c> does.
+        /// </summary>
+        /// <param name="value">The argument.</param>
+        /// <param name="functionName">The function name a bad argument reports.</param>
+        /// <returns>The file.</returns>
+        /// <exception cref="ScriptRuntimeException">
+        /// The value is a closed file, or not a file.
+        /// </exception>
+        internal static FileUserDataBase CheckFile(LuaValue value, string functionName)
+        {
+            if (value.Type == DataType.UserData && value.UserData.Object is FileUserDataBase file)
             {
                 if (!file.IsOpen())
                 {
@@ -207,20 +233,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return file;
             }
 
-            if (args.IsMethodCall)
-            {
-                throw new ScriptRuntimeException(
-                    "calling '{0}' on bad self (FILE* expected, got {1})",
-                    name,
-                    self.Type.ToErrorTypeString()
-                );
-            }
-
             throw ScriptRuntimeException.BadArgument(
                 0,
-                name,
+                functionName,
                 "FILE*",
-                self.Type.ToErrorTypeString(),
+                value.Type.ToErrorTypeString(),
                 false
             );
         }

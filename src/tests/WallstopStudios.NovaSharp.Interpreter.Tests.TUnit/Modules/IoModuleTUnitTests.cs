@@ -243,7 +243,7 @@ local function detail(...)
   if ok then
     return 'ok'
   end
-  err = string.gsub(tostring(err), '^.-:%(?[%d,%-]+%)?: ', '')
+  err = string.gsub(tostring(err), '^.*:%(?[%d,%-]+%)?: ', '')
   err = string.gsub(err, ""to '[^']*'"", ""to 'F'"")
   return (string.gsub(err, (string.gsub(path, '%p', '%%%0')), 'PATH'))
 end
@@ -284,6 +284,57 @@ return summary
                     "cannot open file 'PATH' (No such file or directory);cannot open file 'PATH' (No such file or directory);1;3:Bad file descriptor:9:nil;3:Bad file descriptor:9:nil",
                 _ =>
                     "cannot open file 'PATH' (No such file or directory);cannot open file 'PATH' (No such file or directory);1;4:Bad file descriptor:9:0;4:Bad file descriptor:9:0",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DefaultFilesAcceptOnlyOpenFilesAndNames(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+            string summary = script
+                .DoString(
+                    @"
+local function try(f, ...)
+  local ok, err = pcall(f, ...)
+  return ok and 'ok' or (string.gsub(tostring(err), ""to '[^']*'"", ""to 'F'""))
+end
+local name = os.tmpname()
+local closed = assert(io.open(name, 'w'))
+closed:close()
+os.remove(name)
+local input, output = io.input(), io.output()
+local out = {
+  try(io.input, closed),
+  try(io.output, closed),
+  try(io.close, closed),
+  try(io.input, {}),
+  try(io.output, true),
+  try(io.close, 1),
+  try(io.close, nil),
+  try(io.input, 1234567),
+  try(io.input, 1.5),
+  try(io.flush, {}),
+  tostring(io.input() == input and io.output() == output),
+}
+local summary = table.concat(out, ';')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            // Reference tofile reports a closed file before anything else and names FILE* for other
+            // values; io.close takes nil as a bad argument, and only a missing one means the
+            // default output. Numeric names convert as tostring does, and io.flush ignores its
+            // arguments. A failed call leaves the default files unchanged.
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;bad argument #1 to 'F' (FILE* expected, got table);bad argument #1 to 'F' (FILE* expected, got boolean);bad argument #1 to 'F' (FILE* expected, got number);bad argument #1 to 'F' (FILE* expected, got nil);bad argument #1 to 'F' (1234567: No such file or directory);bad argument #1 to 'F' (1.5: No such file or directory);ok;true",
+                _ =>
+                    "attempt to use a closed file;attempt to use a closed file;attempt to use a closed file;bad argument #1 to 'F' (FILE* expected, got table);bad argument #1 to 'F' (FILE* expected, got boolean);bad argument #1 to 'F' (FILE* expected, got number);bad argument #1 to 'F' (FILE* expected, got nil);cannot open file '1234567' (No such file or directory);cannot open file '1.5' (No such file or directory);ok;true",
             };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
         }

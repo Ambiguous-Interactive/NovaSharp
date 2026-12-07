@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2211,
+  "total_snippets": 2212,
   "novasharp_only": 527,
-  "comparable": 1684,
+  "comparable": 1685,
   "by_version": {
-    "5.1": 1097,
-    "5.2": 815,
-    "5.3": 1071,
-    "5.4": 1187,
-    "5.5": 1236
+    "5.1": 1098,
+    "5.2": 816,
+    "5.3": 1072,
+    "5.4": 1188,
+    "5.5": 1237
   },
   "snippets": [
     {
@@ -24652,65 +24652,9 @@
       "expects_error": false
     },
     {
-      "path": "FileUserDataDescriptorTUnitTests/ClosedFilesFailBeforeTheirArgumentsAreChecked.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:276",
-      "test": "FileUserDataDescriptorTUnitTests.ClosedFilesFailBeforeTheirArgumentsAreChecked",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "IoModuleTUnitTests/DefaultFilesReportFilesTheyCannotOpenOrWrite.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:238",
-      "test": "IoModuleTUnitTests.DefaultFilesReportFilesTheyCannotOpenOrWrite",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "IoModuleTUnitTests/FilesThatCannotBeWrittenReportErrors.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:179",
       "test": "IoModuleTUnitTests.FilesThatCannotBeWrittenReportErrors",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "IoReadFormatsTUnitTests/FilesThatCannotBeReadReportErrors.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:395",
-      "test": "IoReadFormatsTUnitTests.FilesThatCannotBeReadReportErrors",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "IoReadFormatsTUnitTests/ReadCountErrorsFollowEachAllocator.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:507",
-      "test": "IoReadFormatsTUnitTests.ReadCountErrorsFollowEachAllocator",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -24739,6 +24683,76 @@
       "path": "IoReadFormatsTUnitTests/ReadStopsAtTheFirstFormatThatFails.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:63",
       "test": "IoReadFormatsTUnitTests.ReadStopsAtTheFirstFormatThatFails",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/DefaultFilesAcceptOnlyOpenFilesAndNames.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:297",
+      "test": "IoModuleTUnitTests.DefaultFilesAcceptOnlyOpenFilesAndNames",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "FileUserDataDescriptorTUnitTests/ClosedFilesFailBeforeTheirArgumentsAreChecked.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Interop/Descriptors/FileUserDataDescriptorTUnitTests.cs:276",
+      "test": "FileUserDataDescriptorTUnitTests.ClosedFilesFailBeforeTheirArgumentsAreChecked",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/DefaultFilesReportFilesTheyCannotOpenOrWrite.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:238",
+      "test": "IoModuleTUnitTests.DefaultFilesReportFilesTheyCannotOpenOrWrite",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/FilesThatCannotBeReadReportErrors.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:395",
+      "test": "IoReadFormatsTUnitTests.FilesThatCannotBeReadReportErrors",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoReadFormatsTUnitTests/ReadCountErrorsFollowEachAllocator.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:541",
+      "test": "IoReadFormatsTUnitTests.ReadCountErrorsFollowEachAllocator",
       "lua_versions": [
         "5.1",
         "5.2",

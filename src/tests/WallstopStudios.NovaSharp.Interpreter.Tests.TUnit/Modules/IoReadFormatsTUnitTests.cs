@@ -418,6 +418,29 @@ try(w.read, w, 0)
 try(w.read, w, '*l')
 try(w.read, w)
 try(w:lines())
+-- Reading everything succeeds, so the formats after it are still checked.
+local _, bad = pcall(w.read, w, '*a', 'x')
+bad = (string.gsub(tostring(bad), ""to '[^']*'"", ""to 'F'""))
+shapes[#shapes + 1] = bad
+details[#details + 1] = bad
+-- Lua 5.1 and 5.2 read numbers with fscanf, which glibc fails without setting the error flag,
+-- so these return only nil and the 5.2 line iterator just ends.
+local legacy = #shapes
+try(w.read, w, '*n')
+try(w.read, w, '*n', '*l')
+try(w.read, w, '*a', '*n')
+try(function()
+  local n = 0
+  for _ in w:lines('*n') do
+    n = n + 1
+  end
+  return n
+end)
+if _VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2' then
+  for i = legacy + 1, #shapes do
+    shapes[i] = 'fscanf'
+  end
+end
 w:close()
 os.remove(name)
 local _, missing = pcall(io.lines, name)
@@ -433,16 +456,27 @@ return summary
             string exact = exactValue.IsNil ? "nil" : exactValue.String;
 
             // Reading a file opened for writing fails with the error number, and its line iterator raises the
-            // message; io.lines reports a file it cannot open as each version does.
+            // message; io.lines reports a file it cannot open as each version does. Reading
+            // everything still succeeds, so later formats are checked. The exact results are glibc's:
+            // its 5.1/5.2 fscanf fails a number without setting the error flag.
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
                 LuaCompatibilityVersion.Lua51 =>
-                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;NAME: No such file or directory",
+                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;bad argument #3 to 'F' (invalid option);fscanf;fscanf;fscanf;fscanf;NAME: No such file or directory",
+                LuaCompatibilityVersion.Lua52 =>
+                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;bad argument #3 to 'F' (invalid option);fscanf;fscanf;fscanf;fscanf;No such file or directory",
                 _ =>
-                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;No such file or directory",
+                    "nil|string|number;nil|string|number;nil|string|number;nil|string|number;nil|string|number;error;bad argument #3 to 'F' (invalid format);nil|string|number;nil|string|number;nil|string|number;error;No such file or directory",
             };
-            string expectedExact =
-                "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor";
+            string expectedExact = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 =>
+                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;bad argument #3 to 'F' (invalid option);nil|nil|nil;nil|nil|nil;nil|Bad file descriptor|9;error:Bad file descriptor",
+                LuaCompatibilityVersion.Lua52 =>
+                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;bad argument #3 to 'F' (invalid option);nil|nil|nil;nil|nil|nil;nil|Bad file descriptor|9;0|nil|nil",
+                _ =>
+                    "nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor;bad argument #3 to 'F' (invalid format);nil|Bad file descriptor|9;nil|Bad file descriptor|9;nil|Bad file descriptor|9;error:Bad file descriptor",
+            };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
             await Assert.That(exact).IsEqualTo(expectedExact).ConfigureAwait(false);
         }
@@ -519,7 +553,7 @@ for _, n in ipairs({ -1, -42, -43, 0 / 0, 1 / 0 }) do
   else
     err = tostring(err)
     local positioned = string.find(err, ':%(?%d') ~= nil
-    result = tostring(positioned) .. ':' .. (string.match(err, '%(([^()]*)%)$') or string.gsub(err, '^.-:%(?[%d,%-]+%)?: ', ''))
+    result = tostring(positioned) .. ':' .. (string.match(err, '%(([^()]*)%)$') or string.gsub(err, '^.*:%(?[%d,%-]+%)?: ', ''))
   end
   -- Lua 5.1 and 5.2 convert NaN to an integer as the CPU does (the smallest integer on x86-64,
   -- zero on ARM64), so there only NovaSharp's x86-64 result is checked.

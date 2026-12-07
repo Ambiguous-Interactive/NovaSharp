@@ -293,9 +293,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            FileUserDataBase outp = args[0]
-                .CheckUserDataType<FileUserDataBase>("close", 0, TypeValidationOptions.AllowNil);
-            return outp == null ? CloseDefaultOutput(executionContext) : outp.Close();
+            // Only a missing argument means the default output; nil is a bad argument.
+            return args.Count == 0
+                ? CloseDefaultOutput(executionContext)
+                : FileUserDataDescriptor.CheckFile(args[0], "close").Close();
         }
 
         /// <summary>
@@ -309,10 +310,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
-        /// Implements Lua's <c>io.flush</c> by flushing the default stdout stream or a supplied handle.
+        /// Implements Lua's <c>io.flush</c>, which flushes the default output and ignores its
+        /// arguments.
         /// </summary>
         /// <param name="executionContext">Runtime context for the current script.</param>
-        /// <param name="args">Optional userdata identifying which file to flush.</param>
+        /// <param name="args">Ignored, as in reference Lua.</param>
         /// <returns>Lua boolean true when the flush succeeds.</returns>
         [NovaSharpModuleMethod(Name = "flush")]
         public static LuaValue Flush(
@@ -335,10 +337,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            FileUserDataBase outp = args[0]
-                .CheckUserDataType<FileUserDataBase>("close", 0, TypeValidationOptions.AllowNil)
-                ?? GetDefaultFile(executionContext, StandardFileType.StdOut);
-            outp.Flush();
+            // Reference io.flush ignores its arguments.
+            GetDefaultFile(executionContext, StandardFileType.StdOut).Flush();
             return LuaValue.True;
         }
 
@@ -414,12 +414,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return CreateFileUserData(executionContext.Script, file);
             }
 
-            FileUserDataBase inp = null;
-
+            FileUserDataBase inp;
+            bool isInput = defaultFiles == StandardFileType.StdIn;
+            string functionName = isInput ? "input" : "output";
             if (args[0].Type == DataType.String || args[0].Type == DataType.Number)
             {
-                string fileName = args[0].CastToString();
-                bool isInput = defaultFiles == StandardFileType.StdIn;
+                string fileName = args.AsType(
+                    executionContext,
+                    0,
+                    functionName,
+                    DataType.String,
+                    false
+                ).String;
                 try
                 {
                     inp = Open(
@@ -436,18 +442,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         LuaVersionDefaults.Resolve(executionContext.Script.CompatibilityVersion),
                         ex,
                         fileName,
-                        isInput ? "input" : "output"
+                        functionName
                     );
                 }
             }
             else
             {
-                inp = args[0]
-                    .CheckUserDataType<FileUserDataBase>(
-                        defaultFiles == StandardFileType.StdIn ? "input" : "output",
-                        0,
-                        default
-                    );
+                inp = FileUserDataDescriptor.CheckFile(args[0], functionName);
             }
 
             SetDefaultFile(executionContext, defaultFiles, inp);

@@ -280,7 +280,7 @@ local function detail(...)
   if ok then
     return 'ok'
   end
-  return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.-:%(?[%d,%-]+%)?: ', ''))
+  return string.match(tostring(err), '%(([^()]*)%)$') or (string.gsub(tostring(err), '^.*:%(?[%d,%-]+%)?: ', ''))
 end
 local f = io.tmpfile()
 f:close()
