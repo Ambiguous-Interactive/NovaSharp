@@ -337,6 +337,51 @@ docker volume rm novasharp-nuget-cache
 
 `docker volume rm` fails while a container is still using the volume.
 
+## Claude Code state volume
+
+The container's home directory is recreated from the image on every rebuild.
+`novasharp-claude-config-${devcontainerId}` is mounted at `/home/vscode/.claude`
+so native Claude Code keeps its login, user settings, auto-memory, transcripts,
+and plugins. `containerEnv` also sets `CLAUDE_CONFIG_DIR` to that path, which
+moves `.claude.json` (user MCP servers, project trust, onboarding state) from
+`/home/vscode/.claude.json` into the volume. Because it is container
+environment, `docker exec` sessions see it too.
+
+`${devcontainerId}` is stable across rebuilds of one checkout but differs
+between checkouts, so other NovaSharp devcontainers do not mount this login
+automatically. That is scoping, not access control: anyone who can use the
+Docker engine can mount any volume, and root in a container can read it. Use
+separate Docker engines for users who must not share credentials. The image
+seeds the mount point as `vscode`-owned mode `0700`, and Docker copies that
+owner and mode into a new volume. `claude-zai` keeps its separate
+`~/.claude-zai` state outside the volume, so that state is still lost on
+rebuild.
+
+Docker applies the image seed only to an empty volume. After the host user's
+UID changes, `ensure-claude-config.sh` runs during container creation and start,
+hands the existing state to the current runtime UID through passwordless `sudo`,
+and restores mode `0700`. Without `sudo`, it prints the manual repair and lets
+the rest of the container start.
+
+A rebuild that first adds the volume starts it empty. Before that rebuild, copy
+`~/.claude/settings.json` and `~/.claude/projects/*/memory/` to an ignored
+workspace folder such as `.claude/home-backup/`. Afterwards, sign in again, copy
+them back to the same paths, and delete the backup. The workspace is
+host-visible, so do not copy secrets there: skip `.credentials.json` (OAuth
+tokens) and `~/.claude.json`, whose user-scoped MCP servers can hold API keys.
+Re-add those servers with `claude mcp add --scope user` after the rebuild.
+
+To sign out and discard all Claude Code state, remove every container that uses
+the volume (a stopped container still holds it), remove the volume, and
+rebuild:
+
+```bash
+docker volume ls --filter name=novasharp-claude-config-
+docker ps -a --filter volume=novasharp-claude-config-<devcontainer-id>
+docker rm -f <container-id>
+docker volume rm novasharp-claude-config-<devcontainer-id>
+```
+
 ## Generated artifact retention
 
 Container creation removes all ignored build output under `artifacts/`,

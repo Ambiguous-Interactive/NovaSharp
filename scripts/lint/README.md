@@ -129,11 +129,17 @@ configuration. The check fails when:
 - the devcontainer stops resolving Nanocoder, OpenCode, or Codex from npm's `latest` dist-tag as the non-root user
 - container creation/startup no longer performs the configured generated-artifact cleanup
 - Codex, Claude/Copilot/Nanocoder, VS Code, or OpenCode loses its secret-free GitHub MCP definition
+- a named volume mounted under `/home/vscode` has no `vscode`-owned `install -d` seed in `.devcontainer/Dockerfile`
+- the devcontainer stops keeping Claude Code state in the per-devcontainer `novasharp-claude-config-${devcontainerId}` volume, its seed is not mode `0700`, or `containerEnv.CLAUDE_CONFIG_DIR` no longer points at it
+- a tracked shell script asks git for the repository root from its own directory; hooks in linked worktrees export `GIT_DIR`, so `git rev-parse --show-toplevel` returns that directory instead
+
+`test_check_tooling_consistency.py` unit-tests the home-volume and script-root
+rules against temporary inputs and the repository's own files.
 
 The check also runs `test-devcontainer-lifecycle.sh`, a network-free harness that
 covers strict and offline npm failures, broken CLI fallbacks, permission checks,
-exact retention boundaries, source preservation, and the legacy build-cache
-exception. When Docker is available, `test-devcontainer-build-cache.sh` also
+the NuGet and Claude Code volume repair guards, exact retention boundaries,
+source preservation, and the legacy build-cache exception. When Docker is available, `test-devcontainer-build-cache.sh` also
 performs a primed-cache rebuild and proves that Docker's no-cache option does
 not report cached steps.
 
@@ -149,6 +155,7 @@ project-specific credentials. On Windows, run
 the configured host command from a spaced path and check the native ACLs.
 
 ```bash
+python scripts/lint/test_check_tooling_consistency.py
 python scripts/lint/check-tooling-consistency.py
 ```
 

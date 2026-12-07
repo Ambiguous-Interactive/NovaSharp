@@ -31,6 +31,12 @@ python3 .devcontainer/mcp_credentials.py stage .
 # Repair the persistent NuGet cache before any dotnet command can read it.
 bash .devcontainer/ensure-nuget-cache.sh
 
+# Hand persisted Claude Code state to the runtime user before extensions start.
+# A Claude-only problem must not block the rest of the devcontainer.
+if ! bash .devcontainer/ensure-claude-config.sh; then
+    echo "⚠️  Claude Code state is unusable until repaired; see the message above."
+fi
+
 run_with_retries() {
     local max_attempts="$1"
     shift

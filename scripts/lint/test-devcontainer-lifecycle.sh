@@ -508,4 +508,156 @@ else
     chmod 0755 "${nuget_home}/.nuget"
 fi
 
+# ============================================================================
+# Claude Code state volume guard
+# ============================================================================
+claude_guard="${REPO_ROOT}/.devcontainer/ensure-claude-config.sh"
+for lifecycle_script in on-create.sh post-start.sh; do
+    grep -Eq '^if ! bash \.devcontainer/ensure-claude-config\.sh; then$' \
+        "${REPO_ROOT}/.devcontainer/${lifecycle_script}" ||
+        fail "${lifecycle_script} must run the Claude Code state guard without failing the lifecycle"
+done
+
+run_claude_guard() {
+    local home="$1" bin="$2"
+    shift 2
+    env -u CLAUDE_CONFIG_DIR HOME="${home}" PATH="${bin}" "$@" "$(command -v bash)" "${claude_guard}"
+}
+
+claude_home="${TEST_ROOT}/claude-home"
+mkdir -p "${claude_home}/.claude/projects"
+chmod 0700 "${claude_home}/.claude"
+printf '{}\n' > "${claude_home}/.claude/.claude.json"
+# A dangling symlink is not a permission problem and must not trigger repair.
+ln -s "${claude_home}/.claude/missing-target" "${claude_home}/.claude/dangling-link"
+claude_strict_bin="${TEST_ROOT}/claude-strict-bin"
+mkdir -p "${claude_strict_bin}"
+write_executable "${claude_strict_bin}/sudo" \
+    '#!/usr/bin/env bash' \
+    'echo "healthy Claude Code state must not invoke sudo" >&2' \
+    'exit 98'
+if ! claude_output="$(run_claude_guard "${claude_home}" "${claude_strict_bin}:${PATH}" 2>&1)"; then
+    fail "healthy Claude Code state should pass without sudo: ${claude_output}"
+fi
+[ -z "${claude_output}" ] || fail "healthy Claude Code state should be silent: ${claude_output}"
+
+# CLAUDE_CONFIG_DIR wins over HOME, and a missing directory is created privately.
+claude_custom="${TEST_ROOT}/claude-custom/state"
+mkdir -p "${TEST_ROOT}/claude-custom"
+if ! CLAUDE_CONFIG_DIR="${claude_custom}" HOME="${TEST_ROOT}/no-such-home" \
+    PATH="${claude_strict_bin}:${PATH}" bash "${claude_guard}" 2>&1; then
+    fail "a missing Claude Code config directory should be created without sudo"
+fi
+[ "$(stat -c %a "${claude_custom}")" = "700" ] || fail "created Claude Code config directory must be 0700"
+
+claude_link_home="${TEST_ROOT}/claude-link-home"
+mkdir -p "${claude_link_home}"
+ln -s "${claude_home}/.claude" "${claude_link_home}/.claude"
+if claude_output="$(run_claude_guard "${claude_link_home}" "${claude_strict_bin}:${PATH}" 2>&1)"; then
+    fail "a symlinked Claude Code config directory must be refused"
+fi
+assert_contains "${claude_output}" "must not be a symbolic link"
+
+if claude_output="$(CLAUDE_CONFIG_DIR=relative/.claude PATH="${claude_strict_bin}:${PATH}" \
+    bash "${claude_guard}" 2>&1)"; then
+    fail "a relative Claude Code config directory must be refused"
+fi
+assert_contains "${claude_output}" "refusing to repair a relative path"
+
+# An owned but group- or world-readable directory is made private without sudo.
+claude_open_home="${TEST_ROOT}/claude-open-home"
+mkdir -p "${claude_open_home}/.claude"
+chmod 0755 "${claude_open_home}/.claude"
+if ! claude_output="$(run_claude_guard "${claude_open_home}" "${claude_strict_bin}:${PATH}" 2>&1)"; then
+    fail "an owned 0755 Claude Code config directory should be tightened without sudo: ${claude_output}"
+fi
+assert_contains "${claude_output}" "Restricted"
+[ "$(stat -c %a "${claude_open_home}/.claude")" = "700" ] || fail "Claude Code config directory must become 0700"
+
+if [ "$(id -u)" = "0" ]; then
+    echo "Skipping non-root Claude Code state cases because the test suite is running as root."
+else
+    claude_sudo_log="${TEST_ROOT}/claude-sudo.log"
+    claude_repair_bin="${TEST_ROOT}/claude-repair-bin"
+    mkdir -p "${claude_repair_bin}"
+    # shellcheck disable=SC2016
+    write_executable "${claude_repair_bin}/sudo" \
+        '#!/usr/bin/env bash' \
+        'printf "%s\n" "$*" >> "${NOVA_TEST_SUDO_LOG}"' \
+        'if [ "${1:-}" = "-n" ]; then shift; fi' \
+        'command_name="${1:-}"' \
+        'if [ -z "${command_name}" ]; then exit 96; fi' \
+        'shift' \
+        'exec "$(command -v "${command_name}")" "$@"'
+
+    # Owner-inaccessible entries stand in for files left behind by an old UID.
+    chmod 0000 "${claude_home}/.claude/.claude.json" "${claude_home}/.claude/projects"
+    chmod 0500 "${claude_home}/.claude"
+    if ! claude_output="$(run_claude_guard "${claude_home}" "${claude_repair_bin}:${PATH}" \
+        NOVA_TEST_SUDO_LOG="${claude_sudo_log}" 2>&1)"; then
+        fail "inaccessible Claude Code state should be repaired: ${claude_output}"
+    fi
+    assert_contains "${claude_output}" "Repaired ownership"
+    assert_contains "$(<"${claude_sudo_log}")" "chown -R $(id -u):$(id -g) ${claude_home}/.claude"
+    [ "$(stat -c %a "${claude_home}/.claude")" = "700" ] || fail "repaired Claude Code state must stay 0700"
+    [ -r "${claude_home}/.claude/.claude.json" ] && [ -x "${claude_home}/.claude/projects" ] ||
+        fail "repaired Claude Code state must be readable by its owner"
+
+    # A state directory Claude Code cannot add files to also needs repair.
+    chmod 0500 "${claude_home}/.claude/projects"
+    if ! claude_output="$(run_claude_guard "${claude_home}" "${claude_repair_bin}:${PATH}" \
+        NOVA_TEST_SUDO_LOG="${claude_sudo_log}" 2>&1)"; then
+        fail "a read-only Claude Code state directory should be repaired: ${claude_output}"
+    fi
+    assert_contains "${claude_output}" "Repaired ownership"
+    [ -w "${claude_home}/.claude/projects" ] || fail "repaired Claude Code state directories must be writable"
+
+    # Claude Code rewrites .claude.json, so a read-only copy also needs repair.
+    chmod 0400 "${claude_home}/.claude/.claude.json"
+    if ! claude_output="$(run_claude_guard "${claude_home}" "${claude_repair_bin}:${PATH}" \
+        NOVA_TEST_SUDO_LOG="${claude_sudo_log}" 2>&1)"; then
+        fail "a read-only .claude.json should be repaired: ${claude_output}"
+    fi
+    assert_contains "${claude_output}" "Repaired ownership"
+    [ -w "${claude_home}/.claude/.claude.json" ] || fail "repaired .claude.json must be writable"
+
+    claude_no_sudo_bin="${TEST_ROOT}/claude-no-sudo-bin"
+    mkdir -p "${claude_no_sudo_bin}"
+    for command_name in id find mkdir chmod stat; do
+        ln -s "$(command -v "${command_name}")" "${claude_no_sudo_bin}/${command_name}"
+    done
+    chmod 0000 "${claude_home}/.claude/.claude.json"
+    if claude_output="$(run_claude_guard "${claude_home}" "${claude_no_sudo_bin}" 2>&1)"; then
+        fail "unusable Claude Code state without sudo must fail"
+    fi
+    assert_contains "${claude_output}" "sudo is unavailable"
+    assert_contains "${claude_output}" "docker volume rm novasharp-claude-config-<devcontainer-id>"
+
+    claude_denied_bin="${TEST_ROOT}/claude-denied-bin"
+    mkdir -p "${claude_denied_bin}"
+    write_executable "${claude_denied_bin}/sudo" \
+        '#!/usr/bin/env bash' \
+        'echo "sudo: a password is required" >&2' \
+        'exit 1'
+    if claude_output="$(run_claude_guard "${claude_home}" "${claude_denied_bin}:${PATH}" 2>&1)"; then
+        fail "password-required sudo must fail the Claude Code state repair"
+    fi
+    assert_contains "${claude_output}" "passwordless sudo is unavailable"
+    assert_contains "${claude_output}" "chmod -R u+rwX ${claude_home}/.claude && chown -R $(id -u):$(id -g) ${claude_home}/.claude"
+    chmod 0600 "${claude_home}/.claude/.claude.json"
+
+    # The printed manual repair must survive paths that need shell quoting.
+    claude_spaced_dir="${TEST_ROOT}/claude spaced/.claude"
+    mkdir -p "${claude_spaced_dir}"
+    chmod 0700 "${claude_spaced_dir}"
+    printf '{}\n' > "${claude_spaced_dir}/.claude.json"
+    chmod 0000 "${claude_spaced_dir}/.claude.json"
+    if claude_output="$(CLAUDE_CONFIG_DIR="${claude_spaced_dir}" PATH="${claude_denied_bin}:${PATH}" \
+        bash "${claude_guard}" 2>&1)"; then
+        fail "password-required sudo must fail the Claude Code state repair for a spaced path"
+    fi
+    assert_contains "${claude_output}" "chmod 700 $(printf '%q' "${claude_spaced_dir}")"
+    chmod 0600 "${claude_spaced_dir}/.claude.json"
+fi
+
 echo "Devcontainer lifecycle behavior checks passed."

@@ -9,7 +9,9 @@ With Docker running and `devcontainer` on PATH, run
 checkout and exercise the configured lifecycle. Use `--image IMAGE` to reuse
 a local devcontainer image built from that commit with its features. On Windows,
 `--temp-parent ..` places the disposable checkout on the same drive as the repo.
-The test uses isolated containers, a named NuGet volume, and synthetic credentials.
+The test uses isolated containers, disposable NuGet and Claude Code volumes, and
+synthetic credentials. It also proves that Claude Code writes `.claude.json`
+into its private volume and that the state survives container recreation.
 
 ## quick.sh - Quick Test Runner
 

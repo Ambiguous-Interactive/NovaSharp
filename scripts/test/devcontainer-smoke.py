@@ -129,9 +129,13 @@ def smoke(image, temp_parent):
             line for line in config_file.read_text(encoding="utf-8").splitlines()
             if not line.lstrip().startswith("//")
         ))
-        mount = "source=novasharp-nuget-cache,target=/home/vscode/.nuget,type=volume"
-        require(mount in config["mounts"], "Cannot isolate the project's NuGet volume.")
-        config["mounts"][config["mounts"].index(mount)] = mount.replace("novasharp-nuget-cache", name)
+        # Never mount a developer's real cache or Claude Code login into the fixture.
+        volumes = {"/home/vscode/.nuget": name, "/home/vscode/.claude": name + "-claude"}
+        for target, project_volume in (("/home/vscode/.nuget", "novasharp-nuget-cache"),
+                                       ("/home/vscode/.claude", "novasharp-claude-config-${devcontainerId}")):
+            mount = f"source={project_volume},target={target},type=volume"
+            require(mount in config["mounts"], f"Cannot isolate the project's {project_volume} volume.")
+            config["mounts"][config["mounts"].index(mount)] = mount.replace(project_volume, volumes[target])
         config_file.write_text(json.dumps(config), encoding="utf-8")
         context = (config_file.parent / config["build"]["context"]).resolve()
         ws_args = ["--workspace-folder", str(workspace), "--id-label", label]
@@ -157,8 +161,9 @@ def smoke(image, temp_parent):
         config.pop("features", None)
         config["image"] = runtime
         config_file.write_text(json.dumps(config), encoding="utf-8")
-        run("docker", "volume", "create", "--label", label, name)
-        cleanup.callback(run, "docker", "volume", "rm", name)
+        for volume in volumes.values():
+            run("docker", "volume", "create", "--label", label, volume)
+            cleanup.callback(run, "docker", "volume", "rm", volume)
 
         def remove_containers():
             ids = run("docker", "ps", "-aq", "--filter", f"label={label}").stdout.split()
@@ -173,10 +178,11 @@ def smoke(image, temp_parent):
             info = json.loads(result.stdout.strip().splitlines()[-1])
             require(info["outcome"] == "success", f"{stage} failed.")
             container = info["containerId"]
-            source_name = run("docker", "inspect", "--format",
-                              '{{range .Mounts}}{{if eq .Destination "/home/vscode/.nuget"}}{{.Name}}{{end}}{{end}}',
-                              container).stdout.strip()
-            require(source_name == name, "Wrong NuGet volume mounted.")
+            for target, volume in volumes.items():
+                source_name = run("docker", "inspect", "--format",
+                                  '{{range .Mounts}}{{if eq .Destination "' + target + '"}}{{.Name}}{{end}}{{end}}',
+                                  container).stdout.strip()
+                require(source_name == volume, f"Wrong volume mounted at {target}.")
             require(info["remoteUser"] == "vscode", "Unexpected devcontainer user.")
             run(*cli, "exec", *ws_args, "zsh", "-ilc",
                 '[[ -o interactive && -o login && "$PWD" == "$1" && "$(id -un)" == vscode '
@@ -184,7 +190,9 @@ def smoke(image, temp_parent):
                 "smoke", info["remoteWorkspaceFolder"])
             run("docker", "exec", "-w", info["remoteWorkspaceFolder"], "-u", info["remoteUser"],
                 container, "bash", "-ec",
-                'test -w "$HOME/.nuget"; test -s src/runtime/WallstopStudios.NovaSharp.Interpreter/obj/project.assets.json')
+                'test -w "$HOME/.nuget"; test -s src/runtime/WallstopStudios.NovaSharp.Interpreter/obj/project.assets.json; '
+                'test "$CLAUDE_CONFIG_DIR" = "$HOME/.claude"; test -O "$CLAUDE_CONFIG_DIR"; test -w "$CLAUDE_CONFIG_DIR"; '
+                'test "$(stat -c %a "$CLAUDE_CONFIG_DIR")" = 700')
             return info, result.stdout + result.stderr
 
         def exec_script(info, *command, script):
@@ -220,12 +228,20 @@ assert_refuses zai-mcp-remote web-search
         fresh, _ = up("Starting with a fresh cache and no credentials")
         require(filtered.read_bytes() == b"", "Expected an empty filtered environment.")
         exec_script(fresh, "bash", "-e", script=no_keys)
+        # A real Claude Code run must keep .claude.json inside the volume. /tmp has
+        # no project .mcp.json, and `mcp list` needs no login or network.
+        run("docker", "exec", "-u", fresh["remoteUser"], "-w", "/tmp", fresh["containerId"], "bash", "-ec",
+            'DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude mcp list >/dev/null; '
+            'test -s "$CLAUDE_CONFIG_DIR/.claude.json"; test ! -e "$HOME/.claude.json"; '
+            'printf persisted > "$CLAUDE_CONFIG_DIR/.smoke-persistence"')
         run("docker", "exec", "-u", "0", fresh["containerId"], "bash", "-ec",
             'cd /home/vscode/.nuget; touch .ownership-probe; chown 0:0 . .ownership-probe; chmod 700 .')
         remove_containers()
         source_env.write_bytes("".join(f"{key}={value}\r\n" for key, value in secrets.items()).encode())
         repaired, log = up("Recreating with a root-owned cache and synthetic credentials")
         require("Repaired ownership" in log, "The cache repair did not run.")
+        run("docker", "exec", "-u", repaired["remoteUser"], repaired["containerId"], "bash", "-ec",
+            'test "$(cat "$CLAUDE_CONFIG_DIR/.smoke-persistence")" = persisted; test -s "$CLAUDE_CONFIG_DIR/.claude.json"')
         expected = {f"{key}={secrets[key]}" for key in (GITHUB, ZAI)}
         require(set(filtered.read_text().splitlines()) == expected, "Wrong Docker env-file contents.")
         exec_script(repaired, "python3", "-", sha(secrets[GITHUB]), sha(secrets[ZAI]), script=MCP_PROBE)

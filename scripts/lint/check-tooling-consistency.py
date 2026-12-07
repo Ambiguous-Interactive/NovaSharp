@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GLOBAL_JSON = REPO_ROOT / "global.json"
@@ -35,6 +37,10 @@ CODEX_MCP_CONFIG = REPO_ROOT / ".codex" / "config.toml"
 SHARED_MCP_CONFIG = REPO_ROOT / ".mcp.json"
 VSCODE_MCP_CONFIG = REPO_ROOT / ".vscode" / "mcp.json"
 OPENCODE_CONFIG = REPO_ROOT / "opencode.json"
+
+DEVCONTAINER_USER_HOME = "/home/vscode"
+CLAUDE_CONFIG_VOLUME = "novasharp-claude-config-${devcontainerId}"
+CLAUDE_CONFIG_HOME = f"{DEVCONTAINER_USER_HOME}/.claude"
 
 GITHUB_MCP_SERVER_NAME = "github-mcp-server"
 GITHUB_MCP_URL = "https://api.githubcopilot.com/mcp/"
@@ -410,22 +416,6 @@ def check_devcontainer_nuget_cache(violations: list[str]) -> None:
             "so ownership repair survives updateRemoteUserUID."
         )
 
-    dockerfile = read_text(DEVCONTAINER_DOCKERFILE)
-    dockerfile_instructions = "\n".join(
-        line for line in dockerfile.splitlines() if not line.lstrip().startswith("#")
-    )
-    seed_pattern = (
-        r"^\s*RUN\s+install\s+-d\b"
-        r"(?=[^\n]*\s-o\s+vscode\b)"
-        r"(?=[^\n]*\s-g\s+vscode\b)"
-        r"[^\n]*/home/vscode/\.nuget\b"
-    )
-    if not re.search(seed_pattern, dockerfile_instructions, flags=re.MULTILINE):
-        violations.append(
-            f"{repo_path(DEVCONTAINER_DOCKERFILE)} must seed /home/vscode/.nuget with "
-            "vscode ownership so Docker initializes new named volumes correctly."
-        )
-
     devcontainer = strip_jsonc_comments(read_text(DEVCONTAINER_JSON))
     if not re.search(r'\btarget=/home/vscode/\.nuget(?:,|")', devcontainer):
         violations.append(
@@ -456,6 +446,152 @@ def check_devcontainer_nuget_cache(violations: list[str]) -> None:
                 f"{repo_path(lifecycle_path)} must repair the NuGet cache volume "
                 f"before its first dotnet command."
             )
+
+
+def devcontainer_named_volumes(config: dict) -> dict[str, str]:
+    """Map each named-volume mount target in a devcontainer config to its source.
+
+    String mounts follow `docker run --mount`: keys are case-insensitive and the
+    type defaults to volume.
+    """
+    volumes: dict[str, str] = {}
+    mounts = config.get("mounts")
+    for mount in mounts if isinstance(mounts, list) else []:
+        if isinstance(mount, str):
+            fields = {
+                key.strip().lower(): value.strip()
+                for key, separator, value in (part.partition("=") for part in mount.split(","))
+                if separator
+            }
+        elif isinstance(mount, dict):
+            fields = {str(key).lower(): str(value) for key, value in mount.items()}
+        else:
+            continue
+        target = fields.get("target") or fields.get("dst") or fields.get("destination")
+        source = fields.get("source") or fields.get("src")
+        if fields.get("type", "volume").lower() == "volume" and target and source:
+            volumes[target.rstrip("/")] = source
+    return volumes
+
+
+class DirectorySeed(NamedTuple):
+    owner: str | None
+    group: str | None
+    mode: str | None
+
+
+INSTALL_VALUE_OPTIONS = {"o": "owner", "g": "group", "m": "mode", "S": "suffix", "t": "target-directory"}
+
+
+def install_directory_seeds(command: list[str]) -> dict[str, DirectorySeed]:
+    """Parse one GNU `install -d` command into the directories it creates."""
+    while command and command[0].startswith("--"):
+        command = command[1:]  # RUN flags such as --mount=...
+    if not command or command[0] != "install":
+        return {}
+
+    creates_directories = False
+    options: dict[str, str] = {}
+    paths: list[str] = []
+    arguments = iter(command[1:])
+    for argument in arguments:
+        if argument == "--":
+            paths.extend(arguments)
+        elif argument.startswith("--"):
+            name, separator, value = argument[2:].partition("=")
+            if name in INSTALL_VALUE_OPTIONS.values() and not separator:
+                value = next(arguments, "")
+            creates_directories |= name == "directory"
+            options[name] = value
+        elif argument.startswith("-") and len(argument) > 1:
+            for index, flag in enumerate(argument[1:], start=1):
+                if flag in INSTALL_VALUE_OPTIONS:
+                    options[INSTALL_VALUE_OPTIONS[flag]] = argument[index + 1:] or next(arguments, "")
+                    break
+                creates_directories |= flag == "d"
+        else:
+            paths.append(argument)
+
+    if not creates_directories:
+        return {}
+    seed = DirectorySeed(options.get("owner"), options.get("group"), options.get("mode"))
+    return {path.rstrip("/") or "/": seed for path in paths}
+
+
+def dockerfile_directory_seeds(dockerfile: str) -> dict[str, DirectorySeed]:
+    """Map each directory a RUN instruction creates with `install -d` to its options."""
+    seeds: dict[str, DirectorySeed] = {}
+    for instruction in dockerfile_instructions(dockerfile):
+        run = re.match(r"RUN\s+", instruction, flags=re.IGNORECASE)
+        if not run:
+            continue
+        lexer = shlex.shlex(instruction[run.end():], posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        try:
+            tokens = list(lexer)
+        except ValueError:
+            continue
+        command: list[str] = []
+        for token in [*tokens, ";"]:
+            if token and all(character in "();<>|&" for character in token):
+                seeds.update(install_directory_seeds(command))
+                command = []
+            else:
+                command.append(token)
+    return seeds
+
+
+def is_private_directory_mode(mode: str | None) -> bool:
+    try:
+        return mode is not None and int(mode, 8) == 0o700
+    except ValueError:
+        return False
+
+
+def check_devcontainer_home_volumes(violations: list[str]) -> None:
+    try:
+        config = json.loads(strip_jsonc_comments(read_text(DEVCONTAINER_JSON)))
+    except json.JSONDecodeError as exc:
+        violations.append(
+            f"{repo_path(DEVCONTAINER_JSON)} must be JSON apart from whole-line // comments: {exc}"
+        )
+        return
+
+    volumes = devcontainer_named_volumes(config)
+    seeds = dockerfile_directory_seeds(read_text(DEVCONTAINER_DOCKERFILE))
+    for target, source in sorted(volumes.items()):
+        if not target.startswith(f"{DEVCONTAINER_USER_HOME}/"):
+            continue
+        seed = seeds.get(target)
+        if seed is None or seed.owner != "vscode" or seed.group != "vscode":
+            violations.append(
+                f"{repo_path(DEVCONTAINER_DOCKERFILE)} must seed {target} with "
+                f"`install -d -o vscode -g vscode {target}` so Docker initializes the "
+                f"{source} volume for vscode instead of root:root."
+            )
+
+    claude_seed = seeds.get(CLAUDE_CONFIG_HOME)
+    if claude_seed is not None and not is_private_directory_mode(claude_seed.mode):
+        violations.append(
+            f"{repo_path(DEVCONTAINER_DOCKERFILE)} must seed {CLAUDE_CONFIG_HOME} with "
+            "`-m 0700`: Docker copies that mode into the volume, and Claude Code creates "
+            "its credential, transcript, and memory subdirectories readable by others."
+        )
+
+    if volumes.get(CLAUDE_CONFIG_HOME) != CLAUDE_CONFIG_VOLUME:
+        violations.append(
+            f"{repo_path(DEVCONTAINER_JSON)} must mount the {CLAUDE_CONFIG_VOLUME} named "
+            f"volume at {CLAUDE_CONFIG_HOME} so Claude Code logins, settings, and memory "
+            "survive container rebuilds."
+        )
+
+    container_env = config.get("containerEnv")
+    if not isinstance(container_env, dict) or container_env.get("CLAUDE_CONFIG_DIR") != CLAUDE_CONFIG_HOME:
+        violations.append(
+            f"{repo_path(DEVCONTAINER_JSON)} must set containerEnv.CLAUDE_CONFIG_DIR to "
+            f"{CLAUDE_CONFIG_HOME}; otherwise Claude Code keeps .claude.json in the "
+            "unpersisted home directory."
+        )
 
 
 def check_devcontainer_lifecycle_behavior(violations: list[str]) -> None:
@@ -611,6 +747,41 @@ def check_github_mcp_configs(violations: list[str]) -> None:
             violations.append(f"{repo_path(config_path)} appears to contain a GitHub credential.")
 
 
+def script_dir_git_root_lines(text: str) -> list[int]:
+    """Return lines that ask git for the repository root from the script's own directory.
+
+    Covers one-line lookups that mention `script_dir` and lookups that follow a
+    standalone `cd` or `pushd` into it.
+    """
+    flagged: list[int] = []
+    in_script_dir = False
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if re.search(r"\brev-parse\s+--show-toplevel\b", stripped) and (
+            in_script_dir or re.search(r"\bscript_dir\b", stripped)
+        ):
+            flagged.append(line_number)
+        directory_change = re.match(r"(?:cd|pushd|popd)\b(.*)", stripped)
+        if directory_change:
+            in_script_dir = bool(
+                re.match(r'\s+(?:--\s+)?"?\$\{?script_dir\}?"?(?:\s|$|;|&)', directory_change.group(1))
+            )
+    return flagged
+
+
+def check_shell_repo_root_resolution(violations: list[str]) -> None:
+    for path in get_tracked_shell_entrypoints():
+        for line_number in script_dir_git_root_lines(read_text(path)):
+            violations.append(
+                f"{repo_path(path)}:{line_number} asks git for the repository root from the "
+                "script directory. Git hooks in linked worktrees export GIT_DIR, so "
+                "`git rev-parse --show-toplevel` returns that directory instead; derive "
+                "the root from the script path."
+            )
+
+
 def check_shell_dotnet_tool_restore(violations: list[str]) -> None:
     tool_commands = "|".join(re.escape(command) for command in sorted(local_tool_commands()))
     if not tool_commands:
@@ -715,11 +886,13 @@ def main() -> int:
     check_devcontainer_npm_tooling(violations)
     check_devcontainer_artifact_cleanup(violations)
     check_devcontainer_nuget_cache(violations)
+    check_devcontainer_home_volumes(violations)
     check_devcontainer_lifecycle_behavior(violations)
     check_devcontainer_build_cache_behavior(violations)
     check_devcontainer_ai_backends(violations)
     check_github_mcp_configs(violations)
     check_shell_dotnet_tool_restore(violations)
+    check_shell_repo_root_resolution(violations)
     check_unpinned_template_installs(violations)
 
     if violations:

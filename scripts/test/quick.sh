@@ -114,7 +114,10 @@ fi
 
 # Resolve repo root
 script_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir" && git rev-parse --show-toplevel 2>/dev/null || echo "$(dirname "$(dirname "$script_dir")")")"
+# Scripts live two levels below the repository root. Do not ask git: hooks in
+# linked worktrees export GIT_DIR, which makes `git rev-parse --show-toplevel`
+# report the current directory instead of the checkout.
+repo_root="$(dirname "$(dirname "$script_dir")")"
 cd "$repo_root"
 
 # Environment setup for speed
