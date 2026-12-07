@@ -246,17 +246,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
+        /// The smallest count whose buffer no 64-bit Linux, Windows, or macOS process can
+        /// allocate: 2^47 bytes is the whole user address space on each.
+        /// </summary>
+        private const long UnallocatableReadCount = 1L << 47;
+
+        /// <summary>
         /// Converts a <c>read</c> character count as the version's <c>g_read</c> does.
         /// </summary>
         /// <remarks>
         /// Lua 5.1 and 5.2 truncate a float count toward zero; a value outside the integer range
         /// becomes the smallest integer, as on x86-64. 5.3 and later require an integer. Every
         /// version converts the count to <c>size_t</c>, so a negative count asks for more bytes
-        /// than exist: Lua 5.1 reads in chunks and so reads to the end, while 5.2 and later
-        /// allocate the whole buffer first and raise their allocator's error. Lua 5.2 reports a
-        /// request within 42 bytes of <c>SIZE_MAX</c> as too big for a userdata and anything
-        /// smaller as out of memory; 5.3 and 5.5 raise their error with <c>luaL_error</c>, so it
-        /// carries the caller's position, while 5.2 and 5.4 raise a memory error without one.
+        /// than exist. Lua 5.1 reads in chunks and so reads to the end, while 5.2 and later
+        /// allocate the whole buffer first and raise their allocator's error for a count of
+        /// <see cref="UnallocatableReadCount"/> or more. Below that, whether reference Lua can
+        /// allocate the buffer depends on the machine's memory and overcommit policy; NovaSharp
+        /// allocates only what the file holds, so it reads as reference does when the
+        /// allocation succeeds. Lua 5.2 reports a request within 42 bytes of <c>SIZE_MAX</c> as
+        /// too big for a userdata and anything smaller as out of memory. 5.3 raises its error
+        /// with <c>luaL_error</c>, so it carries the caller's position, while 5.2 and 5.4 raise
+        /// a memory error without one. 5.5 rejects a size of <c>LUA_MAXINTEGER</c> or more,
+        /// which includes every negative count, with <c>luaL_error</c> before allocating, and
+        /// raises a memory error when the allocation fails.
         /// </remarks>
         private static long GetReadCount(
             LuaCompatibilityVersion version,
@@ -284,7 +296,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                         : long.MinValue;
             }
 
-            if (count >= 0 || version < LuaCompatibilityVersion.Lua52)
+            if (
+                version < LuaCompatibilityVersion.Lua52
+                || (count >= 0 && count < UnallocatableReadCount)
+            )
             {
                 return count;
             }
@@ -293,7 +308,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 case LuaCompatibilityVersion.Lua52:
                     throw new ScriptRuntimeException(
-                        count >= -42
+                        count < 0 && count >= -42
                             ? "memory allocation error: block too big"
                             : "not enough memory"
                     )
@@ -308,7 +323,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                         DoNotDecorateMessage = true,
                     };
                 default:
-                    throw new ScriptRuntimeException("resulting string too large");
+                    if (count < 0 || count == long.MaxValue)
+                    {
+                        throw new ScriptRuntimeException("resulting string too large");
+                    }
+
+                    throw new ScriptRuntimeException("not enough memory")
+                    {
+                        DoNotDecorateMessage = true,
+                    };
             }
         }
 

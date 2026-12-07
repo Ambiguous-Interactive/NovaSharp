@@ -544,17 +544,21 @@ local f = io.tmpfile()
 f:write('abc')
 local legacy = _VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2'
 local out = {}
-for _, n in ipairs({ -1, -42, -43, 0 / 0, 1 / 0 }) do
+local function attempt(n)
   f:seek('set')
   local ok, err = pcall(function() return f:read(n) end)
-  local result
   if ok then
-    result = 'ok:' .. tostring(err)
-  else
-    err = tostring(err)
-    local positioned = string.find(err, ':%(?%d') ~= nil
-    result = tostring(positioned) .. ':' .. (string.match(err, '%(([^()]*)%)$') or string.gsub(err, '^.*:%(?[%d,%-]+%)?: ', ''))
+    return 'ok:' .. tostring(err)
   end
+  err = tostring(err)
+  local positioned = string.find(err, ':%(?%d') ~= nil
+  return tostring(positioned) .. ':' .. (string.match(err, '%(([^()]*)%)$') or string.gsub(err, '^.*:%(?[%d,%-]+%)?: ', ''))
+end
+-- Lua 5.2 and later allocate a count's whole buffer before reading. No 64-bit Linux, Windows, or
+-- macOS process can allocate 2^52 bytes or more, so those counts fail on every platform.
+local counts = { -1, -42, -43, 0 / 0, 1 / 0, 2 ^ 52, 2 ^ 62, math.maxinteger or 2 ^ 53, (math.maxinteger or 2 ^ 53) - 1 }
+for _, n in ipairs(counts) do
+  local result = attempt(n)
   -- Lua 5.1 and 5.2 convert NaN to an integer as the CPU does (the smallest integer on x86-64,
   -- zero on ARM64), so there only NovaSharp's x86-64 result is checked.
   if n ~= n and legacy then
@@ -563,6 +567,9 @@ for _, n in ipairs({ -1, -42, -43, 0 / 0, 1 / 0 }) do
   end
   out[#out + 1] = result
 end
+-- Whether reference Lua can allocate less than the 2^47-byte address space depends on the
+-- machine's memory and overcommit policy, so only NovaSharp's boundary is checked.
+boundary = attempt(2 ^ 47 - 1) .. ';' .. attempt(2 ^ 47)
 f:close()
 local summary = table.concat(out, ';')
 print(summary)
@@ -572,21 +579,25 @@ return summary
                 .String;
             LuaValue exactValue = script.Globals.Get("exact");
             string exact = exactValue.IsNil ? "nil" : exactValue.String;
+            string boundary = script.Globals.Get("boundary").String;
 
-            // Lua 5.1 reads a negative count to the end. 5.2 reports a request within 42 bytes of
-            // SIZE_MAX as too big and anything else as out of memory; 5.3 and 5.5 raise their
-            // allocator error with a position, and 5.2 and 5.4 without one.
+            // Lua 5.1 reads in chunks, so any count reads to the end. 5.2 reports a request
+            // within 42 bytes of SIZE_MAX as too big and anything else as out of memory; 5.3
+            // raises its allocator error with a position, and 5.2 and 5.4 without one. 5.5
+            // rejects a size of LUA_MAXINTEGER or more with a position before allocating, and
+            // reports a failed allocation without one.
             string expected = LuaVersionDefaults.Resolve(version) switch
             {
-                LuaCompatibilityVersion.Lua51 => "ok:abc;ok:abc;ok:abc;cpu;ok:abc",
+                LuaCompatibilityVersion.Lua51 =>
+                    "ok:abc;ok:abc;ok:abc;cpu;ok:abc;ok:abc;ok:abc;ok:abc;ok:abc",
                 LuaCompatibilityVersion.Lua52 =>
-                    "false:memory allocation error: block too big;false:memory allocation error: block too big;false:not enough memory;cpu;false:not enough memory",
+                    "false:memory allocation error: block too big;false:memory allocation error: block too big;false:not enough memory;cpu;false:not enough memory;false:not enough memory;false:not enough memory;false:not enough memory;false:not enough memory",
                 LuaCompatibilityVersion.Lua53 =>
-                    "true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:number has no integer representation;true:number has no integer representation",
+                    "true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:number has no integer representation;true:number has no integer representation;true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:not enough memory for buffer allocation;true:not enough memory for buffer allocation",
                 LuaCompatibilityVersion.Lua54 =>
-                    "false:not enough memory;false:not enough memory;false:not enough memory;true:number has no integer representation;true:number has no integer representation",
+                    "false:not enough memory;false:not enough memory;false:not enough memory;true:number has no integer representation;true:number has no integer representation;false:not enough memory;false:not enough memory;false:not enough memory;false:not enough memory",
                 _ =>
-                    "true:resulting string too large;true:resulting string too large;true:resulting string too large;true:number has no integer representation;true:number has no integer representation",
+                    "true:resulting string too large;true:resulting string too large;true:resulting string too large;true:number has no integer representation;true:number has no integer representation;false:not enough memory;false:not enough memory;true:resulting string too large;false:not enough memory",
             };
             string expectedExact = LuaVersionDefaults.Resolve(version) switch
             {
@@ -594,8 +605,19 @@ return summary
                 LuaCompatibilityVersion.Lua52 => "false:not enough memory",
                 _ => "nil",
             };
+
+            // NovaSharp fails only the counts that no 64-bit platform can allocate.
+            string expectedBoundary = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua51 => "ok:abc;ok:abc",
+                LuaCompatibilityVersion.Lua52 => "ok:abc;false:not enough memory",
+                LuaCompatibilityVersion.Lua53 =>
+                    "ok:abc;true:not enough memory for buffer allocation",
+                _ => "ok:abc;false:not enough memory",
+            };
             await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
             await Assert.That(exact).IsEqualTo(expectedExact).ConfigureAwait(false);
+            await Assert.That(boundary).IsEqualTo(expectedBoundary).ConfigureAwait(false);
         }
 
         private static Script CreateScript(LuaCompatibilityVersion version)

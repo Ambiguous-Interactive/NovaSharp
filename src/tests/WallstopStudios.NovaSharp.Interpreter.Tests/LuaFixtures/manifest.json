@@ -24750,9 +24750,9 @@
       "expects_error": false
     },
     {
-      "path": "IoReadFormatsTUnitTests/ReadCountErrorsFollowEachAllocator.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:541",
-      "test": "IoReadFormatsTUnitTests.ReadCountErrorsFollowEachAllocator",
+      "path": "StringModuleTUnitTests/PatternsLimitRecursionDepthRatherThanSubjectLength.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:735",
+      "test": "StringModuleTUnitTests.PatternsLimitRecursionDepthRatherThanSubjectLength",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -24764,9 +24764,9 @@
       "expects_error": false
     },
     {
-      "path": "StringModuleTUnitTests/PatternsLimitRecursionDepthRatherThanSubjectLength.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:735",
-      "test": "StringModuleTUnitTests.PatternsLimitRecursionDepthRatherThanSubjectLength",
+      "path": "IoReadFormatsTUnitTests/ReadCountErrorsFollowEachAllocator.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:541",
+      "test": "IoReadFormatsTUnitTests.ReadCountErrorsFollowEachAllocator",
       "lua_versions": [
         "5.1",
         "5.2",
