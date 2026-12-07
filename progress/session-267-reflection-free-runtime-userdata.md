@@ -329,9 +329,11 @@ The OpenAI reviews of `05550e7f` and `1e610466`:
   `io.write`, and `io.flush` now look up the default file as `getiofile`
   does and raise the version's message, which also fixes #368 (red on 5 of 5
   first; the fixture matches reference 5.1–5.5).
-- The 5.5 byte count stays `str.Length`: it equals the script's `#s`, as
-  reference's count does, so `s:sub(n + 1)` resumes a partial write. The file
-  receives UTF-8 bytes until #201 makes strings bytes.
+- The 5.5 byte count stays `str.Length`, so it is measured in the same units
+  as the script's `#s`, as reference's count is. It covers whole values only:
+  reference also counts the part of the failing value that was written, so a
+  script cannot resume every partial write from it. The file receives UTF-8
+  bytes until #201 makes strings bytes.
 - Answered with the earlier decisions: JSON null's reflection-only `IsNull()`
   stays removed, the 5.1 pattern depth limit is #376, and the BSD `fscanf`
   difference for a lone `+` on 5.1/5.2 belongs with #366, because NovaSharp
