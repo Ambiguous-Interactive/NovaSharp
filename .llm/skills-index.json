@@ -118,7 +118,7 @@
       "name": "allocation-traps",
       "description": "Find and remove hidden C# allocations in NovaSharp hot paths. Use when reviewing GC pressure, closures, delegates, params arrays, foreach behavior, boxing, or unexplained allocations.",
       "file_path": ".llm/skills/allocation-traps/SKILL.md",
-      "line_count": 119,
+      "line_count": 125,
       "category": "performance",
       "related": [
         "high-performance-csharp",

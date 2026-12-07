@@ -229,6 +229,31 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                             continue;
                         }
 
+                        // A referenced assembly may have been built without this analyzer; the
+                        // generator drops a metamethod Lua never requests, so report it here.
+                        if (
+                            member.DeclaringSyntaxReferences.Length == 0
+                            && IsAttribute(attribute, AttributeNames.LuaMetamethod)
+                            && LuaInteropSourceGenerator.IsUnreachableMetamethod(luaName)
+                        )
+                        {
+                            context.ReportDiagnostic(
+                                Diagnostic.Create(
+                                    LuaInteropDiagnostics.UnsupportedSignatureShape,
+                                    GetLocation(type),
+                                    GetTypeDisplayName(type),
+                                    "inherited member '"
+                                        + baseType.Name
+                                        + "."
+                                        + member.Name
+                                        + "' from a referenced assembly, which binds the "
+                                        + luaName
+                                        + " metamethod that bound values never call"
+                                )
+                            );
+                            continue;
+                        }
+
                         List<ISymbol> ownerSymbols;
                         if (owners.TryGetValue(luaName, out ownerSymbols))
                         {

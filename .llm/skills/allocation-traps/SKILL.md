@@ -85,6 +85,12 @@ for (int i = 0; i < list.Count; i++)
 }
 ```
 
+A lambda that captures a **parameter** allocates its closure when the method
+is entered, even on paths that never reach the lambda, such as a cache hit. A
+cached-lookup method whose miss path builds a capturing callback therefore
+allocates on every lookup; move the miss path into its own method (session 266:
+32 B per generated method call until `LuaObjectType<T>.GetMethod` was split).
+
 **Use static lambdas** (C# 9+) to prevent accidental captures:
 
 ```csharp

@@ -645,6 +645,48 @@ namespace Library
         }
 
         [Test]
+        public async Task AnalyzerReportsUnreachableMetamethodsInheritedFromReferencedAssemblies()
+        {
+            Diagnostic[] diagnostics = await AnalyzeAsync(
+                    @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject]
+    internal partial class HeroApi : Library.UnitBase
+    {
+    }
+}
+",
+                    @"
+using NovaSharp;
+
+namespace Library
+{
+    public class UnitBase
+    {
+        [LuaMetamethod(LuaMetamethodKind.Index)]
+        public LuaValue Lookup(LuaValue key) { return key; }
+
+        [LuaMetamethod(LuaMetamethodKind.ToString)]
+        public string Describe() { return ""unit""; }
+    }
+}
+"
+                )
+                .ConfigureAwait(false);
+
+            // The library was compiled without the analyzer; __index is unreachable, and
+            // __tostring binds.
+            await AssertSingleDiagnosticAsync(diagnostics, "NS0003").ConfigureAwait(false);
+            await Assert
+                .That(diagnostics[0].GetMessage(CultureInfo.InvariantCulture))
+                .Contains("'UnitBase.Lookup' from a referenced assembly, which binds the __index")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task AnalyzerReportsPropertiesWithoutLuaUsableAccessors()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
