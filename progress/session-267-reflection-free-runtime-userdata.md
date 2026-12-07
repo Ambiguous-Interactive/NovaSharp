@@ -297,6 +297,9 @@ An independent verifier then checked the fixes against reference 5.1–5.5:
   through `pcall` on `main` as well: [#378](https://github.com/Ambiguous-Interactive/NovaSharp/issues/378).
 - On 5.5, reference also counts the part of the failing value that fit;
   NovaSharp counts whole values, and the compatibility row says so.
+- Its re-check approved the fix and found that bytes 133 and 160 count as
+  whitespace in numerals, source code, and `\z` on every version, through
+  .NET's `char.IsWhiteSpace`: [#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379).
 
 ## Follow-ups
 
@@ -335,6 +338,8 @@ Filed, all labelled `bug`:
   carriage return at read boundaries.
 - [#378](https://github.com/Ambiguous-Interactive/NovaSharp/issues/378): a write past the file-size limit throws a .NET
   exception through `pcall` instead of returning `nil, File too large, 27`.
+- [#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379): bytes 133 and 160 count as whitespace in
+  numerals, source code, and `\z` escapes.
 
 Not filed: counts below 2^47 that a machine cannot allocate fail in reference
 but read in NovaSharp. Where that happens depends on the machine.

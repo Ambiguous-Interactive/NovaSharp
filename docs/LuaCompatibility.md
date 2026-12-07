@@ -76,7 +76,9 @@ Across Lua 5.1–5.5, `string.format` renders infinity as `inf` or `INF`
 according to the conversion, with the requested sign and space padding.
 For numeric-string arithmetic, numeric loop controls, and `tonumber`, Lua 5.1
 treats NUL as the end of the string. Lua 5.2–5.5 reject strings containing NUL
-in those conversions.
+in those conversions. NovaSharp also accepts bytes 133 and 160 as whitespace
+around numerals and in source code, where reference accepts only C `isspace`
+([#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379)).
 
 ## Metatables, GC, and Weak Tables
 
