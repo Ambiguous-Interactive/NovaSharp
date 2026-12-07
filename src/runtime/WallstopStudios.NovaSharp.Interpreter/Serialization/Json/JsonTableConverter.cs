@@ -142,9 +142,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Serialization.Json
                 case char c:
                     sb.Append(EscapeString(c.ToString()));
                     return;
-                case JsonNull:
-                    sb.Append("null");
-                    return;
             }
 
             // Handle numeric types - preserve integer representation for better precision

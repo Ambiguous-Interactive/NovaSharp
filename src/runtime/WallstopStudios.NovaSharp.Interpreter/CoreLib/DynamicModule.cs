@@ -14,23 +14,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     /// </summary>
     internal static class DynamicModule
     {
-        private class DynamicExpressionWrapper
+        private static readonly OpaqueUserDataDescriptor PreparedExpressionDescriptor = new(
+            "dynamic expression",
+            typeof(DynamicExpressionWrapper)
+        );
+
+        private sealed class DynamicExpressionWrapper
         {
             /// <summary>
             /// Gets or sets the compiled expression that can be re-evaluated without recompiling.
             /// </summary>
             public DynamicExpression Expression { get; set; }
-        }
-
-        /// <summary>
-        /// Registers the dynamic expression userdata wrapper so prepared expressions can be cached
-        /// and executed later.
-        /// </summary>
-        /// <param name="globalTable">Global table passed by the module bootstrapper.</param>
-        /// <param name="stringTable">Shared string table (unused, but part of the module signature).</param>
-        public static void NovaSharpInit(Table globalTable, Table stringTable)
-        {
-            UserData.RegisterType<DynamicExpressionWrapper>(InteropAccessMode.HideMembers);
         }
 
         /// <summary>
@@ -130,9 +124,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     vs.String
                 );
                 DynamicExpressionWrapper wrapper = new() { Expression = expression };
-                return UserData.TryCreate(executionContext.Script, wrapper, out LuaValue value)
-                    ? value
-                    : LuaValue.Nil;
+                return UserData.Create(
+                    executionContext.Script,
+                    wrapper,
+                    PreparedExpressionDescriptor
+                );
             }
             catch (SyntaxErrorException ex)
             {

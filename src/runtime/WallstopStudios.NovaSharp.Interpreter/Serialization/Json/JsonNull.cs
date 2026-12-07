@@ -1,45 +1,34 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Serialization.Json
 {
-    using System;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
 
     /// <summary>
-    /// UserData representing a null value in a table converted from JSON.
+    /// The opaque userdata that represents a null value in a table converted from JSON.
     /// </summary>
-    internal sealed class JsonNull
+    internal static class JsonNull
     {
-        /// <summary>
-        /// Returns <c>true</c> so consumers can treat <see cref="JsonNull"/> instances like Lua <c>nil</c>.
-        /// </summary>
-        public static bool IsNull()
-        {
-            return true;
-        }
+        private static readonly OpaqueUserDataDescriptor Descriptor = new(
+            "json null",
+            typeof(JsonNull)
+        );
 
-        [NovaSharpHidden]
         /// <summary>
-        /// Detects whether the supplied value wraps the <see cref="JsonNull"/> userdata sentinel.
+        /// Detects whether the supplied value is the JSON null userdata.
         /// </summary>
         public static bool IsJsonNull(LuaValue v)
         {
             return v.Type == DataType.UserData
-                && v.UserData.Descriptor != null
-                && v.UserData.Descriptor.Type == typeof(JsonNull);
+                && ReferenceEquals(v.UserData.Descriptor, Descriptor);
         }
 
-        [NovaSharpHidden]
         /// <summary>
-        /// Creates a userdata instance representing JSON null.
+        /// Creates a userdata value representing JSON null.
         /// </summary>
         public static LuaValue Create()
         {
-            if (!UserData.TryCreateStatic<JsonNull>(out LuaValue value))
-            {
-                throw new InvalidOperationException("Failed to create JSON null userdata.");
-            }
-
+            UserData.TryCreateStatic(Descriptor, out LuaValue value);
             return value;
         }
     }

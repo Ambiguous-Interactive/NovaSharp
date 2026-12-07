@@ -260,9 +260,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.Refl
                 obj = this;
             }
 
-            return UserData.TryCreate(script, new EventFacade(this, obj), out LuaValue facade)
-                ? facade
-                : LuaValue.Nil;
+            return UserData.Create(script, new EventFacade(this, obj), EventFacade.Descriptor);
         }
 
         /// <summary>

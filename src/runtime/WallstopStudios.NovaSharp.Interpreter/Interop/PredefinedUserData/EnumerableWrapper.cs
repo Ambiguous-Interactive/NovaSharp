@@ -6,12 +6,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Converters;
+    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
 
     /// <summary>
     /// Wrappers for enumerables as return types
     /// </summary>
     internal class EnumerableWrapper : IUserDataTypeTryAccess
     {
+        /// <summary>
+        /// The descriptor of every enumerable wrapper, which describes itself without reflection.
+        /// </summary>
+        private static readonly AutoDescribingUserDataDescriptor Descriptor = new(
+            typeof(EnumerableWrapper),
+            nameof(EnumerableWrapper)
+        );
+
         private readonly IEnumerator _enumerator;
         private readonly Script _script;
         private LuaValue _prev = LuaValue.Nil;
@@ -90,8 +99,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
         /// </summary>
         internal static LuaValue ConvertIterator(Script script, IEnumerator enumerator)
         {
-            EnumerableWrapper ei = new(script, enumerator);
-            UserData.TryCreate(script, ei, out LuaValue iterator);
+            LuaValue iterator = UserData.Create(
+                script,
+                new EnumerableWrapper(script, enumerator),
+                Descriptor
+            );
             return LuaValue.NewTuple(iterator, LuaValue.Nil, LuaValue.Nil);
         }
 

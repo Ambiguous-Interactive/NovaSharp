@@ -10,13 +10,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Serialization
     internal sealed class JsonNullTUnitTests
     {
         [global::TUnit.Core.Test]
-        public async Task IsNullAlwaysReturnsTrue()
-        {
-            JsonNull.Create();
-            await Assert.That(JsonNull.IsNull()).IsTrue().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task CreateReturnsStaticUserData()
         {
             LuaValue value = JsonNull.Create();
