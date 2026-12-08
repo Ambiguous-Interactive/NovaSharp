@@ -124,7 +124,7 @@ The allocation gates now cover the pattern path:
 - **Fixtures.** Six hand-authored fixtures were added under
   `LuaFixtures/StringLibTUnitTests/` because the corpus extractor still skips
   raw-string `DoString` snippets (#266). `run-lua-fixtures-fast.sh` and
-  `compare-lua-outputs.py --enforce` pass on 5.1, 5.2, 5.3, and 5.5 (2,730
+  `compare-lua-outputs.py --enforce` pass on 5.1, 5.2, 5.3, and 5.5 (2,732
   snippets each). On 5.4 the only mismatches remain
   `OperationsUseVersionedIndexingAndLength` and
   `GenericForClosingValueFollowsLexicalExitOrder`, where the local `lua5.4`
@@ -169,7 +169,7 @@ fixes in the same branch:
   avoids printing a raw NUL.
 
 The 28,521-case pattern matrix, the 160-case `gmatch` matrix, and the
-2,730-snippet corpus are the independent oracle for the result.
+2,732-snippet corpus are the independent oracle for the result.
 
 ## Follow-ups
 
