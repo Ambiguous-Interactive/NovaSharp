@@ -58,6 +58,11 @@ bash ./scripts/dev/pre-commit.sh
 # 5. Repeat for each significant change
 ```
 
+Before you open or update a pull request, run
+`dotnet build src/NovaSharp.sln -c Release -nologo`. The PR template's
+Analyzer Coverage box asks for that solution build, and the pre-push hook builds
+only the interpreter (`./scripts/build/quick.sh`).
+
 Pre-commit does not run the analyzer report. When a change adds or removes an
 analyzer or source-generator reference (`OutputItemType="Analyzer"`, analyzer
 packages), run `./scripts/quality/analyzer-report.sh`: CI's `analyzer-report`

@@ -38,6 +38,11 @@ tests and fixtures plus a partial compiler change.
   - `and`/`or` operands;
   - table-constructor keys and keyed fields.
 
+  Hosts can see one change. Lua `(f())` for an `f` that returns nothing now
+  reaches C# as nil, so a C# optional parameter given `(f())` binds null
+  rather than its default, and `(act())` for a C# `Action` returns one nil
+  rather than no values. Passing `nil` already did this.
+
   A `__tostring` that returns nothing on 5.1/5.2 now gives nil, as reference
   Lua does. The test that pinned `Void` was renamed and now expects nil.
 - **Goto labels follow `lparser.c`** (#323). A label is the last statement in
@@ -153,6 +158,18 @@ cases, and a 16-thread `LuaState` reuse stress test against reference Lua and
 The verifier also found pre-existing gaps outside this slice. One of them,
 `string.format('%c', -1)` crashing past `pcall`, is filed as
 [#387](https://github.com/Ambiguous-Interactive/NovaSharp/issues/387).
+
+A separate adversarial reviewer then received the same handoff plus the
+verifier's evidence for `1f591ad3`. It probed about 200 more cases: lists
+ending in a call that returned nothing, code reached by a `goto` past locals,
+the format scanner, `LuaState` reuse under nesting and coroutines, and CLR
+interop through a C# harness. It returned `APPROVE`. Two non-blocking
+findings followed:
+
+- The host-visible change above was undocumented.
+- The `and`/`or` adjustment adds one instruction; folding it into the
+  short-circuit jump is
+  [#388](https://github.com/Ambiguous-Interactive/NovaSharp/issues/388).
 
 ## CI
 
