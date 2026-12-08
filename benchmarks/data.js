@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796704092853,
+  "lastUpdate": 1796706062143,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10174,6 +10174,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 280.97,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ab8a72bbf2b5c18b3dc5c7fcad7a6e7d234d9a0c",
+          "message": "docs: close out session 268's log with the merge and its follow-ups (#390)\n\n## Summary\n\nCloses out session 268's log after #384 merged. This change touches only\none Markdown file,\n`progress/session-268-value-adjustment-goto-scope-format-scanner.md`. It\nrecords:\n\n- the last review round, with #389 filed and #300 cited for stale\n`@source` lines;\n- the two older CodeRabbit change requests that were dismissed;\n- the squash merge as `3363f86d`, and `main`'s green CI afterwards;\n- the checks that were not run, including the Unity IL2CPP player build,\nsince there is no Unity editor in the devcontainer;\n- the session's over-run and its cause.\n\n## Testing\n\n- `bash ./scripts/dev/pre-commit.sh` passed through the commit hook,\nincluding markdown formatting and link checks.\n- No code changed, so builds, tests, and Lua comparisons are `not run`\nlocally; CI runs the test workflow.\n\n## Analyzer Coverage\n\n- [ ] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`: `not\nrun`. This is a documentation-only change. The solution build passed on\nthe merged `main` in CI.\n\n## Checklist\n\n- [x] Updated relevant docs: the session log.\n- [x] No helper scripts were added or changed.\n- [x] Listed local verification and marked unrun checks as `not run`.\n- [ ] PR CI is green: pending.\n- [x] No benchmark or Lua comparison changes are expected for a\ndocumentation-only diff.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T20:55:24-08:00",
+          "tree_id": "c1825bb8c76249e6730f640b1116ab8327f8ebd2",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/ab8a72bbf2b5c18b3dc5c7fcad7a6e7d234d9a0c"
+        },
+        "date": 1796706061776,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 152.5,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 180.827,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 183.817,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 247.563,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 278.09,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 274.013,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 287.102,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 318.716,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 319.243,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 317.414,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 366.354,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 366.225,
             "unit": "ns",
             "extra": ""
           }
