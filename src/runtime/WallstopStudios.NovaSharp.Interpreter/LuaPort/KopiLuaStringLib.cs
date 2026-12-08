@@ -889,7 +889,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             public CharPtr p;
             public uint ls;
             public uint pos;
+            public CharPtr lastMatch;
             public bool isLua51;
+            public bool skipRepeatedEmpty;
         }
 
         private static int gmatch_aux(LuaState l, GMatchAuxData auxdata)
@@ -915,6 +917,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
                     if (!(e = Match(ms, src, p)).IsNull)
                     {
+                        if (auxdata.skipRepeatedEmpty)
+                        {
+                            if (e == auxdata.lastMatch)
+                            {
+                                continue; /* empty match at the last match's end */
+                            }
+
+                            auxdata.pos = (uint)(e - s);
+                            auxdata.lastMatch = e;
+                            return push_captures(ms, src, e);
+                        }
+
                         lua_Integer newstart = e - s;
                         if (e == src)
                         {
@@ -986,6 +1000,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 ls = (uint)s.Length,
                 pos = startPos,
                 isLua51 = version == LuaCompatibilityVersion.Lua51,
+                skipRepeatedEmpty = version >= LuaCompatibilityVersion.Lua53,
             };
 
             l.Push(LuaValue.NewCallback(c));

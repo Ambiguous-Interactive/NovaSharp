@@ -47,8 +47,8 @@ per `StringPatternOps` run.
   - Lua 5.1 has no `%g` class; an unknown class letter matches itself. Lua 5.1
     also stops a `match`/`gsub` pattern at its first NUL, while the plain-find
     path still sees the byte. `PatchPattern` now applies both rules by version.
-  - Lua 5.3+ skip an empty `gsub` match at the end of the previous match
-    ([#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364)).
+  - Lua 5.3+ skip an empty `gsub` or `gmatch` match at the end of the previous
+    match ([#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364)).
     Lua 5.1/5.2 keep the older behavior.
 
 ## Measurements
@@ -104,7 +104,10 @@ The allocation gates now cover the pattern path:
 
   Before the parity fixes, `main` and this branch produced byte-identical output
   on the same matrix, so none of the 600/18/577 classes were introduced here.
-- **Regression tests.** `StringLibTUnitTests` gains four tests, each tagged for
+  A second 160-case `gmatch` matrix (8 sources × 20 patterns, counting every
+  match) had 0 differences on 5.1/5.2 and 21 on each of 5.3–5.5 before the
+  `lastMatch` fix; it matches on all five after.
+- **Regression tests.** `StringLibTUnitTests` gains five tests, each tagged for
   every version it differs on:
   - `StringGSubAppendsCaptureForms` covers position captures, `%0`, ordered
     captures, whole-match duplication, and an embedded-NUL source.
@@ -113,8 +116,10 @@ The allocation gates now cover the pattern path:
     pattern truncation.
   - `StringGSubRepeatedEmptyMatchFollowsVersionRules` covers #364 across the
     5.1/5.2 and 5.3+ split.
+  - `StringGMatchRepeatedEmptyMatchFollowsVersionRules` covers #364 for
+    `gmatch` on the same 5.1/5.2 and 5.3+ split.
   - `StringGMatchInitPastEndYieldsNoMatches` covers the 5.4+ `gmatch` init.
-- **Fixtures.** Four hand-authored fixtures were added under
+- **Fixtures.** Five hand-authored fixtures were added under
   `LuaFixtures/StringLibTUnitTests/` because the corpus extractor still skips
   raw-string `DoString` snippets (#266). `run-lua-fixtures-fast.sh` and
   `compare-lua-outputs.py --enforce` pass on 5.1, 5.2, 5.3, and 5.5 (2,730

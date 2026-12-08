@@ -632,6 +632,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringGMatchRepeatedEmptyMatchFollowsVersionRules(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local function collect(s, p)
+                    local count = 0
+                    for _ in string.gmatch(s, p) do count = count + 1 end
+                    return count
+                end
+                return collect('a', 'a*'), collect('abc', 'a*'), collect('aaa', 'a?'),
+                    collect('ab', '.*'), collect('ab', ''), collect('x1y', '(%d*)')
+                """
+            );
+
+            bool skipsRepeatedEmpty =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            int[] expected = skipsRepeatedEmpty
+                ? new[] { 1, 3, 3, 1, 3, 3 }
+                : new[] { 2, 4, 4, 2, 3, 4 };
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                await Assert
+                    .That(result.Tuple[i].Number)
+                    .IsEqualTo(expected[i])
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
         public async Task StringGMatchInitPastEndYieldsNoMatches(LuaCompatibilityVersion version)
         {
