@@ -109,6 +109,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             public CharPtr srcInit; /* init of source string */
             public CharPtr srcEnd; /* end (`\0') of source string */
             public LuaState l;
+            public bool isLua51;
             public int level; /* total number of captures (finished or unfinished) */
 
             // Struct array - no per-element heap allocation needed
@@ -123,6 +124,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 srcInit = CharPtr.Null;
                 srcEnd = CharPtr.Null;
                 l = null!;
+                isLua51 = false;
                 level = 0;
                 // Clear capture array to prevent holding references to old CharPtr data
                 Array.Clear(capture, 0, capture.Length);
@@ -239,8 +241,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
         }
 
-        private static int match_class(char c, char cl)
+        private static int match_class(MatchState ms, char c, char cl)
         {
+            if (ms.isLua51 && (ToLower(cl) == 'g'))
+            {
+                // Lua 5.1 has no %g class; an unknown class letter matches itself.
+                return (cl == c) ? 1 : 0;
+            }
+
             bool res;
             switch (ToLower(cl))
             {
@@ -283,7 +291,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             return (IsLower(cl) ? (res ? 1 : 0) : ((!res) ? 1 : 0));
         }
 
-        private static int Matchbracketclass(int c, CharPtr p, CharPtr ec)
+        private static int Matchbracketclass(MatchState ms, int c, CharPtr p, CharPtr ec)
         {
             int sig = 1;
             if (p[1] == '^')
@@ -296,7 +304,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 if (p == L_ESC)
                 {
                     p = p.Next();
-                    if (match_class((char)c, (char)(p[0])) != 0)
+                    if (match_class(ms, (char)c, (char)(p[0])) != 0)
                     {
                         return sig;
                     }
@@ -317,16 +325,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             return (sig == 0) ? 1 : 0;
         }
 
-        private static int Singlematch(int c, CharPtr p, CharPtr ep)
+        private static int Singlematch(MatchState ms, int c, CharPtr p, CharPtr ep)
         {
             switch (p[0])
             {
                 case '.':
                     return 1; /* matches any char */
                 case L_ESC:
-                    return match_class((char)c, (char)(p[1]));
+                    return match_class(ms, (char)c, (char)(p[1]));
                 case '[':
-                    return Matchbracketclass(c, p, ep - 1);
+                    return Matchbracketclass(ms, c, p, ep - 1);
                 default:
                     return ((byte)(p[0]) == c) ? 1 : 0;
             }
@@ -369,7 +377,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         private static CharPtr max_expand(MatchState ms, CharPtr s, CharPtr p, CharPtr ep)
         {
             ptrdiff_t i = 0; /* counts maximum expand for item */
-            while ((s + i < ms.srcEnd) && (Singlematch((byte)(s[i]), p, ep) != 0))
+            while ((s + i < ms.srcEnd) && (Singlematch(ms, (byte)(s[i]), p, ep) != 0))
             {
                 i++;
             }
@@ -397,7 +405,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 {
                     return res;
                 }
-                else if ((s < ms.srcEnd) && (Singlematch((byte)(s[0]), p, ep) != 0))
+                else if ((s < ms.srcEnd) && (Singlematch(ms, (byte)(s[0]), p, ep) != 0))
                 {
                     s = s.Next(); /* try with one more repetition */
                 }
@@ -533,8 +541,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                             ep = Classend(ms, p); /* points to what is next */
                             previous = (s == ms.srcInit) ? '\0' : s[-1];
                             if (
-                                (Matchbracketclass((byte)(previous), p, ep - 1) != 0)
-                                || (Matchbracketclass((byte)(s[0]), p, ep - 1) == 0)
+                                (Matchbracketclass(ms, (byte)(previous), p, ep - 1) != 0)
+                                || (Matchbracketclass(ms, (byte)(s[0]), p, ep - 1) == 0)
                             )
                             {
                                 return CharPtr.Null;
@@ -560,7 +568,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                             { /* it is a pattern item */
                                 CharPtr ep = Classend(ms, p); /* points to what is next */
                                 int m =
-                                    (s < ms.srcEnd) && (Singlematch((byte)(s[0]), p, ep) != 0)
+                                    (s < ms.srcEnd) && (Singlematch(ms, (byte)(s[0]), p, ep) != 0)
                                         ? 1
                                         : 0;
                                 switch (ep[0])
@@ -638,7 +646,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     dflt:
                     { /* it is a pattern item */
                         CharPtr ep = Classend(ms, p); /* points to what is next */
-                        int m = (s < ms.srcEnd) && (Singlematch((byte)(s[0]), p, ep) != 0) ? 1 : 0;
+                        int m =
+                            (s < ms.srcEnd) && (Singlematch(ms, (byte)(s[0]), p, ep) != 0) ? 1 : 0;
                         switch (ep[0])
                         {
                             case '?':
@@ -774,7 +783,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         private static int str_find_aux(LuaState l, int find)
         {
             CharPtr s = LuaLCheckLString(l, 1, out uint l1);
-            CharPtr p = PatchPattern(LuaLCheckLString(l, 2, out uint l2));
+            string pattern = LuaLCheckLString(l, 2, out uint l2);
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                l.ExecutionContext.Script.CompatibilityVersion
+            );
+            CharPtr p = PatchPattern(pattern, version);
 
             ptrdiff_t init = Posrelat(LuaLOptInteger(l, 3, 1), l1) - 1;
             if (init < 0)
@@ -783,6 +796,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
             else if ((uint)(init) > l1)
             {
+                // Lua 5.1 clamps an out-of-range start to the end and can still match an empty
+                // pattern there. Lua 5.2+ instead report no match when the start is past len+1.
+                if (version >= LuaCompatibilityVersion.Lua52)
+                {
+                    LuaPushNil(l);
+                    return 1;
+                }
+
                 init = (ptrdiff_t)l1;
             }
 
@@ -795,8 +816,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 )
             )
             { /* or no special characters? */
-                /* do a plain search */
-                CharPtr s2 = Lmemfind(s + init, (uint)(l1 - init), p, (uint)(l2));
+                /* do a plain search; use the original pattern so an embedded NUL stays a byte */
+                CharPtr s2 =
+                    Lmemfind(s + init, (uint)(l1 - init), new CharPtr(pattern), (uint)(l2));
                 if (!s2.IsNull)
                 {
                     LuaPushInteger(l, s2 - s + 1);
@@ -817,6 +839,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     }
                     CharPtr s1 = s + init;
                     ms.l = l;
+                    ms.isLua51 = version == LuaCompatibilityVersion.Lua51;
                     ms.matchdepth = MAXCCALLS;
                     ms.srcInit = s;
                     ms.srcEnd = s + l1;
@@ -866,6 +889,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             public CharPtr p;
             public uint ls;
             public uint pos;
+            public bool isLua51;
         }
 
         private static int gmatch_aux(LuaState l, GMatchAuxData auxdata)
@@ -878,6 +902,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 CharPtr p = auxdata.p;
                 CharPtr src;
                 ms.l = l;
+                ms.isLua51 = auxdata.isLua51;
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = s;
                 ms.srcEnd = s + ls;
@@ -929,13 +954,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 "gmatch"
             );
             string s = ArgAsType(l, 1, DataType.String, false).String;
-            string p = PatchPattern(ArgAsType(l, 2, DataType.String, false).String);
-
-            // Lua 5.4 added optional 'init' parameter (§6.4.1)
-            uint startPos = 0;
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 l.ExecutionContext.Script.CompatibilityVersion
             );
+            string p = PatchPattern(ArgAsType(l, 2, DataType.String, false).String, version);
+
+            // Lua 5.4 added optional 'init' parameter (§6.4.1)
+            uint startPos = 0;
             if (version >= LuaCompatibilityVersion.Lua54)
             {
                 // Get init parameter (default 1 in Lua terms = position 0 in C# terms)
@@ -944,9 +969,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 {
                     init = 0;
                 }
-                else if (init > s.Length)
+                else if (init > s.Length + 1)
                 {
-                    init = s.Length;
+                    // A start past len+1 yields no matches; len+1 itself is the one-past-end
+                    // position that can still produce an empty match.
+                    init = s.Length + 1;
                 }
                 startPos = (uint)init;
             }
@@ -958,6 +985,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 p = new CharPtr(p),
                 ls = (uint)s.Length,
                 pos = startPos,
+                isLua51 = version == LuaCompatibilityVersion.Lua51,
             };
 
             l.Push(LuaValue.NewCallback(c));
@@ -973,6 +1001,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     + " was renamed to "
                     + LuaQuoteLiteral("string.gmatch")
             );
+        }
+
+        private static void add_onecapture(MatchState ms, LuaLBuffer b, int i, CharPtr s, CharPtr e)
+        {
+            if (i >= ms.level)
+            {
+                if (i == 0) /* ms.level == 0, too */
+                {
+                    s.AppendTo(b.StringBuilder, e - s); /* add whole match */
+                    return;
+                }
+
+                LuaLError(ms.l, "invalid capture index");
+                return;
+            }
+
+            ptrdiff_t l = ms.capture[i].len;
+            if (l == CAP_UNFINISHED)
+            {
+                LuaLError(ms.l, "unfinished capture");
+            }
+
+            if (l == CAP_POSITION)
+            {
+                b.StringBuilder.Append(ms.capture[i].init - ms.srcInit + 1);
+            }
+            else
+            {
+                ms.capture[i].init.AppendTo(b.StringBuilder, (int)l);
+            }
         }
 
         private static void add_s(MatchState ms, LuaLBuffer b, CharPtr s, CharPtr e)
@@ -1005,12 +1063,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     }
                     else if (news[i] == '0')
                     {
-                        LuaLAddLString(b, s, (uint)(e - s));
+                        s.AppendTo(b.StringBuilder, e - s);
                     }
                     else
                     {
-                        push_onecapture(ms, news[i] - '1', s, e);
-                        LuaLAddValue(b); /* add capture to accumulated result */
+                        add_onecapture(ms, b, news[i] - '1', s, e);
                     }
                 }
             }
@@ -1058,8 +1115,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         public static int str_gsub(LuaState l)
         {
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                l.ExecutionContext.Script.CompatibilityVersion
+            );
             CharPtr src = LuaLCheckLString(l, 1, out uint srcl);
-            CharPtr p = PatchPattern(LuaLCheckStringStr(l, 2));
+            CharPtr p = PatchPattern(LuaLCheckStringStr(l, 2), version);
             int tr = LuaType(l, 3);
             int maxS = LuaLOptInt(l, 4, (int)(srcl + 1));
             int anchor = 0;
@@ -1072,7 +1132,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             MatchState ms = RentMatchState();
             try
             {
-                LuaLBuffer b = new(l);
+                LuaLBuffer b = new(l, (int)srcl + 16);
                 LuaLArgCheck(
                     l,
                     tr == LuaTypeNumber
@@ -1085,9 +1145,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 );
                 LuaLBuffInit(l, b);
                 ms.l = l;
+                ms.isLua51 = version == LuaCompatibilityVersion.Lua51;
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = src;
                 ms.srcEnd = src + srcl;
+                CharPtr lastMatch = CharPtr.Null;
+                bool skipRepeatedEmpty = version >= LuaCompatibilityVersion.Lua53;
                 while (n < maxS)
                 {
                     CharPtr e;
@@ -1095,14 +1158,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     //LuaAssert(ms.matchdepth == MAXCCALLS);
                     ms.matchdepth = MAXCCALLS;
                     e = Match(ms, src, p);
-                    if (!e.IsNull)
+                    // Lua 5.3+ skip an empty match at the end of the previous match.
+                    bool matched = !e.IsNull && (!skipRepeatedEmpty || e != lastMatch);
+                    if (matched)
                     {
                         n++;
                         add_value(ms, b, src, e);
+                        lastMatch = e;
                     }
-                    if ((!e.IsNull) && e > src) /* non empty match? */
+
+                    if (matched && (skipRepeatedEmpty || e > src))
                     {
-                        src = e; /* skip it */
+                        src = e;
                     }
                     else if (src < ms.srcEnd)
                     {
@@ -1133,9 +1200,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         /* }====================================================== */
 
-        private static string PatchPattern(string charPtr)
+        private static string PatchPattern(string pattern, LuaCompatibilityVersion version)
         {
-            return charPtr.Replace("\0", "%z", StringComparison.Ordinal);
+            int nul = pattern.IndexOf('\0', StringComparison.Ordinal);
+            if (nul < 0)
+            {
+                return pattern;
+            }
+
+            // Lua 5.1's matcher stops at the first NUL in a pattern; Lua 5.2+ treat it as a
+            // literal byte, which the independent match state spells without a NUL terminator.
+            return version == LuaCompatibilityVersion.Lua51
+                ? pattern.Substring(0, nul)
+                : pattern.Replace("\0", "%z", StringComparison.Ordinal);
         }
     }
 }

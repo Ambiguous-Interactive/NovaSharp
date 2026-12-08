@@ -401,23 +401,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(LuaBaseProxy.ToLowerInt('Y')).IsEqualTo('y');
             await Assert.That(LuaBaseProxy.ToUpperChar('m')).IsEqualTo('M');
             await Assert.That(LuaBaseProxy.ToUpperInt('n')).IsEqualTo('N');
-
-            CharPtr str = new("foobar");
-            await Assert.That(LuaBaseProxy.StringChar(str, 'b').ToString()).IsEqualTo("bar");
-            await Assert.That(LuaBaseProxy.StringChar(str, 'z').IsNull).IsTrue();
-
-            char[] copyDestination = new char[10];
-            CharPtr destinationPtr = new(copyDestination);
-            LuaBaseProxy.StringCopy(destinationPtr, new CharPtr("cat"));
-            await Assert.That(destinationPtr.ToString()).IsEqualTo("cat");
-
-            char[] paddedDestination = new char[6];
-            CharPtr paddedPtr = new(paddedDestination);
-            LuaBaseProxy.StringCopyN(paddedPtr, new CharPtr("dog"), 5);
-            await Assert.That(paddedPtr.ToString()).IsEqualTo("dog");
-            await Assert.That(paddedDestination[4]).IsEqualTo('\0');
-
-            await Assert.That(LuaBaseProxy.StringLength(new CharPtr("lengthy"))).IsEqualTo(7);
         }
 
         private static LuaState CreateLuaState(Script script, params LuaValue[] args)
@@ -592,17 +575,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             public static char ToUpperChar(char value) => ToUpper(value);
 
             public static char ToUpperInt(int value) => ToUpper(value);
-
-            public static CharPtr StringChar(CharPtr value, char target) =>
-                StringFindCharacter(value, target);
-
-            public static CharPtr StringCopy(CharPtr destination, CharPtr source) =>
-                LuaBase.StringCopy(destination, source);
-
-            public static CharPtr StringCopyN(CharPtr destination, CharPtr source, int length) =>
-                StringCopyWithLength(destination, source, length);
-
-            public static int StringLength(CharPtr value) => LuaBase.StringLength(value);
         }
 
         private sealed class SampleUserData { }

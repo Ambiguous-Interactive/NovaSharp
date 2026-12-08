@@ -134,7 +134,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         {
             EnsureBuffer(b, nameof(b));
             EnsurePointer(s, nameof(s));
-            b.StringBuilder.Append(s.ToString((int)p));
+            s.AppendTo(b.StringBuilder, (int)p);
         }
 
         internal static void LuaLAddString(LuaLBuffer b, string s)

@@ -43,7 +43,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             {
                 if (ptr[i] == c)
                 {
-                    return new CharPtr(ptr.chars, (int)(ptr.index + i));
+                    return ptr + (int)i;
                 }
             }
 
@@ -60,7 +60,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                 {
                     if (str[i] == charset[j])
                     {
-                        return new CharPtr(str.chars, str.index + i);
+                        return str + i;
                     }
                 }
             }
@@ -193,65 +193,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         internal static char ToUpper(int c)
         {
             return Char.ToUpperInvariant((char)c);
-        }
-
-        // find c in str
-        internal static CharPtr StringFindCharacter(CharPtr str, char c)
-        {
-            EnsurePointer(str, nameof(str));
-            for (int index = str.index; str.chars[index] != 0; index++)
-            {
-                if (str.chars[index] == c)
-                {
-                    return new CharPtr(str.chars, index);
-                }
-            }
-
-            return CharPtr.Null;
-        }
-
-        internal static CharPtr StringCopy(CharPtr dst, CharPtr src)
-        {
-            EnsurePointer(dst, nameof(dst));
-            EnsurePointer(src, nameof(src));
-            int i;
-            for (i = 0; src[i] != '\0'; i++)
-            {
-                dst[i] = src[i];
-            }
-
-            dst[i] = '\0';
-            return dst;
-        }
-
-        internal static CharPtr StringCopyWithLength(CharPtr dst, CharPtr src, int length)
-        {
-            EnsurePointer(dst, nameof(dst));
-            EnsurePointer(src, nameof(src));
-            int index = 0;
-            while ((src[index] != '\0') && (index < length))
-            {
-                dst[index] = src[index];
-                index++;
-            }
-            while (index < length)
-            {
-                dst[index++] = '\0';
-            }
-
-            return dst;
-        }
-
-        internal static int StringLength(CharPtr str)
-        {
-            EnsurePointer(str, nameof(str));
-            int index = 0;
-            while (str[index] != '\0')
-            {
-                index++;
-            }
-
-            return index;
         }
     }
 }

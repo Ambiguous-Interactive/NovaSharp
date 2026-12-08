@@ -65,7 +65,7 @@ FIELD_ALLOWLIST: dict[Path, set[str]] = {
     Path(
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/CharPtr.cs"
     ): {
-        "chars",
+        "text",
         "index",
     },
     Path(
