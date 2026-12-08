@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796706062143,
+  "lastUpdate": 1796718572467,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10270,6 +10270,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 366.225,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6bc5c174f47f8e1171b5bab73018e8f46262fec8",
+          "message": "perf!: a direct string.format writer that allocates only its result and matches reference Lua (#394)\n\n## Summary\n\n`string.format` now writes each conversion straight into one pooled\nZString builder, by C `printf` rules that follow each version's\n`lstrlib.c`. It no longer runs KopiLua's emulation, which built a\n`char[]` for each directive, turned it into a string, boxed the\nargument, formatted it with an `object`-based sprintf, and copied the\nresult back. Numeric conversions and string arguments now allocate only\nthe result string, and the `StringFormat` CPU scenario is 34% faster.\n`%s` of a non-string still builds one temporary string. The rewrite also\nfixes most of the measured reference divergences: on `main`, 12–17% of a\n370,000-cell matrix of format directives differed from reference Lua.\n\nFixes #385, fixes #387, fixes #383. Follow-ups:\n\n- #391: `%p`.\n- #392 and #393: two `pcall` crashes found in review that `main` shares.\n- #395: numeral strings as number arguments, which CoreLib shares.\n\n## Changes\n\n- `CoreLib/StringLib/LuaStringFormat.cs` reads the call's argument view\ndirectly and scans each directive. Lua 5.1–5.3 use `scanformat`; Lua\n5.4+ use `getformat` and each conversion's `checkformat`. It formats\n`long`, `ulong`, `double`, and strings into stack buffers, with\n`double.TryFormat` supplying exact decimal digits.\n- These behaviors now match reference. On `main`, each one differed:\n- `%c` writes the low byte of its code. `string.format('%c', -1)` threw\nan `OverflowException` that escaped `pcall` (#387). Lua 5.3+ require an\ninteger.\n  - The `#` flag keeps the point and the `%g` trailing zeros (#383).\n  - NaN prints as `nan`/`-nan` by its sign bit, not .NET's `NaN`.\n  - NUL bytes:\n    - Lua 5.1 drops an item's bytes from its first NUL.\n- Lua 5.2 keeps `%c`'s NUL, and its `%s` stops at a NUL as `sprintf`\ndoes.\n    - Lua 5.3+ keep a bare `%s` whole and reject a NUL under modifiers.\n    - On `main`, every version cut every item at its first NUL.\n- Lua 5.1 and 5.2 convert floats for `%d`/`%x` as x86-64 C casts do. Lua\n5.2 adds its `proper range` checks.\n- `%q` follows each version: 5.1's escapes, 5.2's escaping of DEL, and\nfrom 5.3 number, nil, and boolean literals.\n- `%a` rounds half to even, keeps a carry in the leading digit, and\nwrites subnormals as `0x0.hhhp-1022`.\n- Lua 5.4+ messages: `invalid conversion '%5y' to 'format'` and `invalid\nconversion specification: '%#c'`. Lua 5.3 writes a nonprintable\nconversion character as `<\\0>`.\n- Deleted: KopiLua `str_format` and its helpers,\n`LuaBaseCLib.StringFormat`, and `Tools.cs`. `Tools.cs` had no other\nruntime caller. The tests of those helpers go with them; they covered\nsprintf features that Lua cannot reach.\n\n### Lua-visible changes\n\nEvery change above moves `string.format` output to what reference Lua\nprints. Scripts that relied on the old NovaSharp text see a difference:\n`NaN` is now `-nan` or `nan`; `%s`, and `%c` on 5.1, now handle NUL as\nreference does; and 5.2 rejects out-of-range integer conversions.\n\n## Measurements\n\nSame machine, Release, `main` at `ab8a72bb` in a worktree.\n\n| Probe (bytes per call over 512 calls) | `main` | Branch |\n| --- | ---: | ---: |\n| `string.format('%04d:%0.3f:%s', i, i / 3, 'bench')` | 1,731 B | 59 B |\n| `string.format('%d:%s', i, 'bench')` | 975 B | 40 B |\n| `string.format('%-8s\\|%08.3f', 'hp', i * 1.5)` | 1,367 B | 56 B |\n\nCPU, pinned A/B (`DOTNET_TieredCompilation=0 taskset -c 2,3`, best of\ntwo alternating passes): `StringFormat` 758.5 → 498.1 µs (−34%),\nallocating 886,752 → 30,376 B per run. `StringPatternOps` and\n`StringConcatChains` do not call `format` and stayed within noise.\n\nThe `AllocationBaselineTUnitTests` `StringFormat` gate measures 48 B/op,\nthe result string alone. Its budget drops from 1,536 B to 64 B.\n\n## Testing\n\n- **Differential matrix.** 14 flag sets × 5 widths × 8 precisions × 16\nconversions, each against 43 values, plus 51 malformed directives. The\nfunction names in errors are normalized; that difference is #124.\n\n| Version | Cells | `main` mismatches (`%c` removed, since it crashed\n`main`) | Branch |\n  | --- | ---: | ---: | ---: |\n  | 5.1 | 367,610 | 42,435 | 0 |\n  | 5.2 | 367,610 | 57,567 | 0 |\n  | 5.3 | 394,490 | 48,398 | 0 |\n  | 5.4 | 394,490 | 64,421 | 4 (`%p`, #391) |\n  | 5.5 | 394,490 | 64,421 | 4 (`%p`, #391) |\n- **New tests.** `StringFormatConversionTUnitTests` has eight tests\nwhose expectations were generated from reference 5.1–5.5 output. All\neight fail on `main`. Their fixtures are in the corpus; the extractor's\nversion tags were corrected by hand (#223).\n- **Updated tests.** Four existing tests and one TestMore assertion\npinned NovaSharp output that reference contradicts, and now expect\nreference behavior:\n  - `FormatHexWithNegativeInteger`: the 5.2 range error.\n  - `FormatNaNControlsPreserveSpelling`: `nan` with either sign.\n- `FormatQEscapesControlCharacters` and `FormatQMixedContentString`:\n5.1's `%q`.\n  - `304-string.t`: 5.4+ `invalid conversion`.\n- **Portable fixtures.** The `lua-comparison` job enforces on Linux,\nmacOS arm64, and Windows MSVC. A fixture prints only behavior that C\ndefines and returns the rest to the C# test, as the existing `%a`\nfixtures do. The returned cases are:\n- casts of out-of-range floats before 5.3, which arm64 saturates and\nWindows 5.1 makes with a 32-bit `long`;\n  - NaN sign and padding;\n  - `%a` digits and subnormal form.\n\n  The NaN check sorts both signs, so it passes on either sign of `0/0`.\n- **Adversarial review.** An independent reviewer compared about 65,000\ngenerated cases with reference 5.1–5.5. It found:\n  - Lua 5.2 `%c` above 2^31, now fixed;\n  - the fixture portability above;\n- two crashes that `main` shares and that sit outside `string.format`\n(#392, #393).\n\nWhen rounding alone carries a fixed-style value into exponent form,\n`%#g` now follows glibc (`%#.3g` of `999.9` gives `1.e+03`), as both\nreview bots asked. The reviewer's float harnesses show 0 differences on\n5.1 and 5.4 after that change.\n- **Local gates.**\n- `./scripts/test/quick.sh --full`: 17,033 passed, 0 failed, at\ne6f75235.\n- The `AllocationBaselineTUnitTests` class passes at cfb3959a. The\nharness now waits for `ArrayPool` trimming before measuring. On a macOS\nrunner, a late trim charged a 65,560 B re-rent of the formatter's pooled\nbuffer to the `StringFormat` window (#386).\n  - `./scripts/dev/pre-commit.sh`: passed.\n- `compare-lua-outputs.py --enforce` on 5.1, 5.2, 5.3, and 5.5: passed.\n- 5.4: two unrelated fixtures fail only because the local reference is\n5.4.4; CI uses 5.4.7. Sessions 267 and 268 saw the same.\n  - Each changed fixture matches local reference 5.1–5.5.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`: 0\nwarnings, 0 errors (Linux x64, .NET 8).\n\n## Checklist\n\n- [x] Updated relevant docs: `docs/LuaCompatibility.md`,\n`docs/quality/allocation-gates.md`, the KopiLua allocation audit, the\nnaming-alignment table, PLAN.md, and the session 269 log.\n- [x] No helper scripts were added or changed.\n- [x] Listed exact local verification commands and results, or marked\nunrun checks as `not run`.\n- [ ] PR CI is green, or any failing or pending check is named with its\ndiagnosis. Pending at opening.\n- [ ] Reviewed the benchmark and Lua comparison PR comments, if those\nworkflows ran. Pending at opening.\n\n## Not run\n\n- A Unity Mono or IL2CPP player build. Exact digits for `%.20f` depend\non the runtime's `double.TryFormat`. The spot check is added to #294.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T00:24:17-08:00",
+          "tree_id": "feec50ca88387c840428a8fea0e738b684780c57",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/6bc5c174f47f8e1171b5bab73018e8f46262fec8"
+        },
+        "date": 1796718572099,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 128.315,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 144.624,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 147.315,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 192.106,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 205.877,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 213.525,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 211.67,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 241.575,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 238.558,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 239.177,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 276.304,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 278.74,
             "unit": "ns",
             "extra": ""
           }
