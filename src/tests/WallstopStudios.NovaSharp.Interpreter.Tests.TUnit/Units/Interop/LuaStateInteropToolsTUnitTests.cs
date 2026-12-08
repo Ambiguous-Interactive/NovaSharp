@@ -211,44 +211,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         }
 
         [global::TUnit.Core.Test]
-        public async Task ReplaceMetaCharsSubstitutesEscapeSequences()
-        {
-            string input = @"Line1\nLine2\t\040";
-            await Assert.That(Tools.ReplaceMetaChars(input)).IsEqualTo("Line1\nLine2\t ");
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ReplaceMetaCharsHandlesAdditionalEscapes()
-        {
-            string input = @"\000\a\b\f\v\r";
-            string expected = "\0\a\b\f\v\r";
-
-            await Assert.That(Tools.ReplaceMetaChars(input)).IsEqualTo(expected);
-        }
-
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(@"\000", "\0")]
-        [global::TUnit.Core.Arguments(@"\a", "\a")]
-        [global::TUnit.Core.Arguments(@"\b", "\b")]
-        [global::TUnit.Core.Arguments(@"\f", "\f")]
-        [global::TUnit.Core.Arguments(@"\v", "\v")]
-        [global::TUnit.Core.Arguments(@"\r", "\r")]
-        [global::TUnit.Core.Arguments(@"\n", "\n")]
-        [global::TUnit.Core.Arguments(@"\t", "\t")]
-        [global::TUnit.Core.Arguments(@"\060", "0")]
-        [global::TUnit.Core.Arguments(@"\x", "x")]
-        public async Task ReplaceMetaCharsExpandsIndividualEscapes(string input, string expected)
-        {
-            await Assert.That(Tools.ReplaceMetaChars(input)).IsEqualTo(expected);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ReplaceMetaCharsLeavesUnknownSequencesIntact()
-        {
-            await Assert.That(Tools.ReplaceMetaChars(@"\q")).IsEqualTo("q");
-        }
-
-        [global::TUnit.Core.Test]
         public async Task StringFormatSupportsNumericFormatting()
         {
             string result = Tools.StringFormat(
@@ -491,14 +453,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
         public async Task ToUnsignedReturnsNullForUnsupportedTypes()
         {
             await Assert.That(Tools.ToUnsigned(TimeSpan.Zero)).IsNull();
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task FprintfWritesToDestination()
-        {
-            using StringWriter writer = new();
-            Tools.Fprintf(writer, "Result=%d", 10);
-            await Assert.That(writer.ToString()).IsEqualTo("Result=10");
         }
 
         [global::TUnit.Core.Test]

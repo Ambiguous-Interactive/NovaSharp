@@ -50,8 +50,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    then close the remaining
    [coroutine-close audit cases](https://github.com/Ambiguous-Interactive/NovaSharp/issues/229).
 1. Fix the session 267 parity bugs, worst first: [`io.open` append and update modes](https://github.com/Ambiguous-Interactive/NovaSharp/issues/362),
-   [`Void` parameters](https://github.com/Ambiguous-Interactive/NovaSharp/issues/363), [5.3+ empty `gsub` matches](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364), and the [CLI abort](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374);
-   then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367), [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373), [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377), [#378](https://github.com/Ambiguous-Interactive/NovaSharp/issues/378), [#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379), [#380](https://github.com/Ambiguous-Interactive/NovaSharp/issues/380), [#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381)) and the [5.1 pattern depth limit](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376).
+   [table constructor evaluation order](https://github.com/Ambiguous-Interactive/NovaSharp/issues/382), [5.3+ empty `gsub` matches](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364), [closing to-be-closed locals on backward `goto`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/322), and the [CLI abort](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374);
+   then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367), [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373), [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377)–[#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381), [#383](https://github.com/Ambiguous-Interactive/NovaSharp/issues/383)) and the [5.1 pattern depth limit](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376).
 1. A1d: measure remaining `LuaValue` copy sites and `in`/`ref` call-site changes;
    retain only demonstrated wins. The 24-byte value layout landed in session 256.
 1. A2: pack instructions and constants into contiguous chunk storage, version the
@@ -70,7 +70,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    optimize only measured bottlenecks; exit with string-heavy workloads within
    2–3x of native Lua, cold `LoadString` within 5–10x, and cold-load allocations
    reduced at least 5x. Do not rewrite the parser without a demonstrated loading
-   need.
+   need. Next: `gsub`/`find`/`match`, `..` chains, and `tostring`.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).

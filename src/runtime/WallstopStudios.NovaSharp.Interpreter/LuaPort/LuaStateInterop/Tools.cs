@@ -48,9 +48,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
 {
     using System;
     using System.Globalization;
-    using System.IO;
-    using System.Text;
-    using System.Text.RegularExpressions;
+    using Cysharp.Text;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
     internal static class Tools
     {
@@ -374,79 +373,180 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         }
 
         /// <summary>
-        /// Replaces the string representations of meta chars with their corresponding
-        /// character values.
+        /// One printf directive, <c>%[n$][flags][width][.precision][h|l]specifier</c>, located
+        /// in a format string by <see cref="TryScanFormatDirective"/>.
         /// </summary>
-        /// <param name="input">The input.</param>
-        /// <returns>A string with all string meta chars are replaced</returns>
-        public static string ReplaceMetaChars(string input)
+        private readonly struct FormatDirective
         {
-            // Lua format strings are not .NET regex input. A wall-clock timeout
-            // would replace deterministic formatting with an exception, so keep
-            // the original internal-parser behavior.
-#pragma warning disable MA0009 // Internal Lua format parser; timeout would change Lua behavior.
-            return Regex.Replace(
-                input,
-                @"(\\)(\d{3}|[^\d])?",
-                new MatchEvaluator(ReplaceMetaCharsMatch)
-            );
-#pragma warning restore MA0009
+            internal FormatDirective(
+                int index,
+                int length,
+                int positionalStart,
+                int positionalLength,
+                int flagsStart,
+                int flagsLength,
+                int widthStart,
+                int widthLength,
+                int precisionStart,
+                int precisionLength,
+                char lengthIndicator,
+                char specifier
+            )
+            {
+                Index = index;
+                Length = length;
+                PositionalStart = positionalStart;
+                PositionalLength = positionalLength;
+                FlagsStart = flagsStart;
+                FlagsLength = flagsLength;
+                WidthStart = widthStart;
+                WidthLength = widthLength;
+                PrecisionStart = precisionStart;
+                PrecisionLength = precisionLength;
+                LengthIndicator = lengthIndicator;
+                Specifier = specifier;
+            }
+
+            internal int Index { get; }
+
+            internal int Length { get; }
+
+            /// <summary>Gets where the <c>n$</c> digits start, or -1 without a positional prefix.</summary>
+            internal int PositionalStart { get; }
+
+            internal int PositionalLength { get; }
+
+            internal int FlagsStart { get; }
+
+            internal int FlagsLength { get; }
+
+            internal int WidthStart { get; }
+
+            internal int WidthLength { get; }
+
+            /// <summary>Gets where the precision digits start, or -1 without a <c>.</c>.</summary>
+            internal int PrecisionStart { get; }
+
+            internal int PrecisionLength { get; }
+
+            internal char LengthIndicator { get; }
+
+            internal char Specifier { get; }
         }
 
-        private static string ReplaceMetaCharsMatch(Match m)
-        {
-            // convert octal quotes (like \040)
-            if (m.Groups[2].Length == 3)
-            {
-                return Convert.ToChar(Convert.ToByte(m.Groups[2].Value, 8)).ToString();
-            }
-            else
-            {
-                // convert all other special meta characters
-                //TODO: \xhhh hex and possible dec !!
-                switch (m.Groups[2].Value)
-                {
-                    case "0": // null
-                        return "\0";
-                    case "a": // alert (beep)
-                        return "\a";
-                    case "b": // BS
-                        return "\b";
-                    case "f": // FF
-                        return "\f";
-                    case "v": // vertical tab
-                        return "\v";
-                    case "r": // CR
-                        return "\r";
-                    case "n": // LF
-                        return "\n";
-                    case "t": // Tab
-                        return "\t";
-                    default:
-                        // if neither an octal quote nor a special meta character
-                        // so just remove the backslash
-                        return m.Groups[2].Value;
-                }
-            }
-        }
-
-        public static void Fprintf(
-            TextWriter destination,
+        /// <summary>
+        /// Finds the first directive at or after <paramref name="start"/>. Every part before the
+        /// specifier is optional and greedy, and none can contain a specifier character, so the
+        /// first <c>%</c> that a specifier completes is the match.
+        /// </summary>
+        private static bool TryScanFormatDirective(
             string format,
-            params object[] parameters
+            int start,
+            out FormatDirective directive
         )
         {
-            destination.Write(StringFormat(format, parameters));
+            for (int index = format.IndexOf('%', start); index >= 0; )
+            {
+                int pos = index + 1;
+
+                int positionalStart = -1;
+                int positionalLength = 0;
+                int digitsEnd = SkipDigits(format, pos);
+                if (digitsEnd < format.Length && format[digitsEnd] == '$')
+                {
+                    positionalStart = pos;
+                    positionalLength = digitsEnd - pos;
+                    pos = digitsEnd + 1;
+                }
+
+                int flagsStart = pos;
+                while (pos < format.Length && IsFormatFlag(format[pos]))
+                {
+                    pos++;
+                }
+
+                int flagsLength = pos - flagsStart;
+                int widthStart = pos;
+                pos = SkipDigits(format, pos);
+                int widthLength = pos - widthStart;
+
+                int precisionStart = -1;
+                int precisionLength = 0;
+                if (pos < format.Length && format[pos] == '.')
+                {
+                    precisionStart = pos + 1;
+                    pos = SkipDigits(format, precisionStart);
+                    precisionLength = pos - precisionStart;
+                }
+
+                char lengthIndicator = '\0';
+                if (pos < format.Length && (format[pos] == 'h' || format[pos] == 'l'))
+                {
+                    lengthIndicator = format[pos];
+                    pos++;
+                }
+
+                if (pos < format.Length && IsFormatSpecifier(format[pos]))
+                {
+                    directive = new FormatDirective(
+                        index,
+                        pos + 1 - index,
+                        positionalStart,
+                        positionalLength,
+                        flagsStart,
+                        flagsLength,
+                        widthStart,
+                        widthLength,
+                        precisionStart,
+                        precisionLength,
+                        lengthIndicator,
+                        format[pos]
+                    );
+                    return true;
+                }
+
+                index = index + 1 < format.Length ? format.IndexOf('%', index + 1) : -1;
+            }
+
+            directive = default;
+            return false;
         }
 
-        // Lua format strings are not .NET regex input. A wall-clock timeout would
-        // replace deterministic formatting with an exception, so keep the
-        // original internal-parser behavior.
-#pragma warning disable MA0009 // Internal Lua format parser; timeout would change Lua behavior.
-        internal static Regex FormatRegex = new(
-            @"\%(\d*\$)?([\'\#0\-\+ ]*)(\d*)(?:\.(\d*))?([hl])?([dioxXucsfeEgGpn%])"
-        );
-#pragma warning restore MA0009
+        private static bool IsFormatFlag(char c)
+        {
+            return c is '\'' or '#' or '0' or '-' or '+' or ' ';
+        }
+
+        private static bool IsFormatSpecifier(char c)
+        {
+            return c
+                is 'd'
+                    or 'i'
+                    or 'o'
+                    or 'x'
+                    or 'X'
+                    or 'u'
+                    or 'c'
+                    or 's'
+                    or 'f'
+                    or 'e'
+                    or 'E'
+                    or 'g'
+                    or 'G'
+                    or 'p'
+                    or 'n'
+                    or '%';
+        }
+
+        private static int SkipDigits(string text, int pos)
+        {
+            while (pos < text.Length && text[pos] >= '0' && text[pos] <= '9')
+            {
+                pos++;
+            }
+
+            return pos;
+        }
 
         public static string StringFormat(string format, object parameter)
         {
@@ -465,10 +565,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             bool useSingleParameter
         )
         {
-            StringBuilder f = new();
-            //Regex FormatRegex = new Regex( @"\%(\d*\$)?([\'\#\-\+ ]*)(\d*)(?:\.(\d+))?([hl])?([dioxXucsfeEgGpn%])" );
-            //"%[parameter][flags][width][.precision][length]type"
-            Match m = null;
+            using Utf16ValueStringBuilder f = ZStringBuilder.Create();
+            int scanned = 0;
             string w = String.Empty;
             int defaultParamIx = 0;
             int paramIx;
@@ -487,18 +585,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             char formatSpecifier = '\0';
             char paddingCharacter = ' ';
 
-            // find all format parameters in format string
-            f.Append(format);
-            m = FormatRegex.Match(f.ToString());
-            while (m.Success)
+            // Copy the text between directives and append each directive's replacement; the
+            // scan resumes after the directive, so a replacement is never rescanned.
+            while (TryScanFormatDirective(format, scanned, out FormatDirective m))
             {
+                f.Append(format.AsSpan(scanned, m.Index - scanned));
+                int outputIndex = f.Length;
+
                 paramIx = defaultParamIx;
-                if (m.Groups[1] != null && m.Groups[1].Value.Length > 0)
+                if (m.PositionalStart >= 0)
                 {
-                    string val = m.Groups[1].Value.Substring(0, m.Groups[1].Value.Length - 1);
-                    paramIx = Convert.ToInt32(val, CultureInfo.InvariantCulture) - 1;
+                    paramIx =
+                        int.Parse(
+                            format.AsSpan(m.PositionalStart, m.PositionalLength),
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture
+                        ) - 1;
                 }
-                ;
 
                 // extract format flags
                 flagAlternate = false;
@@ -507,9 +610,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                 flagPositiveSpace = false;
                 flagZeroPadding = false;
                 flagGroupThousands = false;
-                if (m.Groups[2] != null && m.Groups[2].Value.Length > 0)
+                if (m.FlagsLength > 0)
                 {
-                    string flags = m.Groups[2].Value;
+                    ReadOnlySpan<char> flags = format.AsSpan(m.FlagsStart, m.FlagsLength);
 
                     flagAlternate = ContainsCharOrdinal(flags, '#');
                     flagLeft2Right = ContainsCharOrdinal(flags, '-');
@@ -530,10 +633,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                 // padding character
                 paddingCharacter = ' ';
                 fieldLength = int.MinValue;
-                if (m.Groups[3] != null && m.Groups[3].Value.Length > 0)
+                if (m.WidthLength > 0)
                 {
-                    fieldLength = Convert.ToInt32(m.Groups[3].Value, CultureInfo.InvariantCulture);
-                    flagZeroPadding |= (m.Groups[3].Value[0] == '0');
+                    fieldLength = int.Parse(
+                        format.AsSpan(m.WidthStart, m.WidthLength),
+                        NumberStyles.Integer,
+                        CultureInfo.InvariantCulture
+                    );
+                    flagZeroPadding |= format[m.WidthStart] == '0';
                 }
 
                 if (flagZeroPadding)
@@ -549,31 +656,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                 }
 
                 // extract field precision ('%.g' means precision zero)
-                bool hasExplicitPrecision = m.Groups[4] != null && m.Groups[4].Success;
+                bool hasExplicitPrecision = m.PrecisionStart >= 0;
                 fieldPrecision = int.MinValue;
                 if (hasExplicitPrecision)
                 {
                     fieldPrecision =
-                        m.Groups[4].Value.Length > 0
-                            ? Convert.ToInt32(m.Groups[4].Value, CultureInfo.InvariantCulture)
+                        m.PrecisionLength > 0
+                            ? int.Parse(
+                                format.AsSpan(m.PrecisionStart, m.PrecisionLength),
+                                NumberStyles.Integer,
+                                CultureInfo.InvariantCulture
+                            )
                             : 0;
                 }
 
                 int integerPrecision = hasExplicitPrecision ? fieldPrecision : int.MinValue;
 
                 // extract short / long indicator
-                shortLongIndicator = Char.MinValue;
-                if (m.Groups[5] != null && m.Groups[5].Value.Length > 0)
-                {
-                    shortLongIndicator = m.Groups[5].Value[0];
-                }
+                shortLongIndicator = m.LengthIndicator;
 
                 // extract format
-                formatSpecifier = Char.MinValue;
-                if (m.Groups[6] != null && m.Groups[6].Value.Length > 0)
-                {
-                    formatSpecifier = m.Groups[6].Value[0];
-                }
+                formatSpecifier = m.Specifier;
 
                 // default precision is 6 digits if none is specified except
                 if (
@@ -860,7 +963,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                             flagPositiveSign,
                             flagPositiveSpace,
                             paddingCharacter,
-                            m.Index
+                            outputIndex
                         );
                         break;
                     default:
@@ -869,22 +972,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                         break;
                 }
 
-                // replace format parameter with parameter value
-                // and start searching for the next format parameter
-                // AFTER the position of the current inserted value
-                // to prohibit recursive matches if the value also
-                // includes a format specifier
-                f.Remove(m.Index, m.Length);
-                f.Insert(m.Index, w);
-                m = FormatRegex.Match(f.ToString(), m.Index + w.Length);
+                f.Append(w);
+                scanned = m.Index + m.Length;
             }
 
+            f.Append(format.AsSpan(scanned));
             return f.ToString();
         }
 
-        private static bool ContainsCharOrdinal(string text, char value)
+        private static bool ContainsCharOrdinal(ReadOnlySpan<char> text, char value)
         {
-            return text.AsSpan().IndexOf(value) >= 0;
+            return text.IndexOf(value) >= 0;
         }
 
         private static string FormatOct(

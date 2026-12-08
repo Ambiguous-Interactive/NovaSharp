@@ -1,0 +1,134 @@
+# Session 268 — Value adjustment, end-of-block goto labels, and a regex-free `string.format`
+
+Issues: [#363](https://github.com/Ambiguous-Interactive/NovaSharp/issues/363)
+(`Void` parameters), [#326](https://github.com/Ambiguous-Interactive/NovaSharp/issues/326)
+(multi-value operands in single-value positions), and
+[#323](https://github.com/Ambiguous-Interactive/NovaSharp/issues/323)
+(`goto continue` past a local), plus the A6 string profiling in [PLAN.md](../PLAN.md).
+New issues: [#382](https://github.com/Ambiguous-Interactive/NovaSharp/issues/382)
+(table constructor evaluation order) and
+[#383](https://github.com/Ambiguous-Interactive/NovaSharp/issues/383)
+(`#` flag on float formats). Both reproduce on `main`.
+
+## Inventory and baseline
+
+The GitHub MCP `list_issues` call returned 100 open issues, then 17 on a second
+page whose `hasNextPage` was false: 117 in all. There were no open pull
+requests, so no dependency or draft PRs were waiting. `main` at `8235f67f` was
+green: Tests, Benchmarks, and CSharpier all passed on push.
+
+The branch carried session 268's uncommitted start on #363, #326, and #323:
+tests and fixtures plus a partial compiler change.
+
+## Slice
+
+- **A missing value adjusts to nil** (#363, #326). A call or `...` in a
+  single-value position yields its first value or nil (Lua 5.4 §3.4.12).
+  NovaSharp leaked the internal `Void` sentinel instead. For example, a
+  parameter given no argument read as `Void`, `(f())` was `Void` when `f`
+  returned nothing, and `t[f()]` failed. `LuaValue.ToScalar` now maps `Void`
+  and empty tuples to nil. Argument views and `InternalAdjustTuple` drop a
+  trailing `Void` from a value list, so `select('#', f())` is unchanged. Two
+  other positions now compile through `Expression.CompileScalar`:
+  - `and`/`or` operands;
+  - table-constructor keys and keyed fields.
+
+  A `__tostring` that returns nothing on 5.1/5.2 now gives nil, as reference
+  Lua does. The test that pinned `Void` was renamed and now expects nil.
+- **Goto labels follow `lparser.c`** (#323). A label is the last statement in
+  its block when only `;` and other labels follow it up to `end`, `else`,
+  `elseif`, or the end of the chunk. Such a label is outside the scope of the
+  block's locals, so `goto continue` past a `local` compiles. A label before
+  `until` stays in scope, because the loop condition still sees the locals.
+  An earlier label no longer inherits a later label's end-of-block status.
+  The scope error names the first local the jump enters, using 5.5's
+  `jumps into the scope of 'x'` wording. `BuildTimeScope` resolves the Lua
+  version once, so the 5.4+ label-shadowing check also applies to `Latest`.
+- **`string.format` no longer uses `Regex`.**
+  - `Tools.StringFormatCore` scans each `%[n$][flags][width][.precision][h|l]specifier`
+    directive by hand. The output is written once into a pooled ZString
+    builder, instead of a `StringBuilder` that removed, inserted, and
+    re-stringified at every directive.
+  - The scanner is equivalent to the old pattern. No flag, digit, `$`, `.`,
+    `h`, or `l` character is a specifier, so the regex never had a
+    backtracking alternative.
+  - `%n` reports the same output offset as before.
+  - The dead `ReplaceMetaChars` and `Fprintf` helpers and their tests are
+    deleted.
+  - `Tools.cs` was the runtime's only `System.Text.RegularExpressions` user.
+    Unity IL2CPP builds can now strip the regex engine whenever the game
+    itself does not use it.
+- **Classic-call emulation reuses its `LuaState`.**
+  - `EmulateClassicCall` (behind `format`, `find`, `match`, `gmatch`, and
+    `gsub`) rents one per-thread `LuaState` and returns it after copying the
+    results. Previously it built a new state and a 16-slot list on every call.
+  - A nested call, such as a `gsub` replacement function that calls
+    `string.format`, finds the slot empty and allocates.
+  - A stack that grew past 64 slots is not kept.
+  - Tests still construct `LuaState` directly.
+
+## Measurements
+
+Same machine, Release. Probes compare a `main` worktree at `8235f67f` with this
+branch. Allocation figures are bytes per call over 512 calls. CPU figures are
+the best of the alternating, pinned
+[A/B protocol](../docs/Performance.md#cpu-ab-probes).
+
+| Probe | `main` | This branch |
+| --- | ---: | ---: |
+| `string.format('%04d:%0.3f:%s', i, i / 3, 'bench')` | 5,843 B | 1,732 B |
+| `string.format('%d:%s', i, 'bench')` | 3,743 B | 975 B |
+| `string.format('%04d', i)` | 2,624 B | 824 B |
+| `string.format('%0.3f', i / 3)` | 2,478 B | 742 B |
+| `string.format('%s', 'bench')` | 2,088 B | 488 B |
+| `string.format('abc')` | 744 B | 232 B |
+| `StringFormat` CPU scenario | 1,360.6 | 642.9 (−52.8%) |
+| Runtime DLL (`netstandard2.1`) | 888,320 B | 888,832 B |
+
+The `StringPatternOps`, `StringConcatChains`, `EightQueens`,
+`TableStringKeyLookup`, and `TableNextTraversal` scenarios stayed within the
+protocol's noise of about 7%. `TableStringKeyLookup` read +7.3% in the
+two-pass run and +0.5% in a three-pass rerun.
+
+Removing the regex took the combined probe from 5,843 B to 2,244 B. Pooling
+`LuaState` took it to 1,732 B. What remains is the result strings and
+KopiLua's per-call `LuaLBuffer` and `StringBuilder`.
+
+The value-adjustment and goto changes were CPU-neutral on the call and loop
+scenarios.
+
+The new `StringFormat` gate in `AllocationBaselineTUnitTests` measures 992 B/op
+for `'%d:%s'` against a 1,536 B budget. Its budget and note are in
+[allocation gates](../docs/quality/allocation-gates.md).
+
+## Verification
+
+- The value-adjustment and goto tests (`ValueAdjustmentTUnitTests`, three new
+  `GotoTUnitTests`) run on every version with reference-captured
+  expectations and extracted fixtures.
+- `FormatScansEveryDirectivePartAndKeepsLiteralText` pins flags, widths,
+  precisions, `%%`, `%c`, literal text, and a directive-free format. Its
+  expected string is reference Lua 5.1–5.5 output, and every version printed
+  the same line. Building the case found #383: `%#g` and `%#.0f` differ on
+  `main` and on the branch alike, so that case is left out of the test.
+- Full quick suite: 17,104 of 17,104 passed at the first commit. 17,090 of
+  17,090 passed with the scanner and pooling; the 14 deleted tests covered the
+  removed helpers.
+- Reference comparison of every fixture on 5.1–5.5 (the local `lua5.4` is
+  5.4.4):
+  - 5.1–5.3 matched.
+  - The 5.4 mismatches were the known 5.4.4-versus-5.4.7 cases (#315).
+  - The 5.5 ratchet changed only for the goto scope message.
+- The corpus extractor's orphan report found the fixture of the renamed
+  `__tostring` test; it was deleted.
+
+## Follow-ups
+
+- #382: table constructors evaluate keyed fields before positional ones.
+  Found while scalarizing constructor keys for #326.
+- #383: `string.format` ignores `#` for `%g`, `%G`, `%f`, `%e`, and `%E`.
+- The rest of `string.format`'s cost is KopiLua's `LuaLBuffer` and
+  `StringBuilder` per call, and the per-argument `string` results. Profile
+  `gsub`/`find`/`match` next (PLAN.md A6).
+- #322 (closing to-be-closed locals on a backward `goto`) is still open. It
+  now leads the parity list in PLAN.md.

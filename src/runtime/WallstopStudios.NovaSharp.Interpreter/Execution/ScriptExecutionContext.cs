@@ -696,9 +696,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 throw new ArgumentNullException(nameof(callback));
             }
 
-            LuaState l = new(this, args, functionName);
-            int retvals = callback(l);
-            return l.GetReturnValue(retvals);
+            LuaState l = LuaState.Rent(this, args, functionName);
+            try
+            {
+                return l.GetReturnValue(callback(l));
+            }
+            finally
+            {
+                LuaState.Return(l);
+            }
         }
 
         /// <summary>
