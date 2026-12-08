@@ -5004,16 +5004,6 @@
       "expects_error": false
     },
     {
-      "path": "StringLibTUnitTests/ToStringMetamethodCanReturnVoidInLua51To52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:252",
-      "test": "StringLibTUnitTests.ToStringMetamethodCanReturnVoidInLua51To52",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "StringLibTUnitTests/ToStringMetamethodMustReturnStringInLua53Plus.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:275",
       "test": "StringLibTUnitTests.ToStringMetamethodMustReturnStringInLua53Plus",
@@ -24889,6 +24879,16 @@
         "5.3",
         "5.4",
         "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/ToStringMetamethodReturningNothingGivesNilInLua51To52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:256",
+      "test": "StringLibTUnitTests.ToStringMetamethodReturningNothingGivesNilInLua51To52",
+      "lua_versions": [
+        "5.1"
       ],
       "novasharp_only": false,
       "expects_error": false
