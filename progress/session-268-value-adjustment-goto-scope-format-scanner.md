@@ -5,10 +5,13 @@ Issues: [#363](https://github.com/Ambiguous-Interactive/NovaSharp/issues/363)
 (multi-value operands in single-value positions), and
 [#323](https://github.com/Ambiguous-Interactive/NovaSharp/issues/323)
 (`goto continue` past a local), plus the A6 string profiling in [PLAN.md](../PLAN.md).
+Pull request: [#384](https://github.com/Ambiguous-Interactive/NovaSharp/pull/384).
 New issues: [#382](https://github.com/Ambiguous-Interactive/NovaSharp/issues/382)
 (table constructor evaluation order) and
 [#383](https://github.com/Ambiguous-Interactive/NovaSharp/issues/383)
-(`#` flag on float formats). Both reproduce on `main`.
+(`#` flag on float formats), both reproducible on `main`, and
+[#385](https://github.com/Ambiguous-Interactive/NovaSharp/issues/385)
+(remaining `string.format` allocations).
 
 ## Inventory and baseline
 
@@ -111,9 +114,9 @@ for `'%d:%s'` against a 1,536 B budget. Its budget and note are in
   expected string is reference Lua 5.1–5.5 output, and every version printed
   the same line. Building the case found #383: `%#g` and `%#.0f` differ on
   `main` and on the branch alike, so that case is left out of the test.
-- Full quick suite: 17,104 of 17,104 passed at the first commit. 17,090 of
-  17,090 passed with the scanner and pooling; the 14 deleted tests covered the
-  removed helpers.
+- Full quick suite: 17,104 of 17,104 passed at the first commit, and 17,095
+  of 17,095 at `a926d007`. The scanner commit deleted 14 tests of the removed
+  helpers and added the five version cases of the new format test.
 - Reference comparison of every fixture on 5.1–5.5 (the local `lua5.4` is
   5.4.4):
   - 5.1–5.3 matched.
@@ -122,13 +125,37 @@ for `'%d:%s'` against a 1,536 B budget. Its budget and note are in
 - The corpus extractor's orphan report found the fixture of the renamed
   `__tostring` test; it was deleted.
 
+## CI
+
+The first PR run failed one test on Windows only:
+`GeneratedMethodCallsAndReadsDoNotAllocate(Lua54)` measured 1,000 B against
+a `< 1,000` budget. The same one-off reproduces on `main`. Running only that
+test on Linux gave these counts:
+
+| Mode | Non-zero samples |
+| --- | ---: |
+| Parallel | 6 of 30, each 664 B on a random version |
+| Serial (`--maximum-parallel-tests 1`) | 0 of 30 |
+| Parallel, with the test marked `[NotInParallel]` | 0 of 40 |
+
+Disabling tiered compilation or on-stack replacement did not remove the
+one-off, which rules out the JIT. The cause is state shared with concurrently
+running tests, not the measured path and not this branch.
+
+The test is now `[NotInParallel]`, like `AllocationBaselineTUnitTests`, and
+its assertion is unchanged.
+[#386](https://github.com/Ambiguous-Interactive/NovaSharp/issues/386) tracks
+two things: finding the shared state, and auditing the 13 other test files
+that measure allocations while running in parallel.
+
 ## Follow-ups
 
 - #382: table constructors evaluate keyed fields before positional ones.
   Found while scalarizing constructor keys for #326.
 - #383: `string.format` ignores `#` for `%g`, `%G`, `%f`, `%e`, and `%E`.
-- The rest of `string.format`'s cost is KopiLua's `LuaLBuffer` and
-  `StringBuilder` per call, and the per-argument `string` results. Profile
-  `gsub`/`find`/`match` next (PLAN.md A6).
+- [#385](https://github.com/Ambiguous-Interactive/NovaSharp/issues/385): the
+  rest of `string.format`'s cost is KopiLua's per-directive `CharPtr` and
+  `string` round trips, argument boxing, and the per-call `LuaLBuffer`
+  `StringBuilder`. Profile `gsub`/`find`/`match` after it (PLAN.md A6).
 - #322 (closing to-be-closed locals on a backward `goto`) is still open. It
   now leads the parity list in PLAN.md.

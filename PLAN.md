@@ -70,7 +70,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    optimize only measured bottlenecks; exit with string-heavy workloads within
    2–3x of native Lua, cold `LoadString` within 5–10x, and cold-load allocations
    reduced at least 5x. Do not rewrite the parser without a demonstrated loading
-   need. Next: `gsub`/`find`/`match`, `..` chains, and `tostring`.
+   need. Next: [`string.format` buffers](https://github.com/Ambiguous-Interactive/NovaSharp/issues/385), `gsub`/`find`/`match`, and `..` chains.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
@@ -116,5 +116,5 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    extractor heuristics and single-letter false positive
    ([#300](https://github.com/Ambiguous-Interactive/NovaSharp/issues/300),
    [#223](https://github.com/Ambiguous-Interactive/NovaSharp/issues/223),
-   [#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99)).
+   [#99](https://github.com/Ambiguous-Interactive/NovaSharp/issues/99)); find the [shared state that charges parallel tests a one-off allocation](https://github.com/Ambiguous-Interactive/NovaSharp/issues/386).
 1. Run `python scripts/test/devcontainer-smoke.py` on a Docker host; its Claude Code state-volume checks have never run.
