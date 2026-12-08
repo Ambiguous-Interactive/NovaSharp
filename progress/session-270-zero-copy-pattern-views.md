@@ -162,9 +162,20 @@ fixes in the same branch:
   unsupported, `AppendTo` rejects it, and `ToString` keeps returning empty.
   `AppendToClampsOverrunAndRejectsANullView` and `NullViewStringifiesAsEmpty`
   cover the contract.
-- **P3, metadata.** Fixture `@source` lines were refreshed; the allocation-gate
-  doc records the 2026-12-08 gates, and the stale KopiLua allocation audit has
-  a session-270 status note.
+- **OpenAI review, embedded-NUL special detection.** `StringFindAny` now scans
+  the whole pattern view instead of stopping at the first NUL, so
+  `find('\0a', '\0.')` takes the pattern path and returns `1,2` on 5.2+. The
+  combined fixture covers both NUL-dot forms.
+- **CodeRabbit, corpus regeneration.** The two multi-snippet tests now execute
+  one raw-string block (skipped by the extractor, #266); regenerating the corpus
+  produces no new files and no manifest change. The six hand-authored fixtures
+  carry only `@lua-versions`, `@novasharp-only`, and `@expects-error`, as the
+  guide requires.
+- **CodeRabbit, out-of-scope split.** Declined: the zero-copy views, allocation
+  gates, and parity fixes are one subsystem slice and the matrix only reaches
+  zero with all of them; the review was dismissed with that rationale.
+- **P3, metadata.** The allocation-gate doc records the 2026-12-08 gates, and
+  the stale KopiLua allocation audit has a session-270 status note.
 - **P4, tests.** The gsub test now asserts substitution counts, and the fixture
   avoids printing a raw NUL.
 

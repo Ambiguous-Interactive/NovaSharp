@@ -572,6 +572,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 local nulMatch = string.match('a\0b', 'a\0b')
                 local graphical = string.find('a', '%g')
                 local literalGraphical = string.find('g', '%g')
+                local nulDotFirst, nulDotLast = string.find(
+                    string.char(0) .. 'a', string.char(0) .. '.')
+                local embeddedDotFirst, embeddedDotLast = string.find(
+                    'a' .. string.char(0) .. 'b', 'a' .. string.char(0) .. '.')
                 local okEsc, escaped = pcall(string.match, string.char(0), '%' .. string.char(0))
                 local okBal, balanced = pcall(string.match,
                     string.char(0) .. 'x' .. string.char(1),
@@ -585,6 +589,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                     s(pastFirst), s(pastLast), s(matchPast),
                     s(plainFirst), s(plainLast), s(patternFirst), s(patternLast),
                     s(nulMatch), s(graphical), s(literalGraphical),
+                    s(nulDotFirst), s(nulDotLast),
+                    s(embeddedDotFirst), s(embeddedDotLast),
                     okEsc and string.format('%02x', string.byte(escaped)) or 'ERR',
                     okBal and string.format('%02x%02x%02x',
                         string.byte(balanced, 1), string.byte(balanced, 2),
@@ -599,8 +605,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
             string expected =
                 LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51
-                    ? "1|0|3|2|3|2||1|3|1|3|a|nil|1|ERR|ERR|ERR|ERR"
-                    : "nil|nil|3|2|nil|nil|nil|1|3|1|3|a\0b|1|1|00|007801|1,1|615862,1";
+                    ? "1|0|3|2|3|2||1|3|1|3|a|nil|1|nil|nil|nil|nil|ERR|ERR|ERR|ERR"
+                    : "nil|nil|3|2|nil|nil|nil|1|3|1|3|a\0b|1|1|1|2|1|3|00|007801|1,1|615862,1";
             await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
         }
 

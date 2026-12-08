@@ -1,8 +1,6 @@
 -- @lua-versions: 5.1+
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:556
--- @test: StringLibTUnitTests.StringPatternInitAndEmbeddedNulFollowVersionRules
 print(string.find('', '', 2))
 print(string.find('ab', '', 3))
 print(string.find('ab', '', 4))
@@ -12,6 +10,8 @@ print(string.find('a\0b', 'a\0b'))
 print(string.match('a\0b', 'a\0b') == nil and 'nil' or (#string.match('a\0b', 'a\0b') == 3 and 'nul-ok' or 'nul-bad'))
 print(string.find('a', '%g'))
 print(string.find('g', '%g'))
+print(string.find(string.char(0) .. 'a', string.char(0) .. '.'))
+print(string.find('a' .. string.char(0) .. 'b', 'a' .. string.char(0) .. '.'))
 local ok, escaped = pcall(string.match, string.char(0), '%' .. string.char(0))
 print(ok and string.format('%02x', string.byte(escaped)) or 'ERR')
 local ok2, balanced = pcall(string.match, string.char(0) .. 'x' .. string.char(1), '%b' .. string.char(0) .. string.char(1))

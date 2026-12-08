@@ -54,13 +54,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         {
             EnsurePointer(str, nameof(str));
             EnsurePointer(charset, nameof(charset));
-            for (int i = 0; str[i] != '\0'; i++)
+            // Scan the whole view: a Lua 5.2+ pattern may contain an embedded NUL followed by
+            // a real special character, and stopping at the NUL would hide it.
+            for (int i = str.index; i < str.text.Length; i++)
             {
-                for (int j = 0; charset[j] != '\0'; j++)
+                for (int j = charset.index; j < charset.text.Length; j++)
                 {
-                    if (str[i] == charset[j])
+                    if (str.text[i] == charset.text[j])
                     {
-                        return str + i;
+                        return str + (i - str.index);
                     }
                 }
             }
