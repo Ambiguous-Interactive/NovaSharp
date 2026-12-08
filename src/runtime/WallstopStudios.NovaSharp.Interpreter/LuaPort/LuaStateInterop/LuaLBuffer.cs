@@ -1,8 +1,5 @@
-// Disable warnings about XML documentation
 namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
 {
-#pragma warning disable IDE1006 // Mirrors upstream Lua C API naming (snake_case preserved intentionally).
-
     using System.Text;
 
     internal class LuaLBuffer
@@ -11,8 +8,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         public LuaState LuaState { get; private set; }
 
         public LuaLBuffer(LuaState l)
+            : this(l, 0) { }
+
+        public LuaLBuffer(LuaState l, int capacity)
         {
-            StringBuilder = new StringBuilder();
+            StringBuilder = new StringBuilder(capacity);
             LuaState = l;
         }
     }

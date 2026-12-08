@@ -47,6 +47,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
         private const long StringFormatBudgetBytesPerOperation = 64;
+        private const long StringGsubBudgetBytesPerOperation = 384;
+        private const long StringFindBudgetBytesPerOperation = 0;
         private const long ScriptConstructionRetainedBudgetBytes = 90 * 1024;
         private const int RetainedScriptSampleCount = 32;
         private const long ScriptConstructionAllocatedBudgetBytes = 200 * 1024;
@@ -177,6 +179,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             );
             LuaValue stringFormatArgument = LuaValue.NewNumber(1234);
 
+            CompiledScript stringGsub = script.PrepareCallable(
+                script.LoadFunction(
+                    "function(s) local replaced, count = string.gsub(s, 'value(%d)', 'v%1') return #replaced + count end",
+                    funcFriendlyName: "allocation_string_gsub"
+                )
+            );
+            LuaValue stringPatternSource = LuaValue.NewString(
+                "id1=value1; id2=value2; id3=value3; "
+            );
+
+            CompiledScript stringFind = script.PrepareCallable(
+                script.LoadFunction(
+                    "function(s) return string.find(s, 'missing%d') end",
+                    funcFriendlyName: "allocation_string_find"
+                )
+            );
+
             StringBuilder report = new();
             int violations = 0;
             violations += MeasureAndEvaluate(
@@ -272,6 +291,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                     {
                         throw new InvalidOperationException(
                             "string.format allocation probe returned an unexpected length."
+                        );
+                    }
+                }
+            );
+            violations += MeasureAndEvaluate(
+                report,
+                "StringGsub",
+                StringGsubBudgetBytesPerOperation,
+                () =>
+                {
+                    double length = stringGsub.ExecuteNumber(stringPatternSource);
+                    if (length != 27d)
+                    {
+                        throw new InvalidOperationException(
+                            "string.gsub allocation probe returned an unexpected length."
+                        );
+                    }
+                }
+            );
+            violations += MeasureAndEvaluate(
+                report,
+                "StringFind",
+                StringFindBudgetBytesPerOperation,
+                () =>
+                {
+                    LuaValue result = stringFind.ExecuteValues(stringPatternSource);
+                    if (!result.IsNil)
+                    {
+                        throw new InvalidOperationException(
+                            "string.find allocation probe returned an unexpected match."
                         );
                     }
                 }

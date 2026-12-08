@@ -53,20 +53,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     using System;
     using System.Diagnostics;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
     /// <summary>
-    /// A lightweight pointer-like structure for efficient character array traversal.
-    /// Converted from class to readonly struct to eliminate heap allocations in hot paths.
+    /// A pointer-like view over a Lua string. The view keeps the string and an index instead of
+    /// copying the bytes into a NUL-terminated <see cref="char" /> array, so a library call that
+    /// works on an existing Lua string allocates nothing.
     /// </summary>
     /// <remarks>
-    /// This struct mimics C pointer semantics for KopiLua string operations.
-    /// A "null" CharPtr is represented by <see cref="IsNull"/> being true (when chars array is null).
-    /// Use <see cref="Null"/> to get a null-equivalent instance.
+    /// As with the original C pointers, reading at or past the end yields <c>'\0'</c>; embedded
+    /// NUL characters are ordinary characters. All views derived from one pointer share the same
+    /// string, which is what pointer subtraction and ordering assume.
+    /// <para>
+    /// Arithmetic and navigation on <see cref="Null"/> keep the null backing and do not throw;
+    /// callers must not dereference or append from such a view. <see cref="ToString()"/> and
+    /// <see cref="ToString(int)"/> return an empty string for a null view, matching the old array
+    /// pointer. <see cref="AppendTo"/> rejects a null view.
+    /// </para>
     /// </remarks>
     internal readonly struct CharPtr : IEquatable<CharPtr>
     {
-        internal readonly char[] chars;
+        internal readonly string text;
         internal readonly int index;
 
         /// <summary>
@@ -75,33 +83,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         public static CharPtr Null => default;
 
         /// <summary>
-        /// Returns true if this CharPtr represents a null pointer (no backing array).
+        /// Returns true if this CharPtr represents a null pointer (no backing string).
         /// </summary>
         public bool IsNull
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => chars == null;
+            get => text == null;
         }
 
         public char this[int offset]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { return chars[index + offset]; }
-            set { chars[index + offset] = value; }
+            get
+            {
+                int cursor = index + offset;
+                // Reading the terminator position yields '\0' exactly like the old char[] view,
+                // whose buffer carried a trailing NUL. Reads past it are not valid Lua accesses.
+                return cursor >= text.Length ? '\0' : text[cursor];
+            }
         }
 
         public char this[uint offset]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { return chars[index + offset]; }
-            set { chars[index + offset] = value; }
+            get => this[(int)offset];
         }
 
         public char this[long offset]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { return chars[index + (int)offset]; }
-            set { chars[index + (int)offset] = value; }
+            get => this[(int)offset];
         }
 
         public static implicit operator CharPtr(string str)
@@ -113,43 +124,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             return new CharPtr(str);
         }
 
-        public static implicit operator CharPtr(char[] chars)
-        {
-            if (chars == null)
-            {
-                return Null;
-            }
-            return new CharPtr(chars);
-        }
-
-        public static implicit operator CharPtr(byte[] bytes)
-        {
-            if (bytes == null)
-            {
-                return Null;
-            }
-            return new CharPtr(bytes);
-        }
-
         public static CharPtr FromString(string value)
-        {
-            if (value == null)
-            {
-                return Null;
-            }
-            return new CharPtr(value);
-        }
-
-        public static CharPtr FromCharArray(char[] value)
-        {
-            if (value == null)
-            {
-                return Null;
-            }
-            return new CharPtr(value);
-        }
-
-        public static CharPtr FromByteArray(byte[] value)
         {
             if (value == null)
             {
@@ -160,12 +135,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
 
         public CharPtr(string str)
         {
-            if (str == null)
-            {
-                throw new ArgumentNullException(nameof(str));
-            }
-            chars = (str + '\0').ToCharArray();
+            text = str ?? throw new ArgumentNullException(nameof(str));
             index = 0;
+        }
+
+        private CharPtr(string text, int index)
+        {
+            this.text = text;
+            this.index = index;
         }
 
         public CharPtr(CharPtr ptr)
@@ -174,7 +151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             {
                 throw new ArgumentException("CharPtr cannot be null", nameof(ptr));
             }
-            chars = ptr.chars;
+            text = ptr.text;
             index = ptr.index;
         }
 
@@ -184,72 +161,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             {
                 throw new ArgumentException("CharPtr cannot be null", nameof(ptr));
             }
-            chars = ptr.chars;
+            text = ptr.text;
             this.index = index;
-        }
-
-        public CharPtr(char[] chars)
-        {
-            if (chars == null)
-            {
-                throw new ArgumentNullException(nameof(chars));
-            }
-            this.chars = chars;
-            index = 0;
-        }
-
-        public CharPtr(char[] chars, int index)
-        {
-            if (chars == null)
-            {
-                throw new ArgumentNullException(nameof(chars));
-            }
-            this.chars = chars;
-            this.index = index;
-        }
-
-        public CharPtr(byte[] bytes)
-        {
-            if (bytes == null)
-            {
-                throw new ArgumentNullException(nameof(bytes));
-            }
-            chars = new char[bytes.Length];
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                chars[i] = (char)bytes[i];
-            }
-            index = 0;
-        }
-
-        public CharPtr(IntPtr ptr)
-        {
-            chars = Array.Empty<char>();
-            index = 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static CharPtr operator +(CharPtr ptr, int offset)
         {
-            return new CharPtr(ptr.chars, ptr.index + offset);
+            return new CharPtr(ptr.text, ptr.index + offset);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static CharPtr operator -(CharPtr ptr, int offset)
         {
-            return new CharPtr(ptr.chars, ptr.index - offset);
+            return new CharPtr(ptr.text, ptr.index - offset);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static CharPtr operator +(CharPtr ptr, uint offset)
         {
-            return new CharPtr(ptr.chars, ptr.index + (int)offset);
+            return new CharPtr(ptr.text, ptr.index + (int)offset);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static CharPtr operator -(CharPtr ptr, uint offset)
         {
-            return new CharPtr(ptr.chars, ptr.index - (int)offset);
+            return new CharPtr(ptr.text, ptr.index - (int)offset);
         }
 
         public static CharPtr Subtract(CharPtr ptr, int offset)
@@ -270,25 +207,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CharPtr Next()
         {
-            return new CharPtr(chars, index + 1);
+            return new CharPtr(text, index + 1);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CharPtr Prev()
         {
-            return new CharPtr(chars, index - 1);
+            return new CharPtr(text, index - 1);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CharPtr Add(int ofs)
         {
-            return new CharPtr(chars, index + ofs);
+            return new CharPtr(text, index + ofs);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CharPtr Subtract(int ofs)
         {
-            return new CharPtr(chars, index - ofs);
+            return new CharPtr(text, index - ofs);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -321,60 +258,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             return ptr[0] != ch;
         }
 
-        public static CharPtr operator +(CharPtr ptr1, CharPtr ptr2)
-        {
-            string result = "";
-            for (int i = 0; ptr1[i] != '\0'; i++)
-            {
-                result += ptr1[i];
-            }
-
-            for (int i = 0; ptr2[i] != '\0'; i++)
-            {
-                result += ptr2[i];
-            }
-
-            return new CharPtr(result);
-        }
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int operator -(CharPtr ptr1, CharPtr ptr2)
         {
-            Debug.Assert(ptr1.chars == ptr2.chars);
+            Debug.Assert(ReferenceEquals(ptr1.text, ptr2.text));
             return ptr1.index - ptr2.index;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator <(CharPtr ptr1, CharPtr ptr2)
         {
-            Debug.Assert(ptr1.chars == ptr2.chars);
+            Debug.Assert(ReferenceEquals(ptr1.text, ptr2.text));
             return ptr1.index < ptr2.index;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator <=(CharPtr ptr1, CharPtr ptr2)
         {
-            Debug.Assert(ptr1.chars == ptr2.chars);
+            Debug.Assert(ReferenceEquals(ptr1.text, ptr2.text));
             return ptr1.index <= ptr2.index;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator >(CharPtr ptr1, CharPtr ptr2)
         {
-            Debug.Assert(ptr1.chars == ptr2.chars);
+            Debug.Assert(ReferenceEquals(ptr1.text, ptr2.text));
             return ptr1.index > ptr2.index;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator >=(CharPtr ptr1, CharPtr ptr2)
         {
-            Debug.Assert(ptr1.chars == ptr2.chars);
+            Debug.Assert(ReferenceEquals(ptr1.text, ptr2.text));
             return ptr1.index >= ptr2.index;
         }
 
         public static int Compare(CharPtr left, CharPtr right)
         {
-            Debug.Assert(left.chars == right.chars);
+            Debug.Assert(ReferenceEquals(left.text, right.text));
 
             if (left.index == right.index)
             {
@@ -387,7 +308,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator ==(CharPtr ptr1, CharPtr ptr2)
         {
-            return (ptr1.chars == ptr2.chars) && (ptr1.index == ptr2.index);
+            return ReferenceEquals(ptr1.text, ptr2.text) && (ptr1.index == ptr2.index);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -399,7 +320,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Equals(CharPtr other)
         {
-            return (chars == other.chars) && (index == other.index);
+            return ReferenceEquals(text, other.text) && (index == other.index);
         }
 
         public override bool Equals(object obj)
@@ -409,41 +330,72 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
 
         public override int GetHashCode()
         {
-            if (chars == null)
+            if (text == null)
             {
                 return 0;
             }
-            return HashCodeHelper.HashCode(RuntimeHelpers.GetHashCode(chars), index);
+            return HashCodeHelper.HashCode(RuntimeHelpers.GetHashCode(text), index);
+        }
+
+        /// <summary>
+        /// Appends <paramref name="length" /> characters starting at this view to
+        /// <paramref name="builder" /> without creating an intermediate string.
+        /// </summary>
+        public void AppendTo(StringBuilder builder, int length)
+        {
+            if (builder == null)
+            {
+                throw new ArgumentNullException(nameof(builder));
+            }
+
+            if (text == null)
+            {
+                throw new InvalidOperationException("Cannot append from a null CharPtr.");
+            }
+
+            int start = index;
+            int available = text.Length - start;
+            if (available <= 0 || length <= 0)
+            {
+                return;
+            }
+
+            builder.Append(text, start, Math.Min(length, available));
         }
 
         public override string ToString()
         {
-            if (chars == null)
+            if (text == null)
             {
                 return string.Empty;
             }
-            using Cysharp.Text.Utf16ValueStringBuilder result = ZStringBuilder.Create();
-            for (int i = index; (i < chars.Length) && (chars[i] != '\0'); i++)
+
+            int start = index;
+            if (start >= text.Length)
             {
-                result.Append(chars[i]);
+                return string.Empty;
             }
 
-            return result.ToString();
+            int nul = text.IndexOf('\0', start);
+            int end = nul < 0 ? text.Length : nul;
+            return text.Substring(start, end - start);
         }
 
         public string ToString(int length)
         {
-            if (chars == null)
+            if (text == null)
             {
                 return string.Empty;
             }
-            using Cysharp.Text.Utf16ValueStringBuilder result = ZStringBuilder.Create();
-            for (int i = index; (i < chars.Length) && i < (length + index); i++)
+
+            int start = index;
+            int available = text.Length - start;
+            if (available <= 0 || length <= 0)
             {
-                result.Append(chars[i]);
+                return string.Empty;
             }
 
-            return result.ToString();
+            return text.Substring(start, Math.Min(length, available));
         }
     }
 }

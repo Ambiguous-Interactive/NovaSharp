@@ -526,6 +526,201 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task StringGSubAppendsCaptureForms(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local position, positionCount = string.gsub('abc', '()b', '%1')
+                local embedded, embeddedCount = string.gsub('a\0bc', '%z', 'Z')
+                local ordered, orderedCount = string.gsub('hello', '(h)(e)', '%0%2%1')
+                local whole, wholeCount = string.gsub('abc', '%w', '%0%0')
+                return position, positionCount, embedded, embeddedCount,
+                    ordered, orderedCount, whole, wholeCount
+                """
+            );
+
+            await Assert.That(result.Tuple.Length).IsEqualTo(8).ConfigureAwait(false);
+            await Assert.That(result.Tuple[0].String).IsEqualTo("a2c").ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].String).IsEqualTo("aZbc").ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].String).IsEqualTo("heehllo").ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].String).IsEqualTo("aabbcc").ConfigureAwait(false);
+            await Assert.That(result.Tuple[7].Number).IsEqualTo(3d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringPatternInitAndEmbeddedNulFollowVersionRules(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local function s(v)
+                    return v == nil and 'nil' or tostring(v)
+                end
+                local emptyFirst, emptyLast = string.find('', '', 2)
+                local lenFirst, lenLast = string.find('ab', '', 3)
+                local pastFirst, pastLast = string.find('ab', '', 4)
+                local matchPast = string.match('ab', '', 4)
+                local plainFirst, plainLast = string.find('a\0b', 'a\0b', 1, true)
+                local patternFirst, patternLast = string.find('a\0b', 'a\0b')
+                local nulMatch = string.match('a\0b', 'a\0b')
+                local graphical = string.find('a', '%g')
+                local literalGraphical = string.find('g', '%g')
+                local nulDotFirst, nulDotLast = string.find(
+                    string.char(0) .. 'a', string.char(0) .. '.')
+                local embeddedDotFirst, embeddedDotLast = string.find(
+                    'a' .. string.char(0) .. 'b', 'a' .. string.char(0) .. '.')
+                local okEsc, escaped = pcall(string.match, string.char(0), '%' .. string.char(0))
+                local okBal, balanced = pcall(string.match,
+                    string.char(0) .. 'x' .. string.char(1),
+                    '%b' .. string.char(0) .. string.char(1))
+                local okRange, rangeFirst, rangeLast = pcall(string.find,
+                    string.char(1), '[' .. string.char(0) .. '-' .. string.char(5) .. ']')
+                local okGsub, gsubbed, gsubCount = pcall(string.gsub,
+                    'a' .. string.char(0) .. 'b', '%' .. string.char(0), 'X')
+                return table.concat({
+                    s(emptyFirst), s(emptyLast), s(lenFirst), s(lenLast),
+                    s(pastFirst), s(pastLast), s(matchPast),
+                    s(plainFirst), s(plainLast), s(patternFirst), s(patternLast),
+                    s(nulMatch), s(graphical), s(literalGraphical),
+                    s(nulDotFirst), s(nulDotLast),
+                    s(embeddedDotFirst), s(embeddedDotLast),
+                    okEsc and string.format('%02x', string.byte(escaped)) or 'ERR',
+                    okBal and string.format('%02x%02x%02x',
+                        string.byte(balanced, 1), string.byte(balanced, 2),
+                        string.byte(balanced, 3)) or 'ERR',
+                    okRange and (rangeFirst .. ',' .. rangeLast) or 'ERR',
+                    okGsub and (string.format('%02x%02x%02x',
+                        string.byte(gsubbed, 1), string.byte(gsubbed, 2),
+                        string.byte(gsubbed, 3)) .. ',' .. gsubCount) or 'ERR',
+                }, '|')
+                """
+            );
+
+            string expected =
+                LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51
+                    ? "1|0|3|2|3|2||1|3|1|3|a|nil|1|nil|nil|nil|nil|ERR|ERR|ERR|ERR"
+                    : "nil|nil|3|2|nil|nil|nil|1|3|1|3|a\0b|1|1|1|2|1|3|00|007801|1,1|615862,1";
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringPatternCaptureErrorsFollowVersionWording(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local ok1, e1 = pcall(string.gsub, 'a', 'a', '%9')
+                local ok2, e2 = pcall(string.match, 'a', '%1')
+                return tostring(e1) .. '|' .. tostring(e2)
+                """
+            );
+
+            LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
+            string expected =
+                resolved >= LuaCompatibilityVersion.Lua53
+                    ? "invalid capture index %9|invalid capture index %1"
+                : resolved >= LuaCompatibilityVersion.Lua52
+                    ? "invalid capture index|invalid capture index %1"
+                : "invalid capture index|invalid capture index";
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringGSubRepeatedEmptyMatchFollowsVersionRules(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local a, ac = string.gsub('a', 'a*', 'X')
+                local b, bc = string.gsub('abc', 'a*', 'X')
+                local c, cc = string.gsub('aaa', 'a?', 'X')
+                return a, ac, b, bc, c, cc
+                """
+            );
+
+            bool skipsRepeatedEmpty =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            string[] expected = skipsRepeatedEmpty
+                ? new[] { "X", "1", "XbXcX", "3", "XXX", "3" }
+                : new[] { "XX", "2", "XXbXcX", "4", "XXXX", "4" };
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                await Assert
+                    .That(result.Tuple[i].ToPrintString())
+                    .IsEqualTo(expected[i])
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringGMatchRepeatedEmptyMatchFollowsVersionRules(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local function collect(s, p)
+                    local count = 0
+                    for _ in string.gmatch(s, p) do count = count + 1 end
+                    return count
+                end
+                return collect('a', 'a*'), collect('abc', 'a*'), collect('aaa', 'a?'),
+                    collect('ab', '.*'), collect('ab', ''), collect('x1y', '(%d*)')
+                """
+            );
+
+            bool skipsRepeatedEmpty =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            int[] expected = skipsRepeatedEmpty
+                ? new[] { 1, 3, 3, 1, 3, 3 }
+                : new[] { 2, 4, 4, 2, 3, 4 };
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                await Assert
+                    .That(result.Tuple[i].Number)
+                    .IsEqualTo(expected[i])
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task StringGMatchInitPastEndYieldsNoMatches(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                """
+                local pastEnd = 0
+                for _ in string.gmatch('ab', '', 4) do pastEnd = pastEnd + 1 end
+                local atEnd = 0
+                for _ in string.gmatch('ab', '', 3) do atEnd = atEnd + 1 end
+                return pastEnd, atEnd
+                """
+            );
+
+            await Assert.That(result.Tuple[0].Number).IsEqualTo(0d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public Task StringMatchMatchesErrorMessage(LuaCompatibilityVersion version)
         {
             string source = "test.lua:185: field 'day' missing in date table";

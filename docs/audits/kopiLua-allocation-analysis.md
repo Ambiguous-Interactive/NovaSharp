@@ -1,5 +1,12 @@
 # KopiLua Allocation Pattern Analysis for Initiative 10
 
+> **Status (session 270):** this audit predates the struct and value-layout
+> work. `CharPtr` is a readonly string view since session 270 and allocates
+> nothing per call; `string.format` has a direct writer since session 269. The
+> class-allocation findings in §1 and the `string.format` `char[]` findings in
+> §4 are closed. The remaining pattern scaffolding is the emulated `LuaState`
+> and `LuaLBuffer` tracked in `PLAN.md`.
+
 **Date**: December 21, 2025\
 **Analyst**: GitHub Copilot\
 **Scope**: `src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/`
