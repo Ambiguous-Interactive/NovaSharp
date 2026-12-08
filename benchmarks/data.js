@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796687511491,
+  "lastUpdate": 1796704092853,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10078,6 +10078,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 429.445,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3363f86d205a27731ef2cd4639b10d96e1913e05",
+          "message": "fix!: nil-adjusted missing values, end-of-block goto labels, and a regex-free string.format (#384)\n\n## Summary\n\nFixes three Lua parity bugs in the compiler and removes `Regex` from the\nruntime's `string.format`.\n\n- **A missing value adjusts to nil (#363, #326).** A call or `...` in a\nsingle-value position yields its first value or nil (Lua 5.4 §3.4.12).\nBefore, the internal `Void` sentinel could leak:\n  - A parameter given no argument read as `Void`.\n  - `(f())` was `Void` when `f` returned nothing.\n- `and`/`or` operands and table-constructor keys and fields could carry\nseveral values.\n\n`LuaValue.ToScalar` now maps `Void` and empty tuples to nil, and value\nlists drop a trailing `Void`. Those single-value positions now compile\nthrough `Expression.CompileScalar`.\n- **`goto continue` past a local compiles (#323).** A label followed\nonly by `;` and other labels up to `end`, `else`, `elseif`, or the end\nof the chunk is outside the scope of the block's locals. This follows\n`createlabel(..., block_follow(ls, 0))` in reference `lparser.c`. A\nlabel before `until` stays in scope. The scope error names the first\nlocal the jump enters, with 5.5's wording.\n- **`string.format` without `Regex`.**\n- A hand-written scanner finds each\n`%[n$][flags][width][.precision][h|l]specifier` directive.\n  - Output is written once into a pooled ZString builder.\n- `Tools.cs` was the runtime's only `System.Text.RegularExpressions`\nuser, so IL2CPP builds can now strip the regex engine.\n  - The dead `ReplaceMetaChars` and `Fprintf` helpers are deleted.\n- **Classic-call emulation reuses its `LuaState`.** `EmulateClassicCall`\nserves `format`, `find`, `match`, `gmatch`, and `gsub`. It now rents one\nper-thread state instead of allocating a state and a 16-slot list per\ncall.\n- **Review fixes.** A zero-knowledge verifier found that a Lua vararg\nfunction received an extra trailing nil from a value list ending in a\ncall that returned nothing. For example, `select('#', ...)` over\n`pcall(table.insert, t, 1)` gave 2 where reference Lua gives 1.\n`VmCallArguments` now drops a trailing `Void` from an expanded tuple. It\nalso found two fixtures that compared less than their tests (the goto\nscope-error fixture skipped 5.2, and the `__tostring` fixture printed\nnothing); both are fixed.\n- **CI fix.** `GeneratedMethodCallsAndReadsDoNotAllocate` failed once on\nWindows (1,000 B against a `< 1,000` budget). The same one-off\nreproduces on `main` whenever tests run in parallel: on Linux, 6 of 30\nparallel samples measure 664 B, while serial runs and runs with\n`[NotInParallel]` measure 0 B. Disabling the JIT's tiering does not\nremove it. The test is now `[NotInParallel]` like\n`AllocationBaselineTUnitTests`, with its assertion unchanged. #386\ntracks the shared state behind it.\n- `Tools.ReplaceMetaChars` and `Tools.Fprintf` were members of an\n`internal` class with no callers, so deleting them removes no public\nAPI.\n\n## Measurements\n\nBytes per call against `main` at `8235f67f`, Release, on the same\nmachine:\n\n| Call | `main` | This PR |\n| --- | ---: | ---: |\n| `string.format('%04d:%0.3f:%s', i, i / 3, 'bench')` | 5,843 B | 1,732\nB |\n| `string.format('%d:%s', i, 'bench')` | 3,743 B | 975 B |\n| `string.format('%s', 'bench')` | 2,088 B | 488 B |\n| `string.format('abc')` | 744 B | 232 B |\n\nThe `StringFormat` CPU probe went from 1,360.6 to 642.9 (−52.8%), using\nthe pinned, alternating [A/B\nprotocol](docs/Performance.md#cpu-ab-probes). The other string and table\nscenarios stayed within noise. A new `StringFormat` allocation gate\nholds `'%d:%s'` under 1,536 B/op; it measures 992 B/op.\n\n`and`/`or` with a call or `...` operand now runs one extra `Scalar`\ninstruction. That is the #326 fix, which adjusts those operands to one\nvalue. The verifier measured such loops 3–6% slower. This cost is\naccepted, because exact Lua behaviour comes first in this repository's\npriorities. Plain calls and vararg calls stayed within noise.\n\n## Release note\n\n**Changed**\n\n- A call or `...` adjusted to one value now gives nil when it produced\nno values (Lua 5.4 §3.4.12). Hosts can see this: Lua `(f())` for an `f`\nthat returns nothing now reaches C# as nil. A C# optional parameter\ngiven `(f())` binds null instead of its default, and `(act())` for a C#\n`Action` returns one nil instead of no values. Passing `nil` already did\nthis.\n- `goto` may jump past local declarations to a label at the end of a\nblock (Lua 5.2+). The scope error names the first local entered and uses\n5.5's wording on 5.5.\n- `string.format` allocates a quarter to a third of what it did (975 B\nvs 3,743 B per `'%d:%s'` call) and runs about twice as fast. The runtime\nno longer references `System.Text.RegularExpressions`.\n\n## Testing\n\nAll of the following ran on Linux (devcontainer):\n\n- `./scripts/build/quick.sh`: pass.\n- `./scripts/test/quick.sh --full`: 17,100 of 17,100 pass at `1f591ad3`.\n- Fixture comparison on 5.1–5.5 (`run-lua-fixtures-fast.sh` plus\n`compare-lua-outputs.py --enforce`):\n  - 5.1, 5.2, 5.3, and 5.5 match; the both-error ratchet is unchanged.\n- 5.4 has only the two known mismatches from the local 5.4.4 interpreter\n(#315). CI's Lua comparison report shows no unexpected deltas on Linux,\nmacOS, or Windows.\n- Adversarial reviewer on `1f591ad3`, given the verifier's evidence:\nabout 200 more probes (lists ending in no results, code reached by\n`goto` past locals, the format scanner, `LuaState` reuse under nesting\nand coroutines, and CLR interop through a C# harness). Verdict:\n**APPROVE**, with two non-blocking findings. The host-visible change is\nnow documented above, and the `and`/`or` speed-up is #388.\n- Zero-knowledge verifier on `a926d007`:\n- About 190 value-adjustment probes and 79 goto probes against reference\nLua and `main`.\n- 917,568 single-directive `string.format` cases, byte-identical to\n`main`.\n- A `LuaState` re-entrancy probe and a 16-thread stress harness,\nidentical to `main`.\n  - Every probe was rerun on `1f591ad3`: no regression on any version.\n- `bash ./scripts/dev/pre-commit.sh`: pass.\n- Benchmark comparison comment: 0 Phase A0 gate failures.\n- Not run: comparison against Lua 5.4.7 locally (CI covers it),\nUnity/IL2CPP player builds, and the BenchmarkDotNet suite locally (CI's\nbenchmark job covers it).\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` at\n`1f591ad3`: 0 warnings, 0 errors.\n\n## Checklist\n\n- [x] Updated relevant docs: `docs/quality/allocation-gates.md` (new\n`StringFormat` gate), `PLAN.md`, and the session log.\n- [x] No helper scripts were added or changed.\n- [x] Listed exact local verification commands and results, and marked\nunrun checks as `not run`.\n- [x] PR CI is green: all 45 checks passed on `ed7f51ca`. The first\nrun's Windows failure is diagnosed above.\n- [x] Reviewed the benchmark comparison and Lua comparison PR comments.\n\nReview-bot findings on `1f591ad3` and `ed7f51ca` were verified and need\nno change here:\n\n- **`5.2+` header (CodeRabbit).** It is the corpus's standard range\nformat, and comparisons always pass `--lua-version`. The runner's\nfallback without that flag misreads all 432 range headers as 5.1, which\nis now #389.\n- **Stale `@source` lines (OpenAI review).** The extractor keeps them\nstable by design (`docs/testing/lua-comparison-harness.md`). Refreshing\nlines that drift out of their test is #300, and it affects 1,257 of\n2,396 fixtures.\n\nNew follow-ups, all reproducible on `main`:\n\n- #382: table constructors evaluate keyed fields before positional\nfields.\n- #383: `string.format` ignores `#` for float conversions.\n- #385: `string.format`'s remaining per-call buffers.\n- #386: shared state charges parallel tests a one-off allocation.\n- #387: `string.format('%c', -1)` crashes past `pcall`.\n- #388: fold the `and`/`or` left-operand adjustment into the\nshort-circuit jump.\n- #389: `LuaBatchRunner` reads range headers such as `5.2+` as 5.1 when\nno `--lua-version` is given.\n\nSession log:\n`progress/session-268-value-adjustment-goto-scope-format-scanner.md`.\n\nFixes #363\nFixes #326\nFixes #323\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T20:22:55-08:00",
+          "tree_id": "03ab60f56fc38495e24ef093cbac0e43e5ea94e6",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/3363f86d205a27731ef2cd4639b10d96e1913e05"
+        },
+        "date": 1796704092486,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 132.169,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 151.374,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 148.754,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 194.991,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 217.645,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 218.275,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 223.463,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 248.271,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 250.657,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 247.386,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 280.612,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 280.97,
             "unit": "ns",
             "extra": ""
           }
