@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2224,
+  "total_snippets": 2225,
   "novasharp_only": 530,
-  "comparable": 1694,
+  "comparable": 1695,
   "by_version": {
-    "5.1": 1104,
-    "5.2": 823,
-    "5.3": 1080,
-    "5.4": 1197,
-    "5.5": 1246
+    "5.1": 1105,
+    "5.2": 826,
+    "5.3": 1081,
+    "5.4": 1198,
+    "5.5": 1247
   },
   "snippets": [
     {
@@ -24810,6 +24810,7 @@
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/GotoTUnitTests.cs:388",
       "test": "GotoTUnitTests.JumpsIntoALocalScopeNameTheFirstLocalEntered",
       "lua_versions": [
+        "5.2",
         "5.3",
         "5.4",
         "5.5"
@@ -24885,10 +24886,11 @@
     },
     {
       "path": "StringLibTUnitTests/ToStringMetamethodReturningNothingGivesNilInLua51To52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:256",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:258",
       "test": "StringLibTUnitTests.ToStringMetamethodReturningNothingGivesNilInLua51To52",
       "lua_versions": [
-        "5.1"
+        "5.1",
+        "5.2"
       ],
       "novasharp_only": false,
       "expects_error": false
@@ -24897,6 +24899,20 @@
       "path": "StringFormatFiniteTUnitTests/FormatScansEveryDirectivePartAndKeepsLiteralText.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatFiniteTUnitTests.cs:25",
       "test": "StringFormatFiniteTUnitTests.FormatScansEveryDirectivePartAndKeepsLiteralText",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ValueAdjustmentTUnitTests/VarargsReceiveNoValueFromACallThatReturnedNothing.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/ValueAdjustmentTUnitTests.cs:80",
+      "test": "ValueAdjustmentTUnitTests.VarargsReceiveNoValueFromACallThatReturnedNothing",
       "lua_versions": [
         "5.1",
         "5.2",

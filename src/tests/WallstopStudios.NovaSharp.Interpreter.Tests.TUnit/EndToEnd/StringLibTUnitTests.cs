@@ -249,7 +249,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 				a = nil
 				function mt.__tostring () a = 'yup' end
 				setmetatable(t, mt)
-                return tostring(t), a;
+				local s = tostring(t)
+				print(s, a)
+				return s, a
 			";
 
             Script script = new Script(version, CoreModulePresets.Complete);

@@ -31,7 +31,9 @@ tests and fixtures plus a partial compiler change.
   parameter given no argument read as `Void`, `(f())` was `Void` when `f`
   returned nothing, and `t[f()]` failed. `LuaValue.ToScalar` now maps `Void`
   and empty tuples to nil. Argument views and `InternalAdjustTuple` drop a
-  trailing `Void` from a value list, so `select('#', f())` is unchanged. Two
+  trailing `Void` from a value list, including the last value of an expanded
+  tuple, so a Lua vararg function that receives `pcall(f)` for an `f` that
+  returns nothing still sees one value. Two
   other positions now compile through `Expression.CompileScalar`:
   - `and`/`or` operands;
   - table-constructor keys and keyed fields.
@@ -114,8 +116,8 @@ for `'%d:%s'` against a 1,536 B budget. Its budget and note are in
   expected string is reference Lua 5.1–5.5 output, and every version printed
   the same line. Building the case found #383: `%#g` and `%#.0f` differ on
   `main` and on the branch alike, so that case is left out of the test.
-- Full quick suite: 17,104 of 17,104 passed at the first commit, and 17,095
-  of 17,095 at `a926d007`. The scanner commit deleted 14 tests of the removed
+- Full quick suite: 17,104 of 17,104 passed at the first commit, 17,095
+  of 17,095 at `a926d007`, and 17,100 of 17,100 after the review fixes. The scanner commit deleted 14 tests of the removed
   helpers and added the five version cases of the new format test.
 - Reference comparison of every fixture on 5.1–5.5 (the local `lua5.4` is
   5.4.4):
@@ -124,6 +126,33 @@ for `'%d:%s'` against a 1,536 B budget. Its budget and note are in
   - The 5.5 ratchet changed only for the goto scope message.
 - The corpus extractor's orphan report found the fixture of the renamed
   `__tostring` test; it was deleted.
+
+## Adversarial review
+
+A zero-knowledge verifier received a neutral handoff for `a926d007`: criteria,
+revisions, oracles, and commands, with no rationale. It probed about 190 value
+adjustment cases, 79 goto cases, 917,568 single-directive `string.format`
+cases, and a 16-thread `LuaState` reuse stress test against reference Lua and
+`main`. It returned `REQUEST_CHANGES` with three findings, all fixed:
+
+- **A regression on 5.1–5.5:** a Lua vararg function counted one value too
+  many from a list whose last call returned nothing through `pcall`,
+  `xpcall`, or `coroutine.resume`. For example,
+  `select('#', ...)` over `pcall(table.insert, t, 1)` gave 2; reference gives
+  1. The expanded tuple ended in `Void`, which the new `ToScalar` turned into
+  nil. The first fix, passing raw values to `InternalAdjustTuple`, regressed
+  non-last zero-result arguments in the verifier's probes, so the final fix
+  drops the trailing `Void` where `VmCallArguments` expands the tuple.
+  `VarargsReceiveNoValueFromACallThatReturnedNothing` pins twelve cases.
+  Rerunning every verifier probe found no regression on any version.
+- The goto-scope fixture was tagged 5.3+ because `' | '` in a string read as
+  bitwise OR (#223); it is now 5.2+.
+- The `__tostring` fixture printed nothing, so it compared nothing. It now
+  prints its result and covers 5.1 and 5.2.
+
+The verifier also found pre-existing gaps outside this slice. One of them,
+`string.format('%c', -1)` crashing past `pcall`, is filed as
+[#387](https://github.com/Ambiguous-Interactive/NovaSharp/issues/387).
 
 ## CI
 
