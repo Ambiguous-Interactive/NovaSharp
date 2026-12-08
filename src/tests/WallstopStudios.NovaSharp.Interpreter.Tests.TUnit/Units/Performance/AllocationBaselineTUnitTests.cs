@@ -543,6 +543,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             GC.WaitForPendingFinalizers();
             GC.Collect();
 
+            // Each gen-2 collection schedules ArrayPool<T>.Shared's trim on the finalizer thread.
+            // Under high memory pressure the trim drops every thread's cached arrays, so a trim
+            // that runs late would charge a re-rent to the window: string.format's 32,768-char
+            // builder buffer cost 65,560 B that way on a macOS runner. Wait for it here.
+            GC.WaitForPendingFinalizers();
+
             // The blocking collection clears weak pools and can leave tiered compilation
             // pending. Settle both before the measurement window so runtime bookkeeping
             // is not charged to the hot path being gated.
