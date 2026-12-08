@@ -194,6 +194,45 @@ its assertion is unchanged.
 two things: finding the shared state, and auditing the 13 other test files
 that measure allocations while running in parallel.
 
+## Merge
+
+The second run, on `1f591ad3`, passed every check. A docs-only commit then
+added this log's review section as `ed7f51ca`, which reran all 45 checks
+(about 35 minutes). Batching it into the earlier push, as
+[github-interaction](../.llm/workflows/github-interaction.md#poll-ci-once)
+already asks, would have saved that cycle.
+
+The last bot findings needed no change in the PR:
+
+- CodeRabbit said the `5.2+` header falls back to Lua 5.1 in
+  `LuaBatchRunner`. That fallback applies only without `--lua-version`, which
+  the comparison scripts always pass. It also misreads all 432 range headers,
+  not this one, so the runner fix is
+  [#389](https://github.com/Ambiguous-Interactive/NovaSharp/issues/389).
+- The OpenAI review found stale `@source` lines in two new fixtures. Stable
+  lines are the documented extractor behaviour, and 1,257 of 2,396 fixtures
+  have a line outside their test. #300 tracks refreshing them.
+
+All threads were answered and resolved. CodeRabbit's two older
+`CHANGES_REQUESTED` reviews still blocked the merge under the ruleset (squash
+only, 0 approvals, resolved threads). They were dismissed with links to the
+fixes, as GOAL.md directs, and the PR was squash-merged as `3363f86d`.
+Tests, Benchmarks, CSharpier, and the pages build then passed on `main`.
+
+Not run:
+
+- A Unity IL2CPP player build. The devcontainer has no Unity editor.
+  Instead:
+  - CI's `unity-package` job built the netstandard2.1 package on `main`.
+  - The adversarial reviewer checked the new APIs for Mono and IL2CPP: span
+    `int.Parse`, ZString span appends, and `[ThreadStatic]` without an
+    initializer.
+- A local comparison against Lua 5.4.7. CI's comparison covers it.
+
+The session ran about 4 h 05 min, against the 4-hour target given for it and
+GOAL.md's under-2-hour target. Three full CI cycles took about 1 h 50 min of
+that.
+
 ## Follow-ups
 
 - #382: table constructors evaluate keyed fields before positional ones.
@@ -203,5 +242,9 @@ that measure allocations while running in parallel.
   rest of `string.format`'s cost is KopiLua's per-directive `CharPtr` and
   `string` round trips, argument boxing, and the per-call `LuaLBuffer`
   `StringBuilder`. Profile `gsub`/`find`/`match` after it (PLAN.md A6).
+- [#388](https://github.com/Ambiguous-Interactive/NovaSharp/issues/388):
+  fold the `and`/`or` left-operand adjustment into the short-circuit jump.
+- [#389](https://github.com/Ambiguous-Interactive/NovaSharp/issues/389):
+  `LuaBatchRunner` reads range headers such as `5.2+` as Lua 5.1.
 - #322 (closing to-be-closed locals on a backward `goto`) is still open. It
   now leads the parity list in PLAN.md.
