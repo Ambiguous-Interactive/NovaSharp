@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796718572467,
+  "lastUpdate": 1796772234306,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10366,6 +10366,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 278.74,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1b394b781328066cc4617cfe9ae3835267625141",
+          "message": "perf!: read Lua pattern strings in place and fix versioned pattern parity (#364) (#396)\n\n## Summary\n\nThe Lua pattern library no longer copies every subject, pattern, and\nreplacement through a NUL-terminated `char[]`. The internal `CharPtr` is\nnow a `string` + index view, `gsub` appends captures and the source tail\nstraight into its result buffer, and the dead mutable-pointer helpers\nare gone. Together with the fixed pattern edge cases below,\n`StringPatternOps` is 24–27% faster and allocates 79% less.\n\nFixes #364.\n\n## Slice\n\n- **Zero-copy `CharPtr`.** `CharPtr` stores the Lua string and an index;\nreads at or past the end produce `'\\0'`, embedded NULs stay ordinary\ncharacters, and derived views share the same string. `ToString(length)`\nand the new `AppendTo` slice without allocating until the caller asks\nfor a string.\n- **Direct `gsub` appends.** `%0` and capture replacements write from\nthe match state into the pre-sized `LuaLBuffer` instead of pushing and\nformatting a `LuaValue`. A typical `gsub` now allocates only its result\nstring.\n- **Pattern-length-aware matching.** `MatchState` carries `patternEnd`,\nso Lua 5.2+ patterns keep embedded NUL bytes literal (`%\\0`, `%b\\0\\1`,\n`[\\0-\\5]`), while 5.1 truncates at the first NUL. The `gsub`\nresult-buffer hint is capped at 4,096 chars.\n- **Capture-error wording.** 5.2+ and 5.3+ use the reference `invalid\ncapture index` forms.\n- **Embedded-NUL special detection.** `StringFindAny` scans the whole\npattern view, so `find('\\0a', '\\0.')` takes the pattern path and returns\n`1,2` on 5.2+.\n- **Removed dead pointer emulation.** `LuaBaseCLib.StringFindCharacter`,\n`StringCopy`, `StringCopyWithLength`, and `StringLength` had no\nproduction callers; they and their tests are gone. `CharPtr` loses its\n`char[]`, `byte[]`, `IntPtr`, and setter APIs.\n- **Parity fixes surfaced by a 28,521-case differential fuzz.**\n- `find`/`match` out-of-range `init`: Lua 5.1 clamps to the end; 5.2+\nreturn nil.\n  - `gmatch` 5.4+ accepts `len + 1` and yields nothing past it.\n- Plain `find(..., true)` uses the original pattern bytes, so an\nembedded NUL is not rewritten to `%z`.\n- Lua 5.1 `%g` is an unknown class (matches itself), and 5.1\n`match`/`gsub` patterns stop at the first NUL while plain find still\nsees the byte.\n- Lua 5.3+ `gsub` and `gmatch` skip a repeated empty match at the\nprevious match's end (#364).\n\n## Measurements\n\nSame host, `main` at `6bc5c174` vs this branch, pinned two-core\n`DOTNET_TieredCompilation=0` A/B, three alternating passes, best round:\n\n| Probe | `main` | Branch |\n| --- | ---: | ---: |\n| `StringPatternOps` | 439.5 µs, 591,296 B/run | 333.3 µs (−24%),\n126,912 B/run (−79%) |\n| `StringConcatChains` control | 49.8 µs | 49.6 µs |\n| `StringFormat` control | 503.9 µs | 531.5 µs (host noise) |\n\nPer `gsub` call on a 448-character source: 7,504 B → 1,608 B. Per\nsuccessful `find`: 1,928–1,960 B → 72 B (the two-value result array).\nNew gates: `StringGsub` 352 B/op against 384, `StringFind` 0 B/op.\n\n## Verification\n\n- 28,521 cases per version against reference 5.1–5.5: **0 mismatches**\non all five versions. Before the parity fixes the same matrix had 600 /\n18 / 577 / 577 / 577 mismatches, and `main` produced byte-identical\noutput to the branch, so none were introduced here.\n- Full TUnit suite: 17,025 passed, 0 failed.\n- Lua fixtures: 2,732 snippets per version; 5.1, 5.2, 5.3, and 5.5\nenforce clean. 5.4 has only the two known local 5.4.4 reference failures\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`), as in sessions\n267–269.\n- `./scripts/build/quick.sh --all` (0 warnings), CSharpier, and `bash\n./scripts/dev/pre-commit.sh` pass.\n- New `CharPtr` and allocation-gate tests cover the contract; the six\nnew Lua fixtures are hand-authored because the extractor skips\nraw-string `DoString` snippets (#266).\n\n## Follow-ups\n\n- The pattern library still runs through the emulated `LuaState` and\n`LuaLBuffer`; only the copies and per-capture strings are gone. That\ncall scaffolding, then `..` chains, is the remaining A6 work.\n- `gsub` table/function replacements still use the value path, as they\nmust call the VM.\n- Remaining pattern divergences outside this matrix stay in #372.",
+          "timestamp": "2026-12-08T15:18:08-08:00",
+          "tree_id": "7ff079039123075dba3d90d553ad6c63d3c34fb5",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/1b394b781328066cc4617cfe9ae3835267625141"
+        },
+        "date": 1796772233992,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 178.526,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 214.15,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 216.784,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 304.331,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 336.486,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 332.247,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 361.65,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 390.843,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 393.731,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 424.712,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 454.119,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 443.513,
             "unit": "ns",
             "extra": ""
           }
