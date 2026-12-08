@@ -1716,10 +1716,15 @@ return summary
             LuaFixtureHelper fixture = LuaFixtureHelper.ForCallingTest<StringModuleTUnitTests>();
             LuaValue result = fixture.RunFixture(script);
 
-            await Assert.That(result.Tuple[0].String).IsEqualTo("NaN").ConfigureAwait(false);
+            // C printf spells NaN "nan" with the sign bit, and 0/0 is negative on x86-64 but
+            // positive on ARM64, so either sign matches reference Lua on the running host.
             await Assert
-                .That(result.Tuple[1].String)
-                .IsEqualTo(version >= LuaCompatibilityVersion.Lua52 ? "-NAN" : "unsupported")
+                .That(result.Tuple[0].String.TrimStart('-'))
+                .IsEqualTo("nan")
+                .ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[1].String.TrimStart('-'))
+                .IsEqualTo(version >= LuaCompatibilityVersion.Lua52 ? "NAN" : "unsupported")
                 .ConfigureAwait(false);
         }
 
@@ -2129,11 +2134,26 @@ return summary
         [AllLuaVersions]
         public async Task FormatHexWithNegativeInteger(LuaCompatibilityVersion version)
         {
-            // -1 as unsigned 64-bit integer is all 1s
+            // -1 as unsigned 64-bit integer is all 1s, except that Lua 5.2 checks that the
+            // number survives the conversion to unsigned and rejects it.
             Script script = new Script(version, CoreModulePresets.Complete);
-            LuaValue result = script.DoString("return string.format('%x', -1)");
+            LuaValue result = script.DoString(
+                @"
+local ok, value = pcall(string.format, '%x', -1)
+value = value:gsub(""'string%.format'"", ""'format'"")
+print(value)
+return value
+"
+            );
 
-            await Assert.That(result.String).IsEqualTo("ffffffffffffffff").ConfigureAwait(false);
+            await Assert
+                .That(result.String)
+                .IsEqualTo(
+                    version == LuaCompatibilityVersion.Lua52
+                        ? "bad argument #2 to 'format' (not a non-negative number in proper range)"
+                        : "ffffffffffffffff"
+                )
+                .ConfigureAwait(false);
         }
 
         [Test]
@@ -3101,6 +3121,17 @@ return summary
                 )
             );
 
+            // Lua 5.1 escapes only NUL and CR among control characters.
+            if (version == LuaCompatibilityVersion.Lua51)
+            {
+                expected = charCode switch
+                {
+                    0 => "\"\\000\"",
+                    13 => "\"\\r\"",
+                    _ => "\"" + (char)charCode + "\"",
+                };
+            }
+
             await Assert
                 .That(result.String)
                 .IsEqualTo(expected)
@@ -3145,7 +3176,11 @@ return summary
 
             await Assert
                 .That(result.String)
-                .IsEqualTo("\"hello\\\"world\\\\tab\\9\"")
+                .IsEqualTo(
+                    version == LuaCompatibilityVersion.Lua51
+                        ? "\"hello\\\"world\\\\tab\t\""
+                        : "\"hello\\\"world\\\\tab\\9\""
+                )
                 .Because("string.format %q should correctly escape mixed content")
                 .ConfigureAwait(false);
         }

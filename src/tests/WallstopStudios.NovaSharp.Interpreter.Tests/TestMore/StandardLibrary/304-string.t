@@ -132,9 +132,16 @@ error_like(function () string.format('%d', 'toto') end,
            "^[^:]+:%d+: bad argument #2 to 'format' %(number expected, got string%)",
            "function format (bad arg)")
 
-error_like(function () string.format('%k', 'toto') end,
-           "^[^:]+:%d+: invalid option '%%k' to 'format'",
-           "function format (invalid option)")
+if _VERSION == "Lua 5.4" or _VERSION == "Lua 5.5" then
+    -- Lua 5.4 names the whole directive as an invalid conversion.
+    error_like(function () string.format('%k', 'toto') end,
+               "^[^:]+:%d+: invalid conversion '%%k' to 'format'",
+               "function format (invalid option)")
+else
+    error_like(function () string.format('%k', 'toto') end,
+               "^[^:]+:%d+: invalid option '%%k' to 'format'",
+               "function format (invalid option)")
+end
 
 if jit and jit.version_num >= 20100 then
     todo("LuaJIT TODO. format.", 1)
