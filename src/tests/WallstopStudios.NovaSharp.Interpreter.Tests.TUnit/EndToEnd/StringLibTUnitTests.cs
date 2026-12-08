@@ -558,80 +558,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         )
         {
             Script script = new Script(version, CoreModulePresets.Complete);
-            LuaValue emptyFind = script.DoString("return string.find('', '', 2)");
-            LuaValue lenPlusOne = script.DoString("return string.find('ab', '', 3)");
-            LuaValue pastEnd = script.DoString("return string.find('ab', '', 4)");
-            LuaValue matchPastEnd = script.DoString("return string.match('ab', '', 4)");
-            LuaValue nulPlain = script.DoString("return string.find('a\\0b', 'a\\0b', 1, true)");
-            LuaValue nulPattern = script.DoString("return string.find('a\\0b', 'a\\0b')");
-            LuaValue nulMatch = script.DoString("return string.match('a\\0b', 'a\\0b')");
-            LuaValue graphicalFind = script.DoString("return string.find('a', '%g')");
-            LuaValue literalGraphicalFind = script.DoString("return string.find('g', '%g')");
-            LuaValue escapedNul = script.DoString(
-                "local ok, v = pcall(string.match, string.char(0), '%' .. string.char(0)) "
-                    + "if not ok then return 'ERR' end return string.format('%02x', string.byte(v))"
-            );
-            LuaValue balancedNul = script.DoString(
-                "local ok, v = pcall(string.match, string.char(0) .. 'x' .. string.char(1), "
-                    + "'%b' .. string.char(0) .. string.char(1)) "
-                    + "if not ok then return 'ERR' end return string.format('%02x%02x%02x', "
-                    + "string.byte(v, 1), string.byte(v, 2), string.byte(v, 3))"
-            );
-            LuaValue rangeNul = script.DoString(
-                "local ok, a, b = pcall(string.find, string.char(1), "
-                    + "'[' .. string.char(0) .. '-' .. string.char(5) .. ']') "
-                    + "if not ok then return 'ERR' end return a .. ',' .. b"
-            );
-            LuaValue gsubNul = script.DoString(
-                "local ok, v, n = pcall(string.gsub, 'a' .. string.char(0) .. 'b', "
-                    + "'%' .. string.char(0), 'X') "
-                    + "if not ok then return 'ERR' end return string.format('%02x%02x%02x', "
-                    + "string.byte(v, 1), string.byte(v, 2), string.byte(v, 3)) .. ',' .. n"
+            LuaValue result = script.DoString(
+                """
+                local function s(v)
+                    return v == nil and 'nil' or tostring(v)
+                end
+                local emptyFirst, emptyLast = string.find('', '', 2)
+                local lenFirst, lenLast = string.find('ab', '', 3)
+                local pastFirst, pastLast = string.find('ab', '', 4)
+                local matchPast = string.match('ab', '', 4)
+                local plainFirst, plainLast = string.find('a\0b', 'a\0b', 1, true)
+                local patternFirst, patternLast = string.find('a\0b', 'a\0b')
+                local nulMatch = string.match('a\0b', 'a\0b')
+                local graphical = string.find('a', '%g')
+                local literalGraphical = string.find('g', '%g')
+                local okEsc, escaped = pcall(string.match, string.char(0), '%' .. string.char(0))
+                local okBal, balanced = pcall(string.match,
+                    string.char(0) .. 'x' .. string.char(1),
+                    '%b' .. string.char(0) .. string.char(1))
+                local okRange, rangeFirst, rangeLast = pcall(string.find,
+                    string.char(1), '[' .. string.char(0) .. '-' .. string.char(5) .. ']')
+                local okGsub, gsubbed, gsubCount = pcall(string.gsub,
+                    'a' .. string.char(0) .. 'b', '%' .. string.char(0), 'X')
+                return table.concat({
+                    s(emptyFirst), s(emptyLast), s(lenFirst), s(lenLast),
+                    s(pastFirst), s(pastLast), s(matchPast),
+                    s(plainFirst), s(plainLast), s(patternFirst), s(patternLast),
+                    s(nulMatch), s(graphical), s(literalGraphical),
+                    okEsc and string.format('%02x', string.byte(escaped)) or 'ERR',
+                    okBal and string.format('%02x%02x%02x',
+                        string.byte(balanced, 1), string.byte(balanced, 2),
+                        string.byte(balanced, 3)) or 'ERR',
+                    okRange and (rangeFirst .. ',' .. rangeLast) or 'ERR',
+                    okGsub and (string.format('%02x%02x%02x',
+                        string.byte(gsubbed, 1), string.byte(gsubbed, 2),
+                        string.byte(gsubbed, 3)) .. ',' .. gsubCount) or 'ERR',
+                }, '|')
+                """
             );
 
-            await Assert.That(lenPlusOne.Tuple[0].Number).IsEqualTo(3d).ConfigureAwait(false);
-            await Assert.That(lenPlusOne.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
-            await Assert.That(nulPlain.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert.That(nulPlain.Tuple[1].Number).IsEqualTo(3d).ConfigureAwait(false);
-            await Assert.That(nulPattern.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert.That(nulPattern.Tuple[1].Number).IsEqualTo(3d).ConfigureAwait(false);
-            await Assert
-                .That(literalGraphicalFind.Tuple[0].Number)
-                .IsEqualTo(1d)
-                .ConfigureAwait(false);
-
-            if (version == LuaCompatibilityVersion.Lua51)
-            {
-                await Assert.That(emptyFind.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-                await Assert.That(emptyFind.Tuple[1].Number).IsEqualTo(0d).ConfigureAwait(false);
-                await Assert.That(pastEnd.Tuple[0].Number).IsEqualTo(3d).ConfigureAwait(false);
-                await Assert.That(pastEnd.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
-                await Assert
-                    .That(matchPastEnd.String)
-                    .IsEqualTo(string.Empty)
-                    .ConfigureAwait(false);
-                await Assert.That(graphicalFind.IsNil).IsTrue().ConfigureAwait(false);
-                await Assert.That(nulMatch.String).IsEqualTo("a").ConfigureAwait(false);
-                await Assert.That(escapedNul.String).IsEqualTo("ERR").ConfigureAwait(false);
-                await Assert.That(balancedNul.String).IsEqualTo("ERR").ConfigureAwait(false);
-                await Assert.That(rangeNul.String).IsEqualTo("ERR").ConfigureAwait(false);
-                await Assert.That(gsubNul.String).IsEqualTo("ERR").ConfigureAwait(false);
-            }
-            else
-            {
-                await Assert.That(emptyFind.IsNil).IsTrue().ConfigureAwait(false);
-                await Assert.That(pastEnd.IsNil).IsTrue().ConfigureAwait(false);
-                await Assert.That(matchPastEnd.IsNil).IsTrue().ConfigureAwait(false);
-                await Assert
-                    .That(graphicalFind.Tuple[0].Number)
-                    .IsEqualTo(1d)
-                    .ConfigureAwait(false);
-                await Assert.That(nulMatch.String).IsEqualTo("a\0b").ConfigureAwait(false);
-                await Assert.That(escapedNul.String).IsEqualTo("00").ConfigureAwait(false);
-                await Assert.That(balancedNul.String).IsEqualTo("007801").ConfigureAwait(false);
-                await Assert.That(rangeNul.String).IsEqualTo("1,1").ConfigureAwait(false);
-                await Assert.That(gsubNul.String).IsEqualTo("615862,1").ConfigureAwait(false);
-            }
+            string expected =
+                LuaVersionDefaults.Resolve(version) == LuaCompatibilityVersion.Lua51
+                    ? "1|0|3|2|3|2||1|3|1|3|a|nil|1|ERR|ERR|ERR|ERR"
+                    : "nil|nil|3|2|nil|nil|nil|1|3|1|3|a\0b|1|1|00|007801|1,1|615862,1";
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -641,25 +611,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         )
         {
             Script script = new Script(version, CoreModulePresets.Complete);
-            LuaValue gsubError = script.DoString(
-                "local ok, e = pcall(string.gsub, 'a', 'a', '%9') return tostring(e)"
-            );
-            LuaValue backrefError = script.DoString(
-                "local ok, e = pcall(string.match, 'a', '%1') return tostring(e)"
+            LuaValue result = script.DoString(
+                """
+                local ok1, e1 = pcall(string.gsub, 'a', 'a', '%9')
+                local ok2, e2 = pcall(string.match, 'a', '%1')
+                return tostring(e1) .. '|' .. tostring(e2)
+                """
             );
 
             LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
-            string expectedGsub =
+            string expected =
                 resolved >= LuaCompatibilityVersion.Lua53
-                    ? "invalid capture index %9"
-                    : "invalid capture index";
-            string expectedBackref =
-                resolved >= LuaCompatibilityVersion.Lua52
-                    ? "invalid capture index %1"
-                    : "invalid capture index";
-
-            await Assert.That(gsubError.String).IsEqualTo(expectedGsub).ConfigureAwait(false);
-            await Assert.That(backrefError.String).IsEqualTo(expectedBackref).ConfigureAwait(false);
+                    ? "invalid capture index %9|invalid capture index %1"
+                : resolved >= LuaCompatibilityVersion.Lua52
+                    ? "invalid capture index|invalid capture index %1"
+                : "invalid capture index|invalid capture index";
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
