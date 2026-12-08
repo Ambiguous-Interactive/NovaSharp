@@ -2,8 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
 {
     using System;
     using System.Globalization;
-    using System.IO;
-    using System.Text;
     using System.Threading.Tasks;
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop;
