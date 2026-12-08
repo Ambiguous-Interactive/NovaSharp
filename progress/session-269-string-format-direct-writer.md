@@ -1,0 +1,180 @@
+# Session 269 — A direct `string.format` writer
+
+Issues: [#385](https://github.com/Ambiguous-Interactive/NovaSharp/issues/385)
+(`string.format` allocations), [#387](https://github.com/Ambiguous-Interactive/NovaSharp/issues/387)
+(`%c` crash past `pcall`), and [#383](https://github.com/Ambiguous-Interactive/NovaSharp/issues/383)
+(`#` flag on float conversions). New issue:
+[#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391) (`%p` on 5.4+).
+
+## Inventory and baseline
+
+The GitHub MCP `list_issues` call returned 100 open issues, then 21 on a second
+page whose `hasNextPage` was false: 121 in all. There were no open pull
+requests, so no dependency or draft PRs were waiting. `main` at `ab8a72bb` was
+green: Tests, Benchmarks, CSharpier, and pages passed on push.
+
+The session goal named performance, architecture, and Unity compatibility.
+Deleting the reflection machinery (#339 step 3) touches 12,000 lines and 43
+test files, which does not fit one session. `string.format` does: game HUD code
+formats text every frame, and each call allocated about 1 KB of garbage. That
+is steady pressure on Unity's non-moving Boehm GC.
+
+## Slice
+
+- **`string.format` writes straight into one pooled builder.**
+  `CoreLib/StringLib/LuaStringFormat.cs` replaces KopiLua's `str_format`, which
+  ran on the emulated `LuaState`. For each directive, the old code:
+  1. built the directive in a `char[]`;
+  2. turned it into a `string`;
+  3. boxed the argument;
+  4. formatted it with `Tools.StringFormat`, a sprintf emulation over `object`
+     that used .NET composite format strings;
+  5. copied the result into a second `char[]`;
+  6. turned that back into a `string`.
+
+  The new code instead:
+  - reads the call's argument view directly;
+  - scans each directive into a `FormatSpec` struct;
+  - formats `long`, `ulong`, `double`, and strings into stack buffers, using
+    `double.TryFormat` for decimal digits;
+  - appends to a ZString builder.
+
+  Only the result string is allocated.
+- **The scanner and checks follow each version's `lstrlib.c`.** Lua 5.1–5.3 use
+  `scanformat`. Lua 5.4+ use `getformat` plus each conversion's `checkformat`,
+  so `%5.c`, `%#c`, `%05s`, and `%1-d` give `invalid conversion specification`,
+  and unknown conversions name the whole directive.
+- **C semantics, version by version.** Each of these differed from reference on `main`:
+  - `%c` writes the low byte of its code. `string.format('%c', -1)` threw an
+    `OverflowException` that escaped `pcall` on every version (#387). Lua 5.3+
+    require an integer.
+  - The `#` flag keeps the point and `%g` trailing zeros, as in `%#g`,
+    `%#.0f`, and `%#.0e` (#383).
+  - NaN prints as `nan`/`-nan` by its sign bit. It used to print .NET's `NaN`.
+  - NUL bytes:
+    - Lua 5.1 drops an item's bytes from its first NUL, as its `strlen` does.
+    - Lua 5.2 keeps `%c`'s NUL. Its `%s` stops at a NUL, as `sprintf` does.
+    - Lua 5.3+ keep a bare `%s` whole and reject a NUL under modifiers with
+      `string contains zeros`.
+    - On `main`, every version cut every item at its first NUL.
+  - Lua 5.1 and 5.2 convert floats for `%d`/`%x` as x86-64 C casts do, so
+    `%d` of `2^63` is `-9223372036854775808`. Lua 5.2 raises its
+    `not a (non-negative) number in proper range` errors when the cast changes
+    the value.
+  - `%q`:
+    - Lua 5.1 escapes only CR and NUL among control characters.
+    - Lua 5.2+ escape DEL as well as bytes below 32.
+    - Lua 5.3+ write number, nil, and boolean literals, such as
+      `0x1.5555555555555p-2`, `1e9999`, and `0x8000000000000000`.
+    - Lua 5.3+ reject other types with `value has no literal form`.
+  - `%a` rounds half to even, keeps a carry in the leading digit
+    (`0x2.0p+0`), and writes subnormals as `0x0.hhhp-1022`, as glibc does.
+- **Deleted code.**
+  - KopiLua's `str_format` and its helpers: `Scanformat`, `Addquoted`, the hex
+    float and infinity formatters, and the per-thread `form`/`buff` arrays.
+  - `LuaBaseCLib.StringFormat`.
+  - All of `Tools.cs`, which had no other runtime caller.
+  - The tests of those helpers: `LuaStateInteropToolsTUnitTests` and nine
+    `LuaBaseTUnitTests` sprintf cases. They tested positional `$`, `%n`,
+    `%p`, `'`, and `h`/`l` modifiers, which Lua cannot reach.
+
+  The runtime loses 1,200 lines.
+
+## Measurements
+
+Same machine, Release, `main` at `ab8a72bb` in a worktree against this branch.
+Allocation figures are bytes per call over 512 calls, from `scratch/AllocProbe`.
+
+| Probe | `main` | This branch |
+| --- | ---: | ---: |
+| `string.format('%04d:%0.3f:%s', i, i / 3, 'bench')` | 1,731 B | 59 B |
+| `string.format('%d:%s', i, 'bench')` | 975 B | 40 B |
+| `string.format('%04d', i)` | 823 B | 32 B |
+| `string.format('%0.3f', i / 3)` | 742 B | 39 B |
+| `string.format('%s', 'bench')` | 488 B | 32 B |
+| `string.format('abc')` | 232 B | 32 B |
+| `string.format('%5.1f%%', i / 7)` | 704 B | 40 B |
+| `string.format('%-8s\|%08.3f', 'hp', i * 1.5)` | 1,367 B | 56 B |
+
+Each branch figure is the result string alone.
+
+CPU, from `scratch/CpuProbe` with the pinned A/B protocol
+([CPU A/B probes](../docs/Performance.md#cpu-ab-probes)):
+`DOTNET_TieredCompilation=0 taskset -c 2,3`, five rounds of 0.6 s, two
+alternating passes per build. The table gives the best round.
+
+| Scenario | `main` | This branch |
+| --- | ---: | ---: |
+| `StringFormat` | 758.5 µs, 886,752 B/run | 498.1 µs (−34%), 30,376 B/run |
+| 512 × `'%04d:%0.3f:%s'` | 753.6 µs | 458.0 µs (−39%) |
+| 512 × `'%d:%s'` | 411.9 µs | 278.1 µs (−32%) |
+| `StringPatternOps` | 402.2 µs | 406.5 µs |
+| `StringConcatChains` | 46.6 µs | 47.6 µs |
+
+The last two do not call `string.format`. They stayed within the host's
+run-to-run spread.
+
+The `StringFormat` gate in `AllocationBaselineTUnitTests` now measures 48 B/op,
+the result string, against a 64 B budget. It measured 992 B/op against a
+1,536 B budget before.
+
+## Verification
+
+- **Differential matrix.** A generated script formats 14 flag sets × 5 widths
+  × 8 precisions × 16 conversions against 43 values (integers, floats, ties,
+  subnormals, infinities, NaNs, strings with NUL, booleans). It also runs 51
+  malformed or edge directives. Every cell compares the result or the error
+  text. Reference 5.1 names the function `'?'` under `pcall` and reference
+  5.2+ name it `'string.format'` (#124), so the error names are normalized.
+
+  | Version | Cells | `main` mismatches (without `%c`) | Branch mismatches |
+  | --- | ---: | ---: | ---: |
+  | 5.1 | 367,610 | 42,435 | 0 |
+  | 5.2 | 367,610 | 57,567 | 0 |
+  | 5.3 | 394,490 | 48,398 | 0 |
+  | 5.4 | 394,490 | 64,421 | 4 (`%p`, #391) |
+  | 5.5 | 394,490 | 64,421 | 4 (`%p`, #391) |
+
+  `main` could not run the full matrix at all: its first `%c` of a negative
+  number ended the process. Its counts come from the same matrix with `%c`
+  removed. Its largest mismatch groups were `%g`/`%G` (default precision and
+  exponent rules), the unsigned conversions, `%s` NUL handling, and NaN.
+- **Regression tests.** `StringFormatConversionTUnitTests` has eight tests
+  whose expectations are reference output for each version, generated from the
+  captured reference runs. All eight fail on `main`.
+  - `%c` byte wrapping;
+  - the `#` flag;
+  - non-finite values;
+  - embedded NUL;
+  - integer conversion of floats;
+  - `%q` literals;
+  - `%a` rounding and subnormals;
+  - malformed-directive messages.
+
+  Their fixtures were extracted to the corpus. The extractor tagged them `none`,
+  `novasharp-only`, or `5.1`, because it reads `Lua51 =>` switch arms, `|`
+  inside strings, and `[^ -~]` as version hints (#223). Their tags were set by
+  hand to `all`, and to `5.2+` for `%a`.
+- **Fixture comparison.** `run-lua-fixtures-fast.sh` and
+  `compare-lua-outputs.py --enforce` pass on 5.1, 5.2, 5.3, and 5.5. On 5.4 the
+  only mismatches are `OperationsUseVersionedIndexingAndLength` and
+  `GenericForClosingValueFollowsLexicalExitOrder`, where the local reference
+  `lua5.4` (5.4.4) fails and CI's 5.4.7 passes, as in sessions 267 and 268.
+- **Existing tests updated to reference.**
+  - `FormatHexWithNegativeInteger` now expects Lua 5.2's range error. Its
+    fixture prints the result, so it is compared, and replaces a stale one.
+  - `FormatNaNControlsPreserveSpelling` expects `nan`/`NAN` with either sign.
+    `0/0` is negative on x86-64 and positive on ARM64.
+  - `FormatQEscapesControlCharacters` and `FormatQMixedContentString` now
+    follow 5.1's escapes.
+
+## Follow-ups
+
+- [#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391): the
+  Lua 5.4 `%p` conversion.
+- Exact digits for `%.17g` and `%.20f` rely on `double.TryFormat`, which is
+  exact on CoreCLR. Mono and IL2CPP still need a spot check. A comment on
+  [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294) adds the
+  case.
+- `gsub`/`find`/`match` still run on the emulated `LuaState`, `CharPtr`, and a
+  per-call `LuaLBuffer`. They are the next A6 string target in PLAN.md.

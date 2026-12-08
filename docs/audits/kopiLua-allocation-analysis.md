@@ -4,6 +4,8 @@
 **Analyst**: GitHub Copilot\
 **Scope**: `src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/`
 
+**Status**: Session 269 replaced the `string.format` path with `CoreLib/StringLib/LuaStringFormat.cs`, which allocates only the result string; the format findings below are historical.
+
 ## Executive Summary
 
 The KopiLua-derived string library is a critical hot path in NovaSharp's Lua interpreter, handling pattern matching (`string.match`, `string.find`, `string.gsub`) and formatting (`string.format`). This analysis identifies **23+ distinct allocation patterns** with varying optimization potential.
@@ -27,7 +29,7 @@ ______________________________________________________________________
 | [LuaLBuffer.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaLBuffer.cs)   | 20    | String builder wrapper                    |
 | [LuaBase.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaBase.cs)         | 428   | Lua C API emulation layer                 |
 | [LuaBaseCLib.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaBaseCLib.cs) | 277   | C library function ports                  |
-| [Tools.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/Tools.cs)             | 1,013 | Printf-style formatting utilities         |
+| `Tools.cs` (deleted in session 269)                                                                              | 1,013 | Printf-style formatting utilities         |
 
 ______________________________________________________________________
 
@@ -224,7 +226,7 @@ ______________________________________________________________________
 
 ### 7. Tools.StringFormat Regex and StringBuilder (MEDIUM)
 
-**Location**: [Tools.cs#L418-812](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/Tools.cs#L418-L812)
+**Location**: `Tools.cs` lines 418–812 (deleted in session 269)
 
 ```csharp
 internal static Regex FormatRegex = new(
