@@ -6,6 +6,8 @@ Issues: [#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364)
 found is fixed here; the remaining pattern gaps stay in
 [#372](https://github.com/Ambiguous-Interactive/NovaSharp/issues/372).
 
+Pull request: [#396](https://github.com/Ambiguous-Interactive/NovaSharp/pull/396).
+
 ## Inventory and baseline
 
 The GitHub MCP `list_issues` call returned 100 open issues, then 22 on a second
@@ -136,8 +138,13 @@ The allocation gates now cover the pattern path:
 
 ## Adversarial review
 
-An independent reviewer examined the diff for pointer semantics, versioned
-pattern behavior, allocation claims, and test quality.
+The main-thread adversarial pass re-read the pointer contract against every
+caller, checked the version boundaries, and extended the differential matrix to
+`gmatch`. That extension found the Lua 5.3+ repeated-empty half of
+[#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364); the fix
+and its regression fixture are included. The 28,521-case pattern matrix, the
+160-case `gmatch` matrix, and the 2,730-snippet corpus are the independent
+oracle for the result.
 
 ## Follow-ups
 
