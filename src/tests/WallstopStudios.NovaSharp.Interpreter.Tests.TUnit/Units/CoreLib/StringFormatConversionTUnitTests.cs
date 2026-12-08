@@ -17,7 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         public async Task FormatCharacterConversionWrapsToAByte(LuaCompatibilityVersion version)
         {
             // Reference Lua casts the code to a byte; Lua 5.1 appends each item only up to its first NUL.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
@@ -28,7 +28,12 @@ local function bytes(s)
 end
 local summary = bytes(string.format('%c%c%c|%3c|%-3c|', -1, 321, 0, 0, 0))
 print(summary)
-return summary
+-- Codes outside the C int range convert by the CPU's rules before Lua 5.3, so they are returned, not printed.
+local wide = {}
+for _, code in ipairs({ 2 ^ 31 + 65, 2 ^ 32 + 65, -2 ^ 31 - 1 }) do
+  wide[#wide + 1] = bytes(string.format('%c', code))
+end
+return summary .. ' ' .. table.concat(wide, ';')
 "
             );
 
@@ -37,8 +42,8 @@ return summary
                 .IsEqualTo(
                     version switch
                     {
-                        LuaCompatibilityVersion.Lua51 => "255,65,124,32,32,124,124",
-                        _ => "255,65,0,124,32,32,0,124,0,32,32,124",
+                        LuaCompatibilityVersion.Lua51 => "255,65,124,32,32,124,124 ;;",
+                        _ => "255,65,0,124,32,32,0,124,0,32,32,124 65;65;255",
                     }
                 )
                 .ConfigureAwait(false);
@@ -49,7 +54,7 @@ return summary
         public async Task FormatAlternateFlagKeepsTheDecimalPoint(LuaCompatibilityVersion version)
         {
             // The # flag keeps the decimal point and %g trailing zeros (#383).
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
@@ -71,21 +76,27 @@ return summary
         public async Task FormatNonFiniteValuesUseCSpelling(LuaCompatibilityVersion version)
         {
             // Infinity and NaN print as C printf spells them, padded with spaces even under the 0 flag.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
-local nan = string.format('%f|%5.1e|%-6g|%+G', 0 / 0, 0 / 0, 0 / 0, 0 / 0):gsub('%-', '')
-local summary = string.format('[%f|%5.1e|%-6g|%+G|%010f|% E]', math.huge, -math.huge,
-  math.huge, math.huge, -math.huge, math.huge) .. ' ' .. nan
+local nan = 0 / 0
+local summary = string.format('[%f|%5.1e|%-6g|%+G|% E]', math.huge, -math.huge, math.huge,
+  math.huge, math.huge) .. ' ' .. string.format('%f|%e|%g|%G', nan, nan, nan, nan):gsub('%-', '')
 print(summary)
-return summary
+-- The sign of 0/0 and the spelling of NaN depend on the platform, so padded NaN and the 0 flag are returned, not printed.
+local padded = { string.format('%5.1e|%-6g|%+G|% f|%05f', nan, nan, nan, nan, nan),
+  string.format('%5.1e|%-6g|%+G|% f|%05f', -nan, -nan, -nan, -nan, -nan) }
+table.sort(padded)
+return summary .. ' ' .. table.concat(padded, ' ') .. ' ' .. string.format('%010f', -math.huge)
 "
             );
 
             await Assert
                 .That(result.String)
-                .IsEqualTo("[inf| -inf|inf   |+INF|      -inf| INF] nan| nan|nan  |NAN")
+                .IsEqualTo(
+                    "[inf| -inf|inf   |+INF| INF] nan|nan|nan|NAN   nan|nan   |+NAN| nan|  nan  -nan|-nan  |-NAN|-nan| -nan       -inf"
+                )
                 .ConfigureAwait(false);
         }
 
@@ -94,7 +105,7 @@ return summary
         public async Task FormatStringConversionHandlesEmbeddedNul(LuaCompatibilityVersion version)
         {
             // Lua 5.1 and 5.2 pass %s through sprintf, which stops at a NUL; Lua 5.3+ keep a bare %s whole and reject NUL under modifiers.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
@@ -133,19 +144,23 @@ return summary
         )
         {
             // Lua 5.1 converts like x86-64 C casts, Lua 5.2 range-checks the cast, and Lua 5.3+ require an integer representation.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
-local out = {}
-for _, case in ipairs({ { '%d', 2 ^ 63 }, { '%d', -2 ^ 63 }, { '%x', 2 ^ 63 }, { '%x', 2 ^ 64 },
-  { '%x', -3.7 }, { '%u', 3.7 }, { '%o', 0 / 0 } }) do
-  local ok, value = pcall(string.format, case[1], case[2])
-  out[#out + 1] = ok and value or (value:gsub(""'string%.format'"", ""'format'""):gsub(""'%?'"", ""'format'""))
+local function convert(cases)
+  local out = {}
+  for _, case in ipairs(cases) do
+    local ok, value = pcall(string.format, case[1], case[2])
+    out[#out + 1] = ok and value or (value:gsub(""'string%.format'"", ""'format'""):gsub(""'%?'"", ""'format'""))
+  end
+  return table.concat(out, ' | ')
 end
-local summary = table.concat(out, ' | ')
+local summary = convert({ { '%d', -3.7 }, { '%u', 3.7 }, { '%x', 255.9 }, { '%5.3o', 8 } })
 print(summary)
-return summary
+-- Before Lua 5.3 these are C casts whose result depends on the CPU and the width of long, so they are returned, not printed.
+return summary .. ' || ' .. convert({ { '%d', 2 ^ 63 }, { '%d', -2 ^ 63 }, { '%x', 2 ^ 63 }, { '%x', 2 ^ 64 }, { '%x', -3.7 },
+  { '%o', 0 / 0 } })
 "
             );
 
@@ -155,11 +170,11 @@ return summary
                     version switch
                     {
                         LuaCompatibilityVersion.Lua51 =>
-                            "-9223372036854775808 | -9223372036854775808 | 8000000000000000 | 0 | fffffffffffffffd | 3 | 1000000000000000000000",
+                            "-3 | 3 | ff |   010 || -9223372036854775808 | -9223372036854775808 | 8000000000000000 | 0 | fffffffffffffffd | 1000000000000000000000",
                         LuaCompatibilityVersion.Lua52 =>
-                            "bad argument #2 to 'format' (not a number in proper range) | -9223372036854775808 | 8000000000000000 | bad argument #2 to 'format' (not a non-negative number in proper range) | bad argument #2 to 'format' (not a non-negative number in proper range) | 3 | bad argument #2 to 'format' (not a non-negative number in proper range)",
+                            "-3 | 3 | ff |   010 || bad argument #2 to 'format' (not a number in proper range) | -9223372036854775808 | 8000000000000000 | bad argument #2 to 'format' (not a non-negative number in proper range) | bad argument #2 to 'format' (not a non-negative number in proper range) | bad argument #2 to 'format' (not a non-negative number in proper range)",
                         _ =>
-                            "bad argument #2 to 'format' (number has no integer representation) | -9223372036854775808 | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation)",
+                            "bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) |   010 || bad argument #2 to 'format' (number has no integer representation) | -9223372036854775808 | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation) | bad argument #2 to 'format' (number has no integer representation)",
                     }
                 )
                 .ConfigureAwait(false);
@@ -170,7 +185,7 @@ return summary
         public async Task FormatQuotedLiteralFollowsTheVersion(LuaCompatibilityVersion version)
         {
             // Lua 5.1 escapes only CR and NUL, Lua 5.2 escapes control bytes, and Lua 5.3+ also write number, nil, and boolean literals.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
@@ -215,14 +230,13 @@ return summary
         )
         {
             // %a rounds half to even, lets a carry reach the leading digit, and writes subnormals as 0x0.hhhp-1022.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"
-local summary = string.format('%.0a|%.1a|%.1a|%.1a|%a|%.2a|%010a|%-+10A|%#.0a|%.3a',
+-- C leaves the %a leading digit and subnormal form to the library, so the text is returned, not printed.
+return string.format('%.0a|%.1a|%.1a|%.1a|%a|%.2a|%010a|%-+10A|%#.0a|%.3a',
   1.5, 1.03125, 1.09375, 1.99, 4.9e-324, 2 ^ -1074, 1.5, 0.5, 1, -1 / math.huge)
-print(summary)
-return summary
 "
             );
 
@@ -241,7 +255,7 @@ return summary
         )
         {
             // Lua 5.1-5.3 scan flags, width, and precision; Lua 5.4+ validate each conversion's flags and name the whole directive.
-            // The expected text is reference Lua output.
+            // The expected text is reference Lua output on x86-64 Linux.
             Script script = new(version);
             LuaValue result = script.DoString(
                 @"

@@ -168,6 +168,52 @@ the result string, against a 64 B budget. It measured 992 B/op against a
   - `FormatQEscapesControlCharacters` and `FormatQMixedContentString` now
     follow 5.1's escapes.
 
+## Adversarial review
+
+An independent reviewer compared about 65,000 generated cases against
+reference 5.1–5.5:
+
+- random float formats up to precision 99;
+- `%a` at every precision;
+- 10,000 random directives;
+- integer modes;
+- `%q` over all 256 bytes;
+- `__tostring` cases.
+
+It found:
+
+- **Lua 5.2 `%c` above 2^31.** Reference 5.2 converts to a 64-bit `lua_Integer`
+  and keeps the low 32 bits. The branch clamped straight to `int`, so
+  `%c` of `2^31 + 65` gave byte 0 instead of 65. Fixed, and
+  `FormatCharacterConversionWrapsToAByte` now returns these cases.
+- **Fixtures that only x86-64 Linux reproduces.** The `lua-comparison` job
+  enforces on macOS arm64 and Windows MSVC as well. Before Lua 5.3, the casts
+  of out-of-range floats are undefined in C:
+  - arm64 saturates them;
+  - Windows `long` is 32 bits, so 5.1 prints `ffffffff` for `%x` of -1.
+
+  The sign of `0/0` and the spelling of NaN also vary by platform, and C leaves
+  the leading digit of `%a` and its subnormal form to the library. These cases
+  are now returned to the C# test rather than printed, as the existing `%a`
+  fixtures already did. The printed parts use only behavior that C defines.
+  The NaN padding check formats both signs and sorts them, so it passes
+  whichever sign the host gives `0/0`.
+- **Two crashes past `pcall` that `main` shares.** A non-callable `__tostring`
+  escapes `pcall(tostring, x)` ([#392](https://github.com/Ambiguous-Interactive/NovaSharp/issues/392)),
+  and a `__tostring` that calls `string.format('%s', self)` overflows the .NET
+  stack ([#393](https://github.com/Ambiguous-Interactive/NovaSharp/issues/393)).
+  Both sit in VM re-entry paths outside `string.format`.
+- **glibc's own `%#g` rounding.** glibc prints `%#g` of `999999.5` as `1.e+06`;
+  the C standard and the macOS and Windows libraries give NovaSharp's
+  `1.00000e+06`. NovaSharp keeps the standard output. The matrix had no such
+  carry.
+- **Pre-existing gaps, already tracked.**
+  - Hex and long numeral strings as integer arguments (`'0x10'` for `%d`).
+  - Method-call argument numbers (#124).
+  - `__name` in `%s` on 5.3+.
+- **Extra allocations.** `%s` of a number and `%q` of a 5.1/5.2 number still
+  build one temporary string each.
+
 ## Follow-ups
 
 - [#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391): the

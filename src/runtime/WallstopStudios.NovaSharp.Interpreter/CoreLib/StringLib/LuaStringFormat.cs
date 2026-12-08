@@ -144,10 +144,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 case 'c':
                 {
                     CheckModernSpec(modern, format, start, conversionIndex, CharacterFlags, false);
-                    long code =
-                        version >= LuaCompatibilityVersion.Lua53
-                            ? CheckInteger(executionContext, args, argIndex)
-                            : TruncateToInt32(CheckNumber(executionContext, args, argIndex));
+                    // Lua 5.1 casts the number to int; Lua 5.2 converts it to a 64-bit
+                    // lua_Integer first, so the int keeps that integer's low 32 bits.
+                    long code = version switch
+                    {
+                        LuaCompatibilityVersion.Lua51 => TruncateToInt32(
+                            CheckNumber(executionContext, args, argIndex)
+                        ),
+                        LuaCompatibilityVersion.Lua52 => TruncateToInt64(
+                            CheckNumber(executionContext, args, argIndex)
+                        ),
+                        _ => CheckInteger(executionContext, args, argIndex),
+                    };
                     AppendCharacter(ref output, (char)unchecked((byte)code), spec, version);
                     return next;
                 }
