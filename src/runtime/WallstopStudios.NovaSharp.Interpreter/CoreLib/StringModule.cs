@@ -859,7 +859,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            return executionContext.EmulateClassicCall(args, "format", KopiLuaStringLib.str_format);
+            return LuaStringFormat.Format(executionContext, args);
         }
 
         /// <summary>

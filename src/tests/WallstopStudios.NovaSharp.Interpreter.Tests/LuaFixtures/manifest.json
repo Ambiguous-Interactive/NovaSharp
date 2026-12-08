@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2225,
+  "total_snippets": 2233,
   "novasharp_only": 530,
-  "comparable": 1695,
+  "comparable": 1703,
   "by_version": {
-    "5.1": 1105,
-    "5.2": 826,
-    "5.3": 1081,
-    "5.4": 1198,
-    "5.5": 1247
+    "5.1": 1113,
+    "5.2": 835,
+    "5.3": 1089,
+    "5.4": 1206,
+    "5.5": 1255
   },
   "snippets": [
     {
@@ -18387,18 +18387,6 @@
       "expects_error": false
     },
     {
-      "path": "StringModuleTUnitTests/FormatHexWithNegativeInteger.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:1764",
-      "test": "StringModuleTUnitTests.FormatHexWithNegativeInteger",
-      "lua_versions": [
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "StringModuleTUnitTests/FormatHexWithMathMininteger.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:1775",
       "test": "StringModuleTUnitTests.FormatHexWithMathMininteger",
@@ -24913,6 +24901,131 @@
       "path": "ValueAdjustmentTUnitTests/VarargsReceiveNoValueFromACallThatReturnedNothing.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/ValueAdjustmentTUnitTests.cs:80",
       "test": "ValueAdjustmentTUnitTests.VarargsReceiveNoValueFromACallThatReturnedNothing",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatAlternateFlagKeepsTheDecimalPoint.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:59",
+      "test": "StringFormatConversionTUnitTests.FormatAlternateFlagKeepsTheDecimalPoint",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatCharacterConversionWrapsToAByte.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:22",
+      "test": "StringFormatConversionTUnitTests.FormatCharacterConversionWrapsToAByte",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatHexFloatRoundsHalfToEvenAndKeepsSubnormals.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:235",
+      "test": "StringFormatConversionTUnitTests.FormatHexFloatRoundsHalfToEvenAndKeepsSubnormals",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatIntegerConversionsConvertFloatsLikeReferenceLua.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:151",
+      "test": "StringFormatConversionTUnitTests.FormatIntegerConversionsConvertFloatsLikeReferenceLua",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatNonFiniteValuesUseCSpelling.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:83",
+      "test": "StringFormatConversionTUnitTests.FormatNonFiniteValuesUseCSpelling",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatQuotedLiteralFollowsTheVersion.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:172",
+      "test": "StringFormatConversionTUnitTests.FormatQuotedLiteralFollowsTheVersion",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatRejectsMalformedDirectivesWithVersionMessages.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:262",
+      "test": "StringFormatConversionTUnitTests.FormatRejectsMalformedDirectivesWithVersionMessages",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatStringConversionHandlesEmbeddedNul.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:103",
+      "test": "StringFormatConversionTUnitTests.FormatStringConversionHandlesEmbeddedNul",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringModuleTUnitTests/FormatHexWithNegativeInteger.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:2137",
+      "test": "StringModuleTUnitTests.FormatHexWithNegativeInteger",
       "lua_versions": [
         "5.1",
         "5.2",

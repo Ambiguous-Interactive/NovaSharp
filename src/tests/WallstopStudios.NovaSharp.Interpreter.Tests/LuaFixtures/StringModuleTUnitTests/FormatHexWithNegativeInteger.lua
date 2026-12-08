@@ -1,7 +1,9 @@
--- @lua-versions: 5.3+
+-- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:1764
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:2137
 -- @test: StringModuleTUnitTests.FormatHexWithNegativeInteger
--- Test targets Lua 5.3+
-return string.format('%x', -1)
+-- Lua 5.1 formats a C long, which is 32 bits on Windows, so the result is returned, not printed.
+local _, value = pcall(string.format, '%x', -1)
+value = value:gsub("'string%.format'", "'format'")
+return value
