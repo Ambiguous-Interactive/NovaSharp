@@ -83,3 +83,19 @@ handle before `os.remove`, and print the removal's result so a leaked handle
 fails the comparison. Before 5.4, breaking out of an `io.lines(name)` loop or
 discarding its iterator leaves the file open; reading to the end closes it on
 every version.
+
+## Output That Differs Across CI Platforms
+
+CI's `lua-comparison` job enforces on Linux x86-64, macOS arm64, and Windows
+MSVC. Print only output that C defines the same way on all three. Return the
+following to the C# test instead of printing them:
+
+- casts of out-of-range floats before Lua 5.3 (arm64 saturates them);
+- anything that depends on C `long` width (32 bits on Windows, so Lua 5.1
+  formats `%x` of -1 as `ffffffff`);
+- the sign of `0/0`;
+- NaN padding (Windows spells it `-nan(ind)`);
+- `%a` digits.
+
+For a NaN check that is the same on every host, format both `nan` and `-nan`
+and sort the two results.
