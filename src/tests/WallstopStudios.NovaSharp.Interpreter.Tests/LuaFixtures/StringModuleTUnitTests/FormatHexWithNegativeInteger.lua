@@ -1,7 +1,9 @@
--- @lua-versions: 5.3+
+-- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:1764
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:2140
 -- @test: StringModuleTUnitTests.FormatHexWithNegativeInteger
--- Test targets Lua 5.3+
-return string.format('%x', -1)
+local ok, value = pcall(string.format, '%x', -1)
+value = value:gsub("'string%.format'", "'format'")
+print(value)
+return value
