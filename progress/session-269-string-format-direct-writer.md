@@ -254,6 +254,28 @@ It found:
 - **Extra allocations.** `%s` of a number and `%q` of a 5.1/5.2 number still
   build one temporary string each.
 
+## Pull request
+
+[#394](https://github.com/Ambiguous-Interactive/NovaSharp/pull/394).
+
+- **CI.** At e4c8396d, every check passed: 23 `Tests` jobs (one skipped),
+  including `dotnet-tests` and `lua-comparison` 5.1–5.5 on Linux, macOS, and
+  Windows, plus Benchmarks and CSharpier.
+- **Bot review.** CodeRabbit and the OpenAI review raised 16 threads:
+  - Fixed: `%#g` glibc carries, the allocation claim, NaN checks for both
+    signs, and `%c` cases for #387.
+  - Filed: [#395](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395)
+    for the numeral-string coercion all of CoreLib shares.
+  - Declined with reference evidence:
+    - per-host `long` width and CPU casts, so that scripts format the same
+      text on every host;
+    - printing `%a`;
+    - checking `%a`'s argument before its spec, which reference does not do.
+
+  CodeRabbit's stale change request was dismissed with links to the fixes.
+- **Independent review.** The adversarial reviewer approved
+  e6f75235 and cfb3959a.
+
 ## Follow-ups
 
 - [#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391): the
