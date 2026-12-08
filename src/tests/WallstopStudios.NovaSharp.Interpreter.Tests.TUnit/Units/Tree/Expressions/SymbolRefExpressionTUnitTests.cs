@@ -67,7 +67,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
             ScriptLoadingContext context = new(script)
             {
                 IsDynamicExpression = true,
-                Scope = new BuildTimeScope(),
+                Scope = new BuildTimeScope(script.CompatibilityVersion),
                 Lexer = new Lexer(0, string.Empty, true, script.CompatibilityVersion),
             };
 

@@ -1807,19 +1807,27 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Converts a tuple to a scalar value. If it's already a scalar value, this function returns "this".
+        /// Adjusts a value list to exactly one value (Lua 5.4 §3.4.12): the first value of a
+        /// tuple, or <c>nil</c> when there is none, so neither <see cref="DataType.Void"/> nor
+        /// an empty tuple survives an adjustment. A scalar is returned unchanged.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue ToScalar()
         {
-            if (Type != DataType.Tuple)
+            DataType type = Type;
+            if (type != DataType.Tuple && type != DataType.Void)
             {
                 return this;
             }
 
-            if (Tuple.Length == 0)
+            return AdjustListToScalar();
+        }
+
+        private LuaValue AdjustListToScalar()
+        {
+            if (Type == DataType.Void || Tuple.Length == 0)
             {
-                return Void;
+                return Nil;
             }
 
             return Tuple[0].ToScalar();

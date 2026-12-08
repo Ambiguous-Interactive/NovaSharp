@@ -62,7 +62,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.FastInterface
         {
             return new ScriptLoadingContext(script)
             {
-                Scope = new BuildTimeScope(),
+                Scope = new BuildTimeScope(script.CompatibilityVersion),
                 Source = source,
                 Lexer = new Lexer(source.SourceId, source.Code, true, script.CompatibilityVersion),
             };

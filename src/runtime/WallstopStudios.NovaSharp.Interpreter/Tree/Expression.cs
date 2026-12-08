@@ -27,6 +27,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
         }
 
         /// <summary>
+        /// Gets whether the compiled expression can leave a value list (a call or <c>...</c>)
+        /// rather than one value, so a single-value position must adjust it with
+        /// <see cref="Execution.VM.ByteCode.EmitScalar"/>.
+        /// </summary>
+        internal virtual bool IsMultiValue
+        {
+            get { return false; }
+        }
+
+        /// <summary>
+        /// Compiles the expression adjusted to exactly one value (Lua 5.4 §3.4.12).
+        /// </summary>
+        internal void CompileScalar(Execution.VM.ByteCode bc)
+        {
+            Compile(bc);
+            if (IsMultiValue)
+            {
+                bc.EmitScalar();
+            }
+        }
+
+        /// <summary>
         /// Evaluates the expression within the supplied execution context and produces a Lua value.
         /// </summary>
         public abstract LuaValue Eval(ScriptExecutionContext context);

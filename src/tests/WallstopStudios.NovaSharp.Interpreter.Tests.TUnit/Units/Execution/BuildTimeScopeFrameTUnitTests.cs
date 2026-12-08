@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System.Threading.Tasks;
     using global::TUnit.Assertions;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
@@ -11,7 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         [global::TUnit.Core.Test]
         public async Task PopBlockThrowsWhenStackUnderflows()
         {
-            BuildTimeScopeFrame frame = new(hasVarArgs: false);
+            BuildTimeScopeFrame frame = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
             InternalErrorException exception = Assert.Throws<InternalErrorException>(() =>
                 frame.PopBlock()
             );
@@ -21,7 +22,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         [global::TUnit.Core.Test]
         public async Task PopBlockReturnsScopeBlockAfterPush()
         {
-            BuildTimeScopeFrame frame = new(hasVarArgs: false);
+            BuildTimeScopeFrame frame = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
             frame.PushBlock();
 
             RuntimeScopeBlock block = frame.PopBlock();
@@ -33,7 +34,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         [global::TUnit.Core.Test]
         public async Task GetRuntimeFrameDataThrowsWhenBlocksAreUnbalanced()
         {
-            BuildTimeScopeFrame frame = new(hasVarArgs: false);
+            BuildTimeScopeFrame frame = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
             frame.PushBlock();
 
             InternalErrorException exception = Assert.Throws<InternalErrorException>(() =>
@@ -45,7 +46,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         [global::TUnit.Core.Test]
         public async Task GetRuntimeFrameDataReturnsFrameAfterResolve()
         {
-            BuildTimeScopeFrame frame = new(hasVarArgs: false);
+            BuildTimeScopeFrame frame = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
             frame.ResolveLRefs();
 
             RuntimeScopeFrame runtimeFrame = frame.GetRuntimeFrameData();
@@ -56,7 +57,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         [global::TUnit.Core.Test]
         public async Task TryDefineLocalRenamesExistingSymbols()
         {
-            BuildTimeScopeFrame frame = new(hasVarArgs: false);
+            BuildTimeScopeFrame frame = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
             SymbolRef first = frame.TryDefineLocal("value");
 
             SymbolRef second = frame.TryDefineLocal("value");

@@ -13,6 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         private readonly BuildTimeScopeBlock _scopeTreeRoot;
         private BuildTimeScopeBlock _scopeTreeHead;
         private readonly RuntimeScopeFrame _scopeFrame = new();
+        private readonly LuaCompatibilityVersion _version;
 
         /// <summary>
         /// Gets a value indicating whether the function reserves the vararg tuple (<c>...</c>).
@@ -23,9 +24,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// Initializes a new frame with an empty root block.
         /// </summary>
         /// <param name="hasVarArgs">Whether the function accepts <c>...</c>.</param>
-        internal BuildTimeScopeFrame(bool hasVarArgs)
+        /// <param name="version">Resolved Lua version the function compiles under.</param>
+        internal BuildTimeScopeFrame(bool hasVarArgs, LuaCompatibilityVersion version)
         {
             HasVarArgs = hasVarArgs;
+            _version = version;
             _scopeTreeHead = _scopeTreeRoot = new BuildTimeScopeBlock(null);
         }
 
@@ -50,7 +53,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         {
             BuildTimeScopeBlock tree = _scopeTreeHead;
 
-            _scopeTreeHead.ResolveGotos();
+            _scopeTreeHead.ResolveGotos(_version);
 
             _scopeTreeHead = _scopeTreeHead.Parent;
 
@@ -123,7 +126,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// </summary>
         internal void ResolveLRefs()
         {
-            _scopeTreeRoot.ResolveGotos();
+            _scopeTreeRoot.ResolveGotos(_version);
 
             _scopeTreeRoot.ResolveLRefs(this);
         }
@@ -150,10 +153,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// Registers a label within the active block.
         /// </summary>
         /// <param name="label">The label being declared.</param>
-        /// <param name="version">Target Lua version for version-specific validation.</param>
-        internal void DefineLabel(LabelStatement label, LuaCompatibilityVersion version)
+        internal void DefineLabel(LabelStatement label)
         {
-            _scopeTreeHead.DefineLabel(label, version);
+            _scopeTreeHead.DefineLabel(label, _version);
         }
 
         /// <summary>
@@ -162,22 +164,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         internal void RegisterGoto(GotoStatement gotostat)
         {
             _scopeTreeHead.RegisterGoto(gotostat);
-        }
-
-        /// <summary>
-        /// Called before parsing a statement to snapshot the current var count.
-        /// </summary>
-        internal void BeforeStatement()
-        {
-            _scopeTreeHead.BeforeStatement();
-        }
-
-        /// <summary>
-        /// Marks that a non-void statement was parsed in the current block.
-        /// </summary>
-        internal void MarkNonVoidStatement()
-        {
-            _scopeTreeHead.MarkNonVoidStatement();
         }
     }
 }

@@ -159,7 +159,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Statement
             ScriptLoadingContext context = new(effectiveScript)
             {
                 Source = source,
-                Scope = new BuildTimeScope(),
+                Scope = new BuildTimeScope(effectiveScript.CompatibilityVersion),
                 Lexer = new Lexer(
                     source.SourceId,
                     code,

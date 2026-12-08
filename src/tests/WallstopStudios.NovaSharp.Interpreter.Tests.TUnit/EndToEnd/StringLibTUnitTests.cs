@@ -236,9 +236,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [LuaVersionsUntil(LuaCompatibilityVersion.Lua52)]
-        public Task ToStringMetamethodCanReturnVoidInLua51To52(LuaCompatibilityVersion version)
+        public Task ToStringMetamethodReturningNothingGivesNilInLua51To52(
+            LuaCompatibilityVersion version
+        )
         {
-            // Lua 5.1-5.2: __tostring can return any value (including nil/void)
+            // Lua 5.1-5.2: __tostring may return anything; tostring adjusts the result to one
+            // value, so a metamethod that returns nothing gives nil.
             string code =
                 @"
 				t = {}
@@ -251,7 +254,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
             Script script = new Script(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(code);
-            return EndToEndDynValueAssert.ExpectAsync(result, DataType.Void, "yup");
+            return EndToEndDynValueAssert.ExpectAsync(result, DataType.Nil, "yup");
         }
 
         [global::TUnit.Core.Test]

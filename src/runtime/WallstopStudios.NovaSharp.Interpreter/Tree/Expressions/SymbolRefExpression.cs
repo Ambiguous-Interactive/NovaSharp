@@ -19,6 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         private readonly string _varName;
         private readonly Token _nameToken;
         private readonly bool _allowsConstAssignment;
+        private readonly bool _isVarArgs;
 
         public SymbolRefExpression(Token t, ScriptLoadingContext lcontext)
             : base(lcontext)
@@ -28,6 +29,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
 
             if (t.type == TokenType.VarArgs)
             {
+                _isVarArgs = true;
                 _ref = lcontext.Scope.Find(WellKnownSymbols.VARARGS);
 
                 if (!lcontext.Scope.CurrentFunctionHasVarArgs())
@@ -51,6 +53,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
             }
 
             lcontext.Lexer.Next();
+        }
+
+        /// <inheritdoc/>
+        internal override bool IsMultiValue
+        {
+            get { return _isVarArgs; }
         }
 
         public SymbolRefExpression(ScriptLoadingContext lcontext, SymbolRef refr)

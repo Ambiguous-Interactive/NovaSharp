@@ -11651,9 +11651,9 @@
       "lua_rc_category": "nonzero",
       "nova_rc_category": "nonzero",
       "lua_error_sha256": "977e1c9dbf36497fc1ef5f470b090c98efb4701fb4a525d15c171d64ca99982d",
-      "nova_error_sha256": "dee4c1809e1e409d537fdcc66e4d2288113dec762a829b853d5a51c850574817",
+      "nova_error_sha256": "395f21181fbf79eb278dd2451fd6a1ae5feb63606ba137cb7748aa23a46e98bd",
       "lua_error_excerpt": "lua: ...s/GotoTUnitTests/GotoCannotJumpOverLocalDeclarations.lua:<line>: <goto f> at line 7 jumps into the scope of 'x'",
-      "nova_error_excerpt": "<goto f> at line 7 jumps into the scope of local 'x'"
+      "nova_error_excerpt": "<goto f> at line 7 jumps into the scope of 'x'"
     },
     {
       "file": "GotoTUnitTests/GotoDoubleDefinedLabelThrows.lua",

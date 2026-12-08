@@ -28,14 +28,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         public string Label { get; private set; }
 
         /// <summary>
-        /// Number of locals defined prior to this goto (used to validate forward-jump rules).
+        /// Gets how many locals of the block currently resolving this goto were declared before
+        /// it; a goto that leaves a nested block counts the locals before that block.
         /// </summary>
         internal int DefinedVarsCount { get; private set; }
-
-        /// <summary>
-        /// Name of the last variable defined before encountering this goto.
-        /// </summary>
-        internal string LastDefinedVarName { get; private set; }
 
         private Instruction _jump;
         private int _labelAddress = -1;
@@ -82,14 +78,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         }
 
         /// <summary>
-        /// Records how many local variables existed at the declaration point; used to enforce Lua's goto restrictions.
+        /// Records how many locals of the resolving block precede the goto; used to enforce Lua's goto restrictions.
         /// </summary>
-        /// <param name="definedVarsCount">Number of locals active when the goto was parsed.</param>
-        /// <param name="lastDefinedVarsName">Name of the most recent local defined at that point.</param>
-        internal void SetDefinedVars(int definedVarsCount, string lastDefinedVarsName)
+        /// <param name="definedVarsCount">Number of the block's locals declared before the goto.</param>
+        internal void SetDefinedVars(int definedVarsCount)
         {
             DefinedVarsCount = definedVarsCount;
-            LastDefinedVarName = lastDefinedVarsName;
         }
 
         /// <summary>
