@@ -39,7 +39,9 @@ is steady pressure on Unity's non-moving Boehm GC.
     `double.TryFormat` for decimal digits;
   - appends to a ZString builder.
 
-  Only the result string is allocated.
+  Numeric conversions and string arguments allocate only the result string.
+  `%s` of a non-string, and `%q` of a Lua 5.1/5.2 number, first build one
+  temporary string.
 - **The scanner and checks follow each version's `lstrlib.c`.** Lua 5.1–5.3 use
   `scanformat`. Lua 5.4+ use `getformat` plus each conversion's `checkformat`,
   so `%5.c`, `%#c`, `%05s`, and `%1-d` give `invalid conversion specification`,
@@ -205,17 +207,34 @@ It found:
     modifiers, so the `%a` test now calls through `pcall`.
 
   The reviewer flagged the same two, independently.
+- **The allocation gate on macOS arm64.** `StringFormat` measured 176 B/op on
+  5.2 and 5.3. That is 512 × 48 B plus one 65,560 B array, the
+  `char[32768]` that `ZStringBuilder.Create()` rents from
+  `ArrayPool<char>.Shared`. Each gen-2 collection schedules the pool's trim on
+  the finalizer thread, and under high memory pressure the trim drops every
+  thread's cached arrays. The harness's second blocking collection had no wait
+  after it, so a late trim could land inside the window. It now waits.
+  This is one mechanism behind
+  [#386](https://github.com/Ambiguous-Interactive/NovaSharp/issues/386).
+  A 256 MB and a 128 MB heap limit did not reproduce it locally.
 - **Two crashes past `pcall` that `main` shares.** A non-callable `__tostring`
   escapes `pcall(tostring, x)` ([#392](https://github.com/Ambiguous-Interactive/NovaSharp/issues/392)),
   and a `__tostring` that calls `string.format('%s', self)` overflows the .NET
   stack ([#393](https://github.com/Ambiguous-Interactive/NovaSharp/issues/393)).
   Both sit in VM re-entry paths outside `string.format`.
-- **glibc's own `%#g` rounding.** glibc prints `%#g` of `999999.5` as `1.e+06`;
-  the C standard and the macOS and Windows libraries give NovaSharp's
-  `1.00000e+06`. NovaSharp keeps the standard output. The matrix had no such
-  carry.
-- **Pre-existing gaps, already tracked.**
-  - Hex and long numeral strings as integer arguments (`'0x10'` for `%d`).
+- **glibc's own `%#g` rounding.** Suppose rounding alone carries a fixed-style
+  value up to exponent P, as with `%#.3g` of `999.9`. Then glibc keeps no
+  fraction digits and prints `1.e+03`, where the C standard prints
+  `1.00e+03`. The matrix had no such carry. Both PR review bots also flagged
+  it, and reference Lua on Linux is the oracle, so the writer now follows
+  glibc. Those cases are returned, not printed, because other libraries may
+  follow the standard. A 22-case probe matches reference 5.4. The reviewer's
+  float harnesses (15,000 random formats, `%a` at every precision, and 5,832
+  matrix cells) show 0 differences on 5.1 and 5.4.
+- **Pre-existing gaps.**
+  - Hex and long numeral strings as number arguments (`'0x10'` for `%d`),
+    which all of CoreLib shares
+    ([#395](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395)).
   - Method-call argument numbers (#124).
   - `__name` in `%s` on 5.3+.
 - **Extra allocations.** `%s` of a number and `%q` of a 5.1/5.2 number still

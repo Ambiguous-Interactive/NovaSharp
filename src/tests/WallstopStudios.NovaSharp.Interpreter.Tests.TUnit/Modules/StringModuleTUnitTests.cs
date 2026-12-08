@@ -1716,15 +1716,12 @@ return summary
             LuaFixtureHelper fixture = LuaFixtureHelper.ForCallingTest<StringModuleTUnitTests>();
             LuaValue result = fixture.RunFixture(script);
 
-            // C printf spells NaN "nan" with the sign bit, and 0/0 is negative on x86-64 but
-            // positive on ARM64, so either sign matches reference Lua on the running host.
+            // C printf spells NaN "nan" with its sign bit. The fixture formats both signs and sorts
+            // them, because 0/0 is negative on x86-64 but positive on ARM64.
+            await Assert.That(result.Tuple[0].String).IsEqualTo("-nan/nan").ConfigureAwait(false);
             await Assert
-                .That(result.Tuple[0].String.TrimStart('-'))
-                .IsEqualTo("nan")
-                .ConfigureAwait(false);
-            await Assert
-                .That(result.Tuple[1].String.TrimStart('-'))
-                .IsEqualTo(version >= LuaCompatibilityVersion.Lua52 ? "NAN" : "unsupported")
+                .That(result.Tuple[1].String)
+                .IsEqualTo(version >= LuaCompatibilityVersion.Lua52 ? "-NAN/NAN" : "unsupported")
                 .ConfigureAwait(false);
         }
 
@@ -2140,7 +2137,7 @@ return summary
             LuaValue result = script.DoString(
                 @"
 -- Lua 5.1 formats a C long, which is 32 bits on Windows, so the result is returned, not printed.
-local ok, value = pcall(string.format, '%x', -1)
+local _, value = pcall(string.format, '%x', -1)
 value = value:gsub(""'string%.format'"", ""'format'"")
 return value
 "

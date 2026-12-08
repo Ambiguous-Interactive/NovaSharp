@@ -13,7 +13,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
     /// <summary>
     /// Implements Lua <c>string.format</c> (§6.4). Each conversion is written straight into one
-    /// pooled builder by typed C <c>printf</c> rules, so a call allocates only its result string.
+    /// pooled builder by typed C <c>printf</c> rules, without per-directive buffers or boxing.
+    /// Numeric conversions and string arguments allocate nothing beyond the result string;
+    /// <c>%s</c> of a non-string, and <c>%q</c> of a Lua 5.1/5.2 number, first convert the value
+    /// to a temporary string.
     /// </summary>
     /// <remarks>
     /// The directive scanner and argument checks follow each version's <c>lstrlib.c</c>: Lua 5.1–5.3
@@ -40,6 +43,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         // Holds '%99.99f' of -1e308, the longest finite conversion.
         private const int MaxNumberLength = 512;
+
+        /// <summary>
+        /// Significant digits that settle a double's decimal exponent: a double's distance from a
+        /// power of ten it does not equal is far above one part in 10^40.
+        /// </summary>
+        private const int ExactExponentDigits = 40;
         private const double TwoPow63 = 9223372036854775808.0;
         private const double TwoPow31 = 2147483648.0;
 
@@ -843,6 +852,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         /// <summary>
+        /// Returns the decimal exponent of <paramref name="magnitude"/> before any rounding, from
+        /// enough exact digits that no double can carry into the next power of ten.
+        /// </summary>
+        private static int UnroundedExponent(double magnitude)
+        {
+            Span<char> digits = stackalloc char[ExactExponentDigits];
+            WriteSignificantDigits(magnitude, ExactExponentDigits - 1, digits, out int exponent);
+            return exponent;
+        }
+
+        /// <summary>
         /// Writes <paramref name="magnitude"/> rounded to <paramref name="precision"/> + 1
         /// significant digits and returns the digit count and the decimal exponent.
         /// </summary>
@@ -969,6 +989,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             int length = 0;
             if (exponent < -4 || exponent >= significant)
             {
+                // Under '#', glibc keeps no fraction digits when rounding alone carries a
+                // fixed-style value up to exponent P, so %#.3g of 999.9 is 1.e+03 while 1000 is
+                // 1.00e+03. The C standard would keep P - 1 digits; reference Lua on Linux does not.
+                if (
+                    spec.alternate
+                    && exponent == significant
+                    && UnroundedExponent(magnitude) < exponent
+                )
+                {
+                    count = 1;
+                }
+
                 body[length++] = digits[0];
                 if (count > 1 || spec.alternate)
                 {
