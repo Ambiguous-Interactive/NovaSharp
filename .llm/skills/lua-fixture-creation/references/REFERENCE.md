@@ -96,6 +96,8 @@ following to the C# test instead of printing them:
 - the sign of `0/0`;
 - NaN padding (Windows spells it `-nan(ind)`);
 - `%a` digits;
+- `%#g` when rounding carries into exponent form (glibc prints `1.e+03` for
+  `%#.3g` of 999.9 where the C standard keeps `1.00e+03`);
 - flag and conversion pairs that C leaves undefined, such as `0` with `%s`
   (glibc pads with spaces, while macOS and MSVC pad with zeros).
 

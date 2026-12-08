@@ -216,7 +216,19 @@ It found:
   after it, so a late trim could land inside the window. It now waits.
   This is one mechanism behind
   [#386](https://github.com/Ambiguous-Interactive/NovaSharp/issues/386).
-  A 256 MB and a 128 MB heap limit did not reproduce it locally.
+  A 256 MB or 128 MB heap limit did not reproduce it locally. The reviewer did
+  reproduce it with a standalone probe of the same collect, wait, collect,
+  warm up, and measure sequence under `DOTNET_GCHighMemPercent=1`:
+
+  | Run under high pressure | Windows charged 65,560 B |
+  | --- | ---: |
+  | Without the final wait, first run | 5 of 400 |
+  | Without the final wait, second run | 14 of 400 |
+  | With the final wait, both runs | 0 of 400 |
+
+  At normal pressure, no window was charged either way. A gen-2 collection
+  inside the window could still trigger a trim. If the failure recurs, take
+  the minimum of several windows.
 - **Two crashes past `pcall` that `main` shares.** A non-callable `__tostring`
   escapes `pcall(tostring, x)` ([#392](https://github.com/Ambiguous-Interactive/NovaSharp/issues/392)),
   and a `__tostring` that calls `string.format('%s', self)` overflows the .NET
@@ -230,7 +242,9 @@ It found:
   glibc. Those cases are returned, not printed, because other libraries may
   follow the standard. A 22-case probe matches reference 5.4. The reviewer's
   float harnesses (15,000 random formats, `%a` at every precision, and 5,832
-  matrix cells) show 0 differences on 5.1 and 5.4.
+  matrix cells) show 0 differences on 5.1 and 5.4. The reviewer then ran a 61,074-case
+  carry-boundary fuzz on each of 5.1–5.5 and a 10,937-case large-value probe.
+  Neither showed a difference in `string.format`.
 - **Pre-existing gaps.**
   - Hex and long numeral strings as number arguments (`'0x10'` for `%d`),
     which all of CoreLib shares
