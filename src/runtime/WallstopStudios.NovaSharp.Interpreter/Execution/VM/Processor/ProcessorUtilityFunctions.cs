@@ -14,7 +14,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal sealed partial class Processor
     {
         /// <summary>
-        /// Normalizes a list of return values so trailing tuples are expanded per Lua rules.
+        /// Normalizes a value list per Lua rules: every value but the last is adjusted to one
+        /// value, and the last, a multi-value position, expands a tuple or contributes nothing
+        /// for <see cref="DataType.Void"/> (a call that returned no values).
         /// </summary>
         private static LuaValue[] InternalAdjustTuple(IList<LuaValue> values)
         {
@@ -40,7 +42,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     result[values.Count + i - 1] = values[^1].Tuple[i];
                 }
 
-                if (result[^1].Type == DataType.Tuple)
+                if (result.Length > 0 && result[^1].Type is DataType.Tuple or DataType.Void)
                 {
                     return InternalAdjustTuple(result);
                 }
@@ -51,11 +53,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             else
             {
+                int count = values[^1].Type == DataType.Void ? values.Count - 1 : values.Count;
+                if (count == 0)
+                {
+                    return Array.Empty<LuaValue>();
+                }
+
 #pragma warning disable NS1001 // Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands.
-                LuaValue[] result = new LuaValue[values.Count];
+                LuaValue[] result = new LuaValue[count];
 #pragma warning restore NS1001
 
-                for (int i = 0; i < values.Count; i++)
+                for (int i = 0; i < count; i++)
                 {
                     result[i] = values[i].ToScalar();
                 }

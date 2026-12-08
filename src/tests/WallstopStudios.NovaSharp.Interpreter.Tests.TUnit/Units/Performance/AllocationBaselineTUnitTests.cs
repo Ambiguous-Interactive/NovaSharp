@@ -46,6 +46,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long CoroutineResumeMultiValueBudgetBytesPerOperation = 160;
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
+        private const long StringFormatBudgetBytesPerOperation = 1_536;
         private const long ScriptConstructionRetainedBudgetBytes = 90 * 1024;
         private const int RetainedScriptSampleCount = 32;
         private const long ScriptConstructionAllocatedBudgetBytes = 200 * 1024;
@@ -168,6 +169,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             CompiledScript interopCallback = script.PrepareCallable(interopFunction);
             LuaValue interopArgument = LuaValue.NewNumber(41);
 
+            CompiledScript stringFormat = script.PrepareCallable(
+                script.LoadFunction(
+                    "function(i) return #string.format('%d:%s', i, 'bench') end",
+                    funcFriendlyName: "allocation_string_format"
+                )
+            );
+            LuaValue stringFormatArgument = LuaValue.NewNumber(1234);
+
             StringBuilder report = new();
             int violations = 0;
             violations += MeasureAndEvaluate(
@@ -251,6 +260,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 },
                 InteropWarmupIterations,
                 InteropMeasuredIterations
+            );
+            violations += MeasureAndEvaluate(
+                report,
+                "StringFormat",
+                StringFormatBudgetBytesPerOperation,
+                () =>
+                {
+                    double length = stringFormat.ExecuteNumber(stringFormatArgument);
+                    if (length != 10d)
+                    {
+                        throw new InvalidOperationException(
+                            "string.format allocation probe returned an unexpected length."
+                        );
+                    }
+                }
             );
 
             await Assert

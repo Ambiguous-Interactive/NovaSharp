@@ -2531,11 +2531,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 _storedArguments = storedArguments;
 
+                // A trailing call or `...` contributes all its values: a tuple expands, and
+                // Void (a call that returned nothing) contributes none, including as the last
+                // value of an expanded tuple (pcall of a function that returned nothing).
                 if (storedArguments.Length > 0 && storedArguments[^1].Type == DataType.Tuple)
                 {
                     _expandedTail = storedArguments[^1].Tuple;
                     _prefixCount = storedArguments.Length - 1;
-                    Count = _prefixCount + _expandedTail.Length;
+                    int tailCount = _expandedTail.Length;
+                    if (tailCount > 0 && _expandedTail[tailCount - 1].Type == DataType.Void)
+                    {
+                        tailCount--;
+                    }
+
+                    Count = _prefixCount + tailCount;
+                }
+                else if (storedArguments.Length > 0 && storedArguments[^1].Type == DataType.Void)
+                {
+                    _expandedTail = null;
+                    _prefixCount = storedArguments.Length - 1;
+                    Count = _prefixCount;
                 }
                 else
                 {

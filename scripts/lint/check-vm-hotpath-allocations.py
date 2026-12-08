@@ -169,7 +169,7 @@ ALLOWLIST = [
         "new-luavalue-array",
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorUtilityFunctions.cs",
         "InternalAdjustTuple",
-        re.compile(r"new\s+LuaValue\s*\[\s*values\.Count\s*\]"),
+        re.compile(r"new\s+LuaValue\s*\[\s*count\s*\]"),
         "Tuple expansion returns escaped multi-result arrays by design until a return-buffer API lands.",
     ),
     AllowedMatch(

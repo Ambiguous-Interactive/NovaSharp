@@ -101,6 +101,7 @@ resume 0 B/op, and the three-value round trip 120 B/op.
 | `CoroutineResumeMultiValue` | Resume with three values and yield three values |           160 | Resume args and status borrow; the yield result is owned (#279).    |
 | `TableGetSet`               | 64 integer-key reads and writes                 |             0 | Table access stays inside the VM value stack.                       |
 | `InteropCallback`           | CLR `Func<double, double, double>` from Lua     |           384 | Contextful callback invocation; targeted by #240.                   |
+| `StringFormat`              | `string.format('%d:%s', i, 'bench')`            |         1,536 | Result strings and KopiLua buffers; 3.7 KiB before the regex went.  |
 
 The budgets are upper bounds. When a deliberate optimization lowers a baseline,
 update the constant in `AllocationBaselineTUnitTests` and this table in the same

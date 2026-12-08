@@ -95,6 +95,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         }
 
         /// <inheritdoc/>
+        internal override bool IsMultiValue
+        {
+            get { return true; }
+        }
+
+        /// <inheritdoc/>
         public override void Compile(Execution.VM.ByteCode bc)
         {
             _function.Compile(bc);

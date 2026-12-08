@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2217,
+  "total_snippets": 2225,
   "novasharp_only": 530,
-  "comparable": 1687,
+  "comparable": 1695,
   "by_version": {
-    "5.1": 1100,
-    "5.2": 818,
-    "5.3": 1074,
-    "5.4": 1190,
-    "5.5": 1239
+    "5.1": 1105,
+    "5.2": 826,
+    "5.3": 1081,
+    "5.4": 1198,
+    "5.5": 1247
   },
   "snippets": [
     {
@@ -4999,16 +4999,6 @@
         "5.3",
         "5.4",
         "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "StringLibTUnitTests/ToStringMetamethodCanReturnVoidInLua51To52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:252",
-      "test": "StringLibTUnitTests.ToStringMetamethodCanReturnVoidInLua51To52",
-      "lua_versions": [
-        "5.1"
       ],
       "novasharp_only": false,
       "expects_error": false
@@ -24805,6 +24795,124 @@
       "path": "IoReadFormatsTUnitTests/LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoReadFormatsTUnitTests.cs:234",
       "test": "IoReadFormatsTUnitTests.LineIteratorsKeepBorrowedFilesOpenAndCloseOwnedFilesOnBreak",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "GotoTUnitTests/JumpsIntoALocalScopeNameTheFirstLocalEntered.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/GotoTUnitTests.cs:388",
+      "test": "GotoTUnitTests.JumpsIntoALocalScopeNameTheFirstLocalEntered",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "GotoTUnitTests/JumpsToAnEndLabelCloseOnlyTheLocalsTheyPassed.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/GotoTUnitTests.cs:432",
+      "test": "GotoTUnitTests.JumpsToAnEndLabelCloseOnlyTheLocalsTheyPassed",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "GotoTUnitTests/LabelsAtTheEndOfABlockAreOutsideItsLocals.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/GotoTUnitTests.cs:305",
+      "test": "GotoTUnitTests.LabelsAtTheEndOfABlockAreOutsideItsLocals",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ValueAdjustmentTUnitTests/AndOrAdjustCallsAndVarargsToOneValue.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/ValueAdjustmentTUnitTests.cs:76",
+      "test": "ValueAdjustmentTUnitTests.AndOrAdjustCallsAndVarargsToOneValue",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ValueAdjustmentTUnitTests/MissingArgumentsBindNil.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/ValueAdjustmentTUnitTests.cs:25",
+      "test": "ValueAdjustmentTUnitTests.MissingArgumentsBindNil",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ValueAdjustmentTUnitTests/TableConstructorKeysAdjustToOneValue.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/ValueAdjustmentTUnitTests.cs:122",
+      "test": "ValueAdjustmentTUnitTests.TableConstructorKeysAdjustToOneValue",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/ToStringMetamethodReturningNothingGivesNilInLua51To52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:258",
+      "test": "StringLibTUnitTests.ToStringMetamethodReturningNothingGivesNilInLua51To52",
+      "lua_versions": [
+        "5.1",
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatFiniteTUnitTests/FormatScansEveryDirectivePartAndKeepsLiteralText.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatFiniteTUnitTests.cs:25",
+      "test": "StringFormatFiniteTUnitTests.FormatScansEveryDirectivePartAndKeepsLiteralText",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ValueAdjustmentTUnitTests/VarargsReceiveNoValueFromACallThatReturnedNothing.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/ValueAdjustmentTUnitTests.cs:80",
+      "test": "ValueAdjustmentTUnitTests.VarargsReceiveNoValueFromACallThatReturnedNothing",
       "lua_versions": [
         "5.1",
         "5.2",

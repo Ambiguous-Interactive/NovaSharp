@@ -17,6 +17,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
     {
         private readonly List<BuildTimeScopeFrame> _frames = new();
         private readonly List<IClosureBuilder> _closureBuilders = new();
+        private readonly LuaCompatibilityVersion _version;
+
+        /// <summary>
+        /// Initializes the scope graph for a chunk compiled under <paramref name="version"/>.
+        /// </summary>
+        /// <param name="version">Lua version the chunk targets; <c>Latest</c> is resolved.</param>
+        internal BuildTimeScope(LuaCompatibilityVersion version)
+        {
+            _version = LuaVersionDefaults.Resolve(version);
+        }
 
         /// <summary>
         /// Gets the innermost (current) scope frame without LINQ overhead.
@@ -36,7 +46,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         public void PushFunction(IClosureBuilder closureBuilder, bool hasVarArgs)
         {
             _closureBuilders.Add(closureBuilder);
-            _frames.Add(new BuildTimeScopeFrame(hasVarArgs));
+            _frames.Add(new BuildTimeScopeFrame(hasVarArgs, _version));
         }
 
         /// <summary>
@@ -187,10 +197,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// Registers a label inside the active block so <c>goto</c> statements can resolve against it.
         /// </summary>
         /// <param name="label">The label being declared.</param>
-        /// <param name="version">Target Lua version for version-specific validation.</param>
-        internal void DefineLabel(LabelStatement label, LuaCompatibilityVersion version)
+        internal void DefineLabel(LabelStatement label)
         {
-            CurrentFrame.DefineLabel(label, version);
+            CurrentFrame.DefineLabel(label);
         }
 
         /// <summary>
@@ -203,18 +212,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         }
 
         /// <summary>
-        /// Called before parsing a statement to snapshot the current var count.
-        /// </summary>
-        /// <remarks>
-        /// This captures the var count before any locals declared in the statement,
-        /// needed for the void statement rule in Lua 5.4 §3.5.
-        /// </remarks>
-        internal void BeforeStatement()
-        {
-            CurrentFrame.BeforeStatement();
-        }
-
-        /// <summary>
         /// Marks that a non-void statement was parsed in the current block.
         /// </summary>
         /// <remarks>
@@ -224,7 +221,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// </remarks>
         internal void MarkNonVoidStatement()
         {
-            CurrentFrame.MarkNonVoidStatement();
+            CurrentFrame.CurrentBlock.MarkNonVoidStatement();
+        }
+
+        /// <summary>
+        /// Marks the end of the current block's statement list, which decides whether its
+        /// trailing labels are last in the block (Lua 5.4 §3.5).
+        /// </summary>
+        /// <param name="endsAtUntil">Whether <c>until</c> ends the statement list.</param>
+        internal void EndStatementList(bool endsAtUntil)
+        {
+            CurrentFrame.CurrentBlock.EndStatementList(endsAtUntil);
         }
     }
 }

@@ -493,6 +493,9 @@ using NovaSharp;
 
         [Test]
         [AllLuaVersions]
+        // Shared runtime state touched by tests running in parallel can charge a one-off
+        // allocation (664 B on Linux) to the measuring thread; serial runs measure 0 B.
+        [global::TUnit.Core.NotInParallel]
         public async Task GeneratedMethodCallsAndReadsDoNotAllocate(LuaCompatibilityVersion version)
         {
             GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);

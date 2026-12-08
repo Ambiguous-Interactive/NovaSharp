@@ -25,10 +25,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                     break;
                 }
 
-                // Per Lua 5.4 §3.5: snapshot var count before statement parsing
-                // so we know which locals were added by this statement.
-                lcontext.Scope.BeforeStatement();
-
                 Statement s = CreateStatement(lcontext, out bool forceLast);
                 _statements.Add(s);
 
@@ -44,6 +40,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                     break;
                 }
             }
+
+            lcontext.Scope.EndStatementList(lcontext.Lexer.Current.type == TokenType.Until);
 
             // eat away all superfluous ';'s
             while (lcontext.Lexer.Current.type == TokenType.SemiColon)

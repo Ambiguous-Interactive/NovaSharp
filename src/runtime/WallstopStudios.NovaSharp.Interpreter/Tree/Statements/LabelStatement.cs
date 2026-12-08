@@ -35,37 +35,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         public Token NameToken { get; private set; }
 
         /// <summary>
-        /// Number of locals defined before the label.
-        /// </summary>
-        internal int DefinedVarsCount { get; private set; }
-
-        /// <summary>
         /// Gets how many locals the declaring block defined before this label, counting
         /// redeclarations of the same name; they occupy the block's first slots.
         /// </summary>
         internal int LocalsBeforeLabel { get; private set; }
 
         /// <summary>
-        /// Last variable defined before the label (used for goto validation).
+        /// Gets how many of the declaring block's locals are in scope at the label: those
+        /// declared before it, or none when the label is last in the block (Lua 5.4 §3.5), so a
+        /// forward <c>goto</c> from the same block may skip the block's later locals.
         /// </summary>
-        internal string LastDefinedVarName { get; private set; }
+        internal int LocalsInScope
+        {
+            get { return _isLastInBlock ? 0 : LocalsBeforeLabel; }
+        }
 
-        /// <summary>
-        /// Effective number of locals in scope at this label, accounting for the void statement rule.
-        /// </summary>
-        /// <remarks>
-        /// Per Lua 5.4 §3.5, local scope ends at the "last non-void statement" of a block.
-        /// If this label is at the end of a block (followed only by void statements),
-        /// this will be less than <see cref="DefinedVarsCount"/>.
-        /// </remarks>
-        internal int EffectiveDefinedVarsCount { get; private set; }
-
-        /// <summary>
-        /// Effective last variable name in scope at this label, accounting for the void statement rule.
-        /// </summary>
-        internal string EffectiveLastDefinedVarName { get; private set; }
-
-        private bool _effectiveVarsSet;
+        private bool _isLastInBlock;
 
         private readonly List<GotoStatement> _gotos = new();
         private RuntimeScopeBlock _stackFrame;
@@ -84,44 +69,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
             SourceRef = NameToken.GetSourceRef();
             Label = NameToken.text;
 
-            lcontext.Scope.DefineLabel(this, lcontext.Script.Options.CompatibilityVersion);
+            lcontext.Scope.DefineLabel(this);
         }
 
         /// <summary>
-        /// Records how many locals existed when the label was declared.
+        /// Marks the label as followed only by void statements up to the end of its block, so it
+        /// lies outside the scope of the block's locals.
         /// </summary>
-        /// <param name="definedVarsCount">Number of locals active at the label site.</param>
-        /// <param name="lastDefinedVarsName">Most recently defined local name.</param>
-        internal void SetDefinedVars(int definedVarsCount, string lastDefinedVarsName)
+        internal void MarkLastInBlock()
         {
-            DefinedVarsCount = definedVarsCount;
-            LastDefinedVarName = lastDefinedVarsName;
-
-            // By default, effective vars equals defined vars.
-            // This may be adjusted later by SetEffectiveVars if the label
-            // is at the end of a block (followed only by void statements).
-            if (!_effectiveVarsSet)
-            {
-                EffectiveDefinedVarsCount = definedVarsCount;
-                EffectiveLastDefinedVarName = lastDefinedVarsName;
-            }
-        }
-
-        /// <summary>
-        /// Sets the effective scope for this label when it's at the end of a block.
-        /// </summary>
-        /// <param name="effectiveVarsCount">Number of locals in scope at the last non-void statement.</param>
-        /// <param name="effectiveVarsName">Name of the last local at the last non-void statement.</param>
-        /// <remarks>
-        /// Per Lua 5.4 §3.5, if a label is followed only by void statements (other labels, semicolons)
-        /// until the end of the block, the scope of locals declared before the label does not extend
-        /// to the label position.
-        /// </remarks>
-        internal void SetEffectiveVars(int effectiveVarsCount, string effectiveVarsName)
-        {
-            EffectiveDefinedVarsCount = effectiveVarsCount;
-            EffectiveLastDefinedVarName = effectiveVarsName;
-            _effectiveVarsSet = true;
+            _isLastInBlock = true;
         }
 
         /// <summary>

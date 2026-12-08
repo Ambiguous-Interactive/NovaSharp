@@ -111,8 +111,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
 
             foreach (KeyValuePair<Expression, Expression> kvp in _ctorArgs)
             {
-                kvp.Key.Compile(bc);
-                kvp.Value.Compile(bc);
+                kvp.Key.CompileScalar(bc);
+                kvp.Value.CompileScalar(bc);
                 bc.EmitTblInitN();
             }
 

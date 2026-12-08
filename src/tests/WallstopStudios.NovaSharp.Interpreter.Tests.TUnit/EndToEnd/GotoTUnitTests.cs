@@ -295,6 +295,184 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task LabelsAtTheEndOfABlockAreOutsideItsLocals(LuaCompatibilityVersion version)
+        {
+            // A label followed only by void statements up to `end`, `else`, `elseif`, or the end
+            // of the chunk is outside the scope of the block's locals (Lua 5.4 §3.5), so the
+            // `goto continue` idiom may jump past them. The expected summary is reference output.
+            Script script = new(version, CoreModulePresets.Complete);
+            string summary = script
+                .DoString(
+                    @"
+local out = {}
+local i = 0
+while i < 2 do
+  i = i + 1
+  if i == 1 then goto continue end
+  local x = i
+  out[#out + 1] = 'while' .. x
+  ::continue::
+end
+for j = 1, 3 do
+  if j == 2 then goto skip end
+  local y = j * 10
+  out[#out + 1] = 'for' .. y
+  ::skip::
+end
+for _, k in ipairs({ 'p', 'q' }) do
+  if k == 'p' then goto next_item end
+  local z = k
+  out[#out + 1] = 'in' .. z
+  ::next_item::
+end
+local n = 0
+repeat
+  n = n + 1
+  do
+    if n == 1 then goto inner end
+    local w = n
+    out[#out + 1] = 'do' .. w
+    ::inner::
+  end
+until n >= 2
+if n > 0 then
+  if n > 1 then goto then_end end
+  local t = n
+  out[#out + 1] = 'then' .. t
+  ::then_end::
+else
+  out[#out + 1] = 'else'
+end
+do
+  if n > 1 then goto voids end
+  local v = n
+  out[#out + 1] = 'void' .. v
+  ::voids:: ;
+  ::more:: ; ;
+end
+local function body(flag)
+  if flag then goto done end
+  local b = 'body'
+  out[#out + 1] = b
+  ::done::
+end
+body(true)
+body(false)
+local chunk = load('goto fin local m = 1 print(m) ::fin::')
+out[#out + 1] = 'chunk' .. tostring(chunk ~= nil)
+local summary = table.concat(out, ' ')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            await Assert
+                .That(summary)
+                .IsEqualTo("while2 for10 for30 inq do2 body chunktrue")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task JumpsIntoALocalScopeNameTheFirstLocalEntered(
+            LuaCompatibilityVersion version
+        )
+        {
+            // A label before `until`, or followed by a statement, stays in the scope of earlier
+            // locals even when a later label ends the block. Lua 5.5 drops "local" from the
+            // message. The script compares only the message, because #334 tracks NovaSharp's
+            // error positions.
+            Script script = new(version, CoreModulePresets.Complete);
+            string summary = script
+                .DoString(
+                    @"
+local function compile(source)
+  local chunk, err = load(source)
+  if chunk then return 'ok' end
+  return string.match(err, [[<goto .-'[^']*']])
+end
+local out = {
+  compile('local i = 0 repeat i = i + 1 if i == 1 then goto cont end local x = i ::cont:: until i >= 2'),
+  compile('do goto a local x = 1 ::a:: print(x) ::b:: end'),
+  compile('do goto a local first = 1 local second = 2 ::a:: print(first, second) end'),
+  compile('do do goto a end local x = 1 ::a:: print(x) end'),
+  compile('do goto a local c = 1 ::a:: ; ::b:: return c end'),
+}
+local summary = table.concat(out, ' | ')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            string scope =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua55
+                    ? "scope of"
+                    : "scope of local";
+            string expected =
+                $"<goto cont> at line 1 jumps into the {scope} 'x'"
+                + $" | <goto a> at line 1 jumps into the {scope} 'x'"
+                + $" | <goto a> at line 1 jumps into the {scope} 'first'"
+                + $" | <goto a> at line 1 jumps into the {scope} 'x'"
+                + $" | <goto a> at line 1 jumps into the {scope} 'c'";
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task JumpsToAnEndLabelCloseOnlyTheLocalsTheyPassed(
+            LuaCompatibilityVersion version
+        )
+        {
+            // A to-be-closed local the jump skips is never initialized, so the block's exit must
+            // not close it, nor a stale value left in its slot by an earlier iteration or block.
+            Script script = new(version, CoreModulePresets.Complete);
+            string summary = script
+                .DoString(
+                    @"
+local log = {}
+local function closer(name)
+  return setmetatable({}, { __close = function() log[#log + 1] = name end })
+end
+for i = 1, 3 do
+  if i == 2 then goto continue end
+  local c <close> = closer('loop' .. i)
+  log[#log + 1] = 'body' .. i
+  ::continue::
+end
+do local a <close> = closer('a') end
+do
+  if #log > 0 then goto skip end
+  local b <close> = closer('b')
+  log[#log + 1] = 'unreached'
+  ::skip::
+end
+do
+  local outer <close> = closer('outer')
+  do
+    local inner <close> = closer('inner')
+    if inner then goto finish end
+  end
+  local after <close> = closer('after')
+  log[#log + 1] = 'unreached'
+  ::finish::
+end
+local summary = table.concat(log, ' ')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            await Assert
+                .That(summary)
+                .IsEqualTo("body1 loop1 body3 loop3 a inner outer")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public void LabelInBlockWithoutLocalsKeepsEnclosingLocals(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);

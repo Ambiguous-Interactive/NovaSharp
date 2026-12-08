@@ -98,7 +98,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
             ScriptLoadingContext context = new(script)
             {
                 Source = source,
-                Scope = new BuildTimeScope(),
+                Scope = new BuildTimeScope(script.CompatibilityVersion),
                 Lexer = new Lexer(source.SourceId, code, true, script.CompatibilityVersion),
             };
             context.Scope.PushFunction(new DummyClosureBuilder(), hasVarArgs: false);
