@@ -531,19 +531,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             Script script = new Script(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
                 """
-                local position = string.gsub('abc', '()b', '%1')
-                local embedded = string.gsub('a\0bc', '%z', 'Z')
-                local ordered = string.gsub('hello', '(h)(e)', '%0%2%1')
-                local whole = string.gsub('abc', '%w', '%0%0')
-                return position, embedded, ordered, whole
+                local position, positionCount = string.gsub('abc', '()b', '%1')
+                local embedded, embeddedCount = string.gsub('a\0bc', '%z', 'Z')
+                local ordered, orderedCount = string.gsub('hello', '(h)(e)', '%0%2%1')
+                local whole, wholeCount = string.gsub('abc', '%w', '%0%0')
+                return position, positionCount, embedded, embeddedCount,
+                    ordered, orderedCount, whole, wholeCount
                 """
             );
 
-            await Assert.That(result.Tuple.Length).IsEqualTo(4).ConfigureAwait(false);
+            await Assert.That(result.Tuple.Length).IsEqualTo(8).ConfigureAwait(false);
             await Assert.That(result.Tuple[0].String).IsEqualTo("a2c").ConfigureAwait(false);
-            await Assert.That(result.Tuple[1].String).IsEqualTo("aZbc").ConfigureAwait(false);
-            await Assert.That(result.Tuple[2].String).IsEqualTo("heehllo").ConfigureAwait(false);
-            await Assert.That(result.Tuple[3].String).IsEqualTo("aabbcc").ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].String).IsEqualTo("aZbc").ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].String).IsEqualTo("heehllo").ConfigureAwait(false);
+            await Assert.That(result.Tuple[5].Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].String).IsEqualTo("aabbcc").ConfigureAwait(false);
+            await Assert.That(result.Tuple[7].Number).IsEqualTo(3d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -562,6 +567,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             LuaValue nulMatch = script.DoString("return string.match('a\\0b', 'a\\0b')");
             LuaValue graphicalFind = script.DoString("return string.find('a', '%g')");
             LuaValue literalGraphicalFind = script.DoString("return string.find('g', '%g')");
+            LuaValue escapedNul = script.DoString(
+                "local ok, v = pcall(string.match, string.char(0), '%' .. string.char(0)) "
+                    + "if not ok then return 'ERR' end return string.format('%02x', string.byte(v))"
+            );
+            LuaValue balancedNul = script.DoString(
+                "local ok, v = pcall(string.match, string.char(0) .. 'x' .. string.char(1), "
+                    + "'%b' .. string.char(0) .. string.char(1)) "
+                    + "if not ok then return 'ERR' end return string.format('%02x%02x%02x', "
+                    + "string.byte(v, 1), string.byte(v, 2), string.byte(v, 3))"
+            );
+            LuaValue rangeNul = script.DoString(
+                "local ok, a, b = pcall(string.find, string.char(1), "
+                    + "'[' .. string.char(0) .. '-' .. string.char(5) .. ']') "
+                    + "if not ok then return 'ERR' end return a .. ',' .. b"
+            );
+            LuaValue gsubNul = script.DoString(
+                "local ok, v, n = pcall(string.gsub, 'a' .. string.char(0) .. 'b', "
+                    + "'%' .. string.char(0), 'X') "
+                    + "if not ok then return 'ERR' end return string.format('%02x%02x%02x', "
+                    + "string.byte(v, 1), string.byte(v, 2), string.byte(v, 3)) .. ',' .. n"
+            );
 
             await Assert.That(lenPlusOne.Tuple[0].Number).IsEqualTo(3d).ConfigureAwait(false);
             await Assert.That(lenPlusOne.Tuple[1].Number).IsEqualTo(2d).ConfigureAwait(false);
@@ -586,6 +612,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                     .ConfigureAwait(false);
                 await Assert.That(graphicalFind.IsNil).IsTrue().ConfigureAwait(false);
                 await Assert.That(nulMatch.String).IsEqualTo("a").ConfigureAwait(false);
+                await Assert.That(escapedNul.String).IsEqualTo("ERR").ConfigureAwait(false);
+                await Assert.That(balancedNul.String).IsEqualTo("ERR").ConfigureAwait(false);
+                await Assert.That(rangeNul.String).IsEqualTo("ERR").ConfigureAwait(false);
+                await Assert.That(gsubNul.String).IsEqualTo("ERR").ConfigureAwait(false);
             }
             else
             {
@@ -597,7 +627,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                     .IsEqualTo(1d)
                     .ConfigureAwait(false);
                 await Assert.That(nulMatch.String).IsEqualTo("a\0b").ConfigureAwait(false);
+                await Assert.That(escapedNul.String).IsEqualTo("00").ConfigureAwait(false);
+                await Assert.That(balancedNul.String).IsEqualTo("007801").ConfigureAwait(false);
+                await Assert.That(rangeNul.String).IsEqualTo("1,1").ConfigureAwait(false);
+                await Assert.That(gsubNul.String).IsEqualTo("615862,1").ConfigureAwait(false);
             }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringPatternCaptureErrorsFollowVersionWording(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            LuaValue gsubError = script.DoString(
+                "local ok, e = pcall(string.gsub, 'a', 'a', '%9') return tostring(e)"
+            );
+            LuaValue backrefError = script.DoString(
+                "local ok, e = pcall(string.match, 'a', '%1') return tostring(e)"
+            );
+
+            LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
+            string expectedGsub =
+                resolved >= LuaCompatibilityVersion.Lua53
+                    ? "invalid capture index %9"
+                    : "invalid capture index";
+            string expectedBackref =
+                resolved >= LuaCompatibilityVersion.Lua52
+                    ? "invalid capture index %1"
+                    : "invalid capture index";
+
+            await Assert.That(gsubError.String).IsEqualTo(expectedGsub).ConfigureAwait(false);
+            await Assert.That(backrefError.String).IsEqualTo(expectedBackref).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

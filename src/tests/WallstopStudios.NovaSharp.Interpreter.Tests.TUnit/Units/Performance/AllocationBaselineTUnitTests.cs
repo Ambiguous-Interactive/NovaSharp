@@ -185,7 +185,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                     funcFriendlyName: "allocation_string_gsub"
                 )
             );
-            LuaValue stringGsubArgument = LuaValue.NewString(
+            LuaValue stringPatternSource = LuaValue.NewString(
                 "id1=value1; id2=value2; id3=value3; "
             );
 
@@ -301,7 +301,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 StringGsubBudgetBytesPerOperation,
                 () =>
                 {
-                    double length = stringGsub.ExecuteNumber(stringGsubArgument);
+                    double length = stringGsub.ExecuteNumber(stringPatternSource);
                     if (length != 27d)
                     {
                         throw new InvalidOperationException(
@@ -316,7 +316,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 StringFindBudgetBytesPerOperation,
                 () =>
                 {
-                    LuaValue result = stringFind.ExecuteValues(stringGsubArgument);
+                    LuaValue result = stringFind.ExecuteValues(stringPatternSource);
                     if (!result.IsNil)
                     {
                         throw new InvalidOperationException(

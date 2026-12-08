@@ -108,6 +108,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             public int matchdepth; /* control for recursive depth (to avoid C stack overflow) */
             public CharPtr srcInit; /* init of source string */
             public CharPtr srcEnd; /* end (`\0') of source string */
+            public int patternEnd; /* end index in the pattern string */
             public LuaState l;
             public bool isLua51;
             public int level; /* total number of captures (finished or unfinished) */
@@ -123,6 +124,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 matchdepth = 0;
                 srcInit = CharPtr.Null;
                 srcEnd = CharPtr.Null;
+                patternEnd = 0;
                 l = null!;
                 isLua51 = false;
                 level = 0;
@@ -169,7 +171,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             l -= '1';
             if (l < 0 || l >= ms.level || ms.capture[l].len == CAP_UNFINISHED)
             {
-                return LuaLError(ms.l, "invalid capture index {0}", l + 1);
+                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                    ms.l.ExecutionContext.Script.CompatibilityVersion
+                );
+                if (version >= LuaCompatibilityVersion.Lua52)
+                {
+                    return LuaLError(ms.l, "invalid capture index %{0}", l + 1);
+                }
+
+                return LuaLError(ms.l, "invalid capture index");
             }
 
             return l;
@@ -198,7 +208,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             {
                 case L_ESC:
                 {
-                    if (p[0] == '\0')
+                    if (p.index >= ms.patternEnd)
                     {
                         LuaLError(
                             ms.l,
@@ -217,7 +227,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
                     do
                     { /* look for a `]' */
-                        if (p[0] == '\0')
+                        if (p.index >= ms.patternEnd)
                         {
                             LuaLError(
                                 ms.l,
@@ -227,7 +237,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
                         c = p[0];
                         p = p.Next();
-                        if (c == L_ESC && p[0] != '\0')
+                        if (c == L_ESC && p.index < ms.patternEnd)
                         {
                             p = p.Next(); /* skip escapes (e.g. `%]') */
                         }
@@ -342,7 +352,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         private static CharPtr Matchbalance(MatchState ms, CharPtr s, CharPtr p)
         {
-            if ((p[0] == 0) || (p[1] == 0))
+            if (p.index + 1 >= ms.patternEnd)
             {
                 LuaLError(ms.l, "unbalanced pattern");
             }
@@ -489,6 +499,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             p = new CharPtr(p);
 
             init: /* using goto's to optimize tail recursion */
+            if (p.index >= ms.patternEnd)
+            {
+                return s; /* end of pattern */
+            }
+
             switch (p[0])
             {
                 case '(':
@@ -627,13 +642,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         }
                     }
                 }
-                case '\0':
-                { /* end of pattern */
-                    return s; /* match succeeded */
-                }
                 case '$':
                 {
-                    if (p[1] == '\0') /* is the `$' the last char in pattern? */
+                    if (p.index + 1 >= ms.patternEnd) /* is the `$' the last char? */
                     {
                         return (s == ms.srcEnd) ? s : CharPtr.Null; /* check end of string */
                     }
@@ -745,6 +756,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 }
                 else
                 {
+                    LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                        ms.l.ExecutionContext.Script.CompatibilityVersion
+                    );
+                    if (version >= LuaCompatibilityVersion.Lua53)
+                    {
+                        LuaLError(ms.l, "invalid capture index %{0}", i + 1);
+                    }
+
                     LuaLError(ms.l, "invalid capture index");
                 }
             }
@@ -843,6 +862,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     ms.matchdepth = MAXCCALLS;
                     ms.srcInit = s;
                     ms.srcEnd = s + l1;
+                    ms.patternEnd = p.text.Length;
                     do
                     {
                         CharPtr res;
@@ -908,6 +928,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = s;
                 ms.srcEnd = s + ls;
+                ms.patternEnd = p.text.Length;
                 for (src = s + auxdata.pos; src <= ms.srcEnd; src = src.Next())
                 {
                     CharPtr e;
@@ -1026,6 +1047,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 {
                     s.AppendTo(b.StringBuilder, e - s); /* add whole match */
                     return;
+                }
+
+                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                    ms.l.ExecutionContext.Script.CompatibilityVersion
+                );
+                if (version >= LuaCompatibilityVersion.Lua53)
+                {
+                    LuaLError(ms.l, "invalid capture index %{0}", i + 1);
                 }
 
                 LuaLError(ms.l, "invalid capture index");
@@ -1147,7 +1176,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             MatchState ms = RentMatchState();
             try
             {
-                LuaLBuffer b = new(l, (int)srcl + 16);
+                LuaLBuffer b = new(l, Math.Min((int)srcl + 16, 4096));
                 LuaLArgCheck(
                     l,
                     tr == LuaTypeNumber
@@ -1164,6 +1193,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = src;
                 ms.srcEnd = src + srcl;
+                ms.patternEnd = p.text.Length;
                 CharPtr lastMatch = CharPtr.Null;
                 bool skipRepeatedEmpty = version >= LuaCompatibilityVersion.Lua53;
                 while (n < maxS)
@@ -1217,17 +1247,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         private static string PatchPattern(string pattern, LuaCompatibilityVersion version)
         {
-            int nul = pattern.IndexOf('\0', StringComparison.Ordinal);
-            if (nul < 0)
+            if (version != LuaCompatibilityVersion.Lua51)
             {
+                // Lua 5.2+ match against the pattern length, so embedded NULs stay literal.
                 return pattern;
             }
 
-            // Lua 5.1's matcher stops at the first NUL in a pattern; Lua 5.2+ treat it as a
-            // literal byte, which the independent match state spells without a NUL terminator.
-            return version == LuaCompatibilityVersion.Lua51
-                ? pattern.Substring(0, nul)
-                : pattern.Replace("\0", "%z", StringComparison.Ordinal);
+            // Lua 5.1's matcher stops at the first NUL in a pattern.
+            int nul = pattern.IndexOf('\0', StringComparison.Ordinal);
+            return nul < 0 ? pattern : pattern.Substring(0, nul);
         }
     }
 }

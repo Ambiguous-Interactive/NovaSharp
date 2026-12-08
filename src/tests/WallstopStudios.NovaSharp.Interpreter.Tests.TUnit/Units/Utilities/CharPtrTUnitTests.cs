@@ -132,6 +132,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Utilities
         }
 
         [global::TUnit.Core.Test]
+        public async Task AppendToClampsOverrunAndRejectsANullView()
+        {
+            StringBuilder builder = new();
+            CharPtr view = new("abc");
+
+            view.AppendTo(builder, 100);
+
+            await Assert.That(builder.ToString()).IsEqualTo("abc").ConfigureAwait(false);
+            Assert.Throws<InvalidOperationException>(() => CharPtr.Null.AppendTo(builder, 1));
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task NullViewStringifiesAsEmpty()
+        {
+            await Assert
+                .That(CharPtr.Null.ToString())
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CharPtr.Null.ToString(3))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task NullInputsAndOperatorsFollowExistingContracts()
         {
             await Assert.That(CharPtr.FromString(null).IsNull).IsTrue().ConfigureAwait(false);

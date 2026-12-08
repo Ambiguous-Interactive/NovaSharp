@@ -65,6 +65,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     /// As with the original C pointers, reading at or past the end yields <c>'\0'</c>; embedded
     /// NUL characters are ordinary characters. All views derived from one pointer share the same
     /// string, which is what pointer subtraction and ordering assume.
+    /// <para>
+    /// Arithmetic and navigation on <see cref="Null"/> keep the null backing and do not throw;
+    /// callers must not dereference or append from such a view. <see cref="ToString()"/> and
+    /// <see cref="ToString(int)"/> return an empty string for a null view, matching the old array
+    /// pointer. <see cref="AppendTo"/> rejects a null view.
+    /// </para>
     /// </remarks>
     internal readonly struct CharPtr : IEquatable<CharPtr>
     {
@@ -340,6 +346,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
             if (builder == null)
             {
                 throw new ArgumentNullException(nameof(builder));
+            }
+
+            if (text == null)
+            {
+                throw new InvalidOperationException("Cannot append from a null CharPtr.");
             }
 
             int start = index;

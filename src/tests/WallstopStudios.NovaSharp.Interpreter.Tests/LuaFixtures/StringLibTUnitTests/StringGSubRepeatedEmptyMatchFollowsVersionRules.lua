@@ -1,7 +1,7 @@
 -- @lua-versions: 5.1+
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:605
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:667
 -- @test: StringLibTUnitTests.StringGSubRepeatedEmptyMatchFollowsVersionRules
 local a, ac = string.gsub('a', 'a*', 'X')
 local b, bc = string.gsub('abc', 'a*', 'X')

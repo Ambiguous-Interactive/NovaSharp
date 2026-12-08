@@ -86,7 +86,8 @@ covered.
 ## Baselines
 
 Measured 2026-12-01 on .NET 8.0.x, Linux x64, with identical values across Lua
-5.1 through 5.5. Session 241 removed the per-context allocation and the initial
+5.1 through 5.5. Session 270 added the `StringGsub` and `StringFind` gates on
+2026-12-08 on the same host. Session 241 removed the per-context allocation and the initial
 VM stack reservations; session 242 removed the per-step resume-argument and
 status tuple arrays. A multi-value yield still owns one result tuple for
 concurrency safety: coroutine creation measured 592 B/op, warmed single-value

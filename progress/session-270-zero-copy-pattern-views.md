@@ -121,7 +121,7 @@ The allocation gates now cover the pattern path:
   - `StringGMatchRepeatedEmptyMatchFollowsVersionRules` covers #364 for
     `gmatch` on the same 5.1/5.2 and 5.3+ split.
   - `StringGMatchInitPastEndYieldsNoMatches` covers the 5.4+ `gmatch` init.
-- **Fixtures.** Five hand-authored fixtures were added under
+- **Fixtures.** Six hand-authored fixtures were added under
   `LuaFixtures/StringLibTUnitTests/` because the corpus extractor still skips
   raw-string `DoString` snippets (#266). `run-lua-fixtures-fast.sh` and
   `compare-lua-outputs.py --enforce` pass on 5.1, 5.2, 5.3, and 5.5 (2,730
@@ -129,7 +129,7 @@ The allocation gates now cover the pattern path:
   `OperationsUseVersionedIndexingAndLength` and
   `GenericForClosingValueFollowsLexicalExitOrder`, where the local `lua5.4`
   (5.4.4) fails and CI's 5.4.7 passes, as in sessions 267–269.
-- **Tests.** Full TUnit suite: 17,013 passed, 0 failed. `./scripts/build/quick.sh
+- **Tests.** Full TUnit suite: 17,025 passed, 0 failed. `./scripts/build/quick.sh
   --all` succeeds with 0 warnings. CSharpier is clean on the changed files.
   `bash ./scripts/dev/pre-commit.sh` completes successfully.
 - **CharPtr tests.** The pointer tests now cover the string contract: terminator
@@ -138,13 +138,38 @@ The allocation gates now cover the pattern path:
 
 ## Adversarial review
 
-The main-thread adversarial pass re-read the pointer contract against every
-caller, checked the version boundaries, and extended the differential matrix to
-`gmatch`. That extension found the Lua 5.3+ repeated-empty half of
-[#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364); the fix
-and its regression fixture are included. The 28,521-case pattern matrix, the
-160-case `gmatch` matrix, and the 2,730-snippet corpus are the independent
-oracle for the result.
+The main-thread pass extended the differential matrix to `gmatch`, which found
+and fixed the Lua 5.3+ repeated-empty half of
+[#364](https://github.com/Ambiguous-Interactive/NovaSharp/issues/364). An
+independent reviewer then re-ran the build, the full suite, all five versions of
+the six new fixtures, and its own differential matrices. Its findings and the
+fixes in the same branch:
+
+- **P1, `PatchPattern` syntax rewrite.** Rewriting an embedded NUL to `%z`
+  changed `%\0`, `%b\0\1`, and `[\0-\5]` on Lua 5.2+. The matcher is now
+  pattern-length aware (`MatchState.patternEnd`); 5.2+ patterns keep their
+  bytes and 5.1 still stops at the first NUL. The new
+  `StringPatternInitAndEmbeddedNulFollowVersionRules` cases cover all three
+  forms, plus `gsub('a\0b', '%\0', 'X')`.
+- **P2, eager result buffer.** The `gsub` builder hint is capped at 4,096 chars,
+  so a huge subject with a shrinking replacement cannot allocate a full-size
+  buffer up front.
+- **P2, capture-error wording.** 5.2+ now say `invalid capture index %1` in
+  `check_capture`, and 5.3+ say `invalid capture index %9` for a replacement.
+  New `StringPatternCaptureErrorsFollowVersionWording` and its fixture pin the
+  split.
+- **P3, `CharPtr` null contract.** Arithmetic on a null view is documented as
+  unsupported, `AppendTo` rejects it, and `ToString` keeps returning empty.
+  `AppendToClampsOverrunAndRejectsANullView` and `NullViewStringifiesAsEmpty`
+  cover the contract.
+- **P3, metadata.** Fixture `@source` lines were refreshed; the allocation-gate
+  doc records the 2026-12-08 gates, and the stale KopiLua allocation audit has
+  a session-270 status note.
+- **P4, tests.** The gsub test now asserts substitution counts, and the fixture
+  avoids printing a raw NUL.
+
+The 28,521-case pattern matrix, the 160-case `gmatch` matrix, and the
+2,730-snippet corpus are the independent oracle for the result.
 
 ## Follow-ups
 
