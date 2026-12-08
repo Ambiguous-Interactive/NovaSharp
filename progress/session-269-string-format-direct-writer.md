@@ -198,6 +198,13 @@ It found:
   fixtures already did. The printed parts use only behavior that C defines.
   The NaN padding check formats both signs and sorts them, so it passes
   whichever sign the host gives `0/0`.
+- **PR CI on macOS and Windows found two more.**
+  - Before Lua 5.4, `%05s` printed `00001` on macOS and Windows, because C
+    leaves the `0` flag undefined for `%s`. It is now returned, not printed.
+  - The Windows reference builds Lua 5.3+ as C89. Its `%a` fallback rejects
+    modifiers, so the `%a` test now calls through `pcall`.
+
+  The reviewer flagged the same two, independently.
 - **Two crashes past `pcall` that `main` shares.** A non-callable `__tostring`
   escapes `pcall(tostring, x)` ([#392](https://github.com/Ambiguous-Interactive/NovaSharp/issues/392)),
   and a `__tostring` that calls `string.format('%s', self)` overflows the .NET

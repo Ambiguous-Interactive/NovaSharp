@@ -235,8 +235,10 @@ return summary
             LuaValue result = script.DoString(
                 @"
 -- C leaves the %a leading digit and subnormal form to the library, so the text is returned, not printed.
-return string.format('%.0a|%.1a|%.1a|%.1a|%a|%.2a|%010a|%-+10A|%#.0a|%.3a',
+-- Lua built as C89, like the Windows reference, rejects %a modifiers, so the call is protected.
+local ok, text = pcall(string.format, '%.0a|%.1a|%.1a|%.1a|%a|%.2a|%010a|%-+10A|%#.0a|%.3a',
   1.5, 1.03125, 1.09375, 1.99, 4.9e-324, 2 ^ -1074, 1.5, 0.5, 1, -1 / math.huge)
+return text
 "
             );
 
@@ -262,16 +264,20 @@ return string.format('%.0a|%.1a|%.1a|%.1a|%a|%.2a|%010a|%-+10A|%#.0a|%.3a',
 local function show(s)
   return (s:gsub('[^ -~]', function(c) return '<' .. c:byte() .. '>' end))
 end
-local out = {}
-for _, format in ipairs({ '%y', '%5y', '%-y', '%', '%5.c', '%#c', '%05s', '%1-d', '%123d', '%------d',
-  '%--------------------9f', '%#q', '%ld' }) do
-  local ok, message = pcall(string.format, format, 1)
-  local text = ok and ('ok:' .. message) or message:gsub(""'string%.format'"", ""'format'"")
-  out[#out + 1] = show(text)
+local function run(formats)
+  local out = {}
+  for _, format in ipairs(formats) do
+    local ok, message = pcall(string.format, format, 1)
+    local text = ok and ('ok:' .. message) or message:gsub(""'string%.format'"", ""'format'"")
+    out[#out + 1] = show(text)
+  end
+  return table.concat(out, ' | ')
 end
-local summary = table.concat(out, ' | ')
+local summary = run({ '%y', '%5y', '%-y', '%', '%5.c', '%#c', '%1-d', '%123d', '%------d',
+  '%--------------------9f', '%#q', '%ld' })
 print(summary)
-return summary
+-- C leaves the 0 flag undefined for %s, so before Lua 5.4 its padding depends on the C library: returned, not printed.
+return summary .. ' || ' .. run({ '%05s' })
 "
             );
 
@@ -281,13 +287,13 @@ return summary
                     version switch
                     {
                         LuaCompatibilityVersion.Lua51 =>
-                            "invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%' to 'format' | ok:    <1> | ok:<1> | ok:    1 | invalid option '%-' to 'format' | invalid format (width or precision too long) | invalid format (repeated flags) | invalid format (repeated flags) | ok:\"1\" | invalid option '%l' to 'format'",
+                            "invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%' to 'format' | ok:    <1> | ok:<1> | invalid option '%-' to 'format' | invalid format (width or precision too long) | invalid format (repeated flags) | invalid format (repeated flags) | ok:\"1\" | invalid option '%l' to 'format' || ok:    1",
                         LuaCompatibilityVersion.Lua52 =>
-                            "invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%<0>' to 'format' | ok:    <1> | ok:<1> | ok:    1 | invalid option '%-' to 'format' | invalid format (width or precision too long) | invalid format (repeated flags) | invalid format (repeated flags) | ok:\"1\" | invalid option '%l' to 'format'",
+                            "invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%<0>' to 'format' | ok:    <1> | ok:<1> | invalid option '%-' to 'format' | invalid format (width or precision too long) | invalid format (repeated flags) | invalid format (repeated flags) | ok:\"1\" | invalid option '%l' to 'format' || ok:    1",
                         LuaCompatibilityVersion.Lua53 =>
-                            "invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%<\\0>' to 'format' | ok:    <1> | ok:<1> | ok:    1 | invalid option '%-' to 'format' | invalid format (width or precision too long) | invalid format (repeated flags) | invalid format (repeated flags) | ok:1 | invalid option '%l' to 'format'",
+                            "invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%y' to 'format' | invalid option '%<\\0>' to 'format' | ok:    <1> | ok:<1> | invalid option '%-' to 'format' | invalid format (width or precision too long) | invalid format (repeated flags) | invalid format (repeated flags) | ok:1 | invalid option '%l' to 'format' || ok:    1",
                         _ =>
-                            "invalid conversion '%y' to 'format' | invalid conversion '%5y' to 'format' | invalid conversion '%-y' to 'format' | invalid conversion '%' to 'format' | invalid conversion specification: '%5.c' | invalid conversion specification: '%#c' | invalid conversion specification: '%05s' | invalid conversion specification: '%1-d' | invalid conversion specification: '%123d' | ok:1 | invalid format (too long) | specifier '%q' cannot have modifiers | invalid conversion '%l' to 'format'",
+                            "invalid conversion '%y' to 'format' | invalid conversion '%5y' to 'format' | invalid conversion '%-y' to 'format' | invalid conversion '%' to 'format' | invalid conversion specification: '%5.c' | invalid conversion specification: '%#c' | invalid conversion specification: '%1-d' | invalid conversion specification: '%123d' | ok:1 | invalid format (too long) | specifier '%q' cannot have modifiers | invalid conversion '%l' to 'format' || invalid conversion specification: '%05s'",
                     }
                 )
                 .ConfigureAwait(false);

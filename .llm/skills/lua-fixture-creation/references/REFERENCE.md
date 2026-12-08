@@ -95,7 +95,14 @@ following to the C# test instead of printing them:
   formats `%x` of -1 as `ffffffff`);
 - the sign of `0/0`;
 - NaN padding (Windows spells it `-nan(ind)`);
-- `%a` digits.
+- `%a` digits;
+- flag and conversion pairs that C leaves undefined, such as `0` with `%s`
+  (glibc pads with spaces, while macOS and MSVC pad with zeros).
+
+An error on one platform must also stay off the comparison. The Windows
+reference builds Lua 5.3+ as C89, and its `%a` fallback raises
+`modifiers for format '%a'/'%A' not implemented`, so call `%a` with any flag,
+width, or precision through `pcall`.
 
 For a NaN check that is the same on every host, format both `nan` and `-nan`
 and sort the two results.
