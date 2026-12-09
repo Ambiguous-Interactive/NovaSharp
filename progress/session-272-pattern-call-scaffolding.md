@@ -121,6 +121,10 @@ re-verified:
   `loop in gettable` text on Lua 5.1/5.2 and the 2000-hop limit and
   `'__index' chain too long; possible loop` text on Lua 5.3+. A 99/100/2000/2001
   chain fixture matches reference Lua 5.1–5.5 exactly.
+- **Yield control values.** A replacement function that yields now raises the
+  existing `CannotYield` error instead of leaking an internal `YieldRequest`
+  value into the invalid-replacement branch. The behavior test checks both a
+  yielding Lua closure and `coroutine.yield` passed directly as the replacement.
 - **Nested gsub.** The values fixture now runs a replacement function that calls
   `gsub` again, proving the pooled matcher state is usable recursively.
 

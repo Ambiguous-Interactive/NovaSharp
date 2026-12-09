@@ -1263,9 +1263,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             if (replacement.Type == DataType.Function || replacement.Type == DataType.ClrFunction)
             {
                 int n = PushCaptures(ms, s, e, 0);
-                value = executionContext
-                    .Script.CallLibraryValues(replacement, ms.context.results.AsSpan(0, n))
-                    .ToScalar();
+                LuaValue result = executionContext.Script.CallLibraryValues(
+                    replacement,
+                    ms.context.results.AsSpan(0, n)
+                );
+                if (result.Type == DataType.YieldRequest)
+                {
+                    throw ScriptRuntimeException.CannotYield();
+                }
+
+                value = result.ToScalar();
             }
             else if (replacement.Type == DataType.Table)
             {

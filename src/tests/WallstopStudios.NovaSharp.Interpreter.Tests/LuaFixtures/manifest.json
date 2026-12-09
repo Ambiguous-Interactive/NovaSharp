@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2218,
+  "total_snippets": 2219,
   "novasharp_only": 530,
-  "comparable": 1688,
+  "comparable": 1689,
   "by_version": {
-    "5.1": 1098,
-    "5.2": 820,
-    "5.3": 1074,
-    "5.4": 1191,
-    "5.5": 1240
+    "5.1": 1099,
+    "5.2": 821,
+    "5.3": 1075,
+    "5.4": 1192,
+    "5.5": 1241
   },
   "snippets": [
     {
@@ -24816,6 +24816,20 @@
       "path": "StringLibTUnitTests/StringGSubReplacementIndexChainFollowsVersionLimit.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:607",
       "test": "StringLibTUnitTests.StringGSubReplacementIndexChainFollowsVersionLimit",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringLibTUnitTests/StringGSubReplacementFunctionCannotYield.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:652",
+      "test": "StringLibTUnitTests.StringGSubReplacementFunctionCannotYield",
       "lua_versions": [
         "5.1",
         "5.2",

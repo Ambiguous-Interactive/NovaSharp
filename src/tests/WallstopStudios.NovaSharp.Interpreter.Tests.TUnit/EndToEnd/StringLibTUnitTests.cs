@@ -631,6 +631,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task StringGSubReplacementFunctionCannotYield(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local co = coroutine.create(function()
+                    local innerOk, innerErr = pcall(string.gsub, 'a', 'a', function()
+                        coroutine.yield('Y')
+                        return 'x'
+                    end)
+                    return innerOk, innerErr
+                end)
+                local resumed, innerOk, innerErr = coroutine.resume(co)
+                local outerOk, outerErr = pcall(string.gsub, 'a', 'a', coroutine.yield)
+                print(resumed, innerOk, tostring(innerErr):find('yield') ~= nil,
+                    outerOk, tostring(outerErr):find('yield') ~= nil)
+                return resumed, innerOk, innerErr, outerOk, outerErr
+                """;
+            LuaValue result = script.DoString(code);
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].String).Contains("yield").ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].String).Contains("yield").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public Task StringGSubReplacementValuesFollowVersionRules(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);
