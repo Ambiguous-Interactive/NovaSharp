@@ -16,7 +16,7 @@ Tests, Benchmarks, CSharpier, and pages passed on push.
 The goal named performance, architecture, and Unity compatibility. The PLAN's
 next measured A6 step after session 270 (zero-copy pattern views) was the
 `LuaState`/`LuaLBuffer` call scaffolding, then `..` chains. On this host the
-pattern probe already matched reference Lua 5.4 (`StringPatternOps` 346–366 µs
+pattern probe already matched reference Lua 5.4 (`StringPatternOps` 348–366 µs
 against 352 µs), while `StringConcatChains` was 52.8–53.2 µs against 21.9 µs
 (2.4x) and a fixed six-operand chain allocated four intermediate strings per
 iteration. Concatenation was the larger remaining gap, so this session took the
@@ -29,11 +29,13 @@ iteration. Concatenation was the larger remaining gap, so this session took the
   now detects the run when every operand is a string or number, builds the whole
   run with one `string.Concat` (2–4 operands) or one pooled `ZStringBuilder`,
   removes the operands, pushes one result, and skips the folded pair
-  instructions. Runs longer than 33 operands continue in another build.
-- **Metamethod chains stay pairwise.** If any operand is not a string or number,
-  the handler leaves the instruction stream alone and runs the original pairwise
-  path, so `__concat` order, yields, error values, and traceback lines are
-  unchanged. A fuzz matrix confirms the order against reference 5.1/5.3/5.5.
+  instructions. Runs longer than 34 operands continue in another build.
+- **Metamethod pairs stay pairwise.** If the current pair is not two
+  strings/numbers, the handler leaves that pair and the following instruction
+  stream alone and runs the original pairwise path, so `__concat` order, yields,
+  error values, and traceback lines are unchanged. A scalar suffix of the same
+  chain can still fuse once the metamethod result is on the stack. A fuzz matrix
+  confirms the order against reference 5.1/5.3/5.5.
 - **`string.Concat` replaces `ZString.Concat` for the two-to-four string
   overloads.** ZString's generic builder is slower for a known two-string
   concatenation (about 15 ns versus 7 ns for short strings in a standalone
@@ -105,8 +107,9 @@ against 47,512 B/op before the change.
   the block split, call adjustment, metamethod order, and the table-operand
   error.
 - **Formatting and builds.** `./scripts/build/quick.sh --all` succeeds,
-  CSharpier is clean on the changed files, and
-  `bash ./scripts/dev/pre-commit.sh` completes successfully.
+  CSharpier is clean on the changed files,
+  `bash scripts/packaging/build-unity-package.sh` builds the netstandard2.1
+  package, and `bash ./scripts/dev/pre-commit.sh` completes successfully.
 
 ## Adversarial review
 
@@ -118,8 +121,9 @@ TBD.
   scaffolding in `string.find`/`gsub`; it is tracked in
   [#398](https://github.com/Ambiguous-Interactive/NovaSharp/issues/398).
   `string.format` is at 3.1x native on this host and `..` chains are now at 2.0x.
-- A chain that reaches `__concat` still executes one pair per instruction; that
-  is required for metamethod order and yield behavior, not a missed fusion.
+- A chain that reaches `__concat` still executes the metamethod pair
+  pairwise; that is required for metamethod order and yield behavior. Scalar
+  suffixes of the same chain still fuse.
 - If number-heavy chains become the next bottleneck, write each number straight
   into the fused builder instead of calling `CastToString` for a temporary
   string. The growing result string dominates the current benchmark, so this

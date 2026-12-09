@@ -4430,9 +4430,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         /// <summary>
         /// Upper bound on the adjacent <see cref="OpCode.Concat"/> instructions folded into one
-        /// string build. A longer right-associative chain is built in blocks, which still avoids
-        /// the per-pair intermediate strings without letting one instruction scan an unbounded
-        /// instruction run while validating a mixed chain.
+        /// string build. The initial pair plus these extra steps covers at most 34 operands. A
+        /// longer right-associative chain is built in blocks, which still avoids the per-pair
+        /// intermediate strings without letting one instruction scan an unbounded instruction run
+        /// while validating a mixed chain.
         /// </summary>
         private const int MaxFusedConcatSteps = 32;
 
