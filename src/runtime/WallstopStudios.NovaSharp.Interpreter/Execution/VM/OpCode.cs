@@ -54,7 +54,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         JfOrPop = 32, // Peeks at the topmost value of the v-stack as a boolean. If false, it performs a jump, otherwise it removes the topmost value from the v-stack.
 
         // Operators
-        Concat = 33, // Concatenation of the two topmost operands on the v-stack. When the next instructions continue a right-associative chain of string/number operands, the handler builds the whole run once and skips the folded pair instructions; a chain that can reach __concat stays pairwise.
+        Concat = 33, // Concatenation of the two topmost operands on the v-stack. When the next instructions continue a right-associative run of string/number operands, the handler builds that run once and skips the folded pair instructions; a pair that can reach __concat stays pairwise, while scalar sub-runs still fuse.
         LessEq = 34, // Compare <= of the two topmost operands on the v-stack
         Less = 35, // Compare < of the two topmost operands on the v-stack
         Eq = 36, // Compare == of the two topmost operands on the v-stack

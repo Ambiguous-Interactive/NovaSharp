@@ -85,10 +85,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// runs; a to-be-closed body local adds the per-iteration scope instructions that
         /// register and close it. Entering a block costs nothing when neither it nor its nested
         /// blocks declare locals, and leaving one costs nothing when it declares none of its own.
-        /// A scalar <c>..</c> chain is charged per fused build rather than per pair; one build
-        /// covers up to 34 operands and a longer chain continues in another build. A pair that
-        /// reaches a <c>__concat</c> metamethod is charged pairwise at that point, while a scalar
-        /// suffix of the same chain can still fuse after the metamethod result is on the stack.
+        /// A scalar <c>..</c> chain is charged per fused build rather than per pair when no
+        /// instruction budget or <c>AutoYieldCounter</c> is active; under those host controls
+        /// fusion is disabled so every pair remains one instruction. One build covers up to 34
+        /// operands and a longer chain continues in another build. A pair that reaches a
+        /// <c>__concat</c> metamethod is charged pairwise at that point, while a scalar suffix of
+        /// the same chain can still fuse after the metamethod result is on the stack.
         /// </remarks>
         public long MaxInstructions
         {

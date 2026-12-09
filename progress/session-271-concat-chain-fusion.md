@@ -41,6 +41,11 @@ iteration. Concatenation was the larger remaining gap, so this session took the
 - **A debugger sees every Concat.** Fusion is disabled while a debugger is
   attached, matching the comparison-coercion elision rule in
   `PushComparisonResult`, so bytecode stepping still visits every folded pair.
+- **Host controls keep exact accounting.** Fusion is also disabled while a
+  sandbox instruction budget or an active `AutoYieldCounter` reads the loop's
+  per-instruction counter. `MaxInstructions` and auto-yield therefore retain
+  the pre-fusion instruction counts; the documented fused charge applies only
+  when neither control is active.
 - **Instruction accounting is documented.** `SandboxOptions.MaxInstructions`
   now says a scalar `..` chain is charged per fused build, not per pair.
 - **Allocation gate.** `StringConcatChain` measures 256 six-operand builds and
@@ -78,14 +83,16 @@ against 47,512 B/op before the change.
 
 ## Verification
 
-- **Full TUnit suite.** 17,030 passed, 0 failed.
+- **Full TUnit suite.** 17,035 passed, 0 failed.
 - **Differential concat fuzz.** 600 generated expressions per version across
   literals, locals, calls returning one or two values, parenthesized groups,
   nested chains, tables with `__concat`, and tables without it. Reference 5.1,
   5.3, and 5.5 against NovaSharp: every result, every metamethod call log, and
   every concatenation error class matched. The only differences were the CLI's
-  compatibility banner, pointer addresses in a deliberate table display, and
-  Lua 5.1's pre-existing named-variable error wording.
+  compatibility banner, pointer addresses in a deliberate table display, Lua
+  5.1's pre-existing named-variable error wording, and its pre-existing
+  `tostring(-0.0)` literal difference. Removing `-0.0` from the matrix gives 0
+  mismatches.
 - **Long chains.** A 100-operand chain matches reference 5.1/5.3/5.5
   (`192` bytes); a 1000-operand chain is built correctly by NovaSharp where
   reference Lua rejects the nesting level.
@@ -123,6 +130,16 @@ all are fixed in the branch.
   `PushComparisonResult`. `BytecodeSteppingStillVisitsEveryConcatInstruction`
   visits 1 of 3 Concats and fails when the guard is removed; it passes on all
   five versions with the guard.
+- **Host-control amplification.** The independent reviewer measured that a
+  34-operand chain would otherwise charge one instruction instead of 33 under
+  `MaxInstructions`, and skip up to 32 auto-yield checkpoints. Fusion is now
+  disabled whenever a sandbox instruction budget or an active `AutoYieldCounter`
+  is in play, so both controls keep their exact pre-fusion accounting. A
+  40-operand chain with `MaxInstructions = 50` fails with the guard and passes
+  without it (the pairwise path needs about 100).
+- **Allocation gate headroom.** The gate budget is 32 KiB on 5.1/5.2 and 16 KiB
+  on 5.3–5.5, tightening the 5.3+ headroom from 2.85× to 1.42× while still
+  catching the pairwise 47,512 B baseline.
 - **Instruction accounting.** The OpenAI review found the 33/34 off-by-one and
   the claim that metamethod chains stay pairwise throughout. The docs now say
   one build covers 34 operands and scalar suffixes fuse. A 200-scalar chain

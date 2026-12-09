@@ -50,6 +50,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long StringGsubBudgetBytesPerOperation = 384;
         private const long StringFindBudgetBytesPerOperation = 0;
         private const long StringConcatChainBudgetBytesPerOperation = 32 * 1024;
+        private const long StringConcatChainModernBudgetBytesPerOperation = 16 * 1024;
         private const int StringConcatChainIterations = 256;
         private const long ScriptConstructionRetainedBudgetBytes = 90 * 1024;
         private const int RetainedScriptSampleCount = 32;
@@ -347,7 +348,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             violations += MeasureAndEvaluate(
                 report,
                 "StringConcatChain",
-                StringConcatChainBudgetBytesPerOperation,
+                version >= LuaCompatibilityVersion.Lua53
+                    ? StringConcatChainModernBudgetBytesPerOperation
+                    : StringConcatChainBudgetBytesPerOperation,
                 () =>
                 {
                     double total = stringConcatChain.ExecuteNumber(stringConcatChainArgument);

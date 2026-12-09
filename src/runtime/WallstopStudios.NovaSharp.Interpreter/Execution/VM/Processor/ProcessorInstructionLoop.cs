@@ -4448,17 +4448,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // over contiguous stack operands: `a .. b .. c` leaves [a, b, c, Concat, Concat].
             // When every operand of the run is a string or number, reference Lua concatenates
             // the whole chain in one buffer without intermediate strings; fold those pairs here
-            // so the VM does the same. A chain that can reach __concat keeps the pairwise path,
-            // preserving metamethod order, yields, and error reporting. A debugger keeps every
-            // Concat as its own instruction so bytecode stepping still visits them, matching the
-            // comparison-coercion elision in PushComparisonResult.
-            int stackCount = _valueStack.Count;
+            // so the VM does the same. A pair that can reach __concat keeps the pairwise path;
+            // scalar sub-runs of the same chain can still fuse. A debugger keeps every Concat as
+            // its own instruction so bytecode stepping still visits them, matching the
+            // comparison-coercion elision in PushComparisonResult. Instruction budgets and
+            // AutoYieldCounter read the loop's per-instruction counter, so they also keep the
+            // pairwise instructions to preserve their exact accounting.
             if (
                 _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
                 && IsConcatScalar(_valueStack.Peek(0).Type)
                 && IsConcatScalar(_valueStack.Peek(1).Type)
             )
             {
+                int stackCount = _valueStack.Count;
                 int extraSteps = 0;
                 List<Instruction> code = _rootChunk.Code;
                 while (
@@ -4511,19 +4515,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ConcatScalarRun(int extraSteps, int instructionPtr)
         {
             int operandCount = extraSteps + 2;
-            bool hasNumber = false;
-            for (int offset = 0; offset < operandCount; offset++)
-            {
-                if (_valueStack.Peek(offset).Type == DataType.Number)
-                {
-                    hasNumber = true;
-                    break;
-                }
-            }
-
-            LuaCompatibilityVersion version = hasNumber
-                ? _script.Options.CompatibilityVersion
-                : default;
+            LuaCompatibilityVersion version = _script.Options.CompatibilityVersion;
 
             LuaValue result;
             if (operandCount == 2)
