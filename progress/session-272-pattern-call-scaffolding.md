@@ -40,10 +40,10 @@ per-call `StringBuilder`/`LuaLBuffer` in `gsub` was ~60 KB. That was the slice.
   call's Lua version, captures append as spans, and `n` is returned with the
   result tuple.
 - **Reference behavior kept, two parity fixes fall out.** A replacement table
-  now reads through `TableIndexAccess.Get`, so `__index` chains work as
-  reference `lua_gettable` does; a userdata replacement is rejected by the
-  reference `string/function/table expected` check instead of reaching the
-  later `invalid replacement value` branch. Function replacements still adjust
+  now reads through `TableIndexAccess.GetStrict`, so `__index` chains and their
+  versioned hop limits work as reference `lua_gettable` does; a userdata
+  replacement is rejected by the reference `string/function/table expected`
+  check instead of reaching the later `invalid replacement value` branch. Function replacements still adjust
   to one result, nil/false keep the original text, and numeric replacements use
   versioned formatting (5.1/5.2 drop the float marker, 5.3+ keep it).
 - **Scaffolding deleted.** `LuaState`, `LuaLBuffer`, and the state-taking
@@ -84,16 +84,18 @@ was kept identical to isolate it and the matcher source is unchanged.
 
 - **Full TUnit suite.** 17,043 passed, 0 failed.
 - **Fixtures.** `StringGSubReplacementTablesFollowIndex`,
-  `StringGSubReplacementValuesFollowVersionRules`, and
-  `StringGSubReplacementIndexChainFollowsVersionLimit` run on Lua 5.1–5.5 and
-  print the same output as reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5. They
-  cover `__index` functions and chains, versioned numeric replacements,
+  `StringGSubReplacementValuesFollowVersionRules`,
+  `StringGSubReplacementIndexChainFollowsVersionLimit`, and
+  `StringGSubReplacementFunctionCannotYield` run on Lua 5.1–5.5 and print the
+  same output as reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5. They cover
+  `__index` functions and chains, versioned numeric replacements,
   multi-return and nested replacement functions, a
-  non-string/function/table replacement, and the 100-hop / 2000-hop indexing
-  limits with their versioned `loop in gettable` / `'__index' chain too long`
-  messages.
-- **Corpus comparison.** 5.1 (1,107 matches), 5.2 (904), 5.3 (1,094), and 5.5
-  (1,274) had zero mismatches; 5.4 has only the two known local 5.4.4 failures
+  non-string/function/table replacement, the 100-hop / 2000-hop indexing limits
+  with their versioned `loop in gettable` / `'__index' chain too long`
+  messages, and yield control values across the library boundary.
+- **Corpus comparison.** The final local runs had zero mismatches on 5.1
+  (1,109 matches) and 5.2 (905); 5.3 and 5.5 passed in the PR's CI matrix. 5.4
+  locally has only the two known 5.4.4 failures
   (`OperationsUseVersionedIndexingAndLength`,
   `GenericForClosingValueFollowsLexicalExitOrder`) that pass on CI's 5.4.7.
   The both-error ratchet is unchanged on every version (0 changed, 0 new).
@@ -136,4 +138,5 @@ re-verified:
 - The pattern matcher still uses `CharPtr` views and a pooled `MatchState`; no
   further call scaffolding remains on the four entry points.
 - A `gsub` replacement function that yields still enters through
-  `CallLibraryValues`, matching the previous library-call boundary.
+  `CallLibraryValues`; the resulting `YieldRequest` is rejected with the
+  previous `CannotYield` library-boundary error.
