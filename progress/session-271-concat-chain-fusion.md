@@ -114,7 +114,30 @@ against 47,512 B/op before the change.
 
 ## Adversarial review
 
-TBD.
+The independent reviewer and the PR review bots found four classes of issues;
+all are fixed in the branch.
+
+- **Debugger-visible instructions.** The OpenAI review and CodeRabbit both
+  noted that skipping folded `Concat` instructions breaks bytecode stepping.
+  Fusion now requires `_debug.DebuggerAttached == null`, matching
+  `PushComparisonResult`. `BytecodeSteppingStillVisitsEveryConcatInstruction`
+  visits 1 of 3 Concats and fails when the guard is removed; it passes on all
+  five versions with the guard.
+- **Instruction accounting.** The OpenAI review found the 33/34 off-by-one and
+  the claim that metamethod chains stay pairwise throughout. The docs now say
+  one build covers 34 operands and scalar suffixes fuse. A 200-scalar chain
+  with one `__concat` table measures 4.1–5.2 µs / 7,528 B against `main`'s
+  26.3–27.6 µs / 156,264 B, so the mixed case is faster, not slower.
+- **ZString.** The human reviewer questioned replacing the shared
+  `NewConcatenatedString` helper. Reverted: it keeps ZString, and only the new
+  fused path uses `string.Concat` for its 3–4 operand builds. The headline
+  `StringConcatChains` delta remains 14–22% after the revert.
+- **PLAN gate.** CodeRabbit noted the A6/A7 exit gate had been weakened to
+  “target”; the hard `2–3x` / `5–10x` / `5x` exit conditions are restored
+  within the 120-line budget.
+- **Own checks.** 600-expression differential matrix, 100/ and 1000-operand
+  chains, `goto`/`and`/`or`/table/call contexts, coroutine-yield metamethod
+  chains, full suite, allocation gates, Unity package, and pre-commit.
 
 ## Follow-ups
 
