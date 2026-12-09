@@ -1,9 +1,10 @@
 # Session 271 — Fused scalar concatenation chains
 
-PLAN item: A6/A7 string performance. No new issues: the remaining string work is
-already tracked by the A6 entry and its `LuaState`/`LuaLBuffer` follow-up.
+PLAN item: A6/A7 string performance. Follow-up:
+[#398](https://github.com/Ambiguous-Interactive/NovaSharp/issues/398) tracks the
+remaining `LuaState`/`LuaLBuffer` scaffolding in the pattern library.
 
-Pull request: TBD.
+Pull request: [#397](https://github.com/Ambiguous-Interactive/NovaSharp/pull/397).
 
 ## Inventory and baseline
 
@@ -114,8 +115,9 @@ TBD.
 ## Follow-ups
 
 - The remaining A6 target is the emulated `LuaState` and per-call `LuaLBuffer`
-  scaffolding in `string.find`/`gsub`; `string.format` is at 3.1x native on this
-  host and `..` chains are now at 2.0x.
+  scaffolding in `string.find`/`gsub`; it is tracked in
+  [#398](https://github.com/Ambiguous-Interactive/NovaSharp/issues/398).
+  `string.format` is at 3.1x native on this host and `..` chains are now at 2.0x.
 - A chain that reaches `__concat` still executes one pair per instruction; that
   is required for metamethod order and yield behavior, not a missed fusion.
 - If number-heavy chains become the next bottleneck, write each number straight
