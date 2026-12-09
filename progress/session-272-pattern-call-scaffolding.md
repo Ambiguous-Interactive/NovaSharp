@@ -32,7 +32,9 @@ per-call `StringBuilder`/`LuaLBuffer` in `gsub` was ~60 KB. That was the slice.
   values in the pooled result buffer and packed with `LuaValue.NewTuple`.
   `gmatch`'s iterator reads its `GMatchAuxData` from
   `ScriptExecutionContext.AdditionalData` instead of entering
-  `EmulateClassicCall`.
+  `EmulateClassicCall`. Replacement functions call the execution context's
+  `CallLibrary` span overload, so they run on the calling coroutine's active
+  processor.
 - **Pooled gsub writer.** `str_gsub` writes through a pooled
   `Utf16ValueStringBuilder` (`ZStringBuilder.Create`) instead of a
   `StringBuilder` allocated per call; nesting falls back to the pool like the
@@ -82,19 +84,20 @@ was kept identical to isolate it and the matcher source is unchanged.
 
 ## Verification
 
-- **Full TUnit suite.** 17,043 passed, 0 failed.
+- **Full TUnit suite.** 17,048 passed, 0 failed.
 - **Fixtures.** `StringGSubReplacementTablesFollowIndex`,
   `StringGSubReplacementValuesFollowVersionRules`,
-  `StringGSubReplacementIndexChainFollowsVersionLimit`, and
-  `StringGSubReplacementFunctionCannotYield` run on Lua 5.1–5.5 and print the
-  same output as reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5. They cover
+  `StringGSubReplacementIndexChainFollowsVersionLimit`,
+  `StringGSubReplacementFunctionCannotYield`, and
+  `StringGSubReplacementFunctionSeesCallingCoroutine` run on Lua 5.1–5.5 and
+  print the same output as reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5. They cover
   `__index` functions and chains, versioned numeric replacements,
   multi-return and nested replacement functions, a
   non-string/function/table replacement, the 100-hop / 2000-hop indexing limits
   with their versioned `loop in gettable` / `'__index' chain too long`
   messages, and yield control values across the library boundary.
 - **Corpus comparison.** The final local runs had zero mismatches on 5.1
-  (1,109 matches) and 5.2 (905); 5.3 and 5.5 passed in the PR's CI matrix. 5.4
+  (1,110 matches) and 5.2 (907); 5.3 and 5.5 passed in the PR's CI matrix. 5.4
   locally has only the two known 5.4.4 failures
   (`OperationsUseVersionedIndexingAndLength`,
   `GenericForClosingValueFollowsLexicalExitOrder`) that pass on CI's 5.4.7.
@@ -127,6 +130,10 @@ re-verified:
   existing `CannotYield` error instead of leaking an internal `YieldRequest`
   value into the invalid-replacement branch. The behavior test checks both a
   yielding Lua closure and `coroutine.yield` passed directly as the replacement.
+- **Coroutine processor.** Replacement functions now go through
+  `ScriptExecutionContext.CallLibrary` with a span, matching the previous
+  library-boundary path; a replacement that compares `coroutine.running()` sees
+  the calling coroutine on every version.
 - **Nested gsub.** The values fixture now runs a replacement function that calls
   `gsub` again, proving the pooled matcher state is usable recursively.
 

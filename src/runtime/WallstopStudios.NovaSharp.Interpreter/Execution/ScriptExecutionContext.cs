@@ -1198,6 +1198,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         }
 
         /// <summary>
+        /// Calls a Lua function from a classic-library callback using a span of arguments.
+        /// </summary>
+        internal LuaValue CallLibrary(LuaValue func, ReadOnlySpan<LuaValue> args)
+        {
+            if (Script.CallableResolvesToLuaFunction(func))
+            {
+                using (ActiveProcessor.EnterLibraryCallBoundary())
+                {
+                    return Script.CallValues(func, args);
+                }
+            }
+
+            return Call(func, args);
+        }
+
+        /// <summary>
         /// Calls a Lua function from a classic-library callback with two arguments.
         /// </summary>
         internal LuaValue CallLibrary(LuaValue func, LuaValue arg1, LuaValue arg2)

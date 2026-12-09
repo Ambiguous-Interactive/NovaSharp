@@ -1263,7 +1263,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             if (replacement.Type == DataType.Function || replacement.Type == DataType.ClrFunction)
             {
                 int n = PushCaptures(ms, s, e, 0);
-                LuaValue result = executionContext.Script.CallLibraryValues(
+                LuaValue result = executionContext.CallLibrary(
                     replacement,
                     ms.context.results.AsSpan(0, n)
                 );

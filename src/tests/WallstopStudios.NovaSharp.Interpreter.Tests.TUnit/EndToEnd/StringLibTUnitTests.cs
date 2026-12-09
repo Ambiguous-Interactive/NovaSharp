@@ -659,6 +659,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public Task StringGSubReplacementFunctionSeesCallingCoroutine(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local co
+                co = coroutine.create(function()
+                    local running = coroutine.running()
+                    local result = string.gsub('a', 'a', function()
+                        return tostring(coroutine.running() == running)
+                    end)
+                    return result
+                end)
+                local ok, result = coroutine.resume(co)
+                print(ok, result)
+                return ok, result
+                """;
+            LuaValue result = script.DoString(code);
+
+            return EndToEndDynValueAssert.ExpectAsync(result, true, "true");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public Task StringGSubReplacementValuesFollowVersionRules(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);
