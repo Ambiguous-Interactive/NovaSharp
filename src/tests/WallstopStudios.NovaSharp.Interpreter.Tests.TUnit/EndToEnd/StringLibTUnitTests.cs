@@ -580,6 +580,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task StringGSubReplacementIndexChainFollowsVersionLimit(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local function chain(depth)
+                    local t = { b = 'V' }
+                    for i = 1, depth do
+                        t = setmetatable({}, { __index = t })
+                    end
+                    return t
+                end
+                local shallowOk, shallowValue = pcall(string.gsub, 'b', 'b', chain(99))
+                local deepOk, deepValue = pcall(string.gsub, 'b', 'b', chain(100))
+                local modernOk, modernValue = pcall(string.gsub, 'b', 'b', chain(2000))
+                local pastOk, pastValue = pcall(string.gsub, 'b', 'b', chain(2001))
+                print(shallowOk, shallowValue)
+                print(deepOk, deepValue)
+                print(modernOk, modernValue)
+                print(pastOk, pastValue)
+                return shallowOk, shallowValue, deepOk, deepValue,
+                    modernOk, modernValue, pastOk, pastValue
+                """;
+            LuaValue result = script.DoString(code);
+
+            bool modernLimit = LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            string oldLoopError = "loop in gettable";
+            string modernLoopError = "'__index' chain too long; possible loop";
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].String).IsEqualTo("V").ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsEqualTo(modernLimit).ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[3].String)
+                .IsEqualTo(modernLimit ? "V" : oldLoopError)
+                .ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsEqualTo(modernLimit).ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[5].String)
+                .IsEqualTo(modernLimit ? "V" : oldLoopError)
+                .ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[7].String)
+                .IsEqualTo(modernLimit ? modernLoopError : oldLoopError)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public Task StringGSubReplacementValuesFollowVersionRules(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);

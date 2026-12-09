@@ -204,6 +204,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         {
             MatchContext context = ms.context;
             context.Reset();
+            // Clear the subject and captures before the state is cached on this thread.
+            ms.Reset();
             t_cachedMatchContext = context;
             t_cachedMatchState = ms;
         }
@@ -822,15 +824,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             return LuaValue.NewString(ms.capture[i].init.ToString((int)l));
         }
 
-        private static int PushCaptures(MatchState ms, CharPtr s, CharPtr e, Span<LuaValue> values)
+        private static int PushCaptures(MatchState ms, CharPtr s, CharPtr e, int offset)
         {
             int nlevels = ((ms.level == 0) && (!s.IsNull)) ? 1 : ms.level;
+            LuaValue[] values = ms.context.results;
             for (int i = 0; i < nlevels; i++)
             {
-                values[i] = GetCaptureValue(ms, i, s, e);
+                // Record every slot before extraction can throw, so the pooled array
+                // never keeps a subject substring alive after the call.
+                ms.context.resultCount = offset + i + 1;
+                values[offset + i] = GetCaptureValue(ms, i, s, e);
             }
 
-            ms.context.resultCount = nlevels;
             return nlevels; /* number of strings pushed */
         }
 
@@ -966,17 +971,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                             {
                                 values[0] = LuaValue.NewNumber(s1 - s + 1); /* start */
                                 values[1] = LuaValue.NewNumber(res - s); /* end */
-                                int captures = PushCaptures(
-                                    ms,
-                                    CharPtr.Null,
-                                    CharPtr.Null,
-                                    values.Slice(2)
-                                );
-                                ms.context.resultCount = captures + 2;
+                                int captures = PushCaptures(ms, CharPtr.Null, CharPtr.Null, 2);
                                 return PackCaptures(values, captures + 2);
                             }
 
-                            int count = PushCaptures(ms, s1, res, values);
+                            int count = PushCaptures(ms, s1, res, 0);
                             return PackCaptures(values, count);
                         }
                     } while (((s1 = s1.Next()) <= ms.srcEnd) && (anchor == 0));
@@ -1054,7 +1053,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
                             auxdata.pos = (uint)(e - s);
                             auxdata.lastMatch = e;
-                            int count = PushCaptures(ms, src, e, values);
+                            int count = PushCaptures(ms, src, e, 0);
                             return PackCaptures(values, count);
                         }
 
@@ -1065,7 +1064,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         }
 
                         auxdata.pos = (uint)newstart;
-                        int captures = PushCaptures(ms, src, e, values);
+                        int captures = PushCaptures(ms, src, e, 0);
                         return PackCaptures(values, captures);
                     }
                 }
@@ -1263,17 +1262,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             LuaValue value;
             if (replacement.Type == DataType.Function || replacement.Type == DataType.ClrFunction)
             {
-                Span<LuaValue> callArgs = ms.context.results;
-                int n = PushCaptures(ms, s, e, callArgs);
+                int n = PushCaptures(ms, s, e, 0);
                 value = executionContext
-                    .Script.CallLibraryValues(replacement, callArgs.Slice(0, n))
+                    .Script.CallLibraryValues(replacement, ms.context.results.AsSpan(0, n))
                     .ToScalar();
             }
             else if (replacement.Type == DataType.Table)
             {
                 LuaValue key = GetCaptureValue(ms, 0, s, e);
                 value = executionContext.HasProcessor
-                    ? TableIndexAccess.Get(
+                    ? TableIndexAccess.GetStrict(
                         executionContext,
                         executionContext.ActiveProcessor,
                         replacement,

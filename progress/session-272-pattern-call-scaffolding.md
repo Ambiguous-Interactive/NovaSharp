@@ -62,9 +62,9 @@ default tiered/PGO runtime and a 2.0 s warmup, which is what production sees.
 
 | Probe | No-PGO `main` | No-PGO branch | Tiered `main` | Tiered branch |
 | --- | ---: | ---: | ---: | ---: |
-| `StringPatternOps` | 334.7–339.5 µs | 316.8–321.8 µs (−5%) | 271.6–277.9 µs | 217.8–233.2 µs (−16–21%) |
+| `StringPatternOps` | 331.8–362.9 µs | 312.0–315.5 µs (−6–13%) | 262.5–286.7 µs | 227.7–230.8 µs (−12–20%) |
 | `StringPatternOps` allocation | 121,536 B/run | 60,608 B/run (−50%) | same | same |
-| gsub-only probe (64 gsubs/run) | 302.4–309.0 µs | 286.6–289.6 µs (−5–7%) | 241.3–266.4 µs | 201.1–207.4 µs (−14–23%) |
+| gsub-only probe (64 gsubs/run) | 299.9–325.4 µs | 278.7–295.1 µs (−4–9%) | 252.8–255.8 µs | 217.2–227.7 µs (−11–15%) |
 | gsub-only allocation | 116,928 B/run | 56,000 B/run (−52%) | same | same |
 | `StringGsub` gate | 352 B/op | 144 B/op | same | same |
 
@@ -82,12 +82,16 @@ was kept identical to isolate it and the matcher source is unchanged.
 
 ## Verification
 
-- **Full TUnit suite.** 17,033 passed, 0 failed.
-- **Fixtures.** `StringGSubReplacementTablesFollowIndex` and
-  `StringGSubReplacementValuesFollowVersionRules` run on Lua 5.1–5.5 and print
-  the same output as reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5. They cover
-  `__index` functions and chains, versioned numeric replacements, multi-return
-  replacement functions, and a non-string/function/table replacement.
+- **Full TUnit suite.** 17,038 passed, 0 failed.
+- **Fixtures.** `StringGSubReplacementTablesFollowIndex`,
+  `StringGSubReplacementValuesFollowVersionRules`, and
+  `StringGSubReplacementIndexChainFollowsVersionLimit` run on Lua 5.1–5.5 and
+  print the same output as reference Lua 5.1, 5.2, 5.3, 5.4, and 5.5. They
+  cover `__index` functions and chains, versioned numeric replacements,
+  multi-return and nested replacement functions, a
+  non-string/function/table replacement, and the 100-hop / 2000-hop indexing
+  limits with their versioned `loop in gettable` / `'__index' chain too long`
+  messages.
 - **Corpus comparison.** 5.1 (1,107 matches), 5.2 (904), 5.3 (1,094), and 5.5
   (1,274) had zero mismatches; 5.4 has only the two known local 5.4.4 failures
   (`OperationsUseVersionedIndexingAndLength`,
@@ -99,6 +103,26 @@ was kept identical to isolate it and the matcher source is unchanged.
   CSharpier is clean on the changed files.
 - **Allocation gate.** `HotPathsStayWithinDocumentedAllocationBudgets` passes on
   all five Lua versions with the tightened `StringGsub` budget.
+
+## Review hardening
+
+The first CI review found three real retention/parity issues; all are fixed and
+re-verified:
+
+- **Cached matcher state.** `ReturnMatchState` now calls `MatchState.Reset()`
+  before caching, so `srcInit`, `srcEnd`, and `capture[]` cannot retain a large
+  subject on an idle thread. The pooled `MatchContext` is cleared separately.
+- **Captures written before an error.** `PushCaptures` records each result slot
+  before extracting it and takes the `find` two-slot offset, so a pattern like
+  `()(.*)(` cannot leave a large capture in the pooled array when the
+  unfinished-capture error is raised.
+- **Replacement-table chain limits.** `gsub` now uses
+  `TableIndexAccess.GetStrict`, which applies the reference 100-hop limit and
+  `loop in gettable` text on Lua 5.1/5.2 and the 2000-hop limit and
+  `'__index' chain too long; possible loop` text on Lua 5.3+. A 99/100/2000/2001
+  chain fixture matches reference Lua 5.1–5.5 exactly.
+- **Nested gsub.** The values fixture now runs a replacement function that calls
+  `gsub` again, proving the pooled matcher state is usable recursively.
 
 ## Follow-ups
 
