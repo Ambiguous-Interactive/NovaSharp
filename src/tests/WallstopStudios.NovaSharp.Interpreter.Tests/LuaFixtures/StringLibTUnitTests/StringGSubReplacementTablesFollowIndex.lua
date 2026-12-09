@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:577
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:576
 -- @test: StringLibTUnitTests.StringGSubReplacementTablesFollowIndex
 local log = {}
                 local functionReplacement = setmetatable({}, {

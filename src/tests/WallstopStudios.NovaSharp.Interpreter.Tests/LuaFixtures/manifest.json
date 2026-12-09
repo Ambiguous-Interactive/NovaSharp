@@ -24786,7 +24786,7 @@
     },
     {
       "path": "StringLibTUnitTests/StringGSubReplacementTablesFollowIndex.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:577",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:576",
       "test": "StringLibTUnitTests.StringGSubReplacementTablesFollowIndex",
       "lua_versions": [
         "5.1",
@@ -24800,7 +24800,7 @@
     },
     {
       "path": "StringLibTUnitTests/StringGSubReplacementValuesFollowVersionRules.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:603",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:648",
       "test": "StringLibTUnitTests.StringGSubReplacementValuesFollowVersionRules",
       "lua_versions": [
         "5.1",
@@ -24814,7 +24814,7 @@
     },
     {
       "path": "StringLibTUnitTests/StringGSubReplacementIndexChainFollowsVersionLimit.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:608",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:607",
       "test": "StringLibTUnitTests.StringGSubReplacementIndexChainFollowsVersionLimit",
       "lua_versions": [
         "5.1",
