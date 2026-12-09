@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2233,
+  "total_snippets": 2234,
   "novasharp_only": 530,
-  "comparable": 1703,
+  "comparable": 1704,
   "by_version": {
-    "5.1": 1113,
-    "5.2": 835,
-    "5.3": 1089,
-    "5.4": 1206,
-    "5.5": 1255
+    "5.1": 1114,
+    "5.2": 836,
+    "5.3": 1090,
+    "5.4": 1207,
+    "5.5": 1256
   },
   "snippets": [
     {
@@ -25026,6 +25026,20 @@
       "path": "StringModuleTUnitTests/FormatHexWithNegativeInteger.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StringModuleTUnitTests.cs:2137",
       "test": "StringModuleTUnitTests.FormatHexWithNegativeInteger",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BinaryOperatorExpressionTUnitTests/BytecodeSteppingStillVisitsEveryConcatInstruction.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Tree/Expressions/BinaryOperatorExpressionTUnitTests.cs:BytecodeSteppingStillVisitsEveryConcatInstruction",
+      "test": "BinaryOperatorExpressionTUnitTests.BytecodeSteppingStillVisitsEveryConcatInstruction",
       "lua_versions": [
         "5.1",
         "5.2",

@@ -17,8 +17,8 @@ The goal named performance, architecture, and Unity compatibility. The PLAN's
 next measured A6 step after session 270 (zero-copy pattern views) was the
 `LuaState`/`LuaLBuffer` call scaffolding, then `..` chains. On this host the
 pattern probe already matched reference Lua 5.4 (`StringPatternOps` 348–366 µs
-against 352 µs), while `StringConcatChains` was 52.8–53.2 µs against 21.9 µs
-(2.4x) and a fixed six-operand chain allocated four intermediate strings per
+against 352 µs), while `StringConcatChains` was 49.0–51.8 µs against 21.9 µs
+(2.2–2.4x) and a fixed six-operand chain allocated four intermediate strings per
 iteration. Concatenation was the larger remaining gap, so this session took the
 `..`-chain slice.
 
@@ -55,7 +55,7 @@ three alternating passes; each cell is the best round of that build.
 
 | Probe | `main` | This branch | Delta |
 | --- | ---: | ---: | ---: |
-| `StringConcatChains` | 52.8–53.2 µs, 146,432 B/run | 41.7–44.3 µs, 138,240 B/run | −16% to −21% time, −8,192 B |
+| `StringConcatChains` | 49.0–51.8 µs, 146,432 B/run | 40.3–42.6 µs, 138,240 B/run | −14% to −22% time, −8,192 B |
 | `StringPatternOps` | 348–366 µs, 126,912 B/run | 320–363 µs, 121,536 B/run | −3% to −8% time, −5,376 B |
 | `StringFormat` (control) | 502–528 µs, 30,376 B | 498–539 µs, 30,376 B | noise |
 | `FibonacciRecursive` (control) | 368–379 ms, 160 B | 351–370 ms, 160 B | noise |
