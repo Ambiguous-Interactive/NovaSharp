@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796785591551,
+  "lastUpdate": 1796804542930,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10558,6 +10558,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 361.014,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1fb8af357d7a6f7be5a0d468136f479718dca3d1",
+          "message": "perf!: take pattern calls directly and pool gsub output (#400)\n\n## Summary\n\nCloses #398 by removing the last call scaffolding from the pattern\nstring library and pooling the `gsub` output writer.\n\n- `string.find`, `string.match`, `string.gmatch`, and `string.gsub` take\n`ScriptExecutionContext` and `CallbackArgumentsView` directly. Captures\nand results are `LuaValue`s packed in a pooled `MatchContext`; the\nmatcher source (`Match`, `MatchStep`, `Classend`, `singlematch`,\n`match_class`, expansions) is unchanged.\n- `str_gsub` writes through a pooled `Utf16ValueStringBuilder` instead\nof allocating a `StringBuilder`/`LuaLBuffer` per call; replacement text\nis converted once per call with the active Lua version.\n- Deletes `LuaState`, `LuaLBuffer`, the state half of `LuaBase`, and\n`ScriptExecutionContext.EmulateClassicCall` plus its tests. `CharPtr`\nand the pure C-library helpers remain.\n- Review hardening: `ReturnMatchState` resets the cached state so\nsubjects/captures cannot be retained; `PushCaptures` records every\nwritten result before extraction can throw; replacement tables use the\nreference 100/2000-hop `__index` limits and versioned loop messages; a\nyielding replacement keeps the `CannotYield` library-boundary error\ninstead of leaking a `YieldRequest`.\n- Two reference-parity fixes fall out of the direct table read: `gsub`\nreplacement tables now follow `__index` chains (`lua_gettable`), and a\nuserdata replacement is rejected by the `string/function/table expected`\nargument check instead of the later `invalid replacement value` branch.\nNumeric replacements now use the call's versioned formatting (5.1/5.2\ndrop the float marker, 5.3+ keep it).\n\n## Performance\n\nRelease, pinned to two cores, best round per build. `main` was rebuilt\nin a separate worktree at `2282ec79`. \"No-PGO\" is\n`DOTNET_TieredCompilation=0` (the documented deterministic A/B\nprotocol); \"tiered\" uses the default tiered/PGO runtime with a 2.0 s\nwarmup.\n\n| Probe | No-PGO `main` | No-PGO branch | Tiered `main` | Tiered branch\n|\n| --- | ---: | ---: | ---: | ---: |\n| `StringPatternOps` | 334.7–339.5 µs | 316.8–321.8 µs | 271.6–277.9 µs\n| 217.8–233.2 µs |\n| `StringPatternOps` allocation | 121,536 B/run | 60,608 B/run | same |\nsame |\n| gsub-only (64 gsubs/run) | 302.4–309.0 µs | 286.6–289.6 µs |\n241.3–266.4 µs | 201.1–207.4 µs |\n| gsub-only allocation | 116,928 B/run | 56,000 B/run | same | same |\n\nThe `StringGsub` allocation gate tightened from 384 to 192 B/op; it\nmeasures 144 B/op (was 352). `StringFind` stays at 0 B/op. Native Lua\n5.4 runs the 12,800-call gsub loop in 26.6–27.9 ms against NovaSharp's\n55.6 ms, about 2.1x (inside the A6 2–3x string gate).\n\nOne residual measurement note: a synthetic failing-match probe\n(`id%d+=v%d` over a 416-byte subject) is 216–218 µs tiered versus\n250–272 µs on `main`, but 320–321 µs versus 276–296 µs in the no-PGO\nfull-opt build. The matcher source and `MatchState` layout are unchanged\nthere; it is a loop-placement artifact of the no-PGO code, recorded for\n#399. The production default (tiered/PGO) is faster.\n\n## Testing\n\nFinal review commit: 4bcff73e (yield parity), c227993c (fixture source\nlines), a28eba52 (retention/chain limits); full suite 17,043 passed.\n\n- `./scripts/build/quick.sh --all` — success, 0 warnings.\n- `./scripts/test/quick.sh --full` — 17,033 passed, 0 failed.\n- `./scripts/test/quick.sh --full -m\nHotPathsStayWithinDocumentedAllocationBudgets` — pass on Lua 5.1–5.5\nwith `StringGsub` budget 192 B/op.\n- `./scripts/test/quick.sh --full -m StringGSubReplacement` — 10 pass\nacross 5.1–5.5.\n- Lua corpus comparison:\n  - 5.1: 1,107 matches, 0 mismatches, both-error ratchet unchanged.\n  - 5.2: 904 matches, 0 mismatches, unchanged.\n  - 5.3: 1,094 matches, 0 mismatches, unchanged.\n- 5.4: 1,221 matches; only the two known local 5.4.4 failures\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`) that pass on CI's\n5.4.7; both-error ratchet unchanged.\n  - 5.5: 1,274 matches, 0 mismatches, unchanged.\n- New fixtures `StringGSubReplacementTablesFollowIndex`,\n`StringGSubReplacementValuesFollowVersionRules`,\n`StringGSubReplacementIndexChainFollowsVersionLimit`, and\n`StringGSubReplacementFunctionCannotYield` print identical output on\nreference Lua 5.1, 5.2, 5.3, 5.4, 5.5 and on NovaSharp.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1\npackage builds; runtime payload stays 4 DLLs / 4.2 MB.\n- `bash ./scripts/dev/pre-commit.sh` — success (CSharpier, Markdown,\nlinks, PLAN hygiene, skills).\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` via\n`./scripts/build/quick.sh --all` (0 warnings, 0 errors).\n- No new analyzer suppressions; the removed members were internal and\nnot in `PublicAPI.*.txt`.\n\n## Checklist\n\n- [x] Updated `PLAN.md`, the session log, and the stale KopiLua audit\nlinks/status.\n- [x] No new scripts.\n- [x] Exact local commands and results listed above.\n- [ ] PR CI green — pending; will watch to completion.\n- [ ] Benchmark/Lua comparison PR comments reviewed when the workflows\nfinish.\n\nFollow-up: #399 records the remaining A6 exit measurements (string-heavy\nratios, cold-load 5–10x, cold-load allocations 5x).",
+          "timestamp": "2026-12-09T00:16:54-08:00",
+          "tree_id": "ae9dbfb59e7bfb016aa1deba3f01d93768c26633",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/1fb8af357d7a6f7be5a0d468136f479718dca3d1"
+        },
+        "date": 1796804542330,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 187.178,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 211.753,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 218.315,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 310.807,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 348.549,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 341.892,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 361.967,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 403.536,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 404.248,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 397.951,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 454.517,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 452.12,
             "unit": "ns",
             "extra": ""
           }
