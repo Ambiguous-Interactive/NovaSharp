@@ -104,6 +104,34 @@ Optional parameters:
 - `--enforce-phase-gates`: Fails when current rows drift from the phase baseline.
 - `--skip-lua-cli`: Skips reference `lua` CLI context.
 
+## `measure-a6-exit.py`
+
+Measures the A6/A7 string-performance and cold-load exit gates against reference
+Lua 5.1–5.5. The script builds the comparison project, exports the shared
+`StringPatternOps`/`StringFormat`/`StringConcatChains`/`StringMixed` workloads
+and the `LuaScriptCorpus` cold-load chunks, then runs both engines with a
+calibrated warm-up and five measured rounds. NovaSharp uses
+`Process.TotalProcessorTime`; reference Lua uses `os.clock()` inside the
+workload process, so process startup is excluded.
+
+```bash
+python3 scripts/benchmarks/measure-a6-exit.py
+python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 2.0 --output artifacts/a6-exit/report.md
+python3 scripts/benchmarks/measure-a6-exit.py --no-pgo --enforce
+```
+
+- String gate: at most 3x reference Lua per workload.
+- Cold-load gate: at most 10x reference `load` for the `Large` corpus.
+- Cold-load allocation gate: at least 5x below the archived
+  `docs/performance-history/container-baseline-2025-12-06` `CompileOnly`
+  Large allocation.
+
+`--enforce` returns a non-zero exit code when a gate misses. Reference
+executables default to `lua5.1` through `lua5.5` on `PATH`; missing versions are
+skipped. The default tiered/PGO runtime is the production protocol; `--no-pgo`
+repeats the run with `DOTNET_TieredCompilation=0` for the deterministic
+CPU A/B comparison.
+
 ## `render-benchmark-deltas.py`
 
 Renders the same comparison delta report used by CI without rerunning benchmarks.

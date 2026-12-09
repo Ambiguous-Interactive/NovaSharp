@@ -25,4 +25,5 @@ internal enum ScriptScenario
     StringConcatChains = 14,
     StringPatternGsubFind = 15,
     StringFormat = 16,
+    StringMixed = 17,
 }

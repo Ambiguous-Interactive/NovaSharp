@@ -26,6 +26,8 @@ internal static class BenchmarkScripts
     private const int StringConcatPieces = 256;
     private const int StringPatternPasses = 64;
     private const int StringFormatIterations = 512;
+    private const int StringMixedPasses = 32;
+    private const int StringMixedEntries = 48;
 
     /// <summary>
     /// Returns the benchmark scenarios that should be exported for external runners.
@@ -49,6 +51,7 @@ internal static class BenchmarkScripts
             ScriptScenario.StringConcatChains,
             ScriptScenario.StringPatternGsubFind,
             ScriptScenario.StringFormat,
+            ScriptScenario.StringMixed,
         };
 
     /// <summary>
@@ -88,6 +91,7 @@ internal static class BenchmarkScripts
             ScriptScenario.StringConcatChains => nameof(ScriptScenario.StringConcatChains),
             ScriptScenario.StringPatternGsubFind => StringPatternGsubFindDisplayName,
             ScriptScenario.StringFormat => nameof(ScriptScenario.StringFormat),
+            ScriptScenario.StringMixed => nameof(ScriptScenario.StringMixed),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(scenario),
                 scenario,
@@ -122,6 +126,7 @@ internal static class BenchmarkScripts
             StringPatternGsubFindDisplayName or nameof(ScriptScenario.StringPatternGsubFind) =>
                 ScriptScenario.StringPatternGsubFind,
             nameof(ScriptScenario.StringFormat) => ScriptScenario.StringFormat,
+            nameof(ScriptScenario.StringMixed) => ScriptScenario.StringMixed,
             _ => throw new ArgumentException(
                 "Unknown comparison benchmark scenario name.",
                 nameof(scenarioName)
@@ -151,6 +156,7 @@ internal static class BenchmarkScripts
             ScriptScenario.StringConcatChains => StringConcatChains,
             ScriptScenario.StringPatternGsubFind => StringPatternGsubFind,
             ScriptScenario.StringFormat => StringFormat,
+            ScriptScenario.StringMixed => StringMixed,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(scenario),
                 scenario,
@@ -527,6 +533,28 @@ internal static class BenchmarkScripts
         for i = 1, {StringFormatIterations} do
             local text = string.format(""%04d:%0.3f:%s"", i, i / 3, ""bench"")
             total = total + #text
+        end
+
+        return total
+    ";
+
+    private static readonly string StringMixed =
+        $@"
+        local entries = """"
+        for i = 1, {StringMixedEntries} do
+            entries = entries .. ""k"" .. i .. ""="" .. (i * 3) .. "";""
+        end
+
+        local total = 0
+        for pass = 1, {StringMixedPasses} do
+            local formatted = {{}}
+            for key, value in string.gmatch(entries, ""(%a+%d+)=(%d+);"") do
+                formatted[#formatted + 1] = string.format(""%s:%03d"", key, tonumber(value))
+            end
+
+            local joined = table.concat(formatted, "","")
+            local replaced, count = string.gsub(joined, ""k(%d+):(%d+)"", ""K%1/%2"")
+            total = total + #replaced + count
         end
 
         return total
