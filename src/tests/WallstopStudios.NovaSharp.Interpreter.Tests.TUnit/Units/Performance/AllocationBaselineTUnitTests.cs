@@ -47,7 +47,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long TableGetSetBudgetBytesPerOperation = 0;
         private const long InteropCallbackBudgetBytesPerOperation = 384;
         private const long StringFormatBudgetBytesPerOperation = 64;
-        private const long StringGsubBudgetBytesPerOperation = 384;
+        private const long StringGsubBudgetBytesPerOperation = 192;
         private const long StringFindBudgetBytesPerOperation = 0;
         private const long StringConcatChainBudgetBytesPerOperation = 32 * 1024;
         private const long StringConcatChainModernBudgetBytesPerOperation = 16 * 1024;

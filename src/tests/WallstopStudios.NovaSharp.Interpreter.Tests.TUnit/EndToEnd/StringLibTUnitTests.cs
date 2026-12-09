@@ -553,6 +553,62 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public Task StringGSubReplacementTablesFollowIndex(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local log = {}
+                local functionReplacement = setmetatable({}, {
+                    __index = function(_, key)
+                        log[#log + 1] = key
+                        return '<' .. key .. '>'
+                    end,
+                })
+                local indexed, indexedCount = string.gsub('abc', 'b', functionReplacement)
+                local chained, chainedCount = string.gsub(
+                    'abc',
+                    'b',
+                    setmetatable({}, { __index = { b = 'B!' } })
+                )
+                print(indexed, indexedCount, chained, chainedCount, table.concat(log, ','))
+                return indexed, indexedCount, chained, chainedCount, table.concat(log, ',')
+                """;
+            LuaValue result = script.DoString(code);
+
+            return EndToEndDynValueAssert.ExpectAsync(result, "a<b>c", 1d, "aB!c", 1d, "b");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public Task StringGSubReplacementValuesFollowVersionRules(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local floatText, floatCount = string.gsub('x', 'x', 1 / 1)
+                local multi, multiCount = string.gsub('x', 'x', function() return 'a', 'b' end)
+                local falsey, falseyCount = string.gsub('x', 'x', function() return false end)
+                local ok = pcall(string.gsub, 'x', 'x', true)
+                print(floatText, floatCount, multi, multiCount, falsey, falseyCount, ok)
+                return floatText, floatCount, multi, multiCount, falsey, falseyCount, ok
+                """;
+            LuaValue result = script.DoString(code);
+
+            bool keepsFloatMarker =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            return EndToEndDynValueAssert.ExpectAsync(
+                result,
+                keepsFloatMarker ? "1.0" : "1",
+                1d,
+                "a",
+                1d,
+                "x",
+                1d,
+                false
+            );
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task StringPatternInitAndEmbeddedNulFollowVersionRules(
             LuaCompatibilityVersion version
         )

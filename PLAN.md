@@ -67,10 +67,10 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    and safe global-import caching independently against the scoreboard.
 1. A6/A7: profile strings and cached compilation ([#118](https://github.com/Ambiguous-Interactive/NovaSharp/issues/118));
    optimize only measured bottlenecks; exit with string-heavy workloads
-   within 2–3x of native Lua, cold `LoadString` within 5–10x, and cold-load
-   allocations reduced at least 5x. Do not rewrite the parser without a
-   demonstrated loading need. Sessions 270–271 moved matching onto views and
-   fuse scalar `..` chains; next is the `LuaState`/`LuaLBuffer` scaffolding.
+   within 2–3x native, cold `LoadString` within 5–10x, and cold-load
+   allocations down 5x. Sessions 270–272 moved matching onto views, fused
+   scalar `..`, and removed the call scaffolding; next is the end-to-end
+   exit measurement ([#399](https://github.com/Ambiguous-Interactive/NovaSharp/issues/399)).
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
