@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -43,6 +44,7 @@ ALLOCATION_REDUCTION = 5.0
 # ScriptLoadingBenchmarks.CompileOnly, Complexity=Large.
 COLD_ALLOCATION_BASELINE = 3_179_074
 COLD_GATE_SIZE = "Large"
+FIRST_RUN_SIZES = ("Medium", "Large")
 
 STRING_DRIVER = """\
 local path = assert(arg[1])
@@ -72,6 +74,24 @@ for round = 1, 5 do
 end
 
 print(string.format("%.3f %d", best, iterations))
+"""
+
+FIRST_RUN_DRIVER = """\
+local path = assert(arg[1])
+local file = assert(io.open(path, "rb"))
+local source = file:read("*a")
+file:close()
+
+local loadChunk = loadstring or load
+local best = math.huge
+for _ = 1, 3 do
+    local chunk = assert(loadChunk(source, path))
+    local start = os.clock()
+    chunk()
+    best = math.min(best, (os.clock() - start) * 1e6)
+end
+
+print(string.format("%.3f 3", best))
 """
 
 COLD_DRIVER = """\
@@ -142,7 +162,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--passes",
         type=int,
         default=2,
-        help="Whole-suite passes; the best observation per cell wins (default 2).",
+        help="Whole-suite passes; cells report medians of paired per-pass values (default 2).",
     )
     parser.add_argument(
         "--no-cpu-pin",
@@ -165,8 +185,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    if args.target_seconds <= 0:
-        raise ValueError("--target-seconds must be positive.")
+    if args.target_seconds < 0.1:
+        raise ValueError("--target-seconds must be at least 0.1 for clock resolution.")
     if args.passes <= 0:
         raise ValueError("--passes must be positive.")
 
@@ -175,7 +195,23 @@ def main(argv: list[str]) -> int:
         print("No reference lua executable found.", file=sys.stderr)
         return 2
 
-    if args.enforce and not args.native_versions and not args.lua_cmd:
+    requested_versions = [
+        part.strip() for part in args.native_versions.split(",") if part.strip()
+    ]
+    if requested_versions:
+        missing_requested = [
+            version for version in requested_versions if version not in engines
+        ]
+        if missing_requested:
+            print(
+                "Requested reference Lua version(s) not found: "
+                + ", ".join(missing_requested)
+                + ".",
+                file=sys.stderr,
+            )
+            return 2
+
+    if args.enforce and not requested_versions and not args.lua_cmd:
         required = ["5.1", "5.2", "5.3", "5.4", "5.5"]
         missing = [version for version in required if version not in engines]
         if missing:
@@ -194,12 +230,15 @@ def main(argv: list[str]) -> int:
     DRIVER_ROOT.mkdir(parents=True, exist_ok=True)
     string_driver = DRIVER_ROOT / "string-driver.lua"
     cold_driver = DRIVER_ROOT / "cold-driver.lua"
+    first_run_driver = DRIVER_ROOT / "first-run-driver.lua"
     string_driver.write_text(STRING_DRIVER, encoding="utf-8")
     cold_driver.write_text(COLD_DRIVER, encoding="utf-8")
+    first_run_driver.write_text(FIRST_RUN_DRIVER, encoding="utf-8")
 
     pin = cpu_pin_prefix(args.no_cpu_pin)
     native = {}
     nova = {}
+    pass_records = []
     versions = list(engines)
     for pass_index in range(args.passes):
         order = versions if pass_index % 2 == 0 else list(reversed(versions))
@@ -213,6 +252,7 @@ def main(argv: list[str]) -> int:
                     target=args.target_seconds,
                     string_driver=string_driver,
                     cold_driver=cold_driver,
+                    first_run_driver=first_run_driver,
                 )
                 nova_pass = measure_nova(
                     label, pin=pin, target=args.target_seconds, no_pgo=args.no_pgo
@@ -228,10 +268,26 @@ def main(argv: list[str]) -> int:
                     target=args.target_seconds,
                     string_driver=string_driver,
                     cold_driver=cold_driver,
+                    first_run_driver=first_run_driver,
                 )
 
             collect_passes(native, label, native_pass)
             collect_passes(nova, label, nova_pass)
+            pass_records.append(
+                {
+                    "pass": pass_index + 1,
+                    "version": label,
+                    "engineOrder": ["native", "nova"]
+                    if pass_index % 2 == 0
+                    else ["nova", "native"],
+                    "native": flatten_measurements(native_pass),
+                    "nova": flatten_measurements(nova_pass),
+                }
+            )
+
+    passes_path = args.output.with_suffix(".passes.json")
+    passes_path.parent.mkdir(parents=True, exist_ok=True)
+    passes_path.write_text(json.dumps(pass_records, indent=2), encoding="utf-8")
 
     native_medians, nova_medians, ratios = summarize_passes(native, nova)
     report, failures = build_report(
@@ -251,6 +307,14 @@ def main(argv: list[str]) -> int:
 
     if failures and args.enforce:
         print(f"\n{len(failures)} A6 gate check(s) failed.", file=sys.stderr)
+        return 1
+
+    if args.enforce and len(engines) < 5:
+        print(
+            "\nPartial coverage cannot satisfy --enforce; measured "
+            f"{len(engines)} of 5 reference Lua versions.",
+            file=sys.stderr,
+        )
         return 1
 
     return 0
@@ -310,8 +374,10 @@ def measure_nova(
         f"{target:.3f}",
     ]
     env = os.environ.copy()
-    if no_pgo:
-        env["DOTNET_TieredCompilation"] = "0"
+    # Pin the intended runtime configuration so inherited DOTNET_* settings do
+    # not silently change the protocol the report claims.
+    env["DOTNET_TieredCompilation"] = "0" if no_pgo else "1"
+    env["DOTNET_TieredPGO"] = "0" if no_pgo else "1"
     result = run_checked(command, f"measure NovaSharp {version}", env=env, capture=True)
     try:
         measurements = json.loads(result.stdout)
@@ -320,7 +386,14 @@ def measure_nova(
             f"Could not parse NovaSharp measurements for {version}:\n{result.stdout}"
         ) from error
 
-    return {(item["kind"], item["workload"]): item for item in measurements}
+    results = {(item["kind"], item["workload"]): item for item in measurements}
+    for item in measurements:
+        if item.get("firstRunMicroseconds") is not None:
+            results[("first-run", item["workload"])] = {
+                "microseconds": item["firstRunMicroseconds"],
+                "iterations": 1,
+            }
+    return results
 
 
 def measure_native(
@@ -330,6 +403,7 @@ def measure_native(
     target: float,
     string_driver: Path,
     cold_driver: Path,
+    first_run_driver: Path,
 ) -> dict[str, dict]:
     results = {}
     for workload in string_workload_names():
@@ -342,6 +416,10 @@ def measure_native(
         results[("cold", size)] = run_native_driver(
             executable, cold_driver, path, target, pin
         )
+        if size in FIRST_RUN_SIZES:
+            results[("first-run", size)] = run_native_driver(
+                executable, first_run_driver, path, target, pin
+            )
     return results
 
 
@@ -353,7 +431,19 @@ def run_native_driver(
     parts = result.stdout.strip().split()
     if len(parts) != 2:
         raise RuntimeError(f"Unexpected lua driver output: {result.stdout!r}")
-    return {"microseconds": float(parts[0]), "iterations": int(parts[1])}
+    microseconds = float(parts[0])
+    if microseconds <= 0:
+        raise RuntimeError(
+            f"Reference lua measured a non-positive round for {workload}."
+        )
+    return {"microseconds": microseconds, "iterations": int(parts[1])}
+
+
+def flatten_measurements(measurements: dict[tuple[str, str], dict]) -> list[dict]:
+    return [
+        {"kind": kind, "workload": workload, **measurement}
+        for (kind, workload), measurement in measurements.items()
+    ]
 
 
 def collect_passes(
@@ -454,6 +544,11 @@ def build_report(
         "- Reference Lua: "
         + ", ".join(f"{label} (`{path}`)" for label, path in engines.items())
     )
+    partial = len(engines) < 5
+    lines.append(
+        f"- Coverage: {len(engines)} of 5 reference Lua versions"
+        + (" (explicit filter; partial run)" if partial else "")
+    )
     lines.append("")
     lines.append("Workloads:")
     lines.append(
@@ -498,8 +593,8 @@ def build_report(
     lines.append("## Cold load")
     lines.append("")
     lines.append(
-        "Cache-disabled `LuaEngine.Compile` on a reused engine against reference "
-        "`load`/`loadstring`; `Large` is the gated corpus."
+        "Cache-disabled `LuaEngine.Compile` with a fresh engine every 64 compiles "
+        "against reference `load`/`loadstring`; `Large` is the gated corpus."
     )
     lines.append("")
     lines.append(
@@ -519,6 +614,25 @@ def build_report(
             lines.append(
                 f"| {version} | {size} | {ref:.2f} | {ours:.2f} | {ratio:.2f}x | "
                 f"{gate + ('' if gated else ' (context)')} |"
+            )
+    lines.append("")
+
+    lines.append("## Cold-load first run (report only)")
+    lines.append("")
+    lines.append(
+        "Wall time of the first execution after a fresh cache-disabled compile; "
+        "engine construction and compilation are outside the timed region."
+    )
+    lines.append("")
+    lines.append("| Version | Corpus | Reference Lua us | NovaSharp us | Ratio |")
+    lines.append("| --- | --- | ---: | ---: | ---: |")
+    for version in engines:
+        for size in FIRST_RUN_SIZES:
+            ref = native[version][("first-run", size)]["microseconds"]
+            ours = nova[version][("first-run", size)]["microseconds"]
+            ratio = ratios[version][("first-run", size)]
+            lines.append(
+                f"| {version} | {size} | {ref:.2f} | {ours:.2f} | {ratio:.2f}x |"
             )
     lines.append("")
 
@@ -552,23 +666,39 @@ def build_report(
         lines.append(f"- A6 exit gates missed {len(failures)} check(s):")
         for failure in failures:
             lines.append(f"  - {failure}")
-    else:
+    if partial:
+        lines.append(
+            f"- Partial coverage: only {len(engines)} of 5 reference Lua versions "
+            "were measured; this is not a full A6 exit result."
+        )
+    elif not failures:
         lines.append("- All recorded A6 exit gates pass.")
     lines.append("")
 
     return "\n".join(lines), failures
 
 
+WORKLOAD_MANIFEST: dict | None = None
+
+
+def workload_manifest() -> dict:
+    global WORKLOAD_MANIFEST
+    if WORKLOAD_MANIFEST is None:
+        path = WORKLOAD_ROOT / "manifest.json"
+        if not path.is_file():
+            raise RuntimeError(
+                f"Missing workload manifest {relative(path)}; run the export step first."
+            )
+        WORKLOAD_MANIFEST = json.loads(path.read_text(encoding="utf-8"))
+    return WORKLOAD_MANIFEST
+
+
 def string_workload_names() -> list[str]:
-    return sorted(
-        path.stem for path in (WORKLOAD_ROOT / "string").glob("*.lua")
-    )
+    return sorted(workload_manifest()["string"])
 
 
 def cold_load_names() -> list[str]:
-    order = ["Tiny", "Small", "Medium", "Large"]
-    present = {path.stem for path in (WORKLOAD_ROOT / "cold-load").glob("*.lua")}
-    return [name for name in order if name in present]
+    return list(workload_manifest()["coldLoad"])
 
 
 def resolve_engines(
@@ -629,12 +759,16 @@ def cpu_pin_prefix(no_pin: bool) -> list[str]:
 
 
 def host_description() -> str:
-    return subprocess.run(
-        ["uname", "-srm"],
-        text=True,
-        capture_output=True,
-        check=False,
-    ).stdout.strip() or sys.platform
+    try:
+        result = subprocess.run(
+            ["uname", "-srm"],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return platform.platform()
+    return result.stdout.strip() or platform.platform()
 
 
 def utc_now() -> datetime:

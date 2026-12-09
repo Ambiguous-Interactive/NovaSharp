@@ -66,7 +66,9 @@ The suite exports the shared comparison string workloads and the
 around the same workload inside its own process. Both report the best of five
 rounds per pass; the full suite runs three times with alternating version and
 engine order, and each cell reports the median of its three paired per-pass
-ratios (displayed times are medians). Processes are pinned to two CPUs. The
+ratios (displayed times are medians). Cold-load samples rotate a fresh engine
+every 64 compiles so retained sources and bytecode stay bounded; engine
+construction is outside the timed region. Processes are pinned to two CPUs. The
 default tiered/PGO runtime is the production protocol.
 
 Host load during this capture was bursty, so the suite uses paired medians and
@@ -76,33 +78,38 @@ treats the small-corpus rows as approximate.
 
 | Workload             |  5.1 |  5.2 |  5.3 |  5.4 |  5.5 |
 | -------------------- | ---: | ---: | ---: | ---: | ---: |
-| `StringPatternOps`   | 1.75 | 1.47 | 1.22 | 1.63 | 1.66 |
-| `StringFormat`       | 2.19 | 2.06 | 2.15 | 1.93 | 2.01 |
-| `StringConcatChains` | 1.05 | 1.57 | 2.34 | 2.38 | 2.16 |
-| `StringMixed`        | 2.49 | 2.49 | 2.51 | 2.94 | 2.83 |
+| `StringPatternOps`   | 1.73 | 1.57 | 1.14 | 1.65 | 1.65 |
+| `StringFormat`       | 2.20 | 2.07 | 2.16 | 1.97 | 2.01 |
+| `StringConcatChains` | 1.12 | 1.56 | 2.47 | 2.41 | 2.03 |
+| `StringMixed`        | 2.55 | 2.47 | 2.55 | 2.78 | 2.87 |
 
 All 20 workload/version cells pass the 3x gate; the worst is `StringMixed` at
-2.94x. Workload definitions and per-run numbers are in the harness report and
+2.87x. Workload definitions and per-run numbers are in the harness report and
 the session record.
 
 ### Cold load (exit gate: ≤10x native `load`, gated on `Large`)
 
 | Version | Reference Lua us/load | NovaSharp us/load |  Ratio | Gate |
 | ------- | --------------------: | ----------------: | -----: | ---- |
-| 5.1     |                 56.80 |            593.50 |  9.53x | PASS |
-| 5.2     |                 66.64 |            608.37 |  9.08x | PASS |
-| 5.3     |                 41.65 |            626.23 | 15.71x | MISS |
-| 5.4     |                 55.29 |            602.64 | 10.81x | MISS |
-| 5.5     |                 49.31 |            595.90 | 12.08x | MISS |
+| 5.1     |                 61.70 |            692.68 | 11.16x | MISS |
+| 5.2     |                 65.02 |            689.85 | 10.42x | MISS |
+| 5.3     |                 41.61 |            688.90 | 16.47x | MISS |
+| 5.4     |                 54.33 |            712.40 | 13.31x | MISS |
+| 5.5     |                 49.51 |            693.57 | 14.01x | MISS |
 
 `Large` is the gated corpus because the allocation baseline uses it. The
 Tiny/Small/Medium context rows also remain above 10x on most versions
-(13.0–18.3x for Tiny, 9.3–11.0x for Small, 9.8–14.6x for Medium), so the gap is
+(12.0–17.5x for Tiny, 9.9–12.5x for Small, 11.2–14.8x for Medium), so the gap is
 not only corpus size: per-load fixed overhead is visible at the small end.
 
+First-run wall time after a fresh compile is also report-only evidence:
+Medium is 9.9–14.7x native and Large is 8.3–12.3x. That path is dominated by
+execution, not compilation, and is tracked with the execution work rather than
+this cold-load gate.
+
 A `DOTNET_TieredCompilation=0` spot check on 5.4 reproduced the cold-load miss
-(13.43x) but widened the string ratios (`StringFormat` 3.58x,
-`StringMixed` 4.21x) while tiered passed both. Per the exit-gate rule, the
+(14.69x) but widened the string ratios (`StringFormat` 3.62x,
+`StringMixed` 4.08x) while tiered passed both. Per the exit-gate rule, the
 no-PGO-only string divergence is recorded as a measurement-protocol difference,
 not a production miss; the cold-load miss reproduces under both protocols.
 
@@ -114,17 +121,16 @@ Fresh engine plus cache-disabled compile per operation, compared with the
 
 | Version | NovaSharp B/op | Baseline B/op | Reduction | Gate |
 | ------- | -------------: | ------------: | --------: | ---- |
-| 5.1     |        441,414 |     3,179,074 |     7.20x | PASS |
-| 5.2     |        440,571 |     3,179,074 |     7.22x | PASS |
-| 5.3     |        441,316 |     3,179,074 |     7.20x | PASS |
-| 5.4     |        443,878 |     3,179,074 |     7.16x | PASS |
-| 5.5     |        443,638 |     3,179,074 |     7.17x | PASS |
+| 5.1     |        441,360 |     3,179,074 |     7.20x | PASS |
+| 5.2     |        440,931 |     3,179,074 |     7.21x | PASS |
+| 5.3     |        441,277 |     3,179,074 |     7.20x | PASS |
+| 5.4     |        443,828 |     3,179,074 |     7.16x | PASS |
+| 5.5     |        443,584 |     3,179,074 |     7.17x | PASS |
 
 ### Verdict
 
 The string and cold-load allocation gates pass. The cold-load time gate remains
-open on Lua 5.3–5.5 (`Large` 10.8–15.7x native); 5.1 and 5.2 pass at 9.5x and
-9.1x. The measured bottleneck is the
+open on every version (`Large` 10.4–16.5x native). The measured bottleneck is the
 per-compile object graph: about 900 `Instruction` class instances account for
 88.5 KB/op (26% of the 339 KB compile allocation), followed by parser-side
 `SymbolRefExpression`, operator-chain nodes, `AssignmentTarget`, and `SourceRef`

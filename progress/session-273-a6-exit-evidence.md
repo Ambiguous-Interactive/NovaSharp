@@ -21,9 +21,11 @@ numbers were about 1.5 ms and 19–24x native, but those probes warmed up for on
 20 loads; the tiered JIT had not promoted the compiler helpers. Warming for
 1.5–2 s dropped the same compile to about 0.65 ms and cut the string ratios from
 6–17x to 1.7–2.9x. That is the same trap documented in
-[CPU A/B Probes](../docs/Performance.md#cpu-a-b-probes); the new suite warms up
-for 2 s, runs an unmeasured settling round at the calibrated iteration count, and
-takes the best of five rounds.
+[CPU A/B Probes](../docs/Performance.md#cpu-a-b-probes); the new suite warms the
+reused-engine NovaSharp path for 2 s, runs an unmeasured settling round at the
+calibrated iteration count, and takes the best of five rounds. Reference Lua also
+takes the best of five rounds; the fresh-engine allocation sample is one
+200-iteration round without settling.
 
 ## Slice
 
@@ -34,13 +36,16 @@ takes the best of five rounds.
   `LuaScriptCorpus` used by `ScriptLoadingBenchmarks`.
 - **C# runner.** `A6ExitRunner` exports the workloads and measures NovaSharp with
   `Process.TotalProcessorTime` after calibration, settling, and five rounds.
-  String runs reuse one compiled chunk; cold-load runs use a reused engine with
-  script caching disabled and also record fresh-engine allocations for the
-  historical 5x gate. Results are emitted as camel-case JSON for the driver.
+  String runs reuse one compiled chunk. Cold-load runs rotate a fresh engine every
+  64 compiles so retained sources and bytecode stay bounded; engine construction
+  is outside the timed region. Fresh-engine allocations are recorded separately
+  for the historical 5x gate. Results are emitted as camel-case JSON for the
+  driver.
 - **Python driver.** `scripts/benchmarks/measure-a6-exit.py` discovers reference
   Lua 5.1–5.5, builds and exports once, measures both engines with the same
   workload files, and reports pass/fail for the 3x string, 10x cold-load, and 5x
-  allocation gates. `--passes` alternates version and engine order and reports
+  allocation gates. Export writes a workload manifest, and the driver records
+  first-run wall time for the Medium/Large corpora as report-only evidence. `--passes` alternates version and engine order and reports
   the median of paired per-pass ratios, which matters on this bursty WSL2 host.
   `--enforce` requires all five reference versions for an unfiltered run.
   `--no-pgo`
@@ -62,24 +67,24 @@ reported and the ranges below are approximate.
 
 | Workload             | 5.1  | 5.2  | 5.3  | 5.4  | 5.5  |
 | -------------------- | ---: | ---: | ---: | ---: | ---: |
-| `StringPatternOps`   | 1.75 | 1.47 | 1.22 | 1.63 | 1.66 |
-| `StringFormat`       | 2.19 | 2.06 | 2.15 | 1.93 | 2.01 |
-| `StringConcatChains` | 1.05 | 1.57 | 2.34 | 2.38 | 2.16 |
-| `StringMixed`        | 2.49 | 2.49 | 2.51 | 2.94 | 2.83 |
+| `StringPatternOps`   | 1.73 | 1.57 | 1.14 | 1.65 | 1.65 |
+| `StringFormat`       | 2.20 | 2.07 | 2.16 | 1.97 | 2.01 |
+| `StringConcatChains` | 1.12 | 1.56 | 2.47 | 2.41 | 2.03 |
+| `StringMixed`        | 2.55 | 2.47 | 2.55 | 2.78 | 2.87 |
 
-All 20 cells pass; the worst is `StringMixed` at 2.94x.
+All 20 cells pass; the worst is `StringMixed` at 2.87x.
 
 ### Cold load (gate ≤10x, `Large` gated)
 
 | Version | Reference Lua us/load | NovaSharp us/load | Ratio | Gate  |
 | ------- | --------------------: | ----------------: | ----: | ----- |
-| 5.1     |                 56.80 |            593.50 | 9.53x | PASS  |
-| 5.2     |                 66.64 |            608.37 | 9.08x | PASS  |
-| 5.3     |                 41.65 |            626.23 | 15.71x | MISS |
-| 5.4     |                 55.29 |            602.64 | 10.81x | MISS |
-| 5.5     |                 49.31 |            595.90 | 12.08x | MISS |
+| 5.1     |                 61.70 |            692.68 | 11.16x | MISS |
+| 5.2     |                 65.02 |            689.85 | 10.42x | MISS |
+| 5.3     |                 41.61 |            688.90 | 16.47x | MISS |
+| 5.4     |                 54.33 |            712.40 | 13.31x | MISS |
+| 5.5     |                 49.51 |            693.57 | 14.01x | MISS |
 
-Context rows: Tiny 13.0–18.3x, Small 9.3–11.0x, Medium 9.8–14.6x. The host noise
+Context rows: Tiny 12.0–17.5x, Small 9.9–12.5x, Medium 11.2–14.8x. The host noise
 shows up most clearly in Tiny, where a 0.4 µs reference load makes the ratio
 sensitive to a few tenths of a microsecond.
 
@@ -90,16 +95,30 @@ Fresh engine + cache-disabled compile, compared with the 2025-12-06 container
 
 | Version | NovaSharp B/op | Reduction | Gate |
 | ------- | -------------: | --------: | ---- |
-| 5.1     |        441,414 |     7.20x | PASS |
-| 5.2     |        440,571 |     7.22x | PASS |
-| 5.3     |        441,316 |     7.20x | PASS |
-| 5.4     |        443,878 |     7.16x | PASS |
-| 5.5     |        443,638 |     7.17x | PASS |
+| 5.1     |        441,360 |     7.20x | PASS |
+| 5.2     |        440,931 |     7.21x | PASS |
+| 5.3     |        441,277 |     7.20x | PASS |
+| 5.4     |        443,828 |     7.16x | PASS |
+| 5.5     |        443,584 |     7.17x | PASS |
+
+### Cold-load first run (report only)
+
+| Version | Medium native us | Medium NovaSharp us | Medium ratio | Large native us | Large NovaSharp us | Large ratio |
+| ------- | ---------------: | ------------------: | -----------: | --------------: | -----------------: | ----------: |
+| 5.1     |             4474 |               53147 |       11.88x |           99787 |             948761 |       9.52x |
+| 5.2     |             5300 |               52873 |        9.92x |          115119 |             950511 |       8.26x |
+| 5.3     |             4495 |               51641 |       11.61x |           99236 |             967449 |       9.81x |
+| 5.4     |             3851 |               51231 |       13.30x |           82219 |             985612 |      11.99x |
+| 5.5     |             3782 |               55686 |       14.73x |           84637 |            1038993 |      12.28x |
+
+First-run wall time after a fresh compile; engine construction and compilation
+are outside the timed region. The ratios are dominated by execution cost, not
+compilation, and are report-only for the A6/A7 gate.
 
 ### No-PGO spot check (5.4)
 
-`DOTNET_TieredCompilation=0` reproduced the cold-load miss (13.43x) but widened
-the string ratios to 3.58x (`StringFormat`) and 4.21x (`StringMixed`); the
+`DOTNET_TieredCompilation=0` reproduced the cold-load miss (14.69x) but widened
+the string ratios to 3.62x (`StringFormat`) and 4.08x (`StringMixed`); the
 production tiered run passes both. Per the exit-gate rule this is recorded as a
 measurement-protocol difference, not a production regression.
 
@@ -127,9 +146,26 @@ the evidence was recaptured with the corrected protocol:
   version was installed. An unfiltered enforced run now requires Lua 5.1–5.5;
   an explicit `--native-versions` or `--lua-cmd` selection reports partial
   coverage instead.
-- **Stale workload files.** Export now replaces the generated `string/` and
-  `cold-load/` directories, so a file from an earlier export cannot be measured
-  as a workload with no NovaSharp counterpart.
+- **Stale workload files.** Export writes a manifest and the driver reads only
+  those names, so an older file in the output directory cannot be measured as a
+  workload with no NovaSharp counterpart. Export no longer deletes directories.
+- **Bounded cold-load state.** Each cache-disabled compile retains its source and
+  bytecode in the engine. Cold samples now rotate a fresh engine every 64 compiles
+  (construction outside the timed region) instead of growing one heap across the
+  whole run, which had inflated later samples and GC pressure.
+- **Clock resolution.** `--target-seconds` must be at least 0.1, non-positive
+  reference rounds are rejected, and zero-duration cold rounds raise instead of
+  passing.
+- **Requested-version coverage.** An explicit `--native-versions` list must
+  resolve every requested version; filtered reports are labeled partial, and
+  `--enforce` rejects partial coverage.
+- **Ambient runtime settings.** The driver sets `DOTNET_TieredCompilation` and
+  `DOTNET_TieredPGO` explicitly for both protocols, so inherited environment
+  variables cannot silently change the reported runtime.
+- **First-run evidence.** The runner now also records the wall time of the first
+  execution after a fresh cache-disabled compile (Medium and Large corpora) and
+  the report includes the native comparison. This completes the #399
+  compile/first-run/allocation evidence set.
 - **Noisy host ratios.** The suite now alternates version/engine order across
   passes and reports the median of paired per-pass ratios instead of combining
   independent minima; the recorded tables use that protocol.
@@ -138,10 +174,10 @@ the evidence was recaptured with the corrected protocol:
 
 - **Full TUnit suite.** 17,048 passed, 0 failed (`./scripts/test/quick.sh`).
 - **Build.** `./scripts/build/quick.sh --all` succeeded with 0 warnings.
-- **Harness.** `python3 scripts/benchmarks/measure-a6-exit.py --passes 3`
-  produced the tiered report and `--no-pgo --native-versions 5.4` produced the
-  5.4 spot check; every run executed all 4 string workloads and 4 cold-load
-  chunks on reference Lua 5.1–5.5 without a script error.
+- **Harness.** `python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3`
+  produced the tiered report on reference Lua 5.1–5.5; the
+  `--no-pgo --native-versions 5.4` spot check covered only Lua 5.4. Every run
+  executed all 4 string workloads and 4 cold-load chunks without a script error.
 - **Formatting and hygiene.** `pre-commit.sh`, CSharpier, PLAN hygiene, and the
   Markdown link check passed. The naming audit log gained the new type; the
   documentation audit log is unchanged after adding XML docs.
@@ -155,6 +191,10 @@ the evidence was recaptured with the corrected protocol:
 - [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401) tracks
   the cold-load compile gap, including the instruction-storage, parser, and
   fixed-overhead slices.
+- [#403](https://github.com/Ambiguous-Interactive/NovaSharp/issues/403) adds
+  `StringMixed` to the benchmark CI matrix after the Phase A0 baseline is
+  refreshed; the PR keeps the existing matrix so the new scenario cannot fail
+  the baseline shape gate before it has a row.
 - [#118](https://github.com/Ambiguous-Interactive/NovaSharp/issues/118) remains
   the cached-compilation RCA; the exit suite now gives it a reproducible
   cold-load baseline.

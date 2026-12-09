@@ -17,14 +17,6 @@ namespace WallstopStudios.NovaSharp.Comparison
     /// </summary>
     internal static class A6ExitRunner
     {
-        /// <summary>
-        /// Allocated bytes per <c>Script.LoadString</c> for the large corpus in the
-        /// 2025-12-06 container baseline
-        /// (<c>docs/performance-history/container-baseline-2025-12-06</c>).
-        /// The cold-load allocation gate requires at least a 5x reduction.
-        /// </summary>
-        internal const long ColdLoadAllocationBaselineBytes = 3_179_074;
-
         private static readonly ScriptScenario[] StringScenarios =
         {
             ScriptScenario.StringPatternGsubFind,
@@ -44,8 +36,11 @@ namespace WallstopStudios.NovaSharp.Comparison
         private const int StringRounds = 5;
         private const int ColdRounds = 5;
         private const int HostColdIterations = 200;
+        private const int ColdBatchSize = 64;
+        private const int MinimumIterations = 100;
         private const double StringWarmupSeconds = 2.0;
         private const double ColdWarmupSeconds = 2.0;
+        private const double MinimumTargetSeconds = 0.1;
 
         private static readonly JsonSerializerOptions SerializerOptions = new()
         {
@@ -96,6 +91,13 @@ namespace WallstopStudios.NovaSharp.Comparison
                         LuaVersion version = ParseVersion(command[1]);
                         double targetSeconds =
                             command.Length > 2 ? ParsePositive(command[2], "target-seconds") : 1.0;
+                        if (targetSeconds < MinimumTargetSeconds)
+                        {
+                            throw new ArgumentException(
+                                $"target-seconds must be at least {MinimumTargetSeconds.ToString(CultureInfo.InvariantCulture)} so the process CPU clock can resolve each round."
+                            );
+                        }
+
                         RunMeasurements(version, command[1], targetSeconds);
                         break;
 
@@ -121,40 +123,39 @@ namespace WallstopStudios.NovaSharp.Comparison
         {
             string stringDirectory = Path.Combine(directory, "string");
             string coldDirectory = Path.Combine(directory, "cold-load");
-
-            // Replace the generated directories so a removed workload cannot remain
-            // discoverable and break the next run with a missing measurement.
-            if (Directory.Exists(stringDirectory))
-            {
-                Directory.Delete(stringDirectory, recursive: true);
-            }
-
-            if (Directory.Exists(coldDirectory))
-            {
-                Directory.Delete(coldDirectory, recursive: true);
-            }
-
             Directory.CreateDirectory(stringDirectory);
             Directory.CreateDirectory(coldDirectory);
 
+            List<string> stringNames = new(StringScenarios.Length);
+            List<string> coldLoadNames = new(ColdLoadSizes.Length);
+
             foreach (ScriptScenario scenario in StringScenarios)
             {
+                string name = BenchmarkScripts.GetScenarioName(scenario);
+                stringNames.Add(name);
                 File.WriteAllText(
-                    Path.Combine(
-                        stringDirectory,
-                        BenchmarkScripts.GetScenarioName(scenario) + ".lua"
-                    ),
+                    Path.Combine(stringDirectory, name + ".lua"),
                     BenchmarkScripts.GetScript(scenario)
                 );
             }
 
             foreach (ScriptComplexity complexity in ColdLoadSizes)
             {
+                string name = complexity.ToString();
+                coldLoadNames.Add(name);
                 File.WriteAllText(
-                    Path.Combine(coldDirectory, complexity + ".lua"),
+                    Path.Combine(coldDirectory, name + ".lua"),
                     LuaScriptCorpus.GetCompilationScript(complexity)
                 );
             }
+
+            File.WriteAllText(
+                Path.Combine(directory, "manifest.json"),
+                JsonSerializer.Serialize(
+                    new A6Manifest { String = stringNames, ColdLoad = coldLoadNames },
+                    SerializerOptions
+                )
+            );
 
             Console.WriteLine(
                 string.Format(
@@ -236,18 +237,18 @@ namespace WallstopStudios.NovaSharp.Comparison
         {
             string source = LuaScriptCorpus.GetCompilationScript(complexity);
             LuaEngineOptions options = new() { EnableScriptCaching = false, Version = version };
-            using LuaEngine engine = LuaEngine.Create(options);
 
+            int iterations = CalibrateCold(options, source, targetSeconds);
             long warmupStart = Stopwatch.GetTimestamp();
             do
             {
-                engine.Compile(source, "a6_cold_warmup");
+                RunColdBatches(options, source, iterations);
             } while (Stopwatch.GetElapsedTime(warmupStart).TotalSeconds < ColdWarmupSeconds);
 
-            (double microseconds, long allocatedBytes, int iterations) = Measure(
-                () => engine.Compile(source, "a6_cold"),
-                targetSeconds,
-                ColdRounds
+            (double microseconds, long allocatedBytes) = MeasureColdBatches(
+                options,
+                source,
+                iterations
             );
 
             (double hostMicroseconds, long hostAllocatedBytes, _) = Measure(
@@ -261,6 +262,8 @@ namespace WallstopStudios.NovaSharp.Comparison
                 HostColdIterations
             );
 
+            double firstRunMicroseconds = MeasureColdFirstRun(options, source);
+
             return new A6Measurement
             {
                 Kind = "cold",
@@ -271,7 +274,132 @@ namespace WallstopStudios.NovaSharp.Comparison
                 AllocatedBytes = allocatedBytes,
                 HostMicroseconds = hostMicroseconds,
                 HostAllocatedBytes = hostAllocatedBytes,
+                FirstRunMicroseconds = firstRunMicroseconds,
             };
+        }
+
+        private static double MeasureColdFirstRun(LuaEngineOptions options, string source)
+        {
+            double bestMicroseconds = double.MaxValue;
+            for (int round = 0; round < 3; round++)
+            {
+                using LuaEngine engine = LuaEngine.Create(options);
+                LuaChunk chunk = engine.Compile(source, "a6_first_run");
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                chunk.Run();
+                stopwatch.Stop();
+                bestMicroseconds = Math.Min(
+                    bestMicroseconds,
+                    stopwatch.Elapsed.TotalMilliseconds * 1000.0
+                );
+            }
+
+            return bestMicroseconds;
+        }
+
+        private static int CalibrateCold(
+            LuaEngineOptions options,
+            string source,
+            double targetSeconds
+        )
+        {
+            using LuaEngine engine = LuaEngine.Create(options);
+            long start = Stopwatch.GetTimestamp();
+            int count = 0;
+            do
+            {
+                engine.Compile(source, "a6_cold_calibrate");
+                count++;
+            } while (count < 5 || Stopwatch.GetElapsedTime(start).TotalSeconds < 0.05);
+
+            double perCompile = Stopwatch.GetElapsedTime(start).TotalSeconds / count;
+            int iterations = (int)Math.Ceiling(targetSeconds / perCompile);
+            return Math.Clamp(iterations, MinimumIterations, 100_000);
+        }
+
+        private static void RunColdBatches(LuaEngineOptions options, string source, int iterations)
+        {
+            int engineCount = (iterations + ColdBatchSize - 1) / ColdBatchSize;
+            LuaEngine[] engines = new LuaEngine[engineCount];
+            try
+            {
+                for (int i = 0; i < engineCount; i++)
+                {
+                    engines[i] = LuaEngine.Create(options);
+                }
+
+                for (int iteration = 0; iteration < iterations; iteration++)
+                {
+                    engines[iteration / ColdBatchSize].Compile(source, "a6_cold_settle");
+                }
+            }
+            finally
+            {
+                foreach (LuaEngine engine in engines)
+                {
+                    engine?.Dispose();
+                }
+            }
+        }
+
+        private static (double Microseconds, long AllocatedBytes) MeasureColdBatches(
+            LuaEngineOptions options,
+            string source,
+            int iterations
+        )
+        {
+            Process process = Process.GetCurrentProcess();
+            double bestMicroseconds = double.MaxValue;
+            long minimumAllocatedBytes = long.MaxValue;
+
+            for (int round = 0; round < ColdRounds; round++)
+            {
+                int engineCount = (iterations + ColdBatchSize - 1) / ColdBatchSize;
+                LuaEngine[] engines = new LuaEngine[engineCount];
+                for (int i = 0; i < engineCount; i++)
+                {
+                    engines[i] = LuaEngine.Create(options);
+                }
+
+                // Engine construction allocates outside the timed region; collect it
+                // and the previous round's retained bytecode before measuring.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                process.Refresh();
+                long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+                TimeSpan processorBefore = process.TotalProcessorTime;
+
+                for (int iteration = 0; iteration < iterations; iteration++)
+                {
+                    engines[iteration / ColdBatchSize].Compile(source, "a6_cold");
+                }
+
+                process.Refresh();
+                long allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
+                TimeSpan processorAfter = process.TotalProcessorTime;
+
+                foreach (LuaEngine engine in engines)
+                {
+                    engine?.Dispose();
+                }
+
+                double microseconds =
+                    (processorAfter - processorBefore).TotalMilliseconds * 1000.0 / iterations;
+                long allocatedBytes = (allocatedAfter - allocatedBefore) / iterations;
+                bestMicroseconds = Math.Min(bestMicroseconds, microseconds);
+                minimumAllocatedBytes = Math.Min(minimumAllocatedBytes, allocatedBytes);
+            }
+
+            if (bestMicroseconds <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Cold-load rounds were too short to resolve process CPU time."
+                );
+            }
+
+            return (bestMicroseconds, minimumAllocatedBytes);
         }
 
         private static (double Microseconds, long AllocatedBytes, int Iterations) Measure(
@@ -370,6 +498,19 @@ namespace WallstopStudios.NovaSharp.Comparison
         }
 
         /// <summary>
+        /// Names of the exported workloads, so the Python driver never measures a
+        /// stale file left in the output directory.
+        /// </summary>
+        private sealed class A6Manifest
+        {
+            /// <summary>Exported string workload names.</summary>
+            public List<string> String { get; set; }
+
+            /// <summary>Exported cold-load corpus names.</summary>
+            public List<string> ColdLoad { get; set; }
+        }
+
+        /// <summary>
         /// One serialized measurement row consumed by the Python driver.
         /// </summary>
         private sealed class A6Measurement
@@ -397,6 +538,9 @@ namespace WallstopStudios.NovaSharp.Comparison
 
             /// <summary>Fresh-engine allocation for cold-load rows; otherwise null.</summary>
             public long? HostAllocatedBytes { get; set; }
+
+            /// <summary>First-run wall time for cold-load rows; otherwise null.</summary>
+            public double? FirstRunMicroseconds { get; set; }
         }
     }
 }
