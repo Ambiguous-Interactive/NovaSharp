@@ -107,6 +107,7 @@ jobs:
           - StringConcatChains
           - StringPatternOps
           - StringFormat
+          - StringMixed
     env:
       DOTNET_ROLL_FORWARD: Major
     steps:
@@ -333,6 +334,7 @@ jobs:
             StringConcatChains
             StringPatternOps
             StringFormat
+            StringMixed
           )
           for scenario in "${scenarios[@]}"; do
             scenario_root="${comparison_root}/comparison-scenario-${scenario}"

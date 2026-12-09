@@ -40,8 +40,10 @@ takes the best of five rounds.
 - **Python driver.** `scripts/benchmarks/measure-a6-exit.py` discovers reference
   Lua 5.1–5.5, builds and exports once, measures both engines with the same
   workload files, and reports pass/fail for the 3x string, 10x cold-load, and 5x
-  allocation gates. `--passes` alternates version and engine order and keeps the
-  best observation per cell, which matters on this bursty WSL2 host. `--no-pgo`
+  allocation gates. `--passes` alternates version and engine order and reports
+  the median of paired per-pass ratios, which matters on this bursty WSL2 host.
+  `--enforce` requires all five reference versions for an unfiltered run.
+  `--no-pgo`
   repeats with `DOTNET_TieredCompilation=0`; `--enforce` makes misses fail.
 - **Docs and guidance.** `docs/Performance.md` records the evidence and the one
   remaining bottleneck; `scripts/README.md` and
@@ -51,33 +53,33 @@ takes the best of five rounds.
 
 Host: Intel Core Ultra 9 285K, WSL2 Linux 6.18.58.1, 16 logical CPUs, net8.0.
 Three full-suite passes at 0.5 s per round, alternating version/engine order,
-best observation per cell, pinned to two CPUs, default tiered/PGO runtime. The
-`os.clock()` reference driver measures inside the Lua process; NovaSharp uses
-`Process.TotalProcessorTime`. Host load was bursty, so the best observation is
+median of paired per-pass ratios, pinned to two CPUs, default tiered/PGO runtime.
+The `os.clock()` reference driver measures inside the Lua process; NovaSharp uses
+`Process.TotalProcessorTime`. Host load was bursty, so the paired medians are
 reported and the ranges below are approximate.
 
 ### String-heavy workloads (gate ≤3x)
 
 | Workload             | 5.1  | 5.2  | 5.3  | 5.4  | 5.5  |
 | -------------------- | ---: | ---: | ---: | ---: | ---: |
-| `StringPatternOps`   | 1.66 | 1.66 | 1.22 | 1.57 | 1.61 |
-| `StringFormat`       | 2.23 | 1.89 | 2.23 | 1.94 | 2.02 |
-| `StringConcatChains` | 1.13 | 1.45 | 2.41 | 2.10 | 2.13 |
-| `StringMixed`        | 2.45 | 2.42 | 2.67 | 2.64 | 2.83 |
+| `StringPatternOps`   | 1.75 | 1.47 | 1.22 | 1.63 | 1.66 |
+| `StringFormat`       | 2.19 | 2.06 | 2.15 | 1.93 | 2.01 |
+| `StringConcatChains` | 1.05 | 1.57 | 2.34 | 2.38 | 2.16 |
+| `StringMixed`        | 2.49 | 2.49 | 2.51 | 2.94 | 2.83 |
 
-All 20 cells pass; the worst is `StringMixed` at 2.83x.
+All 20 cells pass; the worst is `StringMixed` at 2.94x.
 
 ### Cold load (gate ≤10x, `Large` gated)
 
 | Version | Reference Lua us/load | NovaSharp us/load | Ratio | Gate  |
 | ------- | --------------------: | ----------------: | ----: | ----- |
-| 5.1     |                 64.10 |            582.76 | 9.09x | PASS  |
-| 5.2     |                 62.66 |            706.56 | 11.28x | MISS |
-| 5.3     |                 44.04 |            696.94 | 15.82x | MISS |
-| 5.4     |                 55.60 |            648.31 | 11.66x | MISS |
-| 5.5     |                 46.89 |            651.25 | 13.89x | MISS |
+| 5.1     |                 56.80 |            593.50 | 9.53x | PASS  |
+| 5.2     |                 66.64 |            608.37 | 9.08x | PASS  |
+| 5.3     |                 41.65 |            626.23 | 15.71x | MISS |
+| 5.4     |                 55.29 |            602.64 | 10.81x | MISS |
+| 5.5     |                 49.31 |            595.90 | 12.08x | MISS |
 
-Context rows: Tiny 5.9–18.9x, Small 5.8–16.3x, Medium 10.7–15.2x. The host noise
+Context rows: Tiny 13.0–18.3x, Small 9.3–11.0x, Medium 9.8–14.6x. The host noise
 shows up most clearly in Tiny, where a 0.4 µs reference load makes the ratio
 sensitive to a few tenths of a microsecond.
 
@@ -88,16 +90,16 @@ Fresh engine + cache-disabled compile, compared with the 2025-12-06 container
 
 | Version | NovaSharp B/op | Reduction | Gate |
 | ------- | -------------: | --------: | ---- |
-| 5.1     |        441,411 |     7.20x | PASS |
+| 5.1     |        441,414 |     7.20x | PASS |
 | 5.2     |        440,571 |     7.22x | PASS |
-| 5.3     |        441,315 |     7.20x | PASS |
+| 5.3     |        441,316 |     7.20x | PASS |
 | 5.4     |        443,878 |     7.16x | PASS |
 | 5.5     |        443,638 |     7.17x | PASS |
 
 ### No-PGO spot check (5.4)
 
-`DOTNET_TieredCompilation=0` reproduced the cold-load miss (12.36x) but widened
-the string ratios to 3.69x (`StringFormat`) and 4.43x (`StringMixed`); the
+`DOTNET_TieredCompilation=0` reproduced the cold-load miss (13.43x) but widened
+the string ratios to 3.58x (`StringFormat`) and 4.21x (`StringMixed`); the
 production tiered run passes both. Per the exit-gate rule this is recorded as a
 measurement-protocol difference, not a production regression.
 
@@ -112,6 +114,25 @@ allocated 1% more, so it was reverted instead of landed as churn. The next
 measured slice is ref-returning instruction storage plus a struct `Instruction`;
 the detail and acceptance criteria are in
 [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401).
+
+## Review hardening
+
+The first OpenAI review found three actionable harness issues; all are fixed and
+the evidence was recaptured with the corrected protocol:
+
+- **Fewer native rounds.** The reference drivers took the best of three rounds
+  while NovaSharp took five, which biased ratios toward NovaSharp. Both engines
+  now take the best of five rounds.
+- **Partial enforced coverage.** `--enforce` could pass when only one reference
+  version was installed. An unfiltered enforced run now requires Lua 5.1–5.5;
+  an explicit `--native-versions` or `--lua-cmd` selection reports partial
+  coverage instead.
+- **Stale workload files.** Export now replaces the generated `string/` and
+  `cold-load/` directories, so a file from an earlier export cannot be measured
+  as a workload with no NovaSharp counterpart.
+- **Noisy host ratios.** The suite now alternates version/engine order across
+  passes and reports the median of paired per-pass ratios instead of combining
+  independent minima; the recorded tables use that protocol.
 
 ## Verification
 

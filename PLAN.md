@@ -68,9 +68,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. A6/A7: close the measured cold-load compile gap
    ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)). The
    [exit suite](docs/Performance.md#a6a7-exit-evidence) shows string workloads at
-   1.1–2.8x native and cold-load allocations 7.2x below baseline; cold
-   `LoadString` is 9.1x native on 5.1 but 11.3–15.8x on 5.2–5.5. Exit when
-   `Large` is ≤10x on every version without regressing fib/Hanoi or Unity.
+   1.0–2.9x native and cold-load allocations 7.2x below baseline; cold
+   `LoadString` is 9.1–9.5x native on 5.1/5.2 but 10.8–15.7x on 5.3–5.5. Exit
+   when `Large` is ≤10x on every version without regressing fib/Hanoi or Unity.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).

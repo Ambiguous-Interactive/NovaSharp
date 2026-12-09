@@ -126,11 +126,12 @@ python3 scripts/benchmarks/measure-a6-exit.py --no-pgo --enforce
   `docs/performance-history/container-baseline-2025-12-06` `CompileOnly`
   Large allocation.
 
-`--enforce` returns a non-zero exit code when a gate misses. Reference
-executables default to `lua5.1` through `lua5.5` on `PATH`; missing versions are
-skipped. The default tiered/PGO runtime is the production protocol; `--no-pgo`
-repeats the run with `DOTNET_TieredCompilation=0` for the deterministic
-CPU A/B comparison.
+`--enforce` returns a non-zero exit code when a gate misses and requires
+reference Lua 5.1–5.5 for an unfiltered run. Reference executables default to
+`lua5.1` through `lua5.5` on `PATH`; an explicit `--native-versions` or
+`--lua-cmd` selection reports partial coverage instead. The default tiered/PGO
+runtime is the production protocol; `--no-pgo` repeats the run with
+`DOTNET_TieredCompilation=0` for the deterministic CPU A/B comparison.
 
 ## `render-benchmark-deltas.py`
 

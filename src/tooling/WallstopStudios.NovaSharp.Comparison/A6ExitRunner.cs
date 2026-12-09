@@ -121,6 +121,19 @@ namespace WallstopStudios.NovaSharp.Comparison
         {
             string stringDirectory = Path.Combine(directory, "string");
             string coldDirectory = Path.Combine(directory, "cold-load");
+
+            // Replace the generated directories so a removed workload cannot remain
+            // discoverable and break the next run with a missing measurement.
+            if (Directory.Exists(stringDirectory))
+            {
+                Directory.Delete(stringDirectory, recursive: true);
+            }
+
+            if (Directory.Exists(coldDirectory))
+            {
+                Directory.Delete(coldDirectory, recursive: true);
+            }
+
             Directory.CreateDirectory(stringDirectory);
             Directory.CreateDirectory(coldDirectory);
 

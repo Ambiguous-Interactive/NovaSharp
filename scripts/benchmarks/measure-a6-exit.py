@@ -62,7 +62,7 @@ until calibrateCount >= 3 and os.clock() - calibrateStart >= 0.05
 local perCall = (os.clock() - calibrateStart) / calibrateCount
 local iterations = math.max(10, math.ceil(target / perCall))
 local best = math.huge
-for round = 1, 3 do
+for round = 1, 5 do
     local start = os.clock()
     for _ = 1, iterations do
         chunk()
@@ -96,7 +96,7 @@ until calibrateCount >= 3 and os.clock() - calibrateStart >= 0.05
 local perLoad = (os.clock() - calibrateStart) / calibrateCount
 local iterations = math.max(10, math.ceil(target / perLoad))
 local best = math.huge
-for round = 1, 3 do
+for round = 1, 5 do
     local start = os.clock()
     for _ = 1, iterations do
         assert(loadChunk(source, path))
@@ -175,6 +175,18 @@ def main(argv: list[str]) -> int:
         print("No reference lua executable found.", file=sys.stderr)
         return 2
 
+    if args.enforce and not args.native_versions and not args.lua_cmd:
+        required = ["5.1", "5.2", "5.3", "5.4", "5.5"]
+        missing = [version for version in required if version not in engines]
+        if missing:
+            print(
+                "--enforce requires reference Lua 5.1-5.5; missing: "
+                + ", ".join(missing)
+                + ".",
+                file=sys.stderr,
+            )
+            return 2
+
     if not args.skip_build:
         build_comparison()
 
@@ -218,12 +230,14 @@ def main(argv: list[str]) -> int:
                     cold_driver=cold_driver,
                 )
 
-            merge_best(native, label, native_pass)
-            merge_best(nova, label, nova_pass)
+            collect_passes(native, label, native_pass)
+            collect_passes(nova, label, nova_pass)
 
+    native_medians, nova_medians, ratios = summarize_passes(native, nova)
     report, failures = build_report(
-        native,
-        nova,
+        native_medians,
+        nova_medians,
+        ratios,
         engines,
         no_pgo=args.no_pgo,
         pinned=bool(pin),
@@ -342,19 +356,70 @@ def run_native_driver(
     return {"microseconds": float(parts[0]), "iterations": int(parts[1])}
 
 
-def merge_best(
+def collect_passes(
     destination: dict[str, dict], label: str, measurements: dict[tuple[str, str], dict]
 ) -> None:
     current = destination.setdefault(label, {})
     for key, measurement in measurements.items():
-        existing = current.get(key)
-        if existing is None or measurement["microseconds"] < existing["microseconds"]:
-            current[key] = measurement
+        current.setdefault(key, []).append(measurement)
+
+
+def summarize_passes(
+    native: dict[str, dict], nova: dict[str, dict]
+) -> tuple[dict[str, dict], dict[str, dict], dict[str, dict]]:
+    native_medians: dict[str, dict] = {}
+    nova_medians: dict[str, dict] = {}
+    ratios: dict[str, dict] = {}
+    for label in native:
+        native_medians[label] = {}
+        nova_medians[label] = {}
+        ratios[label] = {}
+        for key, native_runs in native[label].items():
+            nova_runs = nova[label][key]
+            native_medians[label][key] = {
+                "microseconds": median(
+                    [measurement["microseconds"] for measurement in native_runs]
+                )
+            }
+            nova_medians[label][key] = {
+                "microseconds": median(
+                    [measurement["microseconds"] for measurement in nova_runs]
+                ),
+                "iterations": nova_runs[-1]["iterations"],
+                "hostAllocatedBytes": int(
+                    median(
+                        [
+                            measurement["hostAllocatedBytes"]
+                            for measurement in nova_runs
+                            if measurement.get("hostAllocatedBytes") is not None
+                        ]
+                    )
+                )
+                if key[0] == "cold"
+                else None,
+            }
+            paired = [
+                nova_run["microseconds"] / native_run["microseconds"]
+                for native_run, nova_run in zip(native_runs, nova_runs)
+            ]
+            ratios[label][key] = median(paired)
+    return native_medians, nova_medians, ratios
+
+
+def median(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
 
 
 def build_report(
     native: dict[str, dict],
     nova: dict[str, dict],
+    ratios: dict[str, dict],
     engines: dict[str, str],
     no_pgo: bool,
     pinned: bool,
@@ -373,7 +438,8 @@ def build_report(
         f"- Protocol: {passes} full-suite pass(es), alternating version and "
         f"engine order; best of five {target_seconds:g} s rounds per pass; "
         "`Process.TotalProcessorTime` for NovaSharp, `os.clock()` inside the "
-        "reference Lua process; best observation per cell; "
+        "reference Lua process; ratios are medians of paired per-pass values and "
+        "displayed times are medians; "
         + ("processes pinned to two CPUs." if pinned else "no CPU pinning.")
     )
     lines.append(
@@ -419,7 +485,7 @@ def build_report(
         for workload in string_workload_names():
             ref = native[version][("string", workload)]["microseconds"]
             ours = nova[version][("string", workload)]["microseconds"]
-            ratio = ours / ref
+            ratio = ratios[version][("string", workload)]
             passed = ratio <= STRING_LIMIT
             if not passed:
                 failures.append(f"string {version} {workload}: {ratio:.2f}x")
@@ -444,7 +510,7 @@ def build_report(
         for size in cold_load_names():
             ref = native[version][("cold", size)]["microseconds"]
             ours = nova[version][("cold", size)]["microseconds"]
-            ratio = ours / ref
+            ratio = ratios[version][("cold", size)]
             gated = size == COLD_GATE_SIZE
             passed = ratio <= COLD_LIMIT
             if gated and not passed:
