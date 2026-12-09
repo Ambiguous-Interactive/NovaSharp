@@ -4449,10 +4449,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // When every operand of the run is a string or number, reference Lua concatenates
             // the whole chain in one buffer without intermediate strings; fold those pairs here
             // so the VM does the same. A chain that can reach __concat keeps the pairwise path,
-            // preserving metamethod order, yields, and error reporting.
+            // preserving metamethod order, yields, and error reporting. A debugger keeps every
+            // Concat as its own instruction so bytecode stepping still visits them, matching the
+            // comparison-coercion elision in PushComparisonResult.
             int stackCount = _valueStack.Count;
             if (
-                IsConcatScalar(_valueStack.Peek(0).Type) && IsConcatScalar(_valueStack.Peek(1).Type)
+                _debug.DebuggerAttached == null
+                && IsConcatScalar(_valueStack.Peek(0).Type)
+                && IsConcatScalar(_valueStack.Peek(1).Type)
             )
             {
                 int extraSteps = 0;

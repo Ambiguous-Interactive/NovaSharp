@@ -38,6 +38,9 @@ iteration. Concatenation was the larger remaining gap, so this session took the
   error values, and traceback lines are unchanged. A scalar suffix of the same
   chain can still fuse once the metamethod result is on the stack. A fuzz matrix
   confirms the order against reference 5.1/5.3/5.5.
+- **A debugger sees every Concat.** Fusion is disabled while a debugger is
+  attached, matching the comparison-coercion elision rule in
+  `PushComparisonResult`, so bytecode stepping still visits every folded pair.
 - **Instruction accounting is documented.** `SandboxOptions.MaxInstructions`
   now says a scalar `..` chain is charged per fused build, not per pair.
 - **Allocation gate.** `StringConcatChain` measures 256 six-operand builds and
@@ -102,7 +105,8 @@ against 47,512 B/op before the change.
   runs the fixture on every Lua version; the fixture covers versioned number
   formatting, explicit groups, nested chains, a 40-operand run that exercises
   the block split, call adjustment, metamethod order, and the table-operand
-  error.
+  error. `BytecodeSteppingStillVisitsEveryConcatInstruction` fails without the
+  debugger-attached guard (1 of 3 Concats visited) and passes with it.
 - **Formatting and builds.** `./scripts/build/quick.sh --all` succeeds,
   CSharpier is clean on the changed files,
   `bash scripts/packaging/build-unity-package.sh` builds the netstandard2.1
