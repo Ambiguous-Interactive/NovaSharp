@@ -549,7 +549,7 @@ namespace WallstopStudios.NovaSharp.Comparison
             /// <summary>Fresh-engine allocation for cold-load rows; otherwise null.</summary>
             public long? HostAllocatedBytes { get; set; }
 
-            /// <summary>First-run wall time for cold-load rows; otherwise null.</summary>
+            /// <summary>First-run CPU time for cold-load rows; otherwise null.</summary>
             public double? FirstRunMicroseconds { get; set; }
         }
     }

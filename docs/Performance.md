@@ -132,7 +132,7 @@ Fresh engine plus cache-disabled compile per operation, compared with the
 
 The string and cold-load allocation gates pass. The cold-load time gate passes
 on 5.1/5.2 (8.45x/7.56x) and remains open on 5.3–5.5 (`Large` 10.0–15.1x native,
-with 5.4/5.5 at 10.01x/10.06x). The measured bottleneck is the
+with 5.4/5.5 at 10.06x/10.01x). The measured bottleneck is the
 per-compile object graph: about 900 `Instruction` class instances account for
 88.5 KB/op (26% of the 339 KB compile allocation), followed by parser-side
 `SymbolRefExpression`, operator-chain nodes, `AssignmentTarget`, and `SourceRef`

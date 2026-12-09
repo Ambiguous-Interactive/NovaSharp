@@ -178,7 +178,8 @@ was recaptured with the corrected protocol:
 - **Build.** `./scripts/build/quick.sh --all` succeeded with 0 warnings.
 - **Harness.** `python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3 --output artifacts/a6-exit/a6-exit-tiered.md`
   produced the tiered report on reference Lua 5.1–5.5; the
-  `--no-pgo --native-versions 5.4` spot check covered only Lua 5.4. Every run
+  `--no-pgo --native-versions 5.4 --output artifacts/a6-exit/a6-exit-nopgo-5.4.md`
+  spot check covered only Lua 5.4. Every run
   executed all 4 string workloads and 4 cold-load chunks without a script error.
 - **Harness tests.** `python3 scripts/benchmarks/test_measure_a6_exit.py` passed
   (3 tests covering median aggregation, paired ratios, and JSON-safe pass records).
