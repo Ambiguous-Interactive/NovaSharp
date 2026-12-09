@@ -82,7 +82,7 @@ was kept identical to isolate it and the matcher source is unchanged.
 
 ## Verification
 
-- **Full TUnit suite.** 17,038 passed, 0 failed.
+- **Full TUnit suite.** 17,043 passed, 0 failed.
 - **Fixtures.** `StringGSubReplacementTablesFollowIndex`,
   `StringGSubReplacementValuesFollowVersionRules`, and
   `StringGSubReplacementIndexChainFollowsVersionLimit` run on Lua 5.1–5.5 and
