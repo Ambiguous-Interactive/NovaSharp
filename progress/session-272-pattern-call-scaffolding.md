@@ -5,6 +5,8 @@ PLAN item: A6/A7 string performance. Closes
 [#399](https://github.com/Ambiguous-Interactive/NovaSharp/issues/399) tracks the
 remaining A6 exit measurement.
 
+Pull request: [#400](https://github.com/Ambiguous-Interactive/NovaSharp/pull/400).
+
 ## Inventory and baseline
 
 The GitHub MCP `list_issues` call returned 100 open issues and 22 on the second
