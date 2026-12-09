@@ -87,24 +87,28 @@ covered.
 
 Measured 2026-12-01 on .NET 8.0.x, Linux x64, with identical values across Lua
 5.1 through 5.5. Session 270 added the `StringGsub` and `StringFind` gates on
-2026-12-08 on the same host. Session 241 removed the per-context allocation and the initial
+2026-12-08 on the same host; session 271 added `StringConcatChain` on
+2026-12-09, which measured 27,744 B/op on Lua 5.1/5.2 and 11,496 B/op on Lua
+5.3–5.5 after scalar chain fusion replaced four intermediate strings per
+iteration. Session 241 removed the per-context allocation and the initial
 VM stack reservations; session 242 removed the per-step resume-argument and
 status tuple arrays. A multi-value yield still owns one result tuple for
 concurrency safety: coroutine creation measured 592 B/op, warmed single-value
 resume 0 B/op, and the three-value round trip 120 B/op.
 
-| Scenario                    | Operation                                        | Budget (B/op) | Notes                                                                        |
-| --------------------------- | ------------------------------------------------ | ------------: | ---------------------------------------------------------------------------- |
-| `ExecIncr`                  | Compiled numeric `for` loop, 256 increments      |             0 | `ExecIncr` and the loop control path stay allocation free.                   |
-| `OneResultCall`             | Non-tail Lua-to-Lua call returning one number    |             0 | The Phase A5 one-result call budget.                                         |
-| `CoroutineCreate`           | Create a suspended coroutine                     |         1,024 | Processor and initial stack sizing; under the 1 KiB A5 exit target.          |
-| `CoroutineResume`           | Resume a coroutine paused at `coroutine.yield`   |             0 | The processor reuses its yield request; targeted by #240 and #279.           |
-| `CoroutineResumeMultiValue` | Resume with three values and yield three values  |           160 | Resume args and status borrow; the yield result is owned (#279).             |
-| `TableGetSet`               | 64 integer-key reads and writes                  |             0 | Table access stays inside the VM value stack.                                |
-| `InteropCallback`           | CLR `Func<double, double, double>` from Lua      |           384 | Contextful callback invocation; targeted by #240.                            |
-| `StringFormat`              | `string.format('%d:%s', i, 'bench')`             |            64 | Only the 48 B result string; 992 B before the direct writer (#385).          |
-| `StringGsub`                | `string.gsub(s, 'value(%d)', 'v%1')` on 36 chars |           384 | The result string and its builder; argument views and captures copy nothing. |
-| `StringFind`                | Failed `string.find(s, 'missing%d')` on 36 chars |             0 | Pattern matching reads the Lua string in place; it allocates nothing.        |
+| Scenario                    | Operation                                        |   Budget (B/op) | Notes                                                                                                              |
+| --------------------------- | ------------------------------------------------ | --------------: | ------------------------------------------------------------------------------------------------------------------ |
+| `ExecIncr`                  | Compiled numeric `for` loop, 256 increments      |               0 | `ExecIncr` and the loop control path stay allocation free.                                                         |
+| `OneResultCall`             | Non-tail Lua-to-Lua call returning one number    |               0 | The Phase A5 one-result call budget.                                                                               |
+| `CoroutineCreate`           | Create a suspended coroutine                     |           1,024 | Processor and initial stack sizing; under the 1 KiB A5 exit target.                                                |
+| `CoroutineResume`           | Resume a coroutine paused at `coroutine.yield`   |               0 | The processor reuses its yield request; targeted by #240 and #279.                                                 |
+| `CoroutineResumeMultiValue` | Resume with three values and yield three values  |             160 | Resume args and status borrow; the yield result is owned (#279).                                                   |
+| `TableGetSet`               | 64 integer-key reads and writes                  |               0 | Table access stays inside the VM value stack.                                                                      |
+| `InteropCallback`           | CLR `Func<double, double, double>` from Lua      |             384 | Contextful callback invocation; targeted by #240.                                                                  |
+| `StringFormat`              | `string.format('%d:%s', i, 'bench')`             |              64 | Only the 48 B result string; 992 B before the direct writer (#385).                                                |
+| `StringGsub`                | `string.gsub(s, 'value(%d)', 'v%1')` on 36 chars |             384 | The result string and its builder; argument views and captures copy nothing.                                       |
+| `StringFind`                | Failed `string.find(s, 'missing%d')` on 36 chars |               0 | Pattern matching reads the Lua string in place; it allocates nothing.                                              |
+| `StringConcatChain`         | 256 × `'a' .. i .. 'b' .. i + 1 .. 'c' .. 'd'`   | 32,768 / 16,384 | One result string per iteration; 47,512 B before session 271's chain fusion. 32 KiB on 5.1/5.2, 16 KiB on 5.3–5.5. |
 
 The budgets are upper bounds. When a deliberate optimization lowers a baseline,
 update the constant in `AllocationBaselineTUnitTests` and this table in the same

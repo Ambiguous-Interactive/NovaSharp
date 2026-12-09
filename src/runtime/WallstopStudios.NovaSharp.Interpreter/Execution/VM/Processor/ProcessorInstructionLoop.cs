@@ -4428,8 +4428,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
+        /// <summary>
+        /// Upper bound on the adjacent <see cref="OpCode.Concat"/> instructions folded into one
+        /// string build. The initial pair plus these extra steps covers at most 34 operands. A
+        /// longer right-associative chain is built in blocks, which still avoids the per-pair
+        /// intermediate strings without letting one instruction scan an unbounded instruction run
+        /// while validating a mixed chain.
+        /// </summary>
+        private const int MaxFusedConcatSteps = 32;
+
+        private static bool IsConcatScalar(DataType type)
+        {
+            return type == DataType.String || type == DataType.Number;
+        }
+
         private int ExecConcat(Instruction i, int instructionPtr)
         {
+            // A right-associative concatenation chain compiles to adjacent Concat instructions
+            // over contiguous stack operands: `a .. b .. c` leaves [a, b, c, Concat, Concat].
+            // When every operand of the run is a string or number, reference Lua concatenates
+            // the whole chain in one buffer without intermediate strings; fold those pairs here
+            // so the VM does the same. A pair that can reach __concat keeps the pairwise path;
+            // scalar sub-runs of the same chain can still fuse. A debugger keeps every Concat as
+            // its own instruction so bytecode stepping still visits them, matching the
+            // comparison-coercion elision in PushComparisonResult. Instruction budgets and
+            // AutoYieldCounter read the loop's per-instruction counter, so they also keep the
+            // pairwise instructions to preserve their exact accounting.
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+                && IsConcatScalar(_valueStack.Peek(0).Type)
+                && IsConcatScalar(_valueStack.Peek(1).Type)
+            )
+            {
+                int stackCount = _valueStack.Count;
+                int extraSteps = 0;
+                List<Instruction> code = _rootChunk.Code;
+                while (
+                    extraSteps < MaxFusedConcatSteps
+                    && instructionPtr + extraSteps < code.Count
+                    && extraSteps + 2 < stackCount
+                    && code[instructionPtr + extraSteps].OpCode == OpCode.Concat
+                    && IsConcatScalar(_valueStack.Peek(extraSteps + 2).Type)
+                )
+                {
+                    extraSteps++;
+                }
+
+                return ConcatScalarRun(extraSteps, instructionPtr);
+            }
+
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
 
@@ -4457,6 +4506,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     throw ScriptRuntimeException.ConcatOnNonString(l, r);
                 }
             }
+        }
+
+        /// <summary>
+        /// Builds all operands of a validated string/number concatenation run in one string and
+        /// skips the folded pair instructions.
+        /// </summary>
+        private int ConcatScalarRun(int extraSteps, int instructionPtr)
+        {
+            int operandCount = extraSteps + 2;
+            LuaCompatibilityVersion version = _script.Options.CompatibilityVersion;
+
+            LuaValue result;
+            if (operandCount == 2)
+            {
+                result = LuaValue.NewConcatenatedString(
+                    ConcatOperandString(1, version),
+                    ConcatOperandString(0, version)
+                );
+            }
+            else if (operandCount == 3)
+            {
+                result = LuaValue.NewString(
+                    string.Concat(
+                        ConcatOperandString(2, version),
+                        ConcatOperandString(1, version),
+                        ConcatOperandString(0, version)
+                    )
+                );
+            }
+            else if (operandCount == 4)
+            {
+                result = LuaValue.NewString(
+                    string.Concat(
+                        ConcatOperandString(3, version),
+                        ConcatOperandString(2, version),
+                        ConcatOperandString(1, version),
+                        ConcatOperandString(0, version)
+                    )
+                );
+            }
+            else
+            {
+                using Utf16ValueStringBuilder builder = ZStringBuilder.Create();
+                for (int offset = operandCount - 1; offset >= 0; offset--)
+                {
+                    builder.Append(ConcatOperandString(offset, version));
+                }
+
+                result = LuaValue.NewString(builder.ToString());
+            }
+
+            _valueStack.RemoveLast(operandCount);
+            _valueStack.Push(result);
+            return instructionPtr + extraSteps;
+        }
+
+        private string ConcatOperandString(int offset, LuaCompatibilityVersion version)
+        {
+            LuaValue value = _valueStack.Peek(offset);
+            return value.Type == DataType.String ? value.String : value.CastToString(version);
         }
 
         private void ExecTblInitI(Instruction i)

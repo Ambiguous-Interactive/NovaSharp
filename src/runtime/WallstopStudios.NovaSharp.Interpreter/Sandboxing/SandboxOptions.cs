@@ -78,12 +78,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// The budget bounds work; it is not an exact operation count. It follows NovaSharp's
         /// bytecode, which can change between releases, and an attached debugger dispatches some
         /// instructions that execution otherwise folds into the preceding one (for example the
-        /// boolean coercion after a comparison). When the loop body declares no to-be-closed
+        /// boolean coercion after a comparison and the folded pairs of a scalar concatenation
+        /// chain). When the loop body declares no to-be-closed
         /// locals, the control of a numeric <c>for</c> loop costs one instruction per iteration
         /// and the control of a generic <c>for</c> loop four, plus whatever Lua code its iterator
         /// runs; a to-be-closed body local adds the per-iteration scope instructions that
         /// register and close it. Entering a block costs nothing when neither it nor its nested
         /// blocks declare locals, and leaving one costs nothing when it declares none of its own.
+        /// A scalar <c>..</c> chain is charged per fused build rather than per pair when no
+        /// instruction budget or <c>AutoYieldCounter</c> is active; under those host controls
+        /// fusion is disabled so every pair remains one instruction. One build covers up to 34
+        /// operands and a longer chain continues in another build. A pair that reaches a
+        /// <c>__concat</c> metamethod is charged pairwise at that point, while a scalar suffix of
+        /// the same chain can still fuse after the metamethod result is on the stack.
         /// </remarks>
         public long MaxInstructions
         {

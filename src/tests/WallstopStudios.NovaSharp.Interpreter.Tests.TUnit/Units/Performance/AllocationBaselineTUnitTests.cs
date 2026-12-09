@@ -49,6 +49,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
         private const long StringFormatBudgetBytesPerOperation = 64;
         private const long StringGsubBudgetBytesPerOperation = 384;
         private const long StringFindBudgetBytesPerOperation = 0;
+        private const long StringConcatChainBudgetBytesPerOperation = 32 * 1024;
+        private const long StringConcatChainModernBudgetBytesPerOperation = 16 * 1024;
+        private const int StringConcatChainIterations = 256;
         private const long ScriptConstructionRetainedBudgetBytes = 90 * 1024;
         private const int RetainedScriptSampleCount = 32;
         private const long ScriptConstructionAllocatedBudgetBytes = 200 * 1024;
@@ -196,6 +199,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 )
             );
 
+            CompiledScript stringConcatChain = script.PrepareCallable(
+                script.LoadFunction(
+                    """
+                    function(n)
+                        local total = 0
+                        for i = 1, n do
+                            local text = 'a' .. i .. 'b' .. (i + 1) .. 'c' .. 'd'
+                            total = total + #text
+                        end
+                        return total
+                    end
+                    """,
+                    funcFriendlyName: "allocation_string_concat_chain"
+                )
+            );
+            LuaValue stringConcatChainArgument = LuaValue.NewNumber(StringConcatChainIterations);
+
             StringBuilder report = new();
             int violations = 0;
             violations += MeasureAndEvaluate(
@@ -321,6 +341,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                     {
                         throw new InvalidOperationException(
                             "string.find allocation probe returned an unexpected match."
+                        );
+                    }
+                }
+            );
+            violations += MeasureAndEvaluate(
+                report,
+                "StringConcatChain",
+                version >= LuaCompatibilityVersion.Lua53
+                    ? StringConcatChainModernBudgetBytesPerOperation
+                    : StringConcatChainBudgetBytesPerOperation,
+                () =>
+                {
+                    double total = stringConcatChain.ExecuteNumber(stringConcatChainArgument);
+                    if (total != 2346d)
+                    {
+                        throw new InvalidOperationException(
+                            "string concat allocation probe returned an unexpected length."
                         );
                     }
                 }

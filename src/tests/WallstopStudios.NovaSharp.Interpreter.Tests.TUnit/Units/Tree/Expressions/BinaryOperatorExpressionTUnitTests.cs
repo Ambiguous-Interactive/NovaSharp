@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressions
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -8,6 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
@@ -1804,6 +1806,93 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
                 .That(exception.Message)
                 .Contains("Unsupported operator")
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public void ConcatChainsMatchReference(LuaCompatibilityVersion version)
+        {
+            Script script = new(version);
+            LuaFixtureHelper fixture =
+                LuaFixtureHelper.ForCallingTest<BinaryOperatorExpressionTUnitTests>();
+            script.DoFile(fixture.GetFixturePath());
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task BytecodeSteppingStillVisitsEveryConcatInstruction(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version);
+            SteppingDebugger debugger = new();
+            script.AttachDebugger(debugger);
+
+            LuaValue result = script.DoString(
+                "local value = 'a' .. 'b' .. 'c' .. 'd'; return value"
+            );
+
+            List<Instruction> code = script.GetByteCodeForTests().Code;
+            int concatCount = 0;
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (code[i].OpCode == OpCode.Concat)
+                {
+                    concatCount++;
+                }
+            }
+
+            int visitedConcatCount = 0;
+            foreach (int instructionPtr in debugger.Visited)
+            {
+                if (
+                    instructionPtr >= 0
+                    && instructionPtr < code.Count
+                    && code[instructionPtr].OpCode == OpCode.Concat
+                )
+                {
+                    visitedConcatCount++;
+                }
+            }
+
+            await Assert.That(result.String).IsEqualTo("abcd").ConfigureAwait(false);
+            await Assert.That(concatCount).IsGreaterThan(1).ConfigureAwait(false);
+            await Assert.That(visitedConcatCount).IsEqualTo(concatCount).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Pauses at every instruction and records each visited address.
+        /// </summary>
+        private sealed class SteppingDebugger : IDebugger
+        {
+            public HashSet<int> Visited { get; } = new();
+
+            public void SetSourceCode(SourceCode sourceCode) { }
+
+            public void SetByteCode(string[] byteCode) { }
+
+            public DebuggerCaps GetDebuggerCaps() => DebuggerCaps.CanDebugByteCode;
+
+            public void SetDebugService(DebugService debugService) { }
+
+            public bool IsPauseRequested() => true;
+
+            public DebuggerAction GetAction(int instructionPointer, SourceRef sourceRef)
+            {
+                Visited.Add(instructionPointer);
+                return new DebuggerAction { Action = DebuggerAction.ActionType.ByteCodeStepIn };
+            }
+
+            public void SignalExecutionEnded() { }
+
+            public void Update(WatchType watchType, IEnumerable<WatchItem> watchItems) { }
+
+            public IReadOnlyList<DynamicExpression> GetWatchItems() =>
+                Array.Empty<DynamicExpression>();
+
+            public bool SignalRuntimeException(ScriptRuntimeException ex) => false;
+
+            public void RefreshBreakpoints(IEnumerable<SourceRef> refs) { }
         }
 
         private static Expression BuildBinaryExpression(
