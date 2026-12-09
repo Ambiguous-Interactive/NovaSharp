@@ -50,6 +50,85 @@ helpers. Alternate baseline and branch builds in the same session and report the
 - Mirror the headline deltas (fastest/slowest scenarios and any regressions) into the release notes for the corresponding milestone so performance impacts remain visible.
 - Archive historical comparison snapshots in `docs/performance-history/` (create a date-stamped markdown file when results materially change) to keep the main document focused on current data.
 
+## A6/A7 Exit Evidence
+
+Captured 2026-12-09 on an Intel Core Ultra 9 285K under WSL2 Linux 6.18.58.1
+(16 logical CPUs, net8.0). Reproduce with:
+
+```bash
+python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3
+```
+
+The suite exports the shared comparison string workloads and the
+`LuaScriptCorpus` cold-load chunks, then measures NovaSharp and reference Lua
+5.1–5.5 on the same host. NovaSharp reports `Process.TotalProcessorTime` after a
+2 s warm-up and an unmeasured settling round; reference Lua reports `os.clock()`
+around the same workload inside its own process. Both report the best of five
+rounds per pass, the full suite runs three times with alternating version and
+engine order, and each cell keeps its best observation. Processes are pinned to
+two CPUs. The default tiered/PGO runtime is the production protocol.
+
+Host load during this capture was bursty, so ratios are reported from the best
+observation and treated as a range when explaining the result.
+
+### String-heavy workloads (exit gate: ≤3x)
+
+| Workload             |  5.1 |  5.2 |  5.3 |  5.4 |  5.5 |
+| -------------------- | ---: | ---: | ---: | ---: | ---: |
+| `StringPatternOps`   | 1.66 | 1.66 | 1.22 | 1.57 | 1.61 |
+| `StringFormat`       | 2.23 | 1.89 | 2.23 | 1.94 | 2.02 |
+| `StringConcatChains` | 1.13 | 1.45 | 2.41 | 2.10 | 2.13 |
+| `StringMixed`        | 2.45 | 2.42 | 2.67 | 2.64 | 2.83 |
+
+All 20 workload/version cells pass the 3x gate; the worst is `StringMixed` at
+2.83x. Workload definitions and per-run numbers are in the harness report and
+the session record.
+
+### Cold load (exit gate: ≤10x native `load`, gated on `Large`)
+
+| Version | Reference Lua us/load | NovaSharp us/load |  Ratio | Gate |
+| ------- | --------------------: | ----------------: | -----: | ---- |
+| 5.1     |                 64.10 |            582.76 |  9.09x | PASS |
+| 5.2     |                 62.66 |            706.56 | 11.28x | MISS |
+| 5.3     |                 44.04 |            696.94 | 15.82x | MISS |
+| 5.4     |                 55.60 |            648.31 | 11.66x | MISS |
+| 5.5     |                 46.89 |            651.25 | 13.89x | MISS |
+
+`Large` is the gated corpus because the allocation baseline uses it. The
+Tiny/Small/Medium context rows also remain above 10x on most versions
+(5.9–18.9x for Tiny/Small, 10.7–17.8x for Medium), so the gap is not only
+corpus size: per-load fixed overhead is visible at the small end.
+
+A `DOTNET_TieredCompilation=0` spot check on 5.4 reproduced the cold-load miss
+(12.36x) but widened the string ratios (`StringFormat` 3.69x,
+`StringMixed` 4.43x) while tiered passed both. Per the exit-gate rule, the
+no-PGO-only string divergence is recorded as a measurement-protocol difference,
+not a production miss; the cold-load miss reproduces under both protocols.
+
+### Cold-load allocations (exit gate: ≥5x below baseline)
+
+Fresh engine plus cache-disabled compile per operation, compared with the
+2025-12-06 container `CompileOnly` Large row
+(`docs/performance-history/container-baseline-2025-12-06`, 3,179,074 B/op).
+
+| Version | NovaSharp B/op | Baseline B/op | Reduction | Gate |
+| ------- | -------------: | ------------: | --------: | ---- |
+| 5.1     |        441,411 |     3,179,074 |     7.20x | PASS |
+| 5.2     |        440,571 |     3,179,074 |     7.22x | PASS |
+| 5.3     |        441,315 |     3,179,074 |     7.20x | PASS |
+| 5.4     |        443,878 |     3,179,074 |     7.16x | PASS |
+| 5.5     |        443,638 |     3,179,074 |     7.17x | PASS |
+
+### Verdict
+
+The string and cold-load allocation gates pass. The cold-load time gate remains
+open on Lua 5.2–5.5 (`Large` 11.3–15.8x native). The measured bottleneck is the
+per-compile object graph: about 900 `Instruction` class instances account for
+88.5 KB/op (26% of the 339 KB compile allocation), followed by parser-side
+`SymbolRefExpression`, operator-chain nodes, `AssignmentTarget`, and `SourceRef`
+objects. The follow-up optimization is tracked in
+[#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401).
+
 ## Windows
 
 ### NovaSharp Latest (captured 2025-12-22 17:37:40 -08:00)

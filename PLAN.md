@@ -65,12 +65,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    [sandbox threat-model](docs/security/sandbox-threat-model.md) controls.
 1. A4.5: evaluate table-field inline caches, specialized arithmetic, fast builtins,
    and safe global-import caching independently against the scoreboard.
-1. A6/A7: profile strings and cached compilation ([#118](https://github.com/Ambiguous-Interactive/NovaSharp/issues/118));
-   optimize only measured bottlenecks; exit with string-heavy workloads
-   within 2–3x native, cold `LoadString` within 5–10x, and cold-load
-   allocations down 5x. Sessions 270–272 moved matching onto views, fused
-   scalar `..`, and removed the call scaffolding; next is the end-to-end
-   exit measurement ([#399](https://github.com/Ambiguous-Interactive/NovaSharp/issues/399)).
+1. A6/A7: close the measured cold-load compile gap
+   ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)). The
+   [exit suite](docs/Performance.md#a6a7-exit-evidence) shows string workloads at
+   1.1–2.8x native and cold-load allocations 7.2x below baseline; cold
+   `LoadString` is 9.1x native on 5.1 but 11.3–15.8x on 5.2–5.5. Exit when
+   `Large` is ≤10x on every version without regressing fib/Hanoi or Unity.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
