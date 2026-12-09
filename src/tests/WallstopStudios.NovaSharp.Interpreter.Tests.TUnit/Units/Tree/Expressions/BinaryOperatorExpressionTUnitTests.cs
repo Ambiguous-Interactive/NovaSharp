@@ -1806,6 +1806,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public void ConcatChainsMatchReference(LuaCompatibilityVersion version)
+        {
+            Script script = new(version);
+            LuaFixtureHelper fixture =
+                LuaFixtureHelper.ForCallingTest<BinaryOperatorExpressionTUnitTests>();
+            script.DoFile(fixture.GetFixturePath());
+        }
+
         private static Expression BuildBinaryExpression(
             Script script,
             TokenType tokenType,

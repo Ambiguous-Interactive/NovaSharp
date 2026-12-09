@@ -1,0 +1,124 @@
+# Session 271 — Fused scalar concatenation chains
+
+PLAN item: A6/A7 string performance. No new issues: the remaining string work is
+already tracked by the A6 entry and its `LuaState`/`LuaLBuffer` follow-up.
+
+Pull request: TBD.
+
+## Inventory and baseline
+
+The GitHub MCP `list_issues` call returned 100 open issues, then 21 on a second
+page whose `hasNextPage` was false: 121 in all. There were no open pull requests,
+so no dependency or draft PRs were waiting. `main` at `1b394b78` was green:
+Tests, Benchmarks, CSharpier, and pages passed on push.
+
+The goal named performance, architecture, and Unity compatibility. The PLAN's
+next measured A6 step after session 270 (zero-copy pattern views) was the
+`LuaState`/`LuaLBuffer` call scaffolding, then `..` chains. On this host the
+pattern probe already matched reference Lua 5.4 (`StringPatternOps` 346–366 µs
+against 352 µs), while `StringConcatChains` was 52.8–53.2 µs against 21.9 µs
+(2.4x) and a fixed six-operand chain allocated four intermediate strings per
+iteration. Concatenation was the larger remaining gap, so this session took the
+`..`-chain slice.
+
+## Slice
+
+- **Scalar chains build once.** A right-associative `a .. b .. c` compiles to
+  adjacent `Concat` instructions over contiguous stack operands. `ExecConcat`
+  now detects the run when every operand is a string or number, builds the whole
+  run with one `string.Concat` (2–4 operands) or one pooled `ZStringBuilder`,
+  removes the operands, pushes one result, and skips the folded pair
+  instructions. Runs longer than 33 operands continue in another build.
+- **Metamethod chains stay pairwise.** If any operand is not a string or number,
+  the handler leaves the instruction stream alone and runs the original pairwise
+  path, so `__concat` order, yields, error values, and traceback lines are
+  unchanged. A fuzz matrix confirms the order against reference 5.1/5.3/5.5.
+- **`string.Concat` replaces `ZString.Concat` for the two-to-four string
+  overloads.** ZString's generic builder is slower for a known two-string
+  concatenation (about 15 ns versus 7 ns for short strings in a standalone
+  probe); the three- and four-argument overloads had no production callers but
+  were kept consistent.
+- **Instruction accounting is documented.** `SandboxOptions.MaxInstructions`
+  now says a scalar `..` chain is charged per fused build, not per pair.
+- **Allocation gate.** `StringConcatChain` measures 256 six-operand builds and
+  fails above 32 KiB; it measured 47,512 B before the fusion and 27,744 B
+  (5.1/5.2) or 11,496 B (5.3–5.5) after it.
+
+## Measurements
+
+Same machine, Release, `main` at `1b394b78` against this branch. CPU is
+`DOTNET_TieredCompilation=0 taskset -c 2,3`, three rounds of 0.6 s per build,
+three alternating passes; each cell is the best round of that build.
+
+| Probe | `main` | This branch | Delta |
+| --- | ---: | ---: | ---: |
+| `StringConcatChains` | 52.8–53.2 µs, 146,432 B/run | 41.7–44.3 µs, 138,240 B/run | −16% to −21% time, −8,192 B |
+| `StringPatternOps` | 348–366 µs, 126,912 B/run | 320–363 µs, 121,536 B/run | −3% to −8% time, −5,376 B |
+| `StringFormat` (control) | 502–528 µs, 30,376 B | 498–539 µs, 30,376 B | noise |
+| `FibonacciRecursive` (control) | 368–379 ms, 160 B | 351–370 ms, 160 B | noise |
+| `TowerOfHanoi` (control) | 5.67–5.85 ms, 160 B | 5.38–5.71 ms, 160 B | noise |
+| `TableMutation` (control) | 49.9–50.6 µs, 6,688 B | 50.3–50.4 µs, 6,688 B | noise |
+
+A fixed six-operand chain isolates the allocation effect from the growing
+buffer that the benchmark loop itself creates:
+
+| Probe | `main` | This branch |
+| --- | ---: | ---: |
+| `for i = 1, 256 do local text = "a" .. i .. "b" .. (i + 1) .. "c" .. "d" end` | 65.2 µs, 47,512 B/run | 55.1 µs, 11,496 B/run (−76% allocation) |
+
+The branch now builds one result string per iteration instead of four
+intermediates plus the result. `StringPatternOps` improves because its source
+construction loop uses the same three-operand `..` shape. The new
+`StringConcatChain` allocation gate locks this in at 32 KiB for the 256-iteration
+probe: it measures 27,744 B/op on Lua 5.1/5.2 and 11,496 B/op on Lua 5.3–5.5,
+against 47,512 B/op before the change.
+
+## Verification
+
+- **Full TUnit suite.** 17,030 passed, 0 failed.
+- **Differential concat fuzz.** 600 generated expressions per version across
+  literals, locals, calls returning one or two values, parenthesized groups,
+  nested chains, tables with `__concat`, and tables without it. Reference 5.1,
+  5.3, and 5.5 against NovaSharp: every result, every metamethod call log, and
+  every concatenation error class matched. The only differences were the CLI's
+  compatibility banner, pointer addresses in a deliberate table display, and
+  Lua 5.1's pre-existing named-variable error wording.
+- **Long chains.** A 100-operand chain matches reference 5.1/5.3/5.5
+  (`192` bytes); a 1000-operand chain is built correctly by NovaSharp where
+  reference Lua rejects the nesting level.
+- **Lua fixtures.** `ConcatChainsMatchReference` covers the flat chain with
+  versioned number formatting, explicit groups, nested chains, 40 operands,
+  call adjustment, metamethod order, and the table-operand error. It passes
+  reference Lua 5.1–5.5 locally, including the local 5.4.4 build.
+- **Corpus comparison.** Running with the main checkout as the working
+  directory (the ratchet baseline normalizes `/workspaces/NovaSharp` paths)
+  gives zero mismatches and an unchanged both-error ratchet on 5.1 (236), 5.2
+  (178), and 5.3 (292); 5.5 is zero mismatches in monitor mode (313 both-error).
+  On 5.4 the only two mismatches remain
+  `OperationsUseVersionedIndexingAndLength` and
+  `GenericForClosingValueFollowsLexicalExitOrder`, where the local `lua5.4`
+  (5.4.4) fails and CI's 5.4.7 passes, as in sessions 267–270.
+- **Regression tests.** `BinaryOperatorExpressionTUnitTests.ConcatChainsMatchReference`
+  runs the fixture on every Lua version; the fixture covers versioned number
+  formatting, explicit groups, nested chains, a 40-operand run that exercises
+  the block split, call adjustment, metamethod order, and the table-operand
+  error.
+- **Formatting and builds.** `./scripts/build/quick.sh --all` succeeds,
+  CSharpier is clean on the changed files, and
+  `bash ./scripts/dev/pre-commit.sh` completes successfully.
+
+## Adversarial review
+
+TBD.
+
+## Follow-ups
+
+- The remaining A6 target is the emulated `LuaState` and per-call `LuaLBuffer`
+  scaffolding in `string.find`/`gsub`; `string.format` is at 3.1x native on this
+  host and `..` chains are now at 2.0x.
+- A chain that reaches `__concat` still executes one pair per instruction; that
+  is required for metamethod order and yield behavior, not a missed fusion.
+- If number-heavy chains become the next bottleneck, write each number straight
+  into the fused builder instead of calling `CastToString` for a temporary
+  string. The growing result string dominates the current benchmark, so this
+  was not worth a separate change.

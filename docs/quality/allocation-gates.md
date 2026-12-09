@@ -87,7 +87,10 @@ covered.
 
 Measured 2026-12-01 on .NET 8.0.x, Linux x64, with identical values across Lua
 5.1 through 5.5. Session 270 added the `StringGsub` and `StringFind` gates on
-2026-12-08 on the same host. Session 241 removed the per-context allocation and the initial
+2026-12-08 on the same host; session 271 added `StringConcatChain` on
+2026-12-09, which measured 27,744 B/op on Lua 5.1/5.2 and 11,496 B/op on Lua
+5.3–5.5 after scalar chain fusion replaced four intermediate strings per
+iteration. Session 241 removed the per-context allocation and the initial
 VM stack reservations; session 242 removed the per-step resume-argument and
 status tuple arrays. A multi-value yield still owns one result tuple for
 concurrency safety: coroutine creation measured 592 B/op, warmed single-value
@@ -105,6 +108,7 @@ resume 0 B/op, and the three-value round trip 120 B/op.
 | `StringFormat`              | `string.format('%d:%s', i, 'bench')`             |            64 | Only the 48 B result string; 992 B before the direct writer (#385).          |
 | `StringGsub`                | `string.gsub(s, 'value(%d)', 'v%1')` on 36 chars |           384 | The result string and its builder; argument views and captures copy nothing. |
 | `StringFind`                | Failed `string.find(s, 'missing%d')` on 36 chars |             0 | Pattern matching reads the Lua string in place; it allocates nothing.        |
+| `StringConcatChain`         | 256 × `'a' .. i .. 'b' .. i + 1 .. 'c' .. 'd'`   |        32,768 | One result string per iteration; 47,512 B before session 271's chain fusion. |
 
 The budgets are upper bounds. When a deliberate optimization lowers a baseline,
 update the constant in `AllocationBaselineTUnitTests` and this table in the same
