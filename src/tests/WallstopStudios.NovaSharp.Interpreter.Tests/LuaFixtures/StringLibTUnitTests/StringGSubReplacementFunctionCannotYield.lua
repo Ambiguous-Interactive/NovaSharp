@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:652
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:651
 -- @test: StringLibTUnitTests.StringGSubReplacementFunctionCannotYield
 local co = coroutine.create(function()
                     local innerOk, innerErr = pcall(string.gsub, 'a', 'a', function()

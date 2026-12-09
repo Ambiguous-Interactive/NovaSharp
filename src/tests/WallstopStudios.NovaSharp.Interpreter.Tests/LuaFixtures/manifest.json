@@ -24800,7 +24800,7 @@
     },
     {
       "path": "StringLibTUnitTests/StringGSubReplacementValuesFollowVersionRules.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:648",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:701",
       "test": "StringLibTUnitTests.StringGSubReplacementValuesFollowVersionRules",
       "lua_versions": [
         "5.1",
@@ -24828,7 +24828,7 @@
     },
     {
       "path": "StringLibTUnitTests/StringGSubReplacementFunctionCannotYield.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:652",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:651",
       "test": "StringLibTUnitTests.StringGSubReplacementFunctionCannotYield",
       "lua_versions": [
         "5.1",
@@ -24842,7 +24842,7 @@
     },
     {
       "path": "StringLibTUnitTests/StringGSubReplacementFunctionSeesCallingCoroutine.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:681",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:680",
       "test": "StringLibTUnitTests.StringGSubReplacementFunctionSeesCallingCoroutine",
       "lua_versions": [
         "5.1",
