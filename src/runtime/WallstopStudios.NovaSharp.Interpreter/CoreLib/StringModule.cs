@@ -627,7 +627,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            return executionContext.EmulateClassicCall(args, "match", KopiLuaStringLib.str_match);
+            return KopiLuaStringLib.StringMatch(executionContext, args);
         }
 
         /// <summary>
@@ -654,7 +654,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            return executionContext.EmulateClassicCall(args, "gmatch", KopiLuaStringLib.str_gmatch);
+            return KopiLuaStringLib.StringGMatch(executionContext, args);
         }
 
         /// <summary>
@@ -678,7 +678,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            return executionContext.EmulateClassicCall(args, "gsub", KopiLuaStringLib.str_gsub);
+            return KopiLuaStringLib.StringGSub(executionContext, args);
         }
 
         /// <summary>
@@ -702,7 +702,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArgumentsView args
         )
         {
-            return executionContext.EmulateClassicCall(args, "find", KopiLuaStringLib.str_find);
+            return KopiLuaStringLib.StringFind(executionContext, args);
         }
 
         /// <summary>

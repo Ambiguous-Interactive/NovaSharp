@@ -147,6 +147,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 LuaValue stored = table?.GetValue(key) ?? LuaValue.Nil;
                 if (followed == maxHookHops && (!allowValueAtHookLimit || stored.IsNil))
                 {
+                    // Lua 5.1/5.2 report the VM-level loop message from luaV_get/settable;
+                    // Lua 5.3+ name the metamethod that exhausted the 2000-hop limit.
+                    if (!allowValueAtHookLimit)
+                    {
+                        throw isWrite
+                            ? ScriptRuntimeException.LoopInNewIndex()
+                            : ScriptRuntimeException.LoopInIndex();
+                    }
+
                     throw new ScriptRuntimeException(
                         "'{0}' chain too long; possible loop",
                         eventName

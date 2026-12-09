@@ -553,6 +553,170 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public Task StringGSubReplacementTablesFollowIndex(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local log = {}
+                local functionReplacement = setmetatable({}, {
+                    __index = function(_, key)
+                        log[#log + 1] = key
+                        return '<' .. key .. '>'
+                    end,
+                })
+                local indexed, indexedCount = string.gsub('abc', 'b', functionReplacement)
+                local chained, chainedCount = string.gsub(
+                    'abc',
+                    'b',
+                    setmetatable({}, { __index = { b = 'B!' } })
+                )
+                print(indexed, indexedCount, chained, chainedCount, table.concat(log, ','))
+                return indexed, indexedCount, chained, chainedCount, table.concat(log, ',')
+                """;
+            LuaValue result = script.DoString(code);
+
+            return EndToEndDynValueAssert.ExpectAsync(result, "a<b>c", 1d, "aB!c", 1d, "b");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringGSubReplacementIndexChainFollowsVersionLimit(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local function chain(depth)
+                    local t = { b = 'V' }
+                    for i = 1, depth do
+                        t = setmetatable({}, { __index = t })
+                    end
+                    return t
+                end
+                local shallowOk, shallowValue = pcall(string.gsub, 'b', 'b', chain(99))
+                local deepOk, deepValue = pcall(string.gsub, 'b', 'b', chain(100))
+                local modernOk, modernValue = pcall(string.gsub, 'b', 'b', chain(2000))
+                local pastOk, pastValue = pcall(string.gsub, 'b', 'b', chain(2001))
+                print(shallowOk, shallowValue)
+                print(deepOk, deepValue)
+                print(modernOk, modernValue)
+                print(pastOk, pastValue)
+                return shallowOk, shallowValue, deepOk, deepValue,
+                    modernOk, modernValue, pastOk, pastValue
+                """;
+            LuaValue result = script.DoString(code);
+
+            bool modernLimit = LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            string oldLoopError = "loop in gettable";
+            string modernLoopError = "'__index' chain too long; possible loop";
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].String).IsEqualTo("V").ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Boolean).IsEqualTo(modernLimit).ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[3].String)
+                .IsEqualTo(modernLimit ? "V" : oldLoopError)
+                .ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsEqualTo(modernLimit).ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[5].String)
+                .IsEqualTo(modernLimit ? "V" : oldLoopError)
+                .ConfigureAwait(false);
+            await Assert.That(result.Tuple[6].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(result.Tuple[7].String)
+                .IsEqualTo(modernLimit ? modernLoopError : oldLoopError)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StringGSubReplacementFunctionCannotYield(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local co = coroutine.create(function()
+                    local innerOk, innerErr = pcall(string.gsub, 'a', 'a', function()
+                        coroutine.yield('Y')
+                        return 'x'
+                    end)
+                    return innerOk, innerErr
+                end)
+                local resumed, innerOk, innerErr = coroutine.resume(co)
+                local outerOk, outerErr = pcall(string.gsub, 'a', 'a', coroutine.yield)
+                print(resumed, innerOk, tostring(innerErr):find('yield') ~= nil,
+                    outerOk, tostring(outerErr):find('yield') ~= nil)
+                return resumed, innerOk, innerErr, outerOk, outerErr
+                """;
+            LuaValue result = script.DoString(code);
+
+            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].String).Contains("yield").ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].String).Contains("yield").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public Task StringGSubReplacementFunctionSeesCallingCoroutine(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local co
+                co = coroutine.create(function()
+                    local running = coroutine.running()
+                    local result = string.gsub('a', 'a', function()
+                        return tostring(coroutine.running() == running)
+                    end)
+                    return result
+                end)
+                local ok, result = coroutine.resume(co)
+                print(ok, result)
+                return ok, result
+                """;
+            LuaValue result = script.DoString(code);
+
+            return EndToEndDynValueAssert.ExpectAsync(result, true, "true");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public Task StringGSubReplacementValuesFollowVersionRules(LuaCompatibilityVersion version)
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string code = """
+                local floatText, floatCount = string.gsub('x', 'x', 1 / 1)
+                local multi, multiCount = string.gsub('x', 'x', function() return 'a', 'b' end)
+                local falsey, falseyCount = string.gsub('x', 'x', function() return false end)
+                local nested = string.gsub('a', 'a', function()
+                    return (string.gsub('b', 'b', 'c'))
+                end)
+                local ok = pcall(string.gsub, 'x', 'x', true)
+                print(floatText, floatCount, multi, multiCount, falsey, falseyCount, nested, ok)
+                return floatText, floatCount, multi, multiCount, falsey, falseyCount, nested, ok
+                """;
+            LuaValue result = script.DoString(code);
+
+            bool keepsFloatMarker =
+                LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua53;
+            return EndToEndDynValueAssert.ExpectAsync(
+                result,
+                keepsFloatMarker ? "1.0" : "1",
+                1d,
+                "a",
+                1d,
+                "x",
+                1d,
+                "c",
+                false
+            );
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task StringPatternInitAndEmbeddedNulFollowVersionRules(
             LuaCompatibilityVersion version
         )

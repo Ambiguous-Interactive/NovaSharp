@@ -1,11 +1,12 @@
 # KopiLua Allocation Pattern Analysis for Initiative 10
 
-> **Status (session 270):** this audit predates the struct and value-layout
+> **Status (session 272):** this audit predates the struct and value-layout
 > work. `CharPtr` is a readonly string view since session 270 and allocates
-> nothing per call; `string.format` has a direct writer since session 269. The
-> class-allocation findings in §1 and the `string.format` `char[]` findings in
-> §4 are closed. The remaining pattern scaffolding is the emulated `LuaState`
-> and `LuaLBuffer` tracked in `PLAN.md`.
+> nothing per call; `string.format` has a direct writer since session 269; the
+> four pattern functions take `CallbackArgumentsView` directly and `gsub` writes
+> through a pooled ZString builder since session 272. The class-allocation
+> findings in §1, the `string.format` `char[]` findings in §4, and the
+> `LuaState`/`LuaLBuffer` scaffolding are closed.
 
 **Date**: December 21, 2025\
 **Analyst**: GitHub Copilot\
@@ -33,8 +34,8 @@ ______________________________________________________________________
 | ---------------------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------- |
 | [KopiLuaStringLib.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/KopiLuaStringLib.cs)       | 1,300 | Main string library (match, gsub, format) |
 | [CharPtr.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/CharPtr.cs)         | 395   | Pointer-like string slice emulation       |
-| [LuaLBuffer.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaLBuffer.cs)   | 20    | String builder wrapper                    |
-| [LuaBase.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaBase.cs)         | 428   | Lua C API emulation layer                 |
+| `LuaLBuffer.cs` (deleted in session 272)                                                                         | 20    | String builder wrapper                    |
+| `LuaBase.cs` (deleted in session 272)                                                                            | 428   | Lua C API emulation layer                 |
 | [LuaBaseCLib.cs](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaBaseCLib.cs) | 277   | C library function ports                  |
 | `Tools.cs` (deleted in session 269)                                                                              | 1,013 | Printf-style formatting utilities         |
 
@@ -138,7 +139,7 @@ ______________________________________________________________________
 
 ### 3. LuaLBuffer StringBuilder Allocations (HIGH)
 
-**Location**: [LuaLBuffer.cs#L13-16](../../src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaLBuffer.cs#L13-L16)
+**Location**: `LuaLBuffer.cs#L13-16` (deleted in session 272)
 
 ```csharp
 public LuaLBuffer(LuaState l)
@@ -336,7 +337,7 @@ ______________________________________________________________________
 | ID  | Issue                                         | File:Line                | Suggested Fix                               | Est. Impact                     |
 | --- | --------------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------------- |
 | H1  | MatchState + 32 Captures                      | KopiLuaStringLib.cs#L92  | Pool MatchState, make Capture a struct      | ~1KB/match saved                |
-| H2  | LuaLBuffer StringBuilder                      | LuaLBuffer.cs#L15        | Pool StringBuilder or use ZString           | ~100B/gsub saved                |
+| H2  | LuaLBuffer StringBuilder (closed session 272) | LuaLBuffer.cs#L15        | Pool StringBuilder or use ZString           | ~100B/gsub saved                |
 | H3  | Match() defensive copies                      | KopiLuaStringLib.cs#L417 | Struct CharPtr makes this free              | Eliminates 2×recursion allocs   |
 | H4  | StringFormat StringBuilder.ToString() in loop | Tools.cs#L448            | Track positions, avoid intermediate strings | Significant for complex formats |
 

@@ -14,7 +14,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
-    using WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop;
 
     /// <summary>
     /// Value giving access to details of the environment where the script is executing.
@@ -647,67 +646,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         }
 
         /// <summary>
-        /// Calls a callback function implemented in "classic way".
-        /// Useful to port C code from Lua, or C# code from UniLua and KopiLua.
-        /// Lua : http://www.lua.org/
-        /// UniLua : http://github.com/xebecnan/UniLua
-        /// KopiLua : http://github.com/NLua/KopiLua
-        /// </summary>
-        /// <param name="args">The arguments.</param>
-        /// <param name="functionName">Name of the function - for error messages.</param>
-        /// <param name="callback">The callback.</param>
-        /// <returns></returns>
-        public LuaValue EmulateClassicCall(
-            CallbackArguments args,
-            string functionName,
-            Func<LuaState, int> callback
-        )
-        {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-
-            if (callback == null)
-            {
-                throw new ArgumentNullException(nameof(callback));
-            }
-
-            LuaState l = new(this, args, functionName);
-            int retvals = callback(l);
-            return l.GetReturnValue(retvals);
-        }
-
-        /// <summary>
-        /// Invokes a classic LuaState callback from a stack-only argument view.
-        /// </summary>
-        /// <param name="args">Arguments visible to the callback.</param>
-        /// <param name="functionName">Function name used in diagnostics.</param>
-        /// <param name="callback">Classic callback to invoke synchronously.</param>
-        /// <returns>The values left on the emulated LuaState stack.</returns>
-        internal LuaValue EmulateClassicCall(
-            CallbackArgumentsView args,
-            string functionName,
-            Func<LuaState, int> callback
-        )
-        {
-            if (callback == null)
-            {
-                throw new ArgumentNullException(nameof(callback));
-            }
-
-            LuaState l = LuaState.Rent(this, args, functionName);
-            try
-            {
-                return l.GetReturnValue(callback(l));
-            }
-            finally
-            {
-                LuaState.Return(l);
-            }
-        }
-
-        /// <summary>
         /// Calls the specified function, supporting most cases. The called function must not yield.
         /// </summary>
         /// <param name="func">The function; it must be a Function or ClrFunction or have a call metamethod defined.</param>
@@ -1247,6 +1185,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Calls a Lua function from a classic-library callback using an argument array.
         /// </summary>
         internal LuaValue CallLibrary(LuaValue func, LuaValue[] args)
+        {
+            if (Script.CallableResolvesToLuaFunction(func))
+            {
+                using (ActiveProcessor.EnterLibraryCallBoundary())
+                {
+                    return Script.CallValues(func, args);
+                }
+            }
+
+            return Call(func, args);
+        }
+
+        /// <summary>
+        /// Calls a Lua function from a classic-library callback using a span of arguments.
+        /// </summary>
+        internal LuaValue CallLibrary(LuaValue func, ReadOnlySpan<LuaValue> args)
         {
             if (Script.CallableResolvesToLuaFunction(func))
             {

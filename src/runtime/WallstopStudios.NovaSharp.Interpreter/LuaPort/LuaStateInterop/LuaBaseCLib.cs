@@ -196,5 +196,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
         {
             return Char.ToUpperInvariant((char)c);
         }
+
+        internal static string LuaQuoteLiteral(string value)
+        {
+            return "'" + value + "'";
+        }
+
+        private static void EnsurePointer(CharPtr ptr, string paramName)
+        {
+            if (ptr.IsNull)
+            {
+                throw new ArgumentNullException(paramName);
+            }
+        }
     }
 }

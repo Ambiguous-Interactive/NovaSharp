@@ -55,10 +55,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
     using System;
     using global::NovaSharp;
+    using Cysharp.Text;
     using LuaPort.LuaStateInterop;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Utilities;
     using static NovaSharp.Interpreter.LuaPort.LuaStateInterop.LuaBase;
@@ -103,13 +106,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         /// State for pattern matching operations. Uses thread-local pooling to avoid
         /// repeated allocations during string.find, string.match, string.gmatch, and string.gsub.
         /// </summary>
+        /// <summary>
+        /// Per-call version and result storage, kept out of <see cref="MatchState"/> so the
+        /// matcher's hot fields keep their compact layout.
+        /// </summary>
+        public sealed class MatchContext
+        {
+            public LuaCompatibilityVersion version;
+
+            /// <summary>
+            /// Capture values produced by the current call, reused by the next rent.
+            /// </summary>
+            public LuaValue[] results = new LuaValue[2 + LuaPatternMaxCaptures];
+            public int resultCount;
+
+            /// <summary>
+            /// Releases the values a call left in <see cref="results"/>.
+            /// </summary>
+            public void Reset()
+            {
+                Array.Clear(results, 0, resultCount);
+                resultCount = 0;
+            }
+        }
+
         public sealed class MatchState
         {
             public int matchdepth; /* control for recursive depth (to avoid C stack overflow) */
             public CharPtr srcInit; /* init of source string */
             public CharPtr srcEnd; /* end (`\0') of source string */
             public int patternEnd; /* end index in the pattern string */
-            public LuaState l;
+            public MatchContext context;
             public bool isLua51;
             public int level; /* total number of captures (finished or unfinished) */
 
@@ -125,7 +152,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 srcInit = CharPtr.Null;
                 srcEnd = CharPtr.Null;
                 patternEnd = 0;
-                l = null!;
+                context = null!;
                 isLua51 = false;
                 level = 0;
                 // Clear capture array to prevent holding references to old CharPtr data
@@ -137,6 +164,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         [ThreadStatic]
         private static MatchState t_cachedMatchState;
 
+        [ThreadStatic]
+        private static MatchContext t_cachedMatchContext;
+
         /// <summary>
         /// Gets a MatchState instance, either from thread-local cache or newly allocated.
         /// </summary>
@@ -147,9 +177,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             {
                 t_cachedMatchState = null!;
                 ms.Reset();
-                return ms;
             }
-            return new MatchState();
+            else
+            {
+                ms = new MatchState();
+            }
+
+            MatchContext context = t_cachedMatchContext;
+            if (context != null)
+            {
+                t_cachedMatchContext = null!;
+            }
+            else
+            {
+                context = new MatchContext();
+            }
+
+            ms.context = context;
+            return ms;
         }
 
         /// <summary>
@@ -157,8 +202,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         /// </summary>
         private static void ReturnMatchState(MatchState ms)
         {
-            // Clear references to allow GC of the LuaState and source string
+            MatchContext context = ms.context;
+            context.Reset();
+            // Clear the subject and captures before the state is cached on this thread.
             ms.Reset();
+            t_cachedMatchContext = context;
             t_cachedMatchState = ms;
         }
 
@@ -171,18 +219,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             l -= '1';
             if (l < 0 || l >= ms.level || ms.capture[l].len == CAP_UNFINISHED)
             {
-                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                    ms.l.ExecutionContext.Script.CompatibilityVersion
-                );
-                if (version >= LuaCompatibilityVersion.Lua52)
+                if (ms.context.version >= LuaCompatibilityVersion.Lua52)
                 {
-                    return LuaLError(ms.l, "invalid capture index %{0}", l + 1);
+                    throw new ScriptRuntimeException("invalid capture index %{0}", l + 1);
                 }
 
-                return LuaLError(ms.l, "invalid capture index");
+                throw new ScriptRuntimeException("invalid capture index");
             }
 
             return l;
+        }
+
+        private static ScriptRuntimeException PatternError(string message, params object[] args)
+        {
+            return new ScriptRuntimeException(message, args);
         }
 
         private static int capture_to_close(MatchState ms)
@@ -196,7 +246,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 }
             }
 
-            return LuaLError(ms.l, "invalid pattern capture");
+            throw PatternError("invalid pattern capture");
         }
 
         private static CharPtr Classend(MatchState ms, CharPtr p)
@@ -210,8 +260,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 {
                     if (p.index >= ms.patternEnd)
                     {
-                        LuaLError(
-                            ms.l,
+                        throw PatternError(
                             "malformed pattern (ends with " + LuaQuoteLiteral("%") + ")"
                         );
                     }
@@ -229,8 +278,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     { /* look for a `]' */
                         if (p.index >= ms.patternEnd)
                         {
-                            LuaLError(
-                                ms.l,
+                            throw PatternError(
                                 "malformed pattern (missing " + LuaQuoteLiteral("]") + ")"
                             );
                         }
@@ -354,7 +402,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         {
             if (p.index + 1 >= ms.patternEnd)
             {
-                LuaLError(ms.l, "unbalanced pattern");
+                throw PatternError("unbalanced pattern");
             }
 
             if (s[0] != p[0])
@@ -432,7 +480,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             int level = ms.level;
             if (level >= LuaPatternMaxCaptures)
             {
-                LuaLError(ms.l, "too many captures");
+                throw PatternError("too many captures");
             }
 
             ms.capture[level].init = s;
@@ -485,7 +533,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         {
             if (ms.matchdepth-- == 0)
             {
-                LuaLError(ms.l, "pattern too complex");
+                throw PatternError("pattern too complex");
             }
 
             CharPtr result = MatchStep(ms, s, p);
@@ -543,8 +591,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                             p += 2;
                             if (p[0] != '[')
                             {
-                                LuaLError(
-                                    ms.l,
+                                throw PatternError(
                                     "missing "
                                         + LuaQuoteLiteral("[")
                                         + " after "
@@ -746,69 +793,117 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
         }
 
-        private static void push_onecapture(MatchState ms, int i, CharPtr s, CharPtr e)
+        private static LuaValue GetCaptureValue(MatchState ms, int i, CharPtr s, CharPtr e)
         {
             if (i >= ms.level)
             {
                 if (i == 0) /* ms.level == 0, too */
                 {
-                    LuaPushLString(ms.l, s, (uint)(e - s)); /* add whole match */
+                    return LuaValue.NewString(s.ToString(e - s)); /* whole match */
                 }
-                else
-                {
-                    LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                        ms.l.ExecutionContext.Script.CompatibilityVersion
-                    );
-                    if (version >= LuaCompatibilityVersion.Lua53)
-                    {
-                        LuaLError(ms.l, "invalid capture index %{0}", i + 1);
-                    }
 
-                    LuaLError(ms.l, "invalid capture index");
+                if (ms.context.version >= LuaCompatibilityVersion.Lua53)
+                {
+                    throw PatternError("invalid capture index %{0}", i + 1);
                 }
+
+                throw PatternError("invalid capture index");
             }
-            else
+
+            ptrdiff_t l = ms.capture[i].len;
+            if (l == CAP_UNFINISHED)
             {
-                ptrdiff_t l = ms.capture[i].len;
-                if (l == CAP_UNFINISHED)
-                {
-                    LuaLError(ms.l, "unfinished capture");
-                }
-
-                if (l == CAP_POSITION)
-                {
-                    LuaPushInteger(ms.l, ms.capture[i].init - ms.srcInit + 1);
-                }
-                else
-                {
-                    LuaPushLString(ms.l, ms.capture[i].init, (uint)l);
-                }
+                throw PatternError("unfinished capture");
             }
+
+            if (l == CAP_POSITION)
+            {
+                return LuaValue.NewNumber(ms.capture[i].init - ms.srcInit + 1);
+            }
+
+            return LuaValue.NewString(ms.capture[i].init.ToString((int)l));
         }
 
-        private static int push_captures(MatchState ms, CharPtr s, CharPtr e)
+        private static int PushCaptures(MatchState ms, CharPtr s, CharPtr e, int offset)
         {
-            int i;
             int nlevels = ((ms.level == 0) && (!s.IsNull)) ? 1 : ms.level;
-            LuaLCheckStack(ms.l, nlevels, "too many captures");
-            for (i = 0; i < nlevels; i++)
+            LuaValue[] values = ms.context.results;
+            for (int i = 0; i < nlevels; i++)
             {
-                push_onecapture(ms, i, s, e);
+                // Record every slot before extraction can throw, so the pooled array
+                // never keeps a subject substring alive after the call.
+                ms.context.resultCount = offset + i + 1;
+                values[offset + i] = GetCaptureValue(ms, i, s, e);
             }
 
             return nlevels; /* number of strings pushed */
         }
 
-        private static int str_find_aux(LuaState l, int find)
+        private static LuaValue PackCaptures(ReadOnlySpan<LuaValue> values, int count)
         {
-            CharPtr s = LuaLCheckLString(l, 1, out uint l1);
-            string pattern = LuaLCheckLString(l, 2, out uint l2);
+            if (count == 0)
+            {
+                return LuaValue.Nil;
+            }
+
+            if (count == 1)
+            {
+                return values[0];
+            }
+
+            return LuaValue.NewTuple(values.Slice(0, count).ToArray());
+        }
+
+        private static int OptionalInteger(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            int argNum,
+            string functionName,
+            int defaultValue
+        )
+        {
+            LuaValue value = args.AsType(
+                executionContext,
+                argNum,
+                functionName,
+                DataType.Number,
+                true
+            );
+
+            return value.IsNil ? defaultValue : (int)value.Number;
+        }
+
+        private static LuaValue FindAux(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args,
+            string functionName,
+            bool find
+        )
+        {
+            string subject = args.AsType(
+                executionContext,
+                0,
+                functionName,
+                DataType.String,
+                false
+            ).String;
+            string pattern = args.AsType(
+                executionContext,
+                1,
+                functionName,
+                DataType.String,
+                false
+            ).String;
+            CharPtr s = subject;
+            uint l1 = (uint)subject.Length;
+            uint l2 = (uint)pattern.Length;
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                l.ExecutionContext.Script.CompatibilityVersion
+                executionContext.Script.CompatibilityVersion
             );
             CharPtr p = PatchPattern(pattern, version);
 
-            ptrdiff_t init = Posrelat(LuaLOptInteger(l, 3, 1), l1) - 1;
+            ptrdiff_t init =
+                Posrelat(OptionalInteger(executionContext, args, 2, functionName, 1), l1) - 1;
             if (init < 0)
             {
                 init = 0;
@@ -819,30 +914,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 // pattern there. Lua 5.2+ instead report no match when the start is past len+1.
                 if (version >= LuaCompatibilityVersion.Lua52)
                 {
-                    LuaPushNil(l);
-                    return 1;
+                    return LuaValue.Nil;
                 }
 
                 init = (ptrdiff_t)l1;
             }
 
             if (
-                (find != 0)
+                find
                 && (
-                    (LuaToBoolean(l, 4) != 0)
+                    args[3].CastToBool()
                     || /* explicit request? */
                     StringFindAny(p, SPECIALS).IsNull
                 )
             )
             { /* or no special characters? */
                 /* do a plain search; use the original pattern so an embedded NUL stays a byte */
-                CharPtr s2 =
-                    Lmemfind(s + init, (uint)(l1 - init), new CharPtr(pattern), (uint)(l2));
+                CharPtr s2 = Lmemfind(s + init, (uint)(l1 - init), new CharPtr(pattern), l2);
                 if (!s2.IsNull)
                 {
-                    LuaPushInteger(l, s2 - s + 1);
-                    LuaPushInteger(l, (int)(s2 - s + l2));
-                    return 2;
+                    return LuaValue.NewTuple(
+                        LuaValue.NewNumber(s2 - s + 1),
+                        LuaValue.NewNumber((int)(s2 - s + l2))
+                    );
                 }
             }
             else
@@ -856,13 +950,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         p = p.Next();
                         anchor = 1;
                     }
+
                     CharPtr s1 = s + init;
-                    ms.l = l;
+                    ms.context.version = version;
                     ms.isLua51 = version == LuaCompatibilityVersion.Lua51;
                     ms.matchdepth = MAXCCALLS;
                     ms.srcInit = s;
                     ms.srcEnd = s + l1;
                     ms.patternEnd = p.text.Length;
+                    Span<LuaValue> values = ms.context.results;
                     do
                     {
                         CharPtr res;
@@ -871,16 +967,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         ms.matchdepth = MAXCCALLS;
                         if (!(res = Match(ms, s1, p)).IsNull)
                         {
-                            if (find != 0)
+                            if (find)
                             {
-                                LuaPushInteger(l, s1 - s + 1); /* start */
-                                LuaPushInteger(l, res - s); /* end */
-                                return push_captures(ms, CharPtr.Null, CharPtr.Null) + 2;
+                                values[0] = LuaValue.NewNumber(s1 - s + 1); /* start */
+                                values[1] = LuaValue.NewNumber(res - s); /* end */
+                                int captures = PushCaptures(ms, CharPtr.Null, CharPtr.Null, 2);
+                                return PackCaptures(values, captures + 2);
                             }
-                            else
-                            {
-                                return push_captures(ms, s1, res);
-                            }
+
+                            int count = PushCaptures(ms, s1, res, 0);
+                            return PackCaptures(values, count);
                         }
                     } while (((s1 = s1.Next()) <= ms.srcEnd) && (anchor == 0));
                 }
@@ -889,18 +985,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     ReturnMatchState(ms);
                 }
             }
-            LuaPushNil(l); /* not found */
-            return 1;
+
+            return LuaValue.Nil; /* not found */
         }
 
-        public static int str_find(LuaState l)
+        public static LuaValue StringFind(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
         {
-            return str_find_aux(l, 1);
+            return FindAux(executionContext, args, "find", true);
         }
 
-        public static int str_match(LuaState l)
+        public static LuaValue StringMatch(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
         {
-            return str_find_aux(l, 0);
+            return FindAux(executionContext, args, "match", false);
         }
 
         private class GMatchAuxData
@@ -910,11 +1012,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             public uint ls;
             public uint pos;
             public CharPtr lastMatch;
-            public bool isLua51;
+            public LuaCompatibilityVersion version;
             public bool skipRepeatedEmpty;
         }
 
-        private static int gmatch_aux(LuaState l, GMatchAuxData auxdata)
+        private static LuaValue GMatchAux(
+            ScriptExecutionContext executionContext,
+            GMatchAuxData auxdata
+        )
         {
             MatchState ms = RentMatchState();
             try
@@ -923,12 +1028,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 CharPtr s = auxdata.s;
                 CharPtr p = auxdata.p;
                 CharPtr src;
-                ms.l = l;
-                ms.isLua51 = auxdata.isLua51;
+                ms.context.version = auxdata.version;
+                ms.isLua51 = auxdata.version == LuaCompatibilityVersion.Lua51;
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = s;
                 ms.srcEnd = s + ls;
                 ms.patternEnd = p.text.Length;
+                Span<LuaValue> values = ms.context.results;
                 for (src = s + auxdata.pos; src <= ms.srcEnd; src = src.Next())
                 {
                     CharPtr e;
@@ -947,7 +1053,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
                             auxdata.pos = (uint)(e - s);
                             auxdata.lastMatch = e;
-                            return push_captures(ms, src, e);
+                            int count = PushCaptures(ms, src, e, 0);
+                            return PackCaptures(values, count);
                         }
 
                         lua_Integer newstart = e - s;
@@ -957,10 +1064,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         }
 
                         auxdata.pos = (uint)newstart;
-                        return push_captures(ms, src, e);
+                        int captures = PushCaptures(ms, src, e, 0);
+                        return PackCaptures(values, captures);
                     }
                 }
-                return 0; /* not found */
+                return LuaValue.Nil; /* not found */
             }
             finally
             {
@@ -968,231 +1076,319 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
         }
 
-        private static LuaValue gmatch_aux_2(
+        private static LuaValue GMatchAuxCallback(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
         {
-            return executionContext.EmulateClassicCall(args, "gmatch", gmatch_aux_3);
+            return GMatchAux(executionContext, (GMatchAuxData)executionContext.AdditionalData);
         }
 
-        private static int gmatch_aux_3(LuaState l)
+        public static LuaValue StringGMatch(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
         {
-            return gmatch_aux(l, (GMatchAuxData)l.ExecutionContext.AdditionalData);
-        }
-
-        public static int str_gmatch(LuaState l)
-        {
-            CallbackFunction c = CallbackFunction.FromArgumentView(
-                l.ExecutionContext.Script,
-                gmatch_aux_2,
-                "gmatch"
-            );
-            string s = ArgAsType(l, 1, DataType.String, false).String;
+            string subject = args.AsType(
+                executionContext,
+                0,
+                "gmatch",
+                DataType.String,
+                false
+            ).String;
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                l.ExecutionContext.Script.CompatibilityVersion
+                executionContext.Script.CompatibilityVersion
             );
-            string p = PatchPattern(ArgAsType(l, 2, DataType.String, false).String, version);
+            string pattern = PatchPattern(
+                args.AsType(executionContext, 1, "gmatch", DataType.String, false).String,
+                version
+            );
 
             // Lua 5.4 added optional 'init' parameter (§6.4.1)
             uint startPos = 0;
             if (version >= LuaCompatibilityVersion.Lua54)
             {
                 // Get init parameter (default 1 in Lua terms = position 0 in C# terms)
-                ptrdiff_t init = Posrelat(LuaLOptInteger(l, 3, 1), (uint)s.Length) - 1;
+                ptrdiff_t init =
+                    Posrelat(
+                        OptionalInteger(executionContext, args, 2, "gmatch", 1),
+                        (uint)subject.Length
+                    ) - 1;
                 if (init < 0)
                 {
                     init = 0;
                 }
-                else if (init > s.Length + 1)
+                else if (init > subject.Length + 1)
                 {
                     // A start past len+1 yields no matches; len+1 itself is the one-past-end
                     // position that can still produce an empty match.
-                    init = s.Length + 1;
+                    init = subject.Length + 1;
                 }
                 startPos = (uint)init;
             }
             // For Lua 5.1-5.3, the third argument is ignored (always starts at position 0)
 
-            c.AdditionalData = new GMatchAuxData()
+            CallbackFunction callback = CallbackFunction.FromArgumentView(
+                executionContext.Script,
+                GMatchAuxCallback,
+                "gmatch"
+            );
+            callback.AdditionalData = new GMatchAuxData()
             {
-                s = new CharPtr(s),
-                p = new CharPtr(p),
-                ls = (uint)s.Length,
+                s = new CharPtr(subject),
+                p = new CharPtr(pattern),
+                ls = (uint)subject.Length,
                 pos = startPos,
-                isLua51 = version == LuaCompatibilityVersion.Lua51,
+                version = version,
                 skipRepeatedEmpty = version >= LuaCompatibilityVersion.Lua53,
             };
 
-            l.Push(LuaValue.NewCallback(c));
-
-            return 1;
+            return LuaValue.NewCallback(callback);
         }
 
-        private static int gfind_nodef(LuaState l)
+        private static void AppendSlice(
+            ref Utf16ValueStringBuilder builder,
+            CharPtr value,
+            int length
+        )
         {
-            return LuaLError(
-                l,
-                LuaQuoteLiteral("string.gfind")
-                    + " was renamed to "
-                    + LuaQuoteLiteral("string.gmatch")
-            );
+            if (value.IsNull)
+            {
+                throw new InvalidOperationException("Cannot append from a null CharPtr.");
+            }
+
+            int start = value.index;
+            int available = value.text.Length - start;
+            if (available <= 0 || length <= 0)
+            {
+                return;
+            }
+
+            builder.Append(value.text.AsSpan(start, Math.Min(length, available)));
         }
 
-        private static void add_onecapture(MatchState ms, LuaLBuffer b, int i, CharPtr s, CharPtr e)
+        private static void AppendCapture(
+            MatchState ms,
+            ref Utf16ValueStringBuilder builder,
+            int i,
+            CharPtr s,
+            CharPtr e
+        )
         {
             if (i >= ms.level)
             {
                 if (i == 0) /* ms.level == 0, too */
                 {
-                    s.AppendTo(b.StringBuilder, e - s); /* add whole match */
+                    AppendSlice(ref builder, s, e - s); /* add whole match */
                     return;
                 }
 
-                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                    ms.l.ExecutionContext.Script.CompatibilityVersion
-                );
-                if (version >= LuaCompatibilityVersion.Lua53)
+                if (ms.context.version >= LuaCompatibilityVersion.Lua53)
                 {
-                    LuaLError(ms.l, "invalid capture index %{0}", i + 1);
+                    throw PatternError("invalid capture index %{0}", i + 1);
                 }
 
-                LuaLError(ms.l, "invalid capture index");
-                return;
+                throw PatternError("invalid capture index");
             }
 
             ptrdiff_t l = ms.capture[i].len;
             if (l == CAP_UNFINISHED)
             {
-                LuaLError(ms.l, "unfinished capture");
+                throw PatternError("unfinished capture");
             }
 
             if (l == CAP_POSITION)
             {
-                b.StringBuilder.Append(ms.capture[i].init - ms.srcInit + 1);
+                builder.Append(ms.capture[i].init - ms.srcInit + 1);
             }
             else
             {
-                ms.capture[i].init.AppendTo(b.StringBuilder, (int)l);
+                AppendSlice(ref builder, ms.capture[i].init, (int)l);
             }
         }
 
-        private static void add_s(MatchState ms, LuaLBuffer b, CharPtr s, CharPtr e)
+        private static void AppendS(
+            MatchState ms,
+            ref Utf16ValueStringBuilder builder,
+            string replacement,
+            CharPtr s,
+            CharPtr e
+        )
         {
-            uint i;
-            CharPtr news = LuaToLString(ms.l, 3, out uint l);
-            for (i = 0; i < l; i++)
+            uint l = (uint)replacement.Length;
+            CharPtr news = replacement;
+            for (uint i = 0; i < l; i++)
             {
                 if (news[i] != L_ESC)
                 {
-                    LuaLAddChar(b, news[i]);
+                    builder.Append(news[i]);
                 }
                 else
                 {
                     i++; /* skip ESC */
-                    if (!IsDigit((char)(news[i])))
+                    if (!IsDigit(news[i]))
                     {
                         if (news[i] != L_ESC)
                         {
                             // Lua 5.2+ rejects invalid % escapes; Lua 5.1 treats them as literal chars
-                            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                                ms.l.ExecutionContext.Script.CompatibilityVersion
-                            );
-                            if (version >= LuaCompatibilityVersion.Lua52)
+                            if (ms.context.version >= LuaCompatibilityVersion.Lua52)
                             {
-                                LuaLError(ms.l, "invalid use of '%' in replacement string");
+                                throw PatternError("invalid use of '%' in replacement string");
                             }
                         }
-                        LuaLAddChar(b, news[i]);
+                        builder.Append(news[i]);
                     }
                     else if (news[i] == '0')
                     {
-                        s.AppendTo(b.StringBuilder, e - s);
+                        AppendSlice(ref builder, s, e - s);
                     }
                     else
                     {
-                        add_onecapture(ms, b, news[i] - '1', s, e);
+                        AppendCapture(ms, ref builder, news[i] - '1', s, e);
                     }
                 }
             }
         }
 
-        private static void add_value(MatchState ms, LuaLBuffer b, CharPtr s, CharPtr e)
+        private static void AppendValue(
+            ScriptExecutionContext executionContext,
+            MatchState ms,
+            ref Utf16ValueStringBuilder builder,
+            CharPtr s,
+            CharPtr e,
+            LuaValue replacement
+        )
         {
-            LuaState l = ms.l;
-            switch (LuaType(l, 3))
+            LuaValue value;
+            if (replacement.Type == DataType.Function || replacement.Type == DataType.ClrFunction)
             {
-                case LuaTypeNumber:
-                case LuaTypeString:
+                int n = PushCaptures(ms, s, e, 0);
+                LuaValue result = executionContext.CallLibrary(
+                    replacement,
+                    ms.context.results.AsSpan(0, n)
+                );
+                if (result.Type == DataType.YieldRequest)
                 {
-                    add_s(ms, b, s, e);
-                    return;
+                    throw ScriptRuntimeException.CannotYield();
                 }
-                // case LuaTypeUserData: /// +++ does this make sense ??
-                case LuaTypeFunction:
-                {
-                    int n;
-                    LuaPushValue(l, 3);
-                    n = push_captures(ms, s, e);
-                    LuaCall(l, n, 1);
-                    break;
-                }
-                case LuaTypeTable:
-                {
-                    push_onecapture(ms, 0, s, e);
-                    LuaGetTable(l, 3);
-                    break;
-                }
+
+                value = result.ToScalar();
             }
-            if (LuaToBoolean(l, -1) == 0)
-            { /* nil or false? */
-                LuaPop(l, 1);
-                LuaPushLString(l, s, (uint)(e - s)); /* keep original text */
-            }
-            else if (LuaIsString(l, -1) == 0)
+            else if (replacement.Type == DataType.Table)
             {
-                LuaLError(l, "invalid replacement value (a {0})", LuaLTypeName(l, -1));
+                LuaValue key = GetCaptureValue(ms, 0, s, e);
+                value = executionContext.HasProcessor
+                    ? TableIndexAccess.GetStrict(
+                        executionContext,
+                        executionContext.ActiveProcessor,
+                        replacement,
+                        key
+                    )
+                    : replacement.Table.GetValue(key);
+            }
+            else
+            {
+                return;
             }
 
-            LuaLAddValue(b); /* add result to accumulator */
+            if (!value.CastToBool())
+            { /* nil or false? */
+                AppendSlice(ref builder, s, e - s); /* keep original text */
+                return;
+            }
+
+            if (value.Type != DataType.String && value.Type != DataType.Number)
+            {
+                throw PatternError(
+                    "invalid replacement value (a {0})",
+                    value.Type.ToErrorTypeString()
+                );
+            }
+
+            if (value.Type == DataType.Number)
+            {
+                builder.Append(value.CastToString(ms.context.version));
+            }
+            else
+            {
+                builder.Append(value.String);
+            }
         }
 
-        public static int str_gsub(LuaState l)
+        public static LuaValue StringGSub(
+            ScriptExecutionContext executionContext,
+            CallbackArgumentsView args
+        )
         {
+            string subject = args.AsType(
+                executionContext,
+                0,
+                "gsub",
+                DataType.String,
+                false
+            ).String;
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                l.ExecutionContext.Script.CompatibilityVersion
+                executionContext.Script.CompatibilityVersion
             );
-            CharPtr src = LuaLCheckLString(l, 1, out uint srcl);
-            CharPtr p = PatchPattern(LuaLCheckStringStr(l, 2), version);
-            int tr = LuaType(l, 3);
-            int maxS = LuaLOptInt(l, 4, (int)(srcl + 1));
+            string pattern = args.AsType(
+                executionContext,
+                1,
+                "gsub",
+                DataType.String,
+                false
+            ).String;
+            LuaValue replacement = args[2];
+            int maxS = OptionalInteger(
+                executionContext,
+                args,
+                3,
+                "gsub",
+                (int)(subject.Length + 1)
+            );
+            CharPtr src = subject;
+            CharPtr p = PatchPattern(pattern, version);
             int anchor = 0;
             if (p[0] == '^')
             {
                 p = p.Next();
                 anchor = 1;
             }
-            int n = 0;
-            MatchState ms = RentMatchState();
-            try
+
+            bool validReplacement =
+                replacement.Type == DataType.Number
+                || replacement.Type == DataType.String
+                || replacement.Type == DataType.Function
+                || replacement.Type == DataType.ClrFunction
+                || replacement.Type == DataType.Table;
+            if (!validReplacement)
             {
-                LuaLBuffer b = new(l, Math.Min((int)srcl + 16, 4096));
-                LuaLArgCheck(
-                    l,
-                    tr == LuaTypeNumber
-                        || tr == LuaTypeString
-                        || tr == LuaTypeFunction
-                        || tr == LuaTypeTable
-                        || tr == LuaTypeUserData,
-                    3,
+                throw ScriptRuntimeException.BadArgument(
+                    2,
+                    "gsub",
                     "string/function/table expected"
                 );
-                LuaLBuffInit(l, b);
-                ms.l = l;
+            }
+
+            string replacementText = null;
+            if (replacement.Type == DataType.Number)
+            {
+                replacementText = replacement.CastToString(version);
+            }
+            else if (replacement.Type == DataType.String)
+            {
+                replacementText = replacement.String;
+            }
+
+            int n = 0;
+            MatchState ms = RentMatchState();
+            Utf16ValueStringBuilder builder = ZStringBuilder.Create();
+            try
+            {
+                ms.context.version = version;
                 ms.isLua51 = version == LuaCompatibilityVersion.Lua51;
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = src;
-                ms.srcEnd = src + srcl;
+                ms.srcEnd = src + subject.Length;
                 ms.patternEnd = p.text.Length;
                 CharPtr lastMatch = CharPtr.Null;
                 bool skipRepeatedEmpty = version >= LuaCompatibilityVersion.Lua53;
@@ -1208,7 +1404,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     if (matched)
                     {
                         n++;
-                        add_value(ms, b, src, e);
+                        if (replacementText != null)
+                        {
+                            AppendS(ms, ref builder, replacementText, src, e);
+                        }
+                        else
+                        {
+                            AppendValue(executionContext, ms, ref builder, src, e, replacement);
+                        }
                         lastMatch = e;
                     }
 
@@ -1220,7 +1423,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     {
                         char c = src[0];
                         src = src.Next();
-                        LuaLAddChar(b, c);
+                        builder.Append(c);
                     }
                     else
                     {
@@ -1232,13 +1435,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         break;
                     }
                 }
-                LuaLAddLString(b, src, (uint)(ms.srcEnd - src));
-                LuaLPushResult(b);
-                LuaPushInteger(l, n); /* number of substitutions */
-                return 2;
+                AppendSlice(ref builder, src, ms.srcEnd - src);
+                return LuaValue.NewTuple(
+                    LuaValue.NewString(builder.ToString()),
+                    LuaValue.NewNumber(n) /* number of substitutions */
+                );
             }
             finally
             {
+                builder.Dispose();
                 ReturnMatchState(ms);
             }
         }
