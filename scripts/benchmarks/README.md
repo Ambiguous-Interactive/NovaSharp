@@ -128,6 +128,9 @@ python3 scripts/benchmarks/measure-a6-exit.py --no-pgo --enforce
   `docs/performance-history/container-baseline-2025-12-06` `CompileOnly`
   Large allocation.
 
+Tests for the aggregation and report helpers run with
+`python3 scripts/benchmarks/test_measure_a6_exit.py`.
+
 `--enforce` returns a non-zero exit code when a gate misses and requires all five
 reference versions; a partial run cannot satisfy it. Reference executables
 default to `lua5.1` through `lua5.5` on `PATH`; an explicit

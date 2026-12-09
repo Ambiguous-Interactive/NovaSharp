@@ -178,6 +178,8 @@ the evidence was recaptured with the corrected protocol:
   produced the tiered report on reference Lua 5.1–5.5; the
   `--no-pgo --native-versions 5.4` spot check covered only Lua 5.4. Every run
   executed all 4 string workloads and 4 cold-load chunks without a script error.
+- **Harness tests.** `python3 scripts/benchmarks/test_measure_a6_exit.py` passed
+  (3 tests covering median aggregation, paired ratios, and JSON-safe pass records).
 - **Formatting and hygiene.** `pre-commit.sh`, CSharpier, PLAN hygiene, and the
   Markdown link check passed. The naming audit log gained the new type; the
   documentation audit log is unchanged after adding XML docs.
@@ -191,6 +193,8 @@ the evidence was recaptured with the corrected protocol:
 - [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401) tracks
   the cold-load compile gap, including the instruction-storage, parser, and
   fixed-overhead slices.
+- A dedicated harness test now covers pairing/aggregation and the pass-record
+  JSON shape; a full end-to-end harness run remains the integration gate.
 - [#403](https://github.com/Ambiguous-Interactive/NovaSharp/issues/403) adds
   `StringMixed` to the benchmark CI matrix after the Phase A0 baseline is
   refreshed; the PR keeps the existing matrix so the new scenario cannot fail
