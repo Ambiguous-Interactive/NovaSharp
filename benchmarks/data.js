@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796772234306,
+  "lastUpdate": 1796785591551,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10462,6 +10462,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 443.513,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2282ec79f2b226f193dc4489127d04a03f6fc82c",
+          "message": "perf!: fuse scalar concatenation chains (#397)\n\n## Summary\n\n- A right-associative `..` chain compiles to adjacent `Concat`\ninstructions over contiguous stack operands. When every operand is a\nstring or number, `ExecConcat` now builds the whole run once\n(`string.Concat` for 3–4 operands, a pooled `ZStringBuilder` for longer;\na two-operand run keeps the existing ZString helper), removes the\noperands, pushes one result, and skips the folded pair instructions.\nRuns longer than 34 operands continue in another build.\n- If the current pair needs `__concat`, that pair and the following\ninstruction stream run the original pairwise path. `__concat` order,\nyields, error values, and traceback lines are unchanged; a scalar suffix\nof the same chain can still fuse after the metamethod result is on the\nstack.\n- Fusion is disabled while a debugger is attached, so bytecode stepping\nstill visits every `Concat`; a red-green test covers the guard. Fusion\nis also disabled while a sandbox instruction budget or an active\n`AutoYieldCounter` reads the loop counter, so those host controls keep\ntheir exact pre-fusion accounting (a 40-operand chain with\n`MaxInstructions = 50` fails with the guard and passes without it).\nAdded the `StringConcatChain` allocation gate (32 KiB on 5.1/5.2, 16 KiB\non 5.3–5.5 for 256 six-operand builds) and the\n`ConcatChainsMatchReference` fixture. `SandboxOptions.MaxInstructions`\ndocuments that a scalar `..` chain is charged per fused build.\n\n## Testing\n\nSame-machine A/B, `main` at `1b394b78` against this branch,\n`DOTNET_TieredCompilation=0 taskset -c 2,3`, three alternating passes:\n\n| Probe | `main` | This branch |\n| --- | ---: | ---: |\n| `StringConcatChains` | 49.0–51.8 µs, 146,432 B/run | 40.3–42.6 µs,\n138,240 B/run |\n| `StringPatternOps` | 348–366 µs, 126,912 B/run | 320–363 µs, 121,536\nB/run |\n| Fixed six-operand chain | 65.2 µs, 47,512 B/run | 55.1 µs, 11,496\nB/run (−76% allocation) |\n\nControls (`StringFormat`, `FibonacciRecursive`, `TowerOfHanoi`,\n`TableMutation`) were within run-to-run noise.\n\n- Full TUnit suite: `./scripts/test/quick.sh` — 17,035 passed, 0 failed\n(Linux x64).\n- Corpus: `run-lua-fixtures-fast.sh` + `compare-lua-outputs.py\n--enforce` — 0 mismatches and unchanged both-error ratchet on 5.1, 5.2,\nand 5.3; 5.5 is 0 mismatches in monitor mode. On 5.4 the only two\nmismatches remain the local `lua5.4` 5.4.4 failures that CI’s 5.4.7\npasses, as in sessions 267–270.\n- Differential fuzz: 600 expressions per version against reference\n5.1/5.3/5.5 — every result, metamethod call log, and error class\nmatched; only the compatibility banner, table pointer addresses, and Lua\n5.1’s pre-existing named-variable error wording differed.\n- The new fixture passes reference Lua 5.1–5.5 locally.\n- `BytecodeSteppingStillVisitsEveryConcatInstruction` fails with 1 of 3\nConcats visited when the debugger guard is removed and passes with it (5\nversions).\n- Sandbox probe: 40-operand chain, `MaxInstructions = 50` — fails with\nthe instruction-budget guard, passes when the guard is removed (pairwise\nneeds about 100).\n- `./scripts/build/quick.sh --all`, CSharpier, `bash\nscripts/packaging/build-unity-package.sh`, and `bash\n./scripts/dev/pre-commit.sh` pass.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` (via\n`./scripts/build/quick.sh --all`; 0 warnings).\n- Additional analyzer/build/test commands:\n  - `./scripts/test/quick.sh -c AllocationBaseline` — 8 passed.\n  - `./scripts/test/quick.sh -c BinaryOperatorExpression` — 304 passed.\n  - `./scripts/test/quick.sh -c Sandbox` — 526 passed.\n  - `./scripts/test/quick.sh -c Debugger` — 57 passed.\n\n## Risks\n\n- Instruction accounting changes for scalar chains (one charge per fused\nbuild instead of per pair). Reference Lua also treats a multi-operand\nconcatenation as one instruction; the change is documented on\n`SandboxOptions.MaxInstructions`.\n- A pair that reaches `__concat` deliberately keeps the pairwise cost\nand all metamethod/yield semantics; scalar suffixes of the same chain\nstill fuse.\n- No public API change. The shared `LuaValue.NewConcatenatedString`\nstill uses ZString; only the new fused path uses `string.Concat` for 3–4\noperands, and no reflection or AOT-sensitive API was added.\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/quality/allocation-gates.md`,\n`SandboxOptions` API docs, `PLAN.md`,\n`progress/session-271-concat-chain-fusion.md`).\n- [x] No helper scripts added or modified.\n- [x] Listed exact local verification commands and results above.\n- [x] PR CI is green: 45 checks passed, 2 skipped (CodeRabbit and\nlint-autofix).\n- [x] Benchmark and Lua comparison comments reviewed: Phase A0 gate\nfailures 0, self-regression signal no; `StringConcatChains` Execute is\n59.0 µs (NLua 147 µs, MoonSharp 70.2 µs, LuaCSharp 47.2 µs).",
+          "timestamp": "2026-12-08T19:01:00-08:00",
+          "tree_id": "04238f79a589b72c2e096edd8cdced6e69bc4d17",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/2282ec79f2b226f193dc4489127d04a03f6fc82c"
+        },
+        "date": 1796785590892,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 147.966,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 183.034,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 178.344,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 247.73,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 320.613,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 275.143,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 280.448,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 320.598,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 322.036,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 320.884,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 364.064,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 361.014,
             "unit": "ns",
             "extra": ""
           }
