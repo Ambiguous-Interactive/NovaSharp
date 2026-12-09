@@ -5,6 +5,8 @@ PLAN item: A6/A7 string and cold-load exit gates. Closes
 cold-load gap is tracked in
 [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401).
 
+Pull request: [#402](https://github.com/Ambiguous-Interactive/NovaSharp/pull/402).
+
 ## Inventory and baseline
 
 The GitHub MCP `list_issues` call returned 100 open issues and 22 on the second
