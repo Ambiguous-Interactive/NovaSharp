@@ -34,7 +34,7 @@ class MeasurementAggregationTests(unittest.TestCase):
             "5.4": {
                 ("string", "Workload"): [
                     {"microseconds": 250.0, "iterations": 10},
-                    {"microseconds": 300.0, "iterations": 10},
+                    {"microseconds": 100.0, "iterations": 10},
                     {"microseconds": 275.0, "iterations": 10},
                 ]
             }
@@ -46,7 +46,7 @@ class MeasurementAggregationTests(unittest.TestCase):
             native_medians["5.4"][("string", "Workload")]["microseconds"], 110.0
         )
         self.assertEqual(
-            nova_medians["5.4"][("string", "Workload")]["microseconds"], 275.0
+            nova_medians["5.4"][("string", "Workload")]["microseconds"], 250.0
         )
         self.assertEqual(ratios["5.4"][("string", "Workload")], 2.5)
 

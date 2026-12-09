@@ -83,15 +83,10 @@ local source = file:read("*a")
 file:close()
 
 local loadChunk = loadstring or load
-local best = math.huge
-for _ = 1, 3 do
-    local chunk = assert(loadChunk(source, path))
-    local start = os.clock()
-    chunk()
-    best = math.min(best, (os.clock() - start) * 1e6)
-end
-
-print(string.format("%.3f 3", best))
+local chunk = assert(loadChunk(source, path))
+local start = os.clock()
+chunk()
+print(string.format("%.3f 1", (os.clock() - start) * 1e6))
 """
 
 COLD_DRIVER = """\
@@ -299,6 +294,7 @@ def main(argv: list[str]) -> int:
         pinned=bool(pin),
         target_seconds=args.target_seconds,
         passes=args.passes,
+        explicit_filter=bool(args.native_versions or args.lua_cmd),
     )
     print(report)
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -417,10 +413,22 @@ def measure_native(
             executable, cold_driver, path, target, pin
         )
         if size in FIRST_RUN_SIZES:
-            results[("first-run", size)] = run_native_driver(
-                executable, first_run_driver, path, target, pin
+            results[("first-run", size)] = run_native_first_run(
+                executable, first_run_driver, path, pin
             )
     return results
+
+
+def run_native_first_run(
+    executable: str, driver: Path, workload: Path, pin: list[str]
+) -> dict:
+    runs = [
+        run_native_driver(executable, driver, workload, 0.0, pin) for _ in range(3)
+    ]
+    return {
+        "microseconds": min(run["microseconds"] for run in runs),
+        "iterations": 1,
+    }
 
 
 def run_native_driver(
@@ -515,6 +523,7 @@ def build_report(
     pinned: bool,
     target_seconds: float,
     passes: int,
+    explicit_filter: bool,
 ) -> tuple[str, list[str]]:
     failures: list[str] = []
     lines: list[str] = []
@@ -545,10 +554,14 @@ def build_report(
         + ", ".join(f"{label} (`{path}`)" for label, path in engines.items())
     )
     partial = len(engines) < 5
-    lines.append(
-        f"- Coverage: {len(engines)} of 5 reference Lua versions"
-        + (" (explicit filter; partial run)" if partial else "")
-    )
+    if partial:
+        reason = "explicit filter" if explicit_filter else "missing reference versions"
+        lines.append(
+            f"- Coverage: {len(engines)} of 5 reference Lua versions "
+            f"(partial run; {reason})"
+        )
+    else:
+        lines.append("- Coverage: 5 of 5 reference Lua versions")
     lines.append("")
     lines.append("Workloads:")
     lines.append(
@@ -620,8 +633,9 @@ def build_report(
     lines.append("## Cold-load first run (report only)")
     lines.append("")
     lines.append(
-        "Wall time of the first execution after a fresh cache-disabled compile; "
-        "engine construction and compilation are outside the timed region."
+        "CPU time of the first execution after a fresh cache-disabled compile; "
+        "engine construction and compilation are outside the timed region. Both "
+        "engines use a fresh state per round."
     )
     lines.append("")
     lines.append("| Version | Corpus | Reference Lua us | NovaSharp us | Ratio |")

@@ -56,7 +56,7 @@ Captured 2026-12-09 on an Intel Core Ultra 9 285K under WSL2 Linux 6.18.58.1
 (16 logical CPUs, net8.0). Reproduce with:
 
 ```bash
-python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3
+python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3 --output artifacts/a6-exit/a6-exit-tiered.md
 ```
 
 The suite exports the shared comparison string workloads and the
@@ -66,9 +66,9 @@ The suite exports the shared comparison string workloads and the
 around the same workload inside its own process. Both report the best of five
 rounds per pass; the full suite runs three times with alternating version and
 engine order, and each cell reports the median of its three paired per-pass
-ratios (displayed times are medians). Cold-load samples rotate a fresh engine
-every 64 compiles so retained sources and bytecode stay bounded; engine
-construction is outside the timed region. Processes are pinned to two CPUs. The
+ratios (displayed times are medians). Cold-load samples create, measure, and
+dispose one engine per 64 compiles so retained sources and bytecode stay
+bounded; engine construction is outside the timed region. Processes are pinned to two CPUs. The
 default tiered/PGO runtime is the production protocol.
 
 Host load during this capture was bursty, so the suite uses paired medians and
@@ -78,38 +78,39 @@ treats the small-corpus rows as approximate.
 
 | Workload             |  5.1 |  5.2 |  5.3 |  5.4 |  5.5 |
 | -------------------- | ---: | ---: | ---: | ---: | ---: |
-| `StringPatternOps`   | 1.73 | 1.57 | 1.14 | 1.65 | 1.65 |
-| `StringFormat`       | 2.20 | 2.07 | 2.16 | 1.97 | 2.01 |
-| `StringConcatChains` | 1.12 | 1.56 | 2.47 | 2.41 | 2.03 |
-| `StringMixed`        | 2.55 | 2.47 | 2.55 | 2.78 | 2.87 |
+| `StringPatternOps`   | 1.86 | 1.61 | 1.26 | 1.73 | 1.65 |
+| `StringFormat`       | 2.14 | 2.09 | 2.15 | 1.94 | 2.00 |
+| `StringConcatChains` | 1.10 | 1.53 | 2.61 | 2.32 | 2.10 |
+| `StringMixed`        | 2.75 | 2.48 | 2.51 | 2.83 | 2.84 |
 
 All 20 workload/version cells pass the 3x gate; the worst is `StringMixed` at
-2.87x. Workload definitions and per-run numbers are in the harness report and
+2.84x. Workload definitions and per-run numbers are in the harness report and
 the session record.
 
 ### Cold load (exit gate: ≤10x native `load`, gated on `Large`)
 
 | Version | Reference Lua us/load | NovaSharp us/load |  Ratio | Gate |
 | ------- | --------------------: | ----------------: | -----: | ---- |
-| 5.1     |                 61.70 |            692.68 | 11.16x | MISS |
-| 5.2     |                 65.02 |            689.85 | 10.42x | MISS |
-| 5.3     |                 41.61 |            688.90 | 16.47x | MISS |
-| 5.4     |                 54.33 |            712.40 | 13.31x | MISS |
-| 5.5     |                 49.51 |            693.57 | 14.01x | MISS |
+| 5.1     |                 62.97 |            521.59 |  8.45x | PASS |
+| 5.2     |                 65.95 |            491.67 |  7.56x | PASS |
+| 5.3     |                 41.96 |            578.81 | 15.11x | MISS |
+| 5.4     |                 55.79 |            556.99 | 10.06x | MISS |
+| 5.5     |                 49.01 |            490.47 | 10.01x | MISS |
 
 `Large` is the gated corpus because the allocation baseline uses it. The
-Tiny/Small/Medium context rows also remain above 10x on most versions
-(12.0–17.5x for Tiny, 9.9–12.5x for Small, 11.2–14.8x for Medium), so the gap is
-not only corpus size: per-load fixed overhead is visible at the small end.
+Tiny/Small/Medium context rows are 2.3–3.2x for Tiny, 2.5–3.4x for Small, and
+7.3–10.3x for Medium; the small-corpus fixed overhead is no longer the dominant
+miss it was before the bounded-state cold-load fix.
 
-First-run wall time after a fresh compile is also report-only evidence:
-Medium is 9.9–14.7x native and Large is 8.3–12.3x. That path is dominated by
-execution, not compilation, and is tracked with the execution work rather than
-this cold-load gate.
+First-run CPU time after a fresh compile is also report-only evidence:
+Medium is 10.5–13.7x native and Large is 8.2–12.1x. That path is dominated by
+execution, not compilation, and is tracked in
+[#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404) rather
+than this cold-load gate.
 
 A `DOTNET_TieredCompilation=0` spot check on 5.4 reproduced the cold-load miss
-(14.69x) but widened the string ratios (`StringFormat` 3.62x,
-`StringMixed` 4.08x) while tiered passed both. Per the exit-gate rule, the
+(12.58x) but widened the string ratios (`StringFormat` 3.47x,
+`StringMixed` 4.26x) while tiered passed both. Per the exit-gate rule, the
 no-PGO-only string divergence is recorded as a measurement-protocol difference,
 not a production miss; the cold-load miss reproduces under both protocols.
 
@@ -121,16 +122,17 @@ Fresh engine plus cache-disabled compile per operation, compared with the
 
 | Version | NovaSharp B/op | Baseline B/op | Reduction | Gate |
 | ------- | -------------: | ------------: | --------: | ---- |
-| 5.1     |        441,360 |     3,179,074 |     7.20x | PASS |
-| 5.2     |        440,931 |     3,179,074 |     7.21x | PASS |
-| 5.3     |        441,277 |     3,179,074 |     7.20x | PASS |
-| 5.4     |        443,828 |     3,179,074 |     7.16x | PASS |
-| 5.5     |        443,584 |     3,179,074 |     7.17x | PASS |
+| 5.1     |        441,411 |     3,179,074 |     7.20x | PASS |
+| 5.2     |        440,571 |     3,179,074 |     7.22x | PASS |
+| 5.3     |        441,315 |     3,179,074 |     7.20x | PASS |
+| 5.4     |        443,876 |     3,179,074 |     7.16x | PASS |
+| 5.5     |        443,636 |     3,179,074 |     7.17x | PASS |
 
 ### Verdict
 
-The string and cold-load allocation gates pass. The cold-load time gate remains
-open on every version (`Large` 10.4–16.5x native). The measured bottleneck is the
+The string and cold-load allocation gates pass. The cold-load time gate passes
+on 5.1/5.2 (8.45x/7.56x) and remains open on 5.3–5.5 (`Large` 10.0–15.1x native,
+with 5.4/5.5 at 10.01x/10.06x). The measured bottleneck is the
 per-compile object graph: about 900 `Instruction` class instances account for
 88.5 KB/op (26% of the 339 KB compile allocation), followed by parser-side
 `SymbolRefExpression`, operator-chain nodes, `AssignmentTarget`, and `SourceRef`

@@ -262,7 +262,11 @@ namespace WallstopStudios.NovaSharp.Comparison
                 HostColdIterations
             );
 
-            double firstRunMicroseconds = MeasureColdFirstRun(options, source);
+            double? firstRunMicroseconds = complexity
+                is ScriptComplexity.Medium
+                    or ScriptComplexity.Large
+                ? MeasureColdFirstRun(options, source)
+                : null;
 
             return new A6Measurement
             {
@@ -280,17 +284,29 @@ namespace WallstopStudios.NovaSharp.Comparison
 
         private static double MeasureColdFirstRun(LuaEngineOptions options, string source)
         {
+            Process process = Process.GetCurrentProcess();
             double bestMicroseconds = double.MaxValue;
             for (int round = 0; round < 3; round++)
             {
                 using LuaEngine engine = LuaEngine.Create(options);
                 LuaChunk chunk = engine.Compile(source, "a6_first_run");
-                Stopwatch stopwatch = Stopwatch.StartNew();
+
+                process.Refresh();
+                TimeSpan processorBefore = process.TotalProcessorTime;
                 chunk.Run();
-                stopwatch.Stop();
+                process.Refresh();
+                TimeSpan processorAfter = process.TotalProcessorTime;
+
                 bestMicroseconds = Math.Min(
                     bestMicroseconds,
-                    stopwatch.Elapsed.TotalMilliseconds * 1000.0
+                    (processorAfter - processorBefore).TotalMilliseconds * 1000.0
+                );
+            }
+
+            if (bestMicroseconds <= 0)
+            {
+                throw new InvalidOperationException(
+                    "First-run rounds were too short to resolve process CPU time."
                 );
             }
 
@@ -319,26 +335,17 @@ namespace WallstopStudios.NovaSharp.Comparison
 
         private static void RunColdBatches(LuaEngineOptions options, string source, int iterations)
         {
-            int engineCount = (iterations + ColdBatchSize - 1) / ColdBatchSize;
-            LuaEngine[] engines = new LuaEngine[engineCount];
-            try
+            int remaining = iterations;
+            while (remaining > 0)
             {
-                for (int i = 0; i < engineCount; i++)
+                int count = Math.Min(ColdBatchSize, remaining);
+                using LuaEngine engine = LuaEngine.Create(options);
+                for (int i = 0; i < count; i++)
                 {
-                    engines[i] = LuaEngine.Create(options);
+                    engine.Compile(source, "a6_cold_settle");
                 }
 
-                for (int iteration = 0; iteration < iterations; iteration++)
-                {
-                    engines[iteration / ColdBatchSize].Compile(source, "a6_cold_settle");
-                }
-            }
-            finally
-            {
-                foreach (LuaEngine engine in engines)
-                {
-                    engine?.Dispose();
-                }
+                remaining -= count;
             }
         }
 
@@ -354,40 +361,36 @@ namespace WallstopStudios.NovaSharp.Comparison
 
             for (int round = 0; round < ColdRounds; round++)
             {
-                int engineCount = (iterations + ColdBatchSize - 1) / ColdBatchSize;
-                LuaEngine[] engines = new LuaEngine[engineCount];
-                for (int i = 0; i < engineCount; i++)
+                double roundMicroseconds = 0;
+                long roundAllocatedBytes = 0;
+                int remaining = iterations;
+
+                while (remaining > 0)
                 {
-                    engines[i] = LuaEngine.Create(options);
+                    int count = Math.Min(ColdBatchSize, remaining);
+                    using LuaEngine engine = LuaEngine.Create(options);
+
+                    process.Refresh();
+                    long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+                    TimeSpan processorBefore = process.TotalProcessorTime;
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        engine.Compile(source, "a6_cold");
+                    }
+
+                    process.Refresh();
+                    long allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
+                    TimeSpan processorAfter = process.TotalProcessorTime;
+
+                    roundMicroseconds +=
+                        (processorAfter - processorBefore).TotalMilliseconds * 1000.0;
+                    roundAllocatedBytes += allocatedAfter - allocatedBefore;
+                    remaining -= count;
                 }
 
-                // Engine construction allocates outside the timed region; collect it
-                // and the previous round's retained bytecode before measuring.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-
-                process.Refresh();
-                long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-                TimeSpan processorBefore = process.TotalProcessorTime;
-
-                for (int iteration = 0; iteration < iterations; iteration++)
-                {
-                    engines[iteration / ColdBatchSize].Compile(source, "a6_cold");
-                }
-
-                process.Refresh();
-                long allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
-                TimeSpan processorAfter = process.TotalProcessorTime;
-
-                foreach (LuaEngine engine in engines)
-                {
-                    engine?.Dispose();
-                }
-
-                double microseconds =
-                    (processorAfter - processorBefore).TotalMilliseconds * 1000.0 / iterations;
-                long allocatedBytes = (allocatedAfter - allocatedBefore) / iterations;
+                double microseconds = roundMicroseconds / iterations;
+                long allocatedBytes = roundAllocatedBytes / iterations;
                 bestMicroseconds = Math.Min(bestMicroseconds, microseconds);
                 minimumAllocatedBytes = Math.Min(minimumAllocatedBytes, allocatedBytes);
             }
@@ -445,6 +448,13 @@ namespace WallstopStudios.NovaSharp.Comparison
 
                 bestMicroseconds = Math.Min(bestMicroseconds, microseconds);
                 minimumAllocatedBytes = Math.Min(minimumAllocatedBytes, allocatedBytes);
+            }
+
+            if (bestMicroseconds <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Measured rounds were too short to resolve process CPU time."
+                );
             }
 
             return (bestMicroseconds, minimumAllocatedBytes, iterations);

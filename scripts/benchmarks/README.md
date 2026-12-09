@@ -110,9 +110,9 @@ Measures the A6/A7 string-performance and cold-load exit gates against reference
 Lua 5.1–5.5. The script builds the comparison project, exports the shared
 `StringPatternOps`/`StringFormat`/`StringConcatChains`/`StringMixed` workloads
 and the `LuaScriptCorpus` cold-load chunks, then runs both engines with a
-calibrated warm-up and five measured rounds. Cold-load samples rotate a fresh
-engine every 64 compiles so retained source/bytecode stays bounded; engine
-construction is outside the timed region. NovaSharp uses
+calibrated warm-up and five measured rounds. Cold-load samples create, measure,
+and dispose one engine per 64 compiles so retained source/bytecode stays bounded;
+engine construction is outside the timed region. NovaSharp uses
 `Process.TotalProcessorTime`; reference Lua uses `os.clock()` inside the
 workload process, so process startup is excluded.
 
