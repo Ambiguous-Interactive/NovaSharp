@@ -27,20 +27,17 @@ iteration. Concatenation was the larger remaining gap, so this session took the
 - **Scalar chains build once.** A right-associative `a .. b .. c` compiles to
   adjacent `Concat` instructions over contiguous stack operands. `ExecConcat`
   now detects the run when every operand is a string or number, builds the whole
-  run with one `string.Concat` (2–4 operands) or one pooled `ZStringBuilder`,
-  removes the operands, pushes one result, and skips the folded pair
-  instructions. Runs longer than 34 operands continue in another build.
+  run with one `string.Concat` (3–4 operands) or one pooled `ZStringBuilder`
+  (longer), removes the operands, pushes one result, and skips the folded pair
+  instructions. A two-operand run still uses the existing
+  `LuaValue.NewConcatenatedString`/ZString helper. Runs longer than 34 operands
+  continue in another build.
 - **Metamethod pairs stay pairwise.** If the current pair is not two
   strings/numbers, the handler leaves that pair and the following instruction
   stream alone and runs the original pairwise path, so `__concat` order, yields,
   error values, and traceback lines are unchanged. A scalar suffix of the same
   chain can still fuse once the metamethod result is on the stack. A fuzz matrix
   confirms the order against reference 5.1/5.3/5.5.
-- **`string.Concat` replaces `ZString.Concat` for the two-to-four string
-  overloads.** ZString's generic builder is slower for a known two-string
-  concatenation (about 15 ns versus 7 ns for short strings in a standalone
-  probe); the three- and four-argument overloads had no production callers but
-  were kept consistent.
 - **Instruction accounting is documented.** `SandboxOptions.MaxInstructions`
   now says a scalar `..` chain is charged per fused build, not per pair.
 - **Allocation gate.** `StringConcatChain` measures 256 six-operand builds and

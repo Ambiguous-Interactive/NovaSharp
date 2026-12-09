@@ -643,24 +643,25 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Creates a new string value by concatenating two strings with one result allocation.
+        /// Creates a new string value by concatenating two strings using ZString for zero-allocation performance.
         /// This is an internal API optimized for the VM's CONCAT opcode and expression evaluation.
         /// </summary>
         /// <param name="left">The left string.</param>
         /// <param name="right">The right string.</param>
         /// <returns>A new <see cref="LuaValue"/> containing the concatenated string.</returns>
         /// <remarks>
-        /// Uses <see cref="string.Concat(string, string)"/> internally, which allocates only the
-        /// result. For concatenating more than four strings in a loop, consider using
-        /// <see cref="NewStringFromBuilder"/> with a <see cref="Utf16ValueStringBuilder"/> instead.
+        /// Uses ZString.Concat internally to avoid intermediate string allocations
+        /// when concatenating two strings. For concatenating more than two strings
+        /// in a loop, consider using <see cref="NewStringFromBuilder"/> with a
+        /// <see cref="Utf16ValueStringBuilder"/> instead.
         /// </remarks>
         internal static LuaValue NewConcatenatedString(string left, string right)
         {
-            return new LuaValue(DataType.String, string.Concat(left, right));
+            return new LuaValue(DataType.String, ZString.Concat(left, right));
         }
 
         /// <summary>
-        /// Creates a new string value by concatenating three strings with one result allocation.
+        /// Creates a new string value by concatenating three strings using ZString for zero-allocation performance.
         /// </summary>
         /// <param name="s1">The first string.</param>
         /// <param name="s2">The second string.</param>
@@ -668,11 +669,11 @@ namespace NovaSharp
         /// <returns>A new <see cref="LuaValue"/> containing the concatenated string.</returns>
         internal static LuaValue NewConcatenatedString(string s1, string s2, string s3)
         {
-            return new LuaValue(DataType.String, string.Concat(s1, s2, s3));
+            return new LuaValue(DataType.String, ZString.Concat(s1, s2, s3));
         }
 
         /// <summary>
-        /// Creates a new string value by concatenating four strings with one result allocation.
+        /// Creates a new string value by concatenating four strings using ZString for zero-allocation performance.
         /// </summary>
         /// <param name="s1">The first string.</param>
         /// <param name="s2">The second string.</param>
@@ -681,7 +682,7 @@ namespace NovaSharp
         /// <returns>A new <see cref="LuaValue"/> containing the concatenated string.</returns>
         internal static LuaValue NewConcatenatedString(string s1, string s2, string s3, string s4)
         {
-            return new LuaValue(DataType.String, string.Concat(s1, s2, s3, s4));
+            return new LuaValue(DataType.String, ZString.Concat(s1, s2, s3, s4));
         }
 
         /// <summary>
