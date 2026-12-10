@@ -24,7 +24,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
    Session 276's direct fixed-argument binding and cached instruction list
-   measured −10.5% fib and −3.9% Hanoi non-tiered (−8.1% / −0.9% tiered)
+   measured −11.6% fib and −4.4% Hanoi non-tiered (−8.1% / −5.3% tiered)
    against `main`; frame rent/return/reset is under 3% of fib. Measure per
    [CPU A/B Probes](docs/Performance.md#cpu-ab-probes).
    Next: A2 (both `for` forms are fused; Session 261), then #307's bounded

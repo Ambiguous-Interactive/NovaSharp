@@ -66,7 +66,7 @@ Deterministic fully optimized mode (`DOTNET_TieredCompilation=0`):
 | 2 | 365,320 µs | 320,878 µs | −12.2% | 4,806.7 µs | 4,584.7 µs | −4.6% |
 | 3 | 335,133 µs | 294,349 µs | −12.2% | 4,813.4 µs | 4,965.5 µs | +3.2% |
 | 4 | 327,619 µs | 291,490 µs | −11.0% | 4,848.9 µs | 4,650.2 µs | −4.1% |
-| Median | 331,376 µs | 296,422 µs | **−10.5%** | 4,831.2 µs | 4,642.9 µs | **−3.9%** |
+| Paired median | | | **−11.6%** | | | **−4.4%** |
 
 Tiered production mode (8 × 0.5 s best-of):
 
@@ -75,10 +75,12 @@ Tiered production mode (8 × 0.5 s best-of):
 | 1 | 335,289 µs | 304,232 µs | −9.3% | 4,868.8 µs | 4,551.2 µs | −6.5% |
 | 2 | 311,265 µs | 286,079 µs | −8.1% | 4,781.9 µs | 4,825.2 µs | +0.9% |
 | 3 | 309,934 µs | 285,286 µs | −8.0% | 6,009.6 µs | 5,692.9 µs | −5.3% |
+| Paired median | | | **−8.1%** | | | **−5.3%** |
 
-All fib pairs favored the branch. Hanoi was neutral to favorable; the host was
-under a load average of 14–19 during the session, so the paired deltas are the
-signal and absolute times should not be compared across runs.
+All fib pairs favored the branch. Hanoi paired deltas were −6.5%, +0.9%, and
+−5.3% (median −5.3%, neutral to favorable); the host was under a load average
+of 14–19 during the session, so the paired deltas are the signal and absolute
+times should not be compared across runs.
 
 Incremental attribution: the `ExecArgs` fast path alone measured −5.1% to −8.0%
 fib across four 10-round pairs (4/4 favorable) and neutral Hanoi; the `_code`
