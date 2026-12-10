@@ -22,18 +22,17 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    add NS1002/NS1003/NS1004
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
-   Complete the remaining CoreLib registrations and keep hot call/return/yield
-   paths free of exception-driven control flow.
-   `fib(30)` is 332 ms and 1,000 × `move(4)` Hanoi 5.24 ms (5.8x and 7.0x NLua)
+   Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
+   `fib(30)` was 332 ms and 1,000 × `move(4)` Hanoi 5.24 ms (5.8x and 7.0x NLua)
    after the non-tail call path, direct yield dispatch, marker-free argument
    frames, owner-held frame cache, inline comparison coercion, and 24-byte
-   `LuaValue`; retained `new Script(Lua54, Complete)` state is 80,998 B.
-   Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes); single-core
-   probes voided Session 258's ≤1% bisects (the frame-cache lock was ~7%). Next:
-   #307's frame-clearing cost (experiment 3 dropped in Session 262), then A2 (both `for` forms are fused; Session 261),
-   not the full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
-   Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B,
-   `new Script()` retains <90 KiB, and coroutine create/resume stay near zero.
+   `LuaValue` (Session 260); retained `new Script(Lua54, Complete)` state is
+   80,998 B. Session 275's direct `Args` slot binding measured −5.5% fib and
+   −12.9% Hanoi non-tiered (−0.4% / −2.7% tiered) against `main`. Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes).
+   Next: #307's depth-owned frame experiment (reset/clearing under 2%, Session
+   275), then A2 (both `for` forms are fused; Session 261), not the full
+   [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
+   Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B, `new Script()` retains <90 KiB, and coroutine create/resume are near zero.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).

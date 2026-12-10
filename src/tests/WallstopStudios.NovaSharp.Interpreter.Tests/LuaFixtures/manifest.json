@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2220,
+  "total_snippets": 2221,
   "novasharp_only": 530,
-  "comparable": 1690,
+  "comparable": 1691,
   "by_version": {
-    "5.1": 1100,
-    "5.2": 822,
-    "5.3": 1076,
-    "5.4": 1193,
-    "5.5": 1242
+    "5.1": 1101,
+    "5.2": 823,
+    "5.3": 1077,
+    "5.4": 1194,
+    "5.5": 1243
   },
   "snippets": [
     {
@@ -24844,6 +24844,20 @@
       "path": "StringLibTUnitTests/StringGSubReplacementFunctionSeesCallingCoroutine.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:680",
       "test": "StringLibTUnitTests.StringGSubReplacementFunctionSeesCallingCoroutine",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallArgumentLayoutFastPathTUnitTests/FixedAndVarargParametersBindLeadingArguments.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallArgumentLayoutFastPathTUnitTests.cs:66",
+      "test": "CallArgumentLayoutFastPathTUnitTests.FixedAndVarargParametersBindLeadingArguments",
       "lua_versions": [
         "5.1",
         "5.2",
