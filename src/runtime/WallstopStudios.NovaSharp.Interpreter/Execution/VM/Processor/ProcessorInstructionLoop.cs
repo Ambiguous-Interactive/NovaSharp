@@ -2563,8 +2563,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             internal int Count { get; }
 
             /// <summary>
-            /// Tries to expose the arguments as one contiguous span. Fails when a trailing tuple
-            /// call or void result has to be expanded.
+            /// Tries to expose the arguments as one contiguous span. Returns <c>false</c> only
+            /// when the final stored argument is a tuple that must be expanded; a trailing void
+            /// contributes no values and remains contiguous.
             /// </summary>
             internal bool TryGetContiguous(out ReadOnlySpan<LuaValue> arguments)
             {
@@ -2622,23 +2623,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 lastIndex >= 0 && symbols[lastIndex].NameValue == WellKnownSymbols.VARARGS;
             int fixedCount = hasVarargs ? lastIndex : symbols.Length;
 
-            // Function parameters are plain names, so none can be to-be-closed, and this frame is
-            // already the top of the execution stack. Assign straight into the slots instead of
-            // re-entering AssignLocal, which repeats both lookups for every parameter.
+            // Function parameters are plain names at every Args emitter (FunctionDefinitionExpression,
+            // ChunkStatement, and both Script dispatchers), so none can be to-be-closed, and this
+            // frame is already the top of the execution stack. Assign straight into the slots
+            // instead of re-entering AssignLocal, which repeats both lookups for every parameter.
             int copyCount = Math.Min(argsList.Count, fixedCount);
             int i = 0;
-            if (argsList.TryGetContiguous(out ReadOnlySpan<LuaValue> arguments))
+            if (copyCount > 0)
             {
-                for (; i < copyCount; i++)
+#if DEBUG
+                for (int assertIndex = 0; assertIndex < copyCount; assertIndex++)
                 {
-                    scope[symbols[i].IndexValue].Assign(arguments[i].ToScalar());
+                    System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                    System.Diagnostics.Debug.Assert(
+                        frame.ToBeClosedIndices == null
+                            || !frame.ToBeClosedIndices.Contains(symbols[assertIndex].IndexValue)
+                    );
                 }
-            }
-            else
-            {
-                for (; i < copyCount; i++)
+#endif
+
+                if (argsList.TryGetContiguous(out ReadOnlySpan<LuaValue> arguments))
                 {
-                    scope[symbols[i].IndexValue].Assign(argsList[i].ToScalar());
+                    for (; i < copyCount; i++)
+                    {
+                        scope[symbols[i].IndexValue].Assign(arguments[i].ToScalar());
+                    }
+                }
+                else
+                {
+                    for (; i < copyCount; i++)
+                    {
+                        scope[symbols[i].IndexValue].Assign(argsList[i].ToScalar());
+                    }
                 }
             }
 
@@ -2652,7 +2668,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
-            int len = Math.Max(0, argsList.Count - fixedCount);
+            int len = argsList.Count - copyCount;
 
             // Handle empty varargs specially: use EmptyTuple to distinguish "zero arguments"
             // from "one nil argument". This is critical for select("#", ...) to return 0 when

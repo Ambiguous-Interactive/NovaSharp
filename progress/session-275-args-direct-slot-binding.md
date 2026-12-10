@@ -11,7 +11,7 @@ reset/clearing candidate that #307 left open.
 ## Profile of `main`
 
 `dotnet-trace` sampled thread time on `FibonacciRecursive` (2,443 ms inside
-the measured executions, engine construction excluded). Managed self time:
+the measured executions, engine construction excluded). Managed self-time:
 
 | Frame | Share |
 | --- | ---: |
@@ -84,8 +84,10 @@ the second pair was host-contended). That confirms session 262's verdict that
   (`OperationsUseVersionedIndexingAndLength`,
   `GenericForClosingValueFollowsLexicalExitOrder`); NovaSharp output is
   unchanged from the pre-session capture.
-- New fixture `FixedAndVarargParametersBindLeadingArguments.lua` matches
-  reference Lua 5.1–5.5 byte for byte.
+- New fixture `FixedAndVarargParametersBindLeadingArguments.lua` covers fixed
+  and varargs binding, missing and extra arguments, trailing tuple expansion,
+  trailing void, and contiguous varargs extras, and matches reference Lua
+  5.1–5.5 byte for byte.
 - One-result call allocations remain 0 B (the existing allocation gate
   passed), and the probe reports the same 160 B per chunk run as the base.
 
