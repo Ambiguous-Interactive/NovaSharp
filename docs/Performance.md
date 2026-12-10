@@ -52,6 +52,12 @@ helpers. Alternate baseline and branch builds in the same session and report the
 
 ## A6/A7 Exit Evidence
 
+> Evidence scope: the tables below are the 2026-12-10 00:55 base capture. The
+> harness now rounds cold-load iterations to whole batches, measures full batches,
+> and retries unresolved batches; those accounting changes are validated by code
+> review and the Linux smoke run, not by these numbers, until the suite is
+> re-run.
+
 Captured 2026-12-10 on an Intel Core Ultra 9 285K under WSL2 Linux 6.18.58.1
 (16 logical CPUs, net8.0). Reproduce with:
 

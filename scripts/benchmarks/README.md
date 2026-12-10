@@ -137,6 +137,10 @@ python3 scripts/benchmarks/measure-a6-exit.py --no-pgo --enforce
 Tests for the aggregation and report helpers run with
 `python3 scripts/benchmarks/test_measure_a6_exit.py`.
 
+The published A6 tables in `docs/Performance.md` are the pre-hardening
+2026-12-10 base capture; the adaptive batch accounting is validated by code
+review and the smoke run until the suite is re-run.
+
 `--enforce` returns a non-zero exit code when a gate misses and requires all five
 reference versions; a partial run cannot satisfy it. Reference executables
 default to `lua5.1` through `lua5.5` on `PATH`; an explicit
