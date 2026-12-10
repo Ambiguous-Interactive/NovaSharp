@@ -119,6 +119,10 @@ jobs:
           python3 tools/test_run_lua_fixtures_fast.py
         shell: bash
 
+      - name: Verify A6 exit harness
+        run: python3 scripts/benchmarks/test_measure_a6_exit.py
+        shell: bash
+
       - name: Enforce PlatformAutoDetector scope usage
         run: ./scripts/ci/check-platform-testhooks.sh
         shell: bash

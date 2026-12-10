@@ -19,6 +19,12 @@ namespace WallstopStudios.NovaSharp.Comparison
         /// <param name="args">Command-line arguments passed to BenchmarkDotNet.</param>
         public static void Main(string[] args)
         {
+            if (A6ExitRunner.TryRun(args, out int a6ExitCode))
+            {
+                Environment.ExitCode = a6ExitCode;
+                return;
+            }
+
             if (TryExportScenarios(args))
             {
                 return;
