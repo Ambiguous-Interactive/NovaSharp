@@ -11,6 +11,10 @@ local function three(a, b, c)
                     return tostring(a) .. ':' .. tostring(b) .. ':' .. select('#', ...)
                 end
 
+                local function one(a)
+                    return tostring(a)
+                end
+
                 local function tail()
                     return 7, 8, 9
                 end
@@ -20,8 +24,12 @@ local function three(a, b, c)
 
                 local lines = {
                     three(1, 2),
+                    three(4, 5, 6),
                     three(1, 2, 3, 4),
                     three(),
+                    one(5),
+                    one(nil),
+                    one(),
                     three(tail()),
                     vararg('x', tail()),
                     vararg('x'),

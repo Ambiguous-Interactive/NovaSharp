@@ -15,9 +15,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private SourceRef GetCurrentSourceRef(int instructionPtr)
         {
-            if (instructionPtr >= 0 && instructionPtr < _rootChunk.Code.Count)
+            if (instructionPtr >= 0 && instructionPtr < _code.Count)
             {
-                return _rootChunk.Code[instructionPtr].SourceCodeRef;
+                return _code[instructionPtr].SourceCodeRef;
             }
             return null;
         }

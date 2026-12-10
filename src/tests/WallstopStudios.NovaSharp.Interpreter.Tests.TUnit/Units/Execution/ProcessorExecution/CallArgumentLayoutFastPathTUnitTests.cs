@@ -61,7 +61,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         )
         {
             const string expected =
-                "1:2:nil\n1:2:3\nnil:nil:nil\n7:8:9\nx:7:2\nx:nil:0\nnil:nil:nil\nx:nil:0\nx:7:1";
+                "1:2:nil\n4:5:6\n1:2:3\nnil:nil:nil\n5\nnil\nnil\n7:8:9\nx:7:2\nx:nil:0\nnil:nil:nil\nx:nil:0\nx:7:1";
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
                 @"local function three(a, b, c)
@@ -70,6 +70,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
                 local function vararg(a, b, ...)
                     return tostring(a) .. ':' .. tostring(b) .. ':' .. select('#', ...)
+                end
+
+                local function one(a)
+                    return tostring(a)
                 end
 
                 local function tail()
@@ -81,8 +85,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
                 local lines = {
                     three(1, 2),
+                    three(4, 5, 6),
                     three(1, 2, 3, 4),
                     three(),
+                    one(5),
+                    one(nil),
+                    one(),
                     three(tail()),
                     vararg('x', tail()),
                     vararg('x'),

@@ -23,15 +23,13 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   `fib(30)` was 332 ms and 1,000 × `move(4)` Hanoi 5.24 ms (5.8x and 7.0x NLua)
-   after the non-tail call path, direct yield dispatch, marker-free argument
-   frames, owner-held frame cache, inline comparison coercion, and 24-byte
-   `LuaValue` (Session 260); retained `new Script(Lua54, Complete)` state is
-   80,998 B. Session 275's direct `Args` slot binding measured −5.5% fib and
-   −12.9% Hanoi non-tiered (−0.4% / −2.7% tiered) against `main`. Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes).
-   Next: #307's depth-owned frame experiment (reset/clearing under 2%, Session
-   275), then A2 (both `for` forms are fused; Session 261), not the full
-   [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
+   Session 276's direct fixed-argument binding and cached instruction list
+   measured −10.5% fib and −3.9% Hanoi non-tiered (−8.1% / −0.9% tiered)
+   against `main`; frame rent/return/reset is under 3% of fib. Measure per
+   [CPU A/B Probes](docs/Performance.md#cpu-ab-probes).
+   Next: A2 (both `for` forms are fused; Session 261), then #307's bounded
+   depth-owned frame study only if call lifecycle remains measurable, not the
+   full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B, `new Script()` retains <90 KiB, and coroutine create/resume are near zero.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

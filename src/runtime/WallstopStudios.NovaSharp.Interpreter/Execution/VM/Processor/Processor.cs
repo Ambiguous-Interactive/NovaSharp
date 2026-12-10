@@ -18,6 +18,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     {
         private readonly ByteCode _rootChunk;
 
+        // The instruction list is assigned once from the root chunk and only appended to, so the
+        // VM loop and hot helpers can read it without re-walking the ByteCode property on every
+        // instruction dispatch.
+        private readonly List<Instruction> _code;
+
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
         private const int MaxRetainedCallFrames = 32;
@@ -402,6 +407,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             _debug = new DebugContext();
             _rootChunk = byteCode;
+            _code = byteCode.Code;
             _globalTable = globalContext;
             _script = script;
             _state = CoroutineState.Main;
@@ -427,6 +433,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
+            _code = parentProcessor._code;
             _globalTable = parentProcessor._globalTable;
             _script = parentProcessor._script;
             _parent = parentProcessor;
@@ -450,6 +457,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
+            _code = parentProcessor._code;
             _globalTable = parentProcessor._globalTable;
             _script = parentProcessor._script;
             _parent = parentProcessor;
