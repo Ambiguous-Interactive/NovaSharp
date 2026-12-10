@@ -95,7 +95,8 @@ the second pair was host-contended). That confirms session 262's verdict that
   frame reset/clearing and found it under 2% of fib; the next frame lever is
   ownership, not clearing.
 - The A5 exit gate remains open: fib/Hanoi are still roughly 6x NLua on this
-  host. The next planned slice is A2 instruction packing.
+  host. The next planned slice is #307's depth-owned frame experiment, then A2
+  instruction packing, matching the order in `PLAN.md`.
 - The new test uses a verbatim literal because the corpus extractor still
   matches the opening of a raw string as an empty regular string
   ([#266](https://github.com/Ambiguous-Interactive/NovaSharp/issues/266)); its
