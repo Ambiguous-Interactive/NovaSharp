@@ -11,11 +11,13 @@ gate verdicts.
 ## Changes
 
 - **Coarse-clock cold-load fallback.** `A6ExitRunner` probes three consecutive
-  batches while doubling 64→16,384 until the process CPU clock resolves, then
-  retries any zero-duration measured batch at a larger size instead of aborting.
-  On this Linux host it selects 64 (`batchSize=64` in the smoke run), so the
-  published 00:55 evidence protocol is unchanged; the coarse-clock path is
-  code-reviewed but unrun on this Linux host.
+  batches while doubling 64→16,384 until the process CPU clock resolves, rounds
+  the iteration count to complete batches (so the final batch is never short),
+  and retries any zero-duration measured batch at a larger size instead of
+  aborting. Recorded iterations are the actual compiles performed. On this Linux
+  host it selects 64 (`batchSize=64` in the smoke run), so the published 00:55
+  evidence protocol is unchanged; the coarse-clock path is code-reviewed but
+  unrun on this Linux host.
 - **Report and coverage tests.** `test_measure_a6_exit.py` now also builds a
   synthetic manifest and asserts that `build_report` labels partial coverage with
   its reason, reports a full five-version pass, labels explicit filters and the
