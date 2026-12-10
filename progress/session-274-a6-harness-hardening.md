@@ -15,9 +15,10 @@ gate verdicts.
   the iteration count to complete batches (so the final batch is never short),
   and retries any zero-duration measured batch at a larger size instead of
   aborting. Recorded iterations are the actual compiles performed. On this Linux
-  host it selects 64 (`batchSize=64` in the smoke run), so the published 00:55
-  evidence protocol is unchanged; the coarse-clock path is code-reviewed but
-  unrun on this Linux host.
+  host it selects 64 (`batchSize=64` in the smoke run). The published 00:55
+  evidence remains the pre-change base capture; this hardening changes cold-load
+  batch accounting but was not re-run as a full three-pass evidence capture. The
+  coarse-clock path is code-reviewed but unrun on this Linux host.
 - **Report and coverage tests.** `test_measure_a6_exit.py` now also builds a
   synthetic manifest and asserts that `build_report` labels partial coverage with
   its reason, reports a full five-version pass, labels explicit filters and the
@@ -37,9 +38,10 @@ gate verdicts.
 - `./scripts/test/quick.sh` — 17,048 passed, 0 failed.
 - `pre-commit.sh`, CSharpier, PLAN hygiene, and Markdown link checks — passed.
 - A Linux `--a6-exit run 5.4 0.2` smoke reports `batchSize=64` for all cold
-  corpora, proving the fallback does not alter the recorded protocol here. The
+  corpora, confirming the Linux batch size and whole-batch iteration counts. The
   published A6 numbers remain the base 2026-12-10 00:55 capture; this PR does not
-  re-run the full three-pass evidence.
+  re-run the full three-pass evidence, and its cold-load accounting changes are
+  therefore validated by code review plus the smoke run, not by new gate values.
 
 ## Residual
 

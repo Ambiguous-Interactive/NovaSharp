@@ -68,8 +68,11 @@ rounds per pass; the full suite runs three times with alternating version and
 engine order, and each cell reports the median of its three paired per-pass
 ratios (displayed times are medians). Cold-load samples create, measure, and
 dispose one engine per batch so retained sources and bytecode stay bounded; the
-batch starts at 64 compiles and doubles up to 16,384 when the process CPU clock
-cannot resolve it. Engine construction is outside the timed region. Each string workload's result must match
+batch starts at 64 compiles, rounds the iteration count up to whole batches, and
+doubles up to 16,384 when the process CPU clock cannot resolve it. Every measured
+batch is full size, and a zero-duration batch is retried at a larger size while
+the actual compile count is recorded. Engine construction is outside the timed
+region. Each string workload's result must match
 between engines, and a cold batch that cannot resolve the CPU clock aborts the run
 instead of biasing a gate. Processes are pinned to the two least-busy CPUs at
 start. The default tiered/PGO runtime is the production protocol.
