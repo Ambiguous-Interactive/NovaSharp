@@ -111,10 +111,14 @@ Lua 5.1–5.5. The script builds the comparison project, exports the shared
 `StringPatternOps`/`StringFormat`/`StringConcatChains`/`StringMixed` workloads
 and the `LuaScriptCorpus` cold-load chunks, then runs both engines with a
 calibrated warm-up and five measured rounds. Cold-load samples create, measure,
-and dispose one engine per 64 compiles so retained source/bytecode stays bounded;
-engine construction is outside the timed region. Each string workload's result is
-compared between engines and a mismatch aborts the run; a cold batch that cannot
-resolve the CPU clock also aborts instead of biasing a gate. NovaSharp uses
+and dispose one engine per batch so retained source/bytecode stays bounded;
+engine construction is outside the timed region. The batch starts at 64 compiles,
+the iteration count is rounded up to whole batches, and the batch doubles up to
+16,384 until the process CPU clock can resolve it. Every measured batch is full
+size, a zero-duration batch is retried at a larger size, and the actual compile
+count is recorded, so a coarse-clock host adapts instead of failing or biasing a
+gate. Each string workload's result is compared between engines and a mismatch
+aborts the run. NovaSharp uses
 `Process.TotalProcessorTime`; reference Lua uses `os.clock()` inside the
 workload process, so process startup is excluded.
 
@@ -132,6 +136,10 @@ python3 scripts/benchmarks/measure-a6-exit.py --no-pgo --enforce
 
 Tests for the aggregation and report helpers run with
 `python3 scripts/benchmarks/test_measure_a6_exit.py`.
+
+The published A6 tables in `docs/Performance.md` are the pre-hardening
+2026-12-10 base capture; the adaptive batch accounting is validated by code
+review and the smoke run until the suite is re-run.
 
 `--enforce` returns a non-zero exit code when a gate misses and requires all five
 reference versions; a partial run cannot satisfy it. Reference executables

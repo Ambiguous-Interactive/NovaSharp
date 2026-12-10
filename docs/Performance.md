@@ -52,6 +52,12 @@ helpers. Alternate baseline and branch builds in the same session and report the
 
 ## A6/A7 Exit Evidence
 
+> Evidence scope: the tables below are the 2026-12-10 00:55 base capture. The
+> harness now rounds cold-load iterations to whole batches, measures full batches,
+> and retries unresolved batches; those accounting changes are validated by code
+> review and the Linux smoke run, not by these numbers, until the suite is
+> re-run.
+
 Captured 2026-12-10 on an Intel Core Ultra 9 285K under WSL2 Linux 6.18.58.1
 (16 logical CPUs, net8.0). Reproduce with:
 
@@ -67,8 +73,12 @@ around the same workload inside its own process. Both report the best of five
 rounds per pass; the full suite runs three times with alternating version and
 engine order, and each cell reports the median of its three paired per-pass
 ratios (displayed times are medians). Cold-load samples create, measure, and
-dispose one engine per 64 compiles so retained sources and bytecode stay
-bounded; engine construction is outside the timed region. Each string workload's result must match
+dispose one engine per batch so retained sources and bytecode stay bounded; the
+batch starts at 64 compiles, rounds the iteration count up to whole batches, and
+doubles up to 16,384 when the process CPU clock cannot resolve it. Every measured
+batch is full size, and a zero-duration batch is retried at a larger size while
+the actual compile count is recorded. Engine construction is outside the timed
+region. Each string workload's result must match
 between engines, and a cold batch that cannot resolve the CPU clock aborts the run
 instead of biasing a gate. Processes are pinned to the two least-busy CPUs at
 start. The default tiered/PGO runtime is the production protocol.
