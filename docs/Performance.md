@@ -111,10 +111,12 @@ execution, not compilation, and is tracked in
 than this cold-load gate.
 
 A `DOTNET_TieredCompilation=0` spot check on 5.4 reproduced the cold-load miss
-(19.13x) but widened the string ratios (`StringConcatChains` 3.21x,
-`StringFormat` 3.73x, `StringMixed` 5.76x) while tiered passed them. Per the exit-gate rule, the
-no-PGO-only string divergence is recorded as a measurement-protocol difference,
-not a production miss; the cold-load miss reproduces under both protocols.
+(19.13x) and widened `StringConcatChains` to 3.21x and `StringFormat` to 3.73x
+while tiered passed both. `StringMixed` misses under both protocols (3.02x
+tiered, 5.76x no-PGO). Per the exit-gate rule, the no-PGO-only
+`StringConcatChains`/`StringFormat` divergence is recorded as a
+measurement-protocol difference, not a production miss; the `StringMixed` and
+cold-load misses reproduce under both protocols.
 
 ### Cold-load allocations (exit gate: ≥5x below baseline)
 

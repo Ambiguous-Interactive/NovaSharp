@@ -120,9 +120,11 @@ compilation, and are report-only for the A6/A7 gate.
 ### No-PGO spot check (5.4)
 
 `DOTNET_TieredCompilation=0` reproduced the cold-load miss (19.13x) and widened
-the string ratios to 3.21x (`StringConcatChains`), 3.73x (`StringFormat`), and
-5.76x (`StringMixed`); the production tiered run passes them. Per the exit-gate rule this is recorded as a
-measurement-protocol difference, not a production regression.
+`StringConcatChains` to 3.21x and `StringFormat` to 3.73x while tiered passed
+both. `StringMixed` misses under both protocols (3.02x tiered, 5.76x no-PGO), so
+only the `StringConcatChains`/`StringFormat` divergence is recorded as a
+measurement-protocol difference; the `StringMixed` and cold-load misses
+reproduce under both protocols.
 
 ## Bottleneck
 
