@@ -2562,6 +2562,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             internal int Count { get; }
 
+            /// <summary>
+            /// Tries to expose the arguments as one contiguous span. Fails when a trailing tuple
+            /// call or void result has to be expanded.
+            /// </summary>
+            internal bool TryGetContiguous(out ReadOnlySpan<LuaValue> arguments)
+            {
+                if (_expandedTail == null)
+                {
+                    arguments = _storedArguments.Slice(0, Count);
+                    return true;
+                }
+
+                arguments = default;
+                return false;
+            }
+
             internal LuaValue this[int index]
             {
                 get
@@ -2591,57 +2607,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private void ExecArgs(Instruction instruction)
         {
-            int numargs = _executionStack.Peek().ArgumentCount;
+            CallStackItem frame = _executionStack.Peek();
+            int numargs = frame.ArgumentCount;
 
             // unpacks last tuple arguments to simplify a lot of code down under
             VmCallArguments argsList = CreateArgsViewForFunctionCall(numargs, 0);
+            SymbolRef[] symbols = instruction.SymbolList;
+            ValueSlot[] scope = frame.LocalScope;
 
-            for (int i = 0; i < instruction.SymbolList.Length; i++)
+            // The varargs symbol, when present, is the last parameter. Parameters before it are
+            // fixed and map one-to-one onto the leading arguments.
+            int lastIndex = symbols.Length - 1;
+            bool hasVarargs =
+                lastIndex >= 0 && symbols[lastIndex].NameValue == WellKnownSymbols.VARARGS;
+            int fixedCount = hasVarargs ? lastIndex : symbols.Length;
+
+            // Function parameters are plain names, so none can be to-be-closed, and this frame is
+            // already the top of the execution stack. Assign straight into the slots instead of
+            // re-entering AssignLocal, which repeats both lookups for every parameter.
+            int copyCount = Math.Min(argsList.Count, fixedCount);
+            int i = 0;
+            if (argsList.TryGetContiguous(out ReadOnlySpan<LuaValue> arguments))
             {
-                // Check for varargs FIRST - this must be checked before i >= argsList.Count
-                // because varargs with 0 arguments should create an empty tuple, not assign nil.
-                // BUG FIX: Previously, when argsList.Count == 0 and i == 0, the "i >= argsList.Count"
-                // branch was taken, incorrectly assigning nil to the varargs symbol instead of
-                // creating an empty varargs tuple.
-                if (
-                    (i == instruction.SymbolList.Length - 1)
-                    && (instruction.SymbolList[i].NameValue == WellKnownSymbols.VARARGS)
-                )
+                for (; i < copyCount; i++)
                 {
-                    int len = Math.Max(0, argsList.Count - i);
-
-                    // Handle empty varargs specially: use EmptyTuple to distinguish
-                    // "zero arguments" from "one nil argument". This is critical for
-                    // select("#", ...) to return 0 when no varargs are passed.
-                    if (len == 0)
-                    {
-                        AssignLocal(instruction.SymbolList[^1], LuaValue.EmptyTuple);
-                    }
-                    else
-                    {
-                        LuaValue[] pooledVarargs = DynValueArrayPool.Rent(len);
-
-                        for (int ii = 0; ii < len; ii++, i++)
-                        {
-                            pooledVarargs[ii] = argsList[i].ToScalar();
-                        }
-
-                        LuaValue[] varargs = DynValueArrayPool.ToArrayAndReturn(pooledVarargs, len);
-                        AssignLocal(
-                            instruction.SymbolList[^1],
-                            LuaValue.NewTuple(InternalAdjustTuple(varargs))
-                        );
-                    }
-                }
-                else if (i >= argsList.Count)
-                {
-                    AssignLocal(instruction.SymbolList[i], LuaValue.Nil);
-                }
-                else
-                {
-                    AssignLocal(instruction.SymbolList[i], argsList[i].ToScalar());
+                    scope[symbols[i].IndexValue].Assign(arguments[i].ToScalar());
                 }
             }
+            else
+            {
+                for (; i < copyCount; i++)
+                {
+                    scope[symbols[i].IndexValue].Assign(argsList[i].ToScalar());
+                }
+            }
+
+            for (; i < fixedCount; i++)
+            {
+                scope[symbols[i].IndexValue].Assign(LuaValue.Nil);
+            }
+
+            if (!hasVarargs)
+            {
+                return;
+            }
+
+            int len = Math.Max(0, argsList.Count - fixedCount);
+
+            // Handle empty varargs specially: use EmptyTuple to distinguish "zero arguments"
+            // from "one nil argument". This is critical for select("#", ...) to return 0 when
+            // no varargs are passed.
+            if (len == 0)
+            {
+                scope[symbols[lastIndex].IndexValue].Assign(LuaValue.EmptyTuple);
+                return;
+            }
+
+            LuaValue[] pooledVarargs = DynValueArrayPool.Rent(len);
+            for (int ii = 0; ii < len; ii++)
+            {
+                pooledVarargs[ii] = argsList[fixedCount + ii].ToScalar();
+            }
+
+            LuaValue[] varargs = DynValueArrayPool.ToArrayAndReturn(pooledVarargs, len);
+            scope[symbols[lastIndex].IndexValue]
+                .Assign(LuaValue.NewTuple(InternalAdjustTuple(varargs)));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
