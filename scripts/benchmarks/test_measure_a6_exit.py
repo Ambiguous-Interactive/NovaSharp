@@ -158,6 +158,29 @@ class ReportGenerationTests(unittest.TestCase):
         self.assertEqual(failures, [])
         self.assertIn("All recorded A6 exit gates pass.", report)
 
+    def test_string_and_allocation_gate_failures_are_reported(self) -> None:
+        versions = ["5.1", "5.2", "5.3", "5.4", "5.5"]
+        native, nova, ratios = self.build_synthetic(versions, 400.0)
+        for version in versions:
+            ratios[version][("string", "Alpha")] = 3.5
+            nova[version][("cold", "Large")]["hostAllocatedBytes"] = 1_000_000
+
+        report, failures = MEASURE.build_report(
+            native,
+            nova,
+            ratios,
+            {version: "lua" for version in versions},
+            no_pgo=False,
+            pinned=True,
+            target_seconds=0.5,
+            passes=3,
+            explicit_filter=False,
+        )
+
+        self.assertIn("MISS", report)
+        self.assertTrue(any("string 5.1 Alpha" in failure for failure in failures))
+        self.assertTrue(any("allocations 5.1" in failure for failure in failures))
+
     def test_explicit_filter_is_labelled(self) -> None:
         native, nova, ratios = self.build_synthetic(["5.4"], 400.0)
 

@@ -241,15 +241,15 @@ namespace WallstopStudios.NovaSharp.Comparison
             string source = LuaScriptCorpus.GetCompilationScript(complexity);
             LuaEngineOptions options = new() { EnableScriptCaching = false, Version = version };
 
-            int iterations = CalibrateCold(options, source, targetSeconds);
             int batchSize = SelectColdBatchSize(options, source);
+            int iterations = Math.Max(CalibrateCold(options, source, targetSeconds), batchSize);
             long warmupStart = Stopwatch.GetTimestamp();
             do
             {
                 RunColdBatches(options, source, iterations, batchSize);
             } while (Stopwatch.GetElapsedTime(warmupStart).TotalSeconds < ColdWarmupSeconds);
 
-            (double microseconds, long allocatedBytes) = MeasureColdBatches(
+            (double microseconds, long allocatedBytes, int effectiveBatchSize) = MeasureColdBatches(
                 options,
                 source,
                 iterations,
@@ -284,7 +284,7 @@ namespace WallstopStudios.NovaSharp.Comparison
                 HostMicroseconds = hostMicroseconds,
                 HostAllocatedBytes = hostAllocatedBytes,
                 FirstRunMicroseconds = firstRunMicroseconds,
-                BatchSize = batchSize,
+                BatchSize = effectiveBatchSize,
             };
         }
 
@@ -348,18 +348,29 @@ namespace WallstopStudios.NovaSharp.Comparison
             int batchSize = ColdBatchSize;
             while (batchSize <= MaximumColdBatchSize)
             {
-                using LuaEngine engine = LuaEngine.Create(options);
-
-                process.Refresh();
-                TimeSpan processorBefore = process.TotalProcessorTime;
-                for (int i = 0; i < batchSize; i++)
+                // Require several consecutive resolvable probes so a process-wide
+                // tick from GC/background work cannot select a batch that is too
+                // small for the compile clock.
+                int resolvedProbes = 0;
+                for (int probe = 0; probe < 3; probe++)
                 {
-                    engine.Compile(source, "a6_cold_resolution");
+                    using LuaEngine engine = LuaEngine.Create(options);
+
+                    process.Refresh();
+                    TimeSpan processorBefore = process.TotalProcessorTime;
+                    for (int i = 0; i < batchSize; i++)
+                    {
+                        engine.Compile(source, "a6_cold_resolution");
+                    }
+
+                    process.Refresh();
+                    if (process.TotalProcessorTime > processorBefore)
+                    {
+                        resolvedProbes++;
+                    }
                 }
 
-                process.Refresh();
-                TimeSpan processorAfter = process.TotalProcessorTime;
-                if (processorAfter > processorBefore)
+                if (resolvedProbes == 3)
                 {
                     return batchSize;
                 }
@@ -395,26 +406,27 @@ namespace WallstopStudios.NovaSharp.Comparison
             }
         }
 
-        private static (double Microseconds, long AllocatedBytes) MeasureColdBatches(
-            LuaEngineOptions options,
-            string source,
-            int iterations,
-            int batchSize
-        )
+        private static (
+            double Microseconds,
+            long AllocatedBytes,
+            int EffectiveBatchSize
+        ) MeasureColdBatches(LuaEngineOptions options, string source, int iterations, int batchSize)
         {
             Process process = Process.GetCurrentProcess();
             double bestMicroseconds = double.MaxValue;
             long minimumAllocatedBytes = long.MaxValue;
+            int effectiveBatchSize = batchSize;
 
             for (int round = 0; round < ColdRounds; round++)
             {
                 double roundMicroseconds = 0;
                 long roundAllocatedBytes = 0;
                 int remaining = iterations;
+                int activeBatchSize = batchSize;
 
                 while (remaining > 0)
                 {
-                    int count = Math.Min(batchSize, remaining);
+                    int count = Math.Min(activeBatchSize, remaining);
                     using LuaEngine engine = LuaEngine.Create(options);
 
                     process.Refresh();
@@ -434,11 +446,20 @@ namespace WallstopStudios.NovaSharp.Comparison
                         (processorAfter - processorBefore).TotalMilliseconds * 1000.0;
                     if (batchMicroseconds <= 0)
                     {
-                        throw new InvalidOperationException(
-                            "A cold-load batch was too short to resolve process CPU time."
-                        );
+                        if (count == remaining || activeBatchSize >= MaximumColdBatchSize)
+                        {
+                            throw new InvalidOperationException(
+                                "A cold-load batch was too short to resolve process CPU time."
+                            );
+                        }
+
+                        // The probe was unlucky or the clock is coarse; grow the batch
+                        // and retry this segment instead of aborting the run.
+                        activeBatchSize = Math.Min(activeBatchSize * 2, MaximumColdBatchSize);
+                        continue;
                     }
 
+                    effectiveBatchSize = Math.Max(effectiveBatchSize, activeBatchSize);
                     roundMicroseconds += batchMicroseconds;
                     roundAllocatedBytes += allocatedAfter - allocatedBefore;
                     remaining -= count;
@@ -457,7 +478,7 @@ namespace WallstopStudios.NovaSharp.Comparison
                 );
             }
 
-            return (bestMicroseconds, minimumAllocatedBytes);
+            return (bestMicroseconds, minimumAllocatedBytes, effectiveBatchSize);
         }
 
         private static (double Microseconds, long AllocatedBytes, int Iterations) Measure(

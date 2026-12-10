@@ -10,15 +10,17 @@ gate verdicts.
 
 ## Changes
 
-- **Coarse-clock cold-load fallback.** `A6ExitRunner` now selects the cold batch
-  size by doubling 64 until the process CPU clock resolves a batch, capped at
-  16,384 compiles. On this Linux host it selects 64, so the recorded evidence
-  path is unchanged; on a coarse-clock host the suite grows the batch instead of
-  failing outright. The selected size is emitted as `batchSize` for diagnostics.
+- **Coarse-clock cold-load fallback.** `A6ExitRunner` probes three consecutive
+  batches while doubling 64→16,384 until the process CPU clock resolves, then
+  retries any zero-duration measured batch at a larger size instead of aborting.
+  On this Linux host it selects 64 (`batchSize=64` in the smoke run), so the
+  published 00:55 evidence protocol is unchanged; the coarse-clock path is
+  code-reviewed but unrun on this Linux host.
 - **Report and coverage tests.** `test_measure_a6_exit.py` now also builds a
   synthetic manifest and asserts that `build_report` labels partial coverage with
-  its reason, reports a full five-version pass, and labels explicit filters and
-  the no-PGO protocol. Six tests run in CI.
+  its reason, reports a full five-version pass, labels explicit filters and the
+  no-PGO protocol, and reports string/allocation gate failures. Seven tests run
+  in CI.
 - **Diagnostic fields documented.** Cold `AllocatedBytes` and
   `HostMicroseconds` are now documented as raw JSON/passes sidecar diagnostics;
   the Markdown allocation gate uses `HostAllocatedBytes`. No behavior change.
@@ -28,12 +30,14 @@ gate verdicts.
 
 ## Verification
 
-- `python3 scripts/benchmarks/test_measure_a6_exit.py` — 6 passed.
+- `python3 scripts/benchmarks/test_measure_a6_exit.py` — 7 passed.
 - `./scripts/build/quick.sh --all` — succeeded with 0 warnings.
 - `./scripts/test/quick.sh` — 17,048 passed, 0 failed.
 - `pre-commit.sh`, CSharpier, PLAN hygiene, and Markdown link checks — passed.
 - A Linux `--a6-exit run 5.4 0.2` smoke reports `batchSize=64` for all cold
-  corpora, proving the fallback does not alter the recorded protocol here.
+  corpora, proving the fallback does not alter the recorded protocol here. The
+  published A6 numbers remain the base 2026-12-10 00:55 capture; this PR does not
+  re-run the full three-pass evidence.
 
 ## Residual
 
