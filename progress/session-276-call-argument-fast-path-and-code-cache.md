@@ -7,6 +7,16 @@ identifiable cost left after `Args` direct slot binding: the per-call
 expanded tuple, plus repeated `ByteCode.Code` property walks in instruction
 dispatch and hot helpers.
 
+## Backlog review
+
+The open-issue inventory read 124 issues across three cursor pages
+(`hasNextPage: false`): quality-platform Wave 1 (#242/#248/#250–#255/#259/#271),
+Phase A5/A6 performance (#108/#307/#401/#404), Unity/interop (#294/#339/#343/#344),
+and the Lua parity/io backlog. The session prioritized the active PLAN `Now`
+Phase A5 call path because it is the measurable gameplay hot path; the
+`StringMixed` benchmark-baseline refresh (#403) and A6 first-run execution
+(#404) remain queued.
+
 ## Profile of `main`
 
 `dotnet-trace` sample profile of `FibonacciRecursive` (default tiered runtime,
