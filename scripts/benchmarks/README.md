@@ -111,10 +111,11 @@ Lua 5.1–5.5. The script builds the comparison project, exports the shared
 `StringPatternOps`/`StringFormat`/`StringConcatChains`/`StringMixed` workloads
 and the `LuaScriptCorpus` cold-load chunks, then runs both engines with a
 calibrated warm-up and five measured rounds. Cold-load samples create, measure,
-and dispose one engine per 64 compiles so retained source/bytecode stays bounded;
-engine construction is outside the timed region. Each string workload's result is
-compared between engines and a mismatch aborts the run; a cold batch that cannot
-resolve the CPU clock also aborts instead of biasing a gate. NovaSharp uses
+and dispose one engine per batch so retained source/bytecode stays bounded;
+engine construction is outside the timed region. The batch starts at 64 compiles
+and doubles up to 16,384 until the process CPU clock can resolve it, so a
+coarse-clock host adapts instead of failing or biasing a gate. Each string
+workload's result is compared between engines and a mismatch aborts the run. NovaSharp uses
 `Process.TotalProcessorTime`; reference Lua uses `os.clock()` inside the
 workload process, so process startup is excluded.
 

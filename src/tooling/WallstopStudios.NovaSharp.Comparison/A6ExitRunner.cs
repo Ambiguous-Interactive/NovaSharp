@@ -37,6 +37,7 @@ namespace WallstopStudios.NovaSharp.Comparison
         private const int ColdRounds = 5;
         private const int HostColdIterations = 200;
         private const int ColdBatchSize = 64;
+        private const int MaximumColdBatchSize = 16_384;
         private const int MinimumIterations = 100;
         private const double StringWarmupSeconds = 2.0;
         private const double ColdWarmupSeconds = 2.0;
@@ -241,16 +242,18 @@ namespace WallstopStudios.NovaSharp.Comparison
             LuaEngineOptions options = new() { EnableScriptCaching = false, Version = version };
 
             int iterations = CalibrateCold(options, source, targetSeconds);
+            int batchSize = SelectColdBatchSize(options, source);
             long warmupStart = Stopwatch.GetTimestamp();
             do
             {
-                RunColdBatches(options, source, iterations);
+                RunColdBatches(options, source, iterations, batchSize);
             } while (Stopwatch.GetElapsedTime(warmupStart).TotalSeconds < ColdWarmupSeconds);
 
             (double microseconds, long allocatedBytes) = MeasureColdBatches(
                 options,
                 source,
-                iterations
+                iterations,
+                batchSize
             );
 
             (double hostMicroseconds, long hostAllocatedBytes, _) = Measure(
@@ -281,6 +284,7 @@ namespace WallstopStudios.NovaSharp.Comparison
                 HostMicroseconds = hostMicroseconds,
                 HostAllocatedBytes = hostAllocatedBytes,
                 FirstRunMicroseconds = firstRunMicroseconds,
+                BatchSize = batchSize,
             };
         }
 
@@ -338,12 +342,49 @@ namespace WallstopStudios.NovaSharp.Comparison
             );
         }
 
-        private static void RunColdBatches(LuaEngineOptions options, string source, int iterations)
+        private static int SelectColdBatchSize(LuaEngineOptions options, string source)
+        {
+            Process process = Process.GetCurrentProcess();
+            int batchSize = ColdBatchSize;
+            while (batchSize <= MaximumColdBatchSize)
+            {
+                using LuaEngine engine = LuaEngine.Create(options);
+
+                process.Refresh();
+                TimeSpan processorBefore = process.TotalProcessorTime;
+                for (int i = 0; i < batchSize; i++)
+                {
+                    engine.Compile(source, "a6_cold_resolution");
+                }
+
+                process.Refresh();
+                TimeSpan processorAfter = process.TotalProcessorTime;
+                if (processorAfter > processorBefore)
+                {
+                    return batchSize;
+                }
+
+                batchSize *= 2;
+            }
+
+            throw new InvalidOperationException(
+                "The process CPU clock cannot resolve a cold-load batch up to "
+                    + MaximumColdBatchSize.ToString(CultureInfo.InvariantCulture)
+                    + " compiles."
+            );
+        }
+
+        private static void RunColdBatches(
+            LuaEngineOptions options,
+            string source,
+            int iterations,
+            int batchSize
+        )
         {
             int remaining = iterations;
             while (remaining > 0)
             {
-                int count = Math.Min(ColdBatchSize, remaining);
+                int count = Math.Min(batchSize, remaining);
                 using LuaEngine engine = LuaEngine.Create(options);
                 for (int i = 0; i < count; i++)
                 {
@@ -357,7 +398,8 @@ namespace WallstopStudios.NovaSharp.Comparison
         private static (double Microseconds, long AllocatedBytes) MeasureColdBatches(
             LuaEngineOptions options,
             string source,
-            int iterations
+            int iterations,
+            int batchSize
         )
         {
             Process process = Process.GetCurrentProcess();
@@ -372,7 +414,7 @@ namespace WallstopStudios.NovaSharp.Comparison
 
                 while (remaining > 0)
                 {
-                    int count = Math.Min(ColdBatchSize, remaining);
+                    int count = Math.Min(batchSize, remaining);
                     using LuaEngine engine = LuaEngine.Create(options);
 
                     process.Refresh();
@@ -553,13 +595,21 @@ namespace WallstopStudios.NovaSharp.Comparison
             /// <summary>Best per-operation CPU time across measured rounds.</summary>
             public double Microseconds { get; set; }
 
-            /// <summary>Minimum per-operation allocation across measured rounds.</summary>
+            /// <summary>
+            /// Minimum per-operation allocation across measured rounds. Cold rows use
+            /// <see cref="HostAllocatedBytes"/> for the allocation gate; this field is
+            /// retained in the JSON/passes sidecar as raw diagnostic data.
+            /// </summary>
             public long AllocatedBytes { get; set; }
 
             /// <summary>Printed workload result used to reject divergent timings.</summary>
             public string Result { get; set; }
 
-            /// <summary>Fresh-engine CPU time for cold-load rows; otherwise null.</summary>
+            /// <summary>
+            /// Fresh-engine CPU time for cold-load rows; otherwise null. Kept in the
+            /// JSON/passes sidecar as raw diagnostic data; the Markdown report uses
+            /// <see cref="HostAllocatedBytes"/> for the allocation gate.
+            /// </summary>
             public double? HostMicroseconds { get; set; }
 
             /// <summary>Fresh-engine allocation for cold-load rows; otherwise null.</summary>
@@ -567,6 +617,12 @@ namespace WallstopStudios.NovaSharp.Comparison
 
             /// <summary>First-run CPU time for cold-load rows; otherwise null.</summary>
             public double? FirstRunMicroseconds { get; set; }
+
+            /// <summary>
+            /// Compiles per engine for cold-load rows; selected so the process CPU
+            /// clock can resolve each batch. Null for string rows.
+            /// </summary>
+            public int? BatchSize { get; set; }
         }
     }
 }
