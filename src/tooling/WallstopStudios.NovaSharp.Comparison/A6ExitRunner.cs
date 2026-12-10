@@ -204,6 +204,7 @@ namespace WallstopStudios.NovaSharp.Comparison
                 source,
                 "a6_" + BenchmarkScripts.GetScenarioName(scenario)
             );
+            string result = chunk.Run().ToString();
 
             long warmupStart = Stopwatch.GetTimestamp();
             while (Stopwatch.GetElapsedTime(warmupStart).TotalSeconds < StringWarmupSeconds)
@@ -225,6 +226,7 @@ namespace WallstopStudios.NovaSharp.Comparison
                 Iterations = iterations,
                 Microseconds = microseconds,
                 AllocatedBytes = allocatedBytes,
+                Result = result,
             };
         }
 
@@ -329,8 +331,11 @@ namespace WallstopStudios.NovaSharp.Comparison
             } while (count < 5 || Stopwatch.GetElapsedTime(start).TotalSeconds < 0.05);
 
             double perCompile = Stopwatch.GetElapsedTime(start).TotalSeconds / count;
-            int iterations = (int)Math.Ceiling(targetSeconds / perCompile);
-            return Math.Clamp(iterations, MinimumIterations, 100_000);
+            return Math.Clamp(
+                (int)Math.Ceiling(targetSeconds / perCompile),
+                MinimumIterations,
+                100_000
+            );
         }
 
         private static void RunColdBatches(LuaEngineOptions options, string source, int iterations)
@@ -383,8 +388,16 @@ namespace WallstopStudios.NovaSharp.Comparison
                     long allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
                     TimeSpan processorAfter = process.TotalProcessorTime;
 
-                    roundMicroseconds +=
+                    double batchMicroseconds =
                         (processorAfter - processorBefore).TotalMilliseconds * 1000.0;
+                    if (batchMicroseconds <= 0)
+                    {
+                        throw new InvalidOperationException(
+                            "A cold-load batch was too short to resolve process CPU time."
+                        );
+                    }
+
+                    roundMicroseconds += batchMicroseconds;
                     roundAllocatedBytes += allocatedAfter - allocatedBefore;
                     remaining -= count;
                 }
@@ -542,6 +555,9 @@ namespace WallstopStudios.NovaSharp.Comparison
 
             /// <summary>Minimum per-operation allocation across measured rounds.</summary>
             public long AllocatedBytes { get; set; }
+
+            /// <summary>Printed workload result used to reject divergent timings.</summary>
+            public string Result { get; set; }
 
             /// <summary>Fresh-engine CPU time for cold-load rows; otherwise null.</summary>
             public double? HostMicroseconds { get; set; }

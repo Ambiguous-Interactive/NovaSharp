@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -51,7 +52,7 @@ local path = assert(arg[1])
 local target = tonumber(arg[2]) or 0.5
 local chunk = assert(loadfile(path))
 
-chunk()
+local result = tostring(chunk())
 chunk()
 
 local calibrateStart = os.clock()
@@ -73,7 +74,7 @@ for round = 1, 5 do
     best = math.min(best, elapsed * 1e6 / iterations)
 end
 
-print(string.format("%.3f %d", best, iterations))
+print(string.format("%.3f %d %s", best, iterations, result))
 """
 
 FIRST_RUN_DRIVER = """\
@@ -280,6 +281,21 @@ def main(argv: list[str]) -> int:
                 }
             )
 
+    for label in engines:
+        for workload in string_workload_names():
+            key = ("string", workload)
+            native_result = native[label][key][0].get("result")
+            nova_result = nova[label][key][0].get("result")
+            try:
+                same_result = float(native_result) == float(nova_result)
+            except (TypeError, ValueError):
+                same_result = native_result == nova_result
+            if not same_result:
+                raise RuntimeError(
+                    f"NovaSharp and reference Lua disagree for {label} {workload}: "
+                    f"{nova_result!r} vs {native_result!r}"
+                )
+
     passes_path = args.output.with_suffix(".passes.json")
     passes_path.parent.mkdir(parents=True, exist_ok=True)
     passes_path.write_text(json.dumps(pass_records, indent=2), encoding="utf-8")
@@ -436,15 +452,18 @@ def run_native_driver(
 ) -> dict:
     command = [*pin, executable, str(driver), str(workload), f"{target:.3f}"]
     result = run_checked(command, f"run reference lua on {workload}", capture=True)
-    parts = result.stdout.strip().split()
-    if len(parts) != 2:
+    parts = result.stdout.strip().split(maxsplit=2)
+    if len(parts) < 2:
         raise RuntimeError(f"Unexpected lua driver output: {result.stdout!r}")
     microseconds = float(parts[0])
     if microseconds <= 0:
         raise RuntimeError(
             f"Reference lua measured a non-positive round for {workload}."
         )
-    return {"microseconds": microseconds, "iterations": int(parts[1])}
+    measurement = {"microseconds": microseconds, "iterations": int(parts[1])}
+    if len(parts) == 3:
+        measurement["result"] = parts[2].strip()
+    return measurement
 
 
 def flatten_measurements(measurements: dict[tuple[str, str], dict]) -> list[dict]:
@@ -539,7 +558,11 @@ def build_report(
         "`Process.TotalProcessorTime` for NovaSharp, `os.clock()` inside the "
         "reference Lua process; ratios are medians of paired per-pass values and "
         "displayed times are medians; "
-        + ("processes pinned to two CPUs." if pinned else "no CPU pinning.")
+        + (
+            "processes pinned to the two least-busy CPUs at start."
+            if pinned
+            else "no CPU pinning."
+        )
     )
     lines.append(
         "- NovaSharp: "
@@ -735,7 +758,7 @@ def resolve_engines(
     for candidate in candidates:
         resolved = shutil.which(candidate)
         if resolved is None and Path(candidate).is_file():
-            resolved = str(Path(candidate))
+            resolved = str(Path(candidate).resolve())
         if resolved is None:
             continue
         label = read_lua_version(resolved)
@@ -769,7 +792,44 @@ def cpu_pin_prefix(no_pin: bool) -> list[str]:
         return []
     if len(available) < 2:
         return []
-    return ["taskset", "-c", f"{available[-2]},{available[-1]}"]
+
+    # Pick the two least busy CPUs in the current affinity mask. The last CPUs
+    # are often the busiest on shared hosts, which would add host noise to every
+    # ratio.
+    idle = sample_cpu_idle()
+    ranked = sorted(
+        available, key=lambda cpu: idle.get(f"cpu{cpu}", 0.0), reverse=True
+    )
+    return ["taskset", "-c", f"{ranked[0]},{ranked[1]}"]
+
+
+def sample_cpu_idle() -> dict[str, float]:
+    def snapshot() -> dict[str, tuple[int, int]]:
+        result: dict[str, tuple[int, int]] = {}
+        with open("/proc/stat", encoding="utf-8") as stat:
+            for line in stat:
+                if not line.startswith("cpu") or not line[3].isdigit():
+                    continue
+                parts = line.split()
+                values = [int(value) for value in parts[1:]]
+                idle_ticks = values[3] + (values[4] if len(values) > 4 else 0)
+                result[parts[0]] = (sum(values), idle_ticks)
+        return result
+
+    try:
+        before = snapshot()
+        time.sleep(0.25)
+        after = snapshot()
+    except (OSError, ValueError):
+        return {}
+
+    idle: dict[str, float] = {}
+    for cpu, (total_before, idle_before) in before.items():
+        total_after, idle_after = after.get(cpu, (total_before, idle_before))
+        total_delta = total_after - total_before
+        if total_delta > 0:
+            idle[cpu] = (idle_after - idle_before) / total_delta
+    return idle
 
 
 def host_description() -> str:

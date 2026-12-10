@@ -58,7 +58,8 @@ takes the best of five rounds; the fresh-engine allocation sample is one
 
 Host: Intel Core Ultra 9 285K, WSL2 Linux 6.18.58.1, 16 logical CPUs, net8.0.
 Three full-suite passes at 0.5 s per round, alternating version/engine order,
-median of paired per-pass ratios, pinned to two CPUs, default tiered/PGO runtime.
+median of paired per-pass ratios, pinned to the two least-busy CPUs at start,
+default tiered/PGO runtime.
 The `os.clock()` reference driver measures inside the Lua process; NovaSharp uses
 `Process.TotalProcessorTime`. Host load was bursty, so the paired medians are
 reported and the ranges below are approximate.
@@ -67,24 +68,25 @@ reported and the ranges below are approximate.
 
 | Workload             | 5.1  | 5.2  | 5.3  | 5.4  | 5.5  |
 | -------------------- | ---: | ---: | ---: | ---: | ---: |
-| `StringPatternOps`   | 1.86 | 1.61 | 1.26 | 1.73 | 1.65 |
-| `StringFormat`       | 2.14 | 2.09 | 2.15 | 1.94 | 2.00 |
-| `StringConcatChains` | 1.10 | 1.53 | 2.61 | 2.32 | 2.10 |
-| `StringMixed`        | 2.75 | 2.48 | 2.51 | 2.83 | 2.84 |
+| `StringPatternOps`   | 1.87 | 1.65 | 1.27 | 1.82 | 1.75 |
+| `StringFormat`       | 2.24 | 2.01 | 2.17 | 2.00 | 2.04 |
+| `StringConcatChains` | 1.15 | 1.57 | 2.39 | 2.28 | 2.04 |
+| `StringMixed`        | 2.66 | 2.59 | 2.50 | 3.02 | 2.87 |
 
-All 20 cells pass; the worst is `StringMixed` at 2.84x.
+19 of 20 cells pass; `StringMixed` on 5.4 is the borderline miss at 3.02x
+(previous runs were 2.78–2.83x).
 
 ### Cold load (gate ≤10x, `Large` gated)
 
 | Version | Reference Lua us/load | NovaSharp us/load | Ratio | Gate  |
 | ------- | --------------------: | ----------------: | ----: | ----- |
-| 5.1     |                 62.97 |            521.59 |  8.45x | PASS |
-| 5.2     |                 65.95 |            491.67 |  7.56x | PASS |
-| 5.3     |                 41.96 |            578.81 | 15.11x | MISS |
-| 5.4     |                 55.79 |            556.99 | 10.06x | MISS |
-| 5.5     |                 49.01 |            490.47 | 10.01x | MISS |
+| 5.1     |                 67.15 |            642.99 |  9.58x | PASS |
+| 5.2     |                 71.28 |            633.76 |  8.89x | PASS |
+| 5.3     |                 46.58 |            633.09 | 13.87x | MISS |
+| 5.4     |                 61.09 |            678.67 | 11.27x | MISS |
+| 5.5     |                 53.97 |            633.16 | 12.13x | MISS |
 
-Context rows: Tiny 2.3–3.2x, Small 2.5–3.4x, Medium 7.3–10.3x. The host noise
+Context rows: Tiny 2.3–3.4x, Small 2.7–3.4x, Medium 7.3–10.4x. The host noise
 shows up most clearly in Tiny, where a 0.4 µs reference load makes the ratio
 sensitive to a few tenths of a microsecond.
 
@@ -95,21 +97,21 @@ Fresh engine + cache-disabled compile, compared with the 2025-12-06 container
 
 | Version | NovaSharp B/op | Reduction | Gate |
 | ------- | -------------: | --------: | ---- |
-| 5.1     |        441,411 |     7.20x | PASS |
-| 5.2     |        440,571 |     7.22x | PASS |
-| 5.3     |        441,315 |     7.20x | PASS |
-| 5.4     |        443,876 |     7.16x | PASS |
-| 5.5     |        443,636 |     7.17x | PASS |
+| 5.1     |        441,409 |     7.20x | PASS |
+| 5.2     |        440,520 |     7.22x | PASS |
+| 5.3     |        441,313 |     7.20x | PASS |
+| 5.4     |        443,875 |     7.16x | PASS |
+| 5.5     |        443,618 |     7.17x | PASS |
 
 ### Cold-load first run (report only)
 
 | Version | Medium native us | Medium NovaSharp us | Medium ratio | Large native us | Large NovaSharp us | Large ratio |
 | ------- | ---------------: | ------------------: | -----------: | --------------: | -----------------: | ----------: |
-| 5.1     |             4505 |               52659 |       11.69x |           98884 |             946749 |       9.57x |
-| 5.2     |             5351 |               54490 |       10.53x |          117108 |             961190 |       8.21x |
-| 5.3     |             4539 |               60386 |       13.30x |           99555 |             986328 |       9.81x |
-| 5.4     |             3833 |               52599 |       13.74x |           80808 |             983514 |      12.12x |
-| 5.5     |             3820 |               51840 |       13.55x |           84500 |             985669 |      11.37x |
+| 5.1     |             4785 |               56040 |       11.60x |          103859 |            1057948 |      10.44x |
+| 5.2     |             6097 |               61040 |       10.59x |          122210 |            1067108 |       8.06x |
+| 5.3     |             4582 |               59788 |       12.97x |          105106 |            1077439 |       9.80x |
+| 5.4     |             3926 |               56163 |       14.18x |           91396 |            1064717 |      11.65x |
+| 5.5     |             3889 |               58951 |       15.10x |           85517 |            1102750 |      13.22x |
 
 First-run CPU time after a fresh compile; engine construction and compilation
 are outside the timed region, and both engines use a fresh state per round. The ratios are dominated by execution cost, not
@@ -117,15 +119,16 @@ compilation, and are report-only for the A6/A7 gate.
 
 ### No-PGO spot check (5.4)
 
-`DOTNET_TieredCompilation=0` reproduced the cold-load miss (12.58x) but widened
-the string ratios to 3.47x (`StringFormat`) and 4.26x (`StringMixed`); the
-production tiered run passes both. Per the exit-gate rule this is recorded as a
+`DOTNET_TieredCompilation=0` reproduced the cold-load miss (19.13x) and widened
+the string ratios to 3.21x (`StringConcatChains`), 3.73x (`StringFormat`), and
+5.76x (`StringMixed`); the production tiered run passes them. Per the exit-gate rule this is recorded as a
 measurement-protocol difference, not a production regression.
 
 ## Bottleneck
 
-After the bounded-state correction, cold load passes on 5.1/5.2 (8.45x/7.56x)
-and the 5.4/5.5 Large rows are at 10.06x/10.01x; 5.3 remains 15.11x. The Large
+After the bounded-state correction, cold load passes on 5.1/5.2 (9.58x/8.89x);
+5.3–5.5 remain at 11.27–13.87x. The string gate has one borderline miss
+(`StringMixed` 3.02x on 5.4). The Large
 compile allocates 339 KB/op. Sampling attributes 88.5 KB (26%) to about
 900 `Instruction` class instances, 29.75 KB (8.8%) to `SymbolRefExpression`,
 15.25 KB to strings, 11.5 KB to operator-chain `Node` objects, 10 KB to
@@ -156,8 +159,11 @@ was recaptured with the corrected protocol:
   every batch until the round ends, which had inflated later samples and GC
   pressure.
 - **Clock resolution.** `--target-seconds` must be at least 0.1, non-positive
-  reference rounds are rejected, and zero-duration cold rounds raise instead of
-  passing.
+  reference rounds are rejected, and a cold batch or measured round that cannot
+  resolve process CPU time raises instead of passing.
+- **Workload result validation.** Each string workload runs once on both engines
+  and the printed result must agree numerically; a divergent workload aborts
+  before any gate verdict.
 - **Requested-version coverage.** An explicit `--native-versions` list must
   resolve every requested version; filtered reports are labeled partial, and
   `--enforce` rejects partial coverage.
