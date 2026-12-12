@@ -69,19 +69,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
             Expression expr1
         )
         {
-            using (ListPool<Expression>.Get(out List<Expression> exps))
+            // The AST keeps this list for the chunk's lifetime, so a pooled list can never be
+            // returned. Allocating it directly avoids the rent/copy/return round trip.
+            List<Expression> exps = new(4) { expr1 };
+
+            while ((lcontext.Lexer.Current.type == TokenType.Comma))
             {
-                exps.Add(expr1);
-
-                while ((lcontext.Lexer.Current.type == TokenType.Comma))
-                {
-                    lcontext.Lexer.Next();
-                    exps.Add(Expr(lcontext));
-                }
-
-                // Return a new list since the pooled one will be cleared on dispose
-                return new List<Expression>(exps);
+                lcontext.Lexer.Next();
+                exps.Add(Expr(lcontext));
             }
+
+            return exps;
         }
 
         /// <summary>
@@ -89,23 +87,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
         /// </summary>
         internal static List<Expression> ExprList(ScriptLoadingContext lcontext)
         {
-            using (ListPool<Expression>.Get(out List<Expression> exps))
+            // See ExprListAfterFirstExpr: the AST keeps this list, so pooling only added a copy.
+            List<Expression> exps = new(4);
+
+            while (true)
             {
-                while (true)
+                exps.Add(Expr(lcontext));
+
+                if (lcontext.Lexer.Current.type != TokenType.Comma)
                 {
-                    exps.Add(Expr(lcontext));
-
-                    if (lcontext.Lexer.Current.type != TokenType.Comma)
-                    {
-                        break;
-                    }
-
-                    lcontext.Lexer.Next();
+                    break;
                 }
 
-                // Return a new list since the pooled one will be cleared on dispose
-                return new List<Expression>(exps);
+                lcontext.Lexer.Next();
             }
+
+            return exps;
         }
 
         /// <summary>
