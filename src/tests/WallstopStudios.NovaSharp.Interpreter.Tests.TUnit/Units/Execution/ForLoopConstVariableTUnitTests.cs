@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Tree.Lexer;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -151,6 +152,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(exception.Message)
                 .Contains("attempt to assign to const variable 'value'")
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task ConstAssignmentErrorReportsTheNameTokenLocation(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version);
+            SyntaxErrorException exception = Assert.Throws<SyntaxErrorException>(() =>
+                script.DoString("local value <const> = 1\nvalue = 2")
+            );
+
+            Token? nameToken = exception.Token;
+            await Assert.That(nameToken.HasValue).IsTrue().ConfigureAwait(false);
+            await Assert.That(nameToken.Value.type).IsEqualTo(TokenType.Name).ConfigureAwait(false);
+            await Assert.That(nameToken.Value.text).IsEqualTo("value").ConfigureAwait(false);
+            await Assert.That(nameToken.Value.fromLine).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(nameToken.Value.fromCol).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(nameToken.Value.toLine).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(nameToken.Value.toCol).IsEqualTo(5).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

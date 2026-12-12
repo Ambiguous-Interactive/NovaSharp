@@ -17,7 +17,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
     {
         private readonly SymbolRef _ref;
         private readonly string _varName;
-        private readonly Token _nameToken;
+        private readonly int _nameSourceId;
+        private readonly int _nameFromLine;
+        private readonly int _nameFromCol;
+        private readonly int _nameToLine;
+        private readonly int _nameToCol;
         private readonly bool _allowsConstAssignment;
         private readonly bool _isVarArgs;
 
@@ -25,7 +29,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
             : base(lcontext)
         {
             _varName = t.text;
-            _nameToken = t;
+            _nameSourceId = t.sourceId;
+            _nameFromLine = t.fromLine;
+            _nameFromCol = t.fromCol;
+            _nameToLine = t.toLine;
+            _nameToCol = t.toCol;
 
             if (t.type == TokenType.VarArgs)
             {
@@ -152,10 +160,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         {
             if (!_allowsConstAssignment && _ref.IsImmutable)
             {
+                Token nameToken = new(
+                    TokenType.Name,
+                    _nameSourceId,
+                    _nameFromLine,
+                    _nameFromCol,
+                    _nameToLine,
+                    _nameToCol,
+                    _nameFromLine,
+                    _nameFromCol - 1,
+                    _varName
+                );
                 throw new SyntaxErrorException(
-                    _nameToken,
+                    nameToken,
                     "{0}: attempt to assign to const variable '{1}'",
-                    _nameToken.GetSourceRef().FormatLocation(bc.Script),
+                    nameToken.GetSourceRef().FormatLocation(bc.Script),
                     _varName
                 )
                 {

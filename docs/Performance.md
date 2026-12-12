@@ -136,23 +136,31 @@ Fresh engine plus cache-disabled compile per operation, compared with the
 
 | Version | NovaSharp B/op | Baseline B/op | Reduction | Gate |
 | ------- | -------------: | ------------: | --------: | ---- |
-| 5.1     |        441,409 |     3,179,074 |     7.20x | PASS |
-| 5.2     |        440,520 |     3,179,074 |     7.22x | PASS |
-| 5.3     |        441,313 |     3,179,074 |     7.20x | PASS |
-| 5.4     |        443,875 |     3,179,074 |     7.16x | PASS |
-| 5.5     |        443,618 |     3,179,074 |     7.17x | PASS |
+| 5.1     |        427,681 |     3,179,074 |     7.43x | PASS |
+| 5.2     |        426,870 |     3,179,074 |     7.45x | PASS |
+| 5.3     |        427,538 |     3,179,074 |     7.44x | PASS |
+| 5.4     |        430,148 |     3,179,074 |     7.39x | PASS |
+| 5.5     |        429,908 |     3,179,074 |     7.39x | PASS |
+
+Session 278 compacted `Instruction` from 96 to 88 bytes (the read-index string
+hash moves into the unused `NumVal2` operand) and stored identifier error tokens
+as five positions instead of a full token. Paired pinned `Large` runs measured
+355,124 → 337,868 B/load (−4.9%) and a 717.5 → 704.0 µs compile-CPU median
+(−1.9%, six pairs); the same-session 5.4 official run measured 447,355 → 430,148
+B/op. The change is compile-side only; fib/Hanoi and `TableStringKeyLookup`
+pairs stay within host noise.
 
 ### Verdict
 
-The cold-load allocation gate passes. The string gate has one borderline miss
-(`StringMixed` 3.02x on 5.4); the cold-load time gate passes on 5.1/5.2
-(9.58x/8.89x) and remains open on 5.3–5.5 (`Large` 11.3–13.9x native). The
-measured bottleneck is the
-per-compile object graph: about 900 `Instruction` class instances account for
-88.5 KB/op (26% of the 339 KB compile allocation), followed by parser-side
+The cold-load allocation gate passes at 7.39–7.45x. The string gate has one
+borderline miss (`StringMixed` 3.02x on 5.4); the cold-load time gate passes on
+5.1/5.2 (9.58x/8.89x) and remains open on 5.3–5.5 (`Large` 11.3–13.9x native).
+The measured bottleneck is the per-compile object graph: about 1,100 88-byte
+`Instruction` instances account for roughly 86 KB/op, followed by parser-side
 `SymbolRefExpression`, operator-chain nodes, `AssignmentTarget`, and `SourceRef`
 objects. The follow-up optimization is tracked in
-[#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401).
+[#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401) and
+[#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues/409).
 
 ## Windows
 

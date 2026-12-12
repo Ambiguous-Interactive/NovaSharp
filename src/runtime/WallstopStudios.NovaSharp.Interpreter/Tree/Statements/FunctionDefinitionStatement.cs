@@ -21,7 +21,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         private readonly bool _local;
         private readonly bool _isMethodCallingConvention;
         private readonly string _methodName;
-        private readonly Token _nameToken;
+        private int _nameSourceId;
+        private int _nameFromLine;
+        private int _nameFromCol;
+        private int _nameToLine;
+        private int _nameToCol;
 
         private readonly string _friendlyName;
         private readonly List<string> _tableAccessors;
@@ -77,7 +81,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
             if (_local)
             {
                 Token name = CheckTokenType(lcontext, TokenType.Name);
-                _nameToken = name;
+                CaptureNameToken(name);
                 _funcSymbol = lcontext.Scope.TryDefineLocal(name.text);
                 _friendlyName = ZString.Concat(name.text, " (local)");
                 _sourceRef = funcKeyword.GetSourceRef(name);
@@ -86,7 +90,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
             {
                 Token name = CheckTokenType(lcontext, TokenType.Name);
                 string firstName = name.text;
-                _nameToken = name;
+                CaptureNameToken(name);
 
                 _sourceRef = funcKeyword.GetSourceRef(name);
 
@@ -156,11 +160,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                     && _funcSymbol.IsImmutable
                 )
                 {
+                    Token nameToken = new(
+                        TokenType.Name,
+                        _nameSourceId,
+                        _nameFromLine,
+                        _nameFromCol,
+                        _nameToLine,
+                        _nameToCol,
+                        _nameFromLine,
+                        _nameFromCol - 1,
+                        _funcSymbol.NameValue
+                    );
                     throw new SyntaxErrorException(
-                        _nameToken,
+                        nameToken,
                         "{0}: attempt to assign to const variable '{1}'",
-                        _nameToken.GetSourceRef().FormatLocation(bc.Script),
-                        _nameToken.text
+                        nameToken.GetSourceRef().FormatLocation(bc.Script),
+                        nameToken.text
                     )
                     {
                         DoNotDecorateMessage = true,
@@ -200,6 +215,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
             bc.EmitIndexSet(0, 0, LuaValue.NewString(_methodName), true);
 
             return 1 + cnt;
+        }
+
+        private void CaptureNameToken(Token name)
+        {
+            _nameSourceId = name.sourceId;
+            _nameFromLine = name.fromLine;
+            _nameFromCol = name.fromCol;
+            _nameToLine = name.toLine;
+            _nameToCol = name.toCol;
         }
 
         private int SetFunction(Execution.VM.ByteCode bc, int numPop)
