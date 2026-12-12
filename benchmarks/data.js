@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797101952504,
+  "lastUpdate": 1797110786734,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -11230,6 +11230,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 336.001,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3fa2e620272a355ab990033c02d74343ed088bc6",
+          "message": "perf: store instructions in paged value slots (#409) (#412)\n\n## Summary\n\nReplaces the 88-byte class `Instruction` with a 48-byte value stored in\ngrowth-free, 8-slot pages, and moves literal `LuaValue` operands into a\npaged 24-byte value pool addressed by `ValueIndex`. Emit/patch call\nsites receive a 16-byte `InstructionRef`; the dispatch loop holds `ref\nreadonly Instruction` and opcode helpers take `in Instruction`, so the\n48-byte value is not copied per opcode.\n\nThis retries the session 278 prototype that regressed to 20 MB/load.\nThat prototype grew and copied a single contiguous buffer; paged storage\nnever copies earlier instructions. Read-index string hashes stay in the\nunused `NumVal2` operand, as session 278 established; write-index hashes\nremain computed on demand, so non-index string literals pay no hash\ncost.\n\n## Evidence\n\n`scratch/A6Probe`, `Large`, Lua 5.4, cache-disabled compile, 300 loads,\nsame session:\n\n| Probe | `main` (`0e4bef9d`) | branch | Δ |\n| --- | ---: | ---: | ---: |\n| Total allocated B/load | 335,080 | 274,684 | −18.0% |\n| Instruction count | 1,110 | 1,110 | — |\n| Instruction stream bytes (`count × size`) | 97,680 (`88 B`) | 53,280\n(`48 B`) | −45.5% |\n| Instruction page bytes allocated | 97,680 | 53,376 | −45.4% |\n| `Instruction` B/load (sampled) | 85,333 | 48,000 | −43.8% |\n\nOfficial A6 driver, Lua 5.4, `--target-seconds 0.3 --passes 2`\n(same-session baseline worktree at `0e4bef9d`):\n\n| Build | Allocated B/op |\n| --- | ---: |\n| `0e4bef9d` | 432,886 |\n| branch | 368,383 |\n\nA6Probe per-version `Large` allocations (300 loads, same session) fell\n16.4–16.5% on every Lua version.\n\n## Correctness\n\n- Binary dump format is unchanged; literal operands are serialized from\nthe pool and string-key hashes are recomputed on read.\n- Existing binary round-trip, rejection, debugger stepping, source-ref,\nand `Script` metadata tests pass unmodified.\n- `Instruction` remains `internal`; no host-facing API changes beyond\ninternal storage.\n- netstandard2.1, no unsafe code, ref returns are IL2CPP-compatible;\nUnity package build unaffected.\n- Memory statistics now derive the instruction size from `IntPtr.Size`\ninstead of assuming 64-bit pointers.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — 0 warnings.\n- `./scripts/test/quick.sh --full` — 17,073 passed, 0 failed.\n- Lua fixtures across 5.1–5.5 match reference statuses; normalized\noutput comparison is clean on 5.1/5.2/5.3/5.5 and reports only the two\nknown devcontainer 5.4.4 reference artifacts\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`).\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,223\nsnippets, new fixture included.\n- `./scripts/packaging/build-unity-package.sh` — netstandard2.1 package\nbuilds.\n\nCloses #409. Refs #108, #401, #404.",
+          "timestamp": "2026-12-12T13:20:49-08:00",
+          "tree_id": "82a8555155df36434b4d425a1698388ac3621375",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/3fa2e620272a355ab990033c02d74343ed088bc6"
+        },
+        "date": 1797110786250,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 145.762,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 178.161,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 175.771,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 229.989,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 257.846,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 259.341,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 258.616,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 296.973,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 296.936,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 280.463,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 323.13,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 325.63,
             "unit": "ns",
             "extra": ""
           }
