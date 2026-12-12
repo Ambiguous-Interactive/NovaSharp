@@ -4987,6 +4987,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// the execution stack is empty, or after a trim was requested, drain the cache to the
         /// process-wide pool so retention stays visible to engine statistics between top-level calls.
         /// </summary>
+        /// <remarks>
+        /// Inlined into the ordinary return sites: the frame-cache hit path is a handful of
+        /// branches and stores, and the call overhead was measurable on call-heavy workloads.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ReturnCallFrame(CallStackItem frame)
         {
             if (frame == null)

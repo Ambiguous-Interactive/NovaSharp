@@ -42,6 +42,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
+        public async Task ResetClearsEveryUsedScopeSlotInRetainedScope()
+        {
+            ValueSlot[] scope = new ValueSlot[CallStackItemPool.MaxRetainedLocalScopeSize];
+            for (int i = 0; i < scope.Length; i++)
+            {
+                scope[i] = new ValueSlot(LuaValue.FromString("secret"));
+            }
+
+            CallStackItem frame = new() { LocalScope = scope, LocalScopeClearCount = scope.Length };
+
+            frame.Reset();
+
+            for (int i = 0; i < scope.Length; i++)
+            {
+                await Assert.That(frame.LocalScope[i].IsActive).IsFalse().ConfigureAwait(false);
+                await Assert.That(frame.LocalScope[i].Value.IsNil).IsTrue().ConfigureAwait(false);
+            }
+
+            await Assert.That(frame.LocalScopeClearCount).IsLessThan(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ResetDropsRetainedLocalReferences()
+        {
+            CallStackItem frame = new()
+            {
+                LocalScope = new ValueSlot[CallStackItemPool.MaxRetainedLocalScopeSize],
+                LocalScopeClearCount = CallStackItemPool.MaxRetainedLocalScopeSize,
+            };
+            WeakReference weakMarker = AttachMarkerToFirstSlot(frame);
+
+            frame.Reset();
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            await Assert.That(weakMarker.IsAlive).IsFalse().ConfigureAwait(false);
+            GC.KeepAlive(frame);
+        }
+
+        private static WeakReference AttachMarkerToFirstSlot(CallStackItem frame)
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            LuaValue marker = LuaValue.NewTable(script);
+            WeakReference weakMarker = new(marker.Table);
+            frame.LocalScope[0] = new ValueSlot(marker);
+            return weakMarker;
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ManualFrameResetKeepsDebugLocalsNil()
         {
             Script script = new(CoreModulePresets.Complete);
@@ -173,6 +224,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
             await Assert.That(result.Tuple[0].Number).IsEqualTo(0d).ConfigureAwait(false);
             await Assert.That(result.Tuple[1].Number).IsEqualTo(1000d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RetainedScopeResetSurvivesRecursiveReuse(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local function fourteen(x)
+                    local a1, a2, a3, a4 = x + 1, x + 2, x + 3, x + 4
+                    local a5, a6, a7, a8 = x + 5, x + 6, x + 7, x + 8
+                    local a9, a10, a11, a12 = x + 9, x + 10, x + 11, x + 12
+                    local total = a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12
+                    if x > 0 then
+                        return total + fourteen(x - 1)
+                    end
+                    return total
+                end
+
+                local function tail(n, acc)
+                    if n == 0 then
+                        return acc
+                    end
+                    return tail(n - 1, acc + n)
+                end
+
+                local total = 0
+                for _ = 1, 20 do
+                    total = total + fourteen(8)
+                end
+                total = total + tail(10, 0)
+                assert(total == 22735, 'retained scope total: ' .. tostring(total))
+                return total
+                "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Number).ConfigureAwait(false);
+            await Assert.That(result.Number).IsEqualTo(22735d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

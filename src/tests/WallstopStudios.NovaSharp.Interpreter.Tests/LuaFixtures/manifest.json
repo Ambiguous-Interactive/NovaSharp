@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2223,
+  "total_snippets": 2224,
   "novasharp_only": 530,
-  "comparable": 1693,
+  "comparable": 1694,
   "by_version": {
-    "5.1": 1102,
-    "5.2": 824,
-    "5.3": 1078,
-    "5.4": 1196,
-    "5.5": 1245
+    "5.1": 1103,
+    "5.2": 825,
+    "5.3": 1079,
+    "5.4": 1197,
+    "5.5": 1246
   },
   "snippets": [
     {
@@ -24892,6 +24892,20 @@
       ],
       "novasharp_only": false,
       "expects_error": true
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/RetainedScopeResetSurvivesRecursiveReuse.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:234",
+      "test": "CallStackItemPoolReuseTUnitTests.RetainedScopeResetSurvivesRecursiveReuse",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
     }
   ]
 }

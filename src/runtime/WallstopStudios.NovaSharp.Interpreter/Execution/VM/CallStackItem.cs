@@ -70,7 +70,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal void SetErrorHandlerBeforeUnwind(LuaValue handler, bool hasHandler)
         {
-            ErrorHandlerBeforeUnwind = hasHandler ? handler : LuaValue.Nil;
+            // Assigning the LuaValue.Nil property copies a byref and emits a write-barrier helper;
+            // default is the same value and the JIT can emit plain zero stores for it.
+            ErrorHandlerBeforeUnwind = hasHandler ? handler : default;
             HasErrorHandlerBeforeUnwind = hasHandler;
         }
 
@@ -147,10 +149,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             DebugSymbols = null;
             CallingSourceRef = default;
             ClrFunction = null;
-            Function = LuaValue.Nil;
+            // See SetErrorHandlerBeforeUnwind: LuaValue.Nil is default, but naming default lets
+            // the JIT skip the byref copy and write barrier on the return-to-cache path.
+            Function = default;
             Continuation = null;
             ErrorHandler = null;
-            SetErrorHandlerBeforeUnwind(LuaValue.Nil, hasHandler: false);
+            SetErrorHandlerBeforeUnwind(default, hasHandler: false);
             ErrorHandlerBeforeUnwindInProgress = false;
             BasePointer = 0;
             ArgumentCount = 0;
@@ -172,9 +176,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         clearCount = LocalScope.Length;
                     }
 
-                    if (clearCount > 0)
+                    // Retained scopes are at most CallStackItemPool.MaxRetainedLocalScopeSize
+                    // slots; larger ones return to the shared pool above with clearArray: true.
+                    // A short zero-store loop avoids the Array.Clear call on the return path,
+                    // where nearly every function uses only a handful of locals.
+                    for (int i = 0; i < clearCount; i++)
                     {
-                        Array.Clear(LocalScope, 0, clearCount);
+                        LocalScope[i] = default;
                     }
                 }
             }
