@@ -41,7 +41,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// <summary>
         /// Ensures post-call pops do not create redundant breakpoints in the debugger.
         /// </summary>
-        private static void RemoveBreakpointStop(Instruction instruction)
+        private static void RemoveBreakpointStop(InstructionRef instruction)
         {
             instruction.SourceCodeRef = null;
         }

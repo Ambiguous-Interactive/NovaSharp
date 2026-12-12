@@ -752,7 +752,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             long bytes = _mainProcessor.GetEstimatedRetainedStackBytesForMemoryStatistics();
             bytes += EstimateCoroutineRetainedBytes();
-            bytes += IntPtr.Size + ((long)_byteCode.Code.Capacity * 128L);
+            bytes += _byteCode.Code.GetEstimatedRetainedBytes();
 
             for (int i = 0; i < _sources.Count; i++)
             {
@@ -1065,7 +1065,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
                 for (int i = 0; i < instructionCount; i++)
                 {
-                    instructions[i] = _byteCode.Code[i].ToString();
+                    instructions[i] = _byteCode.GetInstructionText(i);
                 }
 
                 _debugger.SetByteCode(instructions);
@@ -2522,7 +2522,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 scope.DebugSymbols.Add(normalize);
                 scope.DebugSymbols.Add(origin);
 
-                Instruction meta = _byteCode.EmitMeta(name, IteratorDispatcherMetadata);
+                InstructionRef meta = _byteCode.EmitMeta(name, IteratorDispatcherMetadata);
                 int entryPoint = _byteCode.GetJumpPointForNextInstruction();
                 _byteCode.EmitBeginFn(scope);
                 _byteCode.EmitArgs(metamethod, subject, normalize, origin);
@@ -2612,7 +2612,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 scope.DebugSymbols.Add(metamethod);
                 scope.DebugSymbols.Add(arguments);
 
-                Instruction meta = _byteCode.EmitMeta(name, HiddenMetamethodDispatcherMetadata);
+                InstructionRef meta = _byteCode.EmitMeta(name, HiddenMetamethodDispatcherMetadata);
                 int entryPoint = _byteCode.GetJumpPointForNextInstruction();
                 _byteCode.EmitBeginFn(scope);
                 _byteCode.EmitArgs(metamethod, arguments);
@@ -2654,12 +2654,12 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (envTable == null)
             {
-                Instruction meta = _mainProcessor.FindMeta(ref address);
+                bool hasMeta = _mainProcessor.TryFindMeta(ref address, out Instruction meta);
 
                 // if we find the meta for a new chunk, we use the value in the meta for the _ENV upvalue
-                if ((meta != null) && (meta.NumVal2 == (int)OpCodeMetadataType.ChunkEntrypoint))
+                if (hasMeta && (meta.NumVal2 == (int)OpCodeMetadataType.ChunkEntrypoint))
                 {
-                    c = new Closure(this, address, meta.Value);
+                    c = new Closure(this, address, _byteCode.GetInstructionValue(address));
                 }
                 else
                 {

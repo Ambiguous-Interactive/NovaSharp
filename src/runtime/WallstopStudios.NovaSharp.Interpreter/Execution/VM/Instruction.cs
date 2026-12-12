@@ -13,130 +13,135 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// <summary>
     /// Represents a single NovaSharp VM instruction with its operands and source reference.
     /// </summary>
-    internal class Instruction
+    /// <remarks>
+    /// Instructions are stored as values in <see cref="InstructionStore"/>. Literal operands live
+    /// in the chunk's constant storage and are addressed by <see cref="ValueIndex"/>, which keeps
+    /// the common instruction at 48 bytes instead of the 88-byte object used before the constant
+    /// pool. Name, symbol list, and source references stay inline because they are shared with the
+    /// parser and debugger and do not duplicate payload.
+    /// </remarks>
+    internal struct Instruction
     {
-        private LuaValue _value;
         private OpCode _opCode;
+        private int _numVal;
+        private int _numVal2;
+        private int _valueIndex;
+        private SymbolRef _symbol;
+        private SymbolRef[] _symbolList;
+        private string _name;
+        private SourceRef _sourceCodeRef;
 
         /// <summary>
         /// Gets or sets the operation code executed by the VM for this instruction.
         /// </summary>
         internal OpCode OpCode
         {
-            get { return _opCode; }
-            set
-            {
-                _opCode = value;
-                if (HasValue && _value.Type == DataType.String && IsReadIndexOpCode(value))
-                {
-                    NumVal2 = TableStorage.ComputeStringHash(_value.String);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Gets or sets the primary symbol operand referenced by the instruction.
-        /// </summary>
-        internal SymbolRef Symbol { get; set; }
-
-        /// <summary>
-        /// Gets or sets the ordered list of symbol operands consumed by multi-symbol opcodes.
-        /// </summary>
-        internal SymbolRef[] SymbolList { get; set; }
-
-        /// <summary>
-        /// Gets or sets the textual operand (function name, local name, etc.) carried by the instruction.
-        /// </summary>
-        internal string Name { get; set; }
-
-        /// <summary>
-        /// Gets or sets the literal Lua value embedded in the instruction stream.
-        /// </summary>
-        internal LuaValue Value
-        {
-            get { return _value; }
-            set
-            {
-                _value = value;
-                HasValue = true;
-                if (value.Type == DataType.String && IsReadIndexOpCode(OpCode))
-                {
-                    NumVal2 = TableStorage.ComputeStringHash(value.String);
-                }
-            }
-        }
-
-        private static bool IsReadIndexOpCode(OpCode opCode)
-        {
-            return opCode is OpCode.Index or OpCode.IndexN or OpCode.IndexL;
-        }
-
-        private static bool IsIndexingOpCode(OpCode opCode)
-        {
-            return opCode
-                is OpCode.Index
-                    or OpCode.IndexN
-                    or OpCode.IndexL
-                    or OpCode.IndexSet
-                    or OpCode.IndexSetN
-                    or OpCode.IndexSetL;
-        }
-
-        /// <summary>
-        /// Gets whether this instruction carries a value operand. This must remain independent of
-        /// <see cref="Value"/> because nil is a valid literal operand.
-        /// </summary>
-        internal bool HasValue { get; private set; }
-
-        /// <summary>
-        /// Gets the precomputed table hash when <see cref="Value"/> is a string literal, or
-        /// <c>-1</c> when the instruction has no string key. Read-index instructions keep the
-        /// hash in the otherwise unused <see cref="NumVal2"/> slot; write instructions compute it
-        /// on demand because their numeric operands are live.
-        /// </summary>
-        internal int StringKeyHash
-        {
-            get
-            {
-                if (!HasValue || _value.Type != DataType.String || !IsIndexingOpCode(OpCode))
-                {
-                    return -1;
-                }
-
-                return IsReadIndexOpCode(OpCode)
-                    ? NumVal2
-                    : TableStorage.ComputeStringHash(_value.String);
-            }
+            readonly get { return _opCode; }
+            set { _opCode = value; }
         }
 
         /// <summary>
         /// Gets or sets the primary numeric operand (register index, jump target, etc.).
         /// </summary>
-        internal int NumVal { get; set; }
+        internal int NumVal
+        {
+            readonly get { return _numVal; }
+            set { _numVal = value; }
+        }
 
         /// <summary>
         /// Gets or sets the secondary numeric operand used by opcodes that require two integers.
         /// </summary>
-        internal int NumVal2 { get; set; }
+        internal int NumVal2
+        {
+            readonly get { return _numVal2; }
+            set { _numVal2 = value; }
+        }
+
+        /// <summary>
+        /// Gets or sets the index into the chunk's constant storage, or <c>-1</c> when this
+        /// instruction carries no literal operand. Nil is a valid operand, so this must remain
+        /// independent of the value.
+        /// </summary>
+        internal int ValueIndex
+        {
+            readonly get { return _valueIndex; }
+            set { _valueIndex = value; }
+        }
+
+        /// <summary>
+        /// Gets or sets the primary symbol operand referenced by the instruction.
+        /// </summary>
+        internal SymbolRef Symbol
+        {
+            readonly get { return _symbol; }
+            set { _symbol = value; }
+        }
+
+        /// <summary>
+        /// Gets or sets the ordered list of symbol operands consumed by multi-symbol opcodes.
+        /// </summary>
+        internal SymbolRef[] SymbolList
+        {
+            readonly get { return _symbolList; }
+            set { _symbolList = value; }
+        }
+
+        /// <summary>
+        /// Gets or sets the textual operand (function name, local name, etc.).
+        /// </summary>
+        internal string Name
+        {
+            readonly get { return _name; }
+            set { _name = value; }
+        }
 
         /// <summary>
         /// Gets or sets the Lua source reference associated with this instruction.
         /// </summary>
-        internal SourceRef SourceCodeRef { get; set; }
+        internal SourceRef SourceCodeRef
+        {
+            readonly get { return _sourceCodeRef; }
+            set { _sourceCodeRef = value; }
+        }
 
         /// <summary>
         /// Initializes an instruction bound to the specified source reference.
         /// </summary>
-        internal Instruction(SourceRef sourceref)
+        internal Instruction(SourceRef sourceRef)
         {
-            SourceCodeRef = sourceref;
-            _value = LuaValue.Nil;
+            _opCode = default;
+            _numVal = 0;
+            _numVal2 = 0;
+            _valueIndex = -1;
+            _symbol = null;
+            _symbolList = null;
+            _name = null;
+            _sourceCodeRef = sourceRef;
         }
+
+        /// <summary>
+        /// Gets whether this instruction carries a value operand.
+        /// </summary>
+        internal bool HasValue => _valueIndex >= 0;
 
         /// <summary>
         /// Returns a human-readable representation of the instruction for dumps/disassembly.
         /// </summary>
         public override string ToString()
+        {
+            return ToString(LuaValue.Nil, includeValue: false);
+        }
+
+        /// <summary>
+        /// Returns a human-readable representation that includes the supplied literal operand.
+        /// </summary>
+        internal string ToString(LuaValue value)
+        {
+            return ToString(value, includeValue: true);
+        }
+
+        private string ToString(LuaValue value, bool includeValue)
         {
             string opCodeStr = OpCodeStrings.GetUpperName(OpCode);
             int usage = (int)OpCode.GetFieldUsage();
@@ -181,8 +186,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if ((usage & ((int)InstructionFieldUsage.Value)) != 0 && HasValue)
             {
-                sb.Append(' ');
-                sb.Append(PurifyFromNewLines(Value));
+                if (includeValue)
+                {
+                    sb.Append(' ');
+                    sb.Append(PurifyFromNewLines(value));
+                }
+                else
+                {
+                    sb.Append(" <value>");
+                }
             }
 
             if (((usage & ((int)InstructionFieldUsage.Symbol)) != 0) && Symbol != null)
@@ -235,10 +247,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="wr">Destination writer.</param>
         /// <param name="baseAddress">Base instruction pointer used for relative jumps.</param>
         /// <param name="symbolMap">Map linking symbols to indices.</param>
+        /// <param name="value">Literal operand carried by this instruction.</param>
         internal void WriteBinary(
             BinaryWriter wr,
             int baseAddress,
-            Dictionary<SymbolRef, int> symbolMap
+            Dictionary<SymbolRef, int> symbolMap,
+            LuaValue value
         )
         {
             wr.Write((byte)OpCode);
@@ -269,7 +283,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if ((usage & ((int)InstructionFieldUsage.Value)) != 0)
             {
-                DumpValue(wr, HasValue, Value);
+                DumpValue(wr, HasValue, value);
             }
 
             if ((usage & ((int)InstructionFieldUsage.Symbol)) != 0)
@@ -317,13 +331,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="baseAddress">Base instruction pointer.</param>
         /// <param name="envTable">Environment used for tables inside dumps.</param>
         /// <param name="deserializedSymbols">Previously deserialized symbol table.</param>
+        /// <param name="value">Literal operand read from the chunk, or nil when absent.</param>
+        /// <param name="hasValue">Whether the chunk encoded a literal operand.</param>
         /// <returns>The reconstructed instruction.</returns>
         internal static Instruction ReadBinary(
             SourceRef chunkRef,
             BinaryReader rd,
             int baseAddress,
             Table envTable,
-            SymbolRef[] deserializedSymbols
+            SymbolRef[] deserializedSymbols,
+            out LuaValue value,
+            out bool hasValue
         )
         {
             Instruction that = new(chunkRef) { OpCode = (OpCode)rd.ReadByte() };
@@ -352,12 +370,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 that.Name = rd.ReadString();
             }
 
+            hasValue = false;
+            value = LuaValue.Nil;
+
             if ((usage & ((int)InstructionFieldUsage.Value)) != 0)
             {
-                if (TryReadValue(rd, envTable, out LuaValue value))
-                {
-                    that.Value = value;
-                }
+                hasValue = TryReadValue(rd, envTable, out value);
             }
 
             if ((usage & ((int)InstructionFieldUsage.Symbol)) != 0)
@@ -497,5 +515,93 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 symbolList = SymbolList;
             }
         }
+    }
+
+    /// <summary>
+    /// A stable handle to an instruction emitted into a <see cref="ByteCode"/> chunk.
+    /// </summary>
+    internal readonly struct InstructionRef
+    {
+        private readonly ByteCode _byteCode;
+
+        /// <summary>
+        /// Initializes a handle for the instruction at <paramref name="index"/>.
+        /// </summary>
+        internal InstructionRef(ByteCode byteCode, int index)
+        {
+            _byteCode = byteCode;
+            Index = index;
+        }
+
+        /// <summary>
+        /// Gets the instruction index inside the owning chunk.
+        /// </summary>
+        internal int Index { get; }
+
+        /// <summary>
+        /// Gets whether this handle refers to an emitted instruction.
+        /// </summary>
+        internal bool IsValid => _byteCode != null && Index >= 0;
+
+        /// <summary>
+        /// Gets the instruction opcode.
+        /// </summary>
+        internal OpCode OpCode => _byteCode.GetInstruction(Index).OpCode;
+
+        /// <summary>
+        /// Gets or sets the primary numeric operand.
+        /// </summary>
+        internal int NumVal
+        {
+            get { return _byteCode.GetInstruction(Index).NumVal; }
+            set { _byteCode.SetNumVal(Index, value); }
+        }
+
+        /// <summary>
+        /// Gets or sets the secondary numeric operand.
+        /// </summary>
+        internal int NumVal2
+        {
+            get { return _byteCode.GetInstruction(Index).NumVal2; }
+            set { _byteCode.SetNumVal2(Index, value); }
+        }
+
+        /// <summary>
+        /// Gets the textual operand.
+        /// </summary>
+        internal string Name => _byteCode.GetInstruction(Index).Name;
+
+        /// <summary>
+        /// Gets the primary symbol operand.
+        /// </summary>
+        internal SymbolRef Symbol => _byteCode.GetInstruction(Index).Symbol;
+
+        /// <summary>
+        /// Gets or sets the symbol list operand.
+        /// </summary>
+        internal SymbolRef[] SymbolList
+        {
+            get { return _byteCode.GetInstruction(Index).SymbolList; }
+            set { _byteCode.SetSymbolList(Index, value); }
+        }
+
+        /// <summary>
+        /// Gets or sets the source reference.
+        /// </summary>
+        internal SourceRef SourceCodeRef
+        {
+            get { return _byteCode.GetInstruction(Index).SourceCodeRef; }
+            set { _byteCode.SetSourceCodeRef(Index, value); }
+        }
+
+        /// <summary>
+        /// Gets the literal operand, or nil when the instruction has none.
+        /// </summary>
+        internal LuaValue Value => _byteCode.GetInstructionValue(Index);
+
+        /// <summary>
+        /// Gets whether the instruction carries a literal operand.
+        /// </summary>
+        internal bool HasValue => _byteCode.GetInstruction(Index).HasValue;
     }
 }

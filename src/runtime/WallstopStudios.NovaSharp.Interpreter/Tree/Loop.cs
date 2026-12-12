@@ -13,9 +13,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
     /// </summary>
     internal sealed class Loop : ILoop, IDisposable
     {
-        private PooledResource<List<Instruction>> _pooledBreakJumps = ListPool<Instruction>.Get(
-            out _
-        );
+        private PooledResource<List<InstructionRef>> _pooledBreakJumps =
+            ListPool<InstructionRef>.Get(out _);
         private bool _disposed;
 
         /// <summary>
@@ -26,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
         /// <summary>
         /// Jump instructions emitted for `break` statements that still need to be patched to the loop exit.
         /// </summary>
-        public List<Instruction> BreakJumps => _pooledBreakJumps.Resource;
+        public List<InstructionRef> BreakJumps => _pooledBreakJumps.Resource;
 
         /// <summary>
         /// Emits the bytecode for a `break` statement within this loop and records the jump for later patching.

@@ -68,9 +68,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             using BinDumpBinaryWriter bw = new(stream, Encoding.UTF8);
             Dictionary<SymbolRef, int> symbolMap = new();
 
-            Instruction meta = FindMeta(ref baseAddress);
-
-            if (meta == null)
+            if (!TryFindMeta(ref baseAddress, out Instruction meta))
             {
                 throw new ArgumentException("Invalid base address for dump.", nameof(baseAddress));
             }
@@ -129,7 +127,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             for (int i = 0; i <= meta.NumVal; i++)
             {
-                _rootChunk.Code[baseAddress + i].WriteBinary(bw, baseAddress, symbolMap);
+                _rootChunk.WriteInstructionBinary(bw, baseAddress + i, baseAddress, symbolMap);
             }
 
             return meta.NumVal + baseAddress + 1;
@@ -196,14 +194,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             for (int i = 0; i <= len; i++)
             {
-                Instruction instruction = Instruction.ReadBinary(
-                    sourceRef,
-                    br,
-                    baseAddress,
-                    envTable,
-                    allSymbs
-                );
-                _rootChunk.Code.Add(instruction);
+                _rootChunk.ReadInstructionBinary(br, baseAddress, envTable, allSymbs, sourceRef);
             }
 
             return baseAddress;

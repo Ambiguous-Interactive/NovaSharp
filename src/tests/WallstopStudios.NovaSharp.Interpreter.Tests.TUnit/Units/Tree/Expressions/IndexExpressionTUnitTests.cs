@@ -49,7 +49,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
             expression.Compile(bc);
 
             await Assert.That(bc.Code[^1].OpCode).IsEqualTo(OpCode.Index).ConfigureAwait(false);
-            await Assert.That(bc.Code[^1].Value.String).IsEqualTo("literal").ConfigureAwait(false);
+            await Assert
+                .That(bc.GetLastInstruction().Value.String)
+                .IsEqualTo("literal")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -107,7 +110,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
             expression.CompileAssignment(bc, 0, 0);
 
             await Assert.That(bc.Code[^1].OpCode).IsEqualTo(OpCode.IndexSet).ConfigureAwait(false);
-            await Assert.That(bc.Code[^1].Value.String).IsEqualTo("literal").ConfigureAwait(false);
+            await Assert
+                .That(bc.GetLastInstruction().Value.String)
+                .IsEqualTo("literal")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

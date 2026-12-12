@@ -58,7 +58,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                 int start = bc.GetJumpPointForNextInstruction();
 
                 _condition.Compile(bc);
-                Instruction jumpend = bc.EmitJump(OpCode.Jf, -1);
+                InstructionRef jumpend = bc.EmitJump(OpCode.Jf, -1);
 
                 bc.EmitEnter(_stackFrame);
 
@@ -75,7 +75,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
 
                 int exitpoint = bc.GetJumpPointForNextInstruction();
 
-                foreach (Instruction i in l.BreakJumps)
+                foreach (InstructionRef i in l.BreakJumps)
                 {
                     i.NumVal = exitpoint;
                 }

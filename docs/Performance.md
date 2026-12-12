@@ -150,17 +150,26 @@ pairs); the 5.4 official run measured 447,355 → 432,940 B/op. The
 change is compile-side only; fib/Hanoi and `TableStringKeyLookup` pairs stay
 within host noise.
 
+Session 279 replaced the 88-byte class with 48-byte values in growth-free
+8-slot pages and moved literal operands into a paged 24-byte value pool. A same-session
+`scratch/A6Probe` pair measured 335,080 → 274,684 B/load on `Large` (−18.0%);
+the 5.4 official run measured 432,886 → 368,383 B/op (−14.9%). `Large` has 1,110
+instructions per load, so instruction-stream bytes fell 45.5% (97,680 → 53,280).
+Pinned fib/Hanoi pairs stayed within 0.6% of baseline in the final tiered run
+(0.5%/0.3% no-tier); the change is compile/allocation-side. The binary dump
+format is unchanged.
+
 ### Verdict
 
 The cold-load allocation gate passes at 7.34–7.40x. The string gate has one
 borderline miss (`StringMixed` 3.02x on 5.4); the cold-load time gate passes on
 5.1/5.2 (9.58x/8.89x) and remains open on 5.3–5.5 (`Large` 11.3–13.9x native).
-The measured bottleneck is the per-compile object graph: about 1,100 88-byte
-`Instruction` instances account for roughly 86 KB/op, followed by parser-side
+The measured bottleneck is the per-compile object graph: about 1,100
+instructions now cost 48 bytes each, followed by parser-side
 `SymbolRefExpression`, operator-chain nodes, `AssignmentTarget`, and `SourceRef`
-objects. The follow-up optimization is tracked in
-[#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401) and
-[#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues/409).
+objects. The cold-load first-run gap is tracked in
+[#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404) and the
+parser cluster in [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401).
 
 ## Windows
 

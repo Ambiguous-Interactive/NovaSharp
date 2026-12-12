@@ -103,15 +103,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// </summary>
         public override void Compile(ByteCode bc)
         {
-            using (ListPool<Instruction>.Get(out List<Instruction> endJumps))
+            using (ListPool<InstructionRef>.Get(out List<InstructionRef> endJumps))
             {
-                Instruction lastIfJmp = null;
+                InstructionRef lastIfJmp = default;
 
                 foreach (IfBlock ifblock in _ifs)
                 {
                     using (bc.EnterSource(ifblock.Source))
                     {
-                        if (lastIfJmp != null)
+                        if (lastIfJmp.IsValid)
                         {
                             lastIfJmp.NumVal = bc.GetJumpPointForNextInstruction();
                         }
@@ -145,7 +145,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                     }
                 }
 
-                foreach (Instruction endjmp in endJumps)
+                foreach (InstructionRef endjmp in endJumps)
                 {
                     endjmp.NumVal = bc.GetJumpPointForNextInstruction();
                 }

@@ -1,6 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressions
 {
-    using System.Linq;
+    using System;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -23,18 +23,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
 
             expression.Compile(byteCode);
 
-            Instruction call = byteCode.Code[^1];
+            InstructionRef call = byteCode.GetLastInstruction();
 
             await Assert.That(call.OpCode).IsEqualTo(OpCode.Call);
             await Assert.That(call.NumVal).IsEqualTo(2);
             await Assert.That(call.Name).IsEqualTo("stub::callee");
-            bool containsNumberLiteral = byteCode.Code.Any(instruction =>
-                instruction.OpCode == OpCode.Literal && instruction.Value.Number == 1
-            );
+            bool containsNumberLiteral = HasLiteral(byteCode, value => value.Number == 1);
             await Assert.That(containsNumberLiteral).IsTrue();
-            bool containsStringLiteral = byteCode.Code.Any(instruction =>
-                instruction.OpCode == OpCode.Literal && instruction.Value.String == "two"
-            );
+            bool containsStringLiteral = HasLiteral(byteCode, value => value.String == "two");
             await Assert.That(containsStringLiteral).IsTrue();
         }
 
@@ -50,27 +46,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
 
             expression.Compile(byteCode);
 
-            int copyIndex = byteCode.Code.FindIndex(instruction =>
-                instruction.OpCode == OpCode.Copy
-            );
-            int indexIndex = byteCode.Code.FindIndex(instruction =>
-                instruction.OpCode == OpCode.IndexN
-            );
-            int swapIndex = byteCode.Code.FindIndex(instruction =>
-                instruction.OpCode == OpCode.Swap
-            );
-            Instruction thisCall = byteCode.Code[^1];
+            int copyIndex = FindOpcode(byteCode, OpCode.Copy);
+            int indexIndex = FindOpcode(byteCode, OpCode.IndexN);
+            int swapIndex = FindOpcode(byteCode, OpCode.Swap);
+            InstructionRef thisCall = byteCode.GetLastInstruction();
 
             await Assert.That(copyIndex).IsGreaterThanOrEqualTo(0);
             await Assert.That(indexIndex).IsEqualTo(copyIndex + 1);
             await Assert.That(swapIndex).IsEqualTo(indexIndex + 1);
 
             Instruction copy = byteCode.Code[copyIndex];
-            Instruction index = byteCode.Code[indexIndex];
             Instruction swap = byteCode.Code[swapIndex];
 
             await Assert.That(copy.NumVal).IsEqualTo(0);
-            await Assert.That(index.Value.String).IsEqualTo("withColon");
+            await Assert
+                .That(byteCode.GetInstructionValue(indexIndex).String)
+                .IsEqualTo("withColon");
             await Assert.That(swap.NumVal).IsEqualTo(0);
             await Assert.That(swap.NumVal2).IsEqualTo(1);
             await Assert.That(thisCall.OpCode).IsEqualTo(OpCode.ThisCall);
@@ -86,13 +77,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
 
             expression.Compile(byteCode);
 
-            Instruction call = byteCode.Code[^1];
+            InstructionRef call = byteCode.GetLastInstruction();
 
             await Assert.That(call.OpCode).IsEqualTo(OpCode.Call);
             await Assert.That(call.NumVal).IsEqualTo(1);
-            bool containsStringLiteral = byteCode.Code.Any(instruction =>
-                instruction.OpCode == OpCode.Literal && instruction.Value.String == "payload"
-            );
+            bool containsStringLiteral = HasLiteral(byteCode, value => value.String == "payload");
             await Assert.That(containsStringLiteral).IsTrue();
         }
 
@@ -107,7 +96,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
 
             expression.Compile(byteCode);
 
-            Instruction call = byteCode.Code[^1];
+            InstructionRef call = byteCode.GetLastInstruction();
 
             await Assert.That(call.OpCode).IsEqualTo(OpCode.Call);
             await Assert.That(call.NumVal).IsEqualTo(1);
@@ -178,6 +167,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
             {
                 return LuaValue.Nil;
             }
+        }
+
+        private static int FindOpcode(ByteCode byteCode, OpCode opCode)
+        {
+            for (int i = 0; i < byteCode.Code.Count; i++)
+            {
+                if (byteCode.Code[i].OpCode == opCode)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static bool HasLiteral(ByteCode byteCode, Func<LuaValue, bool> predicate)
+        {
+            for (int i = 0; i < byteCode.Code.Count; i++)
+            {
+                if (
+                    byteCode.Code[i].OpCode == OpCode.Literal
+                    && predicate(byteCode.GetInstructionValue(i))
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
