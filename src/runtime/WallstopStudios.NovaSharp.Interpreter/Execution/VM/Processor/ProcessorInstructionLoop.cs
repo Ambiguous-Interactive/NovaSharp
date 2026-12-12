@@ -311,7 +311,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ExecSwap(i);
                             break;
                         case OpCode.Literal:
-                            _valueStack.Push(code.GetValueAt(i.ValueIndex));
+                            _valueStack.Push(
+                                i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil
+                            );
                             break;
                         case OpCode.Add:
                             instructionPtr = ExecAdd(i, instructionPtr);

@@ -172,8 +172,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             long bytes = (long)_pageCount * PageSize * InstructionSizeBytes;
             bytes += (long)_valuePageCount * PageSize * ValueSizeBytes;
-            bytes += (long)(_pages?.Length ?? 0) * IntPtr.Size;
-            bytes += (long)(_valuePages?.Length ?? 0) * IntPtr.Size;
+            if (_pages != null)
+            {
+                bytes += (long)_pages.Length * IntPtr.Size;
+            }
+
+            if (_valuePages != null)
+            {
+                bytes += (long)_valuePages.Length * IntPtr.Size;
+            }
             return bytes;
         }
 
