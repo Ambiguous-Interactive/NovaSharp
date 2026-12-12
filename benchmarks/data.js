@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797059148353,
+  "lastUpdate": 1797101952504,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -11134,6 +11134,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 429.749,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0e4bef9df1bdaafe5f6eed763bc135c8b6d5c435",
+          "message": "perf: compact instruction and identifier storage (#409) (#411)\n\n## Summary\n\n- Compact `Instruction` from 96 to 88 bytes by keeping the read-index\nstring key hash in the otherwise unused `NumVal2` operand.\n`Index`/`IndexN`/`IndexL` still hash at emit time; write-index opcodes\ncompute on demand because their numeric operands are live.\n- Store identifier error-token positions as five integers instead of a\n40-byte `Token` in `SymbolRefExpression` (80 → 56 bytes) and\n`FunctionDefinitionStatement`, reconstructing the name token only on the\nconst-assignment error path.\n- Add `ConstAssignmentErrorReportsTheNameTokenLocation` and its\nextracted Lua fixture to pin the reconstructed token metadata.\n- Rejected a contiguous struct-instruction prototype: cold-load engines\nretain every chunk in one `ByteCode`, so growing a global instruction\narray reallocated all earlier instructions and measured 20.2 MB/load\n(8.5 ms) versus 355 KB/load (~0.6 ms). The evidence and the remaining\npaged/chunk-local design are recorded in\n`progress/session-278-compact-instruction-storage.md` and on #409.\n\nRefs #401, #409.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — 0 warnings.\n- `./scripts/test/quick.sh --full` — 17,060 passed, 0 failed.\n- Lua corpus: 5.1, 5.2, 5.3, and 5.5 comparable fixtures match; 5.4\nshows only the two known devcontainer 5.4.4 reference artifacts\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`).\n- `python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5\n--passes 3` — cold-load allocations 429,636–432,940 B/op (7.34–7.40x\nbelow baseline); 5.4 `Large` 432,940 B/op vs 447,355 B/op on the base\nworktree.\n- `scratch/A6Probe` paired `Large` 5.4: 355,124 → 340,660 B/load (−4.1%)\nand 732.1 → 712.4 µs pinned compile-CPU median (−2.7%, four pairs).\n- `./scripts/packaging/build-unity-package.sh` — netstandard2.1 package\nbuilds.\n- `bash ./scripts/dev/pre-commit.sh` — formatting, PLAN hygiene, skill\nindex, Markdown, and lint checks passed.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (0 warnings)\n- Additional: full TUnit suite, Lua corpus comparisons, A6 exit driver,\nUnity package build, pre-commit.\n\n## Checklist\n\n- [x] Updated `PLAN.md` (A6 session 278 measurements and next\npaged/chunk-local step) and added\n`progress/session-278-compact-instruction-storage.md`.\n- [x] No helper scripts changed.\n- [x] Exact local verification commands and results listed above.\n- [x] PR CI green on `d8434468` (CSharpier, Tests on three OSes, Lua\n5.1–5.5 comparisons, benchmarks, coverage, Unity package).\n- [x] Benchmark comparison and Lua comparison comments reviewed; OpenAI\nreview finding on token `prevLine`/`prevCol` was fixed in `ed6c37b3` and\nits thread resolved.",
+          "timestamp": "2026-12-12T10:53:53-08:00",
+          "tree_id": "d48a901a1f99712fe85f1c3d0be423e7ff79b797",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/0e4bef9df1bdaafe5f6eed763bc135c8b6d5c435"
+        },
+        "date": 1797101952107,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 144.542,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 177.658,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 177.086,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 226.996,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 255.603,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 254.019,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 254.495,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 294.431,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 297.824,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 279.446,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 327.097,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 336.001,
             "unit": "ns",
             "extra": ""
           }
