@@ -173,6 +173,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(nameToken.Value.fromCol).IsEqualTo(0).ConfigureAwait(false);
             await Assert.That(nameToken.Value.toLine).IsEqualTo(2).ConfigureAwait(false);
             await Assert.That(nameToken.Value.toCol).IsEqualTo(5).ConfigureAwait(false);
+            await Assert.That(nameToken.Value.prevLine).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(nameToken.Value.prevCol).IsEqualTo(23).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

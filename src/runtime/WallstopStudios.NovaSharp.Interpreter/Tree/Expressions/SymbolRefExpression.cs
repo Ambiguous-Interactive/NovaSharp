@@ -22,6 +22,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         private readonly int _nameFromCol;
         private readonly int _nameToLine;
         private readonly int _nameToCol;
+        private readonly int _namePrevLine;
+        private readonly int _namePrevCol;
         private readonly bool _allowsConstAssignment;
         private readonly bool _isVarArgs;
 
@@ -34,6 +36,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
             _nameFromCol = t.fromCol;
             _nameToLine = t.toLine;
             _nameToCol = t.toCol;
+            _namePrevLine = t.prevLine;
+            _namePrevCol = t.prevCol;
 
             if (t.type == TokenType.VarArgs)
             {
@@ -167,8 +171,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
                     _nameFromCol,
                     _nameToLine,
                     _nameToCol,
-                    _nameFromLine,
-                    _nameFromCol - 1,
+                    _namePrevLine,
+                    _namePrevCol,
                     _varName
                 );
                 throw new SyntaxErrorException(

@@ -40,9 +40,9 @@ The prototype branch is `perf/session-278-instruction-storage` (WIP commit
   `StringKeyHash` field. Write-index opcodes still compute their hash on demand
   because their numeric operands are live. Instruction size is 96 → 88 bytes.
 - `SymbolRefExpression` stored a 40-byte `Token` for the const-assignment error
-  but only needed its five position fields. It now stores those five integers and
+  but only needed its seven position fields. It now stores those integers and
   reconstructs the name token only when the error is raised; the class is
-  80 → 56 bytes.
+  80 → 64 bytes.
 - `FunctionDefinitionStatement` had the same stored-token pattern and received
   the same compaction.
 - Added `ForLoopConstVariableTUnitTests.ConstAssignmentErrorReportsTheNameTokenLocation`
@@ -56,19 +56,19 @@ The prototype branch is `perf/session-278-instruction-storage` (WIP commit
 
 | Probe | `main` | branch | Δ |
 | --- | ---: | ---: | ---: |
-| A6Probe allocated bytes/load | 355,124 | 337,868 | −4.9% |
-| Pinned paired compile CPU median (6 pairs, 1,000 loads) | 717.5 µs | 704.0 µs | −1.9% |
+| A6Probe allocated bytes/load | 355,124 | 340,660 | −4.1% |
+| Pinned paired compile CPU median (4 pairs, 1,000 loads) | 732.1 µs | 712.4 µs | −2.7% |
 
 Official A6 driver, Lua 5.4, `--target-seconds 0.5 --passes 3`:
 
 | Build | NovaSharp µs/load | Reference µs/load | Ratio | Allocated B/op |
 | --- | ---: | ---: | ---: | ---: |
 | `5bc23763` worktree | 494.23 | 51.06 | 9.68x | 447,355 |
-| branch | 474.37 | 53.46 | 8.98x | 430,148 |
+| branch | 556.91 | 51.21 | 10.75x | 432,940 |
 
-The allocation result is deterministic (−3.85%). Compile-time evidence is
-host-load sensitive; the pinned A6Probe pairs and this official pair both favor
-the branch, but the full-suite rerun still reports 5.3 (16.7x) and 5.5 (10.9x)
+The allocation result is deterministic (−3.2%). Compile-time evidence is
+host-load sensitive: this official run was slower while the pinned A6Probe pairs
+favored the branch. The full-suite rerun reports 5.3 (16.7x) and 5.5 (10.9x)
 misses driven by reference `load` variance.
 
 ## Verification
@@ -81,7 +81,7 @@ misses driven by reference `load` variance.
   (`OperationsUseVersionedIndexingAndLength`,
   `GenericForClosingValueFollowsLexicalExitOrder`).
 - `python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3`
-  — full-suite allocations 426,870–430,148 B/op (7.39–7.45x below baseline);
+  — full-suite allocations 426,870–432,940 B/op (7.34–7.45x below baseline);
   report at `artifacts/a6-exit/session278-final-all.md`.
 - `./scripts/packaging/build-unity-package.sh` — netstandard2.1 package builds.
 - fib(30), Hanoi, and `TableStringKeyLookup` CPU pairs are within host noise; the

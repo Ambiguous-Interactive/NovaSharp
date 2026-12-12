@@ -64,8 +64,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. A6/A7: close the measured cold-load compile gap ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401));
    the [exit suite](docs/Performance.md#a6a7-exit-evidence) shows strings at 1.2–3.0x
    and allocations 7.2x below baseline. Session 278 compacted instruction and
-   identifier storage (5.4 `Large` 447,355→430,148 B/op, paired compile CPU
-   −1.9%); 5.3 (16.7x) and 5.5 (10.9x) still miss. Next is growth-free
+   identifier storage (5.4 `Large` 447,355→432,940 B/op, paired compile CPU
+   −2.7%); 5.3 (16.7x) and 5.5 (10.9x) still miss. Next is growth-free
    contiguous/paged instruction storage for
    [#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues/409); a
    global-array prototype regressed to 20 MB/op and was reverted. Exit when

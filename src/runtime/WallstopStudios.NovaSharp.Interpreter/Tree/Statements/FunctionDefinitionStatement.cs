@@ -26,6 +26,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         private int _nameFromCol;
         private int _nameToLine;
         private int _nameToCol;
+        private int _namePrevLine;
+        private int _namePrevCol;
 
         private readonly string _friendlyName;
         private readonly List<string> _tableAccessors;
@@ -167,8 +169,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                         _nameFromCol,
                         _nameToLine,
                         _nameToCol,
-                        _nameFromLine,
-                        _nameFromCol - 1,
+                        _namePrevLine,
+                        _namePrevCol,
                         _funcSymbol.NameValue
                     );
                     throw new SyntaxErrorException(
@@ -224,6 +226,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
             _nameFromCol = name.fromCol;
             _nameToLine = name.toLine;
             _nameToCol = name.toCol;
+            _namePrevLine = name.prevLine;
+            _namePrevCol = name.prevCol;
         }
 
         private int SetFunction(Execution.VM.ByteCode bc, int numPop)

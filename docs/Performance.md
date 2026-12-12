@@ -139,16 +139,16 @@ Fresh engine plus cache-disabled compile per operation, compared with the
 | 5.1     |        427,681 |     3,179,074 |     7.43x | PASS |
 | 5.2     |        426,870 |     3,179,074 |     7.45x | PASS |
 | 5.3     |        427,538 |     3,179,074 |     7.44x | PASS |
-| 5.4     |        430,148 |     3,179,074 |     7.39x | PASS |
+| 5.4     |        432,940 |     3,179,074 |     7.34x | PASS |
 | 5.5     |        429,908 |     3,179,074 |     7.39x | PASS |
 
 Session 278 compacted `Instruction` from 96 to 88 bytes (the read-index string
-hash moves into the unused `NumVal2` operand) and stored identifier error tokens
-as five positions instead of a full token. Paired pinned `Large` runs measured
-355,124 → 337,868 B/load (−4.9%) and a 717.5 → 704.0 µs compile-CPU median
-(−1.9%, six pairs); the same-session 5.4 official run measured 447,355 → 430,148
-B/op. The change is compile-side only; fib/Hanoi and `TableStringKeyLookup`
-pairs stay within host noise.
+hash moves into the unused `NumVal2` operand) and stored identifier error-token
+positions instead of a full token. Paired pinned `Large` runs measured 355,124 →
+340,660 B/load (−4.1%) and a 732.1 → 712.4 µs compile-CPU median (−2.7%, four
+pairs); the 5.4 official run measured 447,355 → 432,940 B/op. The
+change is compile-side only; fib/Hanoi and `TableStringKeyLookup` pairs stay
+within host noise.
 
 ### Verdict
 
