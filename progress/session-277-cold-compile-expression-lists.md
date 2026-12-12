@@ -105,8 +105,13 @@ storage work in [#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues
 
 ## Verification
 
+- Added `ParserTUnitTests.ExpressionListsPreserveOrderBeyondInitialCapacity`
+  (six-expression local declaration and call across Lua 5.1–5.5) and
+  `ParserTUnitTests/ExpressionListsPreserveOrderBeyondInitialCapacity.lua`;
+  reference Lua 5.1–5.5 print `10 20 30 40 50 60`. The corpus extractor now
+  reports 2,222 snippets (was 2,221).
 - `./scripts/build/quick.sh --all` — 0 warnings.
-- `./scripts/test/quick.sh` — 17,053 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 17,058 passed, 0 failed.
 - Lua corpus: 5.1, 5.2, 5.3, 5.5 all comparable fixtures match. Lua 5.4 shows
   only the two known devcontainer 5.4.4 reference artifacts
   (`OperationsUseVersionedIndexingAndLength`,
