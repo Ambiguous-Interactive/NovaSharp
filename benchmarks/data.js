@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796889190729,
+  "lastUpdate": 1797050395425,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -10942,6 +10942,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 337.222,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "478625f8ed7f59f8c02b1075d07fbfbbfe290e1d",
+          "message": "perf: bind fixed call arguments directly and cache the instruction list (#407)\n\n## Context\n\nSession 275 removed the per-parameter `AssignLocal` round trip from\n`Args`, but a fresh `dotnet-trace` profile of `fib(30)` still put\n`ExecArgs` at 8.3% of sampled thread time. Most fixed-arity calls were\npaying for `VmCallArguments` construction and tail tuple/void inspection\neven though they have no varargs and no expanded final argument. The\ndispatch loop also re-walked `ByteCode.Code` for the current instruction\nand for source-ref / tail-call lookups.\n\nThis advances Phase A5\n([#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108)).\n\n## Change\n\n- `ExecArgs` binds arguments directly from the value-stack span when the\nfunction has no varargs and the final stored argument is not a tuple or\nvoid. The general `VmCallArguments` path remains for varargs and\nexpanded tails, so tuple/void arity adjustment is unchanged.\n- `Processor` caches the root chunk's append-only instruction list in\n`_code`; the main loop, `GetCurrentSourceRef`, `IsTailCallReturnSite`,\ncomparison result handling, and concat folding read it directly.\n- Extended `FixedAndVarargParametersBindLeadingArguments.lua` with exact\nfixed arity, single fixed parameter, explicit nil, and missing-argument\ncases.\n\nNo host API, bytecode format, debugger contract, allocation behavior, or\nUnity/AOT constraint changed.\n\n## Measurement\n\n`scratch/CpuProbe` (facade `LuaEngine.Compile`/`LuaChunk.Run`,\n`Process.TotalProcessorTime`), pinned to CPUs 5 and 9, 1.5 s warm-up, 10\n× 0.5 s best-of per build non-tiered (8 × 0.5 s tiered), alternating\nbase (`main` at `8da25e1f`) and branch binaries in one session. Host\nload average was 14–19, so paired deltas are the signal.\n\nNon-tiered (`DOTNET_TieredCompilation=0`):\n\n| Pair | fib base | fib branch | Δ | Hanoi base | Hanoi branch | Δ |\n| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| 1 | 325,601 µs | 298,496 µs | −8.3% | 4,876.4 µs | 4,635.7 µs | −4.9%\n|\n| 2 | 365,320 µs | 320,878 µs | −12.2% | 4,806.7 µs | 4,584.7 µs | −4.6%\n|\n| 3 | 335,133 µs | 294,349 µs | −12.2% | 4,813.4 µs | 4,965.5 µs | +3.2%\n|\n| 4 | 327,619 µs | 291,490 µs | −11.0% | 4,848.9 µs | 4,650.2 µs | −4.1%\n|\n| Paired median | | | **−11.6%** | | | **−4.4%** |\n\nTiered production mode:\n\n| Pair | fib base | fib branch | Δ | Hanoi base | Hanoi branch | Δ |\n| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| 1 | 335,289 µs | 304,232 µs | −9.3% | 4,868.8 µs | 4,551.2 µs | −6.5%\n|\n| 2 | 311,265 µs | 286,079 µs | −8.1% | 4,781.9 µs | 4,825.2 µs | +0.9%\n|\n| 3 | 309,934 µs | 285,286 µs | −8.0% | 6,009.6 µs | 5,692.9 µs | −5.3%\n|\n| Paired median | | | **−8.1%** | | | **−5.3%** |\n\nAn incremental pass attributed −5.1% to −8.0% fib to the `ExecArgs` fast\npath alone (4/4 pairs) and a further −3.0% to −10.2% fib to the `_code`\ncache (4/4 pairs). One-result call allocation stays 0 B; the probe\nreports the same 160 B per chunk run as the base.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — 0 warnings.\n- `./scripts/test/quick.sh` — 17,053 passed, 0 failed.\n- `CallArgumentLayoutFastPathTUnitTests` and `ScriptCallTUnitTests` (595\ntests) — passed.\n- Lua corpus 5.1, 5.2, 5.3, 5.5 — all comparable fixtures match. Lua 5.4\n— only the two known devcontainer 5.4.4 reference artifacts\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`) differ, unchanged from\nthe pre-session capture.\n- The extended fixture matches reference Lua 5.1–5.5 byte for byte.\n- `./scripts/packaging/build-unity-package.sh` — netstandard2.1 Unity\npackage built.\n- CSharpier and `scripts/dev/pre-commit.sh` — passed.\n\n## Residual\n\n`ExecArgs` is still measurable for varargs and expanded-tail calls; a\ncached per-function parameter layout or fused `BeginFn`/`Args` entry is\nthe next argument-binding candidate. Frame rent/return/reset is now\nunder 3% of fib, so\n[#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307)'s\ndepth-owned frame study is a bounded candidate behind A2.\n\nEvidence:\n`progress/session-276-call-argument-fast-path-and-code-cache.md`.",
+          "timestamp": "2026-12-11T20:34:23-08:00",
+          "tree_id": "50529ab5fcde5999b05da085ab67be0b6719162d",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/478625f8ed7f59f8c02b1075d07fbfbbfe290e1d"
+        },
+        "date": 1797050394912,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 132.294,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 154.204,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 156.475,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 214.576,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 233.736,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 234.197,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 242.298,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 273.76,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 274.234,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 256.875,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 309.847,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 303.089,
             "unit": "ns",
             "extra": ""
           }
