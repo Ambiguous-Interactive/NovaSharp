@@ -65,7 +65,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal ref readonly Instruction this[int index]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { return ref _pages[index >> PageShift][index & PageMask]; }
+            get
+            {
+                if ((uint)index >= (uint)_count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                return ref _pages[index >> PageShift][index & PageMask];
+            }
         }
 
         /// <summary>
