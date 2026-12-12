@@ -14532,6 +14532,28 @@
       "nova_error_excerpt": "LuaFixtures/ForLoopConstVariableTUnitTests/NumericForControlVariableRejectsAssignment.lua:(7,16-17): attempt to assign to const variable 'i'"
     },
     {
+      "file": "ForLoopConstVariableTUnitTests/ConstAssignmentErrorReportsTheNameTokenLocation.lua",
+      "lua_version": "5.4",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "9881b014c6bad2968881302161ed70ff073aaf7b33367d9857a49e2f2f766eb0",
+      "nova_error_sha256": "e5b43d62d268db34fa236a099a38bba5dfb8eb10e8d956a42ea3b04d4601d753",
+      "lua_error_excerpt": "lua: ...ests/ConstAssignmentErrorReportsTheNameTokenLocation.lua:<line>: attempt to assign to const variable 'value'",
+      "nova_error_excerpt": "LuaFixtures/ForLoopConstVariableTUnitTests/ConstAssignmentErrorReportsTheNameTokenLocation.lua:(8,0-5): attempt to assign to const variable 'value'"
+    },
+    {
+      "file": "ForLoopConstVariableTUnitTests/ConstAssignmentErrorReportsTheNameTokenLocation.lua",
+      "lua_version": "5.5",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "9881b014c6bad2968881302161ed70ff073aaf7b33367d9857a49e2f2f766eb0",
+      "nova_error_sha256": "e5b43d62d268db34fa236a099a38bba5dfb8eb10e8d956a42ea3b04d4601d753",
+      "lua_error_excerpt": "lua: ...ests/ConstAssignmentErrorReportsTheNameTokenLocation.lua:<line>: attempt to assign to const variable 'value'",
+      "nova_error_excerpt": "LuaFixtures/ForLoopConstVariableTUnitTests/ConstAssignmentErrorReportsTheNameTokenLocation.lua:(8,0-5): attempt to assign to const variable 'value'"
+    },
+    {
       "file": "ForLoopConstVariableTUnitTests/FunctionDefinitionSyntaxRejectsConstLocal.lua",
       "lua_version": "5.4",
       "classification": "unclassified",

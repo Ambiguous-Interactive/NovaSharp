@@ -27,11 +27,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             set
             {
                 _opCode = value;
-                if (HasValue && _value.Type == DataType.String)
+                if (HasValue && _value.Type == DataType.String && IsReadIndexOpCode(value))
                 {
-                    StringKeyHash = IsIndexingOpCode(value)
-                        ? TableStorage.ComputeStringHash(_value.String)
-                        : -1;
+                    NumVal2 = TableStorage.ComputeStringHash(_value.String);
                 }
             }
         }
@@ -61,11 +59,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 _value = value;
                 HasValue = true;
-                StringKeyHash =
-                    value.Type == DataType.String && IsIndexingOpCode(OpCode)
-                        ? TableStorage.ComputeStringHash(value.String)
-                        : -1;
+                if (value.Type == DataType.String && IsReadIndexOpCode(OpCode))
+                {
+                    NumVal2 = TableStorage.ComputeStringHash(value.String);
+                }
             }
+        }
+
+        private static bool IsReadIndexOpCode(OpCode opCode)
+        {
+            return opCode is OpCode.Index or OpCode.IndexN or OpCode.IndexL;
         }
 
         private static bool IsIndexingOpCode(OpCode opCode)
@@ -87,9 +90,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         /// <summary>
         /// Gets the precomputed table hash when <see cref="Value"/> is a string literal, or
-        /// <c>-1</c> when the instruction has no string key.
+        /// <c>-1</c> when the instruction has no string key. Read-index instructions keep the
+        /// hash in the otherwise unused <see cref="NumVal2"/> slot; write instructions compute it
+        /// on demand because their numeric operands are live.
         /// </summary>
-        internal int StringKeyHash { get; private set; } = -1;
+        internal int StringKeyHash
+        {
+            get
+            {
+                if (!HasValue || _value.Type != DataType.String || !IsIndexingOpCode(OpCode))
+                {
+                    return -1;
+                }
+
+                return IsReadIndexOpCode(OpCode)
+                    ? NumVal2
+                    : TableStorage.ComputeStringHash(_value.String);
+            }
+        }
 
         /// <summary>
         /// Gets or sets the primary numeric operand (register index, jump target, etc.).

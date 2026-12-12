@@ -61,16 +61,16 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    [sandbox threat-model](docs/security/sandbox-threat-model.md) controls.
 1. A4.5: evaluate table-field inline caches, specialized arithmetic, fast builtins,
    and safe global-import caching independently against the scoreboard.
-1. A6/A7: close the measured cold-load compile gap ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)).
-   The [exit suite](docs/Performance.md#a6a7-exit-evidence) shows strings at
-   1.2–3.0x native and allocations 7.2x below baseline; cold `LoadString` is
-   8.9–13.9x native (5.1/5.2 pass, 5.3–5.5 miss). Session 277 removed a
-   redundant expression-list pool copy (−4.4% to −6.2% paired) and flipped 5.4
-   `Large` to 9.17x same-run; 5.3 (15.0x) and 5.5 (12.4x) remain. Compacting
-   instruction objects (31–35% of cold-load allocations) is next in
-   [#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues/409).
-   Exit when `Large` is ≤10x, strings stay ≤3x, allocations stay ≥5x below
-   baseline, and fib/Hanoi/Unity do not regress.
+1. A6/A7: close the measured cold-load compile gap ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401));
+   the [exit suite](docs/Performance.md#a6a7-exit-evidence) shows strings at 1.2–3.0x
+   and allocations 7.2x below baseline. Session 278 compacted instruction and
+   identifier storage (5.4 `Large` 447,355→432,940 B/op, paired compile CPU
+   −2.7%); 5.3 (16.7x) and 5.5 (10.9x) still miss. Next is growth-free
+   contiguous/paged instruction storage for
+   [#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues/409); a
+   global-array prototype regressed to 20 MB/op and was reverted. Exit when
+   `Large` is ≤10x, strings stay ≤3x, allocations stay ≥5x below baseline, and
+   fib/Hanoi/Unity do not regress.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
