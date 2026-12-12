@@ -240,13 +240,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             AllocationTracker allocationTracker = _script.AllocationTracker;
             const int MemoryCheckInterval = 1024;
 
+            List<Instruction> code = _code;
+
             repeat_execution:
 
             try
             {
                 while (true)
                 {
-                    Instruction i = _rootChunk.Code[instructionPtr];
+                    Instruction i = code[instructionPtr];
 
                     if (_debug.DebuggerAttached != null)
                     {
@@ -2610,9 +2612,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             CallStackItem frame = _executionStack.Peek();
             int numargs = frame.ArgumentCount;
-
-            // unpacks last tuple arguments to simplify a lot of code down under
-            VmCallArguments argsList = CreateArgsViewForFunctionCall(numargs, 0);
             SymbolRef[] symbols = instruction.SymbolList;
             ValueSlot[] scope = frame.LocalScope;
 
@@ -2627,6 +2626,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // ChunkStatement, and both Script dispatchers), so none can be to-be-closed, and this
             // frame is already the top of the execution stack. Assign straight into the slots
             // instead of re-entering AssignLocal, which repeats both lookups for every parameter.
+            //
+            // The overwhelming majority of calls have no varargs and no trailing expanded tuple or
+            // void, so bind their arguments directly from the value-stack span. VmCallArguments
+            // only needs to unpack the final argument when it expands to a different arity.
+            if (
+                !hasVarargs
+                && (
+                    numargs == 0 || _valueStack.Peek().Type is not (DataType.Tuple or DataType.Void)
+                )
+                && _valueStack.TryGetSpan(
+                    _valueStack.Count - numargs,
+                    numargs,
+                    out ReadOnlySpan<LuaValue> directArguments
+                )
+            )
+            {
+                int directCopyCount = Math.Min(numargs, fixedCount);
+#if DEBUG
+                for (int assertIndex = 0; assertIndex < directCopyCount; assertIndex++)
+                {
+                    System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                    System.Diagnostics.Debug.Assert(
+                        frame.ToBeClosedIndices == null
+                            || !frame.ToBeClosedIndices.Contains(symbols[assertIndex].IndexValue)
+                    );
+                }
+#endif
+                for (int index = 0; index < directCopyCount; index++)
+                {
+                    scope[symbols[index].IndexValue].Assign(directArguments[index].ToScalar());
+                }
+
+                for (; directCopyCount < fixedCount; directCopyCount++)
+                {
+                    scope[symbols[directCopyCount].IndexValue].Assign(LuaValue.Nil);
+                }
+
+                return;
+            }
+
+            // unpacks last tuple arguments to simplify a lot of code down under
+            VmCallArguments argsList = CreateArgsViewForFunctionCall(numargs, 0);
             int copyCount = Math.Min(argsList.Count, fixedCount);
             int i = 0;
             if (copyCount > 0)
@@ -3042,12 +3083,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private bool IsTailCallReturnSite(int instructionPtr)
         {
-            if (instructionPtr < 0 || instructionPtr >= _rootChunk.Code.Count)
+            List<Instruction> code = _code;
+            if (instructionPtr < 0 || instructionPtr >= code.Count)
             {
                 return false;
             }
 
-            Instruction next = _rootChunk.Code[instructionPtr];
+            Instruction next = code[instructionPtr];
             return next.OpCode == OpCode.Ret && next.NumVal == 1;
         }
 
@@ -4380,7 +4422,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (_debug.DebuggerAttached == null)
             {
-                List<Instruction> code = _rootChunk.Code;
+                List<Instruction> code = _code;
                 if (
                     (uint)instructionPtr < (uint)code.Count
                     && code[instructionPtr].OpCode == coercion
@@ -4510,7 +4552,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 int stackCount = _valueStack.Count;
                 int extraSteps = 0;
-                List<Instruction> code = _rootChunk.Code;
+                List<Instruction> code = _code;
                 while (
                     extraSteps < MaxFusedConcatSteps
                     && instructionPtr + extraSteps < code.Count
