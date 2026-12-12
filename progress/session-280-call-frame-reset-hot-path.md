@@ -62,10 +62,13 @@ final tier-0 disassembly has zero `ReturnCallFrame` call sites and zero
   `clearArray: true`, so no slot retains a Lua reference.
 - `ReturnCallFrame` is marked `AggressiveInlining` after the measured gain;
   `RentCallFrame` keeps its normal call.
+- Added `RetainedScopeResetSurvivesRecursiveReuse`, a max-16-local recursive
+  fixture with captured locals and a tail call, and regenerated the corpus
+  (2,224 snippets). Added a C# max-retained-scope reset test alongside it.
 - No Lua-visible behavior, host API, debugger contract, bytecode format, or
   allocation budget changed. The reset contract, captured-local isolation, and
-  zero scope rentals are covered by the existing tests plus a new
-  max-retained-scope reset test.
+  zero scope rentals are covered by the existing tests plus the new fixture and
+  reset test.
 
 ## Measurements
 
@@ -115,13 +118,13 @@ path sessions).
   including the 0 B one-result call, retained-script, and zero scope-rental
   gates.
 - `dotnet tool run csharpier check` on the changed files — clean.
-- Lua comparison corpus 5.1–5.5: 5.1 1,113/236, 5.2 910/178, 5.3 1,100/292,
-  5.5 1,280/314 (pass/both-error, zero mismatches); 5.4 reproduces only the two
+- Lua comparison corpus 5.1–5.5: 5.1 1,114/236, 5.2 911/178, 5.3 1,101/292,
+  5.5 1,281/314 (pass/both-error, zero mismatches); 5.4 reproduces only the two
   known devcontainer reference artifacts
   (`OperationsUseVersionedIndexingAndLength`,
-  `GenericForClosingValueFollowsLexicalExitOrder`). No new fixture was added
-  because no Lua-visible behavior changed; the reset contract is guarded by the
-  C# reset/scope tests instead.
+  `GenericForClosingValueFollowsLexicalExitOrder`). The new
+  `RetainedScopeResetSurvivesRecursiveReuse` fixture is included in the
+  regenerated 2,224-snippet corpus and runs on 5.1–5.5.
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 package
   builds.
 
