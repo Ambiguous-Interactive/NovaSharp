@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2221,
+  "total_snippets": 2222,
   "novasharp_only": 530,
-  "comparable": 1691,
+  "comparable": 1692,
   "by_version": {
-    "5.1": 1101,
-    "5.2": 823,
-    "5.3": 1077,
-    "5.4": 1194,
-    "5.5": 1243
+    "5.1": 1102,
+    "5.2": 824,
+    "5.3": 1078,
+    "5.4": 1195,
+    "5.5": 1244
   },
   "snippets": [
     {
@@ -24858,6 +24858,20 @@
       "path": "CallArgumentLayoutFastPathTUnitTests/FixedAndVarargParametersBindLeadingArguments.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallArgumentLayoutFastPathTUnitTests.cs:66",
       "test": "CallArgumentLayoutFastPathTUnitTests.FixedAndVarargParametersBindLeadingArguments",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ParserTUnitTests/ExpressionListsPreserveOrderBeyondInitialCapacity.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Tree/ParserTUnitTests.cs:97",
+      "test": "ParserTUnitTests.ExpressionListsPreserveOrderBeyondInitialCapacity",
       "lua_versions": [
         "5.1",
         "5.2",

@@ -23,13 +23,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Session 276's direct fixed-argument binding and cached instruction list
-   measured −11.6% fib and −4.4% Hanoi non-tiered (−8.1% / −5.3% tiered)
-   against `main`; frame rent/return/reset is under 3% of fib. Measure per
-   [CPU A/B Probes](docs/Performance.md#cpu-ab-probes).
-   Next: A2 (both `for` forms are fused; Session 261), then #307's bounded
-   depth-owned frame study only if call lifecycle remains measurable, not the
-   full [inline-frame experiment](docs/performance/memory-cache-retention-research.md).
+   Session 276 measured −11.6% fib / −4.4% Hanoi non-tiered (−8.1% / −5.3%
+   tiered) from direct argument binding and a cached instruction list; session
+   277 measured the `BeginFn`/`Args` fusion (#408) as noise and reverted it.
+   Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes). Next: A2
+   instruction storage (both `for` forms are fused; Session 261), then #307's
+   bounded depth-owned frame study only if call lifecycle remains measurable.
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B, `new Script()` retains <90 KiB, and coroutine create/resume are near zero.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
@@ -65,9 +64,13 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. A6/A7: close the measured cold-load compile gap ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)).
    The [exit suite](docs/Performance.md#a6a7-exit-evidence) shows strings at
    1.2–3.0x native and allocations 7.2x below baseline; cold `LoadString` is
-   8.9–13.9x native (5.1/5.2 pass, 5.3–5.5 miss). Exit when `Large` is ≤10x,
-   strings stay ≤3x, allocations stay ≥5x below baseline, and fib/Hanoi/Unity
-   do not regress.
+   8.9–13.9x native (5.1/5.2 pass, 5.3–5.5 miss). Session 277 removed a
+   redundant expression-list pool copy (−4.4% to −6.2% paired) and flipped 5.4
+   `Large` to 9.17x same-run; 5.3 (15.0x) and 5.5 (12.4x) remain. Compacting
+   instruction objects (31–35% of cold-load allocations) is next in
+   [#409](https://github.com/Ambiguous-Interactive/NovaSharp/issues/409).
+   Exit when `Large` is ≤10x, strings stay ≤3x, allocations stay ≥5x below
+   baseline, and fib/Hanoi/Unity do not regress.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).

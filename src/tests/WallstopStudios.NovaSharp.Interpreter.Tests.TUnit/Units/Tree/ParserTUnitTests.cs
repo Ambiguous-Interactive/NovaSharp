@@ -88,6 +88,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task ExpressionListsPreserveOrderBeyondInitialCapacity(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+
+            LuaValue result = script.DoString(
+                @"
+                local function echo(...)
+                    print(...)
+                    return ...
+                end
+
+                local a, b, c, d, e, f = 10, 20, 30, 40, 50, 60
+                return echo(a, b, c, d, e, f)
+            "
+            );
+
+            await Assert.That(result.Type).IsEqualTo(DataType.Tuple).ConfigureAwait(false);
+            await Assert.That(result.Tuple.Length).IsEqualTo(6).ConfigureAwait(false);
+            for (int i = 0; i < result.Tuple.Length; i++)
+            {
+                await Assert
+                    .That(result.Tuple[i].Number)
+                    .IsEqualTo((i + 1) * 10d)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task UnicodeEscapeSequenceIsDecoded(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);
