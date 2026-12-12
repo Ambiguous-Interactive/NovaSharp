@@ -111,9 +111,10 @@ path sessions).
 ## Verification
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh` — 17,074 passed, 0 failed, 0 skipped.
-- `./scripts/test/quick.sh --full -c CallStackItemPoolReuse` — 31/31 passed,
-  including the new max-retained-scope reset test.
+- `./scripts/test/quick.sh` — 17,079 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full -c CallStackItemPoolReuse` — 36/36 passed,
+  including the new max-retained-scope reset test and the recursive retained
+  scope fixture across Lua 5.1–5.5.
 - `./scripts/test/quick.sh --full -c AllocationBaseline` — 8/8 passed,
   including the 0 B one-result call, retained-script, and zero scope-rental
   gates.
