@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797117701611,
+  "lastUpdate": 1797119344316,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -11422,6 +11422,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 427.779,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1a128878988e509646f4336978f8e356e2b86ede",
+          "message": "perf: cut call-frame reset write barriers and clear calls (#307) (#413)\n\n## Summary\n\nFollow-up to Phase A5\n([#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108))\nand the bounded frame study in\n[#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307).\nAfter the call-path work in sessions 275–279, JIT disassembly on `main`\nstill showed three per-return costs:\n\n- `CallStackItem.Reset` was a 576-byte non-inlined method whose\n`Function = LuaValue.Nil` and `SetErrorHandlerBeforeUnwind(LuaValue.Nil,\n…)` compiled to `CORINFO_HELP_ASSIGN_BYREF` write-barrier helpers.\n- The retained-scope path called `Array.Clear` on nearly every return,\neven though retained scopes have at most 16 slots and fib/Hanoi\nfunctions use one to four locals.\n- `ReturnCallFrame` was not inlined at ordinary return sites.\n\nThis change resets the two value fields with `default` (`LuaValue.Nil`\nis exactly `default`, already asserted by\n`NovaSharpFacadeSmokeTUnitTests`), clears the used retained-scope prefix\nwith a short zero-store loop, and marks `ReturnCallFrame`\naggressive-inline. Oversized scopes still return to the shared pool with\n`clearArray: true`, so no slot retains a Lua reference. `RentCallFrame`\nstays a normal call because its inline measured neutral/mixed.\n\nNo Lua-visible behavior, host API, debugger contract, bytecode format,\nallocation budget, or frame layout changes. The final tier-0 disassembly\nhas zero `ReturnCallFrame` call sites and zero `ASSIGN_BYREF` helpers in\n`Reset`.\n\n## Evidence\n\nDeterministic CPU A/B (`DOTNET_TieredCompilation=0`, two pinned cores,\n1.5 s warm-up, best of five 0.5 s rounds, six alternating base/final\npairs; base is `main` at `3fa2e620`):\n\n| Pair | fib base µs | fib final µs | Δ | Hanoi base µs | Hanoi final µs\n| Δ |\n| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| 1 | 297,856 | 287,474 | −3.5% | 4,672.8 | 4,416.5 | −5.5% |\n| 2 | 294,527 | 289,405 | −1.7% | 4,740.6 | 4,479.1 | −5.5% |\n| 3 | 310,549 | 283,493 | −8.7% | 4,637.2 | 4,484.8 | −3.3% |\n| 4 | 293,364 | 283,878 | −3.2% | 4,568.5 | 4,414.7 | −3.4% |\n| 5 | 295,632 | 283,693 | −4.0% | 4,665.8 | 4,471.0 | −4.2% |\n| 6 | 302,592 | 288,412 | −4.7% | 4,648.2 | 4,479.8 | −3.6% |\n| Median | **296,744** | **285,676** | **−3.7%** | **4,657.0** |\n**4,475.1** | **−3.9%** |\n\nTiered production mode measured −2% to −12% while the host was bursty. A\nbroad `CpuProbe all` matrix plus three alternating five-round pairs for\nthe scenarios that moved found no consistent regression.\n\nSame-run NLua comparison on the final build: `fib(30)` 5.31x NLua and\nHanoi 6.03x NLua (previous PLAN figure was 7.1–7.3x / 7.6–7.8x before\nthe recent call-path sessions).\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 17,080 passed, 0 failed, 0 skipped.\n- `./scripts/test/quick.sh --full -c CallStackItemPoolReuse` — 37/37\npassed. The new fixture uses 14 retained scope slots (within the 16-slot\nlimit), and the new `WeakReference` retention test was verified red with\nthe clear loop removed and green with it restored.\n- `./scripts/test/quick.sh --full -c AllocationBaseline` — 8/8 passed,\nincluding the 0 B one-result call, retained-script, and zero\nscope-rental gates.\n- Lua corpus 5.1–5.5: 5.1 1,114/236, 5.2 911/178, 5.3 1,101/292, 5.5\n1,281/314 (pass/both-error, zero mismatches, including the new\n`RetainedScopeResetSurvivesRecursiveReuse` fixture in the regenerated\n2,224-snippet corpus); 5.4 reproduces only the two known devcontainer\nreference artifacts.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1\npackage builds.\n- `dotnet tool run csharpier check .` and `bash\n./scripts/dev/pre-commit.sh` — clean.\n\n## Notes\n\n- The recursive fixture now stays within the 16-slot retained-scope\nlimit (parameter + twelve locals + accumulator = 14 slots) and exercises\nthe in-frame clear loop.\n- `ResetDropsRetainedLocalReferences` keeps the frame alive, drops its\nonly strong reference, forces a collection, and asserts the table is\ncollected. Removing the clear loop makes the test fail.\n- NovaSharp does not currently drop entries from `__mode` weak tables,\nso the fixture cannot assert collection through Lua; that separate\nparity gap is filed as\n[#415](https://github.com/Ambiguous-Interactive/NovaSharp/issues/415).\n\n## Follow-ups\n\nThe A5 exit gate remains open (fib 5.31x / Hanoi 6.03x NLua, target\n2–3x). The remaining return path is rent/cache publication and dispatch,\nnot reset stores;\n[#307](https://github.com/Ambiguous-Interactive/NovaSharp/issues/307)\nkeeps the depth-owned frame-array study open with that measured ceiling.\nCold-load follow-ups remain in\n[#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404)\nand\n[#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401).",
+          "timestamp": "2026-12-12T15:43:36-08:00",
+          "tree_id": "b1052c6db7b1e5c8a147e54f53e1e040cb4f1574",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/1a128878988e509646f4336978f8e356e2b86ede"
+        },
+        "date": 1797119343946,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 216.921,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 214.751,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 217.931,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 286.745,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 331.196,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 323.127,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 316.752,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 378.581,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 367.722,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 352.54,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 413.5,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 402.898,
             "unit": "ns",
             "extra": ""
           }
