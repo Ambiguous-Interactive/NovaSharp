@@ -69,8 +69,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
             Expression expr1
         )
         {
-            // The AST keeps this list for the chunk's lifetime, so a pooled list can never be
-            // returned. Allocating it directly avoids the rent/copy/return round trip.
+            // The caller stores this list in an AST node and never returns it to the pool.
+            // Allocating it directly avoids the rent/copy/return round trip.
             List<Expression> exps = new(4) { expr1 };
 
             while ((lcontext.Lexer.Current.type == TokenType.Comma))
@@ -87,7 +87,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree
         /// </summary>
         internal static List<Expression> ExprList(ScriptLoadingContext lcontext)
         {
-            // See ExprListAfterFirstExpr: the AST keeps this list, so pooling only added a copy.
+            // See ExprListAfterFirstExpr: the caller owns this list, so pooling only added a copy.
             List<Expression> exps = new(4);
 
             while (true)
