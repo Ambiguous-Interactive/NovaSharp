@@ -62,9 +62,11 @@ final tier-0 disassembly has zero `ReturnCallFrame` call sites and zero
   `clearArray: true`, so no slot retains a Lua reference.
 - `ReturnCallFrame` is marked `AggressiveInlining` after the measured gain;
   `RentCallFrame` keeps its normal call.
-- Added `RetainedScopeResetSurvivesRecursiveReuse`, a max-16-local recursive
-  fixture with captured locals and a tail call, and regenerated the corpus
-  (2,224 snippets). Added a C# max-retained-scope reset test alongside it.
+- Added `RetainedScopeResetSurvivesRecursiveReuse`, a 14-slot retained-scope
+  recursive fixture (parameter, twelve locals, accumulator) plus a tail call,
+  and regenerated the corpus (2,224 snippets). Added C# tests for the maximum
+  retained scope and for dropping a weakly referenced table from a reused
+  frame; removing the clear loop makes the retention test fail.
 - No Lua-visible behavior, host API, debugger contract, bytecode format, or
   allocation budget changed. The reset contract, captured-local isolation, and
   zero scope rentals are covered by the existing tests plus the new fixture and
@@ -111,10 +113,12 @@ path sessions).
 ## Verification
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh` — 17,079 passed, 0 failed, 0 skipped.
-- `./scripts/test/quick.sh --full -c CallStackItemPoolReuse` — 36/36 passed,
-  including the new max-retained-scope reset test and the recursive retained
-  scope fixture across Lua 5.1–5.5.
+- `./scripts/test/quick.sh` — 17,080 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full -c CallStackItemPoolReuse` — 37/37 passed,
+  including the new max-retained-scope reset test, the weak-reference retention
+  test, and the recursive retained-scope fixture across Lua 5.1–5.5. The
+  retention test was confirmed red with the clear loop removed and green with
+  it restored.
 - `./scripts/test/quick.sh --full -c AllocationBaseline` — 8/8 passed,
   including the 0 B one-result call, retained-script, and zero scope-rental
   gates.
@@ -141,3 +145,7 @@ path sessions).
 - [#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404) and the
   parser cluster in [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)
   remain the cold-load follow-ups.
+- NovaSharp's `__mode` weak tables never drop collected keys or values
+  ([#415](https://github.com/Ambiguous-Interactive/NovaSharp/issues/415)); the
+  fixture therefore proves retention release with an exact C# `WeakReference`
+  test instead of a Lua weak-table assertion.

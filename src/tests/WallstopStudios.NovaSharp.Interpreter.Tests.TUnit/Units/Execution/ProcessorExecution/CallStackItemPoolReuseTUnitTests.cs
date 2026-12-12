@@ -64,6 +64,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
+        public async Task ResetDropsRetainedLocalReferences()
+        {
+            CallStackItem frame = new()
+            {
+                LocalScope = new ValueSlot[CallStackItemPool.MaxRetainedLocalScopeSize],
+                LocalScopeClearCount = CallStackItemPool.MaxRetainedLocalScopeSize,
+            };
+            WeakReference weakMarker = AttachMarkerToFirstSlot(frame);
+
+            frame.Reset();
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            await Assert.That(weakMarker.IsAlive).IsFalse().ConfigureAwait(false);
+            GC.KeepAlive(frame);
+        }
+
+        private static WeakReference AttachMarkerToFirstSlot(CallStackItem frame)
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            LuaValue marker = LuaValue.NewTable(script);
+            WeakReference weakMarker = new(marker.Table);
+            frame.LocalScope[0] = new ValueSlot(marker);
+            return weakMarker;
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ManualFrameResetKeepsDebugLocalsNil()
         {
             Script script = new(CoreModulePresets.Complete);
@@ -204,21 +233,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
                 @"
-                local function sixteen(x)
+                local function fourteen(x)
                     local a1, a2, a3, a4 = x + 1, x + 2, x + 3, x + 4
-                    local b1, b2, b3, b4 = x + 5, x + 6, x + 7, x + 8
-                    local c1, c2, c3, c4 = x + 9, x + 10, x + 11, x + 12
-                    local d1, d2, d3, d4 = x + 13, x + 14, x + 15, x + 16
-                    local function sum()
-                        return a1 + a2 + a3 + a4
-                            + b1 + b2 + b3 + b4
-                            + c1 + c2 + c3 + c4
-                            + d1 + d2 + d3 + d4
-                    end
+                    local a5, a6, a7, a8 = x + 5, x + 6, x + 7, x + 8
+                    local a9, a10, a11, a12 = x + 9, x + 10, x + 11, x + 12
+                    local total = a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12
                     if x > 0 then
-                        return sum() + sixteen(x - 1)
+                        return total + fourteen(x - 1)
                     end
-                    return sum()
+                    return total
                 end
 
                 local function tail(n, acc)
@@ -230,16 +253,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
                 local total = 0
                 for _ = 1, 20 do
-                    total = total + sixteen(8)
+                    total = total + fourteen(8)
                 end
                 total = total + tail(10, 0)
-                assert(total == 36055, 'retained scope total: ' .. tostring(total))
+                assert(total == 22735, 'retained scope total: ' .. tostring(total))
                 return total
                 "
             );
 
             await Assert.That(result.Type).IsEqualTo(DataType.Number).ConfigureAwait(false);
-            await Assert.That(result.Number).IsEqualTo(36055d).ConfigureAwait(false);
+            await Assert.That(result.Number).IsEqualTo(22735d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
