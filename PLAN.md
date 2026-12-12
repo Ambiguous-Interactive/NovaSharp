@@ -23,12 +23,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Session 276 measured −11.6% fib / −4.4% Hanoi non-tiered (−8.1% / −5.3%
-   tiered) from direct argument binding and a cached instruction list; session
-   277 measured the `BeginFn`/`Args` fusion (#408) as noise and reverted it.
-   Measure per [CPU A/B Probes](docs/Performance.md#cpu-ab-probes). Next: A2
-   instruction storage (both `for` forms are fused; Session 261), then #307's
-   bounded depth-owned frame study only if call lifecycle remains measurable.
+   Session 280 removed frame-reset write-barrier helpers and the retained-scope
+   `Array.Clear`, and inlined the return path: −3.7% fib / −3.9% Hanoi
+   non-tiered, now 5.31x / 6.03x NLua. Measure per
+   [CPU A/B Probes](docs/Performance.md#cpu-ab-probes). Next: #307's depth-owned
+   frame study only if the remaining rent/cache bookkeeping (roughly 2–3% of
+   fib) justifies its lifecycle risk; otherwise target the dispatch loop.
    Exit when fib/Hanoi are within 2–3x of NLua, one-result calls allocate 0 B, `new Script()` retains <90 KiB, and coroutine create/resume are near zero.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

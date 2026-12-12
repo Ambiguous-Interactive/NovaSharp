@@ -42,6 +42,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
+        public async Task ResetClearsEveryUsedScopeSlotInRetainedScope()
+        {
+            ValueSlot[] scope = new ValueSlot[CallStackItemPool.MaxRetainedLocalScopeSize];
+            for (int i = 0; i < scope.Length; i++)
+            {
+                scope[i] = new ValueSlot(LuaValue.FromString("secret"));
+            }
+
+            CallStackItem frame = new() { LocalScope = scope, LocalScopeClearCount = scope.Length };
+
+            frame.Reset();
+
+            for (int i = 0; i < scope.Length; i++)
+            {
+                await Assert.That(frame.LocalScope[i].IsActive).IsFalse().ConfigureAwait(false);
+                await Assert.That(frame.LocalScope[i].Value.IsNil).IsTrue().ConfigureAwait(false);
+            }
+
+            await Assert.That(frame.LocalScopeClearCount).IsLessThan(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ManualFrameResetKeepsDebugLocalsNil()
         {
             Script script = new(CoreModulePresets.Complete);
