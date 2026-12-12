@@ -81,8 +81,8 @@ misses driven by reference `load` variance.
   (`OperationsUseVersionedIndexingAndLength`,
   `GenericForClosingValueFollowsLexicalExitOrder`).
 - `python3 scripts/benchmarks/measure-a6-exit.py --target-seconds 0.5 --passes 3`
-  — full-suite allocations 426,870–432,940 B/op (7.34–7.45x below baseline);
-  report at `artifacts/a6-exit/session278-final-all.md`.
+  — full-suite allocations 429,636–432,940 B/op (7.34–7.40x below baseline);
+  report at `artifacts/a6-exit/session278-final3-all.md`.
 - `./scripts/packaging/build-unity-package.sh` — netstandard2.1 package builds.
 - fib(30), Hanoi, and `TableStringKeyLookup` CPU pairs are within host noise; the
   change is compile-side and adds no new dispatch branch for non-index opcodes.

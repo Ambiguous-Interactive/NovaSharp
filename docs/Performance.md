@@ -136,11 +136,11 @@ Fresh engine plus cache-disabled compile per operation, compared with the
 
 | Version | NovaSharp B/op | Baseline B/op | Reduction | Gate |
 | ------- | -------------: | ------------: | --------: | ---- |
-| 5.1     |        427,681 |     3,179,074 |     7.43x | PASS |
-| 5.2     |        426,870 |     3,179,074 |     7.45x | PASS |
-| 5.3     |        427,538 |     3,179,074 |     7.44x | PASS |
+| 5.1     |        430,476 |     3,179,074 |     7.39x | PASS |
+| 5.2     |        429,636 |     3,179,074 |     7.40x | PASS |
+| 5.3     |        430,340 |     3,179,074 |     7.39x | PASS |
 | 5.4     |        432,940 |     3,179,074 |     7.34x | PASS |
-| 5.5     |        429,908 |     3,179,074 |     7.39x | PASS |
+| 5.5     |        432,700 |     3,179,074 |     7.35x | PASS |
 
 Session 278 compacted `Instruction` from 96 to 88 bytes (the read-index string
 hash moves into the unused `NumVal2` operand) and stored identifier error-token
@@ -152,7 +152,7 @@ within host noise.
 
 ### Verdict
 
-The cold-load allocation gate passes at 7.39–7.45x. The string gate has one
+The cold-load allocation gate passes at 7.34–7.40x. The string gate has one
 borderline miss (`StringMixed` 3.02x on 5.4); the cold-load time gate passes on
 5.1/5.2 (9.58x/8.89x) and remains open on 5.3–5.5 (`Large` 11.3–13.9x native).
 The measured bottleneck is the per-compile object graph: about 1,100 88-byte
