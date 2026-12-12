@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797050395425,
+  "lastUpdate": 1797059148353,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -11038,6 +11038,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 303.089,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5bc23763cb5f13f7029a4f6d4bd46b42e6242885",
+          "message": "perf: keep owned expression lists instead of copying pooled ones (#401) (#410)\n\n## Summary\n\n- `Expression.ExprList`/`ExprListAfterFirstExpr` built an AST-owned list\nby renting a pooled `List<Expression>`, filling it, copying it into a\nsecond list, and returning the pooled one. The AST keeps the result for\nthe chunk lifetime, so the pooled instance could never come back; the\nrent/copy/clear/return (including a process-wide pool lock per list) was\npure overhead.\n- The owned list is now allocated directly with capacity 4. No behavior,\nAPI, bytecode, parser, or fixture changes.\n- Prototyped the `BeginFn`/`Args` entry fusion from #408 in the same\nsession and reverted it: paired CPU A/B was noise (tiered fib −0.3%,\n+0.0%, +2.4%, −0.1%; Hanoi mixed; non-tiered mixed). The remaining\n`ExecArgs` samples are the parameter copy itself, which moving to\n`BeginFn` does not remove. #408 will be closed as not planned with the\nmeasurement in `progress/session-277-cold-compile-expression-lists.md`.\n- Filed #409 for the next measured cold-load lever: `Instruction`\nobjects are 31–35% of `Large` cold-load allocations.\n\n## Measurements\n\n`scratch/A6Probe` `Large` corpus, cache-disabled, 500 compiles/process,\nalternating `main` and branch binaries in one session (host load 12–22;\npaired deltas only):\n\n| Pair | Lua 5.4 base | 5.4 branch | Δ | Lua 5.1 base | 5.1 branch | Δ |\n| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| 1 | 712.0 µs | 684.6 µs | −3.9% | 693.3 µs | 628.2 µs | −9.4% |\n| 2 | 664.2 µs | 622.8 µs | −6.2% | 645.8 µs | 634.6 µs | −1.7% |\n| 3 | 689.2 µs | 631.2 µs | −8.4% | 653.2 µs | 649.4 µs | −0.6% |\n| 4 | 681.1 µs | 639.4 µs | −6.1% | 692.8 µs | 643.6 µs | −7.1% |\n| Median | | | **−6.2%** | | | **−4.4%** |\n\nAllocated bytes: 349,482 → 342,546 B/load on 5.4 and 350,578 → 343,642\nB/load on 5.1 (−2.0% each).\n\nOfficial A6 driver, same session, `--native-versions 5.4\n--target-seconds 0.5 --passes 3`, base worktree vs branch:\n\n| Build | Reference Lua µs/load | NovaSharp µs/load | Ratio | Gate |\n| --- | ---: | ---: | ---: | --- |\n| `main` worktree | 56.40 | 606.73 | 10.76x | MISS |\n| branch | 57.71 | 542.17 | 9.17x | PASS |\n\nAn earlier branch capture was 579.58 µs (10.09x), so 5.4 sits on the\ngate; 5.1/5.2 pass. Lua 5.3 (699.55 µs, 15.02x) and 5.5 (639.85 µs,\n12.35x) remain misses and need #409.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — 0 warnings.\n- `./scripts/test/quick.sh --full` — 17,058 passed, 0 failed.\n- Lua corpus: 5.1 (1111/1111 comparable), 5.2 (908/908), 5.3\n(1098/1098), 5.5 (1278/1278) match. 5.4 shows only the two known\ndevcontainer 5.4.4 reference artifacts\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`); NovaSharp output is\nunchanged from the pre-session capture.\n- `./scripts/packaging/build-unity-package.sh` — netstandard2.1 package\nbuilds.\n- Regression coverage added:\n`ParserTUnitTests.ExpressionListsPreserveOrderBeyondInitialCapacity`\n(all Lua versions) plus\n`ParserTUnitTests/ExpressionListsPreserveOrderBeyondInitialCapacity.lua`;\nreference Lua 5.1–5.5 print `10 20 30 40 50 60`, and the corpus\nextractor reports 2,222 snippets (was 2,221).\n- Runtime fib/Hanoi are compile-unaffected; the one-result allocation\ngate and full suite passed.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (0 warnings)\n- [x] `bash ./scripts/dev/pre-commit.sh` (formatting, PLAN hygiene,\nnaming/spelling, skill index, Markdown)\n\n## Checklist\n\n- [x] Updated `PLAN.md` (A5 #408 rejection, A6 5.4 pass / 5.3–5.5\nresidual) and added\n`progress/session-277-cold-compile-expression-lists.md`.\n- [x] No helper scripts changed.\n- [x] Exact local verification commands and results listed above.\n- [ ] PR CI pending; will monitor and fix any failure before merge.\n- [ ] Benchmark comparison/Lua comparison comments will be reviewed when\nCI posts them.",
+          "timestamp": "2026-12-11T23:00:31-08:00",
+          "tree_id": "de18f850fca23ea9c35cf33340762364c2b902bf",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/5bc23763cb5f13f7029a4f6d4bd46b42e6242885"
+        },
+        "date": 1797059147814,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 178.725,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 208.221,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 209.091,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 289.633,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 322.398,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 323.139,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 338.66,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 381.162,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 377.13,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 356.482,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 420.152,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 429.749,
             "unit": "ns",
             "extra": ""
           }
