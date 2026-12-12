@@ -46,7 +46,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// </summary>
         public override void Compile(ByteCode bc)
         {
-            Instruction meta = bc.EmitMeta("<chunk-root>", OpCodeMetadataType.ChunkEntrypoint);
+            InstructionRef meta = bc.EmitMeta("<chunk-root>", OpCodeMetadataType.ChunkEntrypoint);
             int metaip = bc.GetJumpPointForLastInstruction();
 
             bc.EmitBeginFn(_stackFrame);

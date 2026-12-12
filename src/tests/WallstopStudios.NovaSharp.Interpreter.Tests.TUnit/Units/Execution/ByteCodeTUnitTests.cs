@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using System.Collections.Generic;
     using System.Globalization;
     using System.IO;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -36,14 +37,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             using (byteCode.EnterSource(sourceRef))
             {
-                Instruction first = byteCode.EmitNop("first");
+                InstructionRef first = byteCode.EmitNop("first");
                 await Assert
                     .That(first.SourceCodeRef)
                     .IsSameReferenceAs(sourceRef)
                     .ConfigureAwait(false);
             }
 
-            Instruction second = byteCode.EmitNop("second");
+            InstructionRef second = byteCode.EmitNop("second");
             await Assert.That(second.SourceCodeRef is null).IsTrue().ConfigureAwait(false);
         }
 
@@ -203,7 +204,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             ByteCode byteCode = new(new Script());
 
-            Instruction instruction = byteCode.EmitInvalid("unsupported");
+            InstructionRef instruction = byteCode.EmitInvalid("unsupported");
 
             await Assert.That(instruction.OpCode).IsEqualTo(OpCode.Invalid).ConfigureAwait(false);
             await Assert.That(instruction.Name).IsEqualTo("unsupported").ConfigureAwait(false);
@@ -214,7 +215,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             ByteCode byteCode = new(new Script());
 
-            Instruction instruction = byteCode.EmitLiteral(LuaValue.Nil);
+            InstructionRef instruction = byteCode.EmitLiteral(LuaValue.Nil);
 
             await Assert.That(instruction.Value.IsNil).IsTrue().ConfigureAwait(false);
         }
@@ -230,9 +231,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             ByteCode byteCode = new(new Script(version));
             LuaValue index = LuaValue.NewString("before");
 
-            Instruction instruction = byteCode.EmitIndex(index);
-            Instruction absent = byteCode.EmitIndex();
-            Instruction explicitNil = byteCode.EmitIndex(LuaValue.Nil);
+            InstructionRef instruction = byteCode.EmitIndex(index);
+            InstructionRef absent = byteCode.EmitIndex();
+            InstructionRef explicitNil = byteCode.EmitIndex(LuaValue.Nil);
 
             await Assert.That(instruction.HasValue).IsTrue().ConfigureAwait(false);
             await Assert.That(instruction.Value.String).IsEqualTo("before").ConfigureAwait(false);
@@ -253,9 +254,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             ByteCode byteCode = new(new Script(version));
             LuaValue index = LuaValue.NewString("before");
 
-            Instruction instruction = byteCode.EmitIndexSet(stackofs: 0, tupleidx: 0, index: index);
-            Instruction absent = byteCode.EmitIndexSet(stackofs: 0, tupleidx: 0);
-            Instruction explicitNil = byteCode.EmitIndexSet(
+            InstructionRef instruction = byteCode.EmitIndexSet(
+                stackofs: 0,
+                tupleidx: 0,
+                index: index
+            );
+            InstructionRef absent = byteCode.EmitIndexSet(stackofs: 0, tupleidx: 0);
+            InstructionRef explicitNil = byteCode.EmitIndexSet(
                 stackofs: 0,
                 tupleidx: 0,
                 index: LuaValue.Nil
@@ -279,18 +284,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             ByteCode byteCode = new(new Script(version));
             LuaValue payload = LuaValue.NewString("before");
 
-            Instruction instruction = byteCode.EmitMeta(
+            InstructionRef instruction = byteCode.EmitMeta(
                 "chunk",
                 OpCodeMetadataType.ChunkEntrypoint,
                 payload
             );
-            Instruction absent = byteCode.EmitMeta("chunk", OpCodeMetadataType.ChunkEntrypoint);
-            Instruction explicitNil = byteCode.EmitMeta(
+            InstructionRef absent = byteCode.EmitMeta("chunk", OpCodeMetadataType.ChunkEntrypoint);
+            InstructionRef explicitNil = byteCode.EmitMeta(
                 "chunk",
                 OpCodeMetadataType.ChunkEntrypoint,
                 LuaValue.Nil
             );
-            Instruction explicitVoid = byteCode.EmitMeta(
+            InstructionRef explicitVoid = byteCode.EmitMeta(
                 "chunk",
                 OpCodeMetadataType.ChunkEntrypoint,
                 LuaValue.Void
@@ -331,7 +336,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .IsEqualTo(OpCode.Index)
                 .ConfigureAwait(false);
             await Assert
-                .That(byteCode.Code[^1].Value.String)
+                .That(byteCode.GetLastInstruction().Value.String)
                 .IsEqualTo("globalValue")
                 .ConfigureAwait(false);
         }
@@ -407,7 +412,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(setter.OpCode).IsEqualTo(OpCode.IndexSet).ConfigureAwait(false);
             await Assert.That(setter.NumVal).IsEqualTo(1).ConfigureAwait(false);
             await Assert.That(setter.NumVal2).IsEqualTo(2).ConfigureAwait(false);
-            await Assert.That(setter.Value.String).IsEqualTo("globalValue").ConfigureAwait(false);
+            await Assert
+                .That(byteCode.GetLastInstruction().Value.String)
+                .IsEqualTo("globalValue")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -573,7 +581,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             frame.DebugSymbols.Add(SymbolRef.Local("a", 0));
             frame.DebugSymbols.Add(SymbolRef.Local("b", 1));
 
-            Instruction instruction = byteCode.EmitBeginFn(frame);
+            InstructionRef instruction = byteCode.EmitBeginFn(frame);
 
             await Assert.That(instruction.OpCode).IsEqualTo(OpCode.BeginFn).ConfigureAwait(false);
             await Assert
@@ -596,7 +604,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaCompatibilityVersion version
         )
         {
-            Instruction instruction = new ByteCode(new Script()).EmitTblInitI(lastpos: true);
+            InstructionRef instruction = new ByteCode(new Script()).EmitTblInitI(lastpos: true);
             await Assert.That(instruction.OpCode).IsEqualTo(OpCode.TblInitI).ConfigureAwait(false);
             await Assert.That(instruction.NumVal).IsEqualTo(1).ConfigureAwait(false);
         }
@@ -611,7 +619,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaCompatibilityVersion version
         )
         {
-            Instruction instruction = new ByteCode(new Script()).EmitTblInitI(lastpos: false);
+            InstructionRef instruction = new ByteCode(new Script()).EmitTblInitI(lastpos: false);
             await Assert.That(instruction.OpCode).IsEqualTo(OpCode.TblInitI).ConfigureAwait(false);
             await Assert.That(instruction.NumVal).IsEqualTo(0).ConfigureAwait(false);
         }
@@ -687,7 +695,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         )
         {
             ByteCode byteCode = new(new Script());
-            Instruction instruction = byteCode.EmitIndex(
+            InstructionRef instruction = byteCode.EmitIndex(
                 LuaValue.NewString("name"),
                 isNameIndex,
                 isExpList
@@ -704,7 +712,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         )
         {
             ByteCode byteCode = new(new Script());
-            Instruction instruction = byteCode.EmitIndexSet(
+            InstructionRef instruction = byteCode.EmitIndexSet(
                 stackofs: 1,
                 tupleidx: 2,
                 index: LuaValue.NewString("idx"),
@@ -716,6 +724,104 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(instruction.NumVal).IsEqualTo(1).ConfigureAwait(false);
             await Assert.That(instruction.NumVal2).IsEqualTo(2).ConfigureAwait(false);
             await Assert.That(instruction.Value.String).IsEqualTo("idx").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Guards the compact-instruction budget: the old class cost 88 bytes per instruction on
+        /// a 64-bit runtime. The value layout plus literal pool must stay within 60% of the old
+        /// class storage so <c>Large</c> cold loads shrink by at least 40%, and the platform
+        /// size estimate used by memory statistics must match the runtime layout.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        public async Task InstructionStorageStaysWithinFortyEightBytes()
+        {
+            await Assert
+                .That(Unsafe.SizeOf<Instruction>())
+                .IsLessThanOrEqualTo(48)
+                .ConfigureAwait(false);
+            await Assert
+                .That(Unsafe.SizeOf<InstructionValue>())
+                .IsLessThanOrEqualTo(24)
+                .ConfigureAwait(false);
+            await Assert
+                .That(InstructionStore.InstructionSizeBytes)
+                .IsEqualTo(Unsafe.SizeOf<Instruction>())
+                .ConfigureAwait(false);
+            await Assert
+                .That(InstructionStore.ValueSizeBytes)
+                .IsEqualTo(Unsafe.SizeOf<InstructionValue>())
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Reproduces the <c>Large</c> instruction/value ratio and proves the paged store's
+        /// retained bytes are below 60% of the old 88-byte instruction objects plus their list
+        /// capacity. This is the local form of the issue's 40% instruction-byte gate.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        public async Task InstructionStorageRetainsLessThanSixtyPercentOfClassLayout()
+        {
+            const int instructionCount = 1110;
+            const int valueCount = 168;
+            const int oldListCapacity = 2048;
+            ByteCode byteCode = new(new Script());
+
+            for (int i = 0; i < valueCount; i++)
+            {
+                byteCode.EmitLiteral(LuaValue.NewNumber(i));
+            }
+
+            for (int i = valueCount; i < instructionCount; i++)
+            {
+                byteCode.EmitNop(comment: null);
+            }
+
+            long oldBytes = (instructionCount * 88L) + (oldListCapacity * IntPtr.Size);
+            long newBytes = byteCode.Code.GetEstimatedRetainedBytes();
+
+            await Assert
+                .That(byteCode.Code.Count)
+                .IsEqualTo(instructionCount)
+                .ConfigureAwait(false);
+            await Assert.That(newBytes).IsLessThan((long)(oldBytes * 0.6)).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Proves that appending never copies earlier instructions: a contiguous buffer that
+        /// doubles would allocate more than 88 bytes per appended instruction to grow and copy,
+        /// so the measured window must stay below that old per-instruction size.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        public async Task InstructionAppendsDoNotCopyExistingInstructions()
+        {
+            const int warmupCount = 1024;
+            const int measuredCount = 4096;
+
+            InstructionStore store = new();
+            for (int i = 0; i < warmupCount; i++)
+            {
+                store.Append(sourceRef: null);
+            }
+
+            store.GetReference(0).NumVal = 42;
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < measuredCount; i++)
+            {
+                store.Append(sourceRef: null);
+            }
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            await Assert
+                .That(store.Count)
+                .IsEqualTo(warmupCount + measuredCount)
+                .ConfigureAwait(false);
+            await Assert.That(store[0].NumVal).IsEqualTo(42).ConfigureAwait(false);
+            await Assert.That(allocated).IsLessThan(measuredCount * 88).ConfigureAwait(false);
         }
     }
 }

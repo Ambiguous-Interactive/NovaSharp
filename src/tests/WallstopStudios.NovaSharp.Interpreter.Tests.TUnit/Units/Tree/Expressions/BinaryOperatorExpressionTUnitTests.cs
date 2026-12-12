@@ -1832,7 +1832,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
                 "local value = 'a' .. 'b' .. 'c' .. 'd'; return value"
             );
 
-            List<Instruction> code = script.GetByteCodeForTests().Code;
+            InstructionStore code = script.GetByteCodeForTests().Code;
             int concatCount = 0;
             for (int i = 0; i < code.Count; i++)
             {

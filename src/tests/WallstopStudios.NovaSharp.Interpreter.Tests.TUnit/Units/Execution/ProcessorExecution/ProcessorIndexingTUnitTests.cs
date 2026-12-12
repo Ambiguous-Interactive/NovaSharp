@@ -29,13 +29,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             stack.Push(value);
             stack.Push(userdata);
 
-            Instruction instruction = new Instruction(SourceRef.GetClrLocation())
-            {
-                OpCode = OpCode.IndexSetN,
-                Value = LuaValue.NewString("missing"),
-                NumVal = 0,
-                NumVal2 = 0,
-            };
+            Instruction instruction = processor.CreateInstructionWithValueForTests(
+                OpCode.IndexSetN,
+                LuaValue.NewString("missing")
+            );
 
             ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 processor.ExecIndexSetForTests(instruction, 0)
@@ -59,11 +56,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             stack.Push(LuaValue.NewTable(table));
 
-            Instruction instruction = new Instruction(SourceRef.GetClrLocation())
-            {
-                OpCode = OpCode.IndexL,
-                Value = LuaValue.NewString("field"),
-            };
+            Instruction instruction = processor.CreateInstructionWithValueForTests(
+                OpCode.IndexL,
+                LuaValue.NewString("field")
+            );
 
             ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 processor.ExecIndexForTests(instruction, 0)
@@ -77,11 +73,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 new RejectingUserDataDescriptor()
             );
             stack.Push(legacyUserData);
-            Instruction legacyInstruction = new Instruction(SourceRef.GetClrLocation())
-            {
-                OpCode = OpCode.IndexN,
-                Value = LuaValue.NewString("legacy-nil"),
-            };
+            Instruction legacyInstruction = processor.CreateInstructionWithValueForTests(
+                OpCode.IndexN,
+                LuaValue.NewString("legacy-nil")
+            );
 
             processor.ExecIndexForTests(legacyInstruction, 0);
 
@@ -92,11 +87,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 new RejectingUserData(),
                 presenceDescriptor
             );
-            Instruction presenceInstruction = new Instruction(SourceRef.GetClrLocation())
-            {
-                OpCode = OpCode.IndexN,
-                Value = LuaValue.NewString("handled"),
-            };
+            Instruction presenceInstruction = processor.CreateInstructionWithValueForTests(
+                OpCode.IndexN,
+                LuaValue.NewString("handled")
+            );
             stack.Push(presenceUserData);
 
             processor.ExecIndexForTests(presenceInstruction, 0);
@@ -104,9 +98,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             await Assert.That(stack.Pop().IsVoid()).IsTrue();
 
             stack.Push(presenceUserData);
-            presenceInstruction.Value = LuaValue.NewString("missing");
+            Instruction missingInstruction = processor.CreateInstructionWithValueForTests(
+                OpCode.IndexN,
+                LuaValue.NewString("missing")
+            );
             ScriptRuntimeException missingException = ExpectException<ScriptRuntimeException>(() =>
-                processor.ExecIndexForTests(presenceInstruction, 0)
+                processor.ExecIndexForTests(missingInstruction, 0)
             );
 
             await Assert.That(missingException.Message).Contains("missing");

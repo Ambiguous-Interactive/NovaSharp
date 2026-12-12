@@ -14,7 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </content>
     internal sealed partial class Processor
     {
-        private void ClearBlockData(Instruction i, int instructionPtr = -1)
+        private void ClearBlockData(in Instruction i, int instructionPtr = -1)
         {
             CallStackItem stackframe = _executionStack.Peek();
 

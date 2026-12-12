@@ -49,7 +49,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         private readonly RuntimeScopeFrame _stackFrame;
         private readonly List<SymbolRef> _closure = new();
         private bool _hasVarArgs;
-        private Instruction _closureInstruction;
+        private InstructionRef _closureInstruction;
         private bool _closureSymbolListDirty;
 
         private readonly bool _usesGlobalEnv;
@@ -265,7 +265,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
 
             _closure.Add(symbol);
 
-            if (_closureInstruction != null)
+            if (_closureInstruction.IsValid)
             {
                 _closureSymbolListDirty = true;
             }
@@ -300,9 +300,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
 
             bc.PushSourceRef(_begin);
 
-            Instruction i = bc.EmitJump(OpCode.Jump, -1);
+            InstructionRef i = bc.EmitJump(OpCode.Jump, -1);
 
-            Instruction meta = bc.EmitMeta(funcName, OpCodeMetadataType.FunctionEntrypoint);
+            InstructionRef meta = bc.EmitMeta(funcName, OpCodeMetadataType.FunctionEntrypoint);
             int metaip = bc.GetJumpPointForLastInstruction();
 
             bc.EmitBeginFn(_stackFrame);
@@ -373,7 +373,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
 
         private void FlushClosureSymbolList()
         {
-            if (!_closureSymbolListDirty || _closureInstruction == null)
+            if (!_closureSymbolListDirty || !_closureInstruction.IsValid)
             {
                 return;
             }

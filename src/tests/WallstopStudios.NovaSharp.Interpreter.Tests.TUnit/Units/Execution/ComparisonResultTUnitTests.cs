@@ -53,7 +53,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 "
             );
 
-            List<Instruction> code = script.GetByteCodeForTests().Code;
+            InstructionStore code = script.GetByteCodeForTests().Code;
             bool visitedToBoolAfterComparison = false;
             bool visitedCNotAfterLessEq = false;
             foreach (int instructionPtr in debugger.Visited)

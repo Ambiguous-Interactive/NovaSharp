@@ -26,9 +26,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal class ByteCode : RefIdObject
     {
         /// <summary>
-        /// Gets the ordered list of instructions produced for the chunk.
+        /// Gets the ordered paged storage of instructions produced for the chunk.
         /// </summary>
-        public List<Instruction> Code { get; } = new();
+        public InstructionStore Code { get; } = new();
 
         /// <summary>
         /// Gets the script that owns this bytecode buffer.
@@ -118,14 +118,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (Code[i].OpCode == OpCode.Debug)
                 {
                     sb.Append("    ");
-                    sb.Append(Code[i].ToString());
+                    sb.Append(GetInstructionText(i));
                     sb.Append('\n');
                 }
                 else
                 {
                     sb.Append(i.ToString("X8", CultureInfo.InvariantCulture));
                     sb.Append("  ");
-                    sb.Append(Code[i].ToString());
+                    sb.Append(GetInstructionText(i));
                     sb.Append('\n');
                 }
             }
@@ -156,49 +156,227 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Gets the most recently appended instruction.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public Instruction GetLastInstruction()
+        public InstructionRef GetLastInstruction()
         {
-            return Code[^1];
+            return new InstructionRef(this, Code.Count - 1);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private Instruction AppendInstruction(Instruction c)
+        /// <summary>
+        /// Gets a copy of the instruction at the specified index.
+        /// </summary>
+        internal Instruction GetInstruction(int index)
         {
-            Code.Add(c);
-            return c;
+            if ((uint)index >= (uint)Code.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            return Code[index];
+        }
+
+        /// <summary>
+        /// Sets the primary numeric operand of the instruction at the specified index.
+        /// </summary>
+        internal void SetNumVal(int index, int value)
+        {
+            Code.GetReference(index).NumVal = value;
+        }
+
+        /// <summary>
+        /// Sets the secondary numeric operand of the instruction at the specified index.
+        /// </summary>
+        internal void SetNumVal2(int index, int value)
+        {
+            Code.GetReference(index).NumVal2 = value;
+        }
+
+        /// <summary>
+        /// Sets the symbol list operand of the instruction at the specified index.
+        /// </summary>
+        internal void SetSymbolList(int index, SymbolRef[] value)
+        {
+            Code.GetReference(index).SymbolList = value;
+        }
+
+        /// <summary>
+        /// Sets the source reference of the instruction at the specified index.
+        /// </summary>
+        internal void SetSourceCodeRef(int index, SourceRef value)
+        {
+            Code.GetReference(index).SourceCodeRef = value;
+        }
+
+        /// <summary>
+        /// Gets the literal operand carried by the instruction at the specified index.
+        /// </summary>
+        internal LuaValue GetInstructionValue(int index)
+        {
+            return Code.GetValue(index);
+        }
+
+        /// <summary>
+        /// Gets the precomputed string hash for the instruction's literal operand, or <c>-1</c>.
+        /// </summary>
+        internal int GetInstructionStringKeyHash(int index)
+        {
+            Instruction instruction = GetInstruction(index);
+
+            if (!instruction.HasValue || !IsIndexingOpCode(instruction.OpCode))
+            {
+                return -1;
+            }
+
+            LuaValue value = Code.GetValue(index);
+
+            if (value.Type != DataType.String)
+            {
+                return -1;
+            }
+
+            return IsReadIndexOpCode(instruction.OpCode)
+                ? instruction.NumVal2
+                : TableStorage.ComputeStringHash(value.String);
+        }
+
+        private static bool IsReadIndexOpCode(OpCode opCode)
+        {
+            return opCode is OpCode.Index or OpCode.IndexN or OpCode.IndexL;
+        }
+
+        private static bool IsIndexingOpCode(OpCode opCode)
+        {
+            return opCode
+                is OpCode.Index
+                    or OpCode.IndexN
+                    or OpCode.IndexL
+                    or OpCode.IndexSet
+                    or OpCode.IndexSetN
+                    or OpCode.IndexSetL;
+        }
+
+        /// <summary>
+        /// Renders an instruction, including its literal operand, for dumps and debuggers.
+        /// </summary>
+        internal string GetInstructionText(int index)
+        {
+            Instruction instruction = GetInstruction(index);
+            return instruction.HasValue
+                ? instruction.ToString(Code.GetValue(index))
+                : instruction.ToString();
+        }
+
+        /// <summary>
+        /// Writes the instruction at the specified index to the binary chunk format.
+        /// </summary>
+        internal void WriteInstructionBinary(
+            BinaryWriter wr,
+            int index,
+            int baseAddress,
+            Dictionary<SymbolRef, int> symbolMap
+        )
+        {
+            Instruction instruction = GetInstruction(index);
+            instruction.WriteBinary(wr, baseAddress, symbolMap, Code.GetValue(index));
+        }
+
+        /// <summary>
+        /// Reads one instruction from the binary chunk format and appends it to this chunk.
+        /// </summary>
+        /// <returns>The index of the appended instruction.</returns>
+        internal int ReadInstructionBinary(
+            BinaryReader rd,
+            int baseAddress,
+            Table envTable,
+            SymbolRef[] deserializedSymbols,
+            SourceRef chunkRef
+        )
+        {
+            Instruction instruction = Instruction.ReadBinary(
+                chunkRef,
+                rd,
+                baseAddress,
+                envTable,
+                deserializedSymbols,
+                out LuaValue value,
+                out bool hasValue
+            );
+
+            ref Instruction slot = ref Code.Append(chunkRef);
+            slot = instruction;
+
+            if (hasValue)
+            {
+                slot.ValueIndex = Code.AddValue(value);
+
+                if (IsReadIndexOpCode(instruction.OpCode) && value.Type == DataType.String)
+                {
+                    slot.NumVal2 = TableStorage.ComputeStringHash(value.String);
+                }
+            }
+
+            return Code.Count - 1;
+        }
+
+        /// <summary>
+        /// Appends an instruction and returns a stable handle for later patching.
+        /// </summary>
+        private InstructionRef AppendInstruction(
+            OpCode opCode,
+            int numVal = 0,
+            int numVal2 = 0,
+            string name = null,
+            SymbolRef symbol = null,
+            SymbolRef[] symbolList = null,
+            LuaValue value = default,
+            bool hasValue = false
+        )
+        {
+            ref Instruction instruction = ref Code.Append(_currentSourceRef);
+            instruction.OpCode = opCode;
+            instruction.NumVal = numVal;
+            instruction.NumVal2 = numVal2;
+            instruction.Name = name;
+            instruction.Symbol = symbol;
+            instruction.SymbolList = symbolList;
+
+            if (hasValue)
+            {
+                instruction.ValueIndex = Code.AddValue(value);
+
+                if (IsReadIndexOpCode(opCode) && value.Type == DataType.String)
+                {
+                    instruction.NumVal2 = TableStorage.ComputeStringHash(value.String);
+                }
+            }
+
+            return new InstructionRef(this, Code.Count - 1);
         }
 
         /// <summary>
         /// Emits a no-op instruction, typically used for breakpoints or placeholders.
         /// </summary>
         /// <param name="comment">Friendly name rendered in disassembly.</param>
-        public Instruction EmitNop(string comment)
+        public InstructionRef EmitNop(string comment)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Nop, Name = comment }
-            );
+            return AppendInstruction(OpCode.Nop, name: comment);
         }
 
         /// <summary>
         /// Emits the invalid opcode for guard paths that should never execute.
         /// </summary>
         /// <param name="type">Reason the code path is invalid.</param>
-        public Instruction EmitInvalid(string type)
+        public InstructionRef EmitInvalid(string type)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Invalid, Name = type }
-            );
+            return AppendInstruction(OpCode.Invalid, name: type);
         }
 
         /// <summary>
         /// Emits a pop instruction that removes the specified number of values from the stack.
         /// </summary>
         /// <param name="num">Values to pop.</param>
-        public Instruction EmitPop(int num = 1)
+        public InstructionRef EmitPop(int num = 1)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Pop, NumVal = num }
-            );
+            return AppendInstruction(OpCode.Pop, numVal: num);
         }
 
         /// <summary>
@@ -208,14 +386,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="debugName">Name describing the call site for debugging.</param>
         public void EmitCall(int argCount, string debugName)
         {
-            AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Call,
-                    NumVal = argCount,
-                    Name = debugName,
-                }
-            );
+            AppendInstruction(OpCode.Call, numVal: argCount, name: debugName);
         }
 
         /// <summary>
@@ -225,24 +396,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="debugName">Name describing the call site.</param>
         public void EmitThisCall(int argCount, string debugName)
         {
-            AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.ThisCall,
-                    NumVal = argCount,
-                    Name = debugName,
-                }
-            );
+            AppendInstruction(OpCode.ThisCall, numVal: argCount, name: debugName);
         }
 
         /// <summary>
         /// Emits a literal value (number/string/table/function/etc.).
         /// </summary>
-        public Instruction EmitLiteral(LuaValue value)
+        public InstructionRef EmitLiteral(LuaValue value)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Literal, Value = value }
-            );
+            return AppendInstruction(OpCode.Literal, value: value, hasValue: true);
         }
 
         /// <summary>
@@ -251,50 +413,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="jumpOpCode">The conditional/unconditional jump opcode.</param>
         /// <param name="idx">Jump destination index.</param>
         /// <param name="optPar">Optional parameter (e.g., tuple size).</param>
-        public Instruction EmitJump(OpCode jumpOpCode, int idx, int optPar = 0)
+        public InstructionRef EmitJump(OpCode jumpOpCode, int idx, int optPar = 0)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = jumpOpCode,
-                    NumVal = idx,
-                    NumVal2 = optPar,
-                }
-            );
+            return AppendInstruction(jumpOpCode, numVal: idx, numVal2: optPar);
         }
 
         /// <summary>
         /// Emits a tuple construction instruction that aggregates multiple stack values.
         /// </summary>
         /// <param name="cnt">Number of values in the tuple.</param>
-        public Instruction EmitMkTuple(int cnt)
+        public InstructionRef EmitMkTuple(int cnt)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.MkTuple, NumVal = cnt }
-            );
+            return AppendInstruction(OpCode.MkTuple, numVal: cnt);
         }
 
         /// <summary>
         /// Emits a unary/binary operator opcode and applies the Lua boolean semantics when needed.
         /// </summary>
         /// <param name="opcode">Operator opcode.</param>
-        public Instruction EmitOperator(OpCode opcode)
+        public InstructionRef EmitOperator(OpCode opcode)
         {
-            Instruction i = AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = opcode }
-            );
+            InstructionRef instruction = AppendInstruction(opcode);
 
             if (opcode == OpCode.LessEq)
             {
-                AppendInstruction(new Instruction(_currentSourceRef) { OpCode = OpCode.CNot });
+                AppendInstruction(OpCode.CNot);
             }
 
             if (opcode == OpCode.Eq || opcode == OpCode.Less)
             {
-                AppendInstruction(new Instruction(_currentSourceRef) { OpCode = OpCode.ToBool });
+                AppendInstruction(OpCode.ToBool);
             }
 
-            return i;
+            return instruction;
         }
 
         [Conditional("EmitDebug_OPS")]
@@ -304,13 +455,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="str">Debug description.</param>
         public void EmitDebug(string str)
         {
-            AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Debug,
-                    Name = str.Substring(0, Math.Min(32, str.Length)),
-                }
-            );
+            AppendInstruction(OpCode.Debug, name: str.Substring(0, Math.Min(32, str.Length)));
         }
 
         /// <summary>
@@ -327,13 +472,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Enter,
-                    NumVal = runtimeScopeBlock.From,
-                    NumVal2 = runtimeScopeBlock.ToInclusive,
-                    SymbolList = runtimeScopeBlock.ToBeClosed,
-                }
+                OpCode.Enter,
+                numVal: runtimeScopeBlock.From,
+                numVal2: runtimeScopeBlock.ToInclusive,
+                symbolList: runtimeScopeBlock.ToBeClosed
             );
         }
 
@@ -350,13 +492,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Leave,
-                    NumVal = runtimeScopeBlock.From,
-                    NumVal2 = runtimeScopeBlock.To,
-                    SymbolList = runtimeScopeBlock.ToBeClosed,
-                }
+                OpCode.Leave,
+                numVal: runtimeScopeBlock.From,
+                numVal2: runtimeScopeBlock.To,
+                symbolList: runtimeScopeBlock.ToBeClosed
             );
         }
 
@@ -372,13 +511,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Exit,
-                    NumVal = runtimeScopeBlock.From,
-                    NumVal2 = runtimeScopeBlock.ToInclusive,
-                    SymbolList = runtimeScopeBlock.ToBeClosed,
-                }
+                OpCode.Exit,
+                numVal: runtimeScopeBlock.From,
+                numVal2: runtimeScopeBlock.ToInclusive,
+                symbolList: runtimeScopeBlock.ToBeClosed
             );
         }
 
@@ -418,13 +554,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Clean,
-                    NumVal = first,
-                    NumVal2 = lastInclusive,
-                    SymbolList = Array.Empty<SymbolRef>(),
-                }
+                OpCode.Clean,
+                numVal: first,
+                numVal2: lastInclusive,
+                symbolList: Array.Empty<SymbolRef>()
             );
         }
 
@@ -433,36 +566,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <param name="symbols">Captured symbols.</param>
         /// <param name="jmpnum">Index to the function body.</param>
-        public Instruction EmitClosure(SymbolRef[] symbols, int jmpnum)
+        public InstructionRef EmitClosure(SymbolRef[] symbols, int jmpnum)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Closure,
-                    SymbolList = symbols,
-                    NumVal = jmpnum,
-                }
-            );
+            return AppendInstruction(OpCode.Closure, numVal: jmpnum, symbolList: symbols);
         }
 
         /// <summary>
         /// Emits the Args instruction to describe captured symbols or explicit arguments.
         /// </summary>
-        public Instruction EmitArgs(params SymbolRef[] symbols)
+        public InstructionRef EmitArgs(params SymbolRef[] symbols)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Args, SymbolList = symbols }
-            );
+            return AppendInstruction(OpCode.Args, symbolList: symbols);
         }
 
         /// <summary>
         /// Emits a return opcode with the specified number of values.
         /// </summary>
-        public Instruction EmitRet(int retvals)
+        public InstructionRef EmitRet(int retvals)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Ret, NumVal = retvals }
-            );
+            return AppendInstruction(OpCode.Ret, numVal: retvals);
         }
 
         /// <summary>
@@ -475,53 +597,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="clearToInclusive">The last slot of the loop scope for the fused form, in
         /// which the instruction itself clears the scope between iterations; <c>-1</c> when
         /// explicit <c>Leave</c>/<c>Enter</c> instructions manage the scope.</param>
-        public Instruction EmitForLoop(int loopTop, SymbolRef controlVariable, int clearToInclusive)
+        public InstructionRef EmitForLoop(
+            int loopTop,
+            SymbolRef controlVariable,
+            int clearToInclusive
+        )
         {
             return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.ForLoop,
-                    NumVal = loopTop,
-                    NumVal2 = clearToInclusive,
-                    Symbol = controlVariable,
-                }
+                OpCode.ForLoop,
+                numVal: loopTop,
+                numVal2: clearToInclusive,
+                symbol: controlVariable
             );
         }
 
         /// <summary>
-        /// Emits the loop-preparation opcode used by numeric for loops, after the limit,
-        /// step, and index expressions have been pushed and converted to numbers.
+        /// Emits the loop-preparation opcode used by numeric for loops, after the limit, step,
+        /// and index expressions have been pushed and converted to numbers.
         /// </summary>
-        public Instruction EmitForPrep()
+        public InstructionRef EmitForPrep()
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.ForPrep }
-            );
+            return AppendInstruction(OpCode.ForPrep);
         }
 
         /// <summary>
         /// Emits a new table allocation instruction.
         /// </summary>
         /// <param name="shared">Whether the table is shared with nested closures.</param>
-        public Instruction EmitNewTable(bool shared)
+        public InstructionRef EmitNewTable(bool shared)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.NewTable,
-                    NumVal = shared ? 1 : 0,
-                }
-            );
+            return AppendInstruction(OpCode.NewTable, numVal: shared ? 1 : 0);
         }
 
         /// <summary>
         /// Emits the iteration preparation opcode for generic for loops.
         /// </summary>
-        public Instruction EmitIterPrep()
+        public InstructionRef EmitIterPrep()
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.IterPrep }
-            );
+            return AppendInstruction(OpCode.IterPrep);
         }
 
         /// <summary>
@@ -532,9 +645,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="debugName">Name describing the call site in diagnostics.</param>
         public void EmitIterCall(string debugName)
         {
-            AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.IterCall, Name = debugName }
-            );
+            AppendInstruction(OpCode.IterCall, name: debugName);
         }
 
         /// <summary>
@@ -544,16 +655,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <param name="variables">The loop's variables, in declaration order.</param>
         /// <returns>The emitted instruction.</returns>
-        public Instruction EmitIterLoop(SymbolRef[] variables)
+        public InstructionRef EmitIterLoop(SymbolRef[] variables)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.IterLoop,
-                    NumVal = -1,
-                    SymbolList = variables,
-                }
-            );
+            return AppendInstruction(OpCode.IterLoop, numVal: -1, symbolList: variables);
         }
 
         /// <summary>
@@ -561,16 +665,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <param name="funcName">Name of the helper.</param>
         /// <param name="metaType">Metadata category.</param>
-        public Instruction EmitMeta(string funcName, OpCodeMetadataType metaType)
+        public InstructionRef EmitMeta(string funcName, OpCodeMetadataType metaType)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Meta,
-                    Name = funcName,
-                    NumVal2 = (int)metaType,
-                }
-            );
+            return AppendInstruction(OpCode.Meta, numVal2: (int)metaType, name: funcName);
         }
 
         /// <summary>
@@ -579,16 +676,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="funcName">Name of the helper.</param>
         /// <param name="metaType">Metadata category.</param>
         /// <param name="value">Payload carried by the instruction.</param>
-        public Instruction EmitMeta(string funcName, OpCodeMetadataType metaType, LuaValue value)
+        public InstructionRef EmitMeta(string funcName, OpCodeMetadataType metaType, LuaValue value)
         {
             return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Meta,
-                    Name = funcName,
-                    NumVal2 = (int)metaType,
-                    Value = value,
-                }
+                OpCode.Meta,
+                numVal2: (int)metaType,
+                name: funcName,
+                value: value,
+                hasValue: true
             );
         }
 
@@ -596,25 +691,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Emits the BeginFn opcode, supplying the debug symbols captured for the compiled function.
         /// </summary>
         /// <param name="stackFrame">Frame describing locals and to-be-closed vars.</param>
-        public Instruction EmitBeginFn(RuntimeScopeFrame stackFrame)
+        public InstructionRef EmitBeginFn(RuntimeScopeFrame stackFrame)
         {
             return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.BeginFn,
-                    SymbolList = stackFrame.DebugSymbols.ToArray(),
-                    NumVal = stackFrame.Count,
-                    NumVal2 = stackFrame.ToFirstBlock,
-                }
+                OpCode.BeginFn,
+                numVal: stackFrame.Count,
+                numVal2: stackFrame.ToFirstBlock,
+                symbolList: stackFrame.DebugSymbols.ToArray()
             );
         }
 
         /// <summary>
         /// Emits a scalar marker indicating the stack holds exactly one value (normalizing tuples).
         /// </summary>
-        public Instruction EmitScalar()
+        public InstructionRef EmitScalar()
         {
-            return AppendInstruction(new Instruction(_currentSourceRef) { OpCode = OpCode.Scalar });
+            return AppendInstruction(OpCode.Scalar);
         }
 
         /// <summary>
@@ -630,22 +722,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 case SymbolRefType.Global:
                     EmitLoad(sym.EnvironmentRef);
                     AppendInstruction(
-                        new Instruction(_currentSourceRef)
-                        {
-                            OpCode = OpCode.Index,
-                            Value = LuaValue.NewString(sym.NameValue),
-                        }
+                        OpCode.Index,
+                        value: LuaValue.NewString(sym.NameValue),
+                        hasValue: true
                     );
                     return 2;
                 case SymbolRefType.Local:
-                    AppendInstruction(
-                        new Instruction(_currentSourceRef) { OpCode = OpCode.Local, Symbol = sym }
-                    );
+                    AppendInstruction(OpCode.Local, symbol: sym);
                     return 1;
                 case SymbolRefType.UpValue:
-                    AppendInstruction(
-                        new Instruction(_currentSourceRef) { OpCode = OpCode.UpValue, Symbol = sym }
-                    );
+                    AppendInstruction(OpCode.UpValue, symbol: sym);
                     return 1;
                 default:
                     throw new InternalErrorException("Unexpected symbol type : {0}", sym);
@@ -666,36 +752,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 case SymbolRefType.Global:
                     EmitLoad(sym.EnvironmentRef);
                     AppendInstruction(
-                        new Instruction(_currentSourceRef)
-                        {
-                            OpCode = OpCode.IndexSet,
-                            Symbol = sym,
-                            NumVal = stackofs,
-                            NumVal2 = tupleidx,
-                            Value = LuaValue.NewString(sym.NameValue),
-                        }
+                        OpCode.IndexSet,
+                        numVal: stackofs,
+                        numVal2: tupleidx,
+                        symbol: sym,
+                        value: LuaValue.NewString(sym.NameValue),
+                        hasValue: true
                     );
                     return 2;
                 case SymbolRefType.Local:
                     AppendInstruction(
-                        new Instruction(_currentSourceRef)
-                        {
-                            OpCode = OpCode.StoreLcl,
-                            Symbol = sym,
-                            NumVal = stackofs,
-                            NumVal2 = tupleidx,
-                        }
+                        OpCode.StoreLcl,
+                        numVal: stackofs,
+                        numVal2: tupleidx,
+                        symbol: sym
                     );
                     return 1;
                 case SymbolRefType.UpValue:
                     AppendInstruction(
-                        new Instruction(_currentSourceRef)
-                        {
-                            OpCode = OpCode.StoreUpv,
-                            Symbol = sym,
-                            NumVal = stackofs,
-                            NumVal2 = tupleidx,
-                        }
+                        OpCode.StoreUpv,
+                        numVal: stackofs,
+                        numVal2: tupleidx,
+                        symbol: sym
                     );
                     return 1;
                 default:
@@ -706,26 +784,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Emits the table-initializer opcode for next-field appends.
         /// </summary>
-        public Instruction EmitTblInitN()
+        public InstructionRef EmitTblInitN()
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.TblInitN }
-            );
+            return AppendInstruction(OpCode.TblInitN);
         }
 
         /// <summary>
         /// Emits the table-initializer opcode for array-style writes.
         /// </summary>
         /// <param name="lastpos">True when this is the final array fill, enabling fast path cleanup.</param>
-        public Instruction EmitTblInitI(bool lastpos)
+        public InstructionRef EmitTblInitI(bool lastpos)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.TblInitI,
-                    NumVal = lastpos ? 1 : 0,
-                }
-            );
+            return AppendInstruction(OpCode.TblInitI, numVal: lastpos ? 1 : 0);
         }
 
         /// <summary>
@@ -733,7 +803,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <param name="isExpList">Whether the index was produced by an expression list.</param>
         /// <param name="baseName">Optional name of the base variable being indexed (for error messages).</param>
-        public Instruction EmitIndex(bool isExpList = false, string baseName = null)
+        public InstructionRef EmitIndex(bool isExpList = false, string baseName = null)
         {
             return EmitIndexCore(
                 LuaValue.Nil,
@@ -751,7 +821,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="isNameIndex">Whether the index is a string literal.</param>
         /// <param name="isExpList">Whether the index was produced by an expression list.</param>
         /// <param name="baseName">Optional name of the base variable being indexed.</param>
-        public Instruction EmitIndex(
+        public InstructionRef EmitIndex(
             LuaValue index,
             bool isNameIndex = false,
             bool isExpList = false,
@@ -761,7 +831,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return EmitIndexCore(index, hasIndex: true, isNameIndex, isExpList, baseName);
         }
 
-        private Instruction EmitIndexCore(
+        private InstructionRef EmitIndexCore(
             LuaValue index,
             bool hasIndex,
             bool isNameIndex,
@@ -783,13 +853,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 o = OpCode.Index;
             }
 
-            Instruction instruction = new(_currentSourceRef) { OpCode = o, Name = baseName };
-            if (hasIndex)
-            {
-                instruction.Value = index;
-            }
-
-            return AppendInstruction(instruction);
+            return AppendInstruction(o, name: baseName, value: index, hasValue: hasIndex);
         }
 
         /// <summary>
@@ -799,7 +863,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="tupleidx">Index within the tuple source.</param>
         /// <param name="isExpList">Whether the index was produced by an expression list.</param>
         /// <param name="baseName">Optional name of the base variable being indexed (for error messages).</param>
-        public Instruction EmitIndexSet(
+        public InstructionRef EmitIndexSet(
             int stackofs,
             int tupleidx,
             bool isExpList = false,
@@ -826,7 +890,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="isNameIndex">Whether the index is a string literal.</param>
         /// <param name="isExpList">Whether the index was produced by an expression list.</param>
         /// <param name="baseName">Optional name of the base variable being indexed.</param>
-        public Instruction EmitIndexSet(
+        public InstructionRef EmitIndexSet(
             int stackofs,
             int tupleidx,
             LuaValue index,
@@ -846,7 +910,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
-        private Instruction EmitIndexSetCore(
+        private InstructionRef EmitIndexSetCore(
             int stackofs,
             int tupleidx,
             LuaValue index,
@@ -870,30 +934,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 o = OpCode.IndexSet;
             }
 
-            Instruction instruction = new(_currentSourceRef)
-            {
-                OpCode = o,
-                NumVal = stackofs,
-                NumVal2 = tupleidx,
-                Name = baseName,
-            };
-            if (hasIndex)
-            {
-                instruction.Value = index;
-            }
-
-            return AppendInstruction(instruction);
+            return AppendInstruction(
+                o,
+                numVal: stackofs,
+                numVal2: tupleidx,
+                name: baseName,
+                value: index,
+                hasValue: hasIndex
+            );
         }
 
         /// <summary>
         /// Emits a copy instruction that duplicates the top n stack slots (used by vararg propagation).
         /// </summary>
         /// <param name="numval">Number of values to copy.</param>
-        public Instruction EmitCopy(int numval)
+        public InstructionRef EmitCopy(int numval)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef) { OpCode = OpCode.Copy, NumVal = numval }
-            );
+            return AppendInstruction(OpCode.Copy, numVal: numval);
         }
 
         /// <summary>
@@ -901,16 +958,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <param name="p1">First stack index.</param>
         /// <param name="p2">Second stack index.</param>
-        public Instruction EmitSwap(int p1, int p2)
+        public InstructionRef EmitSwap(int p1, int p2)
         {
-            return AppendInstruction(
-                new Instruction(_currentSourceRef)
-                {
-                    OpCode = OpCode.Swap,
-                    NumVal = p1,
-                    NumVal2 = p2,
-                }
-            );
+            return AppendInstruction(OpCode.Swap, numVal: p1, numVal2: p2);
         }
     }
 }

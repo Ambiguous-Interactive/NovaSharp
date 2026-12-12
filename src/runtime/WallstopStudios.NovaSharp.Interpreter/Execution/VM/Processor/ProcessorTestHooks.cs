@@ -278,6 +278,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Creates a standalone instruction carrying a literal operand for processor unit tests.
+        /// </summary>
+        internal Instruction CreateInstructionWithValueForTests(
+            OpCode opCode,
+            LuaValue value,
+            int numVal = 0,
+            int numVal2 = 0
+        )
+        {
+            ref Instruction instruction = ref _rootChunk.Code.Append(SourceRef.GetClrLocation());
+            instruction.OpCode = opCode;
+            instruction.NumVal = numVal;
+            instruction.NumVal2 = numVal2;
+            instruction.ValueIndex = _rootChunk.Code.AddValue(value);
+
+            if (
+                value.Type == DataType.String
+                && opCode is OpCode.Index or OpCode.IndexN or OpCode.IndexL
+            )
+            {
+                instruction.NumVal2 = TableStorage.ComputeStringHash(value.String);
+            }
+
+            return instruction;
+        }
+
+        /// <summary>
         /// Executes the INDEX opcode implementation for tests.
         /// </summary>
         internal void ExecIndexForTests(Instruction instruction, int instructionPtr)

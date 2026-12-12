@@ -18,10 +18,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     {
         private readonly ByteCode _rootChunk;
 
-        // The instruction list is assigned once from the root chunk and only appended to, so the
-        // VM loop and hot helpers can read it without re-walking the ByteCode property on every
-        // instruction dispatch.
-        private readonly List<Instruction> _code;
+        // The instruction storage is assigned once from the root chunk and only appended to, so
+        // the VM loop and hot helpers can read it without re-walking the ByteCode property on
+        // every instruction dispatch.
+        private readonly InstructionStore _code;
 
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;

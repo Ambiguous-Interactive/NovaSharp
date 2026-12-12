@@ -33,7 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         /// </summary>
         internal int DefinedVarsCount { get; private set; }
 
-        private Instruction _jump;
+        private InstructionRef _jump;
         private int _labelAddress = -1;
         private BuildTimeScopeBlock _declaringBlock;
         private List<RuntimeScopeBlock> _exitScopes;
@@ -94,7 +94,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
         {
             _labelAddress = labelAddress;
 
-            if (_jump != null)
+            if (_jump.IsValid)
             {
                 _jump.NumVal = labelAddress;
             }

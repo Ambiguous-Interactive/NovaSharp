@@ -240,7 +240,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             AllocationTracker allocationTracker = _script.AllocationTracker;
             const int MemoryCheckInterval = 1024;
 
-            List<Instruction> code = _code;
+            InstructionStore code = _code;
 
             repeat_execution:
 
@@ -248,11 +248,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 while (true)
                 {
-                    Instruction i = code[instructionPtr];
+                    ref readonly Instruction i = ref code[instructionPtr];
 
                     if (_debug.DebuggerAttached != null)
                     {
-                        ListenDebugger(i, instructionPtr);
+                        ListenDebugger(in i, instructionPtr);
                     }
 
                     if (trackInstructionBudget)
@@ -311,7 +311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ExecSwap(i);
                             break;
                         case OpCode.Literal:
-                            _valueStack.Push(i.Value);
+                            _valueStack.Push(code.GetValueAt(i.ValueIndex));
                             break;
                         case OpCode.Add:
                             instructionPtr = ExecAdd(i, instructionPtr);
@@ -1107,7 +1107,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && stackframe.ToBeClosedIndices.Contains(index);
         }
 
-        private void ExecEnter(Instruction i, int instructionPtr)
+        private void ExecEnter(in Instruction i, int instructionPtr)
         {
             ClearBlockData(i, instructionPtr);
 
@@ -1142,7 +1142,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private void ExecLeave(Instruction i, int instructionPtr)
+        private void ExecLeave(in Instruction i, int instructionPtr)
         {
             CallStackItem stackframe = _executionStack.Peek();
             SymbolRef[] closers = i.SymbolList;
@@ -1154,7 +1154,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ClearBlockData(i, instructionPtr);
         }
 
-        private void ExecExit(Instruction i, int instructionPtr)
+        private void ExecExit(in Instruction i, int instructionPtr)
         {
             CallStackItem stackframe = _executionStack.Peek();
             SymbolRef[] closers = i.SymbolList;
@@ -1749,7 +1749,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return activeException;
         }
 
-        private void ExecStoreLcl(Instruction i)
+        private void ExecStoreLcl(in Instruction i)
         {
             LuaValue value = GetStoreValue(i);
             SymbolRef symref = i.Symbol;
@@ -1757,7 +1757,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             AssignLocal(symref, value);
         }
 
-        private void ExecStoreUpv(Instruction i)
+        private void ExecStoreUpv(in Instruction i)
         {
             LuaValue value = GetStoreValue(i);
             SymbolRef symref = i.Symbol;
@@ -1768,7 +1768,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ExecSwap(Instruction i)
+        private void ExecSwap(in Instruction i)
         {
             LuaValue v1 = _valueStack.Peek(i.NumVal);
             LuaValue v2 = _valueStack.Peek(i.NumVal2);
@@ -1778,7 +1778,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private LuaValue GetStoreValue(Instruction i)
+        private LuaValue GetStoreValue(in Instruction i)
         {
             return SelectResult(_valueStack.Peek(i.NumVal), i.NumVal2);
         }
@@ -1804,7 +1804,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return value.IsVoid() ? LuaValue.Nil : value;
         }
 
-        private void ExecClosure(Instruction i)
+        private void ExecClosure(in Instruction i)
         {
             using (
                 ListPool<UpvalueCell>.Get(
@@ -1840,7 +1840,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw new InvalidOperationException("Unsupported symbol type in closure capture.");
         }
 
-        private void ExecMkTuple(Instruction i)
+        private void ExecMkTuple(in Instruction i)
         {
             Slice<LuaValue> slice = new(_valueStack, _valueStack.Count - i.NumVal, i.NumVal, false);
 
@@ -1858,7 +1858,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <see cref="ExecIterLoop"/>.
         /// </summary>
         /// <returns>The instruction to execute next, or the yield trap.</returns>
-        private int ExecIterCall(Instruction i, int instructionPtr)
+        private int ExecIterCall(in Instruction i, int instructionPtr)
         {
             LuaValue iterator = _valueStack.Peek(0);
 
@@ -1886,7 +1886,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// iteration's <c>Leave</c>, so each variable starts fresh, as Lua requires.
         /// </summary>
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
-        private int ExecIterLoop(Instruction i, int instructionPtr)
+        private int ExecIterLoop(in Instruction i, int instructionPtr)
         {
             LuaValue results = _valueStack.Pop();
             LuaValue control = SelectResult(results, 0);
@@ -1910,7 +1910,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
-        private void ExecIterPrep(Instruction i)
+        private void ExecIterPrep(in Instruction i)
         {
             LuaValue v = _valueStack.Pop();
 
@@ -1981,7 +1981,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <returns>The instruction to execute next: the loop body, or the loop exit when the
         /// body must not run.</returns>
-        private int ExecForPrep(Instruction i, int instructionPtr)
+        private int ExecForPrep(in Instruction i, int instructionPtr)
         {
             // The validation order and integer-loop gates branch on concrete version
             // bands, so resolve the Latest alias to its concrete profile first.
@@ -2232,7 +2232,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// then stores the new index into the control variable and resumes at the body.
         /// </remarks>
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
-        private int ExecForLoop(Instruction i, int instructionPtr)
+        private int ExecForLoop(in Instruction i, int instructionPtr)
         {
             LuaNumber control = _valueStack.Peek(2).LuaNumber;
             LuaValue index;
@@ -2286,7 +2286,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return loopTop + 2;
         }
 
-        private void ExecCNot(Instruction i)
+        private void ExecCNot(in Instruction i)
         {
             LuaValue v = _valueStack.Pop().ToScalar();
             LuaValue not = _valueStack.Pop().ToScalar();
@@ -2307,13 +2307,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ExecNot(Instruction i)
+        private void ExecNot(in Instruction i)
         {
             LuaValue v = _valueStack.Pop().ToScalar();
             _valueStack.Push(LuaValue.FromBoolean(!(v.CastToBool())));
         }
 
-        private void ExecBeginFn(Instruction i, int instructionPtr)
+        private void ExecBeginFn(in Instruction i, int instructionPtr)
         {
             CallStackItem cur = _executionStack.Peek();
 
@@ -2608,7 +2608,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return new VmCallArguments(arguments);
         }
 
-        private void ExecArgs(Instruction instruction)
+        private void ExecArgs(in Instruction instruction)
         {
             CallStackItem frame = _executionStack.Peek();
             int numargs = frame.ArgumentCount;
@@ -3083,7 +3083,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private bool IsTailCallReturnSite(int instructionPtr)
         {
-            List<Instruction> code = _code;
+            InstructionStore code = _code;
             if (instructionPtr < 0 || instructionPtr >= code.Count)
             {
                 return false;
@@ -3266,7 +3266,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private bool TryFastReturn(Instruction i, out int returnPoint)
+        private bool TryFastReturn(in Instruction i, out int returnPoint)
         {
             returnPoint = 0;
             if (i.NumVal > 1)
@@ -3320,7 +3320,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return true;
         }
 
-        private int ExecRet(Instruction i, int instructionPtr)
+        private int ExecRet(in Instruction i, int instructionPtr)
         {
             CallStackItem csi = _executionStack.Peek();
             int retpoint = csi.ReturnAddress;
@@ -3752,7 +3752,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int JumpBool(Instruction i, bool expectedValueForJump, int instructionPtr)
+        private int JumpBool(in Instruction i, bool expectedValueForJump, int instructionPtr)
         {
             LuaValue op = _valueStack.Pop().ToScalar();
 
@@ -3764,7 +3764,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
-        private int ExecShortCircuitingOperator(Instruction i, int instructionPtr)
+        private int ExecShortCircuitingOperator(in Instruction i, int instructionPtr)
         {
             bool expectedValToShortCircuit = i.OpCode == OpCode.JtOrPop;
 
@@ -3781,7 +3781,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecAdd(Instruction i, int instructionPtr)
+        private int ExecAdd(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -3814,7 +3814,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecSub(Instruction i, int instructionPtr)
+        private int ExecSub(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -3847,7 +3847,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecMul(Instruction i, int instructionPtr)
+        private int ExecMul(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -3880,7 +3880,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecMod(Instruction i, int instructionPtr)
+        private int ExecMod(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -3921,7 +3921,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecDiv(Instruction i, int instructionPtr)
+        private int ExecDiv(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -3956,7 +3956,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecFloorDiv(Instruction i, int instructionPtr)
+        private int ExecFloorDiv(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -3995,7 +3995,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecPower(Instruction i, int instructionPtr)
+        private int ExecPower(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -4030,28 +4030,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int ExecBitAnd(Instruction i, int instructionPtr)
+        private int ExecBitAnd(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
             return ExecBitwiseBinary(l, r, Metamethods.Band, (x, y) => x & y, instructionPtr);
         }
 
-        private int ExecBitOr(Instruction i, int instructionPtr)
+        private int ExecBitOr(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
             return ExecBitwiseBinary(l, r, Metamethods.Bor, (x, y) => x | y, instructionPtr);
         }
 
-        private int ExecBitXor(Instruction i, int instructionPtr)
+        private int ExecBitXor(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
             return ExecBitwiseBinary(l, r, Metamethods.Bxor, (x, y) => x ^ y, instructionPtr);
         }
 
-        private int ExecShiftLeft(Instruction i, int instructionPtr)
+        private int ExecShiftLeft(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -4064,7 +4064,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
-        private int ExecShiftRight(Instruction i, int instructionPtr)
+        private int ExecShiftRight(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -4077,7 +4077,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
-        private int ExecBitNot(Instruction i, int instructionPtr)
+        private int ExecBitNot(in Instruction i, int instructionPtr)
         {
             LuaValue value = _valueStack.Pop().ToScalar();
             LuaNumber? number = GetBitwiseNumber(value);
@@ -4175,7 +4175,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
         }
 
-        private int ExecNeg(Instruction i, int instructionPtr)
+        private int ExecNeg(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             if (r.Type == DataType.Number)
@@ -4243,7 +4243,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
-        private int ExecEq(Instruction i, int instructionPtr)
+        private int ExecEq(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -4335,7 +4335,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
-        private int ExecLess(Instruction i, int instructionPtr)
+        private int ExecLess(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -4372,7 +4372,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return false;
         }
 
-        private int ExecLessEq(Instruction i, int instructionPtr)
+        private int ExecLessEq(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
@@ -4422,7 +4422,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (_debug.DebuggerAttached == null)
             {
-                List<Instruction> code = _code;
+                InstructionStore code = _code;
                 if (
                     (uint)instructionPtr < (uint)code.Count
                     && code[instructionPtr].OpCode == coercion
@@ -4479,7 +4479,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ScheduleBinaryMetamethod(left, right, metamethod, instructionPtr);
         }
 
-        private int ExecLen(Instruction i, int instructionPtr)
+        private int ExecLen(in Instruction i, int instructionPtr)
         {
             LuaValue operand = _valueStack.Pop().ToScalar();
 
@@ -4530,7 +4530,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return type == DataType.String || type == DataType.Number;
         }
 
-        private int ExecConcat(Instruction i, int instructionPtr)
+        private int ExecConcat(in Instruction i, int instructionPtr)
         {
             // A right-associative concatenation chain compiles to adjacent Concat instructions
             // over contiguous stack operands: `a .. b .. c` leaves [a, b, c, Concat, Concat].
@@ -4552,7 +4552,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 int stackCount = _valueStack.Count;
                 int extraSteps = 0;
-                List<Instruction> code = _code;
+                InstructionStore code = _code;
                 while (
                     extraSteps < MaxFusedConcatSteps
                     && instructionPtr + extraSteps < code.Count
@@ -4656,7 +4656,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return value.Type == DataType.String ? value.String : value.CastToString(version);
         }
 
-        private void ExecTblInitI(Instruction i)
+        private void ExecTblInitI(in Instruction i)
         {
             // stack: tbl - val
             LuaValue val = _valueStack.Pop();
@@ -4670,7 +4670,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             tbl.Table.InitNextArrayKeys(val, i.NumVal != 0);
         }
 
-        private void ExecTblInitN(Instruction i)
+        private void ExecTblInitN(in Instruction i)
         {
             // stack: tbl - key - val
             LuaValue val = _valueStack.Pop();
@@ -4685,7 +4685,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             tbl.Table.InitNextKey(key, val);
         }
 
-        private int ExecIndexSet(Instruction i, int instructionPtr)
+        private int ExecIndexSet(in Instruction i, int instructionPtr)
         {
             int nestedMetaOps = 100; // sanity check, to avoid potential infinite loop here
 
@@ -4693,10 +4693,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool isNameIndex = i.OpCode == OpCode.IndexSetN;
             bool isMultiIndex = (i.OpCode == OpCode.IndexSetL);
 
-            LuaValue originalIdx = i.HasValue ? i.Value : _valueStack.Pop();
+            LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Pop();
             LuaValue idx = originalIdx.ToScalar();
             LuaValue obj = _valueStack.Pop().ToScalar();
             LuaValue value = GetStoreValue(i);
+            int stringKeyHash =
+                i.HasValue && originalIdx.Type == DataType.String
+                    ? TableStorage.ComputeStringHash(originalIdx.String)
+                    : -1;
             LuaValue h = default;
 
             while (nestedMetaOps > 0)
@@ -4705,14 +4709,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (obj.Type == DataType.Table)
                 {
-                    if (
-                        !isMultiIndex
-                        && obj.Table.TrySetExistingValue(
-                            idx,
-                            value,
-                            i.HasValue ? i.StringKeyHash : -1
-                        )
-                    )
+                    if (!isMultiIndex && obj.Table.TrySetExistingValue(idx, value, stringKeyHash))
                     {
                         return instructionPtr;
                     }
@@ -4794,7 +4791,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.LoopInNewIndex();
         }
 
-        private int ExecIndex(Instruction i, int instructionPtr)
+        private int ExecIndex(in Instruction i, int instructionPtr)
         {
             int nestedMetaOps = 100; // sanity check, to avoid potential infinite loop here
 
@@ -4803,9 +4800,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             bool isMultiIndex = (i.OpCode == OpCode.IndexL);
 
-            LuaValue originalIdx = i.HasValue ? i.Value : _valueStack.Pop();
+            LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Pop();
             LuaValue idx = originalIdx.ToScalar();
             LuaValue obj = _valueStack.Pop().ToScalar();
+            int stringKeyHash = i.HasValue ? i.NumVal2 : -1;
 
             LuaValue h = default;
 
@@ -4818,11 +4816,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (!isMultiIndex)
                     {
                         LuaValue v;
-                        if (i.HasValue && i.StringKeyHash >= 0 && idx.Type == DataType.String)
+                        if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
                         {
-                            if (
-                                !obj.Table.TryRawGetStringHashed(idx.String, i.StringKeyHash, out v)
-                            )
+                            if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
                             {
                                 v = obj.Table.GetValue(idx);
                             }

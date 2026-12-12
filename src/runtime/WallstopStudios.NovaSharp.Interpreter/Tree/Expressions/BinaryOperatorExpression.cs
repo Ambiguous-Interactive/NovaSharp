@@ -487,7 +487,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
                     // Both operands are single-value positions: `f() or x` and `c and f()`
                     // keep only the call's first value (Lua 5.4 §3.4.12).
                     _exp1.CompileScalar(bc);
-                    Instruction i = bc.EmitJump(
+                    InstructionRef i = bc.EmitJump(
                         _operator == Operator.Or ? OpCode.JtOrPop : OpCode.JfOrPop,
                         -1
                     );

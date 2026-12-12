@@ -154,7 +154,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
 
                 // exits on a nil first result, otherwise updates the control value and assigns
                 // the loop variables - stack : iterator-tuple
-                Instruction endjump = bc.EmitIterLoop(_names);
+                InstructionRef endjump = bc.EmitIterLoop(_names);
 
                 // executes the stuff - stack : iterator-tuple
                 _block.Compile(bc);
@@ -179,7 +179,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                     bc.EmitLeave(_closingScope);
                 }
 
-                foreach (Instruction i in l.BreakJumps)
+                foreach (InstructionRef i in l.BreakJumps)
                 {
                     i.NumVal = exitpointBreaks;
                 }

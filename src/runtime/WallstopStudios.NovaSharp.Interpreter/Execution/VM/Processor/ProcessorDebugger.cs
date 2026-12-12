@@ -22,24 +22,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Finds the first meta-instruction starting at <paramref name="baseAddress"/>, skipping leading NOPs.
         /// </summary>
         /// <param name="baseAddress">Reference to the base instruction pointer; updated to the meta instruction.</param>
-        /// <returns>The meta instruction or <c>null</c> when none is present.</returns>
-        internal Instruction FindMeta(ref int baseAddress)
+        /// <param name="meta">Receives the meta instruction when one is present.</param>
+        /// <returns><c>true</c> when a meta instruction was found; otherwise, <c>false</c>.</returns>
+        internal bool TryFindMeta(ref int baseAddress, out Instruction meta)
         {
-            Instruction meta = _rootChunk.Code[baseAddress];
+            meta = default;
+
+            if ((uint)baseAddress >= (uint)_rootChunk.Code.Count)
+            {
+                return false;
+            }
+
+            meta = _rootChunk.Code[baseAddress];
 
             // skip nops
             while (meta.OpCode == OpCode.Nop)
             {
                 baseAddress++;
+
+                if ((uint)baseAddress >= (uint)_rootChunk.Code.Count)
+                {
+                    meta = default;
+                    return false;
+                }
+
                 meta = _rootChunk.Code[baseAddress];
             }
 
             if (meta.OpCode != OpCode.Meta)
             {
-                return null;
+                meta = default;
+                return false;
             }
 
-            return meta;
+            return true;
         }
 
         /// <summary>
@@ -139,7 +155,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Core stepping/breakpoint evaluation loop; blocks until the debugger releases execution.
         /// </summary>
-        private void ListenDebugger(Instruction instr, int instructionPtr)
+        private void ListenDebugger(in Instruction instr, int instructionPtr)
         {
             bool isOnDifferentRef = false;
 

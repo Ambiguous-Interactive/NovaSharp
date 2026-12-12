@@ -196,44 +196,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         public async Task IndexInstructionRecomputesStringKeyHashAfterBinaryLoad()
         {
             Script script = new(LuaCompatibilityVersion.Lua54);
-            Instruction instruction = new(null)
-            {
-                OpCode = OpCode.IndexN,
-                Name = "base",
-                Value = LuaValue.NewString("field"),
-            };
+            ByteCode byteCode = new(script);
+            InstructionRef instruction = byteCode.EmitIndex(
+                LuaValue.NewString("field"),
+                isNameIndex: true,
+                baseName: "base"
+            );
             int expectedHash = TableStorage.ComputeStringHash("field");
 
             await Assert
-                .That(instruction.StringKeyHash)
+                .That(byteCode.GetInstructionStringKeyHash(instruction.Index))
                 .IsEqualTo(expectedHash)
                 .ConfigureAwait(false);
 
             using MemoryStream stream = new();
             using (BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true))
             {
-                instruction.WriteBinary(
+                byteCode.WriteInstructionBinary(
                     writer,
+                    instruction.Index,
                     baseAddress: 0,
                     new System.Collections.Generic.Dictionary<SymbolRef, int>()
                 );
             }
 
             stream.Position = 0;
-            Instruction restored;
+            ByteCode restoredChunk = new(script);
+            int restoredIndex;
             using (BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true))
             {
-                restored = Instruction.ReadBinary(
-                    chunkRef: null,
+                restoredIndex = restoredChunk.ReadInstructionBinary(
                     reader,
                     baseAddress: 0,
                     script.Globals,
-                    Array.Empty<SymbolRef>()
+                    Array.Empty<SymbolRef>(),
+                    chunkRef: null
                 );
             }
 
-            await Assert.That(restored.OpCode).IsEqualTo(OpCode.IndexN).ConfigureAwait(false);
-            await Assert.That(restored.StringKeyHash).IsEqualTo(expectedHash).ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.Code[restoredIndex].OpCode)
+                .IsEqualTo(OpCode.IndexN)
+                .ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.GetInstructionStringKeyHash(restoredIndex))
+                .IsEqualTo(expectedHash)
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -287,21 +295,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             }
 
             stream.Position = 0;
-            Instruction restored;
+            ByteCode restoredChunk = new(script);
+            int restoredIndex;
             using (BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true))
             {
-                restored = Instruction.ReadBinary(
-                    chunkRef: null,
+                restoredIndex = restoredChunk.ReadInstructionBinary(
                     reader,
                     baseAddress: 0,
                     script.Globals,
-                    Array.Empty<SymbolRef>()
+                    Array.Empty<SymbolRef>(),
+                    chunkRef: null
                 );
             }
 
-            await Assert.That(restored.OpCode).IsEqualTo(OpCode.Meta).ConfigureAwait(false);
-            await Assert.That(restored.HasValue).IsFalse().ConfigureAwait(false);
-            await Assert.That(restored.Value.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.Code[restoredIndex].OpCode)
+                .IsEqualTo(OpCode.Meta)
+                .ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.Code[restoredIndex].HasValue)
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.GetInstructionValue(restoredIndex).Type)
+                .IsEqualTo(DataType.Nil)
+                .ConfigureAwait(false);
         }
 
         private static async Task AssertInstructionValueRoundTrip(
@@ -312,42 +330,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         )
         {
             Script script = new(version);
-            Instruction instruction = new(null)
-            {
-                OpCode = OpCode.Meta,
-                Name = "presence",
-                NumVal2 = (int)OpCodeMetadataType.ChunkEntrypoint,
-            };
-            if (hasValue)
-            {
-                instruction.Value = value;
-            }
+            ByteCode byteCode = new(script);
+            InstructionRef instruction = hasValue
+                ? byteCode.EmitMeta("presence", OpCodeMetadataType.ChunkEntrypoint, value)
+                : byteCode.EmitMeta("presence", OpCodeMetadataType.ChunkEntrypoint);
 
             using MemoryStream stream = new();
             using (BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true))
             {
-                instruction.WriteBinary(
+                byteCode.WriteInstructionBinary(
                     writer,
+                    instruction.Index,
                     baseAddress: 0,
                     new System.Collections.Generic.Dictionary<SymbolRef, int>()
                 );
             }
 
             stream.Position = 0;
-            Instruction restored;
+            ByteCode restoredChunk = new(script);
+            int restoredIndex;
             using (BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true))
             {
-                restored = Instruction.ReadBinary(
-                    chunkRef: null,
+                restoredIndex = restoredChunk.ReadInstructionBinary(
                     reader,
                     baseAddress: 0,
                     script.Globals,
-                    Array.Empty<SymbolRef>()
+                    Array.Empty<SymbolRef>(),
+                    chunkRef: null
                 );
             }
 
-            await Assert.That(restored.HasValue).IsEqualTo(hasValue).ConfigureAwait(false);
-            await Assert.That(restored.Value.Type).IsEqualTo(expectedType).ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.Code[restoredIndex].HasValue)
+                .IsEqualTo(hasValue)
+                .ConfigureAwait(false);
+            await Assert
+                .That(restoredChunk.GetInstructionValue(restoredIndex).Type)
+                .IsEqualTo(expectedType)
+                .ConfigureAwait(false);
         }
 
         private static async Task AssertUndumpedLiteral(
@@ -476,6 +496,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task UndumpedIndexInstructionsExecuteLiteralReadsAndWrites(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version);
+            LuaValue chunk = script.LoadString("local t = {}; t.field = 21; return t['field'] + 1");
+
+            using MemoryStream stream = new();
+            script.Dump(chunk, stream);
+
+            stream.Position = 0;
+            Script loadedScript = new(version);
+            LuaValue loadedChunk = loadedScript.LoadStream(stream);
+            LuaValue result = loadedScript.Call(loadedChunk);
+
+            await Assert.That(result.Number).IsEqualTo(22).ConfigureAwait(false);
+        }
+
         private static LuaValue FindLiteralValue(
             ByteCode byteCode,
             int startInstruction,
@@ -485,13 +525,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             for (int i = startInstruction; i < byteCode.Code.Count; i++)
             {
                 Instruction instruction = byteCode.Code[i];
-                if (
-                    instruction.OpCode == OpCode.Literal
-                    && instruction.HasValue
-                    && instruction.Value.Type == expectedType
-                )
+                if (instruction.OpCode == OpCode.Literal && instruction.HasValue)
                 {
-                    return instruction.Value;
+                    LuaValue value = byteCode.GetInstructionValue(i);
+                    if (value.Type == expectedType)
+                    {
+                        return value;
+                    }
                 }
             }
 
