@@ -23,13 +23,13 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Session 282 fused `BeginFn`/`Args` entry, replaced the top operand for binary
-   arithmetic, inlined `Jf`, and reused the call-site source ref: −2.3% fib
-   deterministic / −2.0% tiered (5/5 pairs), Hanoi neutral, about 5.15x/5.89x
-   NLua. Next: #307's depth-owned frame ownership, then the dispatch loop with a
-   fresh profile signal. Exit when fib/Hanoi are within 2–3x of NLua, one-result
-   calls allocate 0 B, `new Script()` retains <90 KiB, and coroutine
-   create/resume are near zero.
+   Session 282 fused `BeginFn`/`Args` entry, replaced the top operand for
+   non-throwing binary arithmetic, inlined `Jf`, and reused the call-site source
+   ref: −2.3% fib deterministic / −2.0% tiered (5/5 pairs), Hanoi neutral, about
+   5.15x/5.89x NLua. Mod/FloorDiv keep pop-both/push so integer zero-divisor
+   errors release both operands. Next: #307's depth-owned frames, then the
+   dispatch loop with a fresh profile signal. Exit at 2–3x NLua, 0 B one-result
+   calls, <90 KiB `new Script()`, and near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
    allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).

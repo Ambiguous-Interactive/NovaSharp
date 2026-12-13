@@ -47,10 +47,12 @@ dropped:
   Every compiled function body starts with this pair, so normal calls save one
   loop iteration, debugger check, budget check, and instruction fetch.
 - `FastStack<T>.ReplaceTop` replaces the top operand in place. `Add`, `Sub`,
-  `Mul`, `Div`, `Mod`, `FloorDiv`, and `Power` now pop the right operand,
-  peek the left operand, and replace it with the result instead of popping
-  both and pushing a new value. The metamethod/error paths pop the left
-  operand before entering the shared fallback, preserving the old stack shape.
+  `Mul`, `Div`, and `Power` now pop the right operand, peek the left operand,
+  and replace it with the result instead of popping both and pushing a new
+  value. The metamethod/error paths pop the left operand before entering the
+  shared fallback, preserving the old stack shape. `Mod` and `FloorDiv` keep
+  the pop-both/push shape because integer zero-divisor errors are raised while
+  evaluating the result; the follow-up review fix below covers that case.
 - `OpCode.Jf` tests Lua truthiness inline; the `JumpBool` helper was removed.
 - Non-tail Lua-to-Lua calls pass the call instruction's `SourceCodeRef`
   directly instead of re-fetching the previous instruction for the frame.
@@ -58,6 +60,9 @@ dropped:
 No bytecode, host API, debugger contract, allocation layout, or Lua-visible
 behavior changed. Instruction-budget and debugger paths keep the separate
 `BeginFn`/`Args` instructions so stepping and exact accounting are unchanged.
+Most function bodies emit the adjacent pair; zero-parameter functions and
+environment-prologue functions skip it, so the fusion checks the next opcode
+rather than assuming the pair.
 
 ## Measurements
 
@@ -117,6 +122,18 @@ are about 5.15x NLua for `fib(30)` and 5.89x for Hanoi.
 - `dotnet tool run csharpier format` on the changed files — clean.
 - One-result calls still allocate 0 B; the existing allocation-baseline gates
   passed unchanged.
+
+## Follow-up review fix
+
+The adversarial review found that integer `//0` and `%0` throw while evaluating
+the `ReplaceTop` argument, so the left operand stayed on the value stack until
+error unwinding. That changed the debugger `VStack` snapshot and could deny an
+`xpcall` message handler room under an exactly tight stack ceiling. The fix
+keeps `Mod`/`FloorDiv` on pop-both/push, and
+`IntegerArithmeticErrorStackTUnitTests` pins that a failed operation releases
+both operands (red on the merged code, green after the fix). The entry-fusion
+comment was also corrected: zero-parameter and environment-prologue functions
+do not emit the adjacent `Args`.
 
 ## Residual
 

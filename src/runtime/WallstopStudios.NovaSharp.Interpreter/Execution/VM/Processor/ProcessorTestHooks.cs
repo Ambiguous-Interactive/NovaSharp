@@ -254,6 +254,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Executes the FLOORDIV opcode implementation for tests.
+        /// </summary>
+        internal void ExecFloorDivForTests(Instruction instruction, int instructionPtr)
+        {
+            ExecFloorDiv(instruction, instructionPtr);
+        }
+
+        /// <summary>
+        /// Executes the MOD opcode implementation for tests.
+        /// </summary>
+        internal void ExecModForTests(Instruction instruction, int instructionPtr)
+        {
+            ExecMod(instruction, instructionPtr);
+        }
+
+        /// <summary>
         /// Executes the TBLINITI opcode implementation for tests.
         /// </summary>
         internal void ExecTblInitIForTests(Instruction instruction)
