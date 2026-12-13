@@ -2256,12 +2256,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
         private int ExecForLoop(in Instruction i, int instructionPtr)
         {
-            LuaNumber control = _valueStack.Peek(2).LuaNumber;
+            LuaValue control = _valueStack.Peek(2);
             LuaValue index;
+
+            // ForPrep installs a plain integer remaining count in slot 2 for integer loops and
+            // normalizes slots 0/1 to integer payloads, so the integer branch reads them raw
+            // instead of rebuilding LuaNumber wrappers on every back edge (the hottest
+            // instruction of numeric loops). The float branch never touches those payloads.
+            System.Diagnostics.Debug.Assert(
+                !control.IsInteger
+                    || (_valueStack.Peek(0).IsInteger && _valueStack.Peek(1).IsInteger),
+                "ForPrep must install integer index/step payloads for integer numeric-for loops."
+            );
 
             if (control.IsInteger)
             {
-                long remaining = control.AsInteger - 1;
+                long remaining = control.IntegerPayload - 1;
                 if (remaining == 0)
                 {
                     return instructionPtr;
@@ -2270,8 +2280,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.Set(2, LuaValue.NewInteger(remaining));
                 index = LuaValue.NewInteger(
                     unchecked(
-                        _valueStack.Peek(0).LuaNumber.AsInteger
-                        + _valueStack.Peek(1).LuaNumber.AsInteger
+                        _valueStack.Peek(0).IntegerPayload + _valueStack.Peek(1).IntegerPayload
                     )
                 );
             }
@@ -2279,7 +2288,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 double step = _valueStack.Peek(1).Number;
                 double next = _valueStack.Peek(0).Number + step;
-                double limit = control.AsFloat;
+                double limit = control.Number;
                 if (!(step > 0.0 ? next <= limit : limit <= next))
                 {
                     return instructionPtr;
@@ -3811,6 +3820,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Peek().ToScalar();
 
+            if (UsesIntegerArithmetic(l, r))
+            {
+                _valueStack.ReplaceTop(
+                    LuaValue.NewInteger(unchecked(l.IntegerPayload + r.IntegerPayload))
+                );
+                return instructionPtr;
+            }
+
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Add(lnFast, rnFast)));
@@ -3846,6 +3863,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Peek().ToScalar();
 
+            if (UsesIntegerArithmetic(l, r))
+            {
+                _valueStack.ReplaceTop(
+                    LuaValue.NewInteger(unchecked(l.IntegerPayload - r.IntegerPayload))
+                );
+                return instructionPtr;
+            }
+
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Subtract(lnFast, rnFast)));
@@ -3880,6 +3905,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Peek().ToScalar();
+
+            if (UsesIntegerArithmetic(l, r))
+            {
+                _valueStack.ReplaceTop(
+                    LuaValue.NewInteger(unchecked(l.IntegerPayload * r.IntegerPayload))
+                );
+                return instructionPtr;
+            }
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
@@ -3919,6 +3952,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // Integer modulo by zero throws while computing the result, so both operands must be
             // consumed before the call. ReplaceTop would retain the left operand until the result
             // expression completes.
+            if (UsesIntegerArithmetic(l, r))
+            {
+                _valueStack.Push(
+                    LuaValue.NewInteger(LuaIntegerHelper.Modulo(l.IntegerPayload, r.IntegerPayload))
+                );
+                return instructionPtr;
+            }
+
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 _valueStack.Push(
@@ -4000,6 +4041,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // Integer floor division by zero throws while computing the result, so both operands
             // must be consumed before the call. ReplaceTop would retain the left operand until the
             // result expression completes.
+            if (UsesIntegerArithmetic(l, r))
+            {
+                _valueStack.Push(
+                    LuaValue.NewInteger(
+                        LuaIntegerHelper.FloorDivide(l.IntegerPayload, r.IntegerPayload)
+                    )
+                );
+                return instructionPtr;
+            }
+
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 // LuaNumber.FloorDivide handles Lua 5.3+ semantics:
@@ -4250,6 +4301,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Gets whether both operands carry the integer subtype and the profile keeps integers
+        /// as integers. Lua 5.1/5.2 project integer storage into doubles for every arithmetic
+        /// and comparison operation, so their integer fast paths must stay disabled.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool UsesIntegerArithmetic(
+            LuaValue left,
+            LuaValue right,
+            LuaCompatibilityVersion version
+        )
+        {
+            return left.IsInteger
+                && right.IsInteger
+                && !LuaNumber.UsesFloatOnlyProfile(LuaVersionDefaults.Resolve(version));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool UsesIntegerArithmetic(LuaValue left, LuaValue right)
+        {
+            return UsesIntegerArithmetic(left, right, _script.Options.CompatibilityVersion);
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool TryGetNumberOperands(
             LuaValue l,
@@ -4397,9 +4471,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             out bool less
         )
         {
+            LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(version);
+
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                less = LuaNumber.LessThan(left.LuaNumber, right.LuaNumber, version);
+                if (UsesIntegerArithmetic(left, right, resolvedVersion))
+                {
+                    less = left.IntegerPayload < right.IntegerPayload;
+                    return true;
+                }
+
+                less = LuaNumber.LessThan(left.LuaNumber, right.LuaNumber, resolvedVersion);
                 return true;
             }
 
@@ -4420,15 +4502,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (l.Type == DataType.Number && r.Type == DataType.Number)
             {
-                return PushComparisonResult(
-                    LuaNumber.LessThanOrEqual(
-                        l.LuaNumber,
-                        r.LuaNumber,
-                        _script.CompatibilityVersion
-                    ),
-                    instructionPtr,
-                    OpCode.CNot
+                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                    _script.CompatibilityVersion
                 );
+                bool lessOrEqual;
+                if (UsesIntegerArithmetic(l, r, _script.CompatibilityVersion))
+                {
+                    lessOrEqual = l.IntegerPayload <= r.IntegerPayload;
+                }
+                else
+                {
+                    lessOrEqual = LuaNumber.LessThanOrEqual(l.LuaNumber, r.LuaNumber, version);
+                }
+
+                return PushComparisonResult(lessOrEqual, instructionPtr, OpCode.CNot);
             }
 
             if (l.Type == DataType.String && r.Type == DataType.String)

@@ -9,6 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using Compatibility;
     using Cysharp.Text;
     using DataStructs;
+    using Execution;
 
     /// <summary>
     /// Represents a Lua number that can be either an integer (64-bit signed) or a float (64-bit IEEE 754 double).
@@ -835,26 +836,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             if (a.IsInteger && b.IsInteger)
             {
-                if (b._integer == 0)
-                {
-                    throw new Errors.ScriptRuntimeException("attempt to divide by zero");
-                }
-                // Special case: mininteger // -1 wraps to mininteger in Lua
-                // In C#, this would throw OverflowException, but Lua uses two's complement wrapping
-                if (a._integer == long.MinValue && b._integer == -1)
-                {
-                    return FromInteger(long.MinValue);
-                }
-                // Integer floor division - use C# integer division which truncates toward zero,
-                // then adjust for Lua's floor semantics (toward negative infinity)
-                long quotient = a._integer / b._integer;
-                long remainder = a._integer % b._integer;
-                // Adjust if the result was rounded toward zero instead of floor
-                if (remainder != 0 && (a._integer < 0) != (b._integer < 0))
-                {
-                    quotient--;
-                }
-                return FromInteger(quotient);
+                return FromInteger(LuaIntegerHelper.FloorDivide(a._integer, b._integer));
             }
             return FromFloat(Math.Floor(a.ToDouble / b.ToDouble));
         }
@@ -897,25 +879,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool floatOnly = UsesFloatOnlyProfile(resolved);
             if (!floatOnly && a.IsInteger && b.IsInteger)
             {
-                long divisor = b._integer;
-                if (divisor == 0)
-                {
-                    throw new Errors.ScriptRuntimeException("attempt to perform 'n%0'");
-                }
-
-                if (divisor == -1)
-                {
-                    // The minimum integer divided by -1 overflows, but its remainder is zero.
-                    return Zero;
-                }
-
-                long remainder = a._integer % divisor;
-                if (remainder != 0 && (remainder < 0) != (divisor < 0))
-                {
-                    remainder += divisor;
-                }
-
-                return FromInteger(remainder);
+                return FromInteger(LuaIntegerHelper.Modulo(a._integer, b._integer));
             }
 
             double dividend = a.ToDouble;
