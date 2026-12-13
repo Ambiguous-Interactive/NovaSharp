@@ -694,6 +694,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         public async Task ToPrintStringFormatsCompositeValues()
         {
             LuaValue tuple = LuaValue.NewTuple(LuaValue.NewString("a"), LuaValue.NewNumber(5));
+            LuaValue floatTuple = LuaValue.NewTuple(
+                LuaValue.NewString("x"),
+                LuaValue.NewFloat(5.0)
+            );
             LuaValue tail = LuaValue.NewTailCallReq(
                 LuaValue.NewCallback((_, _) => LuaValue.Nil),
                 LuaValue.NewNumber(1)
@@ -701,6 +705,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             LuaValue yield = LuaValue.NewYieldReq(Array.Empty<LuaValue>());
 
             await Assert.That(tuple.ToPrintString()).IsEqualTo("a\t5").ConfigureAwait(false);
+            await Assert.That(tuple.ToDebugPrintString()).IsEqualTo("a\t5").ConfigureAwait(false);
+            await Assert
+                .That(floatTuple.ToPrintString(LuaCompatibilityVersion.Lua51))
+                .IsEqualTo("x\t5")
+                .ConfigureAwait(false);
+            await Assert
+                .That(floatTuple.ToPrintString(LuaCompatibilityVersion.Lua54))
+                .IsEqualTo("x\t5.0")
+                .ConfigureAwait(false);
 
             await Assert
                 .That(tail.ToPrintString())
@@ -710,6 +723,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert
                 .That(yield.ToPrintString())
                 .IsEqualTo("(YieldRequest -- INTERNAL!)")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51, "5,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52, "5,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53, "5.0,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, "5.0,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, "5.0,2,x,true")]
+        public async Task ToStringFormatsVersionedNumbersThroughPrint(
+            LuaCompatibilityVersion version,
+            string expectedFirstLine
+        )
+        {
+            Script scriptHost = new(version);
+            StringBuilder output = new();
+            scriptHost.Options.DebugPrint = line => output.AppendLine(line);
+
+            scriptHost.DoString(
+                @"
+                local parts = { tostring(5.0), tostring(2), tostring(""x""), tostring(true) }
+                print(table.concat(parts, "",""))
+                print(5.0, 2, ""x"", true)
+                print(table.concat({5.0, 2.5, ""x""}, ""|""))"
+            );
+
+            bool lua53OrLater = expectedFirstLine.StartsWith("5.0", StringComparison.Ordinal);
+            string[] lines = output
+                .ToString()
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .TrimEnd('\n')
+                .Split('\n');
+            await Assert.That(lines[0]).IsEqualTo(expectedFirstLine).ConfigureAwait(false);
+            await Assert
+                .That(lines[1])
+                .IsEqualTo(lua53OrLater ? "5.0\t2\tx\ttrue" : "5\t2\tx\ttrue")
+                .ConfigureAwait(false);
+            await Assert
+                .That(lines[2])
+                .IsEqualTo(lua53OrLater ? "5.0|2.5|x" : "5|2.5|x")
                 .ConfigureAwait(false);
         }
 

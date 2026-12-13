@@ -62,18 +62,20 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. A4.5: evaluate table-field inline caches, specialized arithmetic, fast builtins,
    and safe global-import caching independently against the scoreboard.
 1. A6/A7: close the cold-load compile gap ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)).
-   Session 279 replaced the 88-byte class instruction with 48-byte values in
-   growth-free 8-slot pages plus a 24-byte literal pool: `Large` instruction
-   bytes fell 45.5%, total allocation fell 18.0% (335,080 → 274,684 B/load),
-   and fib/Hanoi stayed within 0.6%. Next is the cold-load first-run gap
-   ([#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404)) and
-   the parser cluster in #401. Exit when `Large` is ≤10x, strings stay ≤3x,
+   Session 281 measured the gate as gen0-bound on the surviving chunk, not the
+   transient AST, and recorded the survivor targets in
+   [#416](https://github.com/Ambiguous-Interactive/NovaSharp/issues/416). Next is
+   the cold-load first-run gap ([#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404))
+   and the parser cluster in #401. Exit when `Large` is ≤10x, strings stay ≤3x,
    allocations stay ≥5x below baseline, and fib/Hanoi/Unity do not regress.
 1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
    value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
    generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
    Runtime payload is 4 DLLs / 4.2 MB (was 9 / 5.6 MB), gated by the dependency test; runtime userdata
    skip the registry (session 267), so [delete the reflection machinery](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
+   Session 281 removed the per-type Unity detection scan: first engine creation
+   fell 60.9 → 43.0 ms (−29.4%) and startup no longer enumerates every loaded
+   type under IL2CPP.
 
 ## Later or gated
 

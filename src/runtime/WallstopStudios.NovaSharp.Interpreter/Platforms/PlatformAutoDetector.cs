@@ -6,7 +6,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     using System.Reflection;
     using System.Threading;
     using Loaders;
-    using WallstopStudios.NovaSharp.Interpreter.Interop;
 
     /// <summary>
     /// A static class offering properties for autodetection of system/platform details
@@ -171,41 +170,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
                         ?.Invoke();
                     Assembly[] loadedAssemblies = assemblyOverride?.Where(a => a != null).ToArray()
                         ?? AppDomain.CurrentDomain.GetAssemblies();
-                    bool unityTypeFound = false;
+                    bool unityFound = false;
 
+                    // Unity ships its engine types in assemblies named UnityEngine or
+                    // UnityEngine.*. Checking names avoids enumerating every loaded type, which
+                    // costs tens of milliseconds at startup and is unreliable under IL2CPP
+                    // stripping.
                     for (
                         int asmIndex = 0;
-                        asmIndex < loadedAssemblies.Length && !unityTypeFound;
+                        asmIndex < loadedAssemblies.Length && !unityFound;
                         asmIndex++
                     )
                     {
-                        Assembly assembly = loadedAssemblies[asmIndex];
-
-                        string assemblyName = assembly?.GetName().Name;
-                        if (
-                            assemblyName != null
-                            && assemblyName.StartsWith("UnityEngine.", StringComparison.Ordinal)
-                        )
+                        string assemblyName = loadedAssemblies[asmIndex]?.GetName().Name;
+                        if (assemblyName == null)
                         {
-                            unityTypeFound = true;
-                            break;
+                            continue;
                         }
 
-                        Type[] assemblyTypes = assembly.SafeGetTypes();
-                        for (int typeIndex = 0; typeIndex < assemblyTypes.Length; typeIndex++)
-                        {
-                            if (
-                                assemblyTypes[typeIndex]
-                                    .FullName.StartsWith("UnityEngine.", StringComparison.Ordinal)
-                            )
-                            {
-                                unityTypeFound = true;
-                                break;
-                            }
-                        }
+                        unityFound =
+                            assemblyName.Equals("UnityEngine", StringComparison.Ordinal)
+                            || assemblyName.StartsWith("UnityEngine.", StringComparison.Ordinal);
                     }
 
-                    IsRunningOnUnity = unityTypeFound;
+                    IsRunningOnUnity = unityFound;
 #endif
 #endif
                 }

@@ -1373,7 +1373,7 @@ namespace NovaSharp
                     // Use LuaNumber.ToLuaString for version-aware formatting
                     return LuaNumber.ToLuaString(version);
                 case DataType.Tuple:
-                    return JoinTupleStrings(Tuple, "\t", v => v.ToPrintString(version));
+                    return JoinTupleStrings(Tuple, "\t", version, TupleTextMode.Print);
                 case DataType.TailCallRequest:
                     return "(TailCallRequest -- INTERNAL!)";
                 case DataType.YieldRequest:
@@ -1407,7 +1407,12 @@ namespace NovaSharp
             switch (Type)
             {
                 case DataType.Tuple:
-                    return JoinTupleStrings(Tuple, "\t", v => v.ToPrintString());
+                    return JoinTupleStrings(
+                        Tuple,
+                        "\t",
+                        LuaVersionDefaults.CurrentDefault,
+                        TupleTextMode.Debug
+                    );
                 case DataType.TailCallRequest:
                     return "(TailCallRequest)";
                 case DataType.YieldRequest:
@@ -1458,10 +1463,20 @@ namespace NovaSharp
                 case DataType.Table:
                     return "(Table)";
                 case DataType.Tuple:
-                    return JoinTupleStrings(Tuple, ", ", v => v.ToRawString());
+                    return JoinTupleStrings(
+                        Tuple,
+                        ", ",
+                        LuaVersionDefaults.CurrentDefault,
+                        TupleTextMode.Raw
+                    );
                 case DataType.TailCallRequest:
                 {
-                    string tupleStr = JoinTupleStrings(Tuple, ", ", v => v.ToRawString());
+                    string tupleStr = JoinTupleStrings(
+                        Tuple,
+                        ", ",
+                        LuaVersionDefaults.CurrentDefault,
+                        TupleTextMode.Raw
+                    );
                     return ZString.Concat("Tail:(", tupleStr, ")");
                 }
                 case DataType.UserData:
@@ -1474,12 +1489,24 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Joins tuple elements into a string without LINQ allocations using ZString.
+        /// Chooses the representation used when joining tuple elements for display.
+        /// </summary>
+        private enum TupleTextMode
+        {
+            Print,
+            Debug,
+            Raw,
+        }
+
+        /// <summary>
+        /// Joins tuple elements with the separator and representation required by the caller.
+        /// Kept delegate-free so the version-aware print path allocates no closure per call.
         /// </summary>
         private static string JoinTupleStrings(
             LuaValue[] tuple,
             string separator,
-            Func<LuaValue, string> selector
+            LuaCompatibilityVersion version,
+            TupleTextMode mode
         )
         {
             if (tuple == null || tuple.Length == 0)
@@ -1489,19 +1516,36 @@ namespace NovaSharp
 
             if (tuple.Length == 1)
             {
-                return selector(tuple[0]);
+                return TupleElementToString(tuple[0], version, mode);
             }
 
-            // Use notNested: false because the selector may recursively call ToString()
-            // which could also use ZString, causing a nesting conflict
+            // Use notNested: false because nested tuples may also use ZString,
+            // causing a nesting conflict.
             using Utf16ValueStringBuilder sb = ZString.CreateStringBuilder(notNested: false);
-            sb.Append(selector(tuple[0]));
+            sb.Append(TupleElementToString(tuple[0], version, mode));
             for (int i = 1; i < tuple.Length; i++)
             {
                 sb.Append(separator);
-                sb.Append(selector(tuple[i]));
+                sb.Append(TupleElementToString(tuple[i], version, mode));
             }
             return sb.ToString();
+        }
+
+        private static string TupleElementToString(
+            LuaValue value,
+            LuaCompatibilityVersion version,
+            TupleTextMode mode
+        )
+        {
+            switch (mode)
+            {
+                case TupleTextMode.Raw:
+                    return value.ToRawString();
+                case TupleTextMode.Debug:
+                    return value.ToPrintString();
+                default:
+                    return value.ToPrintString(version);
+            }
         }
 
         /// <summary>
