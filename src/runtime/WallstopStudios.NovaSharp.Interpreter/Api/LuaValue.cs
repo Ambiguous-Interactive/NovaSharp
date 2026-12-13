@@ -177,6 +177,16 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Gets the raw 64-bit payload as an integer. Only valid when <see cref="IsInteger"/>
+        /// is true; the VM's internal integer fast paths use it to skip the
+        /// <see cref="LuaNumber"/> round-trip.
+        /// </summary>
+        internal long IntegerBits
+        {
+            get { return _numberBits; }
+        }
+
+        /// <summary>
         /// Gets a value indicating whether this number is a Lua integer subtype.
         /// Valid only if <see cref="Type"/> is <see cref="DataType.Number"/>.
         /// </summary>
