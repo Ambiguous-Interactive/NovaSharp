@@ -591,9 +591,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             break;
                         case OpCode.BeginFn:
                             ExecBeginFn(i, instructionPtr);
-                            // Every compiled function body starts with BeginFn followed by Args.
-                            // Bind the parameters in the same dispatch when no debugger or
-                            // instruction accounting needs to observe the separate instruction.
+                            // Most compiled function bodies start with BeginFn followed by Args;
+                            // zero-parameter and environment-prologue functions skip the pair, so
+                            // the guard below checks the actual opcode. Bind the parameters in the
+                            // same dispatch when no debugger or instruction accounting needs to
+                            // observe the separate instruction.
                             if (!trackInstructionBudget && _debug.DebuggerAttached == null)
                             {
                                 if (
@@ -3912,11 +3914,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecMod(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue l = _valueStack.Pop().ToScalar();
 
+            // Integer modulo by zero throws while computing the result, so both operands must be
+            // consumed before the call. ReplaceTop would retain the left operand until the result
+            // expression completes.
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
-                _valueStack.ReplaceTop(
+                _valueStack.Push(
                     LuaValue.NewNumber(
                         LuaNumber.Modulo(lnFast, rnFast, _script.Options.CompatibilityVersion)
                     )
@@ -3929,7 +3934,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (ln.HasValue && rn.HasValue)
             {
-                _valueStack.ReplaceTop(
+                _valueStack.Push(
                     LuaValue.NewNumber(
                         LuaNumber.Modulo(ln.Value, rn.Value, _script.Options.CompatibilityVersion)
                     )
@@ -3938,8 +3943,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             else
             {
-                _valueStack.Pop();
-
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mod, instructionPtr);
                 if (ip != -1)
                 {
@@ -3992,14 +3995,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecFloorDiv(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue l = _valueStack.Pop().ToScalar();
 
+            // Integer floor division by zero throws while computing the result, so both operands
+            // must be consumed before the call. ReplaceTop would retain the left operand until the
+            // result expression completes.
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 // LuaNumber.FloorDivide handles Lua 5.3+ semantics:
                 // - Integer // integer with div-by-zero throws error
                 // - Float // float with div-by-zero returns inf/-inf
-                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.FloorDivide(lnFast, rnFast)));
+                _valueStack.Push(LuaValue.NewNumber(LuaNumber.FloorDivide(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -4011,15 +4017,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // LuaNumber.FloorDivide handles Lua 5.3+ semantics:
                 // - Integer // integer with div-by-zero throws error
                 // - Float // float with div-by-zero returns inf/-inf
-                _valueStack.ReplaceTop(
-                    LuaValue.NewNumber(LuaNumber.FloorDivide(ln.Value, rn.Value))
-                );
+                _valueStack.Push(LuaValue.NewNumber(LuaNumber.FloorDivide(ln.Value, rn.Value)));
                 return instructionPtr;
             }
             else
             {
-                _valueStack.Pop();
-
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.IDiv, instructionPtr);
                 if (ip != -1)
                 {
