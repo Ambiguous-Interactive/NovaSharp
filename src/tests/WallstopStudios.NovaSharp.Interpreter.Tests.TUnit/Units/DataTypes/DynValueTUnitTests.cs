@@ -694,6 +694,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         public async Task ToPrintStringFormatsCompositeValues()
         {
             LuaValue tuple = LuaValue.NewTuple(LuaValue.NewString("a"), LuaValue.NewNumber(5));
+            LuaValue floatTuple = LuaValue.NewTuple(LuaValue.NewFloat(5.0));
             LuaValue tail = LuaValue.NewTailCallReq(
                 LuaValue.NewCallback((_, _) => LuaValue.Nil),
                 LuaValue.NewNumber(1)
@@ -701,6 +702,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             LuaValue yield = LuaValue.NewYieldReq(Array.Empty<LuaValue>());
 
             await Assert.That(tuple.ToPrintString()).IsEqualTo("a\t5").ConfigureAwait(false);
+            await Assert.That(tuple.ToDebugPrintString()).IsEqualTo("a\t5").ConfigureAwait(false);
+            await Assert
+                .That(floatTuple.ToPrintString(LuaCompatibilityVersion.Lua51))
+                .IsEqualTo("5")
+                .ConfigureAwait(false);
+            await Assert
+                .That(floatTuple.ToPrintString(LuaCompatibilityVersion.Lua54))
+                .IsEqualTo("5.0")
+                .ConfigureAwait(false);
 
             await Assert
                 .That(tail.ToPrintString())
