@@ -67,14 +67,19 @@ even when the value was not a tuple.
 - Added real two-element tuple assertions for the version-aware print path so a
   regression that ignores the supplied version fails: Lua 5.1 prints
   `"x\t5"` and Lua 5.4 prints `"x\t5.0"`.
+- Added the `DynValueTUnitTests/ToStringFormatsVersionedNumbersThroughPrint.lua`
+  fixture (all versions) covering `tostring`, `print`, and `table.concat` output
+  through the changed print method, and regenerated the corpus (2,224 → 2,225
+  snippets).
 - Refreshed the Unity row in `docs/modernization/reflection-audit.md` to
   describe assembly-name detection.
 
 No Lua-visible behavior, bytecode format, debugger contract, or host API
 changed. `is_unity` still reports true for every real Unity assembly and false
-elsewhere. No Lua fixture was added because the tuple joins are internal
-representations and the 5.1–5.5 corpus stayed unchanged; the tuple assertions
-in `ToPrintStringFormatsCompositeValues` pin the exact output strings.
+elsewhere. The tuple joins themselves are internal representations, so the
+fixture pins the Lua-visible formatting produced by the same method
+(`tostring`/`print`/`table.concat`) across 5.1–5.5; the tuple assertions pin the
+internal composite output.
 
 ## Measurements
 
@@ -108,7 +113,9 @@ best-of-five CPU rounds stayed within host noise.
 - `./scripts/test/quick.sh --full -c PlatformAccessorBase` — 8/8 passed.
 - `./scripts/test/quick.sh --full -c DynValue` — 174/174 passed.
 - `./scripts/test/quick.sh --full -c StringLib` — 169/169 passed.
-- `./scripts/test/quick.sh` — 17,082 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh` — 17,087 passed, 0 failed, 0 skipped.
+- New fixture `DynValueTUnitTests/ToStringFormatsVersionedNumbersThroughPrint.lua`
+  matches reference Lua 5.1–5.5 and NovaSharp in the corpus harness.
 - `dotnet tool run csharpier check` on the changed files — clean.
 - Lua comparison corpus 5.1–5.5: 5.1 236, 5.2 178, 5.3 292, 5.4 302, 5.5 314
   both-error entries, zero mismatches/removals/changes. 5.4 reproduces only the

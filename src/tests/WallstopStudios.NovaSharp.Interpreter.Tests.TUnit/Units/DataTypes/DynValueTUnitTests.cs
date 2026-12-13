@@ -727,6 +727,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51, "5,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52, "5,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53, "5.0,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, "5.0,2,x,true")]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, "5.0,2,x,true")]
+        public async Task ToStringFormatsVersionedNumbersThroughPrint(
+            LuaCompatibilityVersion version,
+            string expectedFirstLine
+        )
+        {
+            Script scriptHost = new(version);
+            StringBuilder output = new();
+            scriptHost.Options.DebugPrint = line => output.AppendLine(line);
+
+            scriptHost.DoString(
+                @"
+                local parts = { tostring(5.0), tostring(2), tostring(""x""), tostring(true) }
+                print(table.concat(parts, "",""))
+                print(5.0, 2, ""x"", true)
+                print(table.concat({5.0, 2.5, ""x""}, ""|""))"
+            );
+
+            bool lua53OrLater = expectedFirstLine.StartsWith("5.0", StringComparison.Ordinal);
+            string[] lines = output
+                .ToString()
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .TrimEnd('\n')
+                .Split('\n');
+            await Assert.That(lines[0]).IsEqualTo(expectedFirstLine).ConfigureAwait(false);
+            await Assert
+                .That(lines[1])
+                .IsEqualTo(lua53OrLater ? "5.0\t2\tx\ttrue" : "5\t2\tx\ttrue")
+                .ConfigureAwait(false);
+            await Assert
+                .That(lines[2])
+                .IsEqualTo(lua53OrLater ? "5.0|2.5|x" : "5|2.5|x")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ToPrintStringFallsBackToRefIdForTablesAndUserData()
         {
             Script script = new();
