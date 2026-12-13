@@ -103,12 +103,12 @@ best-of-five CPU rounds stayed within host noise.
 ## Verification
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full -c PlatformAutoDetector` — 31/31 passed,
-  including the new negative control.
+- `./scripts/test/quick.sh --full -c PlatformAutoDetector` — 32/32 passed,
+  including the versioned positive control and the negative control.
 - `./scripts/test/quick.sh --full -c PlatformAccessorBase` — 8/8 passed.
 - `./scripts/test/quick.sh --full -c DynValue` — 174/174 passed.
 - `./scripts/test/quick.sh --full -c StringLib` — 169/169 passed.
-- `./scripts/test/quick.sh` — 17,081 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh` — 17,082 passed, 0 failed, 0 skipped.
 - `dotnet tool run csharpier check` on the changed files — clean.
 - Lua comparison corpus 5.1–5.5: 5.1 236, 5.2 178, 5.3 292, 5.4 302, 5.5 314
   both-error entries, zero mismatches/removals/changes. 5.4 reproduces only the
