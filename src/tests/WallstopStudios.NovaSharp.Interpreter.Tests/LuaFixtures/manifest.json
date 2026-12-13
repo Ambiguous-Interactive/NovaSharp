@@ -24949,7 +24949,7 @@
     },
     {
       "path": "IntegerFastPathTUnitTests/FloatOnlyProfilesKeepIntegerOperandsFloating.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/IntegerFastPathTUnitTests.cs:57",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/IntegerFastPathTUnitTests.cs:76",
       "test": "IntegerFastPathTUnitTests.FloatOnlyProfilesKeepIntegerOperandsFloating",
       "lua_versions": [
         "5.1",

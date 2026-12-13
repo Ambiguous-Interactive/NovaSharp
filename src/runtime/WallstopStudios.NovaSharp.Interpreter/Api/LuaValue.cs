@@ -177,11 +177,11 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Gets the raw 64-bit payload as an integer. Only valid when <see cref="IsInteger"/>
-        /// is true; the VM's internal integer fast paths use it to skip the
-        /// <see cref="LuaNumber"/> round-trip.
+        /// Gets the raw 64-bit integer payload. Only valid for a <see cref="DataType.Number"/>
+        /// value whose <see cref="IsInteger"/> is true; the VM's integer fast paths use it to
+        /// skip the <see cref="LuaNumber"/> round-trip.
         /// </summary>
-        internal long IntegerBits
+        internal long IntegerPayload
         {
             get { return _numberBits; }
         }

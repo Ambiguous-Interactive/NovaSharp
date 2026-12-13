@@ -24,7 +24,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
    Session 283 added integer fast paths for `ForLoop`, `+`, `-`, `*`, `%`, `//`,
-   `<`, and `<=`: paired medians −18% `fib(30)`, −14% Hanoi, −28%
+   `<`, and `<=`: paired medians −19% `fib(30)`, −14% Hanoi, −26%
    `TableIntFillIter`, −16% `SpectralNorm`/string-key lookup, neutral coroutine
    and string workloads; about 4.7x/5.8x NLua. Depth-owned frames and the
    48-byte instruction layout were measured out. Next: the dispatch loop with a

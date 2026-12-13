@@ -44,8 +44,16 @@ Two #307/#416 experiments were built and dropped with data:
 - `Add`, `Sub`, `Mul`, `Mod`, and `FloorDiv` gained integer fast paths that
   reproduce the existing wrapping, zero-divisor, and `mininteger / -1` rules.
   `Mod`/`FloorDiv` still pop both operands before a zero-divisor throw.
+- The integer `%` and `//` kernels moved into `LuaIntegerHelper`, and
+  `LuaNumber` now calls the same kernels, so a future reference-Lua quirk fix
+  cannot diverge between the VM and the library path.
 - `Less` and `LessEq` compare integer payloads directly; mixed int/float
-  comparisons and metamethod fallbacks are unchanged.
+  comparisons and metamethod fallbacks are unchanged. The shared gate resolves
+  the `Latest` alias so `<` and `<=` always agree.
+- `IntegerFastPathTUnitTests` pins the full integer branch set (wrapping,
+  `mininteger // -1`, `mininteger % -1`, `math.mininteger` divisors, `<=`) and
+  a discriminating Lua 5.1/5.2 script where the float-only profile would visibly
+  differ (`1 % 0` succeeds, and `maxinteger + 1` stays a float).
 - No bytecode, host API, debugger contract, allocation layout, or Lua-visible
   behavior changed.
 
@@ -59,13 +67,13 @@ medians of six pairs; two workloads were re-run with ten rounds per build.
 
 | Workload | Base → branch median | Δ |
 | --- | --- | ---: |
-| `FibonacciRecursive` | 328.5 → 248.7 ms | −18% |
+| `FibonacciRecursive` | 302.3 → 237.1 ms | −19% |
 | `TowerOfHanoi` (1000 moves) | 5.31 → 4.22 ms | −14% |
-| `TableIntFillIter` | 550 → 382 µs | −28% |
-| `EightQueens` | 953 → 786 µs | −19% |
+| `TableIntFillIter` | 506.5 → 371.9 µs | −26% |
+| `EightQueens` | 829 → 701 µs | −16% |
 | `SpectralNorm` | 15,510 → 13,454 µs | −16% |
 | `TableStringKeyLookup` | 956 → 840 µs | −16% |
-| `NumericLoops` | 1,045 → 910 µs | −11% |
+| `NumericLoops` | 947 → 891 µs | −5% |
 | `NBody` | 1,810 → 1,753 µs | −5% |
 | `TableMutation` | 47.0 → 45.4 µs | −6% |
 | `StringFormat` | 496.8 → 493.6 µs | −1% |
@@ -75,6 +83,9 @@ medians of six pairs; two workloads were re-run with ten rounds per build.
 
 Same-run NLua ratios after the change: `fib(30)` 4.7x (was ~5.4x), Hanoi 5.8x
 (was ~6.1x), `TableIntFillIter` 7.7x, `EightQueens` 4.9x, `NumericLoops` 4.5x.
+The final measurement rebuilds `ce7b5580` in a detached worktree and swaps its
+interpreter assemblies into the same probe binary, so base and branch differ
+only in the runtime DLL.
 The Phase A5 2–3x gate remains open; the remaining cost is still the dispatch
 loop rather than frame or arithmetic wrapper traffic. The tiny
 `TableInsertRemove` delta is within host noise and table churn, not the fast
@@ -82,11 +93,14 @@ paths (it has no integer arithmetic on its inner path).
 
 ## Validation
 
-- `dotnet build` (interpreter, netstandard2.1) and full TUnit suite:
-  17,101 tests passed, plus the new `IntegerFastPathTUnitTests` (3 Lua versions
-  of the integer test and 2 of the float-only test).
+- `dotnet build src/NovaSharp.sln -c Release` — clean (0 warnings, 0 errors)
+  and full TUnit suite: 17,106 tests passed, including the new
+  `IntegerFastPathTUnitTests` (3 Lua versions of the integer test and 2 of the
+  float-only test).
 - New fixtures `IntegerFastPathTUnitTests/*.lua` verified against reference
-  `lua5.1`–`lua5.5` and added to the corpus manifest.
+  `lua5.1`–`lua5.5` and added to the corpus manifest. The 5.1/5.2 fixture uses
+  cases whose text differs if the float-only gate is removed (`1 % 0` succeeds,
+  `maxinteger + 1` stays a float).
 - Lua comparison corpus 5.1–5.5: 5.1 236, 5.2 178, 5.3 292, 5.4 302, 5.5 314
   both-error entries; zero new mismatches. 5.4 reproduces only the two known
   devcontainer reference artifacts
@@ -95,6 +109,12 @@ paths (it has no integer arithmetic on its inner path).
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 package
   builds; runtime payload stays 4 DLLs / 4.2 MB.
 - `dotnet tool run csharpier format` on the changed files — clean.
+- An adversarial review compared 600 random expressions, 1,213 boundary
+  operations, and 4,913 numeric-for control triples against `ce7b5580` and
+  `lua5.1`–`lua5.5`; no divergence was found in the changed paths. It flagged
+  the pre-existing Lua 5.3 zero-step divergence tracked by
+  [#324](https://github.com/Ambiguous-Interactive/NovaSharp/issues/324), which
+  this slice does not touch.
 
 ## Residual
 

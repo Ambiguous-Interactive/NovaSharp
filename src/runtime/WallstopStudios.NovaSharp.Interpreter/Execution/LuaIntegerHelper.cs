@@ -101,6 +101,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         }
 
         /// <summary>
+        /// Computes Lua's integer modulo, including the sign adjustment toward the divisor and
+        /// the <c>mininteger % -1</c> special case. The VM fast paths and
+        /// <see cref="LuaNumber.Modulo(LuaNumber, LuaNumber, Compatibility.LuaCompatibilityVersion)"/>
+        /// share this kernel so a reference-Lua quirk fix cannot diverge between them.
+        /// </summary>
+        /// <exception cref="Errors.ScriptRuntimeException">
+        /// The divisor is zero, matching Lua 5.3+ integer arithmetic.
+        /// </exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static long Modulo(long dividend, long divisor)
+        {
+            if (divisor == 0)
+            {
+                throw new Errors.ScriptRuntimeException("attempt to perform 'n%0'");
+            }
+
+            if (divisor == -1)
+            {
+                // The minimum integer divided by -1 overflows, but its remainder is zero.
+                return 0;
+            }
+
+            long remainder = dividend % divisor;
+            if (remainder != 0 && (remainder < 0) != (divisor < 0))
+            {
+                remainder += divisor;
+            }
+
+            return remainder;
+        }
+
+        /// <summary>
+        /// Computes Lua's integer floor division, including the <c>mininteger // -1</c>
+        /// two's-complement wrap and the adjust-toward-negative-infinity step.
+        /// </summary>
+        /// <exception cref="Errors.ScriptRuntimeException">
+        /// The divisor is zero, matching Lua 5.3+ integer arithmetic.
+        /// </exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static long FloorDivide(long dividend, long divisor)
+        {
+            if (divisor == 0)
+            {
+                throw new Errors.ScriptRuntimeException("attempt to divide by zero");
+            }
+
+            if (dividend == long.MinValue && divisor == -1)
+            {
+                return long.MinValue;
+            }
+
+            long quotient = dividend / divisor;
+            long remainder = dividend % divisor;
+            if (remainder != 0 && (dividend < 0) != (divisor < 0))
+            {
+                quotient--;
+            }
+
+            return quotient;
+        }
+
+        /// <summary>
         /// Performs a Lua-style left shift, clamping large shifts to zero.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
