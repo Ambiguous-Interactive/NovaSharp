@@ -24948,17 +24948,6 @@
       "expects_error": false
     },
     {
-      "path": "IntegerFastPathTUnitTests/FloatOnlyProfilesKeepIntegerOperandsFloating.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/IntegerFastPathTUnitTests.cs:76",
-      "test": "IntegerFastPathTUnitTests.FloatOnlyProfilesKeepIntegerOperandsFloating",
-      "lua_versions": [
-        "5.1",
-        "5.2"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "IntegerFastPathTUnitTests/IntegerArithmeticAndLoopsMatchReference.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/IntegerFastPathTUnitTests.cs:23",
       "test": "IntegerFastPathTUnitTests.IntegerArithmeticAndLoopsMatchReference",
@@ -24966,6 +24955,17 @@
         "5.3",
         "5.4",
         "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IntegerFastPathTUnitTests/FloatOnlyProfilesKeepIntegerOperandsFloating.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/IntegerFastPathTUnitTests.cs:76",
+      "test": "IntegerFastPathTUnitTests.FloatOnlyProfilesKeepIntegerOperandsFloating",
+      "lua_versions": [
+        "5.1",
+        "5.2"
       ],
       "novasharp_only": false,
       "expects_error": false

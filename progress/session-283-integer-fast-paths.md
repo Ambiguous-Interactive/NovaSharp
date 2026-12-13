@@ -33,7 +33,7 @@ Two #307/#416 experiments were built and dropped with data:
 
 ## Change
 
-- `LuaValue.IntegerBits` exposes the raw 64-bit integer payload for VM fast
+- `LuaValue.IntegerPayload` exposes the raw 64-bit integer payload for VM fast
   paths; it is valid only after `IsInteger` (the number constructor is the only
   writer of the subtype flag).
 - `Processor.UsesIntegerArithmetic` centralizes the invariant "both operands are
@@ -52,8 +52,11 @@ Two #307/#416 experiments were built and dropped with data:
   the `Latest` alias so `<` and `<=` always agree.
 - `IntegerFastPathTUnitTests` pins the full integer branch set (wrapping,
   `mininteger // -1`, `mininteger % -1`, `math.mininteger` divisors, `<=`) and
-  a discriminating Lua 5.1/5.2 script where the float-only profile would visibly
-  differ (`1 % 0` succeeds, and `maxinteger + 1` stays a float).
+  a discriminating Lua 5.1/5.2 script using integer-valued operands derived from
+  lengths (`#"abc" % #""`): the float-only profile returns NaN, while removing
+  the gate raises `n%0`. A verifier mutation confirmed the old literal-based
+  case did not observe the gate because 5.1/5.2 parse numeric literals as
+  floats; the length-derived case fails (`false,false`) with the gate removed.
 - No bytecode, host API, debugger contract, allocation layout, or Lua-visible
   behavior changed.
 
@@ -99,8 +102,8 @@ paths (it has no integer arithmetic on its inner path).
   float-only test).
 - New fixtures `IntegerFastPathTUnitTests/*.lua` verified against reference
   `lua5.1`–`lua5.5` and added to the corpus manifest. The 5.1/5.2 fixture uses
-  cases whose text differs if the float-only gate is removed (`1 % 0` succeeds,
-  `maxinteger + 1` stays a float).
+  length-derived integer operands so its output differs if the float-only gate
+  is removed (`#"abc" % #""` succeeds as a float modulo; it would raise `n%0`).
 - Lua comparison corpus 5.1–5.5: 5.1 236, 5.2 178, 5.3 292, 5.4 302, 5.5 314
   both-error entries; zero new mismatches. 5.4 reproduces only the two known
   devcontainer reference artifacts

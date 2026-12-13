@@ -3,8 +3,8 @@
 -- @expects-error: false
 -- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/IntegerFastPathTUnitTests.cs:76
 -- @test: IntegerFastPathTUnitTests.FloatOnlyProfilesKeepIntegerOperandsFloating
--- Compatibility notes: Test targets Lua 5.1-5.2; integer fast paths must stay disabled
-local okModuloZero, moduloZero = pcall(function() return 1 % 0 end)
+-- Compatibility notes: Test targets Lua 5.1-5.2; integer fast paths must stay disabled for integer-valued operands
+local okModuloZero, moduloZero = pcall(function() return #"abc" % #"" end)
                 local wrapped = 9223372036854775807 + 1
                 local subtracted = 9223372036854775807 - -1
                 local multiplied = 4611686018427387904 * 2
