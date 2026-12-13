@@ -6,7 +6,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     using System.Reflection;
     using System.Threading;
     using Loaders;
-    using WallstopStudios.NovaSharp.Interpreter.Interop;
 
     /// <summary>
     /// A static class offering properties for autodetection of system/platform details

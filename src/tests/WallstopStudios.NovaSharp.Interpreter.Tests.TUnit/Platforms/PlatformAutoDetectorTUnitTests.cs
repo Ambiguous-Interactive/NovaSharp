@@ -105,13 +105,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
         }
 
         [global::TUnit.Core.Test]
-        public async Task AutoDetectionMarksUnityWhenUnityTypesPresent()
+        public async Task AutoDetectionMarksUnityForUnityEngineAssembly()
         {
             using PlatformDetectorScope scope = PlatformDetectorScope.ResetForDetection();
             using IDisposable assemblies = PlatformDetectorScope.OverrideAssemblyEnumeration(
                 UnityAssemblyProbe.GetAssemblies
             );
             UnityAssemblyProbe.EnsureLoaded();
+
+            IPlatformAccessor platform = PlatformAutoDetector.GetDefaultPlatform();
+            Console.WriteLine(PlatformDetectorScope.DescribeAssemblyEnumerationOverride());
+
+            await Assert.That(platform).IsTypeOf<LimitedPlatformAccessor>();
+            await Assert.That(PlatformAutoDetector.IsRunningOnUnity).IsTrue();
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task AutoDetectionMarksUnityForVersionedUnityEngineAssembly()
+        {
+            using PlatformDetectorScope scope = PlatformDetectorScope.ResetForDetection();
+            using IDisposable assemblies = PlatformDetectorScope.OverrideAssemblyEnumeration(() =>
+                new[] { BuildAssembly("UnityEngine.CoreModule", static _ => { }) }
+            );
 
             IPlatformAccessor platform = PlatformAutoDetector.GetDefaultPlatform();
             Console.WriteLine(PlatformDetectorScope.DescribeAssemblyEnumerationOverride());

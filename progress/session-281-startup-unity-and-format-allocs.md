@@ -43,10 +43,10 @@ prototype removed the `Node`/`LinkedList` allocations (274,684 → 253,334 B/loa
 production tiered protocol; it was dropped rather than landed unproven.
 
 The `StringMixed` allocation profile (500,936 B/op) also showed
-`LuaValue+<>c__DisplayClass145_0` at 36,864 B/op from the capturing selector in
-`LuaValue.ToPrintString(LuaCompatibilityVersion)`. Every version-aware print
-entry paid that closure, and the closure was visible per `string.format`
-operation.
+`LuaValue+<>c__DisplayClass145_0` at 36,864 B/op. The closure came from the
+capturing selector in `LuaValue.ToPrintString(LuaCompatibilityVersion)`; Roslyn
+hoisted its display class to method entry, so every version-aware print paid it
+even when the value was not a tuple.
 
 ## Change
 
@@ -60,16 +60,21 @@ operation.
   raw `ToString` representations keep their exact separators and output while
   removing the capturing closure (`ToPrintString`) and the delegate dispatch from
   every call.
-- Added `AutoDetectionIgnoresUnityTypesInNonUnityAssemblies` as the negative
-  control for the new rule, and removed the unused `UnityTypeProbe` scaffolding
-  from the platform detector tests.
+- Added `AutoDetectionIgnoresUnityTypesInNonUnityAssemblies` (negative control)
+  and `AutoDetectionMarksUnityForVersionedUnityEngineAssembly` (positive
+  `UnityEngine.*` prefix control), and removed the unused `UnityTypeProbe`
+  scaffolding from the platform detector tests.
+- Added real two-element tuple assertions for the version-aware print path so a
+  regression that ignores the supplied version fails: Lua 5.1 prints
+  `"x\t5"` and Lua 5.4 prints `"x\t5.0"`.
+- Refreshed the Unity row in `docs/modernization/reflection-audit.md` to
+  describe assembly-name detection.
 
 No Lua-visible behavior, bytecode format, debugger contract, or host API
 changed. `is_unity` still reports true for every real Unity assembly and false
 elsewhere. No Lua fixture was added because the tuple joins are internal
-representations and the 5.1–5.5 corpus stayed unchanged; the existing
-`ToPrintStringFormatsCompositeValues` and `StringLib` tests cover the exact
-output strings.
+representations and the 5.1–5.5 corpus stayed unchanged; the tuple assertions
+in `ToPrintStringFormatsCompositeValues` pin the exact output strings.
 
 ## Measurements
 
