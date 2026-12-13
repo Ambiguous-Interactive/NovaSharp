@@ -1,10 +1,10 @@
 # Numeric `for` Loop Reference Matrix
 
 Verified facts about reference Lua's numeric `for` across 5.1-5.5, established while
-fixing [#126](https://github.com/wallstop/NovaSharp/issues/126) (PR #131). Sources:
+fixing [#126](https://github.com/Ambiguous-Interactive/NovaSharp/issues/126) (PR #131). Sources:
 empirical probes on the installed `lua5.1`-`lua5.5`, plus `lvm.c` from the official
 `lua-5.1.5` and `lua-5.4.4` tarballs. NovaSharp reimplements this matrix in
-`Processor.ExecForPrep`/`ExecJFor`/`ExecIncr`.
+`Processor.ExecForPrep`/`ExecForLoop`.
 
 ## Instruction shape
 
@@ -16,6 +16,10 @@ empirical probes on the installed `lua5.1`-`lua5.5`, plus `lvm.c` from the offic
 - Lua 5.1-5.3 have one comparison-driven loop shape; 5.1's `forprep` pre-subtracts the
   step (`ra = init - step`) and jumps directly to the bottom check, so the first
   decision evaluates `(init - step) + step`, not `init`.
+- NovaSharp's `ExecForPrep` normalizes an integer loop's three value-stack slots to
+  integer payloads; `ExecForLoop` reads them through `LuaValue.IntegerPayload` to
+  skip `LuaNumber` wrapper construction. That accessor is valid only after
+  `IsInteger`, and Lua 5.1/5.2 float-only profiles never enter the integer branch.
 
 ## Verified corner behavior
 
@@ -45,7 +49,7 @@ empirical probes on the installed `lua5.1`-`lua5.5`, plus `lvm.c` from the offic
   `bad 'for' limit (number expected, got table)`.
 - **The loop variable is block-scoped** (nil after the loop on every version) and is
   `const` in 5.5 (assignment errors — see
-  [#130](https://github.com/wallstop/NovaSharp/issues/130)).
+  [#130](https://github.com/Ambiguous-Interactive/NovaSharp/issues/130)).
 - **Float accumulation drift is observable**: `for i = 1, 0, -0.1` must reproduce
   reference drift bit-for-bit (down to `1.3877787807814457e-16`) because the visible
   values come from repeated floating addition.
