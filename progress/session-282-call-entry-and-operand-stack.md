@@ -44,8 +44,8 @@ dropped:
   in the same dispatch when no debugger is attached and no instruction
   accounting (auto-yield or sandbox budget) is active. The instruction pointer
   advances before `Args` binds, so an error still reports the `Args` line.
-  Every compiled function body starts with this pair, so normal calls save one
-  loop iteration, debugger check, budget check, and instruction fetch.
+  Normal calls that emit the adjacent pair save one loop iteration, debugger
+  check, budget check, and instruction fetch.
 - `FastStack<T>.ReplaceTop` replaces the top operand in place. `Add`, `Sub`,
   `Mul`, `Div`, and `Power` now pop the right operand, peek the left operand,
   and replace it with the result instead of popping both and pushing a new
