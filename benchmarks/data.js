@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797119344316,
+  "lastUpdate": 1797131445855,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -11518,6 +11518,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 402.898,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "123ce460f38091782b40635b5bb416c5d949368c",
+          "message": "perf: detect Unity by assembly name and drop print closures (#417)\n\n## Summary\n\nSession 281 removes the reflection-driven Unity type scan from startup\nand elides the per-call closure in version-aware value printing. It\nadvances the B2 Unity lane\n([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294))\nand records the cold-load investigation in\n[#416](https://github.com/Ambiguous-Interactive/NovaSharp/issues/416).\n\n## Changes\n\n- **Unity detection by assembly name.** `PlatformAutoDetector` now\ntreats `UnityEngine` or `UnityEngine.*` assemblies as Unity, which is\nhow Unity actually ships its engine modules. The previous code called\n`SafeGetTypes()` and walked every type of every loaded assembly. That\ncost ~28 ms per process and required full type preservation under IL2CPP\nstripping.\n- **Closure-free tuple joins.** `LuaValue` replaces the capturing\n`Func<LuaValue,string>` selector in `JoinTupleStrings` with direct loops\n(version-aware print, debug print, raw). Output is byte-identical; the\ncapturing closure disappears from\n`ToPrintString(LuaCompatibilityVersion)`.\n- **Tests.** Added\n`AutoDetectionMarksUnityForVersionedUnityEngineAssembly` (pins the\n`UnityEngine.*` prefix branch),\n`AutoDetectionIgnoresUnityTypesInNonUnityAssemblies` (a non-Unity\nassembly containing a `UnityEngine.*` type must not trigger Unity\ndetection), real two-element tuple print assertions (`\"x\\t5\"` on 5.1,\n`\"x\\t5.0\"` on 5.4), and removed the unused `UnityTypeProbe` scaffolding.\n- **Docs.** Refreshed the Unity row in\n`docs/modernization/reflection-audit.md` (assembly-name Unity detection;\nMono/CLR4 still use `Type.GetType` probes).\n\n## Measurements\n\nEngine creation, pinned to CPUs 2–3, eight alternating process pairs,\nsame host:\n\n| Pair | base first create | branch first create |\n| ---: | ---: | ---: |\n| 1 | 69.00 ms | 43.37 ms |\n| 2 | 61.15 ms | 42.05 ms |\n| 3 | 60.94 ms | 41.98 ms |\n| 4 | 57.32 ms | 45.40 ms |\n| 5 | 67.14 ms | 42.47 ms |\n| 6 | 60.57 ms | 43.43 ms |\n| Median | **60.9 ms** | **43.0 ms** |\n\n−17.9 ms (−29.4%) per process. Repeated engine creation stays at\n~0.5–0.8 ms.\n\n`StringMixed` allocation: **500,936 → 464,072 B/run** (−7.4%), with the\n`LuaValue+<>c__DisplayClass145_0` row removed. `StringFormat` (30,376 B)\nand `StringPatternOps` (60,608 B) are unchanged; alternating CPU rounds\nstayed within host noise.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 17,087 passed, 0 failed, 0 skipped.\n- Focused: `PlatformAutoDetector` 32/32 (exact-name, versioned-name, and\nnegative controls), `PlatformAccessorBase` 8/8, `DynValue` 179/179,\n`StringLib` 169/169. New Lua fixture\n`DynValueTUnitTests/ToStringFormatsVersionedNumbersThroughPrint.lua`\nmatches reference Lua 5.1–5.5 and NovaSharp; corpus regenerated to 2,225\nsnippets.\n- Lua comparison corpus 5.1–5.5: 236/178/292/302/314 both-error entries,\nzero mismatches/removals/changes. 5.4 shows only the two known\ndevcontainer reference artifacts\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`).\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1\npackage builds; payload stays 4 DLLs / 4.2 MB.\n- `bash ./scripts/dev/pre-commit.sh` — passed (including CSharpier,\nnaming, spelling, PLAN hygiene).\n\n## Residual\n\n- A6 cold-load\n([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401))\nremains open. Session 281 measured it as gen0-bound on the surviving\ncompiled chunk, not the transient AST; survivor targets are in\n[#416](https://github.com/Ambiguous-Interactive/NovaSharp/issues/416).\n- The tuple joins are internal, so the fixture pins the Lua-visible\nformatting produced by the same method\n(`tostring`/`print`/`table.concat`) across 5.1–5.5; the C# assertions\npin the internal composite output.\n\n## Session record\n\n`progress/session-281-startup-unity-and-format-allocs.md`.",
+          "timestamp": "2026-12-12T19:05:42-08:00",
+          "tree_id": "771c677adca150aed1b387f9aad402748869d20e",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/123ce460f38091782b40635b5bb416c5d949368c"
+        },
+        "date": 1797131445333,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 130.294,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 148.45,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 148.983,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 178.672,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 212.81,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 198.261,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 203.932,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 225.854,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 226.512,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 221.754,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 253.905,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 252.796,
             "unit": "ns",
             "extra": ""
           }
