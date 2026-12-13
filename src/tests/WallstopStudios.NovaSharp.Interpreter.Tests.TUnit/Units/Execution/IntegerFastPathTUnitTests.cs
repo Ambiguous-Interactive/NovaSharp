@@ -79,7 +79,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue result = script.DoString(
-                @"local okModuloZero, moduloZero = pcall(function() return 1 % 0 end)
+                @"local okModuloZero, moduloZero = pcall(function() return #""abc"" % #"""" end)
                 local wrapped = 9223372036854775807 + 1
                 local subtracted = 9223372036854775807 - -1
                 local multiplied = 4611686018427387904 * 2
