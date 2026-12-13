@@ -469,7 +469,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 instructionPtr = InternalExecCallLuaNoTail(
                                     i.NumVal,
                                     instructionPtr,
-                                    i.Name
+                                    i.Name,
+                                    i.SourceCodeRef
                                 );
                             }
 
@@ -555,10 +556,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                             break;
                         case OpCode.Jf:
-                            instructionPtr = JumpBool(i, false, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
+                            // Truthiness cannot invoke a metamethod or yield, so test inline.
+                            if (!_valueStack.Pop().ToScalar().CastToBool())
                             {
-                                goto yield_to_calling_coroutine;
+                                instructionPtr = i.NumVal;
                             }
 
                             break;
@@ -590,6 +591,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             break;
                         case OpCode.BeginFn:
                             ExecBeginFn(i, instructionPtr);
+                            // Every compiled function body starts with BeginFn followed by Args.
+                            // Bind the parameters in the same dispatch when no debugger or
+                            // instruction accounting needs to observe the separate instruction.
+                            if (!trackInstructionBudget && _debug.DebuggerAttached == null)
+                            {
+                                if (
+                                    (uint)instructionPtr < (uint)code.Count
+                                    && code[instructionPtr].OpCode == OpCode.Args
+                                )
+                                {
+                                    // Advance before binding so an error reports the Args line,
+                                    // matching the separate dispatch.
+                                    ++instructionPtr;
+                                    ExecArgs(code[instructionPtr - 1]);
+                                }
+                            }
+
                             break;
                         case OpCode.ToBool:
                             _valueStack.Push(
@@ -2736,6 +2754,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int InternalExecCallLuaNoTail(int argsCount, int instructionPtr, string debugText)
         {
+            return InternalExecCallLuaNoTail(
+                argsCount,
+                instructionPtr,
+                debugText,
+                GetCurrentSourceRef(instructionPtr - 1)
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int InternalExecCallLuaNoTail(
+            int argsCount,
+            int instructionPtr,
+            string debugText,
+            SourceRef callingSourceRef
+        )
+        {
             LuaValue fn = _valueStack.Peek(argsCount);
             if (fn.Type != DataType.Function)
             {
@@ -2751,7 +2785,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             CheckSandboxCallStackDepth();
-            SourceRef callingSourceRef = GetCurrentSourceRef(instructionPtr - 1);
             CallStackItem frame = RentCallFrame();
             frame.BasePointer = _valueStack.Count - argsCount - 1;
             frame.ArgumentCount = argsCount;
@@ -3754,18 +3787,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int JumpBool(in Instruction i, bool expectedValueForJump, int instructionPtr)
-        {
-            LuaValue op = _valueStack.Pop().ToScalar();
-
-            if (op.CastToBool() == expectedValueForJump)
-            {
-                return i.NumVal;
-            }
-
-            return instructionPtr;
-        }
-
         private int ExecShortCircuitingOperator(in Instruction i, int instructionPtr)
         {
             bool expectedValToShortCircuit = i.OpCode == OpCode.JtOrPop;
@@ -3786,11 +3807,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecAdd(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Add(lnFast, rnFast)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Add(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -3799,11 +3820,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (ln.HasValue && rn.HasValue)
             {
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Add(ln.Value, rn.Value)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Add(ln.Value, rn.Value)));
                 return instructionPtr;
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Add, instructionPtr);
                 if (ip != -1)
                 {
@@ -3819,11 +3842,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecSub(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Subtract(lnFast, rnFast)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Subtract(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -3832,11 +3855,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (ln.HasValue && rn.HasValue)
             {
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Subtract(ln.Value, rn.Value)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Subtract(ln.Value, rn.Value)));
                 return instructionPtr;
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Sub, instructionPtr);
                 if (ip != -1)
                 {
@@ -3852,11 +3877,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecMul(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Multiply(lnFast, rnFast)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Multiply(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -3865,11 +3890,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (ln.HasValue && rn.HasValue)
             {
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Multiply(ln.Value, rn.Value)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Multiply(ln.Value, rn.Value)));
                 return instructionPtr;
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mul, instructionPtr);
                 if (ip != -1)
                 {
@@ -3885,11 +3912,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecMod(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
-                _valueStack.Push(
+                _valueStack.ReplaceTop(
                     LuaValue.NewNumber(
                         LuaNumber.Modulo(lnFast, rnFast, _script.Options.CompatibilityVersion)
                     )
@@ -3902,7 +3929,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (ln.HasValue && rn.HasValue)
             {
-                _valueStack.Push(
+                _valueStack.ReplaceTop(
                     LuaValue.NewNumber(
                         LuaNumber.Modulo(ln.Value, rn.Value, _script.Options.CompatibilityVersion)
                     )
@@ -3911,6 +3938,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mod, instructionPtr);
                 if (ip != -1)
                 {
@@ -3926,12 +3955,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecDiv(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 // Regular division always returns float per Lua spec
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Divide(lnFast, rnFast)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Divide(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -3941,11 +3970,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (ln.HasValue && rn.HasValue)
             {
                 // Regular division always returns float per Lua spec
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Divide(ln.Value, rn.Value)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Divide(ln.Value, rn.Value)));
                 return instructionPtr;
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Div, instructionPtr);
                 if (ip != -1)
                 {
@@ -3961,14 +3992,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecFloorDiv(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 // LuaNumber.FloorDivide handles Lua 5.3+ semantics:
                 // - Integer // integer with div-by-zero throws error
                 // - Float // float with div-by-zero returns inf/-inf
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.FloorDivide(lnFast, rnFast)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.FloorDivide(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -3980,11 +4011,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // LuaNumber.FloorDivide handles Lua 5.3+ semantics:
                 // - Integer // integer with div-by-zero throws error
                 // - Float // float with div-by-zero returns inf/-inf
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.FloorDivide(ln.Value, rn.Value)));
+                _valueStack.ReplaceTop(
+                    LuaValue.NewNumber(LuaNumber.FloorDivide(ln.Value, rn.Value))
+                );
                 return instructionPtr;
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.IDiv, instructionPtr);
                 if (ip != -1)
                 {
@@ -4000,12 +4035,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecPower(in Instruction i, int instructionPtr)
         {
             LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
                 // Power always returns float per Lua spec
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Power(lnFast, rnFast)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Power(lnFast, rnFast)));
                 return instructionPtr;
             }
 
@@ -4015,11 +4050,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (ln.HasValue && rn.HasValue)
             {
                 // Power always returns float per Lua spec
-                _valueStack.Push(LuaValue.NewNumber(LuaNumber.Power(ln.Value, rn.Value)));
+                _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Power(ln.Value, rn.Value)));
                 return instructionPtr;
             }
             else
             {
+                _valueStack.Pop();
+
                 int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Pow, instructionPtr);
                 if (ip != -1)
                 {
