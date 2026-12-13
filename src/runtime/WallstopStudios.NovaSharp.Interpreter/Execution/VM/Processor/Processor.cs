@@ -981,9 +981,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                if (outermostLeave && _parent == null && _valueStack.Count == 0)
+                if (outermostLeave && _parent == null)
                 {
-                    ClearBorrowedTupleBuffers();
+                    // The VM crops dead temporaries on every call return without clearing them.
+                    // Release the whole dead region once per outermost execution so references
+                    // cannot outlive the host call.
+                    _valueStack.ClearDeadRange();
+                    if (_valueStack.Count == 0)
+                    {
+                        ClearBorrowedTupleBuffers();
+                    }
                 }
 
                 // A host debugger can re-enter from SignalExecutionEnded after _executionNesting

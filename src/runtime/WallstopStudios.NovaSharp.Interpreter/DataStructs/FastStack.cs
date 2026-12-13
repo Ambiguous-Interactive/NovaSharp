@@ -148,9 +148,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         /// <summary>
         /// Trims the stack so only the first <paramref name="p"/> entries remain.
         /// </summary>
+        /// <remarks>
+        /// The removed slots keep their old values until <see cref="ClearDeadRange"/> runs at an
+        /// execution boundary. The VM crops once per Lua call return; clearing the two or three
+        /// temporaries there costs more than the dispatch work it protects, and the slots are
+        /// normally overwritten by the caller before any garbage collection observes them.
+        /// </remarks>
         public void CropAtCount(int p)
         {
-            RemoveLast(Count - p);
+            // Callers crop to a baseline they recorded on this stack.
+            System.Diagnostics.Debug.Assert(p >= 0 && p <= _headIdx);
+
+            // One unsigned compare keeps the hot path to a single range test.
+            if ((uint)p < (uint)_headIdx)
+            {
+                _headIdx = p;
+            }
+        }
+
+        /// <summary>
+        /// Clears every slot above the current head.
+        /// </summary>
+        /// <remarks>
+        /// The CLR garbage collector scans the entire backing array, so dead slots above the head
+        /// still keep their values alive. Callers invoke this at execution boundaries (processor
+        /// leave, coroutine death, stack reuse) to bound retention to the active execution
+        /// without paying a clear on every pop.
+        /// </remarks>
+        public void ClearDeadRange()
+        {
+            int head = _headIdx;
+            if (head < _storage.Length)
+            {
+                Array.Clear(_storage, head, _storage.Length - head);
+            }
         }
 
         /// <summary>
@@ -203,12 +234,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
-        /// Clears only the used portion of the storage, leaving spare capacity untouched.
+        /// Resets the stack for reuse, releasing any slots deferred by a crop.
         /// </summary>
         public void ClearUsed()
         {
-            Array.Clear(_storage, 0, _headIdx);
-            _headIdx = 0;
+            // A crop can defer slots above the head, so reuse must clear the whole storage.
+            Clear();
         }
 
         /// <summary>

@@ -203,6 +203,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task CropAtCountDefersSlotClearingToExecutionBoundary()
+        {
+            FastStack<string> stack = new(6);
+
+            stack.Push("first");
+            stack.Push("second");
+            stack.Push("third");
+
+            stack.CropAtCount(1);
+
+            await Assert.That(stack.Count).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(stack[2]).IsEqualTo("third").ConfigureAwait(false);
+
+            stack.ClearDeadRange();
+
+            await Assert.That(stack[1]).IsNull().ConfigureAwait(false);
+            await Assert.That(stack[2]).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ClearUsedReleasesSlotsDeferredByCrop()
+        {
+            FastStack<string> stack = new(6);
+
+            stack.Push("first");
+            stack.Push("second");
+            stack.Push("third");
+
+            stack.CropAtCount(1);
+            stack.ClearUsed();
+
+            await Assert.That(stack.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(stack[0]).IsNull().ConfigureAwait(false);
+            await Assert.That(stack[1]).IsNull().ConfigureAwait(false);
+            await Assert.That(stack[2]).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ClearUsedResetsHeadWithoutTouchingCapacity()
         {
             FastStack<string> stack = new(3);

@@ -467,6 +467,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _lastCloseFailed = false;
                     LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
                     ReleaseBorrowedTuplesOnDeath();
+                    _valueStack.ClearDeadRange();
                     return result;
                 }
             }

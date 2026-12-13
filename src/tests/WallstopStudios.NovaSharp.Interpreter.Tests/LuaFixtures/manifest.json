@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2229,
+  "total_snippets": 2230,
   "novasharp_only": 530,
-  "comparable": 1699,
+  "comparable": 1700,
   "by_version": {
-    "5.1": 1106,
-    "5.2": 828,
-    "5.3": 1083,
-    "5.4": 1201,
-    "5.5": 1250
+    "5.1": 1107,
+    "5.2": 829,
+    "5.3": 1084,
+    "5.4": 1202,
+    "5.5": 1251
   },
   "snippets": [
     {
@@ -24966,6 +24966,20 @@
       "lua_versions": [
         "5.1",
         "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "DeferredValueStackClearTUnitTests/TopLevelExecutionClearsDeadValueStackSlots.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/DeferredValueStackClearTUnitTests.cs:27",
+      "test": "DeferredValueStackClearTUnitTests.TopLevelExecutionClearsDeadValueStackSlots",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
       ],
       "novasharp_only": false,
       "expects_error": false
