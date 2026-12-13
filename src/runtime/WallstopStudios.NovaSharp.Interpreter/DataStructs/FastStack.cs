@@ -137,6 +137,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Replaces the element on top of the stack without changing its depth.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void ReplaceTop(T item)
+        {
+            _storage[_headIdx - 1] = item;
+        }
+
+        /// <summary>
         /// Trims the stack so only the first <paramref name="p"/> entries remain.
         /// </summary>
         public void CropAtCount(int p)
