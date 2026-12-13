@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797147302765,
+  "lastUpdate": 1797196704491,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -11902,6 +11902,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 404.712,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2c8b2ce342007136411515902da56a0afe298026",
+          "message": "perf: add integer fast paths to the dispatch hot spots (#108) (#422)\n\n## Summary\n\nAdvances Phase A5 (#108) with integer fast paths for the hottest numeric\nopcodes. No Lua-visible behavior, bytecode, host API, debugger contract,\nor allocation layout changes.\n\n- `LuaValue.IntegerPayload` exposes the raw 64-bit integer payload for\nVM fast paths. It is only valid after `IsInteger`; the number\nconstructor is the only writer of the subtype flag.\n- `Processor.UsesIntegerArithmetic` centralizes the invariant \"both\noperands are integers and the profile keeps integers as integers\". Lua\n5.1/5.2 keep the float-only arithmetic and comparison paths.\n- `ForLoop` reads the installed integer counter/step/index payloads\ndirectly instead of rebuilding three `LuaNumber` wrappers per back edge.\nThe ForPrep-owned payload invariant is documented and asserted in DEBUG\nbuilds.\n- `Add`, `Sub`, `Mul`, `Mod`, and `FloorDiv` gained integer fast paths.\nWrapping, zero-divisor, and `mininteger / -1` rules are preserved;\n`Mod`/`FloorDiv` still pop both operands before a zero-divisor throw.\n- `Less`/`LessEq` compare integer payloads directly. Mixed int/float\ncomparisons and metamethod fallbacks are unchanged, and the `Latest`\nalias is resolved inside the shared gate so `<` and `<=` always agree.\n- The integer `%`/`//` kernels moved into `LuaIntegerHelper`;\n`LuaNumber` calls the same kernels so a future reference-Lua quirk fix\ncannot diverge between the VM and the library path.\n- New `IntegerFastPathTUnitTests` + curated Lua fixtures cover wrapping,\n`mininteger // -1`, `mininteger % -1`, a `math.mininteger` divisor,\n`<=`, and a discriminating Lua 5.1/5.2 script (`1 % 0` succeeds and\n`maxinteger + 1` stays a float only when the integer fast paths are\ndisabled).\n\n## Measurements\n\n`scratch/CpuProbe` (`LuaEngine.Compile`/`LuaChunk.Run`,\n`Process.TotalProcessorTime`), pinned to the two least-busy CPUs, 1.5 s\nwarm-up, 6 × 0.1 s best-of, alternating base (`ce7b5580`, rebuilt in a\ndetached worktree and swapped into the same probe binary) and branch.\nEight alternating pairs for the headline rows; the remaining rows use\nthe six-pair sweep.\n\n| Workload | Base → branch median | Δ |\n| --- | --- | ---: |\n| `FibonacciRecursive` (fib 30) | 302.3 → 237.1 ms | −19% |\n| `TowerOfHanoi` (1000 moves) | 5.31 → 4.22 ms | −14% |\n| `TableIntFillIter` | 506.5 → 371.9 µs | −26% |\n| `EightQueens` | 829 → 701 µs | −16% |\n| `SpectralNorm` | 15,510 → 13,454 µs | −16% |\n| `TableStringKeyLookup` | 956 → 840 µs | −16% |\n| `NumericLoops` | 947 → 891 µs | −5% |\n| `NBody` | 1,810 → 1,753 µs | −5% |\n| `TableMutation` | 47.0 → 45.4 µs | −6% |\n| `StringFormat` | 496.8 → 493.6 µs | −1% |\n| `CoroutinePingPong` | 197.6 → 194.0 µs | −2% |\n| `StringMixed` | neutral | ~0% |\n| `TableInsertRemove` | 596.9 → 607.2 µs | +1.7% (host noise; no integer\narithmetic on its inner path) |\n\nSame-run NLua ratios after the change: `fib(30)` ~4.7x (was ~5.4x),\nHanoi ~5.8x (was ~6.1x), `TableIntFillIter` ~7.7x, `EightQueens` ~4.9x,\n`NumericLoops` ~4.5x. The Phase A5 2–3x gate remains open; the remaining\ncost is the dispatch loop.\n\nDropped after measurement (recorded in\n`progress/session-283-integer-fast-paths.md` and #307/#416): depth-owned\ncall frames (neutral/slower) and a 48→40-byte `Instruction` layout\n(−8,880 B per `Large` load but ~3% slower `fib(30)`).\n\n## Testing\n\n- `dotnet build src/NovaSharp.sln -c Release -nologo` — clean, 0\nwarnings / 0 errors.\n- `./scripts/test/quick.sh` — 17,106 tests passed, 0 failed (includes\nthe 5 new `IntegerFastPathTUnitTests` across Lua 5.1–5.5).\n- `./scripts/test/quick.sh -c\nIntegerFastPath|MathNumericEdgeCases|NumericForLoop|IntegerArithmeticErrorStack`\n— all pass.\n- Lua corpus 5.1–5.5 via `run-lua-fixtures-fast.sh` +\n`compare-lua-outputs.py --enforce`: 5.1 236, 5.2 178, 5.3 292, 5.4 302,\n5.5 314 both-error entries; zero new mismatches. 5.4 repeats only the\ntwo known devcontainer reference artifacts\n(`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`).\n- New fixtures verified against reference `lua5.1`–`lua5.5`.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1\npackage builds; runtime payload stays 4 DLLs / 4.2 MB.\n- `dotnet tool run csharpier format` on changed files; `python3\nscripts/lint/check-plan-hygiene.py`; `bash scripts/dev/pre-commit.sh` —\nclean.\n- Adversarial review compared 600 random expressions, 1,213 boundary\noperations, and 4,913 numeric-for control triples against base and\n`lua5.1`–`lua5.5`: no divergence in the changed paths. It noted the\npre-existing Lua 5.3 integer zero-step divergence tracked by #324, which\nthis change does not touch.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`\n- Additional analyzer/build/test commands:\n  - `./scripts/build/quick.sh`\n  - `./scripts/test/quick.sh`\n  - `bash scripts/dev/pre-commit.sh`\n  - `bash scripts/packaging/build-unity-package.sh`\n\n## Checklist\n\n- [x] Updated relevant docs (`PLAN.md`,\n`progress/session-283-integer-fast-paths.md`); no user-facing API or\nworkflow changed.\n- [ ] Updated `scripts/README.md` — not needed (no script changes).\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green — pending on this PR.\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed — pending\nCI.",
+          "timestamp": "2026-12-13T13:12:48-08:00",
+          "tree_id": "75f458e7998fd9356e003bd0bae414d9fcbe7c5e",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/2c8b2ce342007136411515902da56a0afe298026"
+        },
+        "date": 1797196704187,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 186.803,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 217.951,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 225.751,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 282.968,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 324.931,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 323.789,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 315.918,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 378.02,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 370.52,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 347.128,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 407.118,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 410.424,
             "unit": "ns",
             "extra": ""
           }
