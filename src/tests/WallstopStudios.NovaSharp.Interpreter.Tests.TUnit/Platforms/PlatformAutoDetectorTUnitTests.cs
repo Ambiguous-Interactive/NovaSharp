@@ -121,6 +121,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
         }
 
         [global::TUnit.Core.Test]
+        public async Task AutoDetectionIgnoresUnityTypesInNonUnityAssemblies()
+        {
+            using PlatformDetectorScope scope = PlatformDetectorScope.ResetForDetection();
+            using IDisposable assemblies = PlatformDetectorScope.OverrideAssemblyEnumeration(() =>
+                new[] { BuildAssembly("ProbeAssembly", module =>
+                    {
+                        TypeBuilder builder = module.DefineType(
+                            "UnityEngine.PlatformProbe",
+                            TypeAttributes.Public | TypeAttributes.Class
+                        );
+                        builder.DefineDefaultConstructor(MethodAttributes.Public);
+                        builder.CreateTypeInfo();
+                    }) }
+            );
+
+            IPlatformAccessor platform = PlatformAutoDetector.GetDefaultPlatform();
+            Console.WriteLine(PlatformDetectorScope.DescribeAssemblyEnumerationOverride());
+
+            await Assert.That(platform).IsTypeOf<DotNetCorePlatformAccessor>();
+            await Assert.That(PlatformAutoDetector.IsRunningOnUnity).IsFalse();
+        }
+
+        [global::TUnit.Core.Test]
         public async Task IsRunningOnAotUsesProbeOverrideWithoutAffectingGlobalCache()
         {
             using PlatformDetectorScope scope = PlatformDetectorScope.ResetForDetection();
@@ -617,36 +640,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
                 il.EmitCall(OpCodes.Call, createInstance, null);
                 il.Emit(OpCodes.Ret);
                 resources.CreateTypeInfo();
-            }
-        }
-
-        private static class UnityTypeProbe
-        {
-            public static void EnsureTypeLoaded()
-            {
-                _ = BuildAssembly("UnityEngine.PlatformProbeAssembly", module =>
-                {
-                    DefineEmptyType(module, "UnityEngine.PlatformProbe");
-                });
-            }
-
-            public static Assembly[] GetAssemblies()
-            {
-                Assembly assembly = BuildAssembly("UnityEngine.PlatformProbeAssembly", module =>
-                {
-                    DefineEmptyType(module, "UnityEngine.PlatformProbe");
-                });
-                return new[] { assembly };
-            }
-
-            private static void DefineEmptyType(ModuleBuilder module, string name)
-            {
-                TypeBuilder builder = module.DefineType(
-                    name,
-                    TypeAttributes.Public | TypeAttributes.Class
-                );
-                builder.DefineDefaultConstructor(MethodAttributes.Public);
-                builder.CreateTypeInfo();
             }
         }
 
