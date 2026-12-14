@@ -78,6 +78,14 @@ final revision fixes both: the coroutine clear lives in one state-based
 per-yield clear with `ClearDeadRange` inlined then measured neutral on
 `CoroutinePingPong`.
 
+The OpenAI review on PR #424 flagged the host-observable side of the tradeoff:
+a host callback inside a long execution can force a full GC and see a weak
+reference to a value dropped by a return. That is GC timing rather than a Lua
+semantic guarantee, so the slice keeps the measured win and tracks a host trim
+hook / CLR-boundary clear in
+[#425](https://github.com/Ambiguous-Interactive/NovaSharp/issues/425). The
+review thread is resolved with that rationale.
+
 ## Measurements
 
 `scratch/CpuProbe` (facade `LuaEngine.Compile`/`LuaChunk.Run`,
