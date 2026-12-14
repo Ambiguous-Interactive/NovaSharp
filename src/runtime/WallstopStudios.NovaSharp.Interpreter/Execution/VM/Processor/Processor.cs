@@ -863,6 +863,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             catch (ScriptRuntimeException)
             {
                 _valueStack.CropAtCount(valueStackBaseline);
+                _valueStack.ClearDeadRange();
                 throw;
             }
         }
@@ -897,6 +898,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             catch (ScriptRuntimeException)
             {
                 _valueStack.CropAtCount(valueStackBaseline);
+                _valueStack.ClearDeadRange();
                 throw;
             }
         }

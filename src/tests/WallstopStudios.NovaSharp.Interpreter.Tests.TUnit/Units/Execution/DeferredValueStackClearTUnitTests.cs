@@ -7,6 +7,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
+    using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -50,6 +52,92 @@ return last"
             FastStack<LuaValue> valueStack = processor.GetValueStackForTests();
             await Assert.That(valueStack.Count).IsEqualTo(0).ConfigureAwait(false);
             for (int i = 0; i < valueStack.Capacity; i++)
+            {
+                await Assert.That(valueStack[i].IsNil).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task SuspendedCoroutineClearsDeadValueStackSlots(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Coroutine coroutine = script
+                .CreateCoroutineValue(
+                    script.LoadString(
+                        @"local function make(value)
+    return value
+end
+
+local function worker()
+    make({ 1, 2, 3 })
+    coroutine.yield('paused')
+    return 'done'
+end
+
+return worker()"
+                    )
+                )
+                .Coroutine;
+
+            LuaValue result = coroutine.Resume();
+
+            await Assert.That(result.String).IsEqualTo("paused").ConfigureAwait(false);
+
+            FastStack<LuaValue> valueStack = coroutine
+                .GetProcessorForTests()
+                .GetValueStackForTests();
+            await Assert
+                .That(valueStack.DeferredClearTopForTests)
+                .IsLessThanOrEqualTo(valueStack.Count)
+                .ConfigureAwait(false);
+            for (int i = valueStack.Count; i < valueStack.Capacity; i++)
+            {
+                await Assert.That(valueStack[i].IsNil).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task ErrorDeathCoroutineClearsDeadValueStackSlots(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Coroutine coroutine = script
+                .CreateCoroutineValue(
+                    script.LoadString(
+                        @"local function make(value)
+    return value
+end
+
+local function boom(n)
+    if n == 0 then
+        make({ 1, 2, 3 })
+        error('boom')
+    end
+
+    return boom(n - 1) .. 'x'
+end
+
+return boom(6)"
+                    )
+                )
+                .Coroutine;
+
+            _ = Assert.Throws<ScriptRuntimeException>(() => coroutine.Resume());
+            await Assert.That(coroutine.State).IsEqualTo(CoroutineState.Dead).ConfigureAwait(false);
+
+            FastStack<LuaValue> valueStack = coroutine
+                .GetProcessorForTests()
+                .GetValueStackForTests();
+            await Assert
+                .That(valueStack.DeferredClearTopForTests)
+                .IsLessThanOrEqualTo(valueStack.Count)
+                .ConfigureAwait(false);
+            for (int i = valueStack.Count; i < valueStack.Capacity; i++)
             {
                 await Assert.That(valueStack[i].IsNil).IsTrue().ConfigureAwait(false);
             }

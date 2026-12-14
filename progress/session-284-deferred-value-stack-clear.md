@@ -47,23 +47,36 @@ the cleared slots are immediately reused by the caller.
 ## Change
 
 - `FastStack<T>.CropAtCount` truncates the head without clearing the removed
-  slots. Single pops and other removals still clear their own slots, so the
-  deferred range is exactly the crop tail.
-- New `FastStack<T>.ClearDeadRange` releases every slot above the current head.
-  The processor calls it at execution boundaries where references could
-  otherwise outlive the host call:
-  - the outermost processor leave after a top-level call;
-  - coroutine death, where the coroutine object can remain reachable;
-  - `ClearUsed` during coroutine recycling.
-
-A first version also cleared at every coroutine suspension. It cost 1-2% on the
-yield-heavy `CoroutinePingPong` workload (clearing the whole capacity per
-yield), so it was dropped; a suspended coroutine retains its dead tail until it
-dies or resumes and overwrites it.
+  slots. Single pops and other removals still clear their own slots, so the only
+  dirty range is the crop tail.
+- `FastStack<T>` tracks that tail in `_deferredClearTop` (the highest head a
+  crop lowered since the last clear). `ClearDeadRange` clears only
+  `[Count, _deferredClearTop)`, so the boundary cost is proportional to the
+  removed temporaries rather than the whole stack capacity.
+- The processor calls `ClearDeadRange` at execution boundaries:
+  - the outermost `Processor.LeaveProcessor` after a top-level call;
+  - `ResumeCoroutine`'s `finally` whenever the coroutine ends a resume in a
+    suspended or dead state, which covers yields, normal death, Lua errors, raw
+    CLR exceptions, and self-close aborts;
+  - `ClearUsed` during coroutine recycling;
+  - the cold stack-overflow rollbacks in `PushClrToScriptStackFrame` and
+    `PushChunkEntryPointStackFrame`, so the stack really is restored to its
+    baseline.
+- `FastStackDynamic` (the `USE_DYNAMIC_STACKS` profiling variant) gained the
+  matching `ClearDeadRange`/`ClearUsed` methods; `List<T>.RemoveRange` already
+  clears eagerly there.
 - No bytecode, host API, debugger contract, allocation layout, or Lua-visible
   behavior changed. Dead values above the value-stack head are never read; the
   only observable difference is when their references become eligible for
-  collection.
+  collection, bounded to one host call (or one suspended/dead coroutine).
+
+An adversarial review of the first revision found that error-death coroutines
+never reached a boundary (their processor has a parent, so `LeaveProcessor`
+skips) and that the first `ClearDeadRange` cleared the whole capacity. The
+final revision fixes both: the coroutine clear lives in one state-based
+`finally`, and the high-water range bounds every clear to the crop tail. A
+per-yield clear with `ClearDeadRange` inlined then measured neutral on
+`CoroutinePingPong`.
 
 ## Measurements
 
@@ -76,14 +89,15 @@ session, so only paired deltas are meaningful.
 
 | Workload | Base → branch median | Δ | Pairs favoring branch |
 | --- | ---: | ---: | ---: |
-| `FibonacciRecursive` | 237.7 → 224.7 ms | **−5.9%** | 8/8 |
-| `TowerOfHanoi` | 4,169 → 3,990 µs | **−4.6%** | 7/8 |
+| `FibonacciRecursive` | 236.7 → 226.4 ms | **−5.3%** | 8/8 |
+| `TowerOfHanoi` | 4,146 → 4,005 µs | **−3.7%** | 8/8 |
 
 An earlier broad pass over `NumericLoops`, `TableStringKeyLookup`,
 `StringFormat`, `TableMutation`, `EightQueens`, and `BinaryTrees` measured
-−2.5% to −7.4% medians; `CoroutinePingPong` moved +1.6% with the per-yield clear
-and 0.1% without it. A later broad run overlapped a host load spike (+100%
-outliers) and was discarded.
+−2.5% to −7.4% medians. `CoroutinePingPong` moved 0–0.6% (within host noise)
+after `ClearDeadRange` was inlined; an earlier per-yield clear without the
+high-water range cost 1–2%. A later broad run overlapped a host load spike
+(+100% outliers) and was discarded.
 
 The isolation probe that removed the crop clear entirely measured the ceiling
 at −4.3% `fib(30)` and −2.7% Hanoi across five pairs before boundary clears were
@@ -92,16 +106,25 @@ boundary.
 
 ## Validation
 
-- Focused: `DeferredValueStackClearTUnitTests` (5 Lua versions) and
-  `FastStackTUnitTests` (19 tests) pass. The new boundary test is a positive
-  control: with the `ClearDeadRange` calls stubbed out it fails on every Lua
-  version (`Expected to be true but found False`), and passes after the fix.
+- New `DeferredValueStackClearTUnitTests` runs on all five Lua versions:
+  - `TopLevelExecutionClearsDeadValueStackSlots` is a positive control for the
+    outermost boundary: stubbing `ClearDeadRange` fails every version
+    (`Expected to be true but found False`).
+  - `SuspendedCoroutineClearsDeadValueStackSlots` is a positive control for the
+    coroutine boundary: with the `ResumeCoroutine` clear stubbed out it reports
+    `DeferredClearTopForTests = 3` against `Count = 1` on every version.
+  - `ErrorDeathCoroutineClearsDeadValueStackSlots` pins the error-death blocker
+    found in review (Lua errors, CLR exceptions, and self-close aborts all take
+    the same state-based `finally` clear).
+- `FastStackTUnitTests` covers the deferred-crop contract, a clear that leaves
+  values pushed after the crop untouched, and `ClearUsed` during recycle. The
+  crop test is red on the base revision (`stack[2]` is already cleared).
 - New fixture
   `DeferredValueStackClearTUnitTests/TopLevelExecutionClearsDeadValueStackSlots.lua`
   matches reference `lua5.1`–`lua5.5` (`leafxxxx`); corpus regenerated to 2,230
   snippets.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh` — 17,113 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh` — 17,124 passed, 0 failed, 0 skipped.
 - Lua comparison corpus 5.1–5.5: zero mismatches on 5.1, 5.2, 5.3, and 5.5;
   5.4 reproduces only the two known devcontainer reference artifacts
   (`OperationsUseVersionedIndexingAndLength`,
@@ -115,8 +138,7 @@ boundary.
 - The per-call `InstructionStore` page fetch and the per-iteration debugger
   check remain the top dispatch-loop costs; both need an A3-style split of the
   plain and instrumented loops rather than another wrapper tweak.
-- Dead slots are now retained for the duration of one top-level execution
-  instead of per pop. Hosts that run a deep recursion and then a long shallow
-  loop see the deep frame's arguments retained until that `Run`/`Call` returns.
-- A suspended coroutine retains its dead tail until it dies or is recycled;
-  clearing it per yield cost 1-2% on `CoroutinePingPong`.
+- Dead slots are now retained until the next boundary instead of per pop. On the
+  main processor the boundary is the outermost `Run`/`Call` return; for a
+  coroutine it is each suspension/death, so references cannot outlive a host
+  call or an idle suspended coroutine.

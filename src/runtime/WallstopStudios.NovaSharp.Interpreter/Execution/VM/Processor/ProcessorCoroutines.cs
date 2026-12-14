@@ -467,7 +467,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _lastCloseFailed = false;
                     LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
                     ReleaseBorrowedTuplesOnDeath();
-                    _valueStack.ClearDeadRange();
                     return result;
                 }
             }
@@ -574,6 +573,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (entered)
                 {
+                    // A suspended or dead coroutine is not covered by the main processor's
+                    // execution boundary, and either state can outlive the host call. Release
+                    // the temporaries its calls cropped before it can sit idle.
+                    if (_state != CoroutineState.Running)
+                    {
+                        _valueStack.ClearDeadRange();
+                    }
+
                     LeaveProcessor();
                 }
             }

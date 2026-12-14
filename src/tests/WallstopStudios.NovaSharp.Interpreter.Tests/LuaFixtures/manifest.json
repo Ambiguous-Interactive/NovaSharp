@@ -24972,7 +24972,7 @@
     },
     {
       "path": "DeferredValueStackClearTUnitTests/TopLevelExecutionClearsDeadValueStackSlots.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/DeferredValueStackClearTUnitTests.cs:27",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/DeferredValueStackClearTUnitTests.cs:31",
       "test": "DeferredValueStackClearTUnitTests.TopLevelExecutionClearsDeadValueStackSlots",
       "lua_versions": [
         "5.1",

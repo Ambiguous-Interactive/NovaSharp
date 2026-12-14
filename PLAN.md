@@ -25,7 +25,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
    Session 283 added integer fast paths (−19% `fib(30)`, −14% Hanoi; ~4.7x/5.8x
    NLua). Session 284 moved the per-return value-stack clear to execution
-   boundaries (−5.9% fib, −4.6% Hanoi; 8/8 and 7/8 pairs). Depth-owned frames and
+   boundaries (−5.3% fib, −3.7% Hanoi; 8/8 pairs each). Depth-owned frames and
    the 48-byte instruction layout were measured out. Next: the A3 split of the
    plain and instrumented dispatch loops to hoist the debugger/budget checks and
    revisit the paged instruction fetch. Exit at 2–3x NLua, 0 B one-result calls,

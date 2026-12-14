@@ -223,6 +223,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task ClearDeadRangeLeavesValuesPushedAfterCrop()
+        {
+            FastStack<string> stack = new(8);
+
+            stack.Push("first");
+            stack.Push("second");
+            stack.Push("third");
+            stack.CropAtCount(1);
+            stack.Push("fourth");
+            stack.Push("fifth");
+
+            stack.ClearDeadRange();
+
+            await Assert.That(stack.Count).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(stack[0]).IsEqualTo("first").ConfigureAwait(false);
+            await Assert.That(stack[1]).IsEqualTo("fourth").ConfigureAwait(false);
+            await Assert.That(stack[2]).IsEqualTo("fifth").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ClearUsedReleasesSlotsDeferredByCrop()
         {
             FastStack<string> stack = new(6);

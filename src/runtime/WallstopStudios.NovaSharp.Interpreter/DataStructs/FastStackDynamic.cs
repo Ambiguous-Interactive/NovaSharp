@@ -170,6 +170,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Satisfies the fixed-stack boundary API. <see cref="List{T}.RemoveRange"/> already
+        /// clears the removed slots, so there is no deferred range to release.
+        /// </summary>
+        public void ClearDeadRange()
+        {
+            // Reading the count keeps this API instance-bound; List<T> clears eagerly.
+            _ = Count;
+        }
+
+        /// <summary>
+        /// Resets the stack for reuse.
+        /// </summary>
+        public void ClearUsed()
+        {
+            Clear();
+        }
+
+        /// <summary>
         /// Pops the top element and returns it.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -15,6 +15,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
     {
         private T[] _storage;
         private int _headIdx;
+
+        /// <summary>
+        /// Highest head lowered by a crop since the last <see cref="ClearDeadRange"/>.
+        /// Slots in <c>[Count, _deferredClearTop)</c> are dead but may still hold references.
+        /// </summary>
+        private int _deferredClearTop;
+
         private readonly int _maxCapacity;
 
         /// <summary>
@@ -159,28 +166,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
             // Callers crop to a baseline they recorded on this stack.
             System.Diagnostics.Debug.Assert(p >= 0 && p <= _headIdx);
 
-            // One unsigned compare keeps the hot path to a single range test.
-            if ((uint)p < (uint)_headIdx)
+            int head = _headIdx;
+            // One unsigned compare keeps the 99% case to a single range test before the
+            // rarely-taken high-water update below.
+            if ((uint)p < (uint)head)
             {
+                if (head > _deferredClearTop)
+                {
+                    _deferredClearTop = head;
+                }
+
                 _headIdx = p;
             }
         }
 
         /// <summary>
-        /// Clears every slot above the current head.
+        /// Clears the slots that crops left dead above the current head.
         /// </summary>
         /// <remarks>
         /// The CLR garbage collector scans the entire backing array, so dead slots above the head
         /// still keep their values alive. Callers invoke this at execution boundaries (processor
-        /// leave, coroutine death, stack reuse) to bound retention to the active execution
-        /// without paying a clear on every pop.
+        /// leave, coroutine suspension/death, stack reuse) to bound retention to the active
+        /// execution without paying a clear on every pop. Only the crop tail is cleared, so the
+        /// cost is proportional to the removed temporaries rather than the stack capacity.
         /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ClearDeadRange()
         {
             int head = _headIdx;
-            if (head < _storage.Length)
+            int deferredTop = _deferredClearTop;
+            _deferredClearTop = head;
+
+            if (deferredTop > head)
             {
-                Array.Clear(_storage, head, _storage.Length - head);
+                Array.Clear(_storage, head, deferredTop - head);
             }
         }
 
@@ -231,6 +250,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         {
             Array.Clear(_storage, 0, _storage.Length);
             _headIdx = 0;
+            _deferredClearTop = 0;
         }
 
         /// <summary>
@@ -241,6 +261,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
             // A crop can defer slots above the head, so reuse must clear the whole storage.
             Clear();
         }
+
+        /// <summary>
+        /// Gets the highest slot a crop left for the next boundary clear (test helper).
+        /// </summary>
+        internal int DeferredClearTopForTests => _deferredClearTop;
 
         /// <summary>
         /// Exposes internal helpers for unit tests without relying on reflection.
