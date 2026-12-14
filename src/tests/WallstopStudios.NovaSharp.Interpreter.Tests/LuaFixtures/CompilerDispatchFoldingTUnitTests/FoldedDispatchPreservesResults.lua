@@ -1,8 +1,6 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs
--- @test: CompilerDispatchFoldingTUnitTests.FoldedDispatchPreservesResults
 local function three() return 1, 2, 3 end
 local function none() end
 local out = {}
