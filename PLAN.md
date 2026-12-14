@@ -11,11 +11,11 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
 
 1. Execute the quality-platform Wave 1 in
    [#242](https://github.com/Ambiguous-Interactive/NovaSharp/issues/242):
-   deterministic perf ([#248](https://github.com/Ambiguous-Interactive/NovaSharp/issues/248)) and deep verification ([#250](https://github.com/Ambiguous-Interactive/NovaSharp/issues/250), [#251](https://github.com/Ambiguous-Interactive/NovaSharp/issues/251),
+   deep verification
+   ([#250](https://github.com/Ambiguous-Interactive/NovaSharp/issues/250), [#251](https://github.com/Ambiguous-Interactive/NovaSharp/issues/251),
    [#252](https://github.com/Ambiguous-Interactive/NovaSharp/issues/252), [#253](https://github.com/Ambiguous-Interactive/NovaSharp/issues/253), [#254](https://github.com/Ambiguous-Interactive/NovaSharp/issues/254), [#255](https://github.com/Ambiguous-Interactive/NovaSharp/issues/255)).
    Exit when every adopted rule is `error` with a positive control, analyzer
-   time is budgeted, instruction-count deltas reproduce, and the deep lane is
-   green for two weeks.
+   time is budgeted, and the deep lane is green for two weeks.
    Close the Wave 1 follow-ups in the same pass: tighten the analyzer time
    budget from CI measurements
    ([#259](https://github.com/Ambiguous-Interactive/NovaSharp/issues/259)) and
@@ -23,9 +23,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–286 closed integer, return-clear, dispatch-folding, and loop-instrumentation
-   slices (evidence in `progress/`). Next: paged instruction fetch and the deterministic
-   instruction-count harness ([#248](https://github.com/Ambiguous-Interactive/NovaSharp/issues/248)).
+   Sessions 283–286 closed integer, return-clear, dispatch-folding, and plain/instrumented dispatch
+   slices (evidence in `progress/`). Next: paged instruction fetch.
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

@@ -1,0 +1,236 @@
+name: Instruction Count
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: 'Git ref to build as saved baseline arm A (empty runs a null arm)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instruction-count:
+    name: deterministic instruction count
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASELINE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_ref || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Resolve baseline reference
+        id: resolve_baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          mkdir -p artifacts/instruction-count
+          emit_null_arm() {
+            echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+            echo "baseline_sha=" >> "$GITHUB_OUTPUT"
+            echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
+          }
+          baseline_ref="${BASELINE_REF}"
+          if [[ -z "$baseline_ref" ]]; then
+            if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+              echo "No baseline_ref requested; running and reporting a null arm with the current build."
+              emit_null_arm
+              exit 0
+            fi
+            set +e
+            remote_line="$(git ls-remote --exit-code --heads origin instruction-count-baseline 2>/dev/null)"
+            ls_rc=$?
+            set -e
+            if [[ $ls_rc -eq 0 && -n "$remote_line" ]]; then
+              git fetch origin instruction-count-baseline --quiet
+              baseline_ref="${remote_line%%[[:space:]]*}"
+              echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
+            elif [[ $ls_rc -eq 2 ]]; then
+              echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."
+              emit_null_arm
+              exit 0
+            else
+              echo "::error::Unable to query durable instruction-count-baseline branch (git ls-remote exit ${ls_rc})."
+              exit 1
+            fi
+          fi
+
+          head_sha="$(git rev-parse HEAD)"
+          if ! baseline_sha="$(git rev-parse --verify "${baseline_ref}^{commit}" 2>/dev/null)"; then
+            if ! baseline_sha="$(git rev-parse --verify "origin/${baseline_ref}^{commit}" 2>/dev/null)"; then
+              git fetch origin "${baseline_ref}" --quiet
+              baseline_sha="$(git rev-parse --verify "FETCH_HEAD^{commit}")"
+            fi
+          fi
+          if [[ -n "${BASELINE_REF}" && "$baseline_sha" == "$head_sha" ]]; then
+            echo "::error::baseline_ref resolves to candidate HEAD; leave baseline_ref empty for a null arm."
+            exit 1
+          fi
+          if ! git cat-file -e "${baseline_sha}:${project_rel}" 2>/dev/null; then
+            echo "::error::Baseline ref ${baseline_ref} has no scenario runner; cannot compare."
+            exit 1
+          fi
+
+          needs_sdk=0
+          if git cat-file -e "${baseline_sha}:global.json" 2>/dev/null; then
+            git show "${baseline_sha}:global.json" > artifacts/instruction-count/baseline-global.json
+            if ! cmp -s global.json artifacts/instruction-count/baseline-global.json; then
+              needs_sdk=1
+            else
+              rm -f artifacts/instruction-count/baseline-global.json
+            fi
+          fi
+          echo "mode=baseline" >> "$GITHUB_OUTPUT"
+          echo "baseline_sha=${baseline_sha}" >> "$GITHUB_OUTPUT"
+          echo "needs_baseline_sdk=${needs_sdk}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: 'src/**/packages.lock.json'
+
+      - name: Setup baseline .NET SDK
+        if: steps.resolve_baseline.outputs.needs_baseline_sdk == '1'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: artifacts/instruction-count/baseline-global.json
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind binutils
+          valgrind --version
+          objdump --version | head -1
+
+      - name: Verify instruction-count harness
+        run: |
+          python3 scripts/benchmarks/count-instructions.py --self-test
+          python3 scripts/benchmarks/ab-arms.py --self-test
+          python3 scripts/benchmarks/instruction-deltas.py --self-test
+
+      - name: Build candidate scenario runner
+        run: |
+          set -euo pipefail
+          project="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          dotnet restore "$project" --locked-mode
+          dotnet build "$project" -c Release --no-restore
+
+      - name: Prepare saved-binary arms
+        shell: bash
+        run: |
+          set -euo pipefail
+          arms="artifacts/instruction-count/arms"
+          candidate_build="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0"
+          project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          sdk_runtime_version() {
+            local workdir="$1"
+            local sdk_version dotnet_root runtimeconfig
+            sdk_version="$(cd "$workdir" && dotnet --version)"
+            dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+            runtimeconfig="${dotnet_root}/sdk/${sdk_version}/dotnet.runtimeconfig.json"
+            python3 - "$runtimeconfig" <<'PY'
+          import json
+          import sys
+
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          print(data["runtimeOptions"]["framework"]["version"])
+          PY
+          }
+          pin_runtime_version() {
+            python3 - "$1" "$2" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          arm = pathlib.Path(sys.argv[1])
+          runtime_version = sys.argv[2]
+          runtimeconfig = arm / "WallstopStudios.NovaSharp.PerfScenarios.runtimeconfig.json"
+          data = json.loads(runtimeconfig.read_text(encoding="utf-8"))
+          runtime_options = data.setdefault("runtimeOptions", {})
+          framework = runtime_options.setdefault("framework", {})
+          framework["version"] = runtime_version
+          runtime_options["rollForward"] = "Disable"
+          runtimeconfig.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+          }
+          rm -rf "$arms"
+          mkdir -p "$arms/A" "$arms/B"
+          candidate_runtime_version="$(sdk_runtime_version "$PWD")"
+          cp -R "$candidate_build/." "$arms/B/"
+          pin_runtime_version "$arms/B" "$candidate_runtime_version"
+
+          if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
+            cp -R "$arms/B/." "$arms/A/"
+            exit 0
+          fi
+
+          baseline_sha="${{ steps.resolve_baseline.outputs.baseline_sha }}"
+          baseline_dir="$(mktemp -d /tmp/novasharp-instruction-baseline.XXXXXX)"
+          cleanup() {
+            git worktree remove --force "$baseline_dir" >/dev/null 2>&1 || rm -rf "$baseline_dir"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$baseline_dir" "$baseline_sha"
+          (
+            cd "$baseline_dir"
+            dotnet restore "$project_rel" --locked-mode
+            dotnet build "$project_rel" -c Release --no-restore
+          )
+          baseline_runtime_version="$(sdk_runtime_version "$baseline_dir")"
+          cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
+          pin_runtime_version "$arms/A" "$baseline_runtime_version"
+
+      - name: Run deterministic instruction delta report
+        shell: bash
+        env:
+          DOTNET_ROLL_FORWARD: Disable
+        run: |
+          set -euo pipefail
+          args=(
+            --arms artifacts/instruction-count/arms
+            --runs 4
+            --candidate-runs 1
+            --output artifacts/instruction-deltas.md
+            --enforce
+          )
+          if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
+            args+=(--null-arm)
+          fi
+          python3 scripts/benchmarks/instruction-deltas.py "${args[@]}"
+
+      - name: Record accepted main baseline
+        if: success() && github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git push origin HEAD:refs/heads/instruction-count-baseline
+
+      - name: Upload instruction delta artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: instruction-count-deltas
+          path: |
+            artifacts/instruction-deltas.md
+            artifacts/instruction-count/profiles/
+          if-no-files-found: warn
+          retention-days: 14

@@ -44,6 +44,18 @@ stay at Tier0 for seconds (an empty 31,000-iteration `for` loop measured
 deterministic fully optimized A/B. Confirm the tier with `DOTNET_JitDisasmSummary=1 DOTNET_JitStdOutFile=<file>`; a run whose summary shows no `Tier1` lines measured unoptimized
 helpers. Alternate baseline and branch builds in the same session and report the best of each.
 
+### Deterministic Instruction Counts
+
+Hosted-runner wall clock cannot resolve low-single-digit changes; use the
+callgrind scenario harness when a clock is noisy. The four deterministic
+scenarios (`ExecIncr`, `OneResultCall`, `CoroutineResume`, `TableGetSet`) run
+through `src/tooling/WallstopStudios.NovaSharp.PerfScenarios` and are compared
+with `scripts/benchmarks/instruction-deltas.py --enforce`; the measured spread,
+null-arm difference, and gate threshold live in
+[`docs/performance/noise-floor.md`](performance/noise-floor.md). The same saved
+binary output directories can be compared on wall clock with
+`scripts/benchmarks/ab-arms.py` when a timed A/B is still needed.
+
 ### Comparison Runs
 
 - Summarize NLua parity measurements in `docs/Performance.md` by updating the comparison tables and noting the timestamp in the commit message.

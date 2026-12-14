@@ -183,6 +183,126 @@ Current comparison scenarios cover pure-Lua compute (`fib(30)`, hanoi, n-body, b
 
 `scripts/benchmarks/run-lua-cli-context.py` measures exported comparison scenarios by spawning the reference `lua` executable once per iteration and emits BenchmarkDotNet-shaped JSON under `artifacts/benchmarkdotnet/comparison/`. This is intentionally wall-clock process context, not a managed allocation measurement.
 
+## Deterministic instruction counts and saved-binary A/B
+
+These tools provide a deterministic measurement floor when hosted-runner wall
+clock is too noisy to resolve a small optimization. The measured spread and
+minimum detectable effect are recorded in
+[`docs/performance/noise-floor.md`](../../docs/performance/noise-floor.md).
+
+### `WallstopStudios.NovaSharp.PerfScenarios`
+
+The small `src/tooling/WallstopStudios.NovaSharp.PerfScenarios` console project
+is the deterministic scenario runner. It exercises four hot paths fixed on Lua
+5.4 with the public `LuaEngine` facade:
+
+- `ExecIncr`: compiled numeric `for` loop, 256 increments per outer call.
+- `OneResultCall`: non-tail Lua-to-Lua call returning one number.
+- `CoroutineResume`: resume a coroutine paused at `coroutine.yield`.
+- `TableGetSet`: 64 integer-key reads and writes per outer call.
+
+The runner writes a stable result JSON used for output-digest checks; its
+`elapsedMilliseconds` field is stripped before comparing arms.
+
+```bash
+dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release
+dotnet src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll --list
+dotnet src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll --scenario ExecIncr --out artifacts/instruction-count/ExecIncr.json
+```
+
+### `count-instructions.py`
+
+Adapted from the sibling DoxReloaded harness. It runs a command under callgrind
+with tiering and PGO off, perf map + jitdump on,
+`DOTNET_JitEnableOptionalRelocs=0`, and fails when the JIT summary shows a bare
+`MinOpts` fallback. It uses a bounded GC heap hard limit (`0x20000000` by
+default) so older valgrind builds can reserve the runtime's address space.
+
+Requires `valgrind` and `objdump` (from `binutils`) on `PATH`; the devcontainer
+and the instruction-count workflow install them. Verbs are `profile`,
+`attribute`, `callers`, `quiet-sum`, `diff`, and `annotate` (with `--blocks` for
+basic-block execution counts). Run `python3 scripts/benchmarks/count-instructions.py --self-test`
+to check parsing, quiet-sum noise filtering, jitdump annotation with x86-64 or
+AArch64 objdump selection from the jitdump ELF machine type, and the
+relocation/min-opt/FullOpts checks.
+
+```bash
+python3 scripts/benchmarks/count-instructions.py profile \
+  --out artifacts/instruction-count/ExecIncr \
+  -- dotnet src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll \
+  --scenario ExecIncr --out artifacts/instruction-count/ExecIncr-result.json
+python3 scripts/benchmarks/count-instructions.py attribute \
+  artifacts/instruction-count/ExecIncr/callgrind.out artifacts/instruction-count/ExecIncr/perf-*.map \
+  --top 20
+python3 scripts/benchmarks/count-instructions.py quiet-sum \
+  --baseline artifacts/instruction-count/A-1 artifacts/instruction-count/A-2 \
+  artifacts/instruction-count/A-3 artifacts/instruction-count/A-4 \
+  --arm artifacts/instruction-count/B-1
+```
+
+### `ab-arms.py`
+
+Wall-clock saved-binary A/B harness. Put arm A and arm B build output folders
+containing `WallstopStudios.NovaSharp.PerfScenarios.dll` under `<arms>/A/` and
+`<arms>/B/` before measuring; copy the same build into both for a null arm. It
+alternates runs, holds an advisory lock in the system temp directory
+(`/tmp/novasharp-heavy.lock` on Linux), samples host busy share over each child
+run net of the child's own CPU, guards per-arm CPU outliers, disables tiering
+and PGO, passes the runner's `--warmup` flag, verifies each run's JIT summary has
+`FullOpts` rows and no bare `MinOpts` fallback, scores the runner's scenario
+`elapsedMilliseconds` (retaining process wall time for load diagnostics), checks
+output digests with timing keys stripped, and applies the minimum/median
+agreement and reversed-order rules. Run
+`python3 scripts/benchmarks/ab-arms.py --self-test` for the rule cases.
+
+```bash
+python3 scripts/benchmarks/ab-arms.py run \
+  --arms artifacts/instruction-count/arms --order ABABBABA --tag r1 \
+  -- --scenario ExecIncr
+python3 scripts/benchmarks/ab-arms.py run \
+  --arms artifacts/instruction-count/arms --order BABAABAB --tag r2 \
+  -- --scenario ExecIncr
+python3 scripts/benchmarks/ab-arms.py verdict artifacts/ab/r1.json artifacts/ab/r2.json
+```
+
+### `instruction-deltas.py`
+
+Deterministic saved-binary A/B report built on `count-instructions.py`. It runs
+the four scenarios in alternating saved arms, verifies result digests match with
+timing keys stripped, computes the quiet instruction sum and leave-one-out null
+spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
+`--enforce` fails above the regression gate, the baseline/null noise gate, or
+when excluded noisy methods exceed the 5% material-share limit; an all-method
+gate also rejects total deltas above the threshold plus observed baseline total
+spread, and a separate native-instruction gate covers coreclr/JIT/libc code
+while refusing native baselines with more than 5% spread. Null-arm runs keep
+stability gates and reject unstable candidates. Scenario names are validated
+before any profile path is touched. Raw callgrind files are pruned after
+extracting method caches unless `--keep-profiles` is passed.
+
+```bash
+python3 scripts/benchmarks/instruction-deltas.py \
+  --arms artifacts/instruction-count/arms \
+  --runs 4 --candidate-runs 1 \
+  --output artifacts/instruction-deltas.md --enforce
+python3 scripts/benchmarks/instruction-deltas.py --self-test
+```
+
+The `.github/workflows/instruction-count.yml` lane runs nightly and on manual
+dispatch, uploads `instruction-deltas.md` and pruned profile caches, and can
+build a supplied `baseline_ref` as arm A; an empty manual input runs a marked
+null arm without updating the accepted baseline, while an explicit ref that
+cannot be built fails instead of being replaced by the candidate. The scheduled
+lane builds arm A from the durable `instruction-count-baseline` branch commit
+(marking a bootstrap null arm in the report only when that branch does not yet
+exist; query/fetch/build errors fail closed), installs the baseline's own pinned
+SDK when its `global.json` differs from the candidate, restores each arm with
+`--locked-mode`, pins each copied arm's runtimeconfig to the exact runtime
+version shipped with its own SDK with roll-forward disabled so the baseline and
+candidate execute on their intended runtimes, and advances the baseline branch
+to the current `main` commit only after a passing scheduled run so a regression
+cannot be skipped by later commits or an SDK/runtime-induced change can hide.
+
 ## Output
 
 - BenchmarkDotNet artifacts land under `BenchmarkDotNet.Artifacts/` (git-ignored).
