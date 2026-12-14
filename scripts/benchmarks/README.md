@@ -222,8 +222,9 @@ Requires `valgrind` and `objdump` (from `binutils`) on `PATH`; the devcontainer
 and the instruction-count workflow install them. Verbs are `profile`,
 `attribute`, `callers`, `quiet-sum`, `diff`, and `annotate` (with `--blocks` for
 basic-block execution counts). Run `python3 scripts/benchmarks/count-instructions.py --self-test`
-to check parsing, quiet-sum noise filtering, jitdump annotation, and the
-relocation/min-opt checks.
+to check parsing, quiet-sum noise filtering, jitdump annotation with x86-64 or
+AArch64 objdump selection from the jitdump ELF machine type, and the
+relocation/min-opt/FullOpts checks.
 
 ```bash
 python3 scripts/benchmarks/count-instructions.py profile \
@@ -244,8 +245,9 @@ python3 scripts/benchmarks/count-instructions.py quiet-sum \
 Wall-clock saved-binary A/B harness. Put arm A and arm B build output folders
 containing `WallstopStudios.NovaSharp.PerfScenarios.dll` under `<arms>/A/` and
 `<arms>/B/` before measuring; copy the same build into both for a null arm. It
-alternates runs, holds `/tmp/novasharp-heavy.lock`, samples host busy share
-over each child run net of the child's own CPU, guards per-arm CPU outliers,
+alternates runs, holds an advisory lock in the system temp directory
+(`/tmp/novasharp-heavy.lock` on Linux), samples host busy share over each child
+run net of the child's own CPU, guards per-arm CPU outliers,
 checks output digests with timing keys stripped, and applies the minimum/median
 agreement and reversed-order rules. Run
 `python3 scripts/benchmarks/ab-arms.py --self-test` for the rule cases.

@@ -22,7 +22,6 @@ never the every-pair path.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -32,10 +31,16 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from typing import Any, Callable, Sequence
 
-HEAVY_LOCK = "/tmp/novasharp-heavy.lock"
+try:
+    import fcntl
+except ImportError:  # Windows: the advisory cross-process lock is unavailable.
+    fcntl = None
+
+HEAVY_LOCK = pathlib.Path(tempfile.gettempdir()) / "novasharp-heavy.lock"
 BENCH_DLL = "WallstopStudios.NovaSharp.PerfScenarios.dll"
 BAR = 0.03
 EVERY_PAIR_MINIMUM = 4
@@ -250,8 +255,13 @@ def run_round(
         if not (arms / arm / BENCH_DLL).is_file():
             raise FileNotFoundError(f"arm {arm} has no {BENCH_DLL} under {arms / arm}")
     runs: list[Run] = []
-    with open(HEAVY_LOCK, "a", encoding="ascii") as handle:
-        if lock:
+    lock_context = (
+        open(HEAVY_LOCK, "a", encoding="ascii") if lock else nullcontext()
+    )
+    runner_environment = os.environ.copy()
+    runner_environment.setdefault("DOTNET_ROLL_FORWARD", "Major")
+    with lock_context as handle:
+        if lock and fcntl is not None:
             fcntl.flock(handle, fcntl.LOCK_EX)
         for index, arm in enumerate(order):
             out = out_dir / f"{tag}-{index}-{arm}{'' if compare else '.json'}"
@@ -261,7 +271,14 @@ def run_round(
             cpu_before = sample_cpu_times()
             before = os.times()
             start = time.perf_counter()
-            completed = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
+            completed = subprocess.run(
+                command,
+                cwd=root,
+                env=runner_environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             wall = time.perf_counter() - start
             after = os.times()
             cpu_after = sample_cpu_times()

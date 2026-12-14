@@ -33,6 +33,7 @@ import bisect
 import collections
 import json
 import os
+import platform
 import re
 import pathlib
 import shutil
@@ -55,6 +56,7 @@ RUNTIME_ENVIRONMENT = {
 JIT_SUMMARY = "jit-summary.txt"
 # A size switch (`Tier-0 switched MinOpts`) happens natively too; a bare MinOpts compile under tiering off is a fallback.
 FALLBACK = re.compile(r"JIT compiled (.+) \[MinOpts,")
+FULLOPTS = re.compile(r"JIT compiled .+ \[FullOpts,")
 CALLGRIND_OPTIONS = ("--tool=callgrind", "--dump-instr=yes", "--compress-pos=no", "--compress-strings=no")
 UNNAMED = "?"
 METHODS_CACHE = "methods.json"
@@ -167,6 +169,10 @@ def read_attribution(callgrind: pathlib.Path, perf_map: pathlib.Path) -> Attribu
 
 def minopts_fallbacks(summary_lines: Iterable[str]) -> list[str]:
     return [match.group(1) for line in summary_lines if (match := FALLBACK.search(line))]
+
+
+def has_fullopts_compiles(summary_lines: Iterable[str]) -> bool:
+    return any(FULLOPTS.search(line) for line in summary_lines)
 
 
 def only_perf_map(profile_directory: pathlib.Path) -> pathlib.Path:
@@ -498,7 +504,11 @@ def profile(out: pathlib.Path, command: Sequence[str], top: int) -> int:
     if not summary.exists():
         print(f"the JIT wrote no {summary}, so nothing shows every method ran FullOpts", file=sys.stderr)
         return 1
-    fallbacks = minopts_fallbacks(summary.read_text(encoding="utf-8").splitlines())
+    summary_lines = summary.read_text(encoding="utf-8").splitlines()
+    if not has_fullopts_compiles(summary_lines):
+        print(f"{summary} contains no FullOpts compile rows; cannot verify the profile", file=sys.stderr)
+        return 1
+    fallbacks = minopts_fallbacks(summary_lines)
     if fallbacks:
         print(f"{len(fallbacks)} method(s) fell back to MinOpts, so their counts are not production code:", file=sys.stderr)
         print("\n".join(fallbacks[:top]), file=sys.stderr)
@@ -600,7 +610,7 @@ def self_test_annotate() -> list[str]:
     costs = instruction_costs(lines, [CodeRange(0x1000, 0x1007, name)])
     if costs.self_costs != collections.Counter({0x1000: 5, 0x1001: 2, 0x1006: 3}) or costs.calls != {0x1001: [4, 80]}:
         failures.append(f"instruction costs {costs}: a call's inclusive cost is not its site's self cost")
-    if shutil.which("objdump") is not None:
+    if shutil.which("objdump") is not None and platform.machine().lower() in ("x86_64", "amd64"):
         instructions = disassemble(loads[0x1000])
         if [address for address, _ in instructions] != [0x1000, 0x1001, 0x1006]:
             failures.append(f"disassembly {instructions}")
@@ -636,6 +646,8 @@ def self_test() -> int:
     ]
     if RUNTIME_ENVIRONMENT.get("DOTNET_JitEnableOptionalRelocs") != "0":
         failures.append("profile must turn optional relocations off, or callers fall back to MinOpts under valgrind")
+    if not has_fullopts_compiles(summary) or has_fullopts_compiles([]):
+        failures.append("a JIT summary must contain at least one FullOpts compile row")
     if minopts_fallbacks(summary) != ["Hot:Caller()"]:
         failures.append(f"fallbacks {minopts_fallbacks(summary)}: only a bare MinOpts compile is a fallback")
     with tempfile.TemporaryDirectory() as directory:

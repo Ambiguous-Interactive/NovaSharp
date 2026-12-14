@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           project="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
-          dotnet restore "$project" --locked-mode || dotnet restore "$project"
+          dotnet restore "$project" --locked-mode
           dotnet build "$project" -c Release --no-restore
 
       - name: Prepare saved-binary arms
@@ -116,7 +116,7 @@ jobs:
             exit 1
           fi
 
-          dotnet restore "$baseline_dir/$project_rel" --locked-mode || dotnet restore "$baseline_dir/$project_rel"
+          dotnet restore "$baseline_dir/$project_rel" --locked-mode
           dotnet build "$baseline_dir/$project_rel" -c Release --no-restore
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
           echo "mode=baseline" >> "$GITHUB_OUTPUT"

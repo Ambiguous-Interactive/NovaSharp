@@ -75,9 +75,18 @@ or Unity payload change.
   report-only.
 - `ab-arms.py` now samples `/proc/stat` over each child interval and subtracts
   the child's own CPU share, rather than sampling before startup, and the
-  unsupported folder-verb `train` example was removed.
+  unsupported folder-verb `train` example was removed. It sets
+  `DOTNET_ROLL_FORWARD=Major` for the net8.0 runner, guards `fcntl` behind a
+  platform import fallback, opens the system-temp lock only when locking is
+  enabled, and self-tests 34 cases.
 - `count-instructions.py` keeps the jitdump ELF machine type and selects
-  x86-64 or AArch64 objdump options instead of always decoding x86-64.
+  x86-64 or AArch64 objdump options instead of always decoding x86-64, guards
+  the x86 self-test bytes by host architecture, and rejects an empty JIT
+  summary with no `FullOpts` compile rows.
+- The workflow restores candidate and baseline projects with
+  `--locked-mode` only, `--runs` must be at least the four-run quiet baseline
+  floor, and the recorded Markdown gate command names the actual `--files`
+  arguments used.
 
 ## Evidence
 
@@ -141,10 +150,11 @@ probe was removed before committing.
   changes: all four scenarios `PASS`, total deltas −0.154% to +0.012%, excluded
   share 0.052%–2.837%, and the stored +2.012% regression still reports
   `REGRESSION`.
-- `python3 scripts/ci/format_markdown.py --check` and link checks on modified
-  Markdown — passed; `actionlint`/`yamllint` on the new workflow — passed;
-  plan hygiene, spelling, naming, namespace, and VM hot-path allocation guards
-  — passed.
+- `python3 scripts/ci/format_markdown.py --check --files docs/performance/noise-floor.md docs/Performance.md docs/README.md scripts/README.md scripts/benchmarks/README.md`
+  and `python3 scripts/ci/check_markdown_links.py --files docs/performance/noise-floor.md docs/Performance.md docs/README.md scripts/README.md scripts/benchmarks/README.md`
+  — passed; `actionlint`/`yamllint` on the new workflow — passed; plan
+  hygiene, spelling, naming, namespace, and VM hot-path allocation guards —
+  passed.
 - `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown format/links,
   doc/naming/spelling audits, tooling consistency, plan hygiene, suppressions,
   YAML lint, actionlint, skill index, Liquid check).

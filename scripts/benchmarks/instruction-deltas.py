@@ -284,6 +284,16 @@ def format_report(
     return "\n".join(lines)
 
 
+def validate_run_counts(baseline_runs: int, candidate_runs: int) -> None:
+    minimum = INSTRUCTIONS.QUIET_BASELINE_RUNS
+    if baseline_runs < minimum:
+        raise ValueError(
+            f"--runs must be at least {minimum} so bimodal methods are filtered as noisy"
+        )
+    if candidate_runs < 1:
+        raise ValueError("--candidate-runs must be at least 1")
+
+
 def validate_scenarios(scenarios: Sequence[str]) -> list[str]:
     validated: list[str] = []
     for scenario in scenarios:
@@ -433,10 +443,10 @@ def main(argv: Sequence[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.runs < 2:
-        parser.error("--runs must be at least 2 so the null-arm spread is observable")
-    if args.candidate_runs < 1:
-        parser.error("--candidate-runs must be at least 1")
+    try:
+        validate_run_counts(args.runs, args.candidate_runs)
+    except ValueError as error:
+        parser.error(str(error))
     if args.max_noise < 0 or args.max_regression < 0:
         parser.error("noise and regression thresholds must be non-negative")
     try:
@@ -631,6 +641,12 @@ def self_test() -> int:
         "TableGetSet",
     ]:
         failures.append("valid scenario names must be deduplicated in order")
+    try:
+        validate_run_counts(2, 1)
+        failures.append("--runs below the four-run quiet baseline floor must fail")
+    except ValueError:
+        pass
+    validate_run_counts(INSTRUCTIONS.QUIET_BASELINE_RUNS, 1)
     for failure in failures:
         print(f"self-test: {failure}", file=sys.stderr)
     print(f"instruction-deltas self-test: {'FAILED' if failures else 'passed'}")
