@@ -85,8 +85,11 @@ or Unity payload change.
   summary with no `FullOpts` compile rows.
 - The workflow restores candidate and baseline projects with
   `--locked-mode` only, `--runs` must be at least the four-run quiet baseline
-  floor, and the recorded Markdown gate command names the actual `--files`
-  arguments used.
+  floor, and manual null-arm runs on `main` do not overwrite the cached baseline
+  (only comparison runs or scheduled bootstrap runs save it). The recorded
+  Markdown gate command names the actual `--files` arguments used, and the
+  scenario runner roll-forward override treats an empty environment value as
+  unset.
 - Native instructions now have a separate regression gate (0.50% regression plus
   0.50% measured native allowance; observed baseline native spread ≤0.472%),
   null-arm mode gates candidate stability instead of skipping checks, and an
@@ -131,7 +134,7 @@ probe was removed before committing.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed
   (attribution, call edges, quiet-sum noise filtering, jitdump annotation,
   MinOpts fallback detection, method-table address normalization).
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 31 of 31 cases passed.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 34 of 34 cases passed.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 
 ## Validation

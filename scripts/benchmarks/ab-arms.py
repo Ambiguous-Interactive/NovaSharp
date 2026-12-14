@@ -259,7 +259,8 @@ def run_round(
         open(HEAVY_LOCK, "a", encoding="ascii") if lock else nullcontext()
     )
     runner_environment = os.environ.copy()
-    runner_environment.setdefault("DOTNET_ROLL_FORWARD", "Major")
+    if not runner_environment.get("DOTNET_ROLL_FORWARD"):
+        runner_environment["DOTNET_ROLL_FORWARD"] = "Major"
     with lock_context as handle:
         if lock and fcntl is not None:
             fcntl.flock(handle, fcntl.LOCK_EX)
