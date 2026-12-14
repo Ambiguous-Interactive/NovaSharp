@@ -78,7 +78,12 @@ jobs:
           fi
 
           head_sha="$(git rev-parse HEAD)"
-          baseline_sha="$(git rev-parse --verify "${baseline_ref}^{commit}")"
+          if ! baseline_sha="$(git rev-parse --verify "${baseline_ref}^{commit}" 2>/dev/null)"; then
+            if ! baseline_sha="$(git rev-parse --verify "origin/${baseline_ref}^{commit}" 2>/dev/null)"; then
+              git fetch origin "${baseline_ref}" --quiet
+              baseline_sha="$(git rev-parse --verify "FETCH_HEAD^{commit}")"
+            fi
+          fi
           if [[ -n "${BASELINE_REF}" && "$baseline_sha" == "$head_sha" ]]; then
             echo "::error::baseline_ref resolves to candidate HEAD; leave baseline_ref empty for a null arm."
             exit 1
