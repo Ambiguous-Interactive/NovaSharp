@@ -69,6 +69,9 @@ saved base and branch binaries:
   the exact number of dispatched instructions; the script bisects that limit.
   The branch count is unchanged by the later debugger-handoff fix, which only
   adds the plain-loop guard.
+- the probe runs under a sandbox budget, so it exercises the instrumented loop;
+  the plain loop's folding is covered by `FoldedDispatchPreservesResults` and
+  `DebuggerStillVisitsTheFunctionEntryMeta`.
 
 ## Paired CPU evidence
 
@@ -93,8 +96,8 @@ Same-run `--nlua` on the branch binary: `fib(30)` 243.5 ms vs NLua 64.3 ms
 
 - New `CompilerDispatchFoldingTUnitTests.PlainAndInstrumentedDispatchLoopsAgree`
   (all five Lua versions) runs the same recursion/coroutine/error/metamethod
-  fixture through the plain loop and a `MaxInstructions` sandbox and requires
-  identical output.
+  fixture through the plain loop, a `MaxInstructions` sandbox, and a stepping
+  debugger, and requires identical output.
 - New `DebuggerAttachedFromHostCallbackSwitchesToInstrumentedLoop` (all five
   Lua versions) attaches a stepping debugger from inside a CLR callback; stubbing
   out the plain-loop handoff makes all five cases fail with zero visits.

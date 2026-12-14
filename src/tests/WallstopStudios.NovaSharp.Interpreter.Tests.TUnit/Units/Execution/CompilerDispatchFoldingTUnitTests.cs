@@ -140,12 +140,22 @@ return b"
             instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
             fixtures.RunFixture(instrumented);
 
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            fixtures.RunFixture(debuggerInstrumented);
+
             await Assert
                 .That(string.Join("\n", plainOutput))
                 .IsEqualTo("55|5|12|false|7|9|11")
                 .ConfigureAwait(false);
             await Assert
                 .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
                 .IsEqualTo(string.Join("\n", plainOutput))
                 .ConfigureAwait(false);
         }
@@ -158,16 +168,22 @@ return b"
         {
             Script script = new(version, CoreModulePresets.Complete);
             SteppingDebugger debugger = new();
+            int attachCount = 0;
             script.Globals["attach"] = LuaValue.NewCallback(
                 (_, _) =>
                 {
+                    attachCount++;
                     script.AttachDebugger(debugger);
                     return LuaValue.Nil;
                 }
             );
 
-            LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>().RunFixture(script);
+            LuaValue result = LuaFixtureHelper
+                .ForCallingTest<CompilerDispatchFoldingTUnitTests>()
+                .RunFixture(script);
 
+            await Assert.That(attachCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(result.Number).IsEqualTo(3).ConfigureAwait(false);
             await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
         }
 
