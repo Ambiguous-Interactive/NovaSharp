@@ -5718,40 +5718,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         /// <summary>
         /// Acquires exclusive ownership of a dead processor's cache and stacks for coroutine
-        /// recycling. If another thread is still finishing the coroutine's last execution entry,
-        /// this waits for that entry to release the cache; recycling from the same thread while
-        /// its entry is still active (for example a debugger end callback) is rejected.
+        /// recycling. Recycling is rejected while the cache is held by an active execution entry
+        /// or trim, including from another thread, so an execution-end callback that waits for a
+        /// dispatched recycle cannot deadlock and a concurrent finalization cannot race teardown.
         /// </summary>
         private void AcquireCallFrameCacheForRecycle()
         {
-            SpinWait spinner = default;
-            int currentThreadId = Environment.CurrentManagedThreadId;
-            while (true)
+            int previous = Interlocked.CompareExchange(
+                ref _callFrameCacheState,
+                CallFrameCacheExecuting,
+                CallFrameCacheIdle
+            );
+
+            if (previous != CallFrameCacheIdle)
             {
-                int previous = Interlocked.CompareExchange(
-                    ref _callFrameCacheState,
-                    CallFrameCacheExecuting,
-                    CallFrameCacheIdle
+                throw new InvalidOperationException(
+                    "coroutine is still finishing execution and cannot be recycled yet"
                 );
-
-                if (previous == CallFrameCacheIdle)
-                {
-                    Volatile.Write(ref _callFrameCacheOwnerThreadId, currentThreadId);
-                    return;
-                }
-
-                if (
-                    previous == CallFrameCacheExecuting
-                    && Volatile.Read(ref _callFrameCacheOwnerThreadId) == currentThreadId
-                )
-                {
-                    throw new InvalidOperationException(
-                        "coroutine is still finishing execution and cannot be recycled yet"
-                    );
-                }
-
-                spinner.SpinOnce();
             }
+
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
         }
 
         /// <summary>

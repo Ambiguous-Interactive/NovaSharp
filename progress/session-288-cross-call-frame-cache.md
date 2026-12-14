@@ -51,10 +51,10 @@ Changes:
   while holding its cache claim instead of handing them to the replacement
   processor, removing the trim/handoff ownership transfer window.
 - `Processor.RecycleCoroutine` acquires the dead processor's cache state through
-  the same interlocked handshake as trim/entry: a concurrent finalization on
-  another thread releases the cache before recycling proceeds, while a same-thread
-  recycle from inside the execution-end callback is rejected with
-  `InvalidOperationException`.
+  an interlocked `Idle -> Executing` claim and rejects any busy state with
+  `InvalidOperationException`. This prevents concurrent finalization from racing
+  teardown and also prevents an execution-end callback that dispatches recycle to
+  another thread and waits for it from deadlocking.
 - `Script.TrimMemory` drains processor spare-frame caches for every trim level;
   its `LuaMemoryTrimLevel.Idle`, `LuaEngine.TrimMemory`, retention-research, and
   progress contracts now match that behavior.
@@ -125,9 +125,9 @@ median both above 3%, and B won every pair in both opposite orders).
   and the `LuaMemoryTrimLevel.Idle`, `LuaEngine.TrimMemory`, and
   retention-research contracts were updated.
 - `DetachCallFrameCache` always drains displaced frames to the shared pool under
-  its cache claim, and `Processor.RecycleCoroutine` synchronizes with finalization
-  through the cache-state handshake (waiting for another thread, rejecting
-  same-thread reentry from the execution-end callback).
+  its cache claim, and `Processor.RecycleCoroutine` requires an idle cache state,
+  rejecting same-thread or cross-thread reentry while finalization/trims are
+  active.
 - `ReturnAlreadyReset` documents its exclusive-ownership/reset precondition, and
   the top-level-call test rents drained frames from the shared pool to verify
   their state is clean. That test is unconditionally `[NotInParallel]` because
