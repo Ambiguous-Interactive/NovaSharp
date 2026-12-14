@@ -238,526 +238,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 canAutoYield || hasSandboxInstructionLimit || hasSandboxMemoryLimit;
             long sandboxMaxMemoryBytes = sandbox.MaxMemoryBytes;
             AllocationTracker allocationTracker = _script.AllocationTracker;
-            const int MemoryCheckInterval = 1024;
-
             InstructionStore code = _code;
+
+            // The debugger and instruction budget are fixed for one VM entry; nested
+            // entries (native callbacks, coroutines) re-evaluate this flag. Keep both
+            // checks out of the dispatch loop entirely when neither is active.
+            bool instrumented = trackInstructionBudget || _debug.DebuggerAttached != null;
 
             repeat_execution:
 
             try
             {
-                while (true)
+                if (instrumented)
                 {
-                    ref readonly Instruction i = ref code[instructionPtr];
-
-                    if (_debug.DebuggerAttached != null)
-                    {
-                        ListenDebugger(in i, instructionPtr);
-                    }
-
-                    if (trackInstructionBudget)
-                    {
-                        ++executedInstructions;
-
-                        if (canAutoYield && executedInstructions > AutoYieldCounter)
-                        {
-                            _savedInstructionPtr = instructionPtr;
-                            return LuaValue.NewForcedYieldReq();
-                        }
-
-                        if (hasSandboxInstructionLimit && ChargeSandboxInstruction())
-                        {
-                            // Keep the existing VM counter reset independent of native work units.
-                            executedInstructions = 0;
-                        }
-
-                        // Check sandbox memory limit (less frequently to reduce overhead)
-                        if (
-                            hasSandboxMemoryLimit
-                            && (executedInstructions & (MemoryCheckInterval - 1)) == 0
-                        )
-                        {
-                            long currentMemory = allocationTracker.CurrentBytes;
-                            if (currentMemory > sandboxMaxMemoryBytes)
-                            {
-                                Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
-                                if (callback == null || !callback(_script, currentMemory))
-                                {
-                                    throw new SandboxViolationException(
-                                        SandboxViolationType.MemoryLimitExceeded,
-                                        sandboxMaxMemoryBytes,
-                                        currentMemory
-                                    );
-                                }
-                            }
-                        }
-                    }
-
-                    ++instructionPtr;
-
-                    switch (i.OpCode)
-                    {
-                        case OpCode.Nop:
-                        case OpCode.Debug:
-                            break;
-                        case OpCode.Meta:
-                            // Every closure call enters at its Meta instruction, which only
-                            // carries reflection/debug metadata for the function that follows.
-                            // Enter the function in the same dispatch when nothing needs to
-                            // observe the separate instruction.
-                            if (
-                                !trackInstructionBudget
-                                && _debug.DebuggerAttached == null
-                                && (uint)instructionPtr < (uint)code.Count
-                                && code[instructionPtr].OpCode == OpCode.BeginFn
-                            )
-                            {
-                                // Advance before entry so a failure reports the BeginFn line,
-                                // matching the separate dispatch.
-                                ++instructionPtr;
-                                ref readonly Instruction begin = ref code[instructionPtr - 1];
-                                instructionPtr = ExecBeginFnAndFusedArgs(
-                                    in begin,
-                                    instructionPtr,
-                                    code,
-                                    trackInstructionBudget
-                                );
-                            }
-
-                            break;
-                        case OpCode.Pop:
-                            _valueStack.RemoveLast(i.NumVal);
-                            break;
-                        case OpCode.Copy:
-                            _valueStack.Push(_valueStack.Peek(i.NumVal));
-                            break;
-                        case OpCode.Swap:
-                            ExecSwap(i);
-                            break;
-                        case OpCode.Literal:
-                            _valueStack.Push(
-                                i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil
-                            );
-                            break;
-                        case OpCode.Add:
-                            instructionPtr = ExecAdd(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Concat:
-                            instructionPtr = ExecConcat(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Neg:
-                            instructionPtr = ExecNeg(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Sub:
-                            instructionPtr = ExecSub(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Mul:
-                            instructionPtr = ExecMul(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Div:
-                            instructionPtr = ExecDiv(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Mod:
-                            instructionPtr = ExecMod(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.FloorDiv:
-                            instructionPtr = ExecFloorDiv(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Power:
-                            instructionPtr = ExecPower(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.BitAnd:
-                            instructionPtr = ExecBitAnd(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.BitOr:
-                            instructionPtr = ExecBitOr(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.BitXor:
-                            instructionPtr = ExecBitXor(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Eq:
-                            instructionPtr = ExecEq(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.LessEq:
-                            instructionPtr = ExecLessEq(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Less:
-                            instructionPtr = ExecLess(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Len:
-                            instructionPtr = ExecLen(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.BitNot:
-                            instructionPtr = ExecBitNot(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Call:
-                            if (IsTailCallReturnSite(instructionPtr))
-                            {
-                                instructionPtr = InternalExecCall(
-                                    i.NumVal,
-                                    instructionPtr,
-                                    null,
-                                    null,
-                                    false,
-                                    i.Name,
-                                    allowTailCallFrameReuse: true
-                                );
-                            }
-                            else
-                            {
-                                instructionPtr = InternalExecCallLuaNoTail(
-                                    i.NumVal,
-                                    instructionPtr,
-                                    i.Name,
-                                    i.SourceCodeRef
-                                );
-                            }
-
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
-                            {
-                                goto return_to_native_code;
-                            }
-
-                            break;
-                        case OpCode.ThisCall:
-                            instructionPtr = InternalExecCall(
-                                i.NumVal,
-                                instructionPtr,
-                                null,
-                                null,
-                                true,
-                                i.Name,
-                                allowTailCallFrameReuse: true
-                            );
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
-                            {
-                                goto return_to_native_code;
-                            }
-
-                            break;
-                        case OpCode.Scalar:
-                            _valueStack.Push(_valueStack.Pop().ToScalar());
-                            break;
-                        case OpCode.Not:
-                            ExecNot(i);
-                            break;
-                        case OpCode.ShiftLeft:
-                            instructionPtr = ExecShiftLeft(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.ShiftRight:
-                            instructionPtr = ExecShiftRight(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.CNot:
-                            ExecCNot(i);
-                            break;
-                        case OpCode.JfOrPop:
-                        case OpCode.JtOrPop:
-                            instructionPtr = ExecShortCircuitingOperator(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.JNil:
-                            {
-                                LuaValue v = _valueStack.Pop().ToScalar();
-
-                                if (v.Type == DataType.Nil || v.Type == DataType.Void)
-                                {
-                                    instructionPtr = i.NumVal;
-                                }
-                            }
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Jf:
-                            // Truthiness cannot invoke a metamethod or yield, so test inline.
-                            if (!_valueStack.Pop().ToScalar().CastToBool())
-                            {
-                                instructionPtr = i.NumVal;
-                            }
-
-                            break;
-                        case OpCode.Jump:
-                            instructionPtr = i.NumVal;
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.MkTuple:
-                            ExecMkTuple(i);
-                            break;
-                        case OpCode.Enter:
-                            ExecEnter(i, instructionPtr);
-                            break;
-                        case OpCode.Leave:
-                            ExecLeave(i, instructionPtr);
-                            break;
-                        case OpCode.Exit:
-                            ExecExit(i, instructionPtr);
-                            break;
-                        case OpCode.Clean:
-                            ClearBlockData(i, instructionPtr);
-                            break;
-                        case OpCode.Closure:
-                            ExecClosure(i);
-                            break;
-                        case OpCode.BeginFn:
-                            instructionPtr = ExecBeginFnAndFusedArgs(
-                                in i,
-                                instructionPtr,
-                                code,
-                                trackInstructionBudget
-                            );
-                            break;
-                        case OpCode.ToBool:
-                            _valueStack.Push(
-                                LuaValue.FromBoolean(_valueStack.Pop().ToScalar().CastToBool())
-                            );
-                            break;
-                        case OpCode.Args:
-                            ExecArgs(i);
-                            break;
-                        case OpCode.Ret:
-                            if (TryFastReturn(i, out int fastReturnPoint))
-                            {
-                                if (fastReturnPoint < 0)
-                                {
-                                    goto return_to_native_code;
-                                }
-
-                                instructionPtr = fastReturnPoint;
-                                continue;
-                            }
-
-                            instructionPtr = ExecRet(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
-                            {
-                                goto return_to_native_code;
-                            }
-
-                            break;
-                        case OpCode.ForLoop:
-                            instructionPtr = ExecForLoop(i, instructionPtr);
-                            break;
-                        case OpCode.ForPrep:
-                            instructionPtr = ExecForPrep(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.NewTable:
-                            if (i.NumVal == 0)
-                            {
-                                _valueStack.Push(LuaValue.NewTable(_script));
-                            }
-                            else
-                            {
-                                _valueStack.Push(LuaValue.NewPrimeTable());
-                            }
-
-                            break;
-                        case OpCode.IterPrep:
-                            ExecIterPrep(i);
-                            break;
-                        case OpCode.IterCall:
-                            instructionPtr = ExecIterCall(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.IterLoop:
-                            instructionPtr = ExecIterLoop(i, instructionPtr);
-                            break;
-                        case OpCode.Local:
-                            ValueSlot[] scope = _executionStack.Peek().LocalScope;
-                            int index = i.Symbol.IndexValue;
-                            _valueStack.Push(scope[index].Value);
-                            break;
-                        case OpCode.UpValue:
-                            _valueStack.Push(
-                                _executionStack.Peek().ClosureScope[i.Symbol.IndexValue]
-                            );
-                            break;
-                        case OpCode.StoreUpv:
-                            ExecStoreUpv(i);
-                            break;
-                        case OpCode.StoreLcl:
-                            ExecStoreLcl(i);
-                            break;
-                        case OpCode.TblInitN:
-                            ExecTblInitN(i);
-                            break;
-                        case OpCode.TblInitI:
-                            ExecTblInitI(i);
-                            break;
-                        case OpCode.Index:
-                        case OpCode.IndexN:
-                        case OpCode.IndexL:
-                            instructionPtr = ExecIndex(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.IndexSet:
-                        case OpCode.IndexSetN:
-                        case OpCode.IndexSetL:
-                            instructionPtr = ExecIndexSet(i, instructionPtr);
-                            if (instructionPtr == YieldSpecialTrap)
-                            {
-                                goto yield_to_calling_coroutine;
-                            }
-
-                            break;
-                        case OpCode.Invalid:
-                            throw new NotImplementedException(
-                                ZString.Concat("Invalid opcode : ", i.Name)
-                            );
-                        default:
-                            throw new NotImplementedException(
-                                ZString.Concat("Execution for ", i.OpCode, " not implemented yet!")
-                            );
-                    }
+                    return RunInstrumentedDispatchLoop(
+                        ref instructionPtr,
+                        code,
+                        sandbox,
+                        canAutoYield,
+                        trackInstructionBudget,
+                        hasSandboxInstructionLimit,
+                        hasSandboxMemoryLimit,
+                        sandboxMaxMemoryBytes,
+                        allocationTracker,
+                        ref executedInstructions
+                    );
                 }
 
-                yield_to_calling_coroutine:
-
-                LuaValue yieldRequest = _valueStack.Pop().ToScalar();
-
-                if (_canYield)
-                {
-                    return yieldRequest;
-                }
-                else if (State == CoroutineState.Main)
-                {
-                    throw ScriptRuntimeException.CannotYieldMain();
-                }
-                else
-                {
-                    throw ScriptRuntimeException.CannotYield();
-                }
+                return RunPlainDispatchLoop(ref instructionPtr, code);
             }
             catch (InterpreterException ex)
             {
@@ -879,6 +387,982 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 activeException.Rethrow();
                 throw;
+            }
+        }
+
+        private LuaValue RunPlainDispatchLoop(ref int instructionPtr, InstructionStore code)
+        {
+            // Dispatch-only variant: no debugger is attached and no sandbox/auto-yield
+            // accounting is active, so the per-instruction instrumentation is absent.
+            // This switch must stay semantically identical to the instrumented loop;
+            // normal execution exercises this path and sandbox/debugger tests cover the
+            // instrumented one.
+            while (true)
+            {
+                ref readonly Instruction i = ref code[instructionPtr];
+
+                ++instructionPtr;
+
+                switch (i.OpCode)
+                {
+                    case OpCode.Nop:
+                    case OpCode.Debug:
+                        break;
+                    case OpCode.Meta:
+                        // Every closure call enters at its Meta instruction, which only
+                        // carries reflection/debug metadata for the function that follows.
+                        // Enter the function in the same dispatch when nothing needs to
+                        // observe the separate instruction.
+                        if (
+                            (uint)instructionPtr < (uint)code.Count
+                            && code[instructionPtr].OpCode == OpCode.BeginFn
+                        )
+                        {
+                            // Advance before entry so a failure reports the BeginFn line,
+                            // matching the separate dispatch.
+                            ++instructionPtr;
+                            ref readonly Instruction begin = ref code[instructionPtr - 1];
+                            instructionPtr = ExecBeginFnAndFusedArgs(
+                                in begin,
+                                instructionPtr,
+                                code,
+                                trackInstructionBudget: false
+                            );
+                        }
+
+                        break;
+                    case OpCode.Pop:
+                        _valueStack.RemoveLast(i.NumVal);
+                        break;
+                    case OpCode.Copy:
+                        _valueStack.Push(_valueStack.Peek(i.NumVal));
+                        break;
+                    case OpCode.Swap:
+                        ExecSwap(i);
+                        break;
+                    case OpCode.Literal:
+                        _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
+                        break;
+                    case OpCode.Add:
+                        instructionPtr = ExecAdd(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Concat:
+                        instructionPtr = ExecConcat(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Neg:
+                        instructionPtr = ExecNeg(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Sub:
+                        instructionPtr = ExecSub(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Mul:
+                        instructionPtr = ExecMul(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Div:
+                        instructionPtr = ExecDiv(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Mod:
+                        instructionPtr = ExecMod(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.FloorDiv:
+                        instructionPtr = ExecFloorDiv(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Power:
+                        instructionPtr = ExecPower(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitAnd:
+                        instructionPtr = ExecBitAnd(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitOr:
+                        instructionPtr = ExecBitOr(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitXor:
+                        instructionPtr = ExecBitXor(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Eq:
+                        instructionPtr = ExecEq(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.LessEq:
+                        instructionPtr = ExecLessEq(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Less:
+                        instructionPtr = ExecLess(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Len:
+                        instructionPtr = ExecLen(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitNot:
+                        instructionPtr = ExecBitNot(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Call:
+                        if (IsTailCallReturnSite(instructionPtr))
+                        {
+                            instructionPtr = InternalExecCall(
+                                i.NumVal,
+                                instructionPtr,
+                                null,
+                                null,
+                                false,
+                                i.Name,
+                                allowTailCallFrameReuse: true
+                            );
+                        }
+                        else
+                        {
+                            instructionPtr = InternalExecCallLuaNoTail(
+                                i.NumVal,
+                                instructionPtr,
+                                i.Name,
+                                i.SourceCodeRef
+                            );
+                        }
+
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                        {
+                            goto return_to_native_code;
+                        }
+
+                        break;
+                    case OpCode.ThisCall:
+                        instructionPtr = InternalExecCall(
+                            i.NumVal,
+                            instructionPtr,
+                            null,
+                            null,
+                            true,
+                            i.Name,
+                            allowTailCallFrameReuse: true
+                        );
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                        {
+                            goto return_to_native_code;
+                        }
+
+                        break;
+                    case OpCode.Scalar:
+                        _valueStack.Push(_valueStack.Pop().ToScalar());
+                        break;
+                    case OpCode.Not:
+                        ExecNot(i);
+                        break;
+                    case OpCode.ShiftLeft:
+                        instructionPtr = ExecShiftLeft(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.ShiftRight:
+                        instructionPtr = ExecShiftRight(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.CNot:
+                        ExecCNot(i);
+                        break;
+                    case OpCode.JfOrPop:
+                    case OpCode.JtOrPop:
+                        instructionPtr = ExecShortCircuitingOperator(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.JNil:
+                        {
+                            LuaValue v = _valueStack.Pop().ToScalar();
+
+                            if (v.Type == DataType.Nil || v.Type == DataType.Void)
+                            {
+                                instructionPtr = i.NumVal;
+                            }
+                        }
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Jf:
+                        // Truthiness cannot invoke a metamethod or yield, so test inline.
+                        if (!_valueStack.Pop().ToScalar().CastToBool())
+                        {
+                            instructionPtr = i.NumVal;
+                        }
+
+                        break;
+                    case OpCode.Jump:
+                        instructionPtr = i.NumVal;
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.MkTuple:
+                        ExecMkTuple(i);
+                        break;
+                    case OpCode.Enter:
+                        ExecEnter(i, instructionPtr);
+                        break;
+                    case OpCode.Leave:
+                        ExecLeave(i, instructionPtr);
+                        break;
+                    case OpCode.Exit:
+                        ExecExit(i, instructionPtr);
+                        break;
+                    case OpCode.Clean:
+                        ClearBlockData(i, instructionPtr);
+                        break;
+                    case OpCode.Closure:
+                        ExecClosure(i);
+                        break;
+                    case OpCode.BeginFn:
+                        instructionPtr = ExecBeginFnAndFusedArgs(
+                            in i,
+                            instructionPtr,
+                            code,
+                            trackInstructionBudget: false
+                        );
+                        break;
+                    case OpCode.ToBool:
+                        _valueStack.Push(
+                            LuaValue.FromBoolean(_valueStack.Pop().ToScalar().CastToBool())
+                        );
+                        break;
+                    case OpCode.Args:
+                        ExecArgs(i);
+                        break;
+                    case OpCode.Ret:
+                        if (TryFastReturn(i, out int fastReturnPoint))
+                        {
+                            if (fastReturnPoint < 0)
+                            {
+                                goto return_to_native_code;
+                            }
+
+                            instructionPtr = fastReturnPoint;
+                            continue;
+                        }
+
+                        instructionPtr = ExecRet(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                        {
+                            goto return_to_native_code;
+                        }
+
+                        break;
+                    case OpCode.ForLoop:
+                        instructionPtr = ExecForLoop(i, instructionPtr);
+                        break;
+                    case OpCode.ForPrep:
+                        instructionPtr = ExecForPrep(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.NewTable:
+                        if (i.NumVal == 0)
+                        {
+                            _valueStack.Push(LuaValue.NewTable(_script));
+                        }
+                        else
+                        {
+                            _valueStack.Push(LuaValue.NewPrimeTable());
+                        }
+
+                        break;
+                    case OpCode.IterPrep:
+                        ExecIterPrep(i);
+                        break;
+                    case OpCode.IterCall:
+                        instructionPtr = ExecIterCall(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.IterLoop:
+                        instructionPtr = ExecIterLoop(i, instructionPtr);
+                        break;
+                    case OpCode.Local:
+                        ValueSlot[] scope = _executionStack.Peek().LocalScope;
+                        int index = i.Symbol.IndexValue;
+                        _valueStack.Push(scope[index].Value);
+                        break;
+                    case OpCode.UpValue:
+                        _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
+                        break;
+                    case OpCode.StoreUpv:
+                        ExecStoreUpv(i);
+                        break;
+                    case OpCode.StoreLcl:
+                        ExecStoreLcl(i);
+                        break;
+                    case OpCode.TblInitN:
+                        ExecTblInitN(i);
+                        break;
+                    case OpCode.TblInitI:
+                        ExecTblInitI(i);
+                        break;
+                    case OpCode.Index:
+                    case OpCode.IndexN:
+                    case OpCode.IndexL:
+                        instructionPtr = ExecIndex(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.IndexSet:
+                    case OpCode.IndexSetN:
+                    case OpCode.IndexSetL:
+                        instructionPtr = ExecIndexSet(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Invalid:
+                        throw new NotImplementedException(
+                            ZString.Concat("Invalid opcode : ", i.Name)
+                        );
+                    default:
+                        throw new NotImplementedException(
+                            ZString.Concat("Execution for ", i.OpCode, " not implemented yet!")
+                        );
+                }
+            }
+
+            yield_to_calling_coroutine:
+
+            LuaValue yieldRequest = _valueStack.Pop().ToScalar();
+
+            if (_canYield)
+            {
+                return yieldRequest;
+            }
+            else if (State == CoroutineState.Main)
+            {
+                throw ScriptRuntimeException.CannotYieldMain();
+            }
+            else
+            {
+                throw ScriptRuntimeException.CannotYield();
+            }
+
+            return_to_native_code:
+            return _valueStack.Pop();
+        }
+
+        private LuaValue RunInstrumentedDispatchLoop(
+            ref int instructionPtr,
+            InstructionStore code,
+            SandboxOptions sandbox,
+            bool canAutoYield,
+            bool trackInstructionBudget,
+            bool hasSandboxInstructionLimit,
+            bool hasSandboxMemoryLimit,
+            long sandboxMaxMemoryBytes,
+            AllocationTracker allocationTracker,
+            ref long executedInstructions
+        )
+        {
+            const int MemoryCheckInterval = 1024;
+
+            while (true)
+            {
+                ref readonly Instruction i = ref code[instructionPtr];
+
+                if (_debug.DebuggerAttached != null)
+                {
+                    ListenDebugger(in i, instructionPtr);
+                }
+
+                ++executedInstructions;
+
+                if (canAutoYield && executedInstructions > AutoYieldCounter)
+                {
+                    _savedInstructionPtr = instructionPtr;
+                    return LuaValue.NewForcedYieldReq();
+                }
+
+                if (hasSandboxInstructionLimit && ChargeSandboxInstruction())
+                {
+                    // Keep the existing VM counter reset independent of native work units.
+                    executedInstructions = 0;
+                }
+
+                // Check sandbox memory limit (less frequently to reduce overhead)
+                if (
+                    hasSandboxMemoryLimit
+                    && (executedInstructions & (MemoryCheckInterval - 1)) == 0
+                )
+                {
+                    long currentMemory = allocationTracker.CurrentBytes;
+                    if (currentMemory > sandboxMaxMemoryBytes)
+                    {
+                        Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
+                        if (callback == null || !callback(_script, currentMemory))
+                        {
+                            throw new SandboxViolationException(
+                                SandboxViolationType.MemoryLimitExceeded,
+                                sandboxMaxMemoryBytes,
+                                currentMemory
+                            );
+                        }
+                    }
+                }
+
+                ++instructionPtr;
+
+                switch (i.OpCode)
+                {
+                    case OpCode.Nop:
+                    case OpCode.Debug:
+                        break;
+                    case OpCode.Meta:
+                        // The instrumented loop never fuses function entry: the debugger
+                        // or instruction accounting must observe Meta and BeginFn separately.
+                        break;
+                    case OpCode.Pop:
+                        _valueStack.RemoveLast(i.NumVal);
+                        break;
+                    case OpCode.Copy:
+                        _valueStack.Push(_valueStack.Peek(i.NumVal));
+                        break;
+                    case OpCode.Swap:
+                        ExecSwap(i);
+                        break;
+                    case OpCode.Literal:
+                        _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
+                        break;
+                    case OpCode.Add:
+                        instructionPtr = ExecAdd(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Concat:
+                        instructionPtr = ExecConcat(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Neg:
+                        instructionPtr = ExecNeg(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Sub:
+                        instructionPtr = ExecSub(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Mul:
+                        instructionPtr = ExecMul(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Div:
+                        instructionPtr = ExecDiv(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Mod:
+                        instructionPtr = ExecMod(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.FloorDiv:
+                        instructionPtr = ExecFloorDiv(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Power:
+                        instructionPtr = ExecPower(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitAnd:
+                        instructionPtr = ExecBitAnd(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitOr:
+                        instructionPtr = ExecBitOr(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitXor:
+                        instructionPtr = ExecBitXor(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Eq:
+                        instructionPtr = ExecEq(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.LessEq:
+                        instructionPtr = ExecLessEq(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Less:
+                        instructionPtr = ExecLess(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Len:
+                        instructionPtr = ExecLen(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.BitNot:
+                        instructionPtr = ExecBitNot(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Call:
+                        if (IsTailCallReturnSite(instructionPtr))
+                        {
+                            instructionPtr = InternalExecCall(
+                                i.NumVal,
+                                instructionPtr,
+                                null,
+                                null,
+                                false,
+                                i.Name,
+                                allowTailCallFrameReuse: true
+                            );
+                        }
+                        else
+                        {
+                            instructionPtr = InternalExecCallLuaNoTail(
+                                i.NumVal,
+                                instructionPtr,
+                                i.Name,
+                                i.SourceCodeRef
+                            );
+                        }
+
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                        {
+                            goto return_to_native_code;
+                        }
+
+                        break;
+                    case OpCode.ThisCall:
+                        instructionPtr = InternalExecCall(
+                            i.NumVal,
+                            instructionPtr,
+                            null,
+                            null,
+                            true,
+                            i.Name,
+                            allowTailCallFrameReuse: true
+                        );
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                        {
+                            goto return_to_native_code;
+                        }
+
+                        break;
+                    case OpCode.Scalar:
+                        _valueStack.Push(_valueStack.Pop().ToScalar());
+                        break;
+                    case OpCode.Not:
+                        ExecNot(i);
+                        break;
+                    case OpCode.ShiftLeft:
+                        instructionPtr = ExecShiftLeft(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.ShiftRight:
+                        instructionPtr = ExecShiftRight(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.CNot:
+                        ExecCNot(i);
+                        break;
+                    case OpCode.JfOrPop:
+                    case OpCode.JtOrPop:
+                        instructionPtr = ExecShortCircuitingOperator(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.JNil:
+                        {
+                            LuaValue v = _valueStack.Pop().ToScalar();
+
+                            if (v.Type == DataType.Nil || v.Type == DataType.Void)
+                            {
+                                instructionPtr = i.NumVal;
+                            }
+                        }
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Jf:
+                        // Truthiness cannot invoke a metamethod or yield, so test inline.
+                        if (!_valueStack.Pop().ToScalar().CastToBool())
+                        {
+                            instructionPtr = i.NumVal;
+                        }
+
+                        break;
+                    case OpCode.Jump:
+                        instructionPtr = i.NumVal;
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.MkTuple:
+                        ExecMkTuple(i);
+                        break;
+                    case OpCode.Enter:
+                        ExecEnter(i, instructionPtr);
+                        break;
+                    case OpCode.Leave:
+                        ExecLeave(i, instructionPtr);
+                        break;
+                    case OpCode.Exit:
+                        ExecExit(i, instructionPtr);
+                        break;
+                    case OpCode.Clean:
+                        ClearBlockData(i, instructionPtr);
+                        break;
+                    case OpCode.Closure:
+                        ExecClosure(i);
+                        break;
+                    case OpCode.BeginFn:
+                        instructionPtr = ExecBeginFnAndFusedArgs(
+                            in i,
+                            instructionPtr,
+                            code,
+                            trackInstructionBudget
+                        );
+                        break;
+                    case OpCode.ToBool:
+                        _valueStack.Push(
+                            LuaValue.FromBoolean(_valueStack.Pop().ToScalar().CastToBool())
+                        );
+                        break;
+                    case OpCode.Args:
+                        ExecArgs(i);
+                        break;
+                    case OpCode.Ret:
+                        if (TryFastReturn(i, out int fastReturnPoint))
+                        {
+                            if (fastReturnPoint < 0)
+                            {
+                                goto return_to_native_code;
+                            }
+
+                            instructionPtr = fastReturnPoint;
+                            continue;
+                        }
+
+                        instructionPtr = ExecRet(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
+                        {
+                            goto return_to_native_code;
+                        }
+
+                        break;
+                    case OpCode.ForLoop:
+                        instructionPtr = ExecForLoop(i, instructionPtr);
+                        break;
+                    case OpCode.ForPrep:
+                        instructionPtr = ExecForPrep(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.NewTable:
+                        if (i.NumVal == 0)
+                        {
+                            _valueStack.Push(LuaValue.NewTable(_script));
+                        }
+                        else
+                        {
+                            _valueStack.Push(LuaValue.NewPrimeTable());
+                        }
+
+                        break;
+                    case OpCode.IterPrep:
+                        ExecIterPrep(i);
+                        break;
+                    case OpCode.IterCall:
+                        instructionPtr = ExecIterCall(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.IterLoop:
+                        instructionPtr = ExecIterLoop(i, instructionPtr);
+                        break;
+                    case OpCode.Local:
+                        ValueSlot[] scope = _executionStack.Peek().LocalScope;
+                        int index = i.Symbol.IndexValue;
+                        _valueStack.Push(scope[index].Value);
+                        break;
+                    case OpCode.UpValue:
+                        _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
+                        break;
+                    case OpCode.StoreUpv:
+                        ExecStoreUpv(i);
+                        break;
+                    case OpCode.StoreLcl:
+                        ExecStoreLcl(i);
+                        break;
+                    case OpCode.TblInitN:
+                        ExecTblInitN(i);
+                        break;
+                    case OpCode.TblInitI:
+                        ExecTblInitI(i);
+                        break;
+                    case OpCode.Index:
+                    case OpCode.IndexN:
+                    case OpCode.IndexL:
+                        instructionPtr = ExecIndex(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.IndexSet:
+                    case OpCode.IndexSetN:
+                    case OpCode.IndexSetL:
+                        instructionPtr = ExecIndexSet(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.Invalid:
+                        throw new NotImplementedException(
+                            ZString.Concat("Invalid opcode : ", i.Name)
+                        );
+                    default:
+                        throw new NotImplementedException(
+                            ZString.Concat("Execution for ", i.OpCode, " not implemented yet!")
+                        );
+                }
+            }
+
+            yield_to_calling_coroutine:
+
+            LuaValue yieldRequest = _valueStack.Pop().ToScalar();
+
+            if (_canYield)
+            {
+                return yieldRequest;
+            }
+            else if (State == CoroutineState.Main)
+            {
+                throw ScriptRuntimeException.CannotYieldMain();
+            }
+            else
+            {
+                throw ScriptRuntimeException.CannotYield();
             }
 
             return_to_native_code:
