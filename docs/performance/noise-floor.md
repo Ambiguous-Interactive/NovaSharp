@@ -27,6 +27,11 @@ Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
   sum; the per-method counts still attribute the four hot paths to
   `RunPlainDispatchLoop`, `ExecAdd`, `ExecForLoop`, and the coroutine or table
   helpers they call.
+- Excluded noisy methods are not silently ignored: excluded methods holding more
+  than 5% of baseline instructions fail the run as `NOISY`, and a second
+  all-method gate rejects total candidate deltas above the regression threshold
+  plus the observed baseline total spread. This catches a regression in an
+  excluded method even when its quiet-sum delta is zero.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
   reject the comparison before the instruction gate is read.
 
@@ -47,18 +52,21 @@ The four-run quiet sum was identical across baseline runs for all four scenarios
 The leave-one-out null-arm spread, which re-selects quiet methods without the
 held-out run, was below 0.02% everywhere.
 
-| Scenario          | Baseline median | Null-arm candidate |   Delta | Baseline spread | Null-arm spread | Outputs |
-| ----------------- | --------------: | -----------------: | ------: | --------------: | --------------: | ------- |
-| `ExecIncr`        |      12,765,043 |         12,765,043 | +0.000% |         0.0000% |         0.0191% | equal   |
-| `OneResultCall`   |      21,356,976 |         21,356,976 | +0.000% |         0.0000% |         0.0090% | equal   |
-| `CoroutineResume` |      17,407,344 |         17,407,344 | +0.000% |         0.0000% |         0.0000% | equal   |
-| `TableGetSet`     |      42,539,675 |         42,541,506 | +0.004% |         0.0000% |         0.0000% | equal   |
+| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Baseline spread | Null-arm spread | Excluded share | Outputs |
+| ----------------- | --------------: | -----------------: | ------: | ----------: | --------------: | --------------: | -------------: | ------- |
+| `ExecIncr`        |      12,765,043 |         12,765,043 | +0.000% |     +0.003% |         0.0000% |         0.0191% |         0.174% | equal   |
+| `OneResultCall`   |      21,356,976 |         21,356,976 | +0.000% |     +0.012% |         0.0000% |         0.0090% |         1.173% | equal   |
+| `CoroutineResume` |      17,407,344 |         17,407,344 | +0.000% |     −0.154% |         0.0000% |         0.0000% |         2.837% | equal   |
+| `TableGetSet`     |      42,539,675 |         42,541,506 | +0.004% |     +0.006% |         0.0000% |         0.0000% |         0.052% | equal   |
 
 The `TableGetSet` null-arm difference is 1,831 instructions in a
 `System.Collections.Concurrent` / `System.Text.Json` startup reflection cache,
 not a hot-path effect. The largest null-arm spread (`ExecIncr`, 0.0191%) is the
 same cache-startup class of variation surfaced by the leave-one-out quiet-method
-selection.
+selection. The largest excluded share is 2.837% (`CoroutineResume`'s startup
+`TableStorage.FindStringHashed` mode), below the 5% material-share refusal
+threshold; its all-method total delta is negative and well inside the baseline
+total spread of 0.305%.
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`
@@ -68,13 +76,21 @@ gating.
 
 ## MDE and gate
 
+The scheduled CI lane restores the last successfully measured `main` build from
+Actions cache as the baseline arm and only saves a new baseline after a passing
+run, so a later documentation commit cannot hide an earlier regression; manual
+dispatch can build a specific `baseline_ref` or run a null arm, and any null-arm
+fallback is marked explicitly in the report.
+
 With a worst observed spread of 0.0191%, the deterministic lane gates at:
 
 - **Noise gate:** baseline or null-arm spread must stay at or below **0.10%**
   (`--max-noise 0.001`), about five times the worst observed null-arm spread.
 - **Regression gate:** candidate quiet-sum delta must stay at or below **0.50%**
   (`--max-regression 0.005`); the minimum detectable effect for adoption review
-  is therefore 0.50% quiet-sum regression.
+  is therefore 0.50% quiet-sum regression. The all-method gate adds the
+  scenario's observed baseline total spread to that limit so a regression in an
+  excluded method cannot be hidden (and `--enforce` still fails it).
 
 ## Positive control: deliberate regression
 

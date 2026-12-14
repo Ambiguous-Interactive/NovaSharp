@@ -4,24 +4,19 @@
 Arm A is the baseline and arm B the candidate, each a saved `WallstopStudios.NovaSharp.PerfScenarios.dll` output
 directory under `<arms>/<letter>/`, built before the first run (never build while measuring). Copy the same
 directory into both arms for a null-arm run. One `run` is one round: it holds the heavy lock, samples the
-`/proc/stat` busy share before each run, gives each run its own `--out`, and compares every output with timing keys
-stripped. A run is flagged when the busy share is over the limit, or when its CPU time is over 1.5 times its arm's
-fastest run in the round: load from outside the container never shows in the busy share but doubles runs' CPU time,
-while heterogeneous cores spread it below 1.5 times. `verdict` reads the rounds in order:
-outputs must be equal; B winning every pair in two rounds of opposite order (at least 4 pairs each) qualifies; otherwise
-the last round's minimum and median decide at 3 %, and a mixed read asks for a 5-pair re-read. It cannot see the
-correctness controls, so "qualifies" means adopt once they are green. `--changing` reads a declared output change:
-each arm must repeat its own output, and only the 3 % bar decides, never the every-pair path.
+`/proc/stat` busy share over each child run (net of the child's own CPU), gives each run its own `--out`, and
+compares every output with timing keys stripped. A run is flagged when the external busy share is over the limit,
+or when its CPU time is over 1.5 times its arm's fastest run in the round: load from outside the container never
+shows in the busy share but doubles runs' CPU time, while heterogeneous cores spread it below 1.5 times. `verdict`
+reads the rounds in order: outputs must be equal; B winning every pair in two rounds of opposite order (at least
+4 pairs each) qualifies; otherwise the last round's minimum and median decide at 3 %, and a mixed read asks for a
+5-pair re-read. It cannot see the correctness controls, so "qualifies" means adopt once they are green.
+`--changing` reads a declared output change: each arm must repeat its own output, and only the 3 % bar decides,
+never the every-pair path.
 
     python3 scripts/benchmarks/ab-arms.py run --arms artifacts/instruction-count/arms --order ABABBABA --tag r1 -- --scenario ExecIncr
     python3 scripts/benchmarks/ab-arms.py run --arms artifacts/instruction-count/arms --order BABAABAB --tag r2 -- --scenario ExecIncr
     python3 scripts/benchmarks/ab-arms.py verdict artifacts/ab/r1.json artifacts/ab/r2.json
-
-A verb that writes a folder, such as `train`, takes `--compare`: each run gets its own folder through `--out-flag`, and
-the outputs compared are the files those globs match in it.
-
-    python3 scripts/benchmarks/ab-arms.py run --arms build/arms --order ABABBABA --tag t1 --out-flag=--run-root= \\
-        --compare '*/best.*' --compare '*/hall-of-fame.json' -- train --name=t --seed=1 --generations=10 --workers=1
 """
 
 from __future__ import annotations
@@ -193,19 +188,38 @@ def verdict(rounds: Sequence[Round], busy_limit: float = BUSY_LIMIT, changing: b
     return "negative: the last round's minimum and median are both below 3 %"
 
 
-def busy_share(seconds: float = 1.0) -> float:
-    if not pathlib.Path("/proc/stat").exists():
-        return 0.0
-
-    def sample() -> tuple[int, int]:
+def sample_cpu_times() -> tuple[int, int, int] | None:
+    """Return aggregate (total, idle, logical CPUs) jiffies from /proc/stat, or None off Linux."""
+    try:
         with open("/proc/stat", encoding="ascii") as handle:
-            fields = [int(value) for value in handle.readline().split()[1:]]
-        return sum(fields), fields[3] + fields[4]
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    if not lines:
+        return None
+    fields = [int(value) for value in lines[0].split()[1:]]
+    if len(fields) < 5:
+        return None
+    cores = sum(1 for line in lines if line.startswith("cpu") and line[3:4].isdigit())
+    return sum(fields), fields[3] + fields[4], max(1, cores)
 
-    total0, idle0 = sample()
-    time.sleep(seconds)
-    total1, idle1 = sample()
-    return 1.0 - (idle1 - idle0) / max(1, total1 - total0)
+
+def external_busy_share(
+    before: tuple[int, int, int] | None,
+    after: tuple[int, int, int] | None,
+    child_cpu: float,
+    wall: float,
+) -> float:
+    """Host busy fraction over the child interval with the child's own CPU share removed."""
+    if before is None or after is None or wall <= 0.0:
+        return 0.0
+    total_delta = after[0] - before[0]
+    idle_delta = after[1] - before[1]
+    if total_delta <= 0:
+        return 0.0
+    raw_busy = 1.0 - idle_delta / total_delta
+    own_share = child_cpu / max(wall * after[2], 1e-9)
+    return max(0.0, min(1.0, raw_busy - own_share))
 
 
 def find_root(start: pathlib.Path) -> pathlib.Path:
@@ -240,19 +254,21 @@ def run_round(
         if lock:
             fcntl.flock(handle, fcntl.LOCK_EX)
         for index, arm in enumerate(order):
-            busy = busy_share()
             out = out_dir / f"{tag}-{index}-{arm}{'' if compare else '.json'}"
             if compare and out.exists():
                 raise FileExistsError(f"{out} exists, and a verb may resume from it; use a new tag")
             command = ["dotnet", str((arms / arm / BENCH_DLL).resolve()), *verb, f"{out_flag}{out}"]
+            cpu_before = sample_cpu_times()
             before = os.times()
             start = time.perf_counter()
             completed = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
             wall = time.perf_counter() - start
             after = os.times()
+            cpu_after = sample_cpu_times()
             if completed.returncode != 0:
                 raise RuntimeError(f"run {index} ({arm}) exited {completed.returncode}:\n{completed.stdout}{completed.stderr}")
             cpu = (after.children_user - before.children_user) + (after.children_system - before.children_system)
+            busy = external_busy_share(cpu_before, cpu_after, cpu, wall)
             if compare:
                 output = folder_output(out, compare, keys)
             else:
@@ -306,6 +322,9 @@ def self_test() -> int:
         ("timing keys go at any depth", lambda: strip_timing({"a": 1, "serveMilliseconds": 2, "x": [{"elapsedSeconds": 3, "b": 4}]}), {"a": 1, "x": [{"b": 4}]}),
         ("a timing key matches in any case", lambda: strip_timing({"WallTicks": 1, "b": 2}), {"b": 2}),
         ("a scenario timing key is stripped", lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "elapsedMilliseconds": 1.2}), {"scenario": "ExecIncr", "result": 7}),
+        ("child CPU is removed from host busy share", lambda: round(external_busy_share((1000, 600, 4), (1100, 650, 4), 1.0, 10.0), 4), 0.475),
+        ("external load clamps at zero", lambda: external_busy_share((1000, 900, 4), (1100, 1000, 4), 2.0, 10.0), 0.0),
+        ("missing proc stat is neutral", lambda: external_busy_share(None, (1100, 650, 4), 1.0, 10.0), 0.0),
         ("a null arm is not an adoption", lambda: verdict([fixture("ABAB", [10, 10, 10, 10])]).split(":")[0], "negative"),
         ("pairs come back as (A, B)", lambda: [(a.arm, b.arm) for a, b in pairs(fixture("ABBA", [1, 2, 3, 4]).runs)], [("A", "B"), ("A", "B")]),
         ("unanimous in both orders adopts", lambda: verdict([fixture("ABABBABA", [10, 9] * 2 + [9, 10] * 2), fixture("BABAABAB", [9, 10] * 2 + [10, 9] * 2)]), f"qualifies: B won every pair in two rounds of opposite order; {CONTROLS}"),

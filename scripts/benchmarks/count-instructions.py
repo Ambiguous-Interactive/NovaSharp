@@ -21,8 +21,9 @@ scenarios and CI perf lane (`scripts/benchmarks/instruction-deltas.py`).
 
 `quiet-sum` sums every method except those whose self count varies over 0.01 % across the baseline runs, so one
 arm run reads an effect far below the whole process's run-to-run spread. `annotate` disassembles one method from the
-runtime's jitdump and prints each instruction's self count beside it; `--blocks` groups adjacent instructions that ran
-equally often, so a branch's taken share reads off two block counts.
+runtime's jitdump and prints each instruction's self count beside it; the disassembler architecture comes from the
+jitdump's ELF machine type (x86-64 or AArch64). `--blocks` groups adjacent instructions that ran equally often, so a
+branch's taken share reads off two block counts.
 """
 
 from __future__ import annotations
@@ -307,11 +308,12 @@ class JitCode:
     start: int
     name: str
     code: bytes
+    machine: int = 62
 
 
 def read_jitdump(data: bytes) -> dict[int, JitCode]:
     """Each JIT_CODE_LOAD record of a perf jitdump, by code address: the bytes valgrind ran but cannot name."""
-    magic, _version, header_size, *_ = JITDUMP_HEADER.unpack_from(data, 0)
+    magic, _version, header_size, machine, *_ = JITDUMP_HEADER.unpack_from(data, 0)
     if magic != JITDUMP_MAGIC:
         raise ValueError(f"jitdump magic {magic:#x}, wanted {JITDUMP_MAGIC:#x}")
     loads = {}
@@ -326,7 +328,7 @@ def read_jitdump(data: bytes) -> dict[int, JitCode]:
             name_at = fields_at + JITDUMP_CODE_LOAD_FIELDS.size
             name_end = data.index(b"\0", name_at)
             code = data[name_end + 1 : name_end + 1 + code_size]
-            loads[address] = JitCode(address, data[name_at:name_end].decode("utf-8", "replace"), code)
+            loads[address] = JitCode(address, data[name_at:name_end].decode("utf-8", "replace"), code, machine)
         offset += size
     return loads
 
@@ -358,12 +360,21 @@ def instruction_costs(callgrind_lines: Iterable[str], ranges: Sequence[CodeRange
     return costs
 
 
+def objdump_arguments(machine: int) -> list[str]:
+    """Select the GNU objdump architecture and syntax for the jitdump ELF machine type."""
+    if machine == 62:  # EM_X86_64
+        return ["-m", "i386:x86-64", "-M", "intel"]
+    if machine == 183:  # EM_AARCH64
+        return ["-m", "aarch64"]
+    raise ValueError(f"unsupported jitdump ELF machine type {machine}; expected 62 (x86-64) or 183 (AArch64)")
+
+
 def disassemble(code: JitCode) -> list[tuple[int, str]]:
     with tempfile.NamedTemporaryFile(suffix=".bin") as blob:
         blob.write(code.code)
         blob.flush()
         listing = subprocess.run(
-            ["objdump", "-D", "-b", "binary", "-m", "i386:x86-64", "-M", "intel", "--no-show-raw-insn"]
+            ["objdump", "-D", "-b", "binary", *objdump_arguments(code.machine), "--no-show-raw-insn"]
             + [f"--adjust-vma={code.start:#x}", blob.name],
             capture_output=True,
             text=True,
@@ -576,6 +587,15 @@ def self_test_annotate() -> list[str]:
     loads = read_jitdump(header + record + truncated)
     if list(loads) != [0x1000] or loads[0x1000].name != name or loads[0x1000].code != code:
         failures.append(f"jitdump records {loads}: one code load, and a truncated record is ignored")
+    if loads[0x1000].machine != 62:
+        failures.append(f"jitdump machine {loads[0x1000].machine}, wanted 62")
+    if objdump_arguments(62) != ["-m", "i386:x86-64", "-M", "intel"] or objdump_arguments(183) != ["-m", "aarch64"]:
+        failures.append("jitdump machine type must select the matching objdump architecture")
+    try:
+        objdump_arguments(999)
+        failures.append("an unknown jitdump machine type must fail")
+    except ValueError:
+        pass
     lines = "0x1000 0 5\ncalls=4 0x1100 0\n0x1001 0 80\n0x1001 0 2\n0x1006 0 3\n0x2000 0 9\n".splitlines()
     costs = instruction_costs(lines, [CodeRange(0x1000, 0x1007, name)])
     if costs.self_costs != collections.Counter({0x1000: 5, 0x1001: 2, 0x1006: 3}) or costs.calls != {0x1001: [4, 80]}:

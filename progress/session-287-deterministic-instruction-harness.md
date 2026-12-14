@@ -40,15 +40,44 @@ or Unity payload change.
 - `scripts/benchmarks/instruction-deltas.py` runs alternating saved arms under
   callgrind, verifies timing-stripped output digests, computes quiet sums and
   leave-one-out null spread, writes `artifacts/instruction-deltas.md`, and
-  gates on regressions above the measured noise floor.
+  gates on regressions above the measured noise floor. It validates scenario
+  names before touching profile paths, refuses comparisons whose excluded noisy
+  methods exceed the 5% material-share limit, and gates an all-method total
+  delta (including excluded methods) against the regression threshold plus the
+  observed baseline total spread.
 - New `.github/workflows/instruction-count.yml` runs nightly and on manual
-  dispatch, can build a supplied `baseline_ref` into arm A or run a null arm,
-  and uploads the delta report and pruned profile caches.
+  dispatch, restores the last successfully measured `main` build from Actions
+  cache as arm A (falling back to a null arm until one exists), can build a
+  supplied `baseline_ref` as arm A, only saves a new baseline after a passing
+  run, and uploads the delta report and pruned profile caches.
 - Added valgrind to the devcontainer, documented the harness in
   `scripts/benchmarks/README.md`, added measured spread/MDE/positive-control
   evidence in `docs/performance/noise-floor.md`, updated `docs/README.md`,
   `docs/Performance.md`, `scripts/README.md`, and removed the completed #248
   queue item from `PLAN.md`.
+
+## Review follow-ups
+
+- Excluded noisy methods can no longer hide a regression: the report shows
+  their instruction share, more than 5% fails as `NOISY`, and a separate
+  all-method total-delta gate includes excluded methods with the observed
+  baseline total spread added to the regression limit. The self-test covers a
+  doubled excluded method whose quiet-sum delta is zero.
+- Scenario names are validated against the four supported names before any
+  profile path is resolved or deleted; path-like and absolute names fail before
+  touching the arms directory. Self-test and a direct `../arms` invocation
+  confirm the arms stay intact.
+- The scheduled workflow compares against the last successfully measured `main`
+  build restored from Actions cache and only saves the new baseline after a
+  passing run; it cannot skip an earlier regression via `HEAD^`. Explicit
+  `baseline_ref` values must build (or fail), a same-HEAD ref is rejected, and
+  null-arm fallbacks are explicitly marked in the report with regression gates
+  report-only.
+- `ab-arms.py` now samples `/proc/stat` over each child interval and subtracts
+  the child's own CPU share, rather than sampling before startup, and the
+  unsupported folder-verb `train` example was removed.
+- `count-instructions.py` keeps the jitdump ELF machine type and selects
+  x86-64 or AArch64 objdump options instead of always decoding x86-64.
 
 ## Evidence
 
@@ -105,8 +134,13 @@ probe was removed before committing.
 - `./scripts/quality/analyzer-report.sh` — analyzer manifest passed with all 14
   projects (17 analyzers, 49.1s analyzer time, 177.3s build, 28% share).
 - `python3 scripts/benchmarks/count-instructions.py --self-test`,
-  `python3 scripts/benchmarks/ab-arms.py --self-test` (31/31), and
-  `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
+  `python3 scripts/benchmarks/ab-arms.py --self-test` (34/34), and
+  `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed after
+  the review follow-ups.
+- Re-evaluated the stored four-run/noise profile caches after the noise-gate
+  changes: all four scenarios `PASS`, total deltas −0.154% to +0.012%, excluded
+  share 0.052%–2.837%, and the stored +2.012% regression still reports
+  `REGRESSION`.
 - `python3 scripts/ci/format_markdown.py --check` and link checks on modified
   Markdown — passed; `actionlint`/`yamllint` on the new workflow — passed;
   plan hygiene, spelling, naming, namespace, and VM hot-path allocation guards

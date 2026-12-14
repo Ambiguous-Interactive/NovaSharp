@@ -53,6 +53,10 @@ INSTRUCTIONS = load_module("novasharp_count_instructions", COUNT_INSTRUCTIONS)
 AB = load_module("novasharp_ab_arms", AB_ARMS)
 
 
+DEFAULT_MAX_EXCLUDED_SHARE = 0.05
+DEFAULT_MAX_TOTAL_SPREAD = 0.05
+
+
 @dataclass(frozen=True)
 class ScenarioOutcome:
     scenario: str
@@ -62,8 +66,11 @@ class ScenarioOutcome:
     baseline_median: float
     candidate_median: float
     delta: float
+    total_delta: float
     baseline_spread: float
+    baseline_total_spread: float
     null_spread: float
+    excluded_share: float
     noisy_methods: int
     total_methods: int
     outputs_equal: bool
@@ -99,6 +106,27 @@ def evaluate_scenario(
         (max(baseline_sums) - min(baseline_sums)) / baseline_mean if baseline_mean else 0.0
     )
     null_spread = INSTRUCTIONS.held_out_spread(baseline_counters)
+
+    baseline_totals = [sum(counts.values()) for counts in baseline_counters]
+    candidate_totals = [sum(counts.values()) for counts in candidate_counters]
+    baseline_total_median = float(statistics.median(baseline_totals))
+    candidate_total_median = float(statistics.median(candidate_totals))
+    baseline_total_mean = sum(baseline_totals) / len(baseline_totals)
+    total_delta = (
+        (candidate_total_median - baseline_total_median) / baseline_total_median
+        if baseline_total_median
+        else 0.0
+    )
+    baseline_total_spread = (
+        (max(baseline_totals) - min(baseline_totals)) / baseline_total_mean
+        if baseline_total_mean
+        else 0.0
+    )
+    excluded_shares = [
+        (total - quiet) / total if total else 0.0
+        for total, quiet in zip(baseline_totals, baseline_sums, strict=True)
+    ]
+    excluded_share = sum(excluded_shares) / len(excluded_shares)
 
     every_name: set[str] = set().union(*baseline_counters, *candidate_counters)
     mean_counts = {
@@ -136,8 +164,11 @@ def evaluate_scenario(
         baseline_median=baseline_median,
         candidate_median=candidate_median,
         delta=delta,
+        total_delta=total_delta,
         baseline_spread=baseline_spread,
+        baseline_total_spread=baseline_total_spread,
         null_spread=null_spread,
+        excluded_share=excluded_share,
         noisy_methods=len(noisy),
         total_methods=len(set().union(*baseline_counters)),
         outputs_equal=outputs_equal,
@@ -148,19 +179,42 @@ def evaluate_scenario(
 
 
 def gate_status(
-    outcome: ScenarioOutcome, max_noise: float, max_regression: float
+    outcome: ScenarioOutcome,
+    max_noise: float,
+    max_regression: float,
+    max_excluded_share: float = DEFAULT_MAX_EXCLUDED_SHARE,
+    max_total_spread: float = DEFAULT_MAX_TOTAL_SPREAD,
+    check_regression: bool = True,
 ) -> tuple[str, str | None]:
     if not outcome.outputs_equal:
         return "DIGEST-MISMATCH", "output digests differ between runs or arms"
+    if outcome.excluded_share > max_excluded_share:
+        return (
+            "NOISY",
+            f"excluded methods hold {outcome.excluded_share:.3%} of instructions, over the {max_excluded_share:.3%} material-share limit",
+        )
+    if outcome.baseline_total_spread > max_total_spread:
+        return (
+            "NOISY",
+            f"total instruction spread {outcome.baseline_total_spread:.4%} exceeds {max_total_spread:.4%}",
+        )
     if outcome.baseline_spread > max_noise or outcome.null_spread > max_noise:
         return (
             "NOISY",
             f"baseline spread {outcome.baseline_spread:.4%} or null spread {outcome.null_spread:.4%} exceeds {max_noise:.4%}",
         )
+    if not check_regression:
+        return "PASS", None
     if outcome.delta > max_regression:
         return (
             "REGRESSION",
             f"candidate is {outcome.delta:.4%} above baseline, over the {max_regression:.4%} gate",
+        )
+    total_gate = max_regression + outcome.baseline_total_spread
+    if outcome.total_delta > total_gate:
+        return (
+            "REGRESSION",
+            f"total candidate delta {outcome.total_delta:.4%} exceeds the {total_gate:.4%} all-method gate (includes excluded noisy methods)",
         )
     if outcome.delta < -max_regression:
         return "IMPROVEMENT", None
@@ -175,6 +229,7 @@ def format_report(
     max_noise: float,
     max_regression: float,
     failures: Sequence[str],
+    null_arm: bool = False,
 ) -> str:
     lines = [
         "# Instruction-count deltas",
@@ -182,24 +237,38 @@ def format_report(
         "Deterministic callgrind counts for the four NovaSharp hot-path scenarios.",
         "Tiering, PGO, and optional JIT relocations are disabled; the JIT summary is",
         "checked for MinOpts fallback. Values are quiet sums of JIT method self",
-        "instructions after dropping methods that vary across baseline runs.",
+        "instructions after dropping methods that vary across baseline runs. The",
+        "total-delta gate includes excluded methods and allows their observed",
+        "baseline spread; excluded methods above the material-share limit fail as noisy.",
         "",
         f"- Arms: `{arms}` (A baseline, B candidate)",
         f"- Runs per scenario: A={baseline_runs}, B={candidate_runs}",
         f"- Noise gate: {max_noise:.4%}; regression gate: {max_regression:.4%}",
-        "",
-        "| Scenario | Baseline median | Candidate median | Delta | Baseline spread | Null-arm spread | Outputs | Gate |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
     ]
+    if null_arm:
+        lines.append(
+            "- Baseline mode: **null arm** (A is a copy of B; regression gates are report-only)"
+        )
+    lines.extend(
+        [
+            "",
+            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Baseline spread | Null-arm spread | Excluded share | Outputs | Gate |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        ]
+    )
     statuses: list[tuple[ScenarioOutcome, str]] = []
     for outcome in outcomes:
-        status, _ = gate_status(outcome, max_noise, max_regression)
+        status, _ = gate_status(
+            outcome, max_noise, max_regression, check_regression=not null_arm
+        )
         statuses.append((outcome, status))
         outputs = "equal" if outcome.outputs_equal else "DIFFER"
         lines.append(
             f"| `{outcome.scenario}` | {outcome.baseline_median:,.0f} | "
             f"{outcome.candidate_median:,.0f} | {outcome.delta:+.3%} | "
-            f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | {outputs} | **{status}** |"
+            f"{outcome.total_delta:+.3%} | "
+            f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | "
+            f"{outcome.excluded_share:.3%} | {outputs} | **{status}** |"
         )
     for outcome, _ in statuses:
         if outcome.top_changes:
@@ -213,6 +282,20 @@ def format_report(
         lines.extend(["", "All scenarios passed the instruction-count gates."])
     lines.append("")
     return "\n".join(lines)
+
+
+def validate_scenarios(scenarios: Sequence[str]) -> list[str]:
+    validated: list[str] = []
+    for scenario in scenarios:
+        if scenario not in SCENARIOS:
+            raise ValueError(
+                f"unknown scenario {scenario!r}; expected one of {', '.join(SCENARIOS)}"
+            )
+        if scenario not in validated:
+            validated.append(scenario)
+    if not validated:
+        raise ValueError("at least one scenario is required")
+    return validated
 
 
 def build_run_order(baseline_runs: int, candidate_runs: int) -> list[tuple[str, int]]:
@@ -343,6 +426,11 @@ def main(argv: Sequence[str]) -> int:
         action="store_true",
         help="exit nonzero when a scenario fails a gate or output digest check",
     )
+    parser.add_argument(
+        "--null-arm",
+        action="store_true",
+        help="record that arm A is the same build as B; suppress regression gates",
+    )
     args = parser.parse_args(argv)
 
     if args.runs < 2:
@@ -351,6 +439,10 @@ def main(argv: Sequence[str]) -> int:
         parser.error("--candidate-runs must be at least 1")
     if args.max_noise < 0 or args.max_regression < 0:
         parser.error("noise and regression thresholds must be non-negative")
+    try:
+        scenarios = validate_scenarios(args.scenarios)
+    except ValueError as error:
+        parser.error(str(error))
 
     arms = args.arms.resolve()
     baseline_dll = arm_dll(arms, "A")
@@ -361,8 +453,11 @@ def main(argv: Sequence[str]) -> int:
 
     outcomes: list[ScenarioOutcome] = []
     failures: list[str] = []
-    for scenario in args.scenarios:
-        scenario_dir = work_dir / scenario
+    work_dir_resolved = work_dir.resolve()
+    for scenario in scenarios:
+        scenario_dir = (work_dir_resolved / scenario).resolve()
+        if scenario_dir.parent != work_dir_resolved:
+            raise ValueError(f"scenario path escaped the work directory: {scenario}")
         if scenario_dir.exists() and not args.keep_profiles:
             shutil.rmtree(scenario_dir)
         baseline_counters: list[Any] = []
@@ -400,7 +495,12 @@ def main(argv: Sequence[str]) -> int:
             candidate_digests,
         )
         outcomes.append(outcome)
-        _, reason = gate_status(outcome, args.max_noise, args.max_regression)
+        _, reason = gate_status(
+            outcome,
+            args.max_noise,
+            args.max_regression,
+            check_regression=not args.null_arm,
+        )
         if reason is not None:
             failures.append(f"{scenario}: {reason}")
 
@@ -412,6 +512,7 @@ def main(argv: Sequence[str]) -> int:
         args.max_noise,
         args.max_regression,
         failures,
+        null_arm=args.null_arm,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report, encoding="utf-8")
@@ -445,12 +546,91 @@ def self_test() -> int:
     if gate_status(digest_outcome, 0.001, 0.005)[0] != "DIGEST-MISMATCH":
         failures.append("different digests must fail")
     regression = evaluate_scenario(
-        "ExecIncr", baseline, [{"Hot": 119_000, "Steady": 10_000, "Noise": 70}], ["abc"], ["abc"]
+        "ExecIncr",
+        baseline,
+        [{"Hot": 119_000, "Steady": 10_000, "Noise": 70}],
+        ["abc"],
+        ["abc"],
     )
     if gate_status(regression, 0.001, 0.005)[0] != "REGRESSION":
         failures.append("a 19% candidate increase must be a regression")
+    noisy_baseline = [
+        {"Hot": 100_000, "Steady": 5_000_000},
+        {"Hot": 110_000, "Steady": 5_000_000},
+        {"Hot": 105_000, "Steady": 5_000_000},
+        {"Hot": 100_000, "Steady": 5_000_000},
+    ]
+    noisy_outcome = evaluate_scenario(
+        "ExecIncr",
+        noisy_baseline,
+        [{"Hot": 100_000, "Steady": 5_000_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(noisy_outcome, 0.001, 0.005)[0] != "PASS":
+        failures.append("natural noisy-method variation inside the envelope must pass")
+    noisy_regression = evaluate_scenario(
+        "ExecIncr",
+        noisy_baseline,
+        [{"Hot": 220_000, "Steady": 5_000_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(noisy_regression, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a doubled excluded hot method must still be a regression")
+    if noisy_regression.delta != 0.0:
+        failures.append("the noisy-method regression must be caught outside the quiet sum")
+    material_share = evaluate_scenario(
+        "ExecIncr",
+        noisy_baseline,
+        [{"Hot": 100_000, "Steady": 5_000_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(material_share, 0.001, 0.005, max_excluded_share=0.01)[0] != "NOISY":
+        failures.append("excluded methods above the material-share limit must fail noisy")
+    report = format_report(
+        [noisy_regression],
+        pathlib.Path("arms"),
+        4,
+        1,
+        0.001,
+        0.005,
+        ["ExecIncr: noisy regression"],
+    )
+    if "Excluded share" not in report or "Total delta" not in report:
+        failures.append("report must show the excluded share and total delta")
+    if gate_status(noisy_regression, 0.001, 0.005, check_regression=False)[0] != "PASS":
+        failures.append("a marked null arm must not fail the regression gate")
+    null_report = format_report(
+        [noisy_regression],
+        pathlib.Path("arms"),
+        4,
+        1,
+        0.001,
+        0.005,
+        [],
+        null_arm=True,
+    )
+    if "Baseline mode: **null arm**" not in null_report:
+        failures.append("null-arm report must identify itself as a null arm")
     if build_run_order(2, 1) != [("A", 1), ("B", 1), ("A", 2)]:
         failures.append("run order must alternate arms")
+    try:
+        validate_scenarios(["../arms"])
+        failures.append("path-like scenario names must be refused")
+    except ValueError:
+        pass
+    try:
+        validate_scenarios(["/tmp/arms"])
+        failures.append("absolute scenario names must be refused")
+    except ValueError:
+        pass
+    if validate_scenarios(["ExecIncr", "ExecIncr", "TableGetSet"]) != [
+        "ExecIncr",
+        "TableGetSet",
+    ]:
+        failures.append("valid scenario names must be deduplicated in order")
     for failure in failures:
         print(f"self-test: {failure}", file=sys.stderr)
     print(f"instruction-deltas self-test: {'FAILED' if failures else 'passed'}")

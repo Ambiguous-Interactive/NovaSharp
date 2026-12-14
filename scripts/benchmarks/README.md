@@ -244,9 +244,10 @@ python3 scripts/benchmarks/count-instructions.py quiet-sum \
 Wall-clock saved-binary A/B harness. Put arm A and arm B build output folders
 containing `WallstopStudios.NovaSharp.PerfScenarios.dll` under `<arms>/A/` and
 `<arms>/B/` before measuring; copy the same build into both for a null arm. It
-alternates runs, holds `/tmp/novasharp-heavy.lock`, samples host busy share and
-per-arm CPU outliers, checks output digests with timing keys stripped, and
-applies the minimum/median agreement and reversed-order rules. Run
+alternates runs, holds `/tmp/novasharp-heavy.lock`, samples host busy share
+over each child run net of the child's own CPU, guards per-arm CPU outliers,
+checks output digests with timing keys stripped, and applies the minimum/median
+agreement and reversed-order rules. Run
 `python3 scripts/benchmarks/ab-arms.py --self-test` for the rule cases.
 
 ```bash
@@ -265,8 +266,11 @@ Deterministic saved-binary A/B report built on `count-instructions.py`. It runs
 the four scenarios in alternating saved arms, verifies result digests match with
 timing keys stripped, computes the quiet instruction sum and leave-one-out null
 spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
-`--enforce` fails above the regression gate or the baseline/null noise gate.
-Raw callgrind files are pruned after extracting method caches unless
+`--enforce` fails above the regression gate, the baseline/null noise gate, or
+when excluded noisy methods exceed the 5% material-share limit; an all-method
+gate also rejects total deltas above the threshold plus observed baseline total
+spread. Scenario names are validated before any profile path is touched. Raw
+callgrind files are pruned after extracting method caches unless
 `--keep-profiles` is passed.
 
 ```bash
@@ -279,9 +283,12 @@ python3 scripts/benchmarks/instruction-deltas.py --self-test
 
 The `.github/workflows/instruction-count.yml` lane runs nightly and on manual
 dispatch, uploads `instruction-deltas.md` and pruned profile caches, and can
-build a supplied `baseline_ref` as arm A (empty input or a ref without the
-scenario project runs a null arm). The scheduled lane defaults to comparing
-`HEAD^` against `HEAD`.
+build a supplied `baseline_ref` as arm A; an empty manual input runs a marked
+null arm, while an explicit ref that cannot be built fails instead of being
+replaced by the candidate. The scheduled lane restores the last successfully
+measured `main` build from Actions cache as arm A (marking a first-run fallback
+null arm in the report until a baseline exists), and only saves the new baseline
+after a passing run so a regression cannot be skipped by later commits.
 
 ## Output
 

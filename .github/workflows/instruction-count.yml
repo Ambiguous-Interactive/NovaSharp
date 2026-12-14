@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 30
     env:
       DOTNET_ROLL_FORWARD: Major
-      BASELINE_REF: ${{ github.event_name == 'schedule' && 'HEAD^' || inputs.baseline_ref || '' }}
+      BASELINE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_ref || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -56,6 +56,15 @@ jobs:
           python3 scripts/benchmarks/ab-arms.py --self-test
           python3 scripts/benchmarks/instruction-deltas.py --self-test
 
+      - name: Restore last successfully measured main baseline
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v6
+        with:
+          path: artifacts/instruction-count/cached-baseline
+          key: instruction-count-baseline-v1-${{ github.sha }}
+          restore-keys: |
+            instruction-count-baseline-v1-
+
       - name: Build candidate scenario runner
         run: |
           set -euo pipefail
@@ -64,28 +73,36 @@ jobs:
           dotnet build "$project" -c Release --no-restore
 
       - name: Prepare saved-binary arms
+        id: prepare_arms
         shell: bash
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/arms"
           candidate_build="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0"
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          cached_baseline="artifacts/instruction-count/cached-baseline"
           rm -rf "$arms"
           mkdir -p "$arms/A" "$arms/B"
           cp -R "$candidate_build/." "$arms/B/"
 
           if [[ -z "${BASELINE_REF}" ]]; then
-            echo "No baseline ref requested; running a null arm with the current build."
-            cp -R "$candidate_build/." "$arms/A/"
+            if [[ -f "${cached_baseline}/WallstopStudios.NovaSharp.PerfScenarios.dll" ]]; then
+              echo "Comparing against the last successfully measured main baseline."
+              cp -R "${cached_baseline}/." "$arms/A/"
+              echo "mode=baseline" >> "$GITHUB_OUTPUT"
+            else
+              echo "No saved baseline yet; running and reporting a null arm with the current build."
+              cp -R "$candidate_build/." "$arms/A/"
+              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
 
           head_sha="$(git rev-parse HEAD)"
           baseline_sha="$(git rev-parse --verify "${BASELINE_REF}^{commit}")"
           if [[ "$baseline_sha" == "$head_sha" ]]; then
-            echo "Baseline ref resolves to HEAD; running a null arm with the current build."
-            cp -R "$candidate_build/." "$arms/A/"
-            exit 0
+            echo "::error::baseline_ref resolves to candidate HEAD; leave baseline_ref empty for a null arm."
+            exit 1
           fi
 
           baseline_dir="$(mktemp -d /tmp/novasharp-instruction-baseline.XXXXXX)"
@@ -95,24 +112,45 @@ jobs:
           trap cleanup EXIT
           git worktree add --detach "$baseline_dir" "$baseline_sha"
           if [[ ! -f "$baseline_dir/$project_rel" ]]; then
-            echo "::warning::Baseline ref ${BASELINE_REF} has no scenario runner; falling back to a null arm."
-            cp -R "$candidate_build/." "$arms/A/"
-            exit 0
+            echo "::error::Baseline ref ${BASELINE_REF} has no scenario runner; cannot compare."
+            exit 1
           fi
 
           dotnet restore "$baseline_dir/$project_rel" --locked-mode || dotnet restore "$baseline_dir/$project_rel"
           dotnet build "$baseline_dir/$project_rel" -c Release --no-restore
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
+          echo "mode=baseline" >> "$GITHUB_OUTPUT"
 
       - name: Run deterministic instruction delta report
+        shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/benchmarks/instruction-deltas.py \
-            --arms artifacts/instruction-count/arms \
-            --runs 4 \
-            --candidate-runs 1 \
-            --output artifacts/instruction-deltas.md \
+          args=(
+            --arms artifacts/instruction-count/arms
+            --runs 4
+            --candidate-runs 1
+            --output artifacts/instruction-deltas.md
             --enforce
+          )
+          if [[ "${{ steps.prepare_arms.outputs.mode }}" == "null-arm" ]]; then
+            args+=(--null-arm)
+          fi
+          python3 scripts/benchmarks/instruction-deltas.py "${args[@]}"
+
+      - name: Stage measured main baseline
+        if: success() && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          rm -rf artifacts/instruction-count/cached-baseline
+          mkdir -p artifacts/instruction-count/cached-baseline
+          cp -R artifacts/instruction-count/arms/B/. artifacts/instruction-count/cached-baseline/
+
+      - name: Save measured main baseline
+        if: success() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: artifacts/instruction-count/cached-baseline
+          key: instruction-count-baseline-v1-${{ github.sha }}
 
       - name: Upload instruction delta artifacts
         if: always()
