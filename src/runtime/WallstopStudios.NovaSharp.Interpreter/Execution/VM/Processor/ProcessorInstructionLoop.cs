@@ -299,7 +299,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
                         case OpCode.Nop:
                         case OpCode.Debug:
+                            break;
                         case OpCode.Meta:
+                            // Every closure call enters at its Meta instruction, which only
+                            // carries reflection/debug metadata for the function that follows.
+                            // Enter the function in the same dispatch when nothing needs to
+                            // observe the separate instruction.
+                            if (
+                                !trackInstructionBudget
+                                && _debug.DebuggerAttached == null
+                                && (uint)instructionPtr < (uint)code.Count
+                                && code[instructionPtr].OpCode == OpCode.BeginFn
+                            )
+                            {
+                                // Advance before entry so a failure reports the BeginFn line,
+                                // matching the separate dispatch.
+                                ++instructionPtr;
+                                ref readonly Instruction begin = ref code[instructionPtr - 1];
+                                instructionPtr = ExecBeginFnAndFusedArgs(
+                                    in begin,
+                                    instructionPtr,
+                                    code,
+                                    trackInstructionBudget
+                                );
+                            }
+
                             break;
                         case OpCode.Pop:
                             _valueStack.RemoveLast(i.NumVal);
@@ -590,26 +614,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ExecClosure(i);
                             break;
                         case OpCode.BeginFn:
-                            ExecBeginFn(i, instructionPtr);
-                            // Most compiled function bodies start with BeginFn followed by Args;
-                            // zero-parameter and environment-prologue functions skip the pair, so
-                            // the guard below checks the actual opcode. Bind the parameters in the
-                            // same dispatch when no debugger or instruction accounting needs to
-                            // observe the separate instruction.
-                            if (!trackInstructionBudget && _debug.DebuggerAttached == null)
-                            {
-                                if (
-                                    (uint)instructionPtr < (uint)code.Count
-                                    && code[instructionPtr].OpCode == OpCode.Args
-                                )
-                                {
-                                    // Advance before binding so an error reports the Args line,
-                                    // matching the separate dispatch.
-                                    ++instructionPtr;
-                                    ExecArgs(code[instructionPtr - 1]);
-                                }
-                            }
-
+                            instructionPtr = ExecBeginFnAndFusedArgs(
+                                in i,
+                                instructionPtr,
+                                code,
+                                trackInstructionBudget
+                            );
                             break;
                         case OpCode.ToBool:
                             _valueStack.Push(
@@ -2344,6 +2354,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _valueStack.Push(LuaValue.FromBoolean(!(v.CastToBool())));
         }
 
+        /// <summary>
+        /// Executes the supplied <see cref="OpCode.BeginFn"/> and, when no debugger or instruction
+        /// accounting needs to observe the separate instruction, the <see cref="OpCode.Args"/>
+        /// parameter binding that usually follows it.
+        /// </summary>
+        /// <returns>The next instruction index.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int ExecBeginFnAndFusedArgs(
+            in Instruction begin,
+            int nextIndex,
+            InstructionStore code,
+            bool trackInstructionBudget
+        )
+        {
+            ExecBeginFn(in begin, nextIndex);
+
+            // Most compiled function bodies start with BeginFn followed by Args; zero-parameter
+            // and environment-prologue functions skip the pair, so the guard below checks the
+            // actual opcode.
+            if (
+                !trackInstructionBudget
+                && _debug.DebuggerAttached == null
+                && (uint)nextIndex < (uint)code.Count
+            )
+            {
+                ref readonly Instruction next = ref code[nextIndex];
+                if (next.OpCode == OpCode.Args)
+                {
+                    // Bind the parameters in the same dispatch. Errors report the Args source
+                    // line, matching the separate dispatch.
+                    ExecArgs(in next);
+                    return nextIndex + 1;
+                }
+            }
+
+            return nextIndex;
+        }
+
         private void ExecBeginFn(in Instruction i, int instructionPtr)
         {
             CallStackItem cur = _executionStack.Peek();
@@ -3806,6 +3854,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (op.CastToBool() == expectedValToShortCircuit)
             {
+                // The left operand is the result, so it must be adjusted to one value here
+                // (Lua 5.4 §3.4.12). Compiling it unadjusted replaces the Scalar dispatch
+                // this store performs.
+                _valueStack.ReplaceTop(op);
                 return i.NumVal;
             }
             else
