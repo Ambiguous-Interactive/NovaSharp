@@ -87,6 +87,10 @@ or Unity payload change.
   `--locked-mode` only, `--runs` must be at least the four-run quiet baseline
   floor, and the recorded Markdown gate command names the actual `--files`
   arguments used.
+- Native instructions now have a separate regression gate (0.50% regression plus
+  0.50% measured native allowance; observed baseline native spread ≤0.472%),
+  null-arm mode gates candidate stability instead of skipping checks, and an
+  empty held-out quiet sum returns infinite spread instead of dividing by zero.
 
 ## Evidence
 

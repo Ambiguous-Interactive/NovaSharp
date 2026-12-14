@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import pathlib
 import shutil
 import statistics
@@ -55,6 +56,7 @@ AB = load_module("novasharp_ab_arms", AB_ARMS)
 
 DEFAULT_MAX_EXCLUDED_SHARE = 0.05
 DEFAULT_MAX_TOTAL_SPREAD = 0.05
+DEFAULT_NATIVE_NOISE = 0.005
 
 
 @dataclass(frozen=True)
@@ -67,8 +69,10 @@ class ScenarioOutcome:
     candidate_median: float
     delta: float
     total_delta: float
+    native_delta: float
     baseline_spread: float
     baseline_total_spread: float
+    native_baseline_spread: float
     null_spread: float
     excluded_share: float
     noisy_methods: int
@@ -91,9 +95,15 @@ def evaluate_scenario(
     candidate_counters: Sequence[Any],
     baseline_digests: Sequence[str],
     candidate_digests: Sequence[str],
+    baseline_native: Sequence[Any] | None = None,
+    candidate_native: Sequence[Any] | None = None,
 ) -> ScenarioOutcome:
     if not baseline_counters or not candidate_counters:
         raise ValueError("both arms need at least one profile run")
+    if baseline_native is None:
+        baseline_native = [{} for _ in baseline_counters]
+    if candidate_native is None:
+        candidate_native = [{} for _ in candidate_counters]
 
     noisy = INSTRUCTIONS.noisy_methods(baseline_counters)
     baseline_sums = [INSTRUCTIONS.quiet_sum(counts, noisy) for counts in baseline_counters]
@@ -120,6 +130,22 @@ def evaluate_scenario(
     baseline_total_spread = (
         (max(baseline_totals) - min(baseline_totals)) / baseline_total_mean
         if baseline_total_mean
+        else 0.0
+    )
+    baseline_native_totals = [sum(counts.values()) for counts in baseline_native]
+    candidate_native_totals = [sum(counts.values()) for counts in candidate_native]
+    baseline_native_median = float(statistics.median(baseline_native_totals))
+    candidate_native_median = float(statistics.median(candidate_native_totals))
+    baseline_native_mean = sum(baseline_native_totals) / len(baseline_native_totals)
+    native_delta = (
+        (candidate_native_median - baseline_native_median) / baseline_native_median
+        if baseline_native_median
+        else 0.0
+    )
+    native_baseline_spread = (
+        (max(baseline_native_totals) - min(baseline_native_totals))
+        / baseline_native_mean
+        if baseline_native_mean
         else 0.0
     )
     excluded_shares = [
@@ -165,8 +191,10 @@ def evaluate_scenario(
         candidate_median=candidate_median,
         delta=delta,
         total_delta=total_delta,
+        native_delta=native_delta,
         baseline_spread=baseline_spread,
         baseline_total_spread=baseline_total_spread,
+        native_baseline_spread=native_baseline_spread,
         null_spread=null_spread,
         excluded_share=excluded_share,
         noisy_methods=len(noisy),
@@ -184,6 +212,7 @@ def gate_status(
     max_regression: float,
     max_excluded_share: float = DEFAULT_MAX_EXCLUDED_SHARE,
     max_total_spread: float = DEFAULT_MAX_TOTAL_SPREAD,
+    native_noise: float = DEFAULT_NATIVE_NOISE,
     check_regression: bool = True,
 ) -> tuple[str, str | None]:
     if not outcome.outputs_equal:
@@ -203,7 +232,17 @@ def gate_status(
             "NOISY",
             f"baseline spread {outcome.baseline_spread:.4%} or null spread {outcome.null_spread:.4%} exceeds {max_noise:.4%}",
         )
+    native_allowance = max(outcome.native_baseline_spread, native_noise)
     if not check_regression:
+        if (
+            abs(outcome.delta) > max_noise
+            or abs(outcome.total_delta) > max_noise + outcome.baseline_total_spread
+            or abs(outcome.native_delta) > max_noise + native_allowance
+        ):
+            return (
+                "NOISY",
+                "null-arm candidate differs from baseline beyond the allowed stable measurement spread",
+            )
         return "PASS", None
     if outcome.delta > max_regression:
         return (
@@ -215,6 +254,12 @@ def gate_status(
         return (
             "REGRESSION",
             f"total candidate delta {outcome.total_delta:.4%} exceeds the {total_gate:.4%} all-method gate (includes excluded noisy methods)",
+        )
+    native_gate = max_regression + native_allowance
+    if outcome.native_delta > native_gate:
+        return (
+            "REGRESSION",
+            f"native candidate delta {outcome.native_delta:.4%} exceeds the {native_gate:.4%} native gate",
         )
     if outcome.delta < -max_regression:
         return "IMPROVEMENT", None
@@ -240,6 +285,7 @@ def format_report(
         "instructions after dropping methods that vary across baseline runs. The",
         "total-delta gate includes excluded methods and allows their observed",
         "baseline spread; excluded methods above the material-share limit fail as noisy.",
+        "A separate native-instruction gate covers code outside JIT attribution.",
         "",
         f"- Arms: `{arms}` (A baseline, B candidate)",
         f"- Runs per scenario: A={baseline_runs}, B={candidate_runs}",
@@ -247,13 +293,13 @@ def format_report(
     ]
     if null_arm:
         lines.append(
-            "- Baseline mode: **null arm** (A is a copy of B; regression gates are report-only)"
+            "- Baseline mode: **null arm** (A is a copy of B; regression gates are report-only, stability gates still apply)"
         )
     lines.extend(
         [
             "",
-            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Baseline spread | Null-arm spread | Excluded share | Outputs | Gate |",
-            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded share | Outputs | Gate |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
         ]
     )
     statuses: list[tuple[ScenarioOutcome, str]] = []
@@ -266,7 +312,7 @@ def format_report(
         lines.append(
             f"| `{outcome.scenario}` | {outcome.baseline_median:,.0f} | "
             f"{outcome.candidate_median:,.0f} | {outcome.delta:+.3%} | "
-            f"{outcome.total_delta:+.3%} | "
+            f"{outcome.total_delta:+.3%} | {outcome.native_delta:+.3%} | "
             f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | "
             f"{outcome.excluded_share:.3%} | {outputs} | **{status}** |"
         )
@@ -472,6 +518,8 @@ def main(argv: Sequence[str]) -> int:
             shutil.rmtree(scenario_dir)
         baseline_counters: list[Any] = []
         candidate_counters: list[Any] = []
+        baseline_native: list[Any] = []
+        candidate_native: list[Any] = []
         baseline_digests: list[str] = []
         candidate_digests: list[str] = []
         for arm, index in order:
@@ -479,16 +527,18 @@ def main(argv: Sequence[str]) -> int:
             profile_dir = scenario_dir / f"{arm}-{index}"
             try:
                 run_profile(profile_dir, dll, scenario, args.iterations)
-                counts, _ = INSTRUCTIONS.profile_counts(profile_dir)
+                counts, native_counts = INSTRUCTIONS.profile_counts(profile_dir)
                 _, result_digest = strip_timing_and_digest(profile_dir / "result.json")
             except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
                 print(f"{scenario} {arm}-{index}: {error}", file=sys.stderr)
                 return 1
             if arm == "A":
                 baseline_counters.append(counts)
+                baseline_native.append(native_counts)
                 baseline_digests.append(result_digest)
             else:
                 candidate_counters.append(counts)
+                candidate_native.append(native_counts)
                 candidate_digests.append(result_digest)
             print(
                 f"{scenario} {arm}-{index} quiet-count ready ({result_digest[:12]})",
@@ -503,6 +553,8 @@ def main(argv: Sequence[str]) -> int:
             candidate_counters,
             baseline_digests,
             candidate_digests,
+            baseline_native,
+            candidate_native,
         )
         outcomes.append(outcome)
         _, reason = gate_status(
@@ -608,10 +660,39 @@ def self_test() -> int:
         0.005,
         ["ExecIncr: noisy regression"],
     )
-    if "Excluded share" not in report or "Total delta" not in report:
-        failures.append("report must show the excluded share and total delta")
-    if gate_status(noisy_regression, 0.001, 0.005, check_regression=False)[0] != "PASS":
-        failures.append("a marked null arm must not fail the regression gate")
+    if "Excluded share" not in report or "Total delta" not in report or "Native delta" not in report:
+        failures.append("report must show the excluded share, total delta, and native delta")
+    if gate_status(noisy_outcome, 0.001, 0.005, check_regression=False)[0] != "PASS":
+        failures.append("a stable marked null arm must pass")
+    if gate_status(noisy_regression, 0.001, 0.005, check_regression=False)[0] != "NOISY":
+        failures.append("an unstable null-arm candidate must fail noisy")
+    native_baseline = [{"libc": 1_000_000} for _ in range(4)]
+    native_regression = evaluate_scenario(
+        "ExecIncr",
+        baseline,
+        candidate,
+        ["abc"],
+        ["abc"],
+        native_baseline,
+        [{"libc": 1_100_000}],
+    )
+    if gate_status(native_regression, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a 10% native instruction regression must be detected")
+    if native_regression.delta != outcome.delta:
+        failures.append("native regression must be reported separately from quiet delta")
+    all_noisy = [
+        {"Hot": 1_000_000},
+        {"Hot": 1_100_000},
+        {"Hot": 1_050_000},
+        {"Hot": 900_000},
+    ]
+    empty_quiet = evaluate_scenario(
+        "ExecIncr", all_noisy, [{"Hot": 1_000_000}], ["abc"], ["abc"]
+    )
+    if not math.isinf(empty_quiet.null_spread):
+        failures.append("an empty held-out quiet sum must be noisy infinity")
+    if gate_status(empty_quiet, 0.001, 0.005)[0] != "NOISY":
+        failures.append("an empty quiet sum must be refused as noisy")
     null_report = format_report(
         [noisy_regression],
         pathlib.Path("arms"),

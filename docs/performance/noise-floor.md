@@ -32,6 +32,11 @@ Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
   all-method gate rejects total candidate deltas above the regression threshold
   plus the observed baseline total spread. This catches a regression in an
   excluded method even when its quiet-sum delta is zero.
+- Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
+  separately above the regression threshold plus a 0.50% native noise allowance
+  (measured native baseline spread was at most 0.472%). Null-arm runs keep the
+  stability gates and fail `NOISY` when the candidate differs beyond the allowed
+  spread.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
   reject the comparison before the instruction gate is read.
 
@@ -52,12 +57,12 @@ The four-run quiet sum was identical across baseline runs for all four scenarios
 The leave-one-out null-arm spread, which re-selects quiet methods without the
 held-out run, was below 0.02% everywhere.
 
-| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Baseline spread | Null-arm spread | Excluded share | Outputs |
-| ----------------- | --------------: | -----------------: | ------: | ----------: | --------------: | --------------: | -------------: | ------- |
-| `ExecIncr`        |      12,765,043 |         12,765,043 | +0.000% |     +0.003% |         0.0000% |         0.0191% |         0.174% | equal   |
-| `OneResultCall`   |      21,356,976 |         21,356,976 | +0.000% |     +0.012% |         0.0000% |         0.0090% |         1.173% | equal   |
-| `CoroutineResume` |      17,407,344 |         17,407,344 | +0.000% |     −0.154% |         0.0000% |         0.0000% |         2.837% | equal   |
-| `TableGetSet`     |      42,539,675 |         42,541,506 | +0.004% |     +0.006% |         0.0000% |         0.0000% |         0.052% | equal   |
+| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded share | Outputs |
+| ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |
+| `ExecIncr`        |      12,765,043 |         12,765,043 | +0.000% |     +0.003% |      −0.000% |         0.0000% |         0.0191% |         0.174% | equal   |
+| `OneResultCall`   |      21,356,976 |         21,356,976 | +0.000% |     +0.012% |      +0.474% |         0.0000% |         0.0090% |         1.173% | equal   |
+| `CoroutineResume` |      17,407,344 |         17,407,344 | +0.000% |     −0.154% |      −0.013% |         0.0000% |         0.0000% |         2.837% | equal   |
+| `TableGetSet`     |      42,539,675 |         42,541,506 | +0.004% |     +0.006% |      +0.443% |         0.0000% |         0.0000% |         0.052% | equal   |
 
 The `TableGetSet` null-arm difference is 1,831 instructions in a
 `System.Collections.Concurrent` / `System.Text.Json` startup reflection cache,
@@ -90,7 +95,9 @@ With a worst observed spread of 0.0191%, the deterministic lane gates at:
   (`--max-regression 0.005`); the minimum detectable effect for adoption review
   is therefore 0.50% quiet-sum regression. The all-method gate adds the
   scenario's observed baseline total spread to that limit so a regression in an
-  excluded method cannot be hidden (and `--enforce` still fails it).
+  excluded method cannot be hidden (and `--enforce` still fails it). The native
+  gate allows 0.50% regression plus the 0.50% native noise allowance (**1.00%**
+  native delta limit), covering changes outside JIT-attributed methods.
 
 ## Positive control: deliberate regression
 

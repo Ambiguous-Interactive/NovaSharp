@@ -271,9 +271,10 @@ spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
 `--enforce` fails above the regression gate, the baseline/null noise gate, or
 when excluded noisy methods exceed the 5% material-share limit; an all-method
 gate also rejects total deltas above the threshold plus observed baseline total
-spread. Scenario names are validated before any profile path is touched. Raw
-callgrind files are pruned after extracting method caches unless
-`--keep-profiles` is passed.
+spread, and a separate native-instruction gate covers coreclr/JIT/libc code.
+Null-arm runs keep stability gates and reject unstable candidates. Scenario
+names are validated before any profile path is touched. Raw callgrind files are
+pruned after extracting method caches unless `--keep-profiles` is passed.
 
 ```bash
 python3 scripts/benchmarks/instruction-deltas.py \

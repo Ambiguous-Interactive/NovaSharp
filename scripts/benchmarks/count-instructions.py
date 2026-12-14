@@ -32,6 +32,7 @@ import argparse
 import bisect
 import collections
 import json
+import math
 import os
 import platform
 import re
@@ -229,6 +230,8 @@ def held_out_spread(baseline: Sequence[collections.Counter[str]]) -> float:
         others = [counts for index, counts in enumerate(baseline) if index != held_out]
         noisy = noisy_methods(others)
         reference = sum(quiet_sum(counts, noisy) for counts in others) / len(others)
+        if reference <= 0:
+            return math.inf
         largest = max(largest, abs(quiet_sum(run, noisy) - reference) / reference)
     return largest
 
@@ -555,6 +558,14 @@ def self_test_quiet_sum() -> list[str]:
     two_modes[1]["Grow"] = 11_000
     if not 0.009 < held_out_spread(two_modes) < 0.011:
         failures.append(f"held-out spread {held_out_spread(two_modes)}: a run in a mode the others never saw must show")
+    all_noisy = [
+        collections.Counter({"Hot": 1_000_000}),
+        collections.Counter({"Hot": 1_100_000}),
+        collections.Counter({"Hot": 1_050_000}),
+        collections.Counter({"Hot": 900_000}),
+    ]
+    if not math.isinf(held_out_spread(all_noisy)):
+        failures.append("an empty held-out quiet sum must read as noisy infinity, not divide by zero")
     tied = ("B-2", collections.Counter({"Hot": 1_000_025, "Steady": 70, "Beta": 5, "Alpha": 5}))
     if quiet_sum_report(baseline, [tied], 2)[-2:] != [f"{5:>+16,}  Alpha", f"{5:>+16,}  Beta"]:
         failures.append("equal changes must list by name, or the report's order depends on the hash seed")
