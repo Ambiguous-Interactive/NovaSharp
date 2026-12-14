@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
+    using System;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -129,6 +130,52 @@ return boom(6)"
 
             _ = Assert.Throws<ScriptRuntimeException>(() => coroutine.Resume());
             await Assert.That(coroutine.State).IsEqualTo(CoroutineState.Dead).ConfigureAwait(false);
+
+            FastStack<LuaValue> valueStack = coroutine
+                .GetProcessorForTests()
+                .GetValueStackForTests();
+            await Assert
+                .That(valueStack.DeferredClearTopForTests)
+                .IsEqualTo(valueStack.Count)
+                .ConfigureAwait(false);
+            for (int i = valueStack.Count; i < valueStack.Capacity; i++)
+            {
+                await Assert.That(valueStack[i].IsNil).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task FailedCoroutineCloseClearsDeadValueStackSlots(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.Globals.Set(
+                "boom",
+                LuaValue.NewCallback(script, (context, args) =>
+                    throw new InvalidOperationException("close boom")
+                )
+            );
+            Coroutine coroutine = script
+                .CreateCoroutineValue(
+                    script.LoadString(
+                        @"local closed <close> = setmetatable({}, {
+    __close = function()
+        boom()
+    end,
+})
+
+coroutine.yield('paused')
+return 'done'"
+                    )
+                )
+                .Coroutine;
+
+            LuaValue result = coroutine.Resume();
+            await Assert.That(result.String).IsEqualTo("paused").ConfigureAwait(false);
+
+            _ = Assert.Throws<InvalidOperationException>(() => coroutine.Close());
 
             FastStack<LuaValue> valueStack = coroutine
                 .GetProcessorForTests()

@@ -58,7 +58,9 @@ the cleared slots are immediately reused by the caller.
   - `ResumeCoroutine`'s `finally` whenever the coroutine ends a resume in a
     suspended or dead state, which covers yields, normal death, Lua errors, raw
     CLR exceptions, and self-close aborts;
-  - `ClearUsed` during coroutine recycling;
+  - `CloseCoroutine`'s `finally` when a close handler throws a raw CLR exception
+    before `UnwindFramesForClose` reaches its whole-stack clear;
+  - `ClearUsed` during coroutine recycling, clearing only the written prefix;
   - the cold stack-overflow rollbacks in `PushClrToScriptStackFrame` and
     `PushChunkEntryPointStackFrame`, so the stack really is restored to its
     baseline.
@@ -128,6 +130,9 @@ while keeping the retention boundary.
   - `ErrorDeathCoroutineClearsDeadValueStackSlots` pins the error-death blocker
     found in review (Lua errors, CLR exceptions, and self-close aborts all take
     the same state-based `finally` clear).
+  - `FailedCoroutineCloseClearsDeadValueStackSlots` (Lua 5.4+) is the positive
+    control for the CodeRabbit outside-diff finding: with the close clear
+    stubbed out it reports `DeferredClearTopForTests = 3/4` against `Count = 1`.
 - `FastStackTUnitTests` covers the deferred-crop contract, a clear that leaves
   values pushed after the crop untouched, a clear that removes dead slots
   behind a live post-crop value, and `ClearUsed` during recycle. The crop test
@@ -137,7 +142,7 @@ while keeping the retention boundary.
   matches reference `lua5.1`–`lua5.5` (`leafxxxx`); corpus regenerated to 2,230
   snippets.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh` — 17,125 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh` — 17,127 passed, 0 failed, 0 skipped.
 - Lua comparison corpus 5.1–5.5: zero mismatches on 5.1, 5.2, 5.3, and 5.5;
   5.4 reproduces only the two known devcontainer reference artifacts
   (`OperationsUseVersionedIndexingAndLength`,
@@ -145,6 +150,10 @@ while keeping the retention boundary.
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 package
   builds; the runtime payload DLLs are unchanged in count and size.
 - `dotnet tool run csharpier format` on changed files — clean.
+- The Windows CI run flagged `CallStackItemPoolIdleTrimKeepsRecentFrames`:
+  the process-wide pool can hand the returned frame to any concurrently
+  running interpreter test. The test now opts out of parallel execution;
+  its class key alone did not exclude unrelated pool users.
 
 ## Residual
 

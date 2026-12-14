@@ -728,6 +728,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ClearBorrowedTupleBuffers();
                     }
 
+                    // A close handler can throw a raw CLR exception before
+                    // UnwindFramesForClose reaches its whole-stack clear; release the
+                    // crops it already made, as the resume boundary does.
+                    if (_state != CoroutineState.Running)
+                    {
+                        _valueStack.ClearDeadRange();
+                    }
+
                     LeaveProcessor();
                 }
             }
