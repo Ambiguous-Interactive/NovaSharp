@@ -24,7 +24,7 @@
       "rollForward": false
     },
     "ilspycmd.any": {
-      "version": "11.2.0.10050",
+      "version": "11.3.0.10298",
       "commands": [
         "ilspycmd"
       ],
