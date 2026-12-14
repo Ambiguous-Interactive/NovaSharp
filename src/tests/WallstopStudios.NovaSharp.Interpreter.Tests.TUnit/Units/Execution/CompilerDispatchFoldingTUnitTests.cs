@@ -135,17 +135,35 @@ return add(2, 3)"
             );
 
             InstructionStore code = script.GetByteCodeForTests().Code;
-            bool visitedMeta = false;
-            foreach (int instructionPtr in debugger.Visited)
+            int entryPoint = -1;
+            for (int index = 0; index < code.Count; index++)
             {
-                if (instructionPtr >= 0 && code[instructionPtr].OpCode == OpCode.Meta)
+                if (code[index].OpCode == OpCode.Closure)
                 {
-                    visitedMeta = true;
+                    entryPoint = code[index].NumVal;
                     break;
                 }
             }
 
-            await Assert.That(visitedMeta).IsTrue().ConfigureAwait(false);
+            await Assert.That(entryPoint).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert.That(code[entryPoint].OpCode).IsEqualTo(OpCode.Meta).ConfigureAwait(false);
+            await Assert
+                .That(code[entryPoint + 1].OpCode)
+                .IsEqualTo(OpCode.BeginFn)
+                .ConfigureAwait(false);
+            await Assert
+                .That(code[entryPoint + 2].OpCode)
+                .IsEqualTo(OpCode.Args)
+                .ConfigureAwait(false);
+            await Assert.That(debugger.Visited.Contains(entryPoint)).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(debugger.Visited.Contains(entryPoint + 1))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert
+                .That(debugger.Visited.Contains(entryPoint + 2))
+                .IsTrue()
+                .ConfigureAwait(false);
         }
 
         private sealed class SteppingDebugger : IDebugger
