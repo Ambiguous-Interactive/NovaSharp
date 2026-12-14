@@ -280,8 +280,10 @@ def run_round(
             fcntl.flock(handle, fcntl.LOCK_EX)
         for index, arm in enumerate(order):
             out = out_dir / f"{tag}-{index}-{arm}{'' if compare else '.json'}"
-            if compare and out.exists():
-                raise FileExistsError(f"{out} exists, and a verb may resume from it; use a new tag")
+            if out.exists():
+                raise FileExistsError(
+                    f"{out} exists, and a verb may resume from it; use a new tag"
+                )
             command = ["dotnet", str((arms / arm / BENCH_DLL).resolve()), *verb]
             if "--warmup" not in verb:
                 command.append("--warmup")
