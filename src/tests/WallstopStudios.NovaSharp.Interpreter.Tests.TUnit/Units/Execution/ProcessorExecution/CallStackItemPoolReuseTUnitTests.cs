@@ -320,6 +320,257 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
+        // Exact shared-pool assertions require serialization against every other test.
+        [global::TUnit.Core.NotInParallel]
+        [AllLuaVersions]
+        public async Task TopLevelCallsRetainReusableFramesUntilTrimmed(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Processor processor = script.GetMainProcessorForTests();
+            processor.TrimRetainedCallFrames();
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+
+            LuaValue fixtureResult = script.DoString(
+                @"
+                function compute(a, b)
+                    local sum = a + b
+                    local doubled = sum * 2
+                    return doubled
+                end
+                assert(compute(20, 1) == 42)
+                return compute(20, 1)
+                "
+            );
+            await Assert.That(fixtureResult.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            LuaValue function = script.Globals.Get("compute");
+
+            int retainedAfterWarmup = processor.RetainedCallFrameCountForTests;
+            await Assert.That(retainedAfterWarmup).IsGreaterThan(0).ConfigureAwait(false);
+            await Assert
+                .That(CallStackItemPool.GetStatistics().RetainedCount)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+
+            for (int i = 0; i < 8; i++)
+            {
+                long expected = (i + 21) * 2;
+                LuaValue result = function.Function.Call(i + 20, 1);
+                await Assert.That(result.AsInteger()).IsEqualTo(expected).ConfigureAwait(false);
+            }
+
+            await Assert
+                .That(processor.RetainedCallFrameCountForTests)
+                .IsEqualTo(retainedAfterWarmup)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CallStackItemPool.GetStatistics().RetainedCount)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+
+            script.TrimMemory(PoolTrimLevel.Idle);
+
+            await Assert
+                .That(processor.RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CallStackItemPool.GetStatistics().RetainedCount)
+                .IsEqualTo(retainedAfterWarmup)
+                .ConfigureAwait(false);
+
+            LuaValue afterIdleTrim = function.Function.Call(20, 1);
+            await Assert.That(afterIdleTrim.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+
+            int cacheCount = processor.RetainedCallFrameCountForTests;
+            await Assert.That(cacheCount).IsGreaterThan(0).ConfigureAwait(false);
+            CallStackItemPool.Trim(PoolTrimLevel.Critical);
+            processor.TrimRetainedCallFrames();
+
+            await Assert
+                .That(processor.RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That(CallStackItemPool.GetStatistics().RetainedCount)
+                .IsEqualTo(cacheCount)
+                .ConfigureAwait(false);
+
+            CallStackItem[] drainedFrames = new CallStackItem[cacheCount];
+            {
+                using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+                {
+                    for (int i = 0; i < drainedFrames.Length; i++)
+                    {
+                        if (drainedFrames[i] != null)
+                        {
+                            CallStackItemPool.Return(drainedFrames[i]);
+                        }
+                    }
+
+                    CallStackItemPool.Trim(PoolTrimLevel.Critical);
+                });
+
+                for (int i = 0; i < drainedFrames.Length; i++)
+                {
+                    CallStackItem frame = CallStackItemPool.Rent();
+                    drainedFrames[i] = frame;
+                    await Assert.That(frame.DebugEntryPoint).IsEqualTo(0).ConfigureAwait(false);
+                    await Assert.That(frame.ErrorHandler).IsNull().ConfigureAwait(false);
+                    await Assert
+                        .That(frame.HasErrorHandlerBeforeUnwind)
+                        .IsFalse()
+                        .ConfigureAwait(false);
+                    await Assert.That(frame.Function.IsNil).IsTrue().ConfigureAwait(false);
+                    if (frame.LocalScope != null)
+                    {
+                        for (int slot = 0; slot < frame.LocalScope.Length; slot++)
+                        {
+                            await Assert
+                                .That(frame.LocalScope[slot].IsActive)
+                                .IsFalse()
+                                .ConfigureAwait(false);
+                            await Assert
+                                .That(frame.LocalScope[slot].Value.IsNil)
+                                .IsTrue()
+                                .ConfigureAwait(false);
+                        }
+                    }
+                }
+            }
+
+            LuaValue afterCriticalTrim = function.Function.Call(20, 1);
+            await Assert.That(afterCriticalTrim.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+
+            long retainedBytesBeforeCriticalTrim = script
+                .GetMemoryStatistics()
+                .EstimatedRetainedBytes;
+            script.TrimMemory(PoolTrimLevel.Critical);
+            await Assert
+                .That(processor.RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That(script.GetMemoryStatistics().EstimatedRetainedBytes)
+                .IsLessThan(retainedBytesBeforeCriticalTrim)
+                .ConfigureAwait(false);
+
+            LuaValue afterFinalTrim = function.Function.Call(20, 1);
+            await Assert.That(afterFinalTrim.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FinishedCoroutineDrainsSpareFrames(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue fixtureResult = script.DoString(
+                @"
+                local function inner(value)
+                    local doubled = value * 2
+                    return doubled
+                end
+                function replacement()
+                    return 1
+                end
+                normal_co = coroutine.create(function()
+                    local result = inner(21)
+                    return result
+                end)
+                failing_co = coroutine.create(function()
+                    local result = inner(21)
+                    error('expected failure', 0)
+                end)
+                suspended_co = coroutine.create(function()
+                    local result = inner(21)
+                    coroutine.yield(result)
+                    return 0
+                end)
+                local ok1, r1 = coroutine.resume(normal_co)
+                assert(ok1 and r1 == 42)
+                local ok2, e2 = coroutine.resume(failing_co)
+                assert(not ok2 and tostring(e2):find('expected failure', 1, true))
+                local ok3, r3 = coroutine.resume(suspended_co)
+                assert(ok3 and r3 == 42)
+                return 1
+                "
+            );
+            await Assert.That(fixtureResult.AsInteger()).IsEqualTo(1).ConfigureAwait(false);
+
+            LuaValue normal = script.Globals.Get("normal_co");
+            await Assert
+                .That(normal.Coroutine.State)
+                .IsEqualTo(CoroutineState.Dead)
+                .ConfigureAwait(false);
+            await Assert
+                .That(normal.Coroutine.GetProcessorForTests().RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+
+            LuaValue failing = script.Globals.Get("failing_co");
+            await Assert
+                .That(failing.Coroutine.State)
+                .IsEqualTo(CoroutineState.Dead)
+                .ConfigureAwait(false);
+            await Assert
+                .That(failing.Coroutine.GetProcessorForTests().RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+
+            LuaValue suspended = script.Globals.Get("suspended_co");
+            Processor suspendedProcessor = suspended.Coroutine.GetProcessorForTests();
+            await Assert
+                .That(suspendedProcessor.RetainedCallFrameCountForTests)
+                .IsGreaterThan(0)
+                .ConfigureAwait(false);
+
+            bool recycleAttempted = false;
+            bool recycleRejected = false;
+            string recycleError = null;
+            ExecutionEndedDebugger debugger = new(() =>
+            {
+                if (recycleAttempted)
+                {
+                    return;
+                }
+
+                recycleAttempted = true;
+                try
+                {
+                    script.RecycleCoroutine(suspended.Coroutine, script.Globals.Get("replacement"));
+                }
+                catch (InvalidOperationException exception)
+                {
+                    recycleRejected = true;
+                    recycleError = exception.Message;
+                }
+            });
+            script.AttachDebugger(debugger);
+
+            LuaValue closeResult = suspended.Coroutine.Close();
+
+            await Assert.That(closeResult.CastToBool()).IsTrue().ConfigureAwait(false);
+            await Assert.That(recycleAttempted).IsTrue().ConfigureAwait(false);
+            await Assert.That(recycleRejected).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(recycleError)
+                .Contains("still finishing execution")
+                .ConfigureAwait(false);
+            await Assert
+                .That(suspendedProcessor.RetainedCallFrameCountForTests)
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+
+            LuaValue recycled = script.RecycleCoroutine(
+                suspended.Coroutine,
+                script.Globals.Get("replacement")
+            );
+            LuaValue recycledResult = recycled.Coroutine.Resume();
+            await Assert.That(recycledResult.AsInteger()).IsEqualTo(1).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ConcurrentTrimDoesNotCorruptActiveCall()
         {
             Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);

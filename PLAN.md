@@ -23,8 +23,10 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–286 closed integer, return-clear, dispatch-folding, and plain/instrumented dispatch
-   slices (evidence in `progress/`). Next: paged instruction fetch.
+   Sessions 283–288 closed integer, return-clear, dispatch-folding, plain/instrumented
+   dispatch, and cross-call frame-cache reuse slices (evidence in `progress/`). Next:
+   evaluate remaining dispatch/fetch instruction reductions with the deterministic
+   instruction-count harness.
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

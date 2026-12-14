@@ -100,6 +100,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal LuaValue Recycle(Processor mainProcessor, Closure closure)
         {
+            if (_processor != null && _processor.IsExecuting)
+            {
+                throw new InvalidOperationException(
+                    "coroutine is still finishing execution and cannot be recycled yet"
+                );
+            }
+
             LuaValue recycled = _processor.RecycleCoroutine(mainProcessor, closure);
             Type = CoroutineType.Recycled;
             return recycled;

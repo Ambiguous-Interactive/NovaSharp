@@ -581,6 +581,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.ClearDeadRange();
                     }
 
+                    if (_state == CoroutineState.Dead)
+                    {
+                        // Finished coroutine handles can stay reachable in game code; return spare
+                        // frames to the shared pool instead of retaining them on a dead processor.
+                        DrainHeldCallFrameCache();
+                    }
+
                     LeaveProcessor();
                 }
             }
@@ -726,6 +733,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
                         _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
                         ClearBorrowedTupleBuffers();
+                        // Finished coroutine handles can stay reachable in game code; return spare
+                        // frames to the shared pool instead of retaining them on a dead processor.
+                        DrainHeldCallFrameCache();
                     }
 
                     // A close handler can throw a raw CLR exception before

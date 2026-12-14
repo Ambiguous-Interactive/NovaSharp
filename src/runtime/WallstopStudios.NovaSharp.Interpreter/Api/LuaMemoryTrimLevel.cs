@@ -6,7 +6,8 @@ namespace NovaSharp
     public enum LuaMemoryTrimLevel
     {
         /// <summary>
-        /// Releases entries that have exceeded their idle timeout.
+        /// Releases entries that have exceeded their idle timeout and drains processor-local spare
+        /// call-frame caches.
         /// </summary>
         Idle = 0,
 

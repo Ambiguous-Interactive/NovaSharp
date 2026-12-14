@@ -698,10 +698,10 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 {
                     _compilationCache.Clear();
                 }
-
-                _mainProcessor.TrimRetainedCallFrames();
-                TrimCoroutineRetainedCallFrames();
             }
+
+            _mainProcessor.TrimRetainedCallFrames();
+            TrimCoroutineRetainedCallFrames();
 
             return SharedPoolRegistry.Trim(level);
         }

@@ -957,6 +957,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _callFrameCacheHolds;
 
         /// <summary>
+        /// Gets whether this processor currently has an execution entry or cache hold in progress.
+        /// </summary>
+        internal bool IsExecuting => _executionNesting > 0 || _callFrameCacheHolds > 0;
+
+        /// <summary>
         /// Unwinds processor bookkeeping and signals debugger listeners when execution ends.
         /// </summary>
         private void LeaveProcessor()

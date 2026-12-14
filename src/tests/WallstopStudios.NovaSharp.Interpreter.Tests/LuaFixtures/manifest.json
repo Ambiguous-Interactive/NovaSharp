@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2231,
+  "total_snippets": 2233,
   "novasharp_only": 530,
-  "comparable": 1701,
+  "comparable": 1703,
   "by_version": {
-    "5.1": 1108,
-    "5.2": 830,
-    "5.3": 1085,
-    "5.4": 1203,
-    "5.5": 1252
+    "5.1": 1110,
+    "5.2": 832,
+    "5.3": 1087,
+    "5.4": 1205,
+    "5.5": 1254
   },
   "snippets": [
     {
@@ -24988,6 +24988,34 @@
       "path": "CompilerDispatchFoldingTUnitTests/DebuggerStillVisitsTheFunctionEntryMeta.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:132",
       "test": "CompilerDispatchFoldingTUnitTests.DebuggerStillVisitsTheFunctionEntryMeta",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/TopLevelCallsRetainReusableFramesUntilTrimmed.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:335",
+      "test": "CallStackItemPoolReuseTUnitTests.TopLevelCallsRetainReusableFramesUntilTrimmed",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/FinishedCoroutineDrainsSpareFrames.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:468",
+      "test": "CallStackItemPoolReuseTUnitTests.FinishedCoroutineDrainsSpareFrames",
       "lua_versions": [
         "5.1",
         "5.2",
