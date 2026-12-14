@@ -166,11 +166,7 @@ return b"
                 }
             );
 
-            script.DoString(
-                @"attach()
-local value = 1 + 2
-return value"
-            );
+            LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>().RunFixture(script);
 
             await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
         }
