@@ -23,7 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DOTNET_ROLL_FORWARD: Major
       BASELINE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_ref || '' }}
     steps:
       - name: Checkout
@@ -43,14 +42,10 @@ jobs:
           set -euo pipefail
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
           mkdir -p artifacts/instruction-count
-          candidate_major="$(python3 -c 'import json; print(json.load(open("global.json"))["sdk"]["version"].split(".")[0])')"
-          baseline_major="$candidate_major"
           emit_null_arm() {
             echo "mode=null-arm" >> "$GITHUB_OUTPUT"
             echo "baseline_sha=" >> "$GITHUB_OUTPUT"
             echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
-            echo "candidate_sdk_major=${candidate_major}" >> "$GITHUB_OUTPUT"
-            echo "baseline_sdk_major=${baseline_major}" >> "$GITHUB_OUTPUT"
           }
           baseline_ref="${BASELINE_REF}"
           if [[ -z "$baseline_ref" ]]; then
@@ -96,7 +91,6 @@ jobs:
           needs_sdk=0
           if git cat-file -e "${baseline_sha}:global.json" 2>/dev/null; then
             git show "${baseline_sha}:global.json" > artifacts/instruction-count/baseline-global.json
-            baseline_major="$(python3 -c 'import json; print(json.load(open("artifacts/instruction-count/baseline-global.json"))["sdk"]["version"].split(".")[0])')"
             if ! cmp -s global.json artifacts/instruction-count/baseline-global.json; then
               needs_sdk=1
             else
@@ -106,8 +100,6 @@ jobs:
           echo "mode=baseline" >> "$GITHUB_OUTPUT"
           echo "baseline_sha=${baseline_sha}" >> "$GITHUB_OUTPUT"
           echo "needs_baseline_sdk=${needs_sdk}" >> "$GITHUB_OUTPUT"
-          echo "candidate_sdk_major=${candidate_major}" >> "$GITHUB_OUTPUT"
-          echo "baseline_sdk_major=${baseline_major}" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -149,27 +141,42 @@ jobs:
           arms="artifacts/instruction-count/arms"
           candidate_build="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0"
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
-          pin_runtime_major() {
+          sdk_runtime_version() {
+            local workdir="$1"
+            local sdk_version dotnet_root runtimeconfig
+            sdk_version="$(cd "$workdir" && dotnet --version)"
+            dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+            runtimeconfig="${dotnet_root}/sdk/${sdk_version}/dotnet.runtimeconfig.json"
+            python3 - "$runtimeconfig" <<'PY'
+          import json
+          import sys
+
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          print(data["runtimeOptions"]["framework"]["version"])
+          PY
+          }
+          pin_runtime_version() {
             python3 - "$1" "$2" <<'PY'
           import json
           import pathlib
           import sys
 
           arm = pathlib.Path(sys.argv[1])
-          major = int(sys.argv[2])
+          runtime_version = sys.argv[2]
           runtimeconfig = arm / "WallstopStudios.NovaSharp.PerfScenarios.runtimeconfig.json"
           data = json.loads(runtimeconfig.read_text(encoding="utf-8"))
           runtime_options = data.setdefault("runtimeOptions", {})
           framework = runtime_options.setdefault("framework", {})
-          framework["version"] = f"{major}.0.0"
-          runtime_options.pop("rollForward", None)
+          framework["version"] = runtime_version
+          runtime_options["rollForward"] = "Disable"
           runtimeconfig.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           PY
           }
           rm -rf "$arms"
           mkdir -p "$arms/A" "$arms/B"
+          candidate_runtime_version="$(sdk_runtime_version "$PWD")"
           cp -R "$candidate_build/." "$arms/B/"
-          pin_runtime_major "$arms/B" "${{ steps.resolve_baseline.outputs.candidate_sdk_major }}"
+          pin_runtime_version "$arms/B" "$candidate_runtime_version"
 
           if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
             cp -R "$arms/B/." "$arms/A/"
@@ -188,11 +195,14 @@ jobs:
             dotnet restore "$project_rel" --locked-mode
             dotnet build "$project_rel" -c Release --no-restore
           )
+          baseline_runtime_version="$(sdk_runtime_version "$baseline_dir")"
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
-          pin_runtime_major "$arms/A" "${{ steps.resolve_baseline.outputs.baseline_sdk_major }}"
+          pin_runtime_version "$arms/A" "$baseline_runtime_version"
 
       - name: Run deterministic instruction delta report
         shell: bash
+        env:
+          DOTNET_ROLL_FORWARD: Disable
         run: |
           set -euo pipefail
           args=(

@@ -52,7 +52,6 @@ RUNTIME_ENVIRONMENT = {
     "DOTNET_PerfMapEnabled": "1",
     "DOTNET_JitEnableOptionalRelocs": "0",
     "DOTNET_JitDisasmSummary": "1",
-    "DOTNET_ROLL_FORWARD": "Major",
 }
 JIT_SUMMARY = "jit-summary.txt"
 # A size switch (`Tier-0 switched MinOpts`) happens natively too; a bare MinOpts compile under tiering off is a fallback.
@@ -507,6 +506,7 @@ def profile(out: pathlib.Path, command: Sequence[str], top: int) -> int:
     # Older valgrind builds cannot reserve the runtime's default GC address-space
     # range; a bounded hard limit is deterministic and does not change hot-path code.
     environment.setdefault("DOTNET_GCHeapHardLimit", "0x20000000")
+    environment.setdefault("DOTNET_ROLL_FORWARD", "Major")
     completed = subprocess.run(
         ["valgrind", *CALLGRIND_OPTIONS, f"--callgrind-out-file={callgrind}", *command], env=environment, check=False
     )

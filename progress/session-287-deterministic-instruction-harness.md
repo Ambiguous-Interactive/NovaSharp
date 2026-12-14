@@ -94,7 +94,8 @@ or Unity payload change.
   query/fetch/build errors fail closed. The baseline build runs from its
   worktree using its own pinned SDK, installed from the baseline `global.json`
   when it differs from the candidate, and each copied arm's runtimeconfig is
-  pinned to its own SDK major so both arms execute on their intended runtimes.
+  pinned to the exact runtime version from its own SDK with roll-forward
+  disabled so both arms execute on their intended runtimes.
   The recorded Markdown gate command names the actual `--files` arguments used,
   and the scenario runner roll-forward override treats an empty environment
   value as unset.
