@@ -35,8 +35,9 @@ RUN set -eux; \
     printf 'Acquire::https::Timeout "30";\n' >> /etc/apt/apt.conf.d/99novasharp-retries; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        # Build essentials for Lua compilation
+        # Build essentials and deterministic instruction-count profiling
         build-essential \
+        valgrind \
         libreadline-dev \
         # Download/runtime dependencies
         wget \

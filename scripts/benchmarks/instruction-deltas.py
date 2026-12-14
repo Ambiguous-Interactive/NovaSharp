@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""Compare deterministic callgrind instruction counts for saved NovaSharp scenario binaries.
+
+Each scenario runs a saved binary (arm A baseline and arm B candidate) under
+`scripts/benchmarks/count-instructions.py profile`, alternates the saved-arm runs,
+strips timing keys from the scenario result JSON to verify identical outputs, and
+compares the quiet instruction sum across the baseline runs. The report is written
+to `artifacts/instruction-deltas.md` and can gate regressions above the measured
+noise floor.
+
+Example:
+
+    python3 scripts/benchmarks/instruction-deltas.py \
+        --arms artifacts/instruction-count/arms \
+        --output artifacts/instruction-deltas.md --enforce
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import pathlib
+import shutil
+import statistics
+import subprocess
+import sys
+from dataclasses import dataclass
+from typing import Any, Sequence
+
+HERE = pathlib.Path(__file__).resolve().parent
+COUNT_INSTRUCTIONS = HERE / "count-instructions.py"
+AB_ARMS = HERE / "ab-arms.py"
+SCENARIOS = ("ExecIncr", "OneResultCall", "CoroutineResume", "TableGetSet")
+DEFAULT_RUNS = 4
+DEFAULT_CANDIDATE_RUNS = 1
+DEFAULT_MAX_NOISE = 0.001
+DEFAULT_MAX_REGRESSION = 0.005
+TOP_METHOD_CHANGES = 5
+
+
+def load_module(name: str, path: pathlib.Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"unable to load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+INSTRUCTIONS = load_module("novasharp_count_instructions", COUNT_INSTRUCTIONS)
+AB = load_module("novasharp_ab_arms", AB_ARMS)
+
+
+@dataclass(frozen=True)
+class ScenarioOutcome:
+    scenario: str
+    baseline_counts: tuple[int, ...]
+    candidate_counts: tuple[int, ...]
+    baseline_mean: float
+    baseline_median: float
+    candidate_median: float
+    delta: float
+    baseline_spread: float
+    null_spread: float
+    noisy_methods: int
+    total_methods: int
+    outputs_equal: bool
+    baseline_digest: str
+    candidate_digest: str
+    top_changes: tuple[tuple[int, str], ...]
+
+
+def strip_timing_and_digest(path: pathlib.Path) -> tuple[Any, str]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    stripped = AB.strip_timing(payload)
+    return stripped, AB.digest(stripped)
+
+
+def evaluate_scenario(
+    scenario: str,
+    baseline_counters: Sequence[Any],
+    candidate_counters: Sequence[Any],
+    baseline_digests: Sequence[str],
+    candidate_digests: Sequence[str],
+) -> ScenarioOutcome:
+    if not baseline_counters or not candidate_counters:
+        raise ValueError("both arms need at least one profile run")
+
+    noisy = INSTRUCTIONS.noisy_methods(baseline_counters)
+    baseline_sums = [INSTRUCTIONS.quiet_sum(counts, noisy) for counts in baseline_counters]
+    candidate_sums = [INSTRUCTIONS.quiet_sum(counts, noisy) for counts in candidate_counters]
+    baseline_mean = sum(baseline_sums) / len(baseline_sums)
+    baseline_median = float(statistics.median(baseline_sums))
+    candidate_median = float(statistics.median(candidate_sums))
+    delta = (candidate_median - baseline_median) / baseline_median if baseline_median else 0.0
+    baseline_spread = (
+        (max(baseline_sums) - min(baseline_sums)) / baseline_mean if baseline_mean else 0.0
+    )
+    null_spread = INSTRUCTIONS.held_out_spread(baseline_counters)
+
+    every_name: set[str] = set().union(*baseline_counters, *candidate_counters)
+    mean_counts = {
+        name: sum(counts[name] for counts in baseline_counters) / len(baseline_counters)
+        for name in every_name
+    }
+    candidate_mean = {
+        name: sum(counts[name] for counts in candidate_counters) / len(candidate_counters)
+        for name in every_name
+    }
+    changes: list[tuple[int, str]] = []
+    for name in every_name:
+        if name in noisy:
+            continue
+        change = candidate_mean[name] - mean_counts[name]
+        if change != 0:
+            changes.append((int(round(change)), name))
+    changes.sort(key=lambda item: (-abs(item[0]), item[1]))
+
+    all_baseline_digests = set(baseline_digests)
+    all_candidate_digests = set(candidate_digests)
+    outputs_equal = (
+        len(all_baseline_digests) == 1
+        and len(all_candidate_digests) == 1
+        and all_baseline_digests == all_candidate_digests
+    )
+    baseline_digest = baseline_digests[0] if baseline_digests else ""
+    candidate_digest = candidate_digests[0] if candidate_digests else ""
+
+    return ScenarioOutcome(
+        scenario=scenario,
+        baseline_counts=tuple(baseline_sums),
+        candidate_counts=tuple(candidate_sums),
+        baseline_mean=baseline_mean,
+        baseline_median=baseline_median,
+        candidate_median=candidate_median,
+        delta=delta,
+        baseline_spread=baseline_spread,
+        null_spread=null_spread,
+        noisy_methods=len(noisy),
+        total_methods=len(set().union(*baseline_counters)),
+        outputs_equal=outputs_equal,
+        baseline_digest=baseline_digest,
+        candidate_digest=candidate_digest,
+        top_changes=tuple(changes[:TOP_METHOD_CHANGES]),
+    )
+
+
+def gate_status(
+    outcome: ScenarioOutcome, max_noise: float, max_regression: float
+) -> tuple[str, str | None]:
+    if not outcome.outputs_equal:
+        return "DIGEST-MISMATCH", "output digests differ between runs or arms"
+    if outcome.baseline_spread > max_noise or outcome.null_spread > max_noise:
+        return (
+            "NOISY",
+            f"baseline spread {outcome.baseline_spread:.4%} or null spread {outcome.null_spread:.4%} exceeds {max_noise:.4%}",
+        )
+    if outcome.delta > max_regression:
+        return (
+            "REGRESSION",
+            f"candidate is {outcome.delta:.4%} above baseline, over the {max_regression:.4%} gate",
+        )
+    if outcome.delta < -max_regression:
+        return "IMPROVEMENT", None
+    return "PASS", None
+
+
+def format_report(
+    outcomes: Sequence[ScenarioOutcome],
+    arms: pathlib.Path,
+    baseline_runs: int,
+    candidate_runs: int,
+    max_noise: float,
+    max_regression: float,
+    failures: Sequence[str],
+) -> str:
+    lines = [
+        "# Instruction-count deltas",
+        "",
+        "Deterministic callgrind counts for the four NovaSharp hot-path scenarios.",
+        "Tiering, PGO, and optional JIT relocations are disabled; the JIT summary is",
+        "checked for MinOpts fallback. Values are quiet sums of JIT method self",
+        "instructions after dropping methods that vary across baseline runs.",
+        "",
+        f"- Arms: `{arms}` (A baseline, B candidate)",
+        f"- Runs per scenario: A={baseline_runs}, B={candidate_runs}",
+        f"- Noise gate: {max_noise:.4%}; regression gate: {max_regression:.4%}",
+        "",
+        "| Scenario | Baseline median | Candidate median | Delta | Baseline spread | Null-arm spread | Outputs | Gate |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+    ]
+    statuses: list[tuple[ScenarioOutcome, str]] = []
+    for outcome in outcomes:
+        status, _ = gate_status(outcome, max_noise, max_regression)
+        statuses.append((outcome, status))
+        outputs = "equal" if outcome.outputs_equal else "DIFFER"
+        lines.append(
+            f"| `{outcome.scenario}` | {outcome.baseline_median:,.0f} | "
+            f"{outcome.candidate_median:,.0f} | {outcome.delta:+.3%} | "
+            f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | {outputs} | **{status}** |"
+        )
+    for outcome, _ in statuses:
+        if outcome.top_changes:
+            lines.extend(["", f"## `{outcome.scenario}` largest quiet method changes", ""])
+            for change, name in outcome.top_changes:
+                lines.append(f"- {change:+,}  `{name}`")
+    if failures:
+        lines.extend(["", "## Gate failures", ""])
+        lines.extend(f"- {failure}" for failure in failures)
+    else:
+        lines.extend(["", "All scenarios passed the instruction-count gates."])
+    lines.append("")
+    return "\n".join(lines)
+
+
+def build_run_order(baseline_runs: int, candidate_runs: int) -> list[tuple[str, int]]:
+    result: list[tuple[str, int]] = []
+    a_index = 0
+    b_index = 0
+    while a_index < baseline_runs or b_index < candidate_runs:
+        if a_index < baseline_runs:
+            a_index += 1
+            result.append(("A", a_index))
+        if b_index < candidate_runs:
+            b_index += 1
+            result.append(("B", b_index))
+    return result
+
+
+def arm_dll(arms: pathlib.Path, arm: str) -> pathlib.Path:
+    dll = arms / arm / AB.BENCH_DLL
+    if not dll.is_file():
+        raise FileNotFoundError(f"missing saved scenario binary: {dll}")
+    return dll
+
+
+def run_profile(
+    profile_dir: pathlib.Path,
+    dll: pathlib.Path,
+    scenario: str,
+    iterations: int | None,
+) -> None:
+    if profile_dir.exists():
+        shutil.rmtree(profile_dir)
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    result_path = profile_dir / "result.json"
+    command = [
+        sys.executable,
+        str(COUNT_INSTRUCTIONS),
+        "profile",
+        "--out",
+        str(profile_dir),
+        "--top",
+        "0",
+        "--",
+        "dotnet",
+        str(dll.resolve()),
+        "--scenario",
+        scenario,
+        "--out",
+        str(result_path),
+    ]
+    if iterations is not None:
+        command.extend(["--iterations", str(iterations)])
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"profile failed for {dll} {scenario}:\n{completed.stdout}\n{completed.stderr}"
+        )
+
+
+def prune_profile(profile_dir: pathlib.Path) -> None:
+    for pattern in ("callgrind.out", "perf-*.map", "jit-*.dump", "jit-summary.txt"):
+        for path in profile_dir.glob(pattern):
+            path.unlink(missing_ok=True)
+
+
+def main(argv: Sequence[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--arms",
+        type=pathlib.Path,
+        default=pathlib.Path("artifacts/instruction-count/arms"),
+        help="folder containing saved A/ and B/ scenario build output",
+    )
+    parser.add_argument(
+        "--scenarios",
+        nargs="+",
+        default=list(SCENARIOS),
+        help="scenario names to compare (defaults to all four)",
+    )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=DEFAULT_RUNS,
+        help=f"baseline A profile runs per scenario (default {DEFAULT_RUNS})",
+    )
+    parser.add_argument(
+        "--candidate-runs",
+        type=int,
+        default=DEFAULT_CANDIDATE_RUNS,
+        help=f"candidate B profile runs per scenario (default {DEFAULT_CANDIDATE_RUNS})",
+    )
+    parser.add_argument(
+        "--iterations",
+        type=int,
+        default=None,
+        help="override the scenario runner's default outer iteration count",
+    )
+    parser.add_argument(
+        "--work-dir",
+        type=pathlib.Path,
+        default=pathlib.Path("artifacts/instruction-count/profiles"),
+    )
+    parser.add_argument(
+        "--output",
+        type=pathlib.Path,
+        default=pathlib.Path("artifacts/instruction-deltas.md"),
+    )
+    parser.add_argument(
+        "--max-noise",
+        type=float,
+        default=DEFAULT_MAX_NOISE,
+        help="maximum allowed baseline or leave-one-out null-arm spread",
+    )
+    parser.add_argument(
+        "--max-regression",
+        type=float,
+        default=DEFAULT_MAX_REGRESSION,
+        help="maximum allowed positive candidate instruction delta",
+    )
+    parser.add_argument(
+        "--keep-profiles",
+        action="store_true",
+        help="keep raw callgrind outputs and jitdumps after extracting counts",
+    )
+    parser.add_argument(
+        "--enforce",
+        action="store_true",
+        help="exit nonzero when a scenario fails a gate or output digest check",
+    )
+    args = parser.parse_args(argv)
+
+    if args.runs < 2:
+        parser.error("--runs must be at least 2 so the null-arm spread is observable")
+    if args.candidate_runs < 1:
+        parser.error("--candidate-runs must be at least 1")
+    if args.max_noise < 0 or args.max_regression < 0:
+        parser.error("noise and regression thresholds must be non-negative")
+
+    arms = args.arms.resolve()
+    baseline_dll = arm_dll(arms, "A")
+    candidate_dll = arm_dll(arms, "B")
+    work_dir = args.work_dir.resolve()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    order = build_run_order(args.runs, args.candidate_runs)
+
+    outcomes: list[ScenarioOutcome] = []
+    failures: list[str] = []
+    for scenario in args.scenarios:
+        scenario_dir = work_dir / scenario
+        if scenario_dir.exists() and not args.keep_profiles:
+            shutil.rmtree(scenario_dir)
+        baseline_counters: list[Any] = []
+        candidate_counters: list[Any] = []
+        baseline_digests: list[str] = []
+        candidate_digests: list[str] = []
+        for arm, index in order:
+            dll = baseline_dll if arm == "A" else candidate_dll
+            profile_dir = scenario_dir / f"{arm}-{index}"
+            try:
+                run_profile(profile_dir, dll, scenario, args.iterations)
+                counts, _ = INSTRUCTIONS.profile_counts(profile_dir)
+                _, result_digest = strip_timing_and_digest(profile_dir / "result.json")
+            except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
+                print(f"{scenario} {arm}-{index}: {error}", file=sys.stderr)
+                return 1
+            if arm == "A":
+                baseline_counters.append(counts)
+                baseline_digests.append(result_digest)
+            else:
+                candidate_counters.append(counts)
+                candidate_digests.append(result_digest)
+            print(
+                f"{scenario} {arm}-{index} quiet-count ready ({result_digest[:12]})",
+                flush=True,
+            )
+            if not args.keep_profiles:
+                prune_profile(profile_dir)
+
+        outcome = evaluate_scenario(
+            scenario,
+            baseline_counters,
+            candidate_counters,
+            baseline_digests,
+            candidate_digests,
+        )
+        outcomes.append(outcome)
+        _, reason = gate_status(outcome, args.max_noise, args.max_regression)
+        if reason is not None:
+            failures.append(f"{scenario}: {reason}")
+
+    report = format_report(
+        outcomes,
+        arms,
+        args.runs,
+        args.candidate_runs,
+        args.max_noise,
+        args.max_regression,
+        failures,
+    )
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(report, encoding="utf-8")
+    print(report, end="")
+    print(f"Wrote {args.output}")
+
+    if args.enforce and failures:
+        return 1
+    return 0
+
+
+def self_test() -> int:
+    baseline = [
+        {"Hot": 100_000, "Steady": 10_000, "Noise": 50},
+        {"Hot": 100_001, "Steady": 10_000, "Noise": 120},
+        {"Hot": 99_999, "Steady": 10_000, "Noise": 20},
+        {"Hot": 100_000, "Steady": 10_000, "Noise": 80},
+    ]
+    candidate = [{"Hot": 99_000, "Steady": 10_000, "Noise": 70}]
+    outcome = evaluate_scenario(
+        "ExecIncr", baseline, candidate, ["abc"], ["abc"]
+    )
+    failures: list[str] = []
+    if outcome.delta > -0.009 or outcome.delta < -0.011:
+        failures.append(f"unexpected delta {outcome.delta}")
+    if not outcome.outputs_equal:
+        failures.append("equal digests should pass")
+    digest_outcome = evaluate_scenario(
+        "ExecIncr", baseline, candidate, ["abc"], ["def"]
+    )
+    if gate_status(digest_outcome, 0.001, 0.005)[0] != "DIGEST-MISMATCH":
+        failures.append("different digests must fail")
+    regression = evaluate_scenario(
+        "ExecIncr", baseline, [{"Hot": 119_000, "Steady": 10_000, "Noise": 70}], ["abc"], ["abc"]
+    )
+    if gate_status(regression, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a 19% candidate increase must be a regression")
+    if build_run_order(2, 1) != [("A", 1), ("B", 1), ("A", 2)]:
+        failures.append("run order must alternate arms")
+    for failure in failures:
+        print(f"self-test: {failure}", file=sys.stderr)
+    print(f"instruction-deltas self-test: {'FAILED' if failures else 'passed'}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        sys.exit(self_test())
+    sys.exit(main(sys.argv[1:]))

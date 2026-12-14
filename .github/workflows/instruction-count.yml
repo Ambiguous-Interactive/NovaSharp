@@ -1,0 +1,126 @@
+name: Instruction Count
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: 'Git ref to build as saved baseline arm A (empty runs a null arm)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instruction-count:
+    name: deterministic instruction count
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_ROLL_FORWARD: Major
+      BASELINE_REF: ${{ github.event_name == 'schedule' && 'HEAD^' || inputs.baseline_ref || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: 'src/**/packages.lock.json'
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind binutils
+          valgrind --version
+          objdump --version | head -1
+
+      - name: Verify instruction-count harness
+        run: |
+          python3 scripts/benchmarks/count-instructions.py --self-test
+          python3 scripts/benchmarks/ab-arms.py --self-test
+          python3 scripts/benchmarks/instruction-deltas.py --self-test
+
+      - name: Build candidate scenario runner
+        run: |
+          set -euo pipefail
+          project="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          dotnet restore "$project" --locked-mode || dotnet restore "$project"
+          dotnet build "$project" -c Release --no-restore
+
+      - name: Prepare saved-binary arms
+        shell: bash
+        run: |
+          set -euo pipefail
+          arms="artifacts/instruction-count/arms"
+          candidate_build="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0"
+          project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          rm -rf "$arms"
+          mkdir -p "$arms/A" "$arms/B"
+          cp -R "$candidate_build/." "$arms/B/"
+
+          if [[ -z "${BASELINE_REF}" ]]; then
+            echo "No baseline ref requested; running a null arm with the current build."
+            cp -R "$candidate_build/." "$arms/A/"
+            exit 0
+          fi
+
+          head_sha="$(git rev-parse HEAD)"
+          baseline_sha="$(git rev-parse --verify "${BASELINE_REF}^{commit}")"
+          if [[ "$baseline_sha" == "$head_sha" ]]; then
+            echo "Baseline ref resolves to HEAD; running a null arm with the current build."
+            cp -R "$candidate_build/." "$arms/A/"
+            exit 0
+          fi
+
+          baseline_dir="$(mktemp -d /tmp/novasharp-instruction-baseline.XXXXXX)"
+          cleanup() {
+            git worktree remove --force "$baseline_dir" >/dev/null 2>&1 || rm -rf "$baseline_dir"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$baseline_dir" "$baseline_sha"
+          if [[ ! -f "$baseline_dir/$project_rel" ]]; then
+            echo "::warning::Baseline ref ${BASELINE_REF} has no scenario runner; falling back to a null arm."
+            cp -R "$candidate_build/." "$arms/A/"
+            exit 0
+          fi
+
+          dotnet restore "$baseline_dir/$project_rel" --locked-mode || dotnet restore "$baseline_dir/$project_rel"
+          dotnet build "$baseline_dir/$project_rel" -c Release --no-restore
+          cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
+
+      - name: Run deterministic instruction delta report
+        run: |
+          set -euo pipefail
+          python3 scripts/benchmarks/instruction-deltas.py \
+            --arms artifacts/instruction-count/arms \
+            --runs 4 \
+            --candidate-runs 1 \
+            --output artifacts/instruction-deltas.md \
+            --enforce
+
+      - name: Upload instruction delta artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: instruction-count-deltas
+          path: |
+            artifacts/instruction-deltas.md
+            artifacts/instruction-count/profiles/
+          if-no-files-found: warn
+          retention-days: 14

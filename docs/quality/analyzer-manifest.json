@@ -81,6 +81,12 @@
       "targetFrameworks": [
         "net8.0"
       ]
+    },
+    {
+      "project": "WallstopStudios.NovaSharp.PerfScenarios",
+      "targetFrameworks": [
+        "net8.0"
+      ]
     }
   ],
   "expectedAnalyzers": [

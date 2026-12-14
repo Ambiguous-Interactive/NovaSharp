@@ -123,6 +123,13 @@ jobs:
         run: python3 scripts/benchmarks/test_measure_a6_exit.py
         shell: bash
 
+      - name: Verify instruction-count harness
+        run: |
+          python3 scripts/benchmarks/count-instructions.py --self-test
+          python3 scripts/benchmarks/ab-arms.py --self-test
+          python3 scripts/benchmarks/instruction-deltas.py --self-test
+        shell: bash
+
       - name: Enforce PlatformAutoDetector scope usage
         run: ./scripts/ci/check-platform-testhooks.sh
         shell: bash
