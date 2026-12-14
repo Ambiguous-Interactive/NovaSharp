@@ -240,9 +240,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             AllocationTracker allocationTracker = _script.AllocationTracker;
             InstructionStore code = _code;
 
-            // The debugger and instruction budget are fixed for one VM entry; nested
-            // entries (native callbacks, coroutines) re-evaluate this flag. Keep both
-            // checks out of the dispatch loop entirely when neither is active.
+            // The instruction budget is fixed for one VM entry; nested entries (native
+            // callbacks, coroutines) re-evaluate it. The plain loop re-checks the
+            // debugger at each dispatch boundary so a same-thread host callback can
+            // hand off to the instrumented loop.
             bool instrumented = trackInstructionBudget || _debug.DebuggerAttached != null;
 
             repeat_execution:
@@ -265,7 +266,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     );
                 }
 
-                return RunPlainDispatchLoop(ref instructionPtr, code);
+                LuaValue plainResult = RunPlainDispatchLoop(
+                    ref instructionPtr,
+                    code,
+                    out bool switchToInstrumented
+                );
+
+                if (!switchToInstrumented)
+                {
+                    return plainResult;
+                }
+
+                // A same-thread host callback attached a debugger. Re-enter at the
+                // next instruction with per-instruction debugger visits enabled.
+                instrumented = true;
+                goto repeat_execution;
             }
             catch (InterpreterException ex)
             {
@@ -390,15 +405,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private LuaValue RunPlainDispatchLoop(ref int instructionPtr, InstructionStore code)
+        private LuaValue RunPlainDispatchLoop(
+            ref int instructionPtr,
+            InstructionStore code,
+            out bool switchToInstrumented
+        )
         {
             // Dispatch-only variant: no debugger is attached and no sandbox/auto-yield
             // accounting is active, so the per-instruction instrumentation is absent.
+            // A same-thread host callback can still attach a debugger; re-check at each
+            // dispatch boundary and hand off to the instrumented loop when that happens.
             // This switch must stay semantically identical to the instrumented loop;
             // normal execution exercises this path and sandbox/debugger tests cover the
             // instrumented one.
+            switchToInstrumented = false;
+
             while (true)
             {
+                if (_debug.DebuggerAttached != null)
+                {
+                    switchToInstrumented = true;
+                    return LuaValue.Nil;
+                }
+
                 ref readonly Instruction i = ref code[instructionPtr];
 
                 ++instructionPtr;

@@ -152,6 +152,31 @@ return b"
 
         [Test]
         [AllLuaVersions]
+        public async Task DebuggerAttachedFromHostCallbackSwitchesToInstrumentedLoop(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            script.Globals["attach"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    script.AttachDebugger(debugger);
+                    return LuaValue.Nil;
+                }
+            );
+
+            script.DoString(
+                @"attach()
+local value = 1 + 2
+return value"
+            );
+
+            await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task DebuggerStillVisitsTheFunctionEntryMeta(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);

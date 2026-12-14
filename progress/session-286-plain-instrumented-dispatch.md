@@ -27,11 +27,13 @@ every instruction.
 `ProcessingLoopCore` now owns the shared exception unwind and chooses one of two
 dispatch loops at entry:
 
-1. **`RunPlainDispatchLoop`** is used when no debugger is attached and no
-   sandbox instruction, sandbox memory, or auto-yield accounting is active. It
-   has no per-instruction debugger check, budget increment, memory check, or
-   instrumentation branch. Function-entry `Meta` fusion is unconditional within
-   that loop, matching the old fused schedule.
+1. **`RunPlainDispatchLoop`** is used when no sandbox instruction, sandbox
+   memory, or auto-yield accounting is active. It skips the per-instruction
+   budget increment and memory check. It still checks for a debugger at each
+   dispatch boundary: a same-thread host callback can attach one, and the plain
+   loop hands the next instruction back to the instrumented loop so breakpoints
+   and pauses are not missed. Function-entry `Meta` fusion is unconditional
+   within that loop, matching the old fused schedule.
 2. **`RunInstrumentedDispatchLoop`** keeps the existing debugger, auto-yield,
    sandbox instruction, and sandbox memory behavior. It never fuses function
    entry, because either a debugger or the budget must observe `Meta` and
@@ -47,15 +49,26 @@ The two dispatch switches must stay semantically identical: normal execution
 exercises the plain loop and sandbox/debugger tests exercise the instrumented
 one. No bytecode, host API, allocation layout, or Lua behavior changed.
 
-Debugger attachment remains an entry-boundary operation: the flag is read when
-a VM entry starts, and nested entries re-evaluate it. The old loop polled it per
-instruction, but attachment was never thread-safe or supported mid-instruction.
+A same-thread CLR callback can call `Script.AttachDebugger` while plain
+execution is active. The plain loop checks the attachment at the top of each
+dispatch; when it appears, it returns to `ProcessingLoopCore`, which re-enters
+the instrumented loop at the next instruction so the debugger sees breakpoints
+and pause requests from that point on. A focused test attaches from a callback
+and fails (zero visits) when that handoff is stubbed out.
 
 ## Deterministic dispatch evidence
 
-The exact dispatch count is unchanged. A bisecting `MaxInstructions` probe over
-a fixture with recursion, `and`/`or`, a loop, and `Meta` fusion reports **1,530**
-instructions on both the saved base and branch binaries.
+The exact dispatch count is unchanged. Measured on the committed fixture
+`CompilerDispatchFoldingTUnitTests/FoldedDispatchPreservesResults.lua` with
+saved base and branch binaries:
+
+- base `09b36d91`: `python3 scratch/exact-instruction-count.py /tmp/limit-base/LimitProbe.dll <fixture>` → **250**, exit 0
+- branch `9524139c`: the same command against `/tmp/limit-branch/LimitProbe.dll` → **250**, exit 0
+- the probe accepts `(fixture, MaxInstructions)` and its `LimitProbe` exits 0
+  when the script completes and 2 on any error, so the smallest passing limit is
+  the exact number of dispatched instructions; the script bisects that limit.
+  The branch count is unchanged by the later debugger-handoff fix, which only
+  adds the plain-loop guard.
 
 ## Paired CPU evidence
 
@@ -65,17 +78,16 @@ Per-pair deltas are branch/base; negative is faster.
 
 | Workload | Tiering | Pairs | Median pair Δ | Mean pair Δ |
 | --- | --- | ---: | ---: | ---: |
-| `fib(30)` (`FibonacciRecursive`) | off | 5 | **−7.68%** | −8.35% |
-| `TowerOfHanoi` | off | 5 | **−6.40%** | −6.36% |
-| `fib(30)` | on | 4 | **−9.26%** | −9.34% |
-| `TowerOfHanoi` | on | 4 | **−9.80%** | −9.77% |
+| `fib(30)` (`FibonacciRecursive`) | off | 7 | **−7.47%** | −6.49% |
+| `TowerOfHanoi` | off | 7 | **−7.79%** | −7.38% |
+| `fib(30)` | on | 5 | −4.18% | −3.89% |
+| `TowerOfHanoi` | on | 5 | −14.83% | −14.86% |
 
-Broad deterministic pass (3 pairs): `NumericLoops` −3.7%, `EightQueens` −5.5%,
-`TableStringKeyLookup` −4.9%, `CoroutinePingPong` −3.8%, `StringFormat` neutral.
-Allocation readings were unchanged (`fib`/Hanoi 160 B/op).
+Tiered runs were noisier on this shared host; the deterministic non-tiered
+pairs are the gate. Allocation readings were unchanged (`fib`/Hanoi 160 B/op).
 
-Same-run `--nlua` on the branch binary: `fib(30)` 227.1 ms vs NLua 60.5 ms
-(**3.76x**, was ~4.7x) and Hanoi 3.84 ms vs 0.83 ms (**4.61x**, was ~5.8x).
+Same-run `--nlua` on the branch binary: `fib(30)` 243.5 ms vs NLua 64.3 ms
+(**3.79x**, was ~4.7x) and Hanoi 4.11 ms vs 0.87 ms (**4.75x**, was ~5.8x).
 
 ## Validation
 
@@ -83,10 +95,13 @@ Same-run `--nlua` on the branch binary: `fib(30)` 227.1 ms vs NLua 60.5 ms
   (all five Lua versions) runs the same recursion/coroutine/error/metamethod
   fixture through the plain loop and a `MaxInstructions` sandbox and requires
   identical output.
+- New `DebuggerAttachedFromHostCallbackSwitchesToInstrumentedLoop` (all five
+  Lua versions) attaches a stepping debugger from inside a CLR callback; stubbing
+  out the plain-loop handoff makes all five cases fail with zero visits.
 - New fixture
   `CompilerDispatchFoldingTUnitTests/PlainAndInstrumentedDispatchLoopsAgree.lua`
   prints `55|5|12|false|7|9|11` under `lua5.1`–`lua5.5`.
-- `./scripts/test/quick.sh` — 17,152 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh` — 17,162 passed, 0 failed, 0 skipped.
 - Focused debugger (57), sandbox (526), coroutine (928), `LoadModule` (255), and
   `ScriptLoad` (734) TUnit suites pass.
 - Lua comparison corpus: 5.1, 5.2, 5.3, and 5.5 match reference exactly
@@ -104,6 +119,3 @@ Same-run `--nlua` on the branch binary: `fib(30)` 227.1 ms vs NLua 60.5 ms
   instruction fetch (page size/cache experiments were neutral or negative in
   sessions 282 and 285) and the deterministic instruction-count harness in
   [#248](https://github.com/Ambiguous-Interactive/NovaSharp/issues/248).
-- Mid-entry debugger attachment is not polled by the plain loop; nested VM
-  entries do see an attached debugger. Attachment before execution remains the
-  supported path.
