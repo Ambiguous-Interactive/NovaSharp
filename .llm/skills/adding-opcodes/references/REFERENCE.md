@@ -25,11 +25,11 @@ public enum OpCode
 - XML doc comment describing stack effect
 - Follow existing naming conventions
 
-### 2. Implement in `Processor.Processing_Loop()`
+### 2. Implement in the dispatch loop
 
-Location: `src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor.cs`
+Location: `src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs`
 
-Find the main processing loop and add a case:
+Add the case to both `RunPlainDispatchLoop` and `RunInstrumentedDispatchLoop`. Keep the two switches semantically identical; normal execution exercises the plain loop, while sandbox and debugger tests exercise the instrumented one.
 
 ```csharp
 case OpCode.NewOpCode:
@@ -135,13 +135,14 @@ ______________________________________________________________________
 
 ## Key Files
 
-| File                        | Purpose                   |
-| --------------------------- | ------------------------- |
-| `Execution/VM/OpCode.cs`    | Opcode enum definition    |
-| `Execution/VM/Processor.cs` | Main execution loop       |
-| `Execution/VM/ByteCode.cs`  | Bytecode emission helpers |
-| `Tree/Expressions/*.cs`     | AST expression nodes      |
-| `Tree/Statements/*.cs`      | AST statement nodes       |
+| File                                                 | Purpose                     |
+| ---------------------------------------------------- | --------------------------- |
+| `Execution/VM/OpCode.cs`                             | Opcode enum definition      |
+| `Execution/VM/Processor/ProcessorInstructionLoop.cs` | Main dispatch loops         |
+| `Execution/VM/Processor.cs`                          | Processor state and helpers |
+| `Execution/VM/ByteCode.cs`                           | Bytecode emission helpers   |
+| `Tree/Expressions/*.cs`                              | AST expression nodes        |
+| `Tree/Statements/*.cs`                               | AST statement nodes         |
 
 ______________________________________________________________________
 
