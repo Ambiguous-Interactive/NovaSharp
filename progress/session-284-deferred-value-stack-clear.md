@@ -95,10 +95,13 @@ fully optimized mode (`DOTNET_TieredCompilation=0`), alternating base
 best-of-6 rounds after a 1.5 s warm-up; the host was heavily loaded during the
 session, so only paired deltas are meaningful.
 
-| Workload | Base → branch median | Δ | Pairs favoring branch |
+| Workload | Base → branch median | Paired Δ median | Pairs favoring branch |
 | --- | ---: | ---: | ---: |
 | `FibonacciRecursive` | 236.7 → 226.4 ms | **−5.3%** | 8/8 |
 | `TowerOfHanoi` | 4,146 → 4,005 µs | **−3.7%** | 8/8 |
+
+The Δ column is the median of the eight paired percentage deltas, which is the
+decision metric; the ratio of the displayed medians is −4.4% and −3.4%.
 
 An earlier broad pass over `NumericLoops`, `TableStringKeyLookup`,
 `StringFormat`, `TableMutation`, `EightQueens`, and `BinaryTrees` measured
@@ -107,10 +110,11 @@ after `ClearDeadRange` was inlined; an earlier per-yield clear without the
 high-water range cost 1–2%. A later broad run overlapped a host load spike
 (+100% outliers) and was discarded.
 
-The isolation probe that removed the crop clear entirely measured the ceiling
-at −4.3% `fib(30)` and −2.7% Hanoi across five pairs before boundary clears were
-added; the final change recovers most of that while keeping the retention
-boundary.
+An earlier isolation probe that removed the crop clear entirely (without any
+boundary clear) measured −4.3% `fib(30)` and −2.7% Hanoi across five pairs. It
+ran in a different host-load window and is not directly comparable with the
+final eight-pair run; the final change is slightly larger on both workloads
+while keeping the retention boundary.
 
 ## Validation
 
@@ -125,14 +129,15 @@ boundary.
     found in review (Lua errors, CLR exceptions, and self-close aborts all take
     the same state-based `finally` clear).
 - `FastStackTUnitTests` covers the deferred-crop contract, a clear that leaves
-  values pushed after the crop untouched, and `ClearUsed` during recycle. The
-  crop test is red on the base revision (`stack[2]` is already cleared).
+  values pushed after the crop untouched, a clear that removes dead slots
+  behind a live post-crop value, and `ClearUsed` during recycle. The crop test
+  is red on the base revision (`stack[2]` is already cleared).
 - New fixture
   `DeferredValueStackClearTUnitTests/TopLevelExecutionClearsDeadValueStackSlots.lua`
   matches reference `lua5.1`–`lua5.5` (`leafxxxx`); corpus regenerated to 2,230
   snippets.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh` — 17,124 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh` — 17,125 passed, 0 failed, 0 skipped.
 - Lua comparison corpus 5.1–5.5: zero mismatches on 5.1, 5.2, 5.3, and 5.5;
   5.4 reproduces only the two known devcontainer reference artifacts
   (`OperationsUseVersionedIndexingAndLength`,

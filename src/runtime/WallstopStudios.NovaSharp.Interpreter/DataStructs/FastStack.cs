@@ -42,6 +42,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
             _maxCapacity = maxCapacity;
         }
 
+        /// <summary>
+        /// Gets or sets the element at the given index.
+        /// </summary>
+        /// <remarks>
+        /// Writes through this indexer above <see cref="Count"/> bypass the deferred-clear
+        /// high-water. Production code writes only through <see cref="Push"/>,
+        /// <see cref="Set"/>, and <see cref="ReplaceTop"/>; the VM never stores above the head.
+        /// </remarks>
         public T this[int index]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -64,6 +72,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         /// <summary>
         /// Advances the head by a raw amount (used when the caller knows the slots are already initialized).
         /// </summary>
+        /// <remarks>
+        /// Slots advanced over may still hold values from a previous crop; callers must write
+        /// them with <see cref="Set"/> before reading. Production code does not call this.
+        /// </remarks>
         public void Expand(int size)
         {
             if (size <= 0)
@@ -258,8 +270,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         /// </summary>
         public void ClearUsed()
         {
-            // A crop can defer slots above the head, so reuse must clear the whole storage.
-            Clear();
+            // A crop can defer slots above the head; clear the written region only so reuse
+            // does not pay for capacity the stack has not touched.
+            int top = _headIdx > _deferredClearTop ? _headIdx : _deferredClearTop;
+            if (top > 0)
+            {
+                Array.Clear(_storage, 0, top);
+            }
+
+            _headIdx = 0;
+            _deferredClearTop = 0;
         }
 
         /// <summary>

@@ -91,7 +91,7 @@ return worker()"
                 .GetValueStackForTests();
             await Assert
                 .That(valueStack.DeferredClearTopForTests)
-                .IsLessThanOrEqualTo(valueStack.Count)
+                .IsEqualTo(valueStack.Count)
                 .ConfigureAwait(false);
             for (int i = valueStack.Count; i < valueStack.Capacity; i++)
             {
@@ -135,7 +135,7 @@ return boom(6)"
                 .GetValueStackForTests();
             await Assert
                 .That(valueStack.DeferredClearTopForTests)
-                .IsLessThanOrEqualTo(valueStack.Count)
+                .IsEqualTo(valueStack.Count)
                 .ConfigureAwait(false);
             for (int i = valueStack.Count; i < valueStack.Capacity; i++)
             {
