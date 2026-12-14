@@ -29,8 +29,9 @@ dispatch loop without changing Lua behavior. Closes
    or `...` even when the short-circuit jump made the left operand the result.
    `BinaryOperatorExpression` now compiles the left operand unadjusted;
    `ExecShortCircuitingOperator` stores the already-computed scalar back into
-   the peeked slot when the jump is taken. The right operand keeps its
-   adjustment.
+   the peeked slot only when that value is a tuple or void (the multi-value
+   cases the Scalar adjusted), so ordinary scalar operands keep their previous
+   path. The right operand keeps its adjustment.
 2. **No fall-through `Jump` after a last `if` block without an `else`.**
    `IfStatement` no longer emits the unconditional jump whose target is the next
    instruction. The `Jf` target now points directly at the instruction after the

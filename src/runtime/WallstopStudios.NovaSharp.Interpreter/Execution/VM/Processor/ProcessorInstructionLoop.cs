@@ -3850,14 +3850,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             bool expectedValToShortCircuit = i.OpCode == OpCode.JtOrPop;
 
-            LuaValue op = _valueStack.Peek().ToScalar();
+            LuaValue peeked = _valueStack.Peek();
+            LuaValue op = peeked.ToScalar();
 
             if (op.CastToBool() == expectedValToShortCircuit)
             {
-                // The left operand is the result, so it must be adjusted to one value here
-                // (Lua 5.4 §3.4.12). Compiling it unadjusted replaces the Scalar dispatch
-                // this store performs.
-                _valueStack.ReplaceTop(op);
+                // A multi-value left operand is the result and must be adjusted to one value
+                // (Lua 5.4 §3.4.12). Compiling it unadjusted replaces the Scalar dispatch this
+                // store performs; scalar operands already sit in the slot, so they skip it.
+                if (peeked.Type is DataType.Tuple or DataType.Void)
+                {
+                    _valueStack.ReplaceTop(op);
+                }
+
                 return i.NumVal;
             }
             else
