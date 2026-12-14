@@ -247,9 +247,10 @@ containing `WallstopStudios.NovaSharp.PerfScenarios.dll` under `<arms>/A/` and
 `<arms>/B/` before measuring; copy the same build into both for a null arm. It
 alternates runs, holds an advisory lock in the system temp directory
 (`/tmp/novasharp-heavy.lock` on Linux), samples host busy share over each child
-run net of the child's own CPU, guards per-arm CPU outliers,
-checks output digests with timing keys stripped, and applies the minimum/median
-agreement and reversed-order rules. Run
+run net of the child's own CPU, guards per-arm CPU outliers, scores the runner's
+scenario `elapsedMilliseconds` (retaining process wall time for load
+diagnostics), checks output digests with timing keys stripped, and applies the
+minimum/median agreement and reversed-order rules. Run
 `python3 scripts/benchmarks/ab-arms.py --self-test` for the rule cases.
 
 ```bash
@@ -271,10 +272,11 @@ spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
 `--enforce` fails above the regression gate, the baseline/null noise gate, or
 when excluded noisy methods exceed the 5% material-share limit; an all-method
 gate also rejects total deltas above the threshold plus observed baseline total
-spread, and a separate native-instruction gate covers coreclr/JIT/libc code.
-Null-arm runs keep stability gates and reject unstable candidates. Scenario
-names are validated before any profile path is touched. Raw callgrind files are
-pruned after extracting method caches unless `--keep-profiles` is passed.
+spread, and a separate native-instruction gate covers coreclr/JIT/libc code
+while refusing native baselines with more than 5% spread. Null-arm runs keep
+stability gates and reject unstable candidates. Scenario names are validated
+before any profile path is touched. Raw callgrind files are pruned after
+extracting method caches unless `--keep-profiles` is passed.
 
 ```bash
 python3 scripts/benchmarks/instruction-deltas.py \
@@ -287,11 +289,13 @@ python3 scripts/benchmarks/instruction-deltas.py --self-test
 The `.github/workflows/instruction-count.yml` lane runs nightly and on manual
 dispatch, uploads `instruction-deltas.md` and pruned profile caches, and can
 build a supplied `baseline_ref` as arm A; an empty manual input runs a marked
-null arm, while an explicit ref that cannot be built fails instead of being
-replaced by the candidate. The scheduled lane restores the last successfully
-measured `main` build from Actions cache as arm A (marking a first-run fallback
-null arm in the report until a baseline exists), and only saves the new baseline
-after a passing run so a regression cannot be skipped by later commits.
+null arm without updating the accepted baseline, while an explicit ref that
+cannot be built fails instead of being replaced by the candidate. The scheduled
+lane builds arm A from the durable `instruction-count-baseline` branch commit
+(marking a bootstrap null arm in the report only when that branch does not yet
+exist or its update query fails closed), and advances that branch to the current
+`main` commit only after a passing scheduled run so a regression cannot be
+skipped by later commits.
 
 ## Output
 

@@ -56,6 +56,7 @@ AB = load_module("novasharp_ab_arms", AB_ARMS)
 
 DEFAULT_MAX_EXCLUDED_SHARE = 0.05
 DEFAULT_MAX_TOTAL_SPREAD = 0.05
+DEFAULT_MAX_NATIVE_SPREAD = 0.05
 DEFAULT_NATIVE_NOISE = 0.005
 
 
@@ -212,6 +213,7 @@ def gate_status(
     max_regression: float,
     max_excluded_share: float = DEFAULT_MAX_EXCLUDED_SHARE,
     max_total_spread: float = DEFAULT_MAX_TOTAL_SPREAD,
+    max_native_spread: float = DEFAULT_MAX_NATIVE_SPREAD,
     native_noise: float = DEFAULT_NATIVE_NOISE,
     check_regression: bool = True,
 ) -> tuple[str, str | None]:
@@ -226,6 +228,11 @@ def gate_status(
         return (
             "NOISY",
             f"total instruction spread {outcome.baseline_total_spread:.4%} exceeds {max_total_spread:.4%}",
+        )
+    if outcome.native_baseline_spread > max_native_spread:
+        return (
+            "NOISY",
+            f"native instruction spread {outcome.native_baseline_spread:.4%} exceeds {max_native_spread:.4%}",
         )
     if outcome.baseline_spread > max_noise or outcome.null_spread > max_noise:
         return (
@@ -680,6 +687,23 @@ def self_test() -> int:
         failures.append("a 10% native instruction regression must be detected")
     if native_regression.delta != outcome.delta:
         failures.append("native regression must be reported separately from quiet delta")
+    noisy_native_baseline = [
+        {"libc": 1_000_000},
+        {"libc": 2_000_000},
+        {"libc": 1_000_000},
+        {"libc": 1_000_000},
+    ]
+    noisy_native = evaluate_scenario(
+        "ExecIncr",
+        baseline,
+        candidate,
+        ["abc"],
+        ["abc"],
+        noisy_native_baseline,
+        [{"libc": 1_500_000}],
+    )
+    if gate_status(noisy_native, 0.001, 0.005)[0] != "NOISY":
+        failures.append("an excessively noisy native baseline must fail as noisy")
     all_noisy = [
         {"Hot": 1_000_000},
         {"Hot": 1_100_000},

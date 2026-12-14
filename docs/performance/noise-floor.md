@@ -34,9 +34,10 @@ Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
   excluded method even when its quiet-sum delta is zero.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
   separately above the regression threshold plus a 0.50% native noise allowance
-  (measured native baseline spread was at most 0.472%). Null-arm runs keep the
-  stability gates and fail `NOISY` when the candidate differs beyond the allowed
-  spread.
+  (measured native baseline spread was at most 0.472%); a native baseline whose
+  spread exceeds 5% fails as `NOISY` instead of widening that allowance. Null-arm
+  runs keep the stability gates and fail `NOISY` when the candidate differs
+  beyond the allowed spread.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
   reject the comparison before the instruction gate is read.
 
@@ -81,11 +82,13 @@ gating.
 
 ## MDE and gate
 
-The scheduled CI lane restores the last successfully measured `main` build from
-Actions cache as the baseline arm and only saves a new baseline after a passing
-run, so a later documentation commit cannot hide an earlier regression; manual
-dispatch can build a specific `baseline_ref` or run a null arm, and any null-arm
-fallback is marked explicitly in the report.
+The scheduled CI lane builds the baseline arm from the durable
+`instruction-count-baseline` branch commit and advances that branch to the
+current `main` commit only after a passing scheduled run, so a later
+documentation commit cannot hide an earlier regression and cache eviction
+cannot turn into a silent bootstrap. Manual dispatch can build a specific
+`baseline_ref` or run a null arm; manual null-arm runs never advance the accepted
+baseline, and any null-arm fallback is marked explicitly in the report.
 
 With a worst observed spread of 0.0191%, the deterministic lane gates at:
 

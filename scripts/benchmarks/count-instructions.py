@@ -246,16 +246,28 @@ def quiet_sum_report(
     sums = [quiet_sum(counts, noisy) for _, counts in baseline]
     reference = sum(sums) / len(sums)
     every_name: set[str] = set().union(*(counts for _, counts in baseline))
-    lines = [
-        f"{len(noisy)} of {len(every_name)} methods vary over {QUIET_SPREAD:.2%} across {len(baseline)} baseline runs"
-        " and are left out",
-        f"baseline A/A spread {(max(sums) - min(sums)) / reference:.5%}",
-        f"held-out A/A spread {held_out_spread([counts for _, counts in baseline]):.5%}",
-    ]
-    lines.extend(
-        f"{quiet_sum(counts, noisy):>16,} {(quiet_sum(counts, noisy) - reference) / reference:+8.3%}  {label}"
-        for label, counts in (*baseline, *arms)
-    )
+    if reference <= 0:
+        lines = [
+            f"{len(noisy)} of {len(every_name)} methods vary over {QUIET_SPREAD:.2%} across {len(baseline)} baseline runs"
+            " and are left out",
+            "baseline A/A spread noisy (zero quiet reference)",
+            f"held-out A/A spread {held_out_spread([counts for _, counts in baseline]):.5%}".replace("inf%", "inf (noisy)"),
+        ]
+        lines.extend(
+            f"{quiet_sum(counts, noisy):>16,} {'n/a':>9}  {label}"
+            for label, counts in (*baseline, *arms)
+        )
+    else:
+        lines = [
+            f"{len(noisy)} of {len(every_name)} methods vary over {QUIET_SPREAD:.2%} across {len(baseline)} baseline runs"
+            " and are left out",
+            f"baseline A/A spread {(max(sums) - min(sums)) / reference:.5%}",
+            f"held-out A/A spread {held_out_spread([counts for _, counts in baseline]):.5%}",
+        ]
+        lines.extend(
+            f"{quiet_sum(counts, noisy):>16,} {(quiet_sum(counts, noisy) - reference) / reference:+8.3%}  {label}"
+            for label, counts in (*baseline, *arms)
+        )
     mean = collections.Counter({name: sum(counts[name] for _, counts in baseline) // len(baseline) for name in every_name})
     for label, counts in arms:
         changes = [(name, counts[name] - mean[name]) for name in set(counts) | set(mean) if name not in noisy]
@@ -554,6 +566,13 @@ def self_test_quiet_sum() -> list[str]:
         failures.append("the arm's change against the baseline mean, " + " | ".join(report))
     if report[-2:] != [f"{-10_025:>+16,}  Hot", f"{2_000:>+16,}  New"]:
         failures.append(f"the arm's largest quiet changes {report[-2:]}")
+    all_noisy_baseline = [
+        (f"A-{index}", collections.Counter({"Hot": 1_000_000 + index * 1_000}))
+        for index in range(1, 5)
+    ]
+    noisy_report = quiet_sum_report(all_noisy_baseline, [("B-1", collections.Counter({"Hot": 2_000_000}))], 2)
+    if not any("zero quiet reference" in line for line in noisy_report):
+        failures.append(f"an all-noisy quiet sum report must be explicit, {noisy_report}")
     two_modes = [collections.Counter({"Hot": 1_000_000, "Grow": 1_000}) for _ in range(QUIET_BASELINE_RUNS)]
     two_modes[1]["Grow"] = 11_000
     if not 0.009 < held_out_spread(two_modes) < 0.011:

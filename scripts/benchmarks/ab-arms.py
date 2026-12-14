@@ -59,6 +59,7 @@ class Run:
     wall: float
     cpu: float
     digest: str
+    scenario: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,11 @@ def gain(baseline: float, candidate: float) -> float:
     return (baseline - candidate) / baseline
 
 
+def scoring_time(run: Run) -> float:
+    """Scenario elapsed seconds when reported, otherwise process wall time for folder verbs."""
+    return run.scenario if run.scenario > 0.0 else run.wall
+
+
 @dataclass(frozen=True)
 class Reading:
     pairs: int
@@ -135,8 +141,8 @@ class Reading:
 
 
 def read_round(round_: Round, busy_limit: float = BUSY_LIMIT) -> Reading:
-    a = [run.wall for run in round_.runs if run.arm == "A"]
-    b = [run.wall for run in round_.runs if run.arm == "B"]
+    a = [scoring_time(run) for run in round_.runs if run.arm == "A"]
+    b = [scoring_time(run) for run in round_.runs if run.arm == "B"]
     pair_list = pairs(round_.runs)
     minimum = gain(min(a), min(b))
     median = gain(statistics.median(a), statistics.median(b))
@@ -148,7 +154,7 @@ def read_round(round_: Round, busy_limit: float = BUSY_LIMIT) -> Reading:
         bar = "mixed"
     return Reading(
         pairs=len(pair_list),
-        b_wins=sum(1 for baseline, candidate in pair_list if candidate.wall < baseline.wall),
+        b_wins=sum(1 for baseline, candidate in pair_list if scoring_time(candidate) < scoring_time(baseline)),
         minimum=minimum,
         median=median,
         bar=bar,
@@ -287,12 +293,30 @@ def run_round(
                 raise RuntimeError(f"run {index} ({arm}) exited {completed.returncode}:\n{completed.stdout}{completed.stderr}")
             cpu = (after.children_user - before.children_user) + (after.children_system - before.children_system)
             busy = external_busy_share(cpu_before, cpu_after, cpu, wall)
+            scenario = 0.0
             if compare:
                 output = folder_output(out, compare, keys)
             else:
-                output = strip_timing(json.loads(out.read_text(encoding="utf-8")), keys)
-            runs.append(Run(index, arm, round(busy, 3), round(wall, 3), round(cpu, 3), digest(output)))
-            print(f"{index} {arm} busy={busy:.3f} wall={wall:.2f}s cpu={cpu:.2f}s", flush=True)
+                payload = json.loads(out.read_text(encoding="utf-8"))
+                scenario_ms = payload.get("elapsedMilliseconds")
+                if isinstance(scenario_ms, (int, float)) and scenario_ms > 0:
+                    scenario = scenario_ms / 1000.0
+                output = strip_timing(payload, keys)
+            runs.append(
+                Run(
+                    index,
+                    arm,
+                    round(busy, 3),
+                    round(wall, 3),
+                    round(cpu, 3),
+                    digest(output),
+                    scenario,
+                )
+            )
+            print(
+                f"{index} {arm} busy={busy:.3f} wall={wall:.2f}s scenario={scenario:.4f}s cpu={cpu:.2f}s",
+                flush=True,
+            )
     return Round(order, tuple(runs))
 
 
@@ -308,7 +332,8 @@ def load(path: pathlib.Path) -> Round:
 def describe(round_: Round) -> list[str]:
     reading = read_round(round_)
     lines = [
-        f"pair {a.index}-{b.index}: A {a.wall:.2f} B {b.wall:.2f} ({gain(a.wall, b.wall) * 100:+.1f} %)"
+        f"pair {a.index}-{b.index}: A {scoring_time(a):.4f} B {scoring_time(b):.4f} "
+        f"({gain(scoring_time(a), scoring_time(b)) * 100:+.1f} %; wall {a.wall:.2f}/{b.wall:.2f}s)"
         for a, b in pairs(round_.runs)
     ]
     lines.append(
@@ -343,6 +368,7 @@ def self_test() -> int:
         ("child CPU is removed from host busy share", lambda: round(external_busy_share((1000, 600, 4), (1100, 650, 4), 1.0, 10.0), 4), 0.475),
         ("external load clamps at zero", lambda: external_busy_share((1000, 900, 4), (1100, 1000, 4), 2.0, 10.0), 0.0),
         ("missing proc stat is neutral", lambda: external_busy_share(None, (1100, 650, 4), 1.0, 10.0), 0.0),
+        ("scenario time outranks faster startup", lambda: round(read_round(Round("AB", (Run(0, "A", 0.1, 0.08, 0.08, "same", 0.02), Run(1, "B", 0.1, 0.06, 0.06, "same", 0.03)))).minimum, 3), -0.5),
         ("a null arm is not an adoption", lambda: verdict([fixture("ABAB", [10, 10, 10, 10])]).split(":")[0], "negative"),
         ("pairs come back as (A, B)", lambda: [(a.arm, b.arm) for a, b in pairs(fixture("ABBA", [1, 2, 3, 4]).runs)], [("A", "B"), ("A", "B")]),
         ("unanimous in both orders adopts", lambda: verdict([fixture("ABABBABA", [10, 9] * 2 + [9, 10] * 2), fixture("BABAABAB", [9, 10] * 2 + [10, 9] * 2)]), f"qualifies: B won every pair in two rounds of opposite order; {CONTROLS}"),

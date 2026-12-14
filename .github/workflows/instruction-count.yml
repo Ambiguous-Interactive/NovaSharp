@@ -11,7 +11,7 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -56,15 +56,6 @@ jobs:
           python3 scripts/benchmarks/ab-arms.py --self-test
           python3 scripts/benchmarks/instruction-deltas.py --self-test
 
-      - name: Restore last successfully measured main baseline
-        if: github.event_name == 'schedule'
-        uses: actions/cache/restore@v6
-        with:
-          path: artifacts/instruction-count/cached-baseline
-          key: instruction-count-baseline-v1-${{ github.sha }}
-          restore-keys: |
-            instruction-count-baseline-v1-
-
       - name: Build candidate scenario runner
         run: |
           set -euo pipefail
@@ -80,27 +71,40 @@ jobs:
           arms="artifacts/instruction-count/arms"
           candidate_build="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0"
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
-          cached_baseline="artifacts/instruction-count/cached-baseline"
           rm -rf "$arms"
           mkdir -p "$arms/A" "$arms/B"
           cp -R "$candidate_build/." "$arms/B/"
 
-          if [[ -z "${BASELINE_REF}" ]]; then
-            if [[ -f "${cached_baseline}/WallstopStudios.NovaSharp.PerfScenarios.dll" ]]; then
-              echo "Comparing against the last successfully measured main baseline."
-              cp -R "${cached_baseline}/." "$arms/A/"
-              echo "mode=baseline" >> "$GITHUB_OUTPUT"
-            else
-              echo "No saved baseline yet; running and reporting a null arm with the current build."
+          baseline_ref="${BASELINE_REF}"
+          if [[ -z "$baseline_ref" ]]; then
+            if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+              echo "No baseline_ref requested; running and reporting a null arm with the current build."
               cp -R "$candidate_build/." "$arms/A/"
               echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
-            exit 0
+            set +e
+            remote_line="$(git ls-remote --exit-code --heads origin instruction-count-baseline 2>/dev/null)"
+            ls_rc=$?
+            set -e
+            if [[ $ls_rc -eq 0 && -n "$remote_line" ]]; then
+              git fetch origin instruction-count-baseline --quiet
+              baseline_ref="${remote_line%%[[:space:]]*}"
+              echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
+            elif [[ $ls_rc -eq 2 ]]; then
+              echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."
+              cp -R "$candidate_build/." "$arms/A/"
+              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+              exit 0
+            else
+              echo "::error::Unable to query durable instruction-count-baseline branch (git ls-remote exit ${ls_rc})."
+              exit 1
+            fi
           fi
 
           head_sha="$(git rev-parse HEAD)"
-          baseline_sha="$(git rev-parse --verify "${BASELINE_REF}^{commit}")"
-          if [[ "$baseline_sha" == "$head_sha" ]]; then
+          baseline_sha="$(git rev-parse --verify "${baseline_ref}^{commit}")"
+          if [[ -n "${BASELINE_REF}" && "$baseline_sha" == "$head_sha" ]]; then
             echo "::error::baseline_ref resolves to candidate HEAD; leave baseline_ref empty for a null arm."
             exit 1
           fi
@@ -112,7 +116,7 @@ jobs:
           trap cleanup EXIT
           git worktree add --detach "$baseline_dir" "$baseline_sha"
           if [[ ! -f "$baseline_dir/$project_rel" ]]; then
-            echo "::error::Baseline ref ${BASELINE_REF} has no scenario runner; cannot compare."
+            echo "::error::Baseline ref ${baseline_ref} has no scenario runner; cannot compare."
             exit 1
           fi
 
@@ -137,20 +141,12 @@ jobs:
           fi
           python3 scripts/benchmarks/instruction-deltas.py "${args[@]}"
 
-      - name: Stage measured main baseline
-        if: success() && github.ref == 'refs/heads/main' && (steps.prepare_arms.outputs.mode == 'baseline' || github.event_name == 'schedule')
+      - name: Record accepted main baseline
+        if: success() && github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        shell: bash
         run: |
           set -euo pipefail
-          rm -rf artifacts/instruction-count/cached-baseline
-          mkdir -p artifacts/instruction-count/cached-baseline
-          cp -R artifacts/instruction-count/arms/B/. artifacts/instruction-count/cached-baseline/
-
-      - name: Save measured main baseline
-        if: success() && github.ref == 'refs/heads/main' && (steps.prepare_arms.outputs.mode == 'baseline' || github.event_name == 'schedule')
-        uses: actions/cache/save@v6
-        with:
-          path: artifacts/instruction-count/cached-baseline
-          key: instruction-count-baseline-v1-${{ github.sha }}
+          git push origin HEAD:refs/heads/instruction-count-baseline
 
       - name: Upload instruction delta artifacts
         if: always()

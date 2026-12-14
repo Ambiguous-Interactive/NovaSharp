@@ -78,22 +78,27 @@ or Unity payload change.
   unsupported folder-verb `train` example was removed. It sets
   `DOTNET_ROLL_FORWARD=Major` for the net8.0 runner, guards `fcntl` behind a
   platform import fallback, opens the system-temp lock only when locking is
-  enabled, and self-tests 34 cases.
+  enabled, and self-tests 35 cases.
 - `count-instructions.py` keeps the jitdump ELF machine type and selects
   x86-64 or AArch64 objdump options instead of always decoding x86-64, guards
   the x86 self-test bytes by host architecture, and rejects an empty JIT
   summary with no `FullOpts` compile rows.
 - The workflow restores candidate and baseline projects with
   `--locked-mode` only, `--runs` must be at least the four-run quiet baseline
-  floor, and manual null-arm runs on `main` do not overwrite the cached baseline
-  (only comparison runs or scheduled bootstrap runs save it). The recorded
+  floor, and the scheduled lane uses a durable `instruction-count-baseline`
+  branch commit as arm A and advances it only after a passing scheduled run;
+  manual null-arm runs never advance the baseline, and missing/evicted baseline
+  state fails closed instead of silently bootstrap-passing. The recorded
   Markdown gate command names the actual `--files` arguments used, and the
   scenario runner roll-forward override treats an empty environment value as
   unset.
-- Native instructions now have a separate regression gate (0.50% regression plus
-  0.50% measured native allowance; observed baseline native spread ≤0.472%),
-  null-arm mode gates candidate stability instead of skipping checks, and an
-  empty held-out quiet sum returns infinite spread instead of dividing by zero.
+- Native instructions have a separate regression gate (0.50% regression plus
+  0.50% measured native allowance; observed baseline native spread ≤0.472%) and
+  native baselines above 5% spread are refused. Null-arm mode gates candidate
+  stability instead of skipping checks, empty held-out quiet sums return
+  infinite spread and render as noisy without dividing by zero, and `ab-arms.py`
+  scores the runner's scenario elapsed time while retaining process wall time
+  for diagnostics (35/35 self-test cases).
 
 ## Evidence
 
@@ -134,7 +139,7 @@ probe was removed before committing.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed
   (attribution, call edges, quiet-sum noise filtering, jitdump annotation,
   MinOpts fallback detection, method-table address normalization).
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 34 of 34 cases passed.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 35 of 35 cases passed.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 
 ## Validation
@@ -150,7 +155,7 @@ probe was removed before committing.
 - `./scripts/quality/analyzer-report.sh` — analyzer manifest passed with all 14
   projects (17 analyzers, 49.1s analyzer time, 177.3s build, 28% share).
 - `python3 scripts/benchmarks/count-instructions.py --self-test`,
-  `python3 scripts/benchmarks/ab-arms.py --self-test` (34/34), and
+  `python3 scripts/benchmarks/ab-arms.py --self-test` (35/35), and
   `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed after
   the review follow-ups.
 - Re-evaluated the stored four-run/noise profile caches after the noise-gate
