@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797199170685,
+  "lastUpdate": 1797212698079,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -12094,6 +12094,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 248.345,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "461f8f18ba2c82b701b89b6e9838601b1e039d80",
+          "message": "perf: defer value-stack clearing to execution boundaries (#108) (#424)\n\n## Summary\n\nMoves the VM value stack's per-call GC clear to execution boundaries.\n`TryFastReturn` cropped the value stack on every Lua call return and\ncleared the removed slots with `Array.Clear`; a fresh `fib(30)` profile\nattributed 3.2% of managed self-time to that clear\n(`SpanHelpers.ClearWithReferences` 2.3% + `Array.Clear` 0.9%). The slots\nare dead and normally overwritten by the caller, so the clear now runs\nonce per execution boundary.\n\n- `FastStack<T>.CropAtCount` truncates without clearing and records the\ncrop tail in `_deferredClearTop`.\n- New `FastStack<T>.ClearDeadRange` clears only that tail at outermost\nprocessor leave, coroutine suspension/death, coroutine recycle, and the\ncold stack-overflow rollbacks.\n- Single pops and other removals keep their existing clear behavior.\n- No bytecode, host API, debugger contract, allocation layout, or\nLua-visible behavior changes; only GC/finalization timing for dead\nslots.\n\nAdvances Phase A5\n([#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108)).\n\n## Review-driven fixes\n\nAn adversarial review of the first revision found:\n\n1. **Error-death coroutines never hit a boundary.** A coroutine\nprocessor has a parent, so `LeaveProcessor` skips the clear; a Lua error\nor CLR exception escaping `ResumeCoroutine` left the dead tail reachable\nfor as long as the coroutine handle. Fixed by clearing in\n`ResumeCoroutine`'s `finally` whenever the state is not `Running`, which\ncovers yields, normal death, Lua errors, raw CLR exceptions, and\nself-close aborts. `ErrorDeathCoroutineClearsDeadValueStackSlots` fails\n(`Count 3`) with that clear stubbed out.\n2. **The first clear was O(capacity).** After one deep run, every\nshallow host call would clear the whole historical stack.\n`_deferredClearTop` bounds every clear to the crop tail; the boundary\ncost is now proportional to removed temporaries.\n3. **Overflow rollbacks left stale slots above the restored head.** Both\ncold rollback paths now clear the deferred range so the documented\n\"pristine\" invariant holds.\n\n## Measurements\n\n`scratch/CpuProbe`, deterministic fully optimized\n(`DOTNET_TieredCompilation=0`), pinned CPUs, alternating base\n(`abbafda0`) and branch binaries in one session, paired medians of eight\nbest-of-6 rounds:\n\n| Workload | Base → branch | Paired Δ median | Pairs |\n| --- | ---: | ---: | ---: |\n| `FibonacciRecursive` | 236.7 → 226.4 ms | **−5.3%** | 8/8 |\n| `TowerOfHanoi` | 4,146 → 4,005 µs | **−3.7%** | 8/8 |\n\nThe Δ column is the median of the eight paired percentage deltas; the\nratio of the displayed medians is −4.4% and −3.4%.\n\nAn earlier broad pass measured −2.5% to −7.4% on `NumericLoops`,\n`TableStringKeyLookup`, `StringFormat`, `TableMutation`, `EightQueens`,\nand `BinaryTrees`; `CoroutinePingPong` stayed within 0–0.6% after the\nhigh-water range and inlining, versus +1–2% for an unqualified per-yield\ncapacity clear.\n\n## Validation\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 17,124 passed, 0 failed (final revision).\n- New `DeferredValueStackClearTUnitTests` (5 Lua versions): boundary and\nsuspension positive controls plus the error-death regression case.\n- New `FastStackTUnitTests` cases pin the deferred-crop contract,\npost-crop pushes surviving the clear, and `ClearUsed` recycling. The\ncrop test is red on base.\n- New fixture\n`DeferredValueStackClearTUnitTests/TopLevelExecutionClearsDeadValueStackSlots.lua`\nmatches reference Lua 5.1–5.5; corpus regenerated.\n- Lua comparison corpus 5.1–5.5 — all comparable fixtures match; 5.4\nonly the two known devcontainer reference artifacts.\n- Unity netstandard2.1 package build — passes; runtime payload\nunchanged.\n- CSharpier clean.\n\nFull details: `progress/session-284-deferred-value-stack-clear.md`.",
+          "timestamp": "2026-12-13T17:39:28-08:00",
+          "tree_id": "3b894d5f9101cb9e0d2f5c8811fcd2fb4414e7a7",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/461f8f18ba2c82b701b89b6e9838601b1e039d80"
+        },
+        "date": 1797212697608,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 187.178,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 224.011,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 222.535,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 292.698,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 312.605,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 316.153,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 319.264,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 364.506,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 359.457,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 350.964,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 398.604,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 405.938,
             "unit": "ns",
             "extra": ""
           }
