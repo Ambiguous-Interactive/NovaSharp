@@ -361,6 +361,23 @@ def validate_scenarios(scenarios: Sequence[str]) -> list[str]:
     return validated
 
 
+def paths_overlap(left: pathlib.Path, right: pathlib.Path) -> bool:
+    return left == right or left in right.parents or right in left.parents
+
+
+def validate_profile_paths(
+    work_dir: pathlib.Path, scenarios: Sequence[str], arms: pathlib.Path
+) -> None:
+    arm_dirs = [(arms / "A").resolve(), (arms / "B").resolve()]
+    for scenario in scenarios:
+        scenario_dir = (work_dir / scenario).resolve()
+        for arm_dir in arm_dirs:
+            if paths_overlap(scenario_dir, arm_dir):
+                raise ValueError(
+                    f"scenario profile directory {scenario_dir} overlaps saved arm directory {arm_dir}"
+                )
+
+
 def build_run_order(baseline_runs: int, candidate_runs: int) -> list[tuple[str, int]]:
     result: list[tuple[str, int]] = []
     a_index = 0
@@ -511,6 +528,10 @@ def main(argv: Sequence[str]) -> int:
     baseline_dll = arm_dll(arms, "A")
     candidate_dll = arm_dll(arms, "B")
     work_dir = args.work_dir.resolve()
+    try:
+        validate_profile_paths(work_dir, scenarios, arms)
+    except ValueError as error:
+        parser.error(str(error))
     work_dir.mkdir(parents=True, exist_ok=True)
     order = build_run_order(args.runs, args.candidate_runs)
 
@@ -752,6 +773,19 @@ def self_test() -> int:
     except ValueError:
         pass
     validate_run_counts(INSTRUCTIONS.QUIET_BASELINE_RUNS, 1)
+    if not paths_overlap(
+        pathlib.Path("/tmp/example/ExecIncr"), pathlib.Path("/tmp/example/ExecIncr/A")
+    ):
+        failures.append("path overlap must recognize an arm nested in a scenario directory")
+    try:
+        validate_profile_paths(
+            pathlib.Path("/tmp/example"),
+            ["ExecIncr"],
+            pathlib.Path("/tmp/example/ExecIncr"),
+        )
+        failures.append("profile cleanup overlapping saved arms must be rejected")
+    except ValueError:
+        pass
     for failure in failures:
         print(f"self-test: {failure}", file=sys.stderr)
     print(f"instruction-deltas self-test: {'FAILED' if failures else 'passed'}")

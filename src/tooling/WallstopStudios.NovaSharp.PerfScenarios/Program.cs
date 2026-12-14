@@ -20,6 +20,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultCoroutineResumeIterations = 4096;
         private const int DefaultTableGetSetIterations = 256;
 
+        private static bool WarmupScenarios;
+
         private static readonly string[] ScenarioNames =
         {
             "ExecIncr",
@@ -78,6 +80,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     return 0;
                 }
 
+                if (string.Equals(arg, "--warmup", StringComparison.Ordinal))
+                {
+                    WarmupScenarios = true;
+                    continue;
+                }
+
                 if (TryReadOption(args, ref i, "--scenario", out string scenarioValue))
                 {
                     scenario = scenarioValue;
@@ -114,7 +122,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet> [--iterations N] [--out PATH]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -225,6 +233,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             LuaValue argument = LuaValue.FromInteger(ExecIncrInnerIterations);
             const long ExpectedIterationResult =
                 (ExecIncrInnerIterations * (ExecIncrInnerIterations + 1L)) / 2L;
+            if (WarmupScenarios)
+            {
+                _ = function.Call(argument);
+            }
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
@@ -259,6 +271,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 .Run()
                 .AsFunction();
             LuaValue argument = LuaValue.FromInteger(41);
+            if (WarmupScenarios)
+            {
+                _ = function.Call(argument);
+            }
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
@@ -343,14 +359,15 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 )
                 .Run()
                 .AsFunction();
-            LuaTable table = engine.CreateTable(TableEntries, 0);
-            for (int i = 1; i <= TableEntries; i++)
-            {
-                table.Set(i, LuaValue.FromInteger(i));
-            }
-
+            LuaTable table = CreateTable(engine);
             LuaValue tableValue = table.ToValue();
             LuaValue countValue = LuaValue.FromInteger(TableEntries);
+            if (WarmupScenarios)
+            {
+                _ = function.Call(tableValue, countValue);
+                table = CreateTable(engine);
+                tableValue = table.ToValue();
+            }
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
@@ -371,6 +388,17 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             }
 
             return CreateResult("TableGetSet", iterations, total, stopwatch);
+        }
+
+        private static LuaTable CreateTable(LuaEngine engine)
+        {
+            LuaTable table = engine.CreateTable(TableEntries, 0);
+            for (int i = 1; i <= TableEntries; i++)
+            {
+                table.Set(i, LuaValue.FromInteger(i));
+            }
+
+            return table;
         }
 
         private static ScenarioResult CreateResult(

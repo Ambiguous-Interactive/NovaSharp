@@ -34,7 +34,7 @@ Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
   excluded method even when its quiet-sum delta is zero.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
   separately above the regression threshold plus a 0.50% native noise allowance
-  (measured native baseline spread was at most 0.472%); a native baseline whose
+  (measured native baseline spread was at most 0.4711%); a native baseline whose
   spread exceeds 5% fails as `NOISY` instead of widening that allowance. Null-arm
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
@@ -56,44 +56,47 @@ python3 scripts/benchmarks/instruction-deltas.py \
 
 The four-run quiet sum was identical across baseline runs for all four scenarios.
 The leave-one-out null-arm spread, which re-selects quiet methods without the
-held-out run, was below 0.02% everywhere.
+held-out run, was at most 0.0111% everywhere.
 
 | Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded share | Outputs |
 | ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |
-| `ExecIncr`        |      12,765,043 |         12,765,043 | +0.000% |     +0.003% |      −0.000% |         0.0000% |         0.0191% |         0.174% | equal   |
-| `OneResultCall`   |      21,356,976 |         21,356,976 | +0.000% |     +0.012% |      +0.474% |         0.0000% |         0.0090% |         1.173% | equal   |
-| `CoroutineResume` |      17,407,344 |         17,407,344 | +0.000% |     −0.154% |      −0.013% |         0.0000% |         0.0000% |         2.837% | equal   |
-| `TableGetSet`     |      42,539,675 |         42,541,506 | +0.004% |     +0.006% |      +0.443% |         0.0000% |         0.0000% |         0.052% | equal   |
+| `ExecIncr`        |      12,763,918 |         12,763,918 | +0.000% |     +0.011% |      +0.235% |         0.0000% |         0.0000% |         0.194% | equal   |
+| `OneResultCall`   |      21,356,992 |         21,357,207 | +0.001% |     +0.015% |      +0.100% |         0.0000% |         0.0005% |         1.173% | equal   |
+| `CoroutineResume` |      17,406,099 |         17,406,099 | +0.000% |     −0.145% |      −0.001% |         0.0000% |         0.0111% |         2.847% | equal   |
+| `TableGetSet`     |      42,538,556 |         42,538,556 | +0.000% |     −0.005% |      −0.208% |         0.0000% |         0.0003% |         0.060% | equal   |
 
-The `TableGetSet` null-arm difference is 1,831 instructions in a
-`System.Collections.Concurrent` / `System.Text.Json` startup reflection cache,
-not a hot-path effect. The largest null-arm spread (`ExecIncr`, 0.0191%) is the
-same cache-startup class of variation surfaced by the leave-one-out quiet-method
-selection. The largest excluded share is 2.837% (`CoroutineResume`'s startup
+The `OneResultCall` null-arm difference is 215 instructions in a
+`System.Collections.Concurrent` startup cache, not a hot-path effect. The
+largest null-arm spread (`CoroutineResume`, 0.0111%) is the same cache-startup
+class of variation surfaced by the leave-one-out quiet-method selection. The
+largest excluded share is 2.847% (`CoroutineResume`'s startup
 `TableStorage.FindStringHashed` mode), below the 5% material-share refusal
-threshold; its all-method total delta is negative and well inside the baseline
-total spread of 0.305%.
+threshold; its all-method total delta is negative and well inside the 0.3273%
+baseline total spread. The largest baseline native spread was 0.4711%.
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`
-run, which is why wall clock is not the gate for small changes. Use `ab-arms.py`
-only when a timed A/B is the question; use instruction counts for regression
-gating.
+run, which is why wall clock is not the gate for small changes. `ab-arms.py`
+disables tiering/PGO, warms each scenario with `--warmup`, verifies `FullOpts`
+JIT summaries, and scores the runner's scenario elapsed time rather than process
+startup; use it only when a timed A/B is the question, and use instruction
+counts for regression gating.
 
 ## MDE and gate
 
 The scheduled CI lane builds the baseline arm from the durable
 `instruction-count-baseline` branch commit and advances that branch to the
 current `main` commit only after a passing scheduled run, so a later
-documentation commit cannot hide an earlier regression and cache eviction
-cannot turn into a silent bootstrap. Manual dispatch can build a specific
-`baseline_ref` or run a null arm; manual null-arm runs never advance the accepted
-baseline, and any null-arm fallback is marked explicitly in the report.
+documentation commit cannot hide an earlier regression. A missing branch runs a
+marked bootstrap null arm and creates the branch only after that run passes;
+query/fetch errors fail closed, and manual dispatch can build a specific
+`baseline_ref` or run a marked null arm without advancing the accepted
+baseline.
 
-With a worst observed spread of 0.0191%, the deterministic lane gates at:
+With a worst observed spread of 0.0111%, the deterministic lane gates at:
 
 - **Noise gate:** baseline or null-arm spread must stay at or below **0.10%**
-  (`--max-noise 0.001`), about five times the worst observed null-arm spread.
+  (`--max-noise 0.001`), about nine times the worst observed null-arm spread.
 - **Regression gate:** candidate quiet-sum delta must stay at or below **0.50%**
   (`--max-regression 0.005`); the minimum detectable effect for adoption review
   is therefore 0.50% quiet-sum regression. The all-method gate adds the
@@ -112,7 +115,7 @@ expected:
 
 | Scenario           | Baseline median | Candidate median |   Delta | Outputs | Gate           |
 | ------------------ | --------------: | ---------------: | ------: | ------- | -------------- |
-| `ExecIncr` (probe) |      12,765,043 |       13,021,937 | +2.012% | equal   | **REGRESSION** |
+| `ExecIncr` (probe) |      12,763,918 |       13,020,169 | +2.008% | equal   | **REGRESSION** |
 
 The temporary probe was removed before committing; the committed runner and
 null arm above are the clean source of record.

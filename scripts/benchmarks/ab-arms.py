@@ -233,6 +233,11 @@ def external_busy_share(
     return max(0.0, min(1.0, raw_busy - own_share))
 
 
+def jit_summary_is_optimized(summary: str) -> bool:
+    """True when the JIT summary shows FullOpts compiles and no bare MinOpts fallback."""
+    return "JIT compiled" in summary and "[FullOpts," in summary and "[MinOpts," not in summary
+
+
 def find_root(start: pathlib.Path) -> pathlib.Path:
     """The bench finds its repository by PLAN.md above the binary; runs start there too."""
     for directory in (start, *start.parents):
@@ -267,6 +272,9 @@ def run_round(
     runner_environment = os.environ.copy()
     if not runner_environment.get("DOTNET_ROLL_FORWARD"):
         runner_environment["DOTNET_ROLL_FORWARD"] = "Major"
+    runner_environment["DOTNET_TieredCompilation"] = "0"
+    runner_environment["DOTNET_TieredPGO"] = "0"
+    runner_environment["DOTNET_JitDisasmSummary"] = "1"
     with lock_context as handle:
         if lock and fcntl is not None:
             fcntl.flock(handle, fcntl.LOCK_EX)
@@ -274,14 +282,20 @@ def run_round(
             out = out_dir / f"{tag}-{index}-{arm}{'' if compare else '.json'}"
             if compare and out.exists():
                 raise FileExistsError(f"{out} exists, and a verb may resume from it; use a new tag")
-            command = ["dotnet", str((arms / arm / BENCH_DLL).resolve()), *verb, f"{out_flag}{out}"]
+            command = ["dotnet", str((arms / arm / BENCH_DLL).resolve()), *verb]
+            if "--warmup" not in verb:
+                command.append("--warmup")
+            command.append(f"{out_flag}{out}")
+            summary_path = out_dir / f"{tag}-{index}-{arm}-jit-summary.txt"
+            run_environment = runner_environment.copy()
+            run_environment["DOTNET_JitStdOutFile"] = str(summary_path.resolve())
             cpu_before = sample_cpu_times()
             before = os.times()
             start = time.perf_counter()
             completed = subprocess.run(
                 command,
                 cwd=root,
-                env=runner_environment,
+                env=run_environment,
                 capture_output=True,
                 text=True,
                 check=False,
@@ -291,6 +305,12 @@ def run_round(
             cpu_after = sample_cpu_times()
             if completed.returncode != 0:
                 raise RuntimeError(f"run {index} ({arm}) exited {completed.returncode}:\n{completed.stdout}{completed.stderr}")
+            if not summary_path.exists():
+                raise RuntimeError(f"run {index} ({arm}) wrote no JIT summary")
+            summary_text = summary_path.read_text(encoding="utf-8")
+            summary_path.unlink(missing_ok=True)
+            if not jit_summary_is_optimized(summary_text):
+                raise RuntimeError(f"run {index} ({arm}) did not compile optimized FullOpts code")
             cpu = (after.children_user - before.children_user) + (after.children_system - before.children_system)
             busy = external_busy_share(cpu_before, cpu_after, cpu, wall)
             scenario = 0.0
@@ -368,6 +388,8 @@ def self_test() -> int:
         ("child CPU is removed from host busy share", lambda: round(external_busy_share((1000, 600, 4), (1100, 650, 4), 1.0, 10.0), 4), 0.475),
         ("external load clamps at zero", lambda: external_busy_share((1000, 900, 4), (1100, 1000, 4), 2.0, 10.0), 0.0),
         ("missing proc stat is neutral", lambda: external_busy_share(None, (1100, 650, 4), 1.0, 10.0), 0.0),
+        ("FullOpts JIT summary passes", lambda: jit_summary_is_optimized("JIT compiled Hot::Loop() [FullOpts, IL size=1]\n"), True),
+        ("MinOpts or empty JIT summary fails", lambda: [jit_summary_is_optimized("JIT compiled Hot::Loop() [MinOpts, IL size=1]\n"), jit_summary_is_optimized("")], [False, False]),
         ("scenario time outranks faster startup", lambda: round(read_round(Round("AB", (Run(0, "A", 0.1, 0.08, 0.08, "same", 0.02), Run(1, "B", 0.1, 0.06, 0.06, "same", 0.03)))).minimum, 3), -0.5),
         ("a null arm is not an adoption", lambda: verdict([fixture("ABAB", [10, 10, 10, 10])]).split(":")[0], "negative"),
         ("pairs come back as (A, B)", lambda: [(a.arm, b.arm) for a, b in pairs(fixture("ABBA", [1, 2, 3, 4]).runs)], [("A", "B"), ("A", "B")]),

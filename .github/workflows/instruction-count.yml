@@ -36,12 +36,78 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Resolve baseline reference
+        id: resolve_baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          mkdir -p artifacts/instruction-count
+          baseline_ref="${BASELINE_REF}"
+          if [[ -z "$baseline_ref" ]]; then
+            if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+              echo "No baseline_ref requested; running and reporting a null arm with the current build."
+              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+              echo "baseline_sha=" >> "$GITHUB_OUTPUT"
+              echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            set +e
+            remote_line="$(git ls-remote --exit-code --heads origin instruction-count-baseline 2>/dev/null)"
+            ls_rc=$?
+            set -e
+            if [[ $ls_rc -eq 0 && -n "$remote_line" ]]; then
+              git fetch origin instruction-count-baseline --quiet
+              baseline_ref="${remote_line%%[[:space:]]*}"
+              echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
+            elif [[ $ls_rc -eq 2 ]]; then
+              echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."
+              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+              echo "baseline_sha=" >> "$GITHUB_OUTPUT"
+              echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
+              exit 0
+            else
+              echo "::error::Unable to query durable instruction-count-baseline branch (git ls-remote exit ${ls_rc})."
+              exit 1
+            fi
+          fi
+
+          head_sha="$(git rev-parse HEAD)"
+          baseline_sha="$(git rev-parse --verify "${baseline_ref}^{commit}")"
+          if [[ -n "${BASELINE_REF}" && "$baseline_sha" == "$head_sha" ]]; then
+            echo "::error::baseline_ref resolves to candidate HEAD; leave baseline_ref empty for a null arm."
+            exit 1
+          fi
+          if ! git cat-file -e "${baseline_sha}:${project_rel}" 2>/dev/null; then
+            echo "::error::Baseline ref ${baseline_ref} has no scenario runner; cannot compare."
+            exit 1
+          fi
+
+          needs_sdk=0
+          if git cat-file -e "${baseline_sha}:global.json" 2>/dev/null; then
+            git show "${baseline_sha}:global.json" > artifacts/instruction-count/baseline-global.json
+            if ! cmp -s global.json artifacts/instruction-count/baseline-global.json; then
+              needs_sdk=1
+            else
+              rm -f artifacts/instruction-count/baseline-global.json
+            fi
+          fi
+          echo "mode=baseline" >> "$GITHUB_OUTPUT"
+          echo "baseline_sha=${baseline_sha}" >> "$GITHUB_OUTPUT"
+          echo "needs_baseline_sdk=${needs_sdk}" >> "$GITHUB_OUTPUT"
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
           cache: true
           cache-dependency-path: 'src/**/packages.lock.json'
+
+      - name: Setup baseline .NET SDK
+        if: steps.resolve_baseline.outputs.needs_baseline_sdk == '1'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: artifacts/instruction-count/baseline-global.json
 
       - name: Install Valgrind
         run: |
@@ -64,7 +130,6 @@ jobs:
           dotnet build "$project" -c Release --no-restore
 
       - name: Prepare saved-binary arms
-        id: prepare_arms
         shell: bash
         run: |
           set -euo pipefail
@@ -75,55 +140,24 @@ jobs:
           mkdir -p "$arms/A" "$arms/B"
           cp -R "$candidate_build/." "$arms/B/"
 
-          baseline_ref="${BASELINE_REF}"
-          if [[ -z "$baseline_ref" ]]; then
-            if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
-              echo "No baseline_ref requested; running and reporting a null arm with the current build."
-              cp -R "$candidate_build/." "$arms/A/"
-              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            set +e
-            remote_line="$(git ls-remote --exit-code --heads origin instruction-count-baseline 2>/dev/null)"
-            ls_rc=$?
-            set -e
-            if [[ $ls_rc -eq 0 && -n "$remote_line" ]]; then
-              git fetch origin instruction-count-baseline --quiet
-              baseline_ref="${remote_line%%[[:space:]]*}"
-              echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
-            elif [[ $ls_rc -eq 2 ]]; then
-              echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."
-              cp -R "$candidate_build/." "$arms/A/"
-              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
-              exit 0
-            else
-              echo "::error::Unable to query durable instruction-count-baseline branch (git ls-remote exit ${ls_rc})."
-              exit 1
-            fi
+          if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
+            cp -R "$candidate_build/." "$arms/A/"
+            exit 0
           fi
 
-          head_sha="$(git rev-parse HEAD)"
-          baseline_sha="$(git rev-parse --verify "${baseline_ref}^{commit}")"
-          if [[ -n "${BASELINE_REF}" && "$baseline_sha" == "$head_sha" ]]; then
-            echo "::error::baseline_ref resolves to candidate HEAD; leave baseline_ref empty for a null arm."
-            exit 1
-          fi
-
+          baseline_sha="${{ steps.resolve_baseline.outputs.baseline_sha }}"
           baseline_dir="$(mktemp -d /tmp/novasharp-instruction-baseline.XXXXXX)"
           cleanup() {
             git worktree remove --force "$baseline_dir" >/dev/null 2>&1 || rm -rf "$baseline_dir"
           }
           trap cleanup EXIT
           git worktree add --detach "$baseline_dir" "$baseline_sha"
-          if [[ ! -f "$baseline_dir/$project_rel" ]]; then
-            echo "::error::Baseline ref ${baseline_ref} has no scenario runner; cannot compare."
-            exit 1
-          fi
-
-          dotnet restore "$baseline_dir/$project_rel" --locked-mode
-          dotnet build "$baseline_dir/$project_rel" -c Release --no-restore
+          (
+            cd "$baseline_dir"
+            dotnet restore "$project_rel" --locked-mode
+            dotnet build "$project_rel" -c Release --no-restore
+          )
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
-          echo "mode=baseline" >> "$GITHUB_OUTPUT"
 
       - name: Run deterministic instruction delta report
         shell: bash
@@ -136,7 +170,7 @@ jobs:
             --output artifacts/instruction-deltas.md
             --enforce
           )
-          if [[ "${{ steps.prepare_arms.outputs.mode }}" == "null-arm" ]]; then
+          if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
             args+=(--null-arm)
           fi
           python3 scripts/benchmarks/instruction-deltas.py "${args[@]}"

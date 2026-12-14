@@ -247,10 +247,12 @@ containing `WallstopStudios.NovaSharp.PerfScenarios.dll` under `<arms>/A/` and
 `<arms>/B/` before measuring; copy the same build into both for a null arm. It
 alternates runs, holds an advisory lock in the system temp directory
 (`/tmp/novasharp-heavy.lock` on Linux), samples host busy share over each child
-run net of the child's own CPU, guards per-arm CPU outliers, scores the runner's
-scenario `elapsedMilliseconds` (retaining process wall time for load
-diagnostics), checks output digests with timing keys stripped, and applies the
-minimum/median agreement and reversed-order rules. Run
+run net of the child's own CPU, guards per-arm CPU outliers, disables tiering
+and PGO, passes the runner's `--warmup` flag, verifies each run's JIT summary has
+`FullOpts` rows and no bare `MinOpts` fallback, scores the runner's scenario
+`elapsedMilliseconds` (retaining process wall time for load diagnostics), checks
+output digests with timing keys stripped, and applies the minimum/median
+agreement and reversed-order rules. Run
 `python3 scripts/benchmarks/ab-arms.py --self-test` for the rule cases.
 
 ```bash
@@ -293,9 +295,11 @@ null arm without updating the accepted baseline, while an explicit ref that
 cannot be built fails instead of being replaced by the candidate. The scheduled
 lane builds arm A from the durable `instruction-count-baseline` branch commit
 (marking a bootstrap null arm in the report only when that branch does not yet
-exist or its update query fails closed), and advances that branch to the current
-`main` commit only after a passing scheduled run so a regression cannot be
-skipped by later commits.
+exist; query/fetch/build errors fail closed), installs the baseline's own pinned
+SDK when its `global.json` differs from the candidate, restores each arm with
+`--locked-mode`, and advances the baseline branch to the current `main` commit
+only after a passing scheduled run so a regression cannot be skipped by later
+commits or an SDK-induced change can hide.
 
 ## Output
 
