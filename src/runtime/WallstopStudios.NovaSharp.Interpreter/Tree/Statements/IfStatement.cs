@@ -106,9 +106,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
             using (ListPool<InstructionRef>.Get(out List<InstructionRef> endJumps))
             {
                 InstructionRef lastIfJmp = default;
+                int lastIfIndex = _ifs.Count - 1;
 
-                foreach (IfBlock ifblock in _ifs)
+                for (int ifIndex = 0; ifIndex <= lastIfIndex; ifIndex++)
                 {
+                    IfBlock ifblock = _ifs[ifIndex];
                     using (bc.EnterSource(ifblock.Source))
                     {
                         if (lastIfJmp.IsValid)
@@ -127,7 +129,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                         bc.EmitLeave(ifblock.StackFrame);
                     }
 
-                    endJumps.Add(bc.EmitJump(OpCode.Jump, -1));
+                    // The last block of a chain without an else falls through to the end, so
+                    // its unconditional jump would only target the next instruction.
+                    if (_else != null || ifIndex < lastIfIndex)
+                    {
+                        endJumps.Add(bc.EmitJump(OpCode.Jump, -1));
+                    }
                 }
 
                 lastIfJmp.NumVal = bc.GetJumpPointForNextInstruction();

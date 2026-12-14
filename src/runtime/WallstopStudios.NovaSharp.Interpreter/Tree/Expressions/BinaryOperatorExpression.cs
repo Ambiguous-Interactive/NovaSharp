@@ -485,8 +485,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
                 if (_operator == Operator.Or || _operator == Operator.And)
                 {
                     // Both operands are single-value positions: `f() or x` and `c and f()`
-                    // keep only the call's first value (Lua 5.4 §3.4.12).
-                    _exp1.CompileScalar(bc);
+                    // keep only the call's first value (Lua 5.4 §3.4.12). The short-circuit
+                    // handler adjusts the left operand in place only when the jump is taken,
+                    // so compiling it unadjusted does not need a separate Scalar dispatch.
+                    _exp1.Compile(bc);
                     InstructionRef i = bc.EmitJump(
                         _operator == Operator.Or ? OpCode.JtOrPop : OpCode.JfOrPop,
                         -1
