@@ -43,13 +43,20 @@ jobs:
           set -euo pipefail
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
           mkdir -p artifacts/instruction-count
+          candidate_major="$(python3 -c 'import json; print(json.load(open("global.json"))["sdk"]["version"].split(".")[0])')"
+          baseline_major="$candidate_major"
+          emit_null_arm() {
+            echo "mode=null-arm" >> "$GITHUB_OUTPUT"
+            echo "baseline_sha=" >> "$GITHUB_OUTPUT"
+            echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
+            echo "candidate_sdk_major=${candidate_major}" >> "$GITHUB_OUTPUT"
+            echo "baseline_sdk_major=${baseline_major}" >> "$GITHUB_OUTPUT"
+          }
           baseline_ref="${BASELINE_REF}"
           if [[ -z "$baseline_ref" ]]; then
             if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
               echo "No baseline_ref requested; running and reporting a null arm with the current build."
-              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
-              echo "baseline_sha=" >> "$GITHUB_OUTPUT"
-              echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
+              emit_null_arm
               exit 0
             fi
             set +e
@@ -62,9 +69,7 @@ jobs:
               echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
             elif [[ $ls_rc -eq 2 ]]; then
               echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."
-              echo "mode=null-arm" >> "$GITHUB_OUTPUT"
-              echo "baseline_sha=" >> "$GITHUB_OUTPUT"
-              echo "needs_baseline_sdk=0" >> "$GITHUB_OUTPUT"
+              emit_null_arm
               exit 0
             else
               echo "::error::Unable to query durable instruction-count-baseline branch (git ls-remote exit ${ls_rc})."
@@ -86,6 +91,7 @@ jobs:
           needs_sdk=0
           if git cat-file -e "${baseline_sha}:global.json" 2>/dev/null; then
             git show "${baseline_sha}:global.json" > artifacts/instruction-count/baseline-global.json
+            baseline_major="$(python3 -c 'import json; print(json.load(open("artifacts/instruction-count/baseline-global.json"))["sdk"]["version"].split(".")[0])')"
             if ! cmp -s global.json artifacts/instruction-count/baseline-global.json; then
               needs_sdk=1
             else
@@ -95,6 +101,8 @@ jobs:
           echo "mode=baseline" >> "$GITHUB_OUTPUT"
           echo "baseline_sha=${baseline_sha}" >> "$GITHUB_OUTPUT"
           echo "needs_baseline_sdk=${needs_sdk}" >> "$GITHUB_OUTPUT"
+          echo "candidate_sdk_major=${candidate_major}" >> "$GITHUB_OUTPUT"
+          echo "baseline_sdk_major=${baseline_major}" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -136,12 +144,30 @@ jobs:
           arms="artifacts/instruction-count/arms"
           candidate_build="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0"
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          pin_runtime_major() {
+            python3 - "$1" "$2" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          arm = pathlib.Path(sys.argv[1])
+          major = int(sys.argv[2])
+          runtimeconfig = arm / "WallstopStudios.NovaSharp.PerfScenarios.runtimeconfig.json"
+          data = json.loads(runtimeconfig.read_text(encoding="utf-8"))
+          runtime_options = data.setdefault("runtimeOptions", {})
+          framework = runtime_options.setdefault("framework", {})
+          framework["version"] = f"{major}.0.0"
+          runtime_options.pop("rollForward", None)
+          runtimeconfig.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+          }
           rm -rf "$arms"
           mkdir -p "$arms/A" "$arms/B"
           cp -R "$candidate_build/." "$arms/B/"
+          pin_runtime_major "$arms/B" "${{ steps.resolve_baseline.outputs.candidate_sdk_major }}"
 
           if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
-            cp -R "$candidate_build/." "$arms/A/"
+            cp -R "$arms/B/." "$arms/A/"
             exit 0
           fi
 
@@ -158,6 +184,7 @@ jobs:
             dotnet build "$project_rel" -c Release --no-restore
           )
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
+          pin_runtime_major "$arms/A" "${{ steps.resolve_baseline.outputs.baseline_sdk_major }}"
 
       - name: Run deterministic instruction delta report
         shell: bash

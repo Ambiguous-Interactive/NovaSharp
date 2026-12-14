@@ -297,9 +297,11 @@ lane builds arm A from the durable `instruction-count-baseline` branch commit
 (marking a bootstrap null arm in the report only when that branch does not yet
 exist; query/fetch/build errors fail closed), installs the baseline's own pinned
 SDK when its `global.json` differs from the candidate, restores each arm with
-`--locked-mode`, and advances the baseline branch to the current `main` commit
-only after a passing scheduled run so a regression cannot be skipped by later
-commits or an SDK-induced change can hide.
+`--locked-mode`, pins each copied arm's runtimeconfig to its own SDK major so
+the baseline and candidate execute on their intended runtimes, and advances the
+baseline branch to the current `main` commit only after a passing scheduled run
+so a regression cannot be skipped by later commits or an SDK/runtime-induced
+change can hide.
 
 ## Output
 

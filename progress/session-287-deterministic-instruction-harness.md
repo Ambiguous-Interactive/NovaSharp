@@ -93,9 +93,11 @@ or Unity payload change.
   marked bootstrap null arm and creates the branch only after passing, and
   query/fetch/build errors fail closed. The baseline build runs from its
   worktree using its own pinned SDK, installed from the baseline `global.json`
-  when it differs from the candidate. The recorded Markdown gate command names
-  the actual `--files` arguments used, and the scenario runner roll-forward
-  override treats an empty environment value as unset.
+  when it differs from the candidate, and each copied arm's runtimeconfig is
+  pinned to its own SDK major so both arms execute on their intended runtimes.
+  The recorded Markdown gate command names the actual `--files` arguments used,
+  and the scenario runner roll-forward override treats an empty environment
+  value as unset.
 - Native instructions have a separate regression gate (0.50% regression plus
   0.50% measured native allowance; observed baseline native spread ≤0.472%) and
   native baselines above 5% spread are refused. Null-arm mode gates candidate
