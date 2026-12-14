@@ -14,6 +14,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
@@ -119,6 +120,55 @@ return b"
                 .That(result.String)
                 .IsEqualTo("1|1|1|fallback|18|20")
                 .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task PlainAndInstrumentedDispatchLoopsAgree(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            fixtures.RunFixture(instrumented);
+
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo("55|5|12|false|7|9|11")
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerAttachedFromHostCallbackSwitchesToInstrumentedLoop(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            script.Globals["attach"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    script.AttachDebugger(debugger);
+                    return LuaValue.Nil;
+                }
+            );
+
+            LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>().RunFixture(script);
+
+            await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
         }
 
         [Test]
