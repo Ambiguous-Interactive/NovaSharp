@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797239808210,
+  "lastUpdate": 1797281555524,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -12574,6 +12574,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 444.143,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "418062b02b0af547ea95c0e3d6a6972d98589dea",
+          "message": "quality: add deterministic instruction-count harness (#431)\n\n## Summary\n\n- Add the deterministic `WallstopStudios.NovaSharp.PerfScenarios` runner\nfor `ExecIncr`, `OneResultCall`, `CoroutineResume`, and `TableGetSet`.\n- Add callgrind `count-instructions.py` (profile, attribute, callers,\nquiet-sum, diff, annotate, MinOpts guard), saved-binary wall-clock\n`ab-arms.py`, and the deterministic `instruction-deltas.py` report/gate\nbuilt on quiet instruction sums, timing-stripped output digests, and\nleave-one-out null-arm spread.\n- Add the nightly/manual `Instruction Count` workflow, devcontainer\nvalgrind, measured noise-floor evidence and regression positive control,\nand documentation/PLAN updates.\n\nFixes #248.\n\n## Testing\n\n- `dotnet restore src/NovaSharp.sln --locked-mode` — passed with the new\nproject lock file.\n- `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0\nerrors.\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 17,162 passed, 0 failed, 0 skipped.\n- `bash scripts/packaging/build-unity-package.sh` — UPM package built.\n- `python3 scripts/quality/test_build_gates.py` — 16 tests passed.\n- `./scripts/quality/analyzer-report.sh` — 14 projects, 17 analyzers,\n49.1s analyzer time / 177.3s build; manifest passed.\n- `python3 scripts/benchmarks/count-instructions.py --self-test`,\n`python3 scripts/benchmarks/ab-arms.py --self-test` (31/31), `python3\nscripts/benchmarks/instruction-deltas.py --self-test` — passed.\n- Deterministic harness evidence: 4 baseline + null-arm runs on saved\nidentical binaries across all four scenarios, worst null-arm spread\n0.0191%, zero baseline spread; deliberate temporary probe on `ExecIncr`\nmeasured +2.012% quiet-sum delta, equal output digests, and failed\n`--enforce` with `REGRESSION` (exit 1). Details in\n`docs/performance/noise-floor.md`.\n- `bash ./scripts/dev/pre-commit.sh` and pre-push checks — passed\n(CSharpier, Markdown format/links, branding, namespace, tooling\nconsistency, YAML/actionlint, plan hygiene, suppressions, skill index,\nLiquid).\n- Lua comparison corpus — not run: no Lua, runtime, or interop behavior\nchanged.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`\n- Additional analyzer/build/test commands:\n  - `./scripts/quality/analyzer-report.sh`\n  - `python3 scripts/quality/test_build_gates.py`\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/README.md`, `docs/Performance.md`,\n`docs/performance/noise-floor.md`) when adding or changing\nfunctionality.\n- [x] Updated `scripts/README.md` and `scripts/benchmarks/README.md`\nwhen adding helper scripts.\n- [x] Listed exact local verification commands and results, or marked\nunrun checks as `not run`.\n- [x] PR CI is green, or any failing/pending check is named with current\ndiagnosis.\n- [x] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran.",
+          "timestamp": "2026-12-14T12:46:58-08:00",
+          "tree_id": "3c6d39c7003696a74a8a44e2cc6f6f763dd536e0",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/418062b02b0af547ea95c0e3d6a6972d98589dea"
+        },
+        "date": 1797281554863,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 208.973,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 246.603,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 240.258,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 311.129,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 361.685,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 343.711,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 356.322,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 414.314,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 405.73,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 388.341,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 446.792,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 445.643,
             "unit": "ns",
             "extra": ""
           }
