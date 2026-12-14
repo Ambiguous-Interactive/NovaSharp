@@ -99,7 +99,10 @@ With a worst observed spread of 0.0111%, the deterministic lane gates at:
   (`--max-noise 0.001`), about nine times the worst observed null-arm spread.
 - **Regression gate:** candidate quiet-sum delta must stay at or below **0.50%**
   (`--max-regression 0.005`); the minimum detectable effect for adoption review
-  is therefore 0.50% quiet-sum regression. The all-method gate adds the
+  is therefore 0.50% quiet-sum regression. A quiet-sum rise is treated as a
+  regression only when the all-method total delta also exceeds that threshold,
+  so moving instructions between excluded and quiet methods (for example JIT
+  inlining) does not trigger a false regression. The all-method gate adds the
   scenario's observed baseline total spread to that limit so a regression in an
   excluded method cannot be hidden (and `--enforce` still fails it). The native
   gate allows 0.50% regression plus the 0.50% native noise allowance (**1.00%**

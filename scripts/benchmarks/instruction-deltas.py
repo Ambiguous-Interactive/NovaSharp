@@ -251,7 +251,7 @@ def gate_status(
                 "null-arm candidate differs from baseline beyond the allowed stable measurement spread",
             )
         return "PASS", None
-    if outcome.delta > max_regression:
+    if outcome.delta > max_regression and outcome.total_delta > max_regression:
         return (
             "REGRESSION",
             f"candidate is {outcome.delta:.4%} above baseline, over the {max_regression:.4%} gate",
@@ -708,6 +708,23 @@ def self_test() -> int:
         failures.append("a 10% native instruction regression must be detected")
     if native_regression.delta != outcome.delta:
         failures.append("native regression must be reported separately from quiet delta")
+    transfer_baseline = [
+        {"Steady": 5_000_000, "Hot": 100_000},
+        {"Steady": 5_000_000, "Hot": 110_000},
+        {"Steady": 5_000_000, "Hot": 105_000},
+        {"Steady": 5_000_000, "Hot": 100_000},
+    ]
+    transfer = evaluate_scenario(
+        "ExecIncr",
+        transfer_baseline,
+        [{"Steady": 5_030_000, "Hot": 70_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if transfer.delta <= 0.005:
+        failures.append("transfer fixture quiet delta must exceed the quiet gate")
+    if gate_status(transfer, 0.001, 0.005)[0] != "PASS":
+        failures.append("instruction transfer from an excluded method must not read as a regression")
     noisy_native_baseline = [
         {"libc": 1_000_000},
         {"libc": 2_000_000},

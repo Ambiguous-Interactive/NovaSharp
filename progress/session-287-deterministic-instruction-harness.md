@@ -99,14 +99,17 @@ or Unity payload change.
   and the scenario runner roll-forward override treats an empty environment
   value as unset.
 - Native instructions have a separate regression gate (0.50% regression plus
-  0.50% measured native allowance; observed baseline native spread ≤0.472%) and
-  native baselines above 5% spread are refused. Null-arm mode gates candidate
-  stability instead of skipping checks, empty held-out quiet sums return
-  infinite spread and render as noisy without dividing by zero, profile cleanup
-  rejects work directories overlapping saved arms, and `ab-arms.py` scores the
-  runner's scenario elapsed time while retaining process wall time for
-  diagnostics, disables tiering/PGO, passes the runner's `--warmup` flag, and
-  verifies FullOpts summaries (33/33 self-test cases).
+  0.50% measured native allowance; observed baseline native spread ≤0.4711%) and
+  native baselines above 5% spread are refused. A quiet-sum rise only triggers
+  the regression gate when the all-method total delta also exceeds the shared
+  regression threshold, so instruction transfers between excluded and quiet
+  methods (such as JIT inlining) do not cause false regressions. Null-arm mode
+  gates candidate stability instead of skipping checks, empty held-out quiet
+  sums return infinite spread and render as noisy without dividing by zero,
+  profile cleanup rejects work directories overlapping saved arms, and
+  `ab-arms.py` scores the runner's scenario elapsed time while retaining process
+  wall time for diagnostics, disables tiering/PGO, passes the runner's
+  `--warmup` flag, and verifies FullOpts summaries (33/33 self-test cases).
 
 ## Evidence
 
