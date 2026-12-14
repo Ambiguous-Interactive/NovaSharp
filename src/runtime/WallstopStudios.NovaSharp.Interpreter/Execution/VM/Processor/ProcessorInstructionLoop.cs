@@ -5717,6 +5717,58 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Acquires exclusive ownership of a dead processor's cache and stacks for coroutine
+        /// recycling. If another thread is still finishing the coroutine's last execution entry,
+        /// this waits for that entry to release the cache; recycling from the same thread while
+        /// its entry is still active (for example a debugger end callback) is rejected.
+        /// </summary>
+        private void AcquireCallFrameCacheForRecycle()
+        {
+            SpinWait spinner = default;
+            int currentThreadId = Environment.CurrentManagedThreadId;
+            while (true)
+            {
+                int previous = Interlocked.CompareExchange(
+                    ref _callFrameCacheState,
+                    CallFrameCacheExecuting,
+                    CallFrameCacheIdle
+                );
+
+                if (previous == CallFrameCacheIdle)
+                {
+                    Volatile.Write(ref _callFrameCacheOwnerThreadId, currentThreadId);
+                    return;
+                }
+
+                if (
+                    previous == CallFrameCacheExecuting
+                    && Volatile.Read(ref _callFrameCacheOwnerThreadId) == currentThreadId
+                )
+                {
+                    throw new InvalidOperationException(
+                        "coroutine is still finishing execution and cannot be recycled yet"
+                    );
+                }
+
+                spinner.SpinOnce();
+            }
+        }
+
+        /// <summary>
+        /// Releases the recycle ownership acquired by <see cref="AcquireCallFrameCacheForRecycle"/>
+        /// and honors a trim request that arrived while recycling.
+        /// </summary>
+        private void ReleaseCallFrameCacheForRecycle()
+        {
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, -1);
+            Interlocked.Exchange(ref _callFrameCacheState, CallFrameCacheIdle);
+            if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
+            {
+                TrimRetainedCallFrames();
+            }
+        }
+
+        /// <summary>
         /// Claims the spare-frame cache for an outermost entry. A trimmer holds an idle cache only
         /// for one drain, so a racing entry waits that drain out.
         /// </summary>
