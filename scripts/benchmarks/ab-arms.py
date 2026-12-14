@@ -94,21 +94,6 @@ def digest(node: Any) -> str:
     return hashlib.sha256(json.dumps(node, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def folder_output(folder: pathlib.Path, globs: Sequence[str], keys: Sequence[str]) -> dict[str, Any]:
-    """Each file the globs match, by its path in the folder: JSON without timing keys, other files as their hash."""
-    files = sorted({path for pattern in globs for path in folder.glob(pattern) if path.is_file()})
-    if not files:
-        raise FileNotFoundError(f"no file under {folder} matches {list(globs)}")
-    output: dict[str, Any] = {}
-    for path in files:
-        name = path.relative_to(folder).as_posix()
-        if path.suffix == ".json":
-            output[name] = strip_timing(json.loads(path.read_text(encoding="utf-8")), keys)
-        else:
-            output[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return output
-
-
 def pairs(runs: Sequence[Run]) -> list[tuple[Run, Run]]:
     """Each adjacent pair as (A, B)."""
     result: list[tuple[Run, Run]] = []
@@ -124,7 +109,7 @@ def gain(baseline: float, candidate: float) -> float:
 
 
 def scoring_time(run: Run) -> float:
-    """Scenario elapsed seconds when reported, otherwise process wall time for folder verbs."""
+    """Scenario elapsed seconds when reported, otherwise process wall time."""
     return run.scenario if run.scenario > 0.0 else run.wall
 
 
@@ -252,10 +237,8 @@ def run_round(
     tag: str,
     out_dir: pathlib.Path,
     verb: Sequence[str],
-    out_flag: str,
     lock: bool,
     keys: Sequence[str],
-    compare: Sequence[str] = (),
 ) -> Round:
     check_order(order)
     root = find_root(arms.resolve())
@@ -279,15 +262,13 @@ def run_round(
         if lock and fcntl is not None:
             fcntl.flock(handle, fcntl.LOCK_EX)
         for index, arm in enumerate(order):
-            out = out_dir / f"{tag}-{index}-{arm}{'' if compare else '.json'}"
+            out = out_dir / f"{tag}-{index}-{arm}.json"
             if out.exists():
-                raise FileExistsError(
-                    f"{out} exists, and a verb may resume from it; use a new tag"
-                )
+                raise FileExistsError(f"{out} exists; use a new tag")
             command = ["dotnet", str((arms / arm / BENCH_DLL).resolve()), *verb]
             if "--warmup" not in verb:
                 command.append("--warmup")
-            command.append(f"{out_flag}{out}")
+            command.append(f"--out={out}")
             summary_path = out_dir / f"{tag}-{index}-{arm}-jit-summary.txt"
             run_environment = runner_environment.copy()
             run_environment["DOTNET_JitStdOutFile"] = str(summary_path.resolve())
@@ -316,14 +297,11 @@ def run_round(
             cpu = (after.children_user - before.children_user) + (after.children_system - before.children_system)
             busy = external_busy_share(cpu_before, cpu_after, cpu, wall)
             scenario = 0.0
-            if compare:
-                output = folder_output(out, compare, keys)
-            else:
-                payload = json.loads(out.read_text(encoding="utf-8"))
-                scenario_ms = payload.get("elapsedMilliseconds")
-                if isinstance(scenario_ms, (int, float)) and scenario_ms > 0:
-                    scenario = scenario_ms / 1000.0
-                output = strip_timing(payload, keys)
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            scenario_ms = payload.get("elapsedMilliseconds")
+            if isinstance(scenario_ms, (int, float)) and scenario_ms > 0:
+                scenario = scenario_ms / 1000.0
+            output = strip_timing(payload, keys)
             runs.append(
                 Run(
                     index,
@@ -420,50 +398,13 @@ def self_test() -> int:
         ]).split(":")[0], "qualifies"),
     ]
     failures = 0
-    with tempfile.TemporaryDirectory(prefix="ab-arms-") as scratch:
-        cases.extend(folder_cases(pathlib.Path(scratch)))
-        for name, act, expected in cases:
-            actual = act()
-            if actual != expected:
-                failures += 1
-                print(f"FAIL {name}: expected {expected!r}, got {actual!r}")
+    for name, act, expected in cases:
+        actual = act()
+        if actual != expected:
+            failures += 1
+            print(f"FAIL {name}: expected {expected!r}, got {actual!r}")
     print(f"ab-arms self-test: {len(cases) - failures} of {len(cases)} cases pass")
     return 1 if failures else 0
-
-
-def folder_cases(root: pathlib.Path) -> list[tuple[str, Callable[[], object], object]]:
-    """Run folders written under root, compared the way a `--compare` round compares them."""
-
-    def written(name: str, files: dict[str, bytes]) -> pathlib.Path:
-        folder = root / name
-        for relative, content in files.items():
-            (folder / relative).parent.mkdir(parents=True, exist_ok=True)
-            (folder / relative).write_bytes(content)
-        return folder
-
-    globs = ("*/best.*", "*/hall-of-fame.json")
-    base = {"t/best.json": b'{"fitness": 1, "elapsedSeconds": 3}', "t/best.chromosome": b"\x01\x02", "t/metrics.jsonl": b"a"}
-    same = written("same", base)
-    retimed = written("retimed", {**base, "t/best.json": b'{"fitness": 1, "elapsedSeconds": 9}', "t/metrics.jsonl": b"b"})
-    rebytes = written("rebytes", {**base, "t/best.chromosome": b"\x01\x03"})
-    empty = written("empty", {"t/metrics.jsonl": b"a"})
-
-    def read(folder: pathlib.Path) -> str:
-        return digest(folder_output(folder, globs, TIMING_KEYS))
-
-    def missing() -> bool:
-        try:
-            folder_output(empty, globs, TIMING_KEYS)
-        except FileNotFoundError:
-            return True
-        return False
-
-    return [
-        ("a folder's JSON drops its timing keys and unmatched files are ignored", lambda: read(same) == read(retimed), True),
-        ("a changed binary output differs", lambda: read(same) == read(rebytes), False),
-        ("a folder whose globs match nothing is refused", missing, True),
-        ("files are named by their path in the folder", lambda: sorted(folder_output(same, globs, TIMING_KEYS)), ["t/best.chromosome", "t/best.json"]),
-    ]
 
 
 def _raises(action: Callable[[], object]) -> bool:
@@ -484,9 +425,7 @@ def main(argv: Sequence[str]) -> int:
     run.add_argument("--order", required=True, help="e.g. ABABBABA; adjacent letters pair")
     run.add_argument("--tag", required=True, help="names this round's outputs and summary")
     run.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("artifacts/ab"))
-    run.add_argument("--out-flag", default="--out=", help="the verb's output option, joined to the path")
     run.add_argument("--ignore-key", action="append", default=[], help="another key substring to strip before comparing")
-    run.add_argument("--compare", action="append", default=[], help="a glob in each run's output folder to compare; makes the output a folder")
     run.add_argument("--no-lock", action="store_true", help=f"do not take {HEAVY_LOCK}")
     run.add_argument("--changing", action="store_true", help="the arms declare an output change")
     run.add_argument("verb", nargs=argparse.REMAINDER, help="-- then the bench verb and its options")
@@ -505,10 +444,8 @@ def main(argv: Sequence[str]) -> int:
             arguments.tag,
             arguments.out_dir,
             verb,
-            arguments.out_flag,
             not arguments.no_lock,
             keys,
-            arguments.compare,
         )
         summary = arguments.out_dir / f"{arguments.tag}.json"
         save(round_, summary)

@@ -76,11 +76,11 @@ or Unity payload change.
   with regression gates report-only.
 - `ab-arms.py` now samples `/proc/stat` over each child interval and subtracts
   the child's own CPU share, rather than sampling before startup, and the
-  unsupported folder-verb `train` example was removed. It sets
+  unsupported folder comparison mode and `train` example were removed. It sets
   `DOTNET_ROLL_FORWARD=Major` for the net8.0 runner, guards `fcntl` behind a
   platform import fallback, opens the system-temp lock only when locking is
   enabled, disables tiering/PGO, warms scenarios with `--warmup`, verifies
-  `FullOpts` JIT summaries, and self-tests 37 cases.
+  `FullOpts` JIT summaries, and self-tests 33 cases.
 - `count-instructions.py` keeps the jitdump ELF machine type and selects
   x86-64 or AArch64 objdump options instead of always decoding x86-64, guards
   the x86 self-test bytes by host architecture, and rejects an empty JIT
@@ -106,7 +106,7 @@ or Unity payload change.
   rejects work directories overlapping saved arms, and `ab-arms.py` scores the
   runner's scenario elapsed time while retaining process wall time for
   diagnostics, disables tiering/PGO, passes the runner's `--warmup` flag, and
-  verifies FullOpts summaries (37/37 self-test cases).
+  verifies FullOpts summaries (33/33 self-test cases).
 
 ## Evidence
 
@@ -148,7 +148,7 @@ probe was removed before committing.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed
   (attribution, call edges, quiet-sum noise filtering, jitdump annotation,
   MinOpts fallback detection, method-table address normalization).
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 37 of 37 cases passed.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 33 of 33 cases passed.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 
 ## Validation
@@ -164,7 +164,7 @@ probe was removed before committing.
 - `./scripts/quality/analyzer-report.sh` — analyzer manifest passed with all 14
   projects (17 analyzers, 49.1s analyzer time, 177.3s build, 28% share).
 - `python3 scripts/benchmarks/count-instructions.py --self-test`,
-  `python3 scripts/benchmarks/ab-arms.py --self-test` (37/37), and
+  `python3 scripts/benchmarks/ab-arms.py --self-test` (33/33), and
   `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed after
   the review follow-ups.
 - Re-ran the four-scenario four-baseline/null-arm measurement with the final
