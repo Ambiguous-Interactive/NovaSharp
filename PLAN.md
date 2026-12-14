@@ -23,12 +23,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Session 283 added integer fast paths for `ForLoop`, `+`, `-`, `*`, `%`, `//`,
-   `<`, and `<=`: paired medians −19% `fib(30)`, −14% Hanoi, −26%
-   `TableIntFillIter`, −16% `SpectralNorm`/string-key lookup, neutral coroutine
-   and string workloads; about 4.7x/5.8x NLua. Depth-owned frames and the
-   48-byte instruction layout were measured out. Next: the dispatch loop with a
-   fresh profile signal. Exit at 2–3x NLua, 0 B one-result calls,
+   Session 283 added integer fast paths (−19% `fib(30)`, −14% Hanoi; ~4.7x/5.8x
+   NLua). Session 284 moved the per-return value-stack clear to execution
+   boundaries (−5.3% fib, −3.7% Hanoi; 8/8 pairs each). Depth-owned frames and
+   the 48-byte instruction layout were measured out. Next: the A3 split of the
+   plain and instrumented dispatch loops to hoist the debugger/budget checks and
+   revisit the paged instruction fetch. Exit at 2–3x NLua, 0 B one-result calls,
    <90 KiB `new Script()`, and near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

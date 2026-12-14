@@ -554,6 +554,8 @@ return recurse(80)
         }
 
         [Test]
+        // The pool is process-wide; any concurrent interpreter test can rent the returned frame.
+        [NotInParallel]
         public async Task CallStackItemPoolIdleTrimKeepsRecentFrames()
         {
             CallStackItemPool.Trim(PoolTrimLevel.Critical);
