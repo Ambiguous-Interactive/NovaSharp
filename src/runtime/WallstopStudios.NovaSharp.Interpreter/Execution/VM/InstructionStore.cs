@@ -38,7 +38,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal sealed class InstructionStore : IEnumerable<Instruction>
     {
         private const int PageShift = 3;
-        private const int PageSize = 1 << PageShift;
+
+        /// <summary>
+        /// Number of instructions stored in each instruction page.
+        /// </summary>
+        internal const int PageSize = 1 << PageShift;
+
+        /// <summary>
+        /// Initial capacity of the page-directory array.
+        /// </summary>
+        internal const int InitialPageDirectoryLength = 8;
+
         private const int PageMask = PageSize - 1;
 
         /// <summary>
@@ -404,7 +414,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (_pages == null)
             {
-                _pages = new Instruction[8][];
+                _pages = new Instruction[InitialPageDirectoryLength][];
             }
 
             if (page >= _pages.Length)
@@ -420,7 +430,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (_valuePages == null)
             {
-                _valuePages = new InstructionValue[8][];
+                _valuePages = new InstructionValue[InitialPageDirectoryLength][];
             }
 
             if (page >= _valuePages.Length)

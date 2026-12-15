@@ -46,9 +46,27 @@ Consequences:
   observe the retained prefix after growth failure.
 - `GetEstimatedRetainedBytes` counts the retained prefix, preserving retained
   memory accounting after the segmented transition.
-- `InstructionStoreCompactsForExecutionAndGrowsOnAppend` now pins the retained
-  prefix accounting after growth fails, in addition to existing prefix/tail
-  read/write coverage.
+- `InstructionStoreCompactsForExecutionAndGrowsOnAppend` now asserts the exact
+  retained-byte total after growth fails, including the retained prefix, one
+  allocated instruction page, and the page directory, not merely a lower bound.
+- Added the five-version test
+  `ByteCodeTUnitTests.SegmentedInstructionStoragePreservesDynamicChunks` and its
+  extracted fixture `ByteCodeTUnitTests/SegmentedInstructionStoragePreservesDynamicChunks.lua`.
+  It forces flat growth to fail, loads and executes multiple dynamic chunks
+  across several appended pages while continuing to call prefix functions, then
+  appends and runs another chunk after execution. Reference Lua 5.1–5.5 all
+  print and return `272`.
+
+## Review follow-up
+
+The automated OpenAI review left two minor findings, both addressed on the PR
+rather than waived:
+
+1. The retained-byte assertion was a lower bound that could hide a missing
+   prefix accounting term; it now asserts the exact total using the shared page
+   size and page-directory length constants.
+2. The runtime change lacked new Lua corpus coverage; the new fixture above is
+   registered in `manifest.json` and runs across Lua 5.1–5.5.
 
 ## Deterministic instruction counts
 
@@ -58,29 +76,31 @@ base `60924cf7`, artifact `artifacts/instruction-deltas-s290.md`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 12,271,781 | 12,089,690 | **−1.484%** | −1.495% | −0.352% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 18,017,631 | 17,874,367 | **−0.795%** | −0.781% | −0.107% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 17,247,924 | 17,161,802 | **−0.499%** | −0.497% | −0.593% | equal | **PASS** |
-| `TableGetSet` | 41,073,390 | 40,508,383 | **−1.376%** | −1.372% | +0.112% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 12,271,263 | 12,089,280 | **−1.483%** | −1.478% | −0.183% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 18,015,635 | 17,872,354 | **−0.795%** | −0.791% | −0.067% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 17,243,259 | 17,157,350 | **−0.498%** | −0.506% | −0.366% | equal | **PASS** |
+| `TableGetSet` | 41,071,457 | 40,506,450 | **−1.376%** | −1.373% | +0.304% | equal | **IMPROVEMENT** |
 
 `RunPlainDispatchLoop` self instructions fell by 182,290 (`ExecIncr`),
 139,300 (`OneResultCall`), 77,863 (`CoroutineResume`), and 565,266
 (`TableGetSet`). All quiet, total, native, and digest gates passed with a
-0.0000% baseline spread and at most 0.0017% leave-one-out null spread.
+0.0000% baseline spread and at most 0.0046% leave-one-out null spread.
 
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,178 passed, 0 failed, 0 skipped.
-- `./scripts/test/quick.sh --full -c ByteCode` — 127/127 passed, including the
+- `./scripts/test/quick.sh --full` — 17,183 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full -c ByteCode` — 132/132 passed, including the
   existing five-version `FlatInstructionStoragePreservesExecution` fixture path
-  through forced paged and segmented fallbacks.
-- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — corpus remains
-  2,233 snippets with no fixture changes; `python3 -m unittest
+  through forced paged and segmented fallbacks and the new five-version
+  `SegmentedInstructionStoragePreservesDynamicChunks` fixture.
+- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — corpus is
+  2,234 snippets with the new fixture registered; `python3 -m unittest
   tools.test_lua_fixture_metadata` — 6/6 passed.
-- Full Lua fixture comparison 5.1–5.5: 5.1 (1124/236), 5.2 (921/178), 5.3
-  (1112/292), and 5.5 (1292/314) match reference exactly; 5.4 reproduces only
-  the two known devcontainer reference artifacts
+- Full Lua fixture comparison 5.1–5.5 after adding the fixture: the new fixture
+  prints and returns `272` under reference `lua5.1`–`lua5.5`; 5.1 (1125/236),
+  5.2 (922/178), 5.3 (1113/292), and 5.5 (1293/314) match reference exactly;
+  5.4 reproduces only the two known devcontainer reference artifacts
   (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`,
   `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`).
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM package
