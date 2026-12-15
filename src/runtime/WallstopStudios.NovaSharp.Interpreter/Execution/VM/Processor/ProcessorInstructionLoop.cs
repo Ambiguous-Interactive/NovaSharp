@@ -5679,9 +5679,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Returns a call frame to this processor's bounded spare-frame cache. Frames returned while
-        /// the execution stack is empty, or after a trim was requested, drain the cache to the
-        /// process-wide pool so retention stays visible to engine statistics between top-level calls.
+        /// Returns a call frame to this processor's bounded spare-frame cache. The main processor
+        /// keeps frames cached across top-level host calls so repeated calls reuse them without
+        /// touching the shared pool; coroutine processors drain at their dead boundary, and a trim
+        /// request drains the cache. Cache bytes remain visible through processor memory statistics.
         /// </summary>
         /// <remarks>
         /// Inlined into the ordinary return sites: the frame-cache hit path is a handful of
@@ -5695,7 +5696,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
-            if (_executionStack.Count == 0 || Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
+            if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
             {
                 DrainHeldCallFrameCache();
                 CallStackItemPool.Return(frame);
@@ -5713,6 +5714,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             CallStackItemPool.Return(frame);
+        }
+
+        /// <summary>
+        /// Acquires exclusive ownership of a dead processor's cache and stacks for coroutine
+        /// recycling. Recycling is rejected while the cache is held by an active execution entry
+        /// or trim, including from another thread, so an execution-end callback that waits for a
+        /// dispatched recycle cannot deadlock and a concurrent finalization cannot race teardown.
+        /// </summary>
+        private void AcquireCallFrameCacheForRecycle()
+        {
+            int previous = Interlocked.CompareExchange(
+                ref _callFrameCacheState,
+                CallFrameCacheExecuting,
+                CallFrameCacheIdle
+            );
+
+            if (previous != CallFrameCacheIdle)
+            {
+                throw new InvalidOperationException(
+                    "coroutine is still finishing execution and cannot be recycled yet"
+                );
+            }
+
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
+        }
+
+        /// <summary>
+        /// Releases the recycle ownership acquired by <see cref="AcquireCallFrameCacheForRecycle"/>
+        /// and honors a trim request that arrived while recycling.
+        /// </summary>
+        private void ReleaseCallFrameCacheForRecycle()
+        {
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, -1);
+            Interlocked.Exchange(ref _callFrameCacheState, CallFrameCacheIdle);
+            if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
+            {
+                TrimRetainedCallFrames();
+            }
         }
 
         /// <summary>
@@ -5773,7 +5812,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 CallStackItem frame = retained[i];
                 retained[i] = null;
-                CallStackItemPool.Return(frame);
+                CallStackItemPool.ReturnAlreadyReset(frame);
             }
         }
 
@@ -5871,37 +5910,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // Executing means the recycle runs inside this processor's own (finishing) entry
                 // on its thread, which already holds the cache.
                 retained = _retainedCallFrames;
-                count = _retainedCallFrameCount;
+                count = 0;
+                int handedOff = _retainedCallFrameCount;
                 _retainedCallFrames = null;
                 _retainedCallFrameCount = 0;
+
+                // Dead coroutine caches are already drained at the dead boundary, so displaced
+                // frames go straight back to the shared pool instead of being handed to the
+                // replacement processor. Doing this while the idle cache stays claimed also
+                // honors a concurrent trim request instead of leaving frames outside its view.
+                if (handedOff > 0 && retained != null)
+                {
+                    for (int i = 0; i < handedOff; i++)
+                    {
+                        CallStackItem frame = retained[i];
+                        retained[i] = null;
+                        CallStackItemPool.ReturnAlreadyReset(frame);
+                    }
+                }
+
+                Interlocked.Exchange(ref _callFrameCacheTrimRequested, 0);
             }
             finally
             {
                 if (previous == CallFrameCacheIdle)
                 {
                     Volatile.Write(ref _callFrameCacheState, CallFrameCacheIdle);
-                }
-            }
-
-            // Hand the frames over only from an idle cache. Recycling inside this processor's own
-            // entry (Executing) drains them instead, because a trim arriving after the handoff
-            // would leave its request on this processor, not on the one receiving the frames.
-            // A trim that found the idle cache claimed left a request; honor it the same way.
-            // The full fence pairs with the trimmer's.
-            if (
-                Interlocked.Exchange(ref _callFrameCacheTrimRequested, 0) != 0
-                || previous != CallFrameCacheIdle
-            )
-            {
-                // count aliases the receiving processor's field: hide the frames before returning
-                // them so an interrupted drain can only drop frames, never expose a null slot.
-                int handedOff = count;
-                count = 0;
-                for (int i = 0; i < handedOff; i++)
-                {
-                    CallStackItem frame = retained[i];
-                    retained[i] = null;
-                    CallStackItemPool.Return(frame);
                 }
             }
         }

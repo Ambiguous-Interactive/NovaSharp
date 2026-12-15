@@ -54,30 +54,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue RecycleCoroutine(Processor mainProcessor, Closure closure)
         {
-            if (HasPendingCloseHandlers())
+            AcquireCallFrameCacheForRecycle();
+            try
             {
-                throw new InvalidOperationException(
-                    "cannot recycle a coroutine with pending close handlers; call coroutine.close first"
-                );
+                if (HasPendingCloseHandlers())
+                {
+                    throw new InvalidOperationException(
+                        "cannot recycle a coroutine with pending close handlers; call coroutine.close first"
+                    );
+                }
+
+                // Clear the used parts of the stacks to prep for reuse
+                _valueStack.ClearUsed();
+                _executionStack.ClearUsed();
+                ClearBorrowedTupleBuffers();
+                _discardResumeResult = false;
+                _abortResetDuringUnwind = false;
+                _pendingResumeAbort = null;
+
+                // Create a new processor instance, recycling this one
+                Processor p = new(mainProcessor, this);
+
+                // Put the closure as first value on the stack, for future reference
+                // Use FromClosure to avoid allocation when the closure already has a cached LuaValue
+                p._valueStack.Push(LuaValue.FromClosure(closure));
+
+                // Return the coroutine handle
+                return LuaValue.NewCoroutine(new Coroutine(p));
             }
-
-            // Clear the used parts of the stacks to prep for reuse
-            _valueStack.ClearUsed();
-            _executionStack.ClearUsed();
-            ClearBorrowedTupleBuffers();
-            _discardResumeResult = false;
-            _abortResetDuringUnwind = false;
-            _pendingResumeAbort = null;
-
-            // Create a new processor instance, recycling this one
-            Processor p = new(mainProcessor, this);
-
-            // Put the closure as first value on the stack, for future reference
-            // Use FromClosure to avoid allocation when the closure already has a cached LuaValue
-            p._valueStack.Push(LuaValue.FromClosure(closure));
-
-            // Return the coroutine handle
-            return LuaValue.NewCoroutine(new Coroutine(p));
+            finally
+            {
+                ReleaseCallFrameCacheForRecycle();
+            }
         }
 
         private bool HasPendingCloseHandlers()
@@ -581,6 +589,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.ClearDeadRange();
                     }
 
+                    if (_state == CoroutineState.Dead)
+                    {
+                        // Finished coroutine handles can stay reachable in game code; return spare
+                        // frames to the shared pool instead of retaining them on a dead processor.
+                        DrainHeldCallFrameCache();
+                    }
+
                     LeaveProcessor();
                 }
             }
@@ -726,6 +741,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
                         _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
                         ClearBorrowedTupleBuffers();
+                        // Finished coroutine handles can stay reachable in game code; return spare
+                        // frames to the shared pool instead of retaining them on a dead processor.
+                        DrainHeldCallFrameCache();
                     }
 
                     // A close handler can throw a raw CLR exception before

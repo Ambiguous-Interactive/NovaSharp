@@ -413,7 +413,8 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Explicitly trims process-wide NovaSharp-owned shared pools and this engine's reclaimable cache metadata.
+        /// Explicitly trims process-wide NovaSharp-owned shared pools, this engine's reclaimable
+        /// cache metadata, and processor-local spare call-frame caches.
         /// </summary>
         public void TrimMemory(LuaMemoryTrimLevel level)
         {

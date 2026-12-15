@@ -171,6 +171,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             item.Reset();
+            ReturnAlreadyReset(item);
+        }
+
+        /// <summary>
+        /// Returns a <see cref="CallStackItem"/> whose fields and retained scope were already reset
+        /// to the pool without resetting it a second time.
+        /// </summary>
+        /// <param name="item">The already-reset item to return. May be null (no-op).</param>
+        /// <remarks>
+        /// The caller must exclusively own <paramref name="item"/>, and
+        /// <see cref="CallStackItem.Reset"/> must already have cleared its fields and retained
+        /// scope. Passing a live frame would leak Lua references into the shared pool.
+        /// </remarks>
+        internal static void ReturnAlreadyReset(CallStackItem item)
+        {
+            if (item == null)
+            {
+                return;
+            }
 
             int scopeBytes = GetRetainedLocalScopeBytes(item);
             int publishedIndex = -1;

@@ -138,15 +138,15 @@ Found 202 undocumented public/internal type declarations.
   - line 60: missing XML docs for `RecordLocalScopeRentalForTests()`
   - line 88: missing XML docs for `GetStatistics()`
   - line 93: missing XML docs for `Trim()`
-  - line 272: missing XML docs for `GetStatistics()`
-  - line 302: missing XML docs for `Trim()`
+  - line 291: missing XML docs for `GetStatistics()`
+  - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 693: missing XML docs for `CallLibraryFunction()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
-  - line 220: missing XML docs for `EnterProtectedClrCall()`
-  - line 225: missing XML docs for `LeaveProtectedClrCall()`
-  - line 927: missing XML docs for `class CoroutineSelfCloseException`
-  - line 929: missing XML docs for `CloseError`
+  - line 228: missing XML docs for `EnterProtectedClrCall()`
+  - line 233: missing XML docs for `LeaveProtectedClrCall()`
+  - line 945: missing XML docs for `class CoroutineSelfCloseException`
+  - line 947: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 58: missing XML docs for `Options`
   - line 59: missing XML docs for `Limit`
