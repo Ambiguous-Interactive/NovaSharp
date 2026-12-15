@@ -846,6 +846,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecTblInitI(i);
                         break;
                     case OpCode.Index:
+                        instructionPtr = ExecIndexBasic(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexN:
                     case OpCode.IndexL:
                         instructionPtr = ExecIndex(i, instructionPtr);
@@ -856,6 +863,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSet:
+                        instructionPtr = ExecIndexSetBasic(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexSetN:
                     case OpCode.IndexSetL:
                         instructionPtr = ExecIndexSet(i, instructionPtr);
@@ -1350,6 +1364,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecTblInitI(i);
                         break;
                     case OpCode.Index:
+                        instructionPtr = ExecIndexBasic(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexN:
                     case OpCode.IndexL:
                         instructionPtr = ExecIndex(i, instructionPtr);
@@ -1360,6 +1381,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSet:
+                        instructionPtr = ExecIndexSetBasic(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexSetN:
                     case OpCode.IndexSetL:
                         instructionPtr = ExecIndexSet(i, instructionPtr);
@@ -3262,18 +3290,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     );
                 }
 #endif
-                for (int index = 0; index < directCopyCount; index++)
+                int copyIndex = 0;
+                for (; copyIndex < directCopyCount; copyIndex++)
                 {
-                    scope[symbols[index].IndexValue].Assign(directArguments[index].ToScalar());
+                    scope[symbols[copyIndex].IndexValue]
+                        .Assign(directArguments[copyIndex].ToScalar());
                 }
 
-                for (; directCopyCount < fixedCount; directCopyCount++)
+                for (; copyIndex < fixedCount; copyIndex++)
                 {
-                    scope[symbols[directCopyCount].IndexValue].Assign(LuaValue.Nil);
+                    scope[symbols[copyIndex].IndexValue].Assign(LuaValue.Nil);
                 }
 
                 return;
             }
+
+            ExecArgsSlow(frame, in instruction, numargs);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsSlow(CallStackItem frame, in Instruction instruction, int numargs)
+        {
+            SymbolRef[] symbols = instruction.SymbolList;
+            ValueSlot[] scope = frame.LocalScope;
+            int lastIndex = symbols.Length - 1;
+            bool hasVarargs =
+                lastIndex >= 0 && symbols[lastIndex].NameValue == WellKnownSymbols.VARARGS;
+            int fixedCount = hasVarargs ? lastIndex : symbols.Length;
 
             // unpacks last tuple arguments to simplify a lot of code down under
             VmCallArguments argsList = CreateArgsViewForFunctionCall(numargs, 0);
@@ -3362,6 +3405,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue fn = _valueStack.Peek(argsCount);
             if (fn.Type != DataType.Function)
             {
+                if (fn.Type == DataType.ClrFunction)
+                {
+                    CheckSandboxCallStackDepth();
+                    return InternalExecCallClrFast(
+                        fn.Callback,
+                        argsCount,
+                        instructionPtr,
+                        callingSourceRef
+                    );
+                }
+
                 return InternalExecCall(
                     argsCount,
                     instructionPtr,
@@ -3384,6 +3438,95 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.Function = fn;
             _executionStack.Push(frame);
             return frame.DebugEntryPoint;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecCallClrFast(
+            CallbackFunction callback,
+            int argsCount,
+            int instructionPtr,
+            SourceRef callingSourceRef
+        )
+        {
+            CallStackItem frame = RentCallFrame();
+            frame.ClrFunction = callback;
+            frame.ReturnAddress = instructionPtr;
+            frame.CallingSourceRef = callingSourceRef;
+            frame.BasePointer = -1;
+            frame.ArgumentCount = argsCount;
+            frame.ErrorHandler = null;
+            frame.Continuation = null;
+            frame.SetErrorHandlerBeforeUnwind(default, hasHandler: false);
+            frame.Flags = default;
+            frame.DiscardResult = false;
+            _executionStack.Push(frame);
+
+            LuaValue ret;
+            try
+            {
+                if (callback.HasArgumentViewNoContextCallback)
+                {
+                    ret = callback.InvokeArgumentViewStack(
+                        _script,
+                        _valueStack,
+                        _valueStack.Count - argsCount,
+                        argsCount,
+                        isMethodCall: false
+                    );
+                }
+                else
+                {
+                    ScriptExecutionContext context = new(this, callback, callingSourceRef);
+                    if (callback.HasArgumentViewCallback)
+                    {
+                        ret = callback.InvokeArgumentViewStack(
+                            context,
+                            _valueStack,
+                            _valueStack.Count - argsCount,
+                            argsCount,
+                            isMethodCall: false
+                        );
+                    }
+                    else
+                    {
+                        ret = InvokeLegacyCallbackFromStack(
+                            callback,
+                            context,
+                            argsCount,
+                            isMethodCall: false
+                        );
+                    }
+                }
+            }
+            catch
+            {
+                ThrowPendingResumeAbort();
+                throw;
+            }
+
+            ThrowPendingResumeAbort();
+
+            _valueStack.RemoveLast(argsCount + 1);
+            frame.CallInputsConsumed = true;
+            if (ret.Type == DataType.YieldRequest)
+            {
+                ValidateCallYield(ret);
+            }
+
+            _valueStack.Push(ret);
+            ReturnCallFrame(_executionStack.Pop());
+
+            return InternalCheckForTailRequests(
+                instructionPtr,
+                allowTailCallFrameReuse: false,
+                returnFlags: default,
+                discardResult: false,
+                outerContinuation: null,
+                outerErrorHandler: null,
+                outerCannotYield: false,
+                outerUnwindHandler: default,
+                outerHasUnwindHandler: false
+            );
         }
 
         private int InternalExecCall(
@@ -5402,6 +5545,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             tbl.Table.InitNextKey(key, val);
         }
 
+        private int ExecIndexSetBasic(in Instruction i, int instructionPtr)
+        {
+            // stack: vals.. - base - index
+            int baseOffset = i.HasValue ? 0 : 1;
+            LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Peek();
+            LuaValue idx = originalIdx.ToScalar();
+            LuaValue obj = _valueStack.Peek(baseOffset).ToScalar();
+
+            if (obj.Type == DataType.Table)
+            {
+                LuaValue value = SelectResult(
+                    _valueStack.Peek(i.NumVal + baseOffset + 1),
+                    i.NumVal2
+                );
+                int stringKeyHash =
+                    i.HasValue && originalIdx.Type == DataType.String
+                        ? TableStorage.ComputeStringHash(originalIdx.String)
+                        : -1;
+
+                bool updated;
+                if (!i.HasValue && idx.IsInteger)
+                {
+                    long integerKey = idx.IntegerPayload;
+                    updated =
+                        integerKey >= 1
+                        && integerKey <= int.MaxValue
+                        && obj.Table.TrySetExistingIntegerValue((int)integerKey, value);
+                }
+                else
+                {
+                    updated = obj.Table.TrySetExistingValue(idx, value, stringKeyHash);
+                }
+
+                if (updated)
+                {
+                    if (baseOffset == 0)
+                    {
+                        _valueStack.RemoveLast();
+                    }
+                    else
+                    {
+                        _valueStack.RemoveLast(2);
+                    }
+
+                    return instructionPtr;
+                }
+            }
+
+            return ExecIndexSet(i, instructionPtr);
+        }
+
         private int ExecIndexSet(in Instruction i, int instructionPtr)
         {
             // stack: vals.. - base - index
@@ -5551,6 +5745,72 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.LoopInNewIndex();
         }
 
+        private int ExecIndexBasic(in Instruction i, int instructionPtr)
+        {
+            // stack: base - index
+            if (i.HasValue)
+            {
+                LuaValue obj = _valueStack.Peek().ToScalar();
+                if (obj.Type == DataType.Table)
+                {
+                    LuaValue idx = _code.GetValueAt(i.ValueIndex).ToScalar();
+                    LuaValue v;
+                    int stringKeyHash = i.NumVal2;
+                    if (stringKeyHash >= 0 && idx.Type == DataType.String)
+                    {
+                        if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                        {
+                            v = obj.Table.GetValue(idx);
+                        }
+                    }
+                    else
+                    {
+                        v = obj.Table.GetValue(idx);
+                    }
+
+                    if (!v.IsNil)
+                    {
+                        _valueStack.ReplaceTop(v);
+                        return instructionPtr;
+                    }
+                }
+
+                return ExecIndex(i, instructionPtr);
+            }
+
+            LuaValue stackIdx = _valueStack.Peek().ToScalar();
+            LuaValue baseObj = _valueStack.Peek(1).ToScalar();
+            if (baseObj.Type == DataType.Table)
+            {
+                LuaValue v;
+                if (stackIdx.IsInteger)
+                {
+                    long integerKey = stackIdx.IntegerPayload;
+                    if (integerKey >= 1 && integerKey <= int.MaxValue)
+                    {
+                        baseObj.Table.TryRawGet((int)integerKey, out v);
+                    }
+                    else
+                    {
+                        v = baseObj.Table.GetValue(stackIdx);
+                    }
+                }
+                else
+                {
+                    v = baseObj.Table.GetValue(stackIdx);
+                }
+
+                if (!v.IsNil)
+                {
+                    _valueStack.Set(1, v);
+                    _valueStack.RemoveLast(1);
+                    return instructionPtr;
+                }
+            }
+
+            return ExecIndex(i, instructionPtr);
+        }
+
         private int ExecIndex(in Instruction i, int instructionPtr)
         {
             // stack: base - index
@@ -5568,6 +5828,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
                     if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    {
+                        v = obj.Table.GetValue(idx);
+                    }
+                }
+                else if (idx.IsInteger)
+                {
+                    long integerIndex = idx.IntegerPayload;
+                    if (integerIndex >= 1 && integerIndex <= int.MaxValue)
+                    {
+                        obj.Table.TryRawGet((int)integerIndex, out v);
+                    }
+                    else
                     {
                         v = obj.Table.GetValue(idx);
                     }

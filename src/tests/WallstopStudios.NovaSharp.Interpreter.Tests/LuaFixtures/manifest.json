@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2236,
-  "novasharp_only": 532,
+  "total_snippets": 2237,
+  "novasharp_only": 533,
   "comparable": 1704,
   "by_version": {
     "5.1": 1111,
@@ -25052,6 +25052,14 @@
       "path": "CompilerDispatchFoldingTUnitTests/DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:236",
       "test": "CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "TableTUnitTests/ExistingIntegerEntryUpdateRejectsForeignScriptResource.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/TableTUnitTests.cs:248",
+      "test": "TableTUnitTests.ExistingIntegerEntryUpdateRejectsForeignScriptResource",
       "lua_versions": [],
       "novasharp_only": true,
       "expects_error": false

@@ -234,6 +234,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task ExistingIntegerEntryUpdateRejectsForeignScriptResource(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script scriptA = new Script(version, CoreModulePresets.Complete);
+            LuaValue foreignTable = LuaValue.NewTable(scriptA);
+
+            Script scriptB = new Script(version, CoreModulePresets.Complete);
+            scriptB.Globals["foreign"] = LuaValue.NewCallback((_, _) => foreignTable);
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                scriptB.DoString(
+                    @"local values = { 1 }
+values[1] = foreign()
+return values[1]"
+                )
+            );
+            await Assert
+                .That(exception.Message)
+                .Contains("different scripts")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task NewIndexReceivesForeignValueWithoutOwnershipError(
             LuaCompatibilityVersion version
         )

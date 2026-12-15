@@ -706,36 +706,64 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// <returns>The methods that should be registered for the built-in module.</returns>
         internal static MethodInfo[] SelectPreferredBuiltInModuleMethods(MethodInfo[] methods)
         {
-            bool[] processed = new bool[methods.Length];
-            bool[] excluded = new bool[methods.Length];
+            int count = methods.Length;
+            bool[] processed = new bool[count];
+            bool[] excluded = new bool[count];
+            bool[] isCallback = new bool[count];
+            string[][] namesByMethod = new string[count][];
+            LuaCompatibilityAttribute[] compatibilityByMethod = new LuaCompatibilityAttribute[
+                count
+            ];
 
-            for (int i = 0; i < methods.Length; i++)
+            for (int i = 0; i < count; i++)
             {
-                if (processed[i] || !IsModuleCallback(methods[i]))
+                MethodInfo method = methods[i];
+                NovaSharpModuleMethodAttribute attribute = method.IsStatic
+                    ? method.GetCustomAttribute<NovaSharpModuleMethodAttribute>()
+                    : null;
+                if (attribute == null)
+                {
+                    continue;
+                }
+
+                isCallback[i] = true;
+                namesByMethod[i] = GetModuleNames(attribute, method.Name);
+                compatibilityByMethod[i] = method.GetCustomAttribute<LuaCompatibilityAttribute>();
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (processed[i] || !isCallback[i])
                 {
                     continue;
                 }
 
                 MethodInfo method = methods[i];
-                NovaSharpModuleMethodAttribute attribute =
-                    method.GetCustomAttribute<NovaSharpModuleMethodAttribute>();
-                LuaCompatibilityAttribute compatibility =
-                    method.GetCustomAttribute<LuaCompatibilityAttribute>();
-                string[] names = GetModuleNames(attribute, method.Name);
+                string[] names = namesByMethod[i];
+                LuaCompatibilityAttribute compatibility = compatibilityByMethod[i];
                 int argumentViewCount = 0;
 
-                for (int j = i; j < methods.Length; j++)
+                for (int j = i; j < count; j++)
                 {
-                    MethodInfo candidate = methods[j];
                     if (
                         processed[j]
-                        || !IsSameBuiltInCallbackGroup(candidate, method.Name, names, compatibility)
+                        || !IsSameBuiltInCallbackGroup(
+                            methods[j],
+                            j,
+                            method.Name,
+                            names,
+                            compatibility,
+                            isCallback,
+                            namesByMethod,
+                            compatibilityByMethod
+                        )
                     )
                     {
                         continue;
                     }
 
                     processed[j] = true;
+                    MethodInfo candidate = methods[j];
                     if (
                         CallbackFunction.CheckArgumentViewNoContextCallbackSignature(
                             candidate,
@@ -768,14 +796,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
                 if (argumentViewCount == 0)
                 {
-                    for (int j = i; j < methods.Length; j++)
+                    for (int j = i; j < count; j++)
                     {
                         if (
                             IsSameBuiltInCallbackGroup(
                                 methods[j],
+                                j,
                                 method.Name,
                                 names,
-                                compatibility
+                                compatibility,
+                                isCallback,
+                                namesByMethod,
+                                compatibilityByMethod
                             ) && CallbackFunction.CheckLegacyCallbackSignature(methods[j], true)
                         )
                         {
@@ -785,8 +817,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 }
             }
 
-            List<MethodInfo> selected = new(methods.Length);
-            for (int i = 0; i < methods.Length; i++)
+            List<MethodInfo> selected = new(count);
+            for (int i = 0; i < count; i++)
             {
                 if (!excluded[i])
                 {
@@ -797,35 +829,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             return selected.ToArray();
         }
 
-        private static bool IsModuleCallback(MethodInfo method)
-        {
-            return method.IsStatic
-                && method.GetCustomAttribute<NovaSharpModuleMethodAttribute>() != null;
-        }
-
         private static bool IsSameBuiltInCallbackGroup(
             MethodInfo candidate,
+            int candidateIndex,
             string methodName,
             string[] names,
-            LuaCompatibilityAttribute compatibility
+            LuaCompatibilityAttribute compatibility,
+            bool[] isCallback,
+            string[][] namesByMethod,
+            LuaCompatibilityAttribute[] compatibilityByMethod
         )
         {
-            if (!IsModuleCallback(candidate) || candidate.Name != methodName)
+            if (
+                !isCallback[candidateIndex]
+                || candidate.Name != methodName
+                || !HaveSameNames(names, namesByMethod[candidateIndex])
+            )
             {
                 return false;
             }
 
-            NovaSharpModuleMethodAttribute candidateAttribute =
-                candidate.GetCustomAttribute<NovaSharpModuleMethodAttribute>();
-            string[] candidateNames = GetModuleNames(candidateAttribute, candidate.Name);
-            if (!HaveSameNames(names, candidateNames))
-            {
-                return false;
-            }
-
-            LuaCompatibilityAttribute candidateCompatibility =
-                candidate.GetCustomAttribute<LuaCompatibilityAttribute>();
-            return HaveSameCompatibility(compatibility, candidateCompatibility);
+            return HaveSameCompatibility(compatibility, compatibilityByMethod[candidateIndex]);
         }
 
         private static bool HaveSameNames(string[] left, string[] right)

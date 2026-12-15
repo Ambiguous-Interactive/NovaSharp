@@ -308,6 +308,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// value is nil, leaves the store unchanged and reports <c>false</c> so Lua's
         /// <c>__newindex</c> path can run.
         /// </returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TrySetIntExisting(int key, LuaValue value, out LuaValue previous)
         {
             LuaValue[] array = _array;
