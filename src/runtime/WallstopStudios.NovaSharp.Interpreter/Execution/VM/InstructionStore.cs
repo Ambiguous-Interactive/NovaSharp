@@ -29,14 +29,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// Compilation appends instructions into fixed-size pages so a large chunk never copies the
     /// instructions already emitted. Before the first execution the store compacts those pages
     /// into one contiguous array, releasing the pages, so the dispatch loop fetches directly from
-    /// a single array. Appends after that grow the contiguous array. Refs returned by
+    /// a single array. Appends after that grow the contiguous array. If growing that array fails,
+    /// the existing array becomes an immutable prefix and later instructions continue in pages,
+    /// keeping the whole-store fast path free of a range check. Refs returned by
     /// <see cref="Append"/> remain valid for the lifetime of the chunk while it is still paged;
     /// once compacted, callers must consume the ref before the next append.
     /// </remarks>
     internal sealed class InstructionStore : IEnumerable<Instruction>
     {
         private const int PageShift = 3;
-        private const int PageSize = 1 << PageShift;
+
+        /// <summary>
+        /// Number of instructions stored in each instruction page.
+        /// </summary>
+        internal const int PageSize = 1 << PageShift;
+
+        /// <summary>
+        /// Initial capacity of the page-directory array.
+        /// </summary>
+        internal const int InitialPageDirectoryLength = 8;
+
         private const int PageMask = PageSize - 1;
 
         /// <summary>
@@ -53,6 +65,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _pageCount;
         private int _count;
         private Instruction[] _flat;
+        private Instruction[] _flatPrefix;
         private bool _pagedOnly;
         private readonly object _executionLock = new();
 
@@ -68,9 +81,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Gets the contiguous execution array, or <c>null</c> until compaction succeeds or
         /// when execution remains on the paged fallback. After a later growth-allocation
-        /// failure this prefix stays live and appended instructions continue in pages.
+        /// failure the retained flat prefix is exposed here while appended instructions
+        /// continue in pages.
         /// </summary>
-        internal Instruction[] Flat => _flat;
+        internal Instruction[] Flat => _flat ?? _flatPrefix;
 
         /// <summary>
         /// Disables compaction for a test so execution exercises the paged fallback path.
@@ -175,23 +189,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private ref Instruction ResolveStorage(int index)
         {
+            // _flat always covers the whole instruction stream when present; the segmented
+            // fallback moves its retained prefix off _flat so the hot path needs no range check.
             Instruction[] flat = _flat;
             if (flat != null)
             {
-                if ((uint)index < (uint)flat.Length)
-                {
-                    return ref flat[index];
-                }
-
-                return ref GetPagedInstruction(index - flat.Length);
+                return ref flat[index];
             }
 
-            return ref GetPagedInstruction(index);
+            return ref ResolvePagedStorage(index);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private ref Instruction GetPagedInstruction(int index)
+        private ref Instruction ResolvePagedStorage(int index)
         {
+            Instruction[] prefix = _flatPrefix;
+            if (prefix != null)
+            {
+                if ((uint)index < (uint)prefix.Length)
+                {
+                    return ref prefix[index];
+                }
+
+                index -= prefix.Length;
+            }
+
             Instruction[][] pages = _pages;
             if (pages == null)
             {
@@ -223,34 +245,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Instruction[] flat = _flat;
             if (flat != null)
             {
-                if (!_pagedOnly)
-                {
-                    if ((uint)index < (uint)flat.Length)
-                    {
-                        return ref flat[index];
-                    }
-
-                    int required = index + 1;
-                    int capacity = flat.Length == 0 ? 16 : flat.Length * 2;
-                    if (capacity < required)
-                    {
-                        capacity = required;
-                    }
-
-                    if (!FailFlatGrowthForTests && TryGrowFlat(ref flat, capacity))
-                    {
-                        Volatile.Write(ref _flat, flat);
-                        return ref flat[index];
-                    }
-
-                    _pagedOnly = true;
-                }
-                else if ((uint)index < (uint)flat.Length)
+                if ((uint)index < (uint)flat.Length)
                 {
                     return ref flat[index];
                 }
 
+                int required = index + 1;
+                int capacity = flat.Length == 0 ? 16 : flat.Length * 2;
+                if (capacity < required)
+                {
+                    capacity = required;
+                }
+
+                if (!FailFlatGrowthForTests && TryGrowFlat(ref flat, capacity))
+                {
+                    Volatile.Write(ref _flat, flat);
+                    return ref flat[index];
+                }
+
+                // Keep the old flat array as the immutable prefix without copying it,
+                // then append later instructions into pages. Clearing _flat preserves
+                // the invariant that a non-null _flat covers the entire stream.
+                Volatile.Write(ref _flatPrefix, flat);
+                Volatile.Write(ref _pagedOnly, true);
+                Volatile.Write(ref _flat, null);
                 return ref GetSegmentedAppendSlot(index, flat.Length);
+            }
+
+            Instruction[] prefix = _flatPrefix;
+            if (prefix != null)
+            {
+                return ref GetSegmentedAppendSlot(index, prefix.Length);
             }
 
             return ref GetPagedAppendSlot(index);
@@ -365,6 +390,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 bytes += (long)flat.Length * InstructionSizeBytes;
             }
 
+            Instruction[] prefix = _flatPrefix;
+            if (prefix != null)
+            {
+                bytes += (long)prefix.Length * InstructionSizeBytes;
+            }
+
             bytes += (long)_pageCount * PageSize * InstructionSizeBytes;
             if (_pages != null)
             {
@@ -383,7 +414,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (_pages == null)
             {
-                _pages = new Instruction[8][];
+                _pages = new Instruction[InitialPageDirectoryLength][];
             }
 
             if (page >= _pages.Length)
@@ -399,7 +430,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (_valuePages == null)
             {
-                _valuePages = new InstructionValue[8][];
+                _valuePages = new InstructionValue[InitialPageDirectoryLength][];
             }
 
             if (page >= _valuePages.Length)

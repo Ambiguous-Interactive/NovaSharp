@@ -20,6 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class ByteCodeTUnitTests
     {
@@ -729,10 +730,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         /// <summary>
-        /// Guards the compact-instruction budget: the old class cost 88 bytes per instruction on
-        /// a 64-bit runtime. The value layout plus literal pool must stay within 60% of the old
-        /// class storage so <c>Large</c> cold loads shrink by at least 40%, and the platform
-        /// size estimate used by memory statistics must match the runtime layout.
+        /// Guards the compact-instruction budget: the old reference-type Instruction objects
+        /// cost 88 bytes each on a 64-bit runtime. The value layout plus literal pool must stay
+        /// within 60% of that old layout so <c>Large</c> cold loads shrink by at least 40%, and
+        /// the platform size estimate used by memory statistics must match the runtime layout.
         /// </summary>
         [global::TUnit.Core.Test]
         public async Task InstructionStorageStaysWithinFortyEightBytes()
@@ -901,6 +902,67 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .ConfigureAwait(false);
         }
 
+        private const int SegmentedInstructionStorageFixtureResult = 272;
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task SegmentedInstructionStoragePreservesDynamicChunks(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            InstructionStore code = script.GetByteCodeForTests().Code;
+            code.FailFlatGrowthForTests = true;
+
+            LuaValue result = script.DoString(
+                @"
+local results = {}
+for i = 1, 6 do
+    local source = ""local a, b = ...; return a * 10 + b""
+    local loader = _VERSION == ""Lua 5.1"" and loadstring or load
+    results[#results + 1] = assert(loader(source))(i, i + 1)
+end
+
+local function total(values)
+    local sum = 0
+    for index = 1, #values do
+        sum = sum + values[index]
+    end
+    return sum
+end
+
+local function downto(n)
+    if n == 0 then
+        return 0
+    end
+    return n + downto(n - 1)
+end
+
+local dynamic = 0
+for i = 1, 4 do
+    local loader = _VERSION == ""Lua 5.1"" and loadstring or load
+    local factory = assert(loader(""return function(value) return value * 2 end""))
+    dynamic = dynamic + factory()(i)
+end
+
+local answer = total(results) + downto(5) + dynamic
+print(answer)
+return answer
+"
+            );
+
+            await Assert
+                .That(result.AsInteger())
+                .IsEqualTo(SegmentedInstructionStorageFixtureResult)
+                .ConfigureAwait(false);
+            await Assert.That(code.Flat).IsNotNull().ConfigureAwait(false);
+            await Assert.That(code.Flat.Length).IsLessThan(code.Count).ConfigureAwait(false);
+
+            LuaValue appended = script.LoadString("return 7").Function.Call();
+            await Assert.That(appended.AsInteger()).IsEqualTo(7).ConfigureAwait(false);
+            await Assert.That(code.Flat.Length).IsLessThan(code.Count).ConfigureAwait(false);
+        }
+
         [global::TUnit.Core.Test]
         public async Task InstructionStoreCompactsForExecutionAndGrowsOnAppend()
         {
@@ -963,6 +1025,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             growthStore.PrepareForExecution();
             Instruction[] growthFlat = growthStore.Flat;
+            long compactedBytes = growthStore.GetEstimatedRetainedBytes();
             growthStore.FailFlatGrowthForTests = true;
             AppendInstructionForTests(growthStore, OpCode.Debug, 100);
             AppendInstructionForTests(growthStore, OpCode.Debug, 101);
@@ -970,6 +1033,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert
                 .That(growthStore.Flat.Length)
                 .IsEqualTo(initialCount)
+                .ConfigureAwait(false);
+            long expectedTailBytes =
+                (long)InstructionStore.PageSize * InstructionStore.InstructionSizeBytes
+                + ((long)InstructionStore.InitialPageDirectoryLength * IntPtr.Size);
+            await Assert
+                .That(growthStore.GetEstimatedRetainedBytes())
+                .IsEqualTo(compactedBytes + expectedTailBytes)
                 .ConfigureAwait(false);
             await Assert.That(growthStore.Count).IsEqualTo(initialCount + 2).ConfigureAwait(false);
             await Assert.That(growthStore[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
