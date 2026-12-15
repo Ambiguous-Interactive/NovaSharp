@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System;
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Compatibility;
     using DataStructs;
@@ -127,6 +128,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Gets the integral key from a double.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetIntegralKey(double d)
         {
             int v = ((int)d);
@@ -302,6 +304,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isConstructorField = false
         )
         {
+            if (
+                !isConstructorField
+                && _constructorArrayLength == 0
+                && !_containsNilEntries
+                && !value.IsNil
+            )
+            {
+                if (_owner?.AllocationTracker != null)
+                {
+                    SyncTrackedMemory();
+                }
+
+                if (isNumber && (!hadPrevious || previous.IsNilOrNan()))
+                {
+                    if (appendKey >= 0)
+                    {
+                        bool hasNext = _storage.TryGetInt(appendKey + 1, out LuaValue next);
+                        if (_cachedLength >= 0 && (!hasNext || next.IsNil))
+                        {
+                            _cachedLength += 1;
+                        }
+                        else
+                        {
+                            _cachedLength = -1;
+                        }
+                    }
+                    else
+                    {
+                        _cachedLength = -1;
+                    }
+                }
+
+                return;
+            }
+
             bool writesNilToMissingKey = value.IsNil && (!hadPrevious || previous.IsNil);
             bool targetsConstructorArrayField =
                 !isConstructorField
@@ -488,6 +525,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Updates an existing non-nil integer-keyed table entry on the VM's raw-write fast path.
+        /// </summary>
+        internal bool TrySetExistingIntegerValue(int key, LuaValue value)
+        {
+            bool valueNeedsOwnershipCheck = NeedsOwnershipCheck(value);
+            if (valueNeedsOwnershipCheck && !HasExistingIntEntry(key))
+            {
+                return false;
+            }
+
+            if (valueNeedsOwnershipCheck)
+            {
+                this.CheckScriptOwnership(value);
+            }
+
+            if (_storage.TrySetIntExisting(key, value, out LuaValue previous))
+            {
+                if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)
+                {
+                    if (_owner?.AllocationTracker != null)
+                    {
+                        SyncTrackedMemory();
+                    }
+
+                    if (previous.IsNilOrNan())
+                    {
+                        _cachedLength = -1;
+                    }
+
+                    return true;
+                }
+
+                CompleteExistingIntegerWrite(key, previous, value);
+                return true;
+            }
+
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CompleteExistingIntegerWrite(int key, LuaValue previous, LuaValue value)
+        {
+            OnEntryWritten(true, previous, value, true, key, -1);
+        }
+
+        /// <summary>
         /// Updates an existing non-nil table entry, reusing the hash of a compiled string-key
         /// instruction when one is available.
         /// </summary>
@@ -590,7 +673,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private static bool NeedsOwnershipCheck(LuaValue value)
         {
-            return value.Type == DataType.Tuple || value.ScriptPrivateResource != null;
+            DataType type = value.Type;
+            if (type <= DataType.String)
+            {
+                return false;
+            }
+
+            if (type == DataType.Tuple)
+            {
+                return true;
+            }
+
+            return value.ScriptPrivateResource != null;
         }
 
         private bool HasExistingStringEntry(string key, int stringKeyHash)
@@ -768,6 +862,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         /// <param name="key">The key.</param>
         /// <param name="value">The stored value, or nil when the key is absent.</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryRawGet(int key, out LuaValue value)
         {
             return key > 0
@@ -789,10 +884,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     return TryRawGet(key.String, out value);
                 case DataType.Number:
                 {
+                    if (key.IsInteger)
+                    {
+                        long integerKey = key.IntegerPayload;
+                        if (integerKey >= 1 && integerKey <= int.MaxValue)
+                        {
+                            return _storage.TryGetInt((int)integerKey, out value);
+                        }
+                    }
+
                     int index = GetIntegralKey(key.Number);
                     if (index > 0)
                     {
-                        return TryRawGet(index, out value);
+                        return _storage.TryGetInt(index, out value);
                     }
 
                     key = NormalizeNumericHashKey(key);

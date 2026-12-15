@@ -218,6 +218,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         /// <summary>
         /// Removes a number of elements from the top, zeroing the slots for GC friendliness.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void RemoveLast(int cnt = 1)
         {
             if (cnt <= 0)
