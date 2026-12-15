@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System;
     using System.Collections.Generic;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -16,6 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -204,6 +206,53 @@ return b"
                 .That(string.Join("\n", debuggerOutput))
                 .IsEqualTo(expected)
                 .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            using ManualResetEventSlim callbackEntered = new(false);
+            using ManualResetEventSlim attachCompleted = new(false);
+            int callbackCount = 0;
+            script.Globals["probe"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    if (Interlocked.Increment(ref callbackCount) == 1)
+                    {
+                        callbackEntered.Set();
+                        attachCompleted.Wait(TimeSpan.FromSeconds(10));
+                    }
+
+                    return LuaValue.FromInteger(1);
+                }
+            );
+
+            Task<LuaValue> run = Task.Run(() =>
+                script.DoString(
+                    @"local sum = 0
+for i = 1, 64 do
+    sum = sum + probe()
+end
+return sum"
+                )
+            );
+
+            using (DeferredActionScope.Run(() => attachCompleted.Set()))
+            {
+                bool entered = callbackEntered.Wait(TimeSpan.FromSeconds(10));
+                await Assert.That(entered).IsTrue().ConfigureAwait(false);
+                script.AttachDebugger(debugger);
+            }
+
+            LuaValue result = await run.ConfigureAwait(false);
+            await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(callbackCount).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
         }
 
         [Test]

@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2235,
-  "novasharp_only": 531,
+  "total_snippets": 2236,
+  "novasharp_only": 532,
   "comparable": 1704,
   "by_version": {
     "5.1": 1111,
@@ -25044,6 +25044,14 @@
       "path": "CompilerDispatchFoldingTUnitTests/DebuggerAttachedFromIndexMetamethodCallbackSwitchesToInstrumentedLoop.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:232",
       "test": "CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromIndexMetamethodCallbackSwitchesToInstrumentedLoop",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "CompilerDispatchFoldingTUnitTests/DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:235",
+      "test": "CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop",
       "lua_versions": [],
       "novasharp_only": true,
       "expects_error": false

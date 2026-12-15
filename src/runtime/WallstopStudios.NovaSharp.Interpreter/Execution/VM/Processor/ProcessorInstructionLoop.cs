@@ -414,21 +414,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             // Dispatch-only variant: no debugger is attached and no sandbox/auto-yield
             // accounting is active, so the per-instruction instrumentation is absent.
-            // A same-thread host callback can still attach a debugger, and another thread
-            // can attach one while a loop is running; re-check after host-capable
-            // operations and branch boundaries and hand off to the instrumented loop
-            // before the next instruction. This switch must stay semantically identical
-            // to the instrumented loop; normal execution exercises this path and
-            // sandbox/debugger tests cover the instrumented one.
+            // A same-thread host callback can still attach a debugger; re-check at each
+            // dispatch boundary and hand off to the instrumented loop when that happens.
+            // This switch must stay semantically identical to the instrumented loop;
+            // normal execution exercises this path and sandbox/debugger tests cover the
+            // instrumented one.
             switchToInstrumented = false;
-            if (_debug.DebuggerAttached != null)
-            {
-                switchToInstrumented = true;
-                return LuaValue.Nil;
-            }
 
             while (true)
             {
+                if (_debug.DebuggerAttached != null)
+                {
+                    switchToInstrumented = true;
+                    return LuaValue.Nil;
+                }
+
                 ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
 
                 ++instructionPtr;
@@ -437,7 +437,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     case OpCode.Nop:
                     case OpCode.Debug:
-                        continue;
+                        break;
                     case OpCode.Meta:
                         // Every closure call enters at its Meta instruction, which only
                         // carries reflection/debug metadata for the function that follows.
@@ -462,19 +462,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             );
                         }
 
-                        continue;
+                        break;
                     case OpCode.Pop:
                         _valueStack.RemoveLast(i.NumVal);
-                        continue;
+                        break;
                     case OpCode.Copy:
                         _valueStack.Push(_valueStack.Peek(i.NumVal));
-                        continue;
+                        break;
                     case OpCode.Swap:
                         ExecSwap(i);
-                        continue;
+                        break;
                     case OpCode.Literal:
                         _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
-                        continue;
+                        break;
                     case OpCode.Add:
                         instructionPtr = ExecAdd(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -668,10 +668,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.Scalar:
                         _valueStack.Push(_valueStack.Pop().ToScalar());
-                        continue;
+                        break;
                     case OpCode.Not:
                         ExecNot(i);
-                        continue;
+                        break;
                     case OpCode.ShiftLeft:
                         instructionPtr = ExecShiftLeft(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -690,7 +690,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.CNot:
                         ExecCNot(i);
-                        continue;
+                        break;
                     case OpCode.JfOrPop:
                     case OpCode.JtOrPop:
                         instructionPtr = ExecShortCircuitingOperator(i, instructionPtr);
@@ -733,7 +733,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.MkTuple:
                         ExecMkTuple(i);
-                        continue;
+                        break;
                     case OpCode.Enter:
                         ExecEnter(i, instructionPtr);
                         break;
@@ -748,7 +748,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.Closure:
                         ExecClosure(i);
-                        continue;
+                        break;
                     case OpCode.BeginFn:
                         instructionPtr = ExecBeginFnAndFusedArgs(
                             in i,
@@ -756,15 +756,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             code,
                             trackInstructionBudget: false
                         );
-                        continue;
+                        break;
                     case OpCode.ToBool:
                         _valueStack.Push(
                             LuaValue.FromBoolean(_valueStack.Pop().ToScalar().CastToBool())
                         );
-                        continue;
+                        break;
                     case OpCode.Args:
                         ExecArgs(i);
-                        continue;
+                        break;
                     case OpCode.Ret:
                         if (TryFastReturn(i, out int fastReturnPoint))
                         {
@@ -810,7 +810,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             _valueStack.Push(LuaValue.NewPrimeTable());
                         }
 
-                        continue;
+                        break;
                     case OpCode.IterPrep:
                         ExecIterPrep(i);
                         break;
@@ -829,22 +829,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ValueSlot[] scope = _executionStack.Peek().LocalScope;
                         int index = i.Symbol.IndexValue;
                         _valueStack.Push(scope[index].Value);
-                        continue;
+                        break;
                     case OpCode.UpValue:
                         _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
-                        continue;
+                        break;
                     case OpCode.StoreUpv:
                         ExecStoreUpv(i);
-                        continue;
+                        break;
                     case OpCode.StoreLcl:
                         ExecStoreLcl(i);
                         break;
                     case OpCode.TblInitN:
                         ExecTblInitN(i);
-                        continue;
+                        break;
                     case OpCode.TblInitI:
                         ExecTblInitI(i);
-                        continue;
+                        break;
                     case OpCode.Index:
                     case OpCode.IndexN:
                     case OpCode.IndexL:
@@ -873,12 +873,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         throw new NotImplementedException(
                             ZString.Concat("Execution for ", i.OpCode, " not implemented yet!")
                         );
-                }
-
-                if (_debug.DebuggerAttached != null)
-                {
-                    switchToInstrumented = true;
-                    return LuaValue.Nil;
                 }
             }
 
