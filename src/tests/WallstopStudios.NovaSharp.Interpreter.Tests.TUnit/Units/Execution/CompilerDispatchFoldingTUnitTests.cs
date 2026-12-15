@@ -162,6 +162,81 @@ return b"
 
         [Test]
         [AllLuaVersions]
+        public async Task HotPathFallbacksMatchAcrossDispatchModes(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            string expected = version
+                is LuaCompatibilityVersion.Lua54
+                    or LuaCompatibilityVersion.Lua55
+                ? "3|true|15|12|17|false|3|9|true|41|3|3|11|11|nil|12|true|11|second,first|1,2,3"
+                : "3|true|15|12|17|false|3|9|true|41|3|3|11|11|nil|12|true|11";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerAttachedFromIndexMetamethodCallbackSwitchesToInstrumentedLoop(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            int attachCount = 0;
+            script.Globals["index_callback"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    attachCount++;
+                    script.AttachDebugger(debugger);
+                    return LuaValue.FromInteger(42);
+                }
+            );
+
+            LuaValue result = script.DoString(
+                @"local target = setmetatable({}, { __index = index_callback })
+local value = target.missing
+return value"
+            );
+
+            await Assert.That(attachCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task DebuggerAttachedFromHostCallbackSwitchesToInstrumentedLoop(
             LuaCompatibilityVersion version
         )
