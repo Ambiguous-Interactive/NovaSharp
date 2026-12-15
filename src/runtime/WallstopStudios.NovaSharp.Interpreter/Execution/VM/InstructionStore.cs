@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System.Collections;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
+    using System.Threading;
     using global::NovaSharp;
     using Debugging;
 
@@ -22,13 +23,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     }
 
     /// <summary>
-    /// Growth-free, paged storage for a chunk's instructions and literal operands.
+    /// Storage for a chunk's instructions and literal operands.
     /// </summary>
     /// <remarks>
-    /// Instructions are value types. Appending allocates fixed-size pages instead of growing one
-    /// contiguous buffer, so a large chunk never copies the instructions already emitted and the
-    /// runtime keeps them in dense arrays. Pages are never resized or released, which keeps the
-    /// refs returned by <see cref="Append"/> valid for the lifetime of the chunk.
+    /// Compilation appends instructions into fixed-size pages so a large chunk never copies the
+    /// instructions already emitted. Before the first execution the store compacts those pages
+    /// into one contiguous array, releasing the pages, so the dispatch loop fetches directly from
+    /// a single array. Appends after that grow the contiguous array. Refs returned by
+    /// <see cref="Append"/> remain valid for the lifetime of the chunk while it is still paged;
+    /// once compacted, callers must consume the ref before the next append.
     /// </remarks>
     internal sealed class InstructionStore : IEnumerable<Instruction>
     {
@@ -49,6 +52,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private Instruction[][] _pages;
         private int _pageCount;
         private int _count;
+        private Instruction[] _flat;
+        private readonly object _executionLock = new();
 
         private InstructionValue[][] _valuePages;
         private int _valuePageCount;
@@ -58,6 +63,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Gets the number of emitted instructions.
         /// </summary>
         internal int Count => _count;
+
+        /// <summary>
+        /// Gets the contiguous execution array, or <c>null</c> until the first execution.
+        /// </summary>
+        internal Instruction[] Flat => _flat;
+
+        /// <summary>
+        /// Compacts the paged instruction storage into one contiguous array for the dispatch
+        /// loop. Executed once per chunk; later appends grow the contiguous array directly.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void PrepareForExecution()
+        {
+            if (Volatile.Read(ref _flat) != null)
+            {
+                return;
+            }
+
+            PrepareForExecutionSlow();
+        }
+
+        private void PrepareForExecutionSlow()
+        {
+            lock (_executionLock)
+            {
+                if (_flat != null)
+                {
+                    return;
+                }
+
+                Instruction[] flat =
+                    _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
+
+                for (int index = 0; index < _count; index++)
+                {
+                    flat[index] = _pages[index >> PageShift][index & PageMask];
+                }
+
+                Volatile.Write(ref _flat, flat);
+                _pages = null;
+                _pageCount = 0;
+            }
+        }
 
         /// <summary>
         /// Gets a read-only reference to the instruction at the specified index.
@@ -72,7 +120,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     throw new ArgumentOutOfRangeException(nameof(index));
                 }
 
-                return ref _pages[index >> PageShift][index & PageMask];
+                return ref ResolveStorage(index);
             }
         }
 
@@ -87,29 +135,78 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            return ref _pages[index >> PageShift][index & PageMask];
+            return ref ResolveStorage(index);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private ref Instruction ResolveStorage(int index)
+        {
+            Instruction[] flat = _flat;
+            if (flat != null)
+            {
+                return ref flat[index];
+            }
+
+            Instruction[][] pages = _pages;
+            if (pages == null)
+            {
+                flat = Volatile.Read(ref _flat);
+                if (flat == null)
+                {
+                    throw new InvalidOperationException("Instruction storage is unavailable.");
+                }
+
+                return ref flat[index];
+            }
+
+            return ref pages[index >> PageShift][index & PageMask];
         }
 
         /// <summary>
         /// Appends an instruction initialized with the supplied source reference and returns a
-        /// stable reference to its storage.
+        /// reference to its storage for immediate initialization. The reference remains valid for
+        /// the chunk lifetime while the store is paged; after execution compaction, callers must
+        /// consume it before the next append.
         /// </summary>
         internal ref Instruction Append(SourceRef sourceRef)
         {
             int index = _count;
-            int page = index >> PageShift;
-
-            if (page >= _pageCount)
-            {
-                EnsurePage(page);
-            }
-
-            ref Instruction instruction = ref _pages[page][index & PageMask];
+            ref Instruction instruction = ref GetAppendSlot(index);
             instruction = default;
             instruction.ValueIndex = -1;
             instruction.SourceCodeRef = sourceRef;
             _count = index + 1;
             return ref instruction;
+        }
+
+        private ref Instruction GetAppendSlot(int index)
+        {
+            Instruction[] flat = _flat;
+            if (flat != null)
+            {
+                if ((uint)index >= (uint)flat.Length)
+                {
+                    int required = index + 1;
+                    int capacity = flat.Length == 0 ? 16 : flat.Length * 2;
+                    if (capacity < required)
+                    {
+                        capacity = required;
+                    }
+
+                    Array.Resize(ref flat, capacity);
+                    Volatile.Write(ref _flat, flat);
+                }
+
+                return ref flat[index];
+            }
+
+            int page = index >> PageShift;
+            if (page >= _pageCount)
+            {
+                EnsurePage(page);
+            }
+
+            return ref _pages[page][index & PageMask];
         }
 
         /// <summary>
@@ -178,13 +275,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal long GetEstimatedRetainedBytes()
         {
-            long bytes = (long)_pageCount * PageSize * InstructionSizeBytes;
-            bytes += (long)_valuePageCount * PageSize * ValueSizeBytes;
-            if (_pages != null)
+            long bytes = 0;
+            Instruction[] flat = _flat;
+            if (flat != null)
             {
-                bytes += (long)_pages.Length * IntPtr.Size;
+                bytes += (long)flat.Length * InstructionSizeBytes;
+            }
+            else
+            {
+                bytes += (long)_pageCount * PageSize * InstructionSizeBytes;
+                if (_pages != null)
+                {
+                    bytes += (long)_pages.Length * IntPtr.Size;
+                }
             }
 
+            bytes += (long)_valuePageCount * PageSize * ValueSizeBytes;
             if (_valuePages != null)
             {
                 bytes += (long)_valuePages.Length * IntPtr.Size;

@@ -26,7 +26,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal class ByteCode : RefIdObject
     {
         /// <summary>
-        /// Gets the ordered paged storage of instructions produced for the chunk.
+        /// Gets the ordered instruction storage produced for the chunk.
         /// </summary>
         public InstructionStore Code { get; } = new();
 

@@ -17,6 +17,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     internal sealed class ByteCodeTUnitTests
@@ -822,6 +824,94 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .ConfigureAwait(false);
             await Assert.That(store[0].NumVal).IsEqualTo(42).ConfigureAwait(false);
             await Assert.That(allocated).IsLessThan(measuredCount * 88).ConfigureAwait(false);
+        }
+
+        private const int FlatInstructionStorageFixtureResult = 111;
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task FlatInstructionStoragePreservesExecution(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = LuaFixtureHelper
+                .ForCallingTest<ByteCodeTUnitTests>()
+                .RunFixture(script);
+
+            InstructionStore code = script.GetByteCodeForTests().Code;
+            await Assert
+                .That(result.AsInteger())
+                .IsEqualTo(FlatInstructionStorageFixtureResult)
+                .ConfigureAwait(false);
+            await Assert.That(code.Flat).IsNotNull().ConfigureAwait(false);
+            int countBeforeAppend = code.Count;
+
+            LuaValue appended = script.LoadString("return 7").Function.Call();
+            await Assert.That(appended.AsInteger()).IsEqualTo(7).ConfigureAwait(false);
+            await Assert.That(code.Count).IsGreaterThan(countBeforeAppend).ConfigureAwait(false);
+            await Assert.That(code.Flat).IsNotNull().ConfigureAwait(false);
+            await Assert
+                .That(code.Flat.Length)
+                .IsGreaterThanOrEqualTo(code.Count)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task InstructionStoreCompactsForExecutionAndGrowsOnAppend()
+        {
+            InstructionStore store = new();
+            const int initialCount = 32;
+            for (int i = 0; i < initialCount; i++)
+            {
+                AppendInstructionForTests(store, OpCode.Nop, i);
+            }
+
+            store.PrepareForExecution();
+
+            Instruction[] firstFlat = store.Flat;
+            await Assert.That(firstFlat).IsNotNull().ConfigureAwait(false);
+            await Assert.That(firstFlat.Length).IsEqualTo(initialCount).ConfigureAwait(false);
+            for (int i = 0; i < initialCount; i++)
+            {
+                await Assert.That(store[i].NumVal).IsEqualTo(i).ConfigureAwait(false);
+            }
+
+            store.PrepareForExecution();
+            await Assert.That(store.Flat).IsSameReferenceAs(firstFlat).ConfigureAwait(false);
+
+            store.GetReference(5).NumVal = 555;
+            await Assert.That(store[5].NumVal).IsEqualTo(555).ConfigureAwait(false);
+
+            for (int i = initialCount; i < 100; i++)
+            {
+                AppendInstructionForTests(store, OpCode.Debug, i);
+            }
+
+            await Assert.That(store.Count).IsEqualTo(100).ConfigureAwait(false);
+            await Assert.That(store.Flat.Length).IsGreaterThanOrEqualTo(100).ConfigureAwait(false);
+            await Assert.That(store[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(store[5].NumVal).IsEqualTo(555).ConfigureAwait(false);
+            await Assert.That(store[99].NumVal).IsEqualTo(99).ConfigureAwait(false);
+            await Assert.That(store[99].OpCode).IsEqualTo(OpCode.Debug).ConfigureAwait(false);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _ = store[store.Count];
+            });
+        }
+
+        private static void AppendInstructionForTests(
+            InstructionStore store,
+            OpCode opCode,
+            int numVal
+        )
+        {
+            ref Instruction instruction = ref store.Append(sourceRef: null);
+            instruction.OpCode = opCode;
+            instruction.NumVal = numVal;
         }
     }
 }
