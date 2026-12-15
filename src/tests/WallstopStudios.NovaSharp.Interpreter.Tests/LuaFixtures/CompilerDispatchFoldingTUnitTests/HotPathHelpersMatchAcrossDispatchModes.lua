@@ -107,6 +107,10 @@ array[stringKey] = 12
 rec(array[stringKey])
 array[stringKey] = 13
 rec(array[stringKey])
+local missingNumber = #"abcd"
+rec(array[missingNumber] == nil)
+local absentKey = "absent"
+rec(array[absentKey] == nil)
 
 -- Missing key __newindex fallback runs once; existing keys take the raw-write path.
 local metaCalls = 0

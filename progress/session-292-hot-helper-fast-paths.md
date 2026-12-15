@@ -37,7 +37,8 @@ centers in the four deterministic scenarios:
   `IndexL`, tuples, metamethods) in one frame and re-ran `TryRawGetValue` /
   `GetIntegralKey` / `TryRawGet` calls for every integer table access; table
   writes also paid `OnEntryWritten`'s constructor/nil/tracker branches and
-  `SyncTrackedMemory` call on every existing integer update.
+  `SyncTrackedMemory` call on every existing integer update. Miss paths still
+  repeated the raw table probe when delegating to the generic handlers.
 - Direct CLR callbacks reached through `InternalExecCallLuaNoTail` went
   through the generic `InternalExecCall` path, paying its large frame and
   tail-call/sandbox bookkeeping despite the Lua no-tail call site always using
@@ -52,16 +53,18 @@ centers in the four deterministic scenarios:
   tuple/void binding to a non-inlined `ExecArgsSlow`.
 - `ExecIndexBasic` / `ExecIndexSetBasic` specialize plain `OpCode.Index` and
   `OpCode.IndexSet`: they inspect the value stack with `Peek`, perform the raw
-  table read/update for scalar string/integer keys, and delegate to the
-  existing generic `ExecIndex`/`ExecIndexSet` path on any miss or non-table
-  base without mutating the stack first. `ExecIndexSetBasic` keeps the
-  `NumVal`/`NumVal2` value-selection offset and removes the consumed base/index
-  slots only after a successful update.
-- `Table` caches its owning `AllocationTracker` at construction,
-  `OnEntryWritten` has a fast path for ordinary non-nil writes that skips
-  constructor/nil/collection bookkeeping, `TrySetExistingIntegerValue` handles
-  the VM's existing integer update path (including ownership validation and
-  length-cache invalidation), `NeedsOwnershipCheck` short-circuits scalar
+  table read/update for scalar string/integer keys, and on a miss hand off to
+  non-inlined `ExecIndexBasicSlow`/`ExecIndexSetBasicSlow` helpers with
+  `skipTableLookup` so the raw probe and constant string hash are not repeated.
+  Integer keys outside the `1..int.MaxValue` array range stay unprobed and
+  take the slow path with `skipTableLookup: false`. `ExecIndexSetBasic` keeps
+  the `NumVal`/`NumVal2` value-selection offset and removes the consumed
+  base/index slots only after a successful update.
+- `Table` checks the owner's current `AllocationTracker` for tracked memory
+  synchronization, `OnEntryWritten` has a fast path for ordinary non-nil writes
+  that skips constructor/nil/collection bookkeeping, `TrySetExistingIntegerValue`
+  handles the VM's existing integer update path (including ownership validation
+  and length-cache invalidation), `NeedsOwnershipCheck` short-circuits scalar
   values, and `TryRawGetValue`/`GetIntegralKey`/`TryRawGet` avoid redundant
   numeric conversions and calls. `TableStorage.TrySetIntExisting` and
   `FastStack.RemoveLast` are inlined at their hot call sites.
@@ -74,13 +77,15 @@ centers in the four deterministic scenarios:
   instead of repeating them for every candidate pair.
 - Added `HotPathHelpersMatchAcrossDispatchModes` with its five-version fixture
   covering argument binding/varargs/tuple expansion, CLR callbacks and
-  coroutines, literal and dynamic-key table read/write fast paths, metatable
-  fallback, constructor/nil writes, and global lookup/assignment through the
-  plain, sandbox-instrumented, and stepping-debugger loops. Added
-  `ExistingIntegerEntryUpdateRejectsForeignScriptResource` with a dynamic
-  integer key and its NovaSharp-only fixture pinning the integer fast-path
-  ownership check. The corpus was regenerated (2,237 snippets, 533
-  NovaSharp-only, 1,704 comparable) and metadata validation passed.
+  coroutines, literal and dynamic-key table read/write fast paths, computed-key
+  missing reads, metatable fallback, constructor/nil writes, and global
+  lookup/assignment through the plain, sandbox-instrumented, and
+  stepping-debugger loops. Added
+  `ExistingIntegerEntryUpdateRejectsForeignScriptResource` with a
+  version-independent integer-subtype dynamic key (`#'a'`) and its
+  NovaSharp-only fixture pinning the integer fast-path ownership check. The
+  corpus was regenerated (2,237 snippets, 533 NovaSharp-only, 1,704 comparable)
+  and metadata validation passed.
 
 ## Deterministic instruction counts
 
@@ -90,13 +95,13 @@ base `b04a60ce`, artifact `artifacts/instruction-deltas-s292.md`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 11,036,985 | 10,205,330 | **−7.535%** | −7.483% | −1.122% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 17,504,157 | 16,323,578 | **−6.745%** | −6.662% | −1.958% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 16,972,736 | 15,022,085 | **−11.493%** | −10.857% | −2.201% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 37,574,652 | 30,928,055 | **−17.689%** | −17.674% | −1.498% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 11,038,472 | 10,208,046 | **−7.523%** | −7.509% | −1.472% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 17,506,185 | 16,322,954 | **−6.759%** | −6.667% | −1.914% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 16,975,499 | 15,021,956 | **−11.508%** | −11.179% | −1.951% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 37,575,706 | 31,061,668 | **−17.336%** | −17.331% | −2.370% | equal | **IMPROVEMENT** |
 
 All quiet, total, native, and digest gates passed with 0.0000% baseline
-spread and at most 0.0011% leave-one-out null spread.
+spread and at most 0.0052% leave-one-out null spread.
 
 ## Validation
 
@@ -111,7 +116,7 @@ spread and at most 0.0011% leave-one-out null spread.
   (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`,
   `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`).
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM package
-  builds with the unchanged 4-DLL runtime payload; interpreter DLL 893,952 B.
+  builds with the unchanged 4-DLL runtime payload; interpreter DLL 894,464 B.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py`,
   `check-suppressions.py`, `check-plan-hygiene.py`,
   `check-platform-testhooks.py`, `check-test-finally.py`,

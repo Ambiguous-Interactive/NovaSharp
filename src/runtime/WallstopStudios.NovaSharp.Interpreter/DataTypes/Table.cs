@@ -21,7 +21,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private TableStorage _storage;
         private readonly Script _owner;
-        private readonly AllocationTracker _allocationTracker;
 
         private int _initArray;
         private int _constructorArrayLength;
@@ -37,12 +36,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         public Table(Script owner)
         {
             _owner = owner;
-            _allocationTracker = owner?.AllocationTracker;
             // Stored keys must keep the same equivalence for the table's lifetime.
             _roundsNumericKeys = LuaNumber.UsesFloatOnlyProfile(ResolveCompatibilityVersion());
 
             // Track initial allocation if memory tracking is enabled
-            AllocationTracker tracker = _allocationTracker;
+            AllocationTracker tracker = owner?.AllocationTracker;
             if (tracker != null)
             {
                 tracker.RecordAllocation(BaseTableOverhead);
@@ -107,7 +105,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </remarks>
         private void SyncTrackedMemory()
         {
-            AllocationTracker tracker = _allocationTracker;
+            AllocationTracker tracker = _owner?.AllocationTracker;
             if (tracker == null)
             {
                 return;
@@ -313,7 +311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && !value.IsNil
             )
             {
-                if (_allocationTracker != null)
+                if (_owner?.AllocationTracker != null)
                 {
                     SyncTrackedMemory();
                 }
@@ -546,7 +544,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)
                 {
-                    if (_allocationTracker != null)
+                    if (_owner?.AllocationTracker != null)
                     {
                         SyncTrackedMemory();
                     }

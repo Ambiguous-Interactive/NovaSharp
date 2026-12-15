@@ -5552,6 +5552,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Peek();
             LuaValue idx = originalIdx.ToScalar();
             LuaValue obj = _valueStack.Peek(baseOffset).ToScalar();
+            int stringKeyHash =
+                i.HasValue && originalIdx.Type == DataType.String
+                    ? TableStorage.ComputeStringHash(originalIdx.String)
+                    : -1;
 
             if (obj.Type == DataType.Table)
             {
@@ -5559,19 +5563,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _valueStack.Peek(i.NumVal + baseOffset + 1),
                     i.NumVal2
                 );
-                int stringKeyHash =
-                    i.HasValue && originalIdx.Type == DataType.String
-                        ? TableStorage.ComputeStringHash(originalIdx.String)
-                        : -1;
-
+                bool probed = true;
                 bool updated;
                 if (!i.HasValue && idx.IsInteger)
                 {
                     long integerKey = idx.IntegerPayload;
-                    updated =
-                        integerKey >= 1
-                        && integerKey <= int.MaxValue
-                        && obj.Table.TrySetExistingIntegerValue((int)integerKey, value);
+                    if (integerKey >= 1 && integerKey <= int.MaxValue)
+                    {
+                        updated = obj.Table.TrySetExistingIntegerValue((int)integerKey, value);
+                    }
+                    else
+                    {
+                        updated = false;
+                        probed = false;
+                    }
                 }
                 else
                 {
@@ -5591,9 +5596,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     return instructionPtr;
                 }
+
+                return ExecIndexSetBasicSlow(
+                    in i,
+                    instructionPtr,
+                    stringKeyHash,
+                    skipTableLookup: probed
+                );
             }
 
-            return ExecIndexSet(i, instructionPtr);
+            return ExecIndexSetBasicSlow(
+                in i,
+                instructionPtr,
+                stringKeyHash,
+                skipTableLookup: false
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetBasicSlow(
+            in Instruction i,
+            int instructionPtr,
+            int stringKeyHash,
+            bool skipTableLookup
+        )
+        {
+            LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Pop();
+            LuaValue idx = originalIdx.ToScalar();
+            LuaValue obj = _valueStack.Pop().ToScalar();
+            LuaValue value = GetStoreValue(i);
+            return ExecIndexSetSlow(
+                in i,
+                originalIdx,
+                idx,
+                obj,
+                value,
+                stringKeyHash,
+                isNameIndex: false,
+                isMultiIndex: false,
+                skipTableLookup,
+                instructionPtr
+            );
         }
 
         private int ExecIndexSet(in Instruction i, int instructionPtr)
@@ -5773,9 +5816,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.ReplaceTop(v);
                         return instructionPtr;
                     }
+
+                    return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
                 }
 
-                return ExecIndex(i, instructionPtr);
+                return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: false);
             }
 
             LuaValue stackIdx = _valueStack.Peek().ToScalar();
@@ -5806,9 +5851,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _valueStack.RemoveLast(1);
                     return instructionPtr;
                 }
+
+                return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
             }
 
-            return ExecIndex(i, instructionPtr);
+            return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: false);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexBasicSlow(in Instruction i, int instructionPtr, bool skipTableLookup)
+        {
+            LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Pop();
+            LuaValue idx = originalIdx.ToScalar();
+            LuaValue obj = _valueStack.Pop().ToScalar();
+            int stringKeyHash = i.HasValue ? i.NumVal2 : -1;
+            return ExecIndexSlow(
+                in i,
+                originalIdx,
+                idx,
+                obj,
+                stringKeyHash,
+                isNameIndex: false,
+                isMultiIndex: false,
+                skipTableLookup,
+                instructionPtr
+            );
         }
 
         private int ExecIndex(in Instruction i, int instructionPtr)

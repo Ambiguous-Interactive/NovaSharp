@@ -215,7 +215,7 @@ return b"
             LuaFixtureHelper fixtures =
                 LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
             const string Expected =
-                "9|4|a/nil/nil|a/b/c|1:0:nil|1:2:2|nil/nil/nil|7/nil/nil|7/8/nil|true:5|true:12|21|1|22|2|31|31|2|40|21|3|10|20|30|20|99|99|true|11|7|7|12|13|5|1|6|1|7|2|8|2|123|456";
+                "9|4|a/nil/nil|a/b/c|1:0:nil|1:2:2|nil/nil/nil|7/nil/nil|7/8/nil|true:5|true:12|21|1|22|2|31|31|2|40|21|3|10|20|30|20|99|99|true|11|7|7|12|13|true|true|5|1|6|1|7|2|8|2|123|456";
 
             Script plain = new(version, CoreModulePresets.Complete);
             List<string> plainOutput = new();
