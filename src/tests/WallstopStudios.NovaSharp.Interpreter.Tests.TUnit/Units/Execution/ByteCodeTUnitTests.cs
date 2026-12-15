@@ -963,6 +963,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             growthStore.PrepareForExecution();
             Instruction[] growthFlat = growthStore.Flat;
+            long compactedBytes = growthStore.GetEstimatedRetainedBytes();
             growthStore.FailFlatGrowthForTests = true;
             AppendInstructionForTests(growthStore, OpCode.Debug, 100);
             AppendInstructionForTests(growthStore, OpCode.Debug, 101);
@@ -970,6 +971,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert
                 .That(growthStore.Flat.Length)
                 .IsEqualTo(initialCount)
+                .ConfigureAwait(false);
+            await Assert
+                .That(growthStore.GetEstimatedRetainedBytes())
+                .IsGreaterThanOrEqualTo(compactedBytes + InstructionStore.InstructionSizeBytes)
                 .ConfigureAwait(false);
             await Assert.That(growthStore.Count).IsEqualTo(initialCount + 2).ConfigureAwait(false);
             await Assert.That(growthStore[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
