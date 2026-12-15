@@ -186,6 +186,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private LuaValue ProcessingLoop(int instructionPtr, bool reuseInstructionBudget = false)
         {
+            _code.PrepareForExecution();
             SandboxOptions sandbox = _script.Options.Sandbox;
             // A synchronous library callback is part of the active execution entry.
             if (reuseInstructionBudget && HasActiveSandboxInstructionBudget)
@@ -428,7 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return LuaValue.Nil;
                 }
 
-                ref readonly Instruction i = ref code[instructionPtr];
+                ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
 
                 ++instructionPtr;
 
@@ -444,13 +445,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         // observe the separate instruction.
                         if (
                             (uint)instructionPtr < (uint)code.Count
-                            && code[instructionPtr].OpCode == OpCode.BeginFn
+                            && code.GetExecutable(instructionPtr).OpCode == OpCode.BeginFn
                         )
                         {
                             // Advance before entry so a failure reports the BeginFn line,
                             // matching the separate dispatch.
                             ++instructionPtr;
-                            ref readonly Instruction begin = ref code[instructionPtr - 1];
+                            ref readonly Instruction begin = ref code.GetExecutable(
+                                instructionPtr - 1
+                            );
                             instructionPtr = ExecBeginFnAndFusedArgs(
                                 in begin,
                                 instructionPtr,
@@ -911,7 +914,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             while (true)
             {
-                ref readonly Instruction i = ref code[instructionPtr];
+                ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
 
                 if (_debug.DebuggerAttached != null)
                 {
@@ -2892,7 +2895,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && (uint)nextIndex < (uint)code.Count
             )
             {
-                ref readonly Instruction next = ref code[nextIndex];
+                ref readonly Instruction next = ref code.GetExecutable(nextIndex);
                 if (next.OpCode == OpCode.Args)
                 {
                     // Bind the parameters in the same dispatch. Errors report the Args source
@@ -3696,7 +3699,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return false;
             }
 
-            Instruction next = code[instructionPtr];
+            Instruction next = code.GetExecutable(instructionPtr);
             return next.OpCode == OpCode.Ret && next.NumVal == 1;
         }
 
@@ -5123,7 +5126,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 InstructionStore code = _code;
                 if (
                     (uint)instructionPtr < (uint)code.Count
-                    && code[instructionPtr].OpCode == coercion
+                    && code.GetExecutable(instructionPtr).OpCode == coercion
                 )
                 {
                     _valueStack.Push(LuaValue.NewBoolean(result));
@@ -5255,7 +5258,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     extraSteps < MaxFusedConcatSteps
                     && instructionPtr + extraSteps < code.Count
                     && extraSteps + 2 < stackCount
-                    && code[instructionPtr + extraSteps].OpCode == OpCode.Concat
+                    && code.GetExecutable(instructionPtr + extraSteps).OpCode == OpCode.Concat
                     && IsConcatScalar(_valueStack.Peek(extraSteps + 2).Type)
                 )
                 {
