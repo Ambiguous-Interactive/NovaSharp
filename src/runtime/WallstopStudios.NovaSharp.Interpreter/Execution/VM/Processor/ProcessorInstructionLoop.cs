@@ -429,12 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return LuaValue.Nil;
                 }
 
-                if ((uint)instructionPtr >= (uint)code.Count)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(instructionPtr));
-                }
-
-                ref readonly Instruction i = ref code.Flat[instructionPtr];
+                ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
 
                 ++instructionPtr;
 
@@ -450,13 +445,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         // observe the separate instruction.
                         if (
                             (uint)instructionPtr < (uint)code.Count
-                            && code.Flat[instructionPtr].OpCode == OpCode.BeginFn
+                            && code.GetExecutable(instructionPtr).OpCode == OpCode.BeginFn
                         )
                         {
                             // Advance before entry so a failure reports the BeginFn line,
                             // matching the separate dispatch.
                             ++instructionPtr;
-                            ref readonly Instruction begin = ref code.Flat[instructionPtr - 1];
+                            ref readonly Instruction begin = ref code.GetExecutable(
+                                instructionPtr - 1
+                            );
                             instructionPtr = ExecBeginFnAndFusedArgs(
                                 in begin,
                                 instructionPtr,
@@ -917,12 +914,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             while (true)
             {
-                if ((uint)instructionPtr >= (uint)code.Count)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(instructionPtr));
-                }
-
-                ref readonly Instruction i = ref code.Flat[instructionPtr];
+                ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
 
                 if (_debug.DebuggerAttached != null)
                 {
@@ -2903,7 +2895,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && (uint)nextIndex < (uint)code.Count
             )
             {
-                ref readonly Instruction next = ref code.Flat[nextIndex];
+                ref readonly Instruction next = ref code.GetExecutable(nextIndex);
                 if (next.OpCode == OpCode.Args)
                 {
                     // Bind the parameters in the same dispatch. Errors report the Args source
@@ -3707,7 +3699,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return false;
             }
 
-            Instruction next = code.Flat[instructionPtr];
+            Instruction next = code.GetExecutable(instructionPtr);
             return next.OpCode == OpCode.Ret && next.NumVal == 1;
         }
 
@@ -5134,7 +5126,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 InstructionStore code = _code;
                 if (
                     (uint)instructionPtr < (uint)code.Count
-                    && code.Flat[instructionPtr].OpCode == coercion
+                    && code.GetExecutable(instructionPtr).OpCode == coercion
                 )
                 {
                     _valueStack.Push(LuaValue.NewBoolean(result));
@@ -5262,12 +5254,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 int stackCount = _valueStack.Count;
                 int extraSteps = 0;
                 InstructionStore code = _code;
-                Instruction[] flat = code.Flat;
                 while (
                     extraSteps < MaxFusedConcatSteps
                     && instructionPtr + extraSteps < code.Count
                     && extraSteps + 2 < stackCount
-                    && flat[instructionPtr + extraSteps].OpCode == OpCode.Concat
+                    && code.GetExecutable(instructionPtr + extraSteps).OpCode == OpCode.Concat
                     && IsConcatScalar(_valueStack.Peek(extraSteps + 2).Type)
                 )
                 {

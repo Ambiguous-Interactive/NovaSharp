@@ -37,21 +37,27 @@ Changes:
   execution, `PrepareForExecution` compacts the emitted instructions into one
   contiguous `Instruction[]`, releases the page directory, and publishes the
   array with an idempotent thread-safe preparation path. Later appends grow the
-  contiguous array geometrically instead of paging.
+  contiguous array geometrically instead of paging. If allocating the
+  contiguous array fails (including the temporary page-plus-flat peak or an
+  oversized instruction stream), the store stays on the paged layout as a
+  fallback instead of failing execution.
 - The indexer, `GetReference`, `Append`, and retained-byte estimate support both
-  storage modes. The flat fast path removes the per-dispatch page-directory
-  lookup, page-length check, duplicate page shift, and page-table indirection;
-  the explicit emitted-count check still rejects malformed out-of-range indices.
-  The hot loops read `code.Flat` directly, so a host callback that compiles a new
-  chunk during execution is observed on the next dispatch without stale storage.
+  storage modes. `GetExecutable` uses the flat fast path and keeps the paged
+  lookup behind a non-inlined fallback; it removes the per-dispatch
+  page-directory lookup, page-length check, duplicate page shift, and page-table
+  indirection while preserving the emitted-count check and malformed-index
+  rejection. The hot loops read through `GetExecutable` each dispatch, so a host
+  callback that compiles a new chunk during execution is observed on the next
+  dispatch without stale storage.
 - `Processor.ProcessingLoop` prepares once with an inlined fast-path check. Both
-  plain and instrumented dispatch loops fetch from the flat array; the existing
-  `Meta`/`BeginFn` fusion, `BeginFn`/`Args` fusion, tail-call return-site probe,
-  comparison-coercion elision, and concat-chain scan read the flat array directly
-  after their existing bounds checks.
+  plain and instrumented dispatch loops fetch through `GetExecutable`; the
+  existing `Meta`/`BeginFn` fusion, `BeginFn`/`Args` fusion, tail-call
+  return-site probe, comparison-coercion elision, and concat-chain scan use the
+  same executable-storage accessor.
 - Added `ByteCodeTUnitTests.InstructionStoreCompactsForExecutionAndGrowsOnAppend`
   covering compaction, idempotent preparation, `GetReference` patching, growth
-  past the initial flat capacity, and out-of-range rejection.
+  past the initial flat capacity, out-of-range rejection, and the paged fallback
+  accessor/append path.
 - Added the five-version test
   `ByteCodeTUnitTests.FlatInstructionStoragePreservesExecution` and fixture
   `ByteCodeTUnitTests/FlatInstructionStoragePreservesExecution.lua`. The fixture
@@ -59,9 +65,21 @@ Changes:
   (which appends instructions to the already compacted store while the VM loop
   is running), a protected error, and a resumed coroutine; it prints and returns
   `111` under reference Lua 5.1–5.5. The C# test asserts the compacted array is
-  live after execution and a subsequent `LoadString` appends and runs.
+  live after execution, a subsequent `LoadString` appends and runs, and the same
+  fixture executes through the forced paged fallback with appends after
+  execution.
 - Follow-up for post-execution flat capacity growth is tracked in
   [#434](https://github.com/Ambiguous-Interactive/NovaSharp/issues/434).
+
+## Review follow-up
+
+OpenAI review flagged that a contiguous flat store can fail to allocate for an
+oversized bytecode stream or when the temporary page-plus-flat peak does not
+fit. `PrepareForExecutionSlow` now catches `OutOfMemoryException` around the
+compaction allocation/copy and keeps the existing paged storage as a fallback;
+`GetExecutable` routes to the flat fast path when present and keeps the paged
+lookup non-inlined otherwise. `DisableExecutionCompactionForTests` lets the
+five-version fixture test execute the paged fallback path and append afterward.
 
 ## Evidence
 
@@ -73,16 +91,15 @@ base `67f7ae40`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 12,748,792 | 11,955,163 | **−6.225%** | −6.228% | +0.080% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 18,390,690 | 17,642,377 | **−4.069%** | −4.014% | +0.383% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 17,401,347 | 17,046,069 | **−2.042%** | −2.127% | +0.232% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 42,480,038 | 40,087,433 | **−5.632%** | −5.624% | +0.226% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 12,748,792 | 12,088,413 | **−5.180%** | −5.170% | +0.166% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 18,390,690 | 17,871,886 | **−2.821%** | −2.783% | +0.042% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 17,401,347 | 17,156,818 | **−1.405%** | −1.067% | +0.084% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 42,480,038 | 40,505,367 | **−4.648%** | −4.649% | −0.223% | equal | **IMPROVEMENT** |
 
-`RunPlainDispatchLoop` self instructions fell by 795,744 (`ExecIncr`),
-721,088 (`OneResultCall`), 295,104 (`CoroutineResume`), and 2,396,256
-(`TableGetSet`); `IsTailCallReturnSite` fell by about 49,000 in the call and
-coroutine scenarios. All quiet, total, native, and digest gates passed with a
-0.0000% baseline spread and at most 0.0005% leave-one-out null spread.
+`RunPlainDispatchLoop` self instructions fell by 662,665 (`ExecIncr`),
+528,530 (`OneResultCall`), 250,000 (`CoroutineResume`), and 1,978,697
+(`TableGetSet`). All quiet, total, native, and digest gates passed with a
+0.0000% baseline spread and at most 0.0346% leave-one-out null spread.
 
 ### Timed attempts
 
@@ -117,8 +134,8 @@ claim of a timed adoption.
   `check-suppressions.py`, and `check-plan-hygiene.py` — clean.
 - `bash ./scripts/dev/pre-commit.sh` — passed (recorded after formatting).
 - Final deterministic instruction-count run with the review-hardened code:
-  all four scenarios passed, outputs equal, −6.225% `ExecIncr`, −4.069%
-  `OneResultCall`, −2.042% `CoroutineResume`, −5.632% `TableGetSet` quiet sum.
+  all four scenarios passed, outputs equal, −5.180% `ExecIncr`, −2.821%
+  `OneResultCall`, −1.405% `CoroutineResume`, −4.648% `TableGetSet` quiet sum.
 
 ## Residual
 
@@ -131,4 +148,8 @@ claim of a timed adoption.
 - `InstructionStore.PrepareForExecutionSlow` adds a one-time copy at first
   execution (page-to-flat compaction); the cold-load compile-only allocation
   gate stays unchanged and the harness scenarios include the preparation cost
-  outside their timed inner loop.
+  outside their timed inner loop. Failed compaction keeps paged execution, so an
+  oversized or memory-constrained store never loses executable bytecode.
+- The flat fast path adds one null check of the compacted array (`GetExecutable`)
+  versus a direct array field; the paged fallback lookup is non-inlined so the
+  common flat loop stays compact.

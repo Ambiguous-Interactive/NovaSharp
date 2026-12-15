@@ -857,6 +857,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(code.Flat.Length)
                 .IsGreaterThanOrEqualTo(code.Count)
                 .ConfigureAwait(false);
+
+            Script pagedScript = new(version, CoreModulePresets.Complete);
+            InstructionStore pagedCode = pagedScript.GetByteCodeForTests().Code;
+            pagedCode.DisableExecutionCompactionForTests = true;
+            LuaValue pagedResult = LuaFixtureHelper
+                .ForCallingTest<ByteCodeTUnitTests>()
+                .RunFixture(pagedScript);
+            await Assert
+                .That(pagedResult.AsInteger())
+                .IsEqualTo(FlatInstructionStorageFixtureResult)
+                .ConfigureAwait(false);
+            await Assert.That(pagedCode.Flat).IsNull().ConfigureAwait(false);
+            int pagedCountBeforeAppend = pagedCode.Count;
+            LuaValue pagedAppended = pagedScript.LoadString("return 7").Function.Call();
+            await Assert.That(pagedAppended.AsInteger()).IsEqualTo(7).ConfigureAwait(false);
+            await Assert
+                .That(pagedCode.Count)
+                .IsGreaterThan(pagedCountBeforeAppend)
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -901,6 +920,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             {
                 _ = store[store.Count];
             });
+
+            InstructionStore pagedStore = new();
+            pagedStore.DisableExecutionCompactionForTests = true;
+            AppendInstructionForTests(pagedStore, OpCode.Nop, 7);
+            pagedStore.PrepareForExecution();
+            await Assert.That(pagedStore.Flat).IsNull().ConfigureAwait(false);
+            await Assert.That(pagedStore[0].NumVal).IsEqualTo(7).ConfigureAwait(false);
+            pagedStore.GetReference(0).NumVal = 9;
+            AppendInstructionForTests(pagedStore, OpCode.Debug, 11);
+            await Assert.That(pagedStore[0].NumVal).IsEqualTo(9).ConfigureAwait(false);
+            await Assert.That(pagedStore[1].NumVal).IsEqualTo(11).ConfigureAwait(false);
         }
 
         private static void AppendInstructionForTests(

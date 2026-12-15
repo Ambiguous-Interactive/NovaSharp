@@ -53,6 +53,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _pageCount;
         private int _count;
         private Instruction[] _flat;
+        private bool _pagedOnly;
         private readonly object _executionLock = new();
 
         private InstructionValue[][] _valuePages;
@@ -65,18 +66,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal int Count => _count;
 
         /// <summary>
-        /// Gets the contiguous execution array, or <c>null</c> until the first execution.
+        /// Gets the contiguous execution array, or <c>null</c> until compaction succeeds or
+        /// when execution remains on the paged fallback.
         /// </summary>
         internal Instruction[] Flat => _flat;
 
         /// <summary>
+        /// Disables compaction for a test so execution exercises the paged fallback path.
+        /// </summary>
+        internal bool DisableExecutionCompactionForTests { get; set; }
+
+        /// <summary>
         /// Compacts the paged instruction storage into one contiguous array for the dispatch
-        /// loop. Executed once per chunk; later appends grow the contiguous array directly.
+        /// loop. Executed once per chunk; later appends grow the contiguous array directly. If
+        /// the contiguous array cannot be allocated, execution stays on the paged storage.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void PrepareForExecution()
         {
-            if (Volatile.Read(ref _flat) != null)
+            if (Volatile.Read(ref _flat) != null || Volatile.Read(ref _pagedOnly))
             {
                 return;
             }
@@ -88,23 +96,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             lock (_executionLock)
             {
-                if (_flat != null)
+                if (_flat != null || _pagedOnly)
                 {
                     return;
                 }
 
-                Instruction[] flat =
-                    _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
-
-                for (int index = 0; index < _count; index++)
+                if (DisableExecutionCompactionForTests)
                 {
-                    flat[index] = _pages[index >> PageShift][index & PageMask];
+                    _pagedOnly = true;
+                    return;
                 }
 
-                Volatile.Write(ref _flat, flat);
-                _pages = null;
-                _pageCount = 0;
+                try
+                {
+                    Instruction[] flat =
+                        _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
+
+                    for (int index = 0; index < _count; index++)
+                    {
+                        flat[index] = _pages[index >> PageShift][index & PageMask];
+                    }
+
+                    Volatile.Write(ref _flat, flat);
+                    _pages = null;
+                    _pageCount = 0;
+                }
+                catch (OutOfMemoryException)
+                {
+                    Volatile.Write(ref _pagedOnly, true);
+                }
             }
+        }
+
+        /// <summary>
+        /// Gets a read-only reference to the executable instruction at the specified index,
+        /// using the contiguous array when available or the paged fallback otherwise.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ref readonly Instruction GetExecutable(int index)
+        {
+            if ((uint)index >= (uint)_count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            return ref ResolveStorage(index);
         }
 
         /// <summary>
@@ -113,15 +149,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal ref readonly Instruction this[int index]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get
-            {
-                if ((uint)index >= (uint)_count)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(index));
-                }
-
-                return ref ResolveStorage(index);
-            }
+            get { return ref GetExecutable(index); }
         }
 
         /// <summary>
@@ -147,10 +175,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return ref flat[index];
             }
 
+            return ref GetPagedInstruction(index);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private ref Instruction GetPagedInstruction(int index)
+        {
             Instruction[][] pages = _pages;
             if (pages == null)
             {
-                flat = Volatile.Read(ref _flat);
+                Instruction[] flat = Volatile.Read(ref _flat);
                 if (flat == null)
                 {
                     throw new InvalidOperationException("Instruction storage is unavailable.");
