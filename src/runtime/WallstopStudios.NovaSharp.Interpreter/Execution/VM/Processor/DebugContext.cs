@@ -18,10 +18,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             /// </summary>
             public bool DebuggerEnabled { get; set; } = true;
 
+            private volatile IDebugger _debuggerAttached;
+
             /// <summary>
             /// Gets or sets the debugger currently attached to the processor.
             /// </summary>
-            public IDebugger DebuggerAttached { get; set; }
+            public IDebugger DebuggerAttached
+            {
+                get { return _debuggerAttached; }
+                set { _debuggerAttached = value; }
+            }
 
             /// <summary>
             /// Gets or sets the pending debugger action (step, continue, break).

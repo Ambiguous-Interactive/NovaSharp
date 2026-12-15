@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System;
     using System.Collections.Generic;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -16,6 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -158,6 +160,128 @@ return b"
                 .That(string.Join("\n", debuggerOutput))
                 .IsEqualTo(string.Join("\n", plainOutput))
                 .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task HotPathFallbacksMatchAcrossDispatchModes(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            string expected = version
+                is LuaCompatibilityVersion.Lua54
+                    or LuaCompatibilityVersion.Lua55
+                ? "3|true|15|12|17|false|3|9|true|41|3|3|11|11|nil|12|true|11|second,first|1,2,3"
+                : "3|true|15|12|17|false|3|9|true|41|3|3|11|11|nil|12|true|11";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            using ManualResetEventSlim callbackEntered = new(false);
+            using ManualResetEventSlim attachCompleted = new(false);
+            int callbackCount = 0;
+            script.Globals["probe"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    if (Interlocked.Increment(ref callbackCount) == 1)
+                    {
+                        callbackEntered.Set();
+                        attachCompleted.Wait(TimeSpan.FromSeconds(10));
+                    }
+
+                    return LuaValue.FromInteger(1);
+                }
+            );
+
+            Task<LuaValue> run = Task.Run(() =>
+                script.DoString(
+                    @"local sum = 0
+for i = 1, 64 do
+    sum = sum + probe()
+end
+return sum"
+                )
+            );
+
+            using (DeferredActionScope.Run(() => attachCompleted.Set()))
+            {
+                bool entered = callbackEntered.Wait(TimeSpan.FromSeconds(10));
+                await Assert.That(entered).IsTrue().ConfigureAwait(false);
+                script.AttachDebugger(debugger);
+            }
+
+            LuaValue result = await run.ConfigureAwait(false);
+            await Assert.That(result.AsInteger()).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(callbackCount).IsEqualTo(64).ConfigureAwait(false);
+            await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerAttachedFromIndexMetamethodCallbackSwitchesToInstrumentedLoop(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            int attachCount = 0;
+            script.Globals["index_callback"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    attachCount++;
+                    script.AttachDebugger(debugger);
+                    return LuaValue.FromInteger(42);
+                }
+            );
+
+            LuaValue result = script.DoString(
+                @"local target = setmetatable({}, { __index = index_callback })
+local value = target.missing
+return value"
+            );
+
+            await Assert.That(attachCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            await Assert.That(debugger.Visited.Count).IsGreaterThan(0).ConfigureAwait(false);
         }
 
         [Test]

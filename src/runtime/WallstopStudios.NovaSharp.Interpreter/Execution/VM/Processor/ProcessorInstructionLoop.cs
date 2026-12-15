@@ -1626,10 +1626,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void AssignLocal(SymbolRef symref, LuaValue value)
         {
             CallStackItem stackframe = _executionStack.Peek();
 
+            if (stackframe.ToBeClosedIndices == null)
+            {
+                stackframe.LocalScope[symref.IndexValue].Assign(value);
+                return;
+            }
+
+            AssignLocalSlow(stackframe, symref, value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void AssignLocalSlow(CallStackItem stackframe, SymbolRef symref, LuaValue value)
+        {
             ref ValueSlot slot = ref stackframe.LocalScope[symref.IndexValue];
 
             bool isToBeClosed = IsSymbolToBeClosed(stackframe, symref.IndexValue);
@@ -2297,6 +2310,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return activeException;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ExecStoreLcl(in Instruction i)
         {
             LuaValue value = GetStoreValue(i);
@@ -4407,6 +4421,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecAddSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecAddSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4415,20 +4435,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Add(ln.Value, rn.Value)));
                 return instructionPtr;
             }
-            else
-            {
-                _valueStack.Pop();
 
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Add, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+            _valueStack.Pop();
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Add, instructionPtr);
+            if (ip != -1)
+            {
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecSub(in Instruction i, int instructionPtr)
@@ -5388,8 +5404,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecIndexSet(in Instruction i, int instructionPtr)
         {
-            int nestedMetaOps = 100; // sanity check, to avoid potential infinite loop here
-
             // stack: vals.. - base - index
             bool isNameIndex = i.OpCode == OpCode.IndexSetN;
             bool isMultiIndex = (i.OpCode == OpCode.IndexSetL);
@@ -5402,6 +5416,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 i.HasValue && originalIdx.Type == DataType.String
                     ? TableStorage.ComputeStringHash(originalIdx.String)
                     : -1;
+
+            if (
+                !isMultiIndex
+                && obj.Type == DataType.Table
+                && obj.Table.TrySetExistingValue(idx, value, stringKeyHash)
+            )
+            {
+                return instructionPtr;
+            }
+
+            return ExecIndexSetSlow(
+                in i,
+                originalIdx,
+                idx,
+                obj,
+                value,
+                stringKeyHash,
+                isNameIndex,
+                isMultiIndex,
+                skipTableLookup: !isMultiIndex && obj.Type == DataType.Table,
+                instructionPtr
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetSlow(
+            in Instruction i,
+            LuaValue originalIdx,
+            LuaValue idx,
+            LuaValue obj,
+            LuaValue value,
+            int stringKeyHash,
+            bool isNameIndex,
+            bool isMultiIndex,
+            bool skipTableLookup,
+            int instructionPtr
+        )
+        {
+            int nestedMetaOps = 100; // sanity check, to avoid potential infinite loop here
             LuaValue h = default;
 
             while (nestedMetaOps > 0)
@@ -5410,7 +5463,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (obj.Type == DataType.Table)
                 {
-                    if (!isMultiIndex && obj.Table.TrySetExistingValue(idx, value, stringKeyHash))
+                    if (skipTableLookup)
+                    {
+                        skipTableLookup = false;
+                    }
+                    else if (
+                        !isMultiIndex && obj.Table.TrySetExistingValue(idx, value, stringKeyHash)
+                    )
                     {
                         return instructionPtr;
                     }
@@ -5494,11 +5553,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecIndex(in Instruction i, int instructionPtr)
         {
-            int nestedMetaOps = 100; // sanity check, to avoid potential infinite loop here
-
             // stack: base - index
             bool isNameIndex = i.OpCode == OpCode.IndexN;
-
             bool isMultiIndex = (i.OpCode == OpCode.IndexL);
 
             LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Pop();
@@ -5506,6 +5562,55 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue obj = _valueStack.Pop().ToScalar();
             int stringKeyHash = i.HasValue ? i.NumVal2 : -1;
 
+            if (!isMultiIndex && obj.Type == DataType.Table)
+            {
+                LuaValue v;
+                if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
+                {
+                    if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    {
+                        v = obj.Table.GetValue(idx);
+                    }
+                }
+                else
+                {
+                    v = obj.Table.GetValue(idx);
+                }
+
+                if (!v.IsNil)
+                {
+                    _valueStack.Push(v);
+                    return instructionPtr;
+                }
+            }
+
+            return ExecIndexSlow(
+                in i,
+                originalIdx,
+                idx,
+                obj,
+                stringKeyHash,
+                isNameIndex,
+                isMultiIndex,
+                skipTableLookup: !isMultiIndex && obj.Type == DataType.Table,
+                instructionPtr
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSlow(
+            in Instruction i,
+            LuaValue originalIdx,
+            LuaValue idx,
+            LuaValue obj,
+            int stringKeyHash,
+            bool isNameIndex,
+            bool isMultiIndex,
+            bool skipTableLookup,
+            int instructionPtr
+        )
+        {
+            int nestedMetaOps = 100; // sanity check, to avoid potential infinite loop here
             LuaValue h = default;
 
             while (nestedMetaOps > 0)
@@ -5514,7 +5619,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (obj.Type == DataType.Table)
                 {
-                    if (!isMultiIndex)
+                    if (skipTableLookup)
+                    {
+                        skipTableLookup = false;
+                    }
+                    else if (!isMultiIndex)
                     {
                         LuaValue v;
                         if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
