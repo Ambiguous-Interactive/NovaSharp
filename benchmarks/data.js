@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797293993722,
+  "lastUpdate": 1797311735285,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -12766,6 +12766,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 363.685,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "60924cf7e2c7ebb00686e54f069680fd623b500c",
+          "message": "perf: fetch flattened instructions from a contiguous array (#108) (#435)\n\n## Summary\n\nSession 289 advances Phase A5 (#108) with a dispatch/fetch optimization.\nCompilation keeps the growth-free paged `InstructionStore`, so cold-load\ncompile-only workloads still never copy earlier instructions. On first\nexecution the store compacts emitted instructions into one contiguous\n`Instruction[]` and releases the pages; later appends grow the\ncontiguous array. If the contiguous allocation fails (including the\ntemporary page-plus-flat peak or an oversized stream), execution stays\non the paged layout as a fallback; if a later flat growth allocation\nfails during append, the existing flat array stays as the first segment\nand new instructions append into pages without copying the full store.\n`GetExecutable` uses the flat fast path and keeps the paged lookup\nbehind a non-inlined fallback; plain and instrumented dispatch loops\nfetch through it each dispatch, removing the per-dispatch page-directory\nlookups, page-length check, duplicate page shift, and page-table\nindirection while still observing in-flight appends from host callbacks.\n\nThe existing `Meta`/`BeginFn` and `BeginFn`/`Args` fusions, tail-call\nreturn-site probe, comparison-coercion elision, and concat-chain scan\nuse the same executable-storage accessor.\n\nNo Lua-visible behavior, bytecode format, host API, or Unity payload\nsurface changed.\n\n## Regression coverage\n\n- New five-version TUnit test\n`ByteCodeTUnitTests.FlatInstructionStoragePreservesExecution` and\nfixture\n`ByteCodeTUnitTests/FlatInstructionStoragePreservesExecution.lua`\nexercise loops, closures, `load`/`loadstring` during top-level execution\n(appending instructions while the VM runs), a protected error, and a\nresumed coroutine. Reference Lua 5.1–5.5 all print and return `111`. The\nsame fixture also runs through the forced paged fallback and the forced\nflat-growth-failure migration fallback, appending afterward in both\ncases.\n- New unit test\n`ByteCodeTUnitTests.InstructionStoreCompactsForExecutionAndGrowsOnAppend`\ncovers compaction, idempotent preparation, `GetReference` patching,\ngrowth past the initial flat capacity, out-of-range rejection, the paged\nfallback accessor/append path, and flat-to-paged migration when growth\nfails.\n- Full suite: 17,178 passed, 0 failed, 0 skipped.\n- Reference Lua fixture comparison 5.1–5.5: all comparable fixtures\nmatch; 5.4 reproduces only the two known devcontainer reference\nartifacts (`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`).\n\n## Deterministic instruction evidence\n\nSaved-arm callgrind run (`scripts/benchmarks/instruction-deltas.py\n--enforce`, four baseline runs and one candidate run per scenario,\nidentical output digests, base `67f7ae40`):\n\n| Scenario | Baseline quiet median | Candidate quiet median | Delta |\nTotal delta | Native delta | Outputs | Gate |\n| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |\n| `ExecIncr` | 12,748,575 | 12,271,046 | **−3.746%** | −3.733% | +0.324%\n| equal | **IMPROVEMENT** |\n| `OneResultCall` | 18,392,794 | 18,017,739 | **−2.039%** | −2.011% |\n+0.368% | equal | **IMPROVEMENT** |\n| `CoroutineResume` | 17,403,352 | 17,245,264 | **−0.908%** | −0.894% |\n+0.309% | equal | **IMPROVEMENT** |\n| `TableGetSet` | 42,482,043 | 41,073,498 | **−3.316%** | −3.308% |\n+0.527% | equal | **IMPROVEMENT** |\n\n`RunPlainDispatchLoop` self instructions fell by 480,375 (`ExecIncr`),\n389,230 (`OneResultCall`), 172,137 (`CoroutineResume`), and 1,413,431\n(`TableGetSet`). All quiet, total, native, and digest gates passed with\n0.0000% baseline spread and at most 0.0021% leave-one-out null spread.\nTimed `ab-arms.py` attempts were noisy on the shared host\n(mixed/negative pair deltas) and are recorded honestly in the session\nprogress note; per `docs/performance/noise-floor.md`, callgrind counts\nare the gate for this slice.\n\n## Other validation\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — corpus\nremains 2,233 snippets; `python3 tools/test_lua_fixture_metadata.py` —\n6/6 passed.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM\npackage builds with unchanged runtime payload.\n- `python3 scripts/lint/check-vm-hotpath-allocations.py`,\n`check-suppressions.py`, `check-plan-hygiene.py`, markdown link check —\nclean.\n- `bash ./scripts/dev/pre-commit.sh` — passed; independent adversarial\nsub-agent review returned APPROVE with no actionable findings.\n\n## Follow-up\n\n- Post-execution flat capacity growth and possible trimming/chunking are\ntracked in #434.\n- PLAN.md updated for session 289 and the next A5 call-path evaluation.",
+          "timestamp": "2026-12-14T21:10:12-08:00",
+          "tree_id": "f4be7cb3dc0dc4cd316db543f70c187a67824656",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/60924cf7e2c7ebb00686e54f069680fd623b500c"
+        },
+        "date": 1797311734763,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 122.941,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 155.154,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 152.135,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 191.807,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 222.503,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 221.928,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 217.109,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 256.391,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 251.297,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 254.458,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 285.473,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 290.691,
             "unit": "ns",
             "extra": ""
           }
