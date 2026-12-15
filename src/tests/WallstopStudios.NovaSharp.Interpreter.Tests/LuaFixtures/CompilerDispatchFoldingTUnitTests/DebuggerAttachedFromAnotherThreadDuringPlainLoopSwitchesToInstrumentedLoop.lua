@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: true
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:235
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:236
 -- @test: CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop
 local sum = 0
 for i = 1, 64 do

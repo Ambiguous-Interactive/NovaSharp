@@ -25042,7 +25042,7 @@
     },
     {
       "path": "CompilerDispatchFoldingTUnitTests/DebuggerAttachedFromIndexMetamethodCallbackSwitchesToInstrumentedLoop.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:232",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:276",
       "test": "CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromIndexMetamethodCallbackSwitchesToInstrumentedLoop",
       "lua_versions": [],
       "novasharp_only": true,
@@ -25050,7 +25050,7 @@
     },
     {
       "path": "CompilerDispatchFoldingTUnitTests/DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:235",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:236",
       "test": "CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop",
       "lua_versions": [],
       "novasharp_only": true,
