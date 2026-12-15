@@ -876,6 +876,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(pagedCode.Count)
                 .IsGreaterThan(pagedCountBeforeAppend)
                 .ConfigureAwait(false);
+
+            Script growthScript = new(version, CoreModulePresets.Complete);
+            InstructionStore growthCode = growthScript.GetByteCodeForTests().Code;
+            growthCode.FailFlatGrowthForTests = true;
+            LuaValue growthResult = LuaFixtureHelper
+                .ForCallingTest<ByteCodeTUnitTests>()
+                .RunFixture(growthScript);
+            await Assert
+                .That(growthResult.AsInteger())
+                .IsEqualTo(FlatInstructionStorageFixtureResult)
+                .ConfigureAwait(false);
+            await Assert.That(growthCode.Flat).IsNull().ConfigureAwait(false);
+            int growthCountBeforeAppend = growthCode.Count;
+            LuaValue growthAppended = growthScript.LoadString("return 7").Function.Call();
+            await Assert.That(growthAppended.AsInteger()).IsEqualTo(7).ConfigureAwait(false);
+            await Assert
+                .That(growthCode.Count)
+                .IsGreaterThan(growthCountBeforeAppend)
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -931,6 +950,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             AppendInstructionForTests(pagedStore, OpCode.Debug, 11);
             await Assert.That(pagedStore[0].NumVal).IsEqualTo(9).ConfigureAwait(false);
             await Assert.That(pagedStore[1].NumVal).IsEqualTo(11).ConfigureAwait(false);
+
+            InstructionStore growthStore = new();
+            for (int i = 0; i < initialCount; i++)
+            {
+                AppendInstructionForTests(growthStore, OpCode.Nop, i);
+            }
+
+            growthStore.PrepareForExecution();
+            growthStore.FailFlatGrowthForTests = true;
+            AppendInstructionForTests(growthStore, OpCode.Debug, 100);
+            await Assert.That(growthStore.Flat).IsNull().ConfigureAwait(false);
+            await Assert.That(growthStore.Count).IsEqualTo(initialCount + 1).ConfigureAwait(false);
+            await Assert.That(growthStore[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(growthStore[31].NumVal).IsEqualTo(31).ConfigureAwait(false);
+            await Assert.That(growthStore[32].NumVal).IsEqualTo(100).ConfigureAwait(false);
+            growthStore.GetReference(0).NumVal = 500;
+            await Assert.That(growthStore[0].NumVal).IsEqualTo(500).ConfigureAwait(false);
         }
 
         private static void AppendInstructionForTests(

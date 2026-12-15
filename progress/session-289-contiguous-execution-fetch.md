@@ -40,7 +40,9 @@ Changes:
   contiguous array geometrically instead of paging. If allocating the
   contiguous array fails (including the temporary page-plus-flat peak or an
   oversized instruction stream), the store stays on the paged layout as a
-  fallback instead of failing execution.
+  fallback instead of failing execution. If growing the flat array on a later
+  append fails, the existing flat instructions migrate back into pages and
+  execution continues on the paged fallback.
 - The indexer, `GetReference`, `Append`, and retained-byte estimate support both
   storage modes. `GetExecutable` uses the flat fast path and keeps the paged
   lookup behind a non-inlined fallback; it removes the per-dispatch
@@ -73,13 +75,17 @@ Changes:
 
 ## Review follow-up
 
-OpenAI review flagged that a contiguous flat store can fail to allocate for an
-oversized bytecode stream or when the temporary page-plus-flat peak does not
-fit. `PrepareForExecutionSlow` now catches `OutOfMemoryException` around the
-compaction allocation/copy and keeps the existing paged storage as a fallback;
-`GetExecutable` routes to the flat fast path when present and keeps the paged
-lookup non-inlined otherwise. `DisableExecutionCompactionForTests` lets the
-five-version fixture test execute the paged fallback path and append afterward.
+OpenAI review flagged two allocation-failure paths in the contiguous store:
+initial compaction can fail for an oversized bytecode stream or when the
+temporary page-plus-flat peak does not fit, and later flat growth can fail when
+a `load` appends to a large executed chunk. `PrepareForExecutionSlow` catches
+`OutOfMemoryException` around compaction and keeps the paged storage;
+`GetAppendSlot` catches growth allocation failure, migrates the existing flat
+instructions back into pages, and continues on the paged fallback. `GetExecutable`
+routes to the flat fast path when present and keeps the paged lookup non-inlined
+otherwise. `DisableExecutionCompactionForTests` and `FailFlatGrowthForTests` let
+the five-version fixture test execute both forced paged fallback paths and
+append afterward.
 
 ## Evidence
 
@@ -91,15 +97,15 @@ base `67f7ae40`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 12,748,792 | 12,088,413 | **−5.180%** | −5.170% | +0.166% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 18,390,690 | 17,871,886 | **−2.821%** | −2.783% | +0.042% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 17,401,347 | 17,156,818 | **−1.405%** | −1.067% | +0.084% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 42,480,038 | 40,505,367 | **−4.648%** | −4.649% | −0.223% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 12,750,797 | 12,091,086 | **−5.174%** | −5.155% | +0.427% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 18,392,686 | 17,874,182 | **−2.819%** | −2.771% | +0.271% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 17,402,082 | 17,157,937 | **−1.403%** | −1.509% | +0.182% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 42,482,043 | 40,508,124 | **−4.646%** | −4.649% | −0.276% | equal | **IMPROVEMENT** |
 
 `RunPlainDispatchLoop` self instructions fell by 662,665 (`ExecIncr`),
 528,530 (`OneResultCall`), 250,000 (`CoroutineResume`), and 1,978,697
 (`TableGetSet`). All quiet, total, native, and digest gates passed with a
-0.0000% baseline spread and at most 0.0346% leave-one-out null spread.
+0.0000% baseline spread and at most 0.0007% leave-one-out null spread.
 
 ### Timed attempts
 
@@ -134,8 +140,8 @@ claim of a timed adoption.
   `check-suppressions.py`, and `check-plan-hygiene.py` — clean.
 - `bash ./scripts/dev/pre-commit.sh` — passed (recorded after formatting).
 - Final deterministic instruction-count run with the review-hardened code:
-  all four scenarios passed, outputs equal, −5.180% `ExecIncr`, −2.821%
-  `OneResultCall`, −1.405% `CoroutineResume`, −4.648% `TableGetSet` quiet sum.
+  all four scenarios passed, outputs equal, −5.174% `ExecIncr`, −2.819%
+  `OneResultCall`, −1.403% `CoroutineResume`, −4.646% `TableGetSet` quiet sum.
 
 ## Residual
 

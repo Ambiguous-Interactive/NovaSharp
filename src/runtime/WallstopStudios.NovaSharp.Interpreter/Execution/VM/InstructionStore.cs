@@ -77,6 +77,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal bool DisableExecutionCompactionForTests { get; set; }
 
         /// <summary>
+        /// Forces flat growth to fail for a test so execution exercises the paged migration
+        /// fallback.
+        /// </summary>
+        internal bool FailFlatGrowthForTests { get; set; }
+
+        /// <summary>
         /// Compacts the paged instruction storage into one contiguous array for the dispatch
         /// loop. Executed once per chunk; later appends grow the contiguous array directly. If
         /// the contiguous array cannot be allocated, execution stays on the paged storage.
@@ -227,13 +233,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         capacity = required;
                     }
 
-                    Array.Resize(ref flat, capacity);
+                    if (FailFlatGrowthForTests || !TryGrowFlat(ref flat, capacity))
+                    {
+                        SwitchToPagedFallback();
+                        return ref GetPagedAppendSlot(index);
+                    }
+
                     Volatile.Write(ref _flat, flat);
                 }
 
                 return ref flat[index];
             }
 
+            return ref GetPagedAppendSlot(index);
+        }
+
+        private static bool TryGrowFlat(ref Instruction[] flat, int capacity)
+        {
+            try
+            {
+                Array.Resize(ref flat, capacity);
+                return true;
+            }
+            catch (OutOfMemoryException)
+            {
+                return false;
+            }
+        }
+
+        private ref Instruction GetPagedAppendSlot(int index)
+        {
             int page = index >> PageShift;
             if (page >= _pageCount)
             {
@@ -241,6 +270,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             return ref _pages[page][index & PageMask];
+        }
+
+        private void SwitchToPagedFallback()
+        {
+            Instruction[] flat = _flat;
+            if (flat == null)
+            {
+                _pagedOnly = true;
+                return;
+            }
+
+            int existingCount = _count;
+            for (int index = 0; index < existingCount; index++)
+            {
+                int page = index >> PageShift;
+                if (page >= _pageCount)
+                {
+                    EnsurePage(page);
+                }
+
+                _pages[page][index & PageMask] = flat[index];
+            }
+
+            Volatile.Write(ref _flat, null);
+            _pagedOnly = true;
         }
 
         /// <summary>
