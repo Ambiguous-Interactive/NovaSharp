@@ -80,17 +80,33 @@ proxy.missing = 41
 rec(proxy.missing)
 rec(indexCalls)
 
--- Constructor, nil, and dead-key write paths.
+-- Constructor, nil, dead-key, and dynamic-key read/write paths.
 local array = { 10, 20, 30 }
 rec(array[1])
 rec(array[2.0])
 rec(array[3])
-array[2] = 99
+local key = #"ab"
+rec(array[key])
+array[key] = 99
+rec(array[key])
 rec(array[2])
 array[1] = nil
 rec(array[1] == nil)
 array[1] = 11
 rec(array[1])
+
+-- Unconstructed tables hit the existing-integer write fast path directly.
+local runtime = {}
+runtime[1] = 5
+runtime[2] = 6
+runtime[key] = 7
+rec(runtime[key])
+rec(runtime[2])
+local stringKey = "dynamic"
+array[stringKey] = 12
+rec(array[stringKey])
+array[stringKey] = 13
+rec(array[stringKey])
 
 -- Missing key __newindex fallback runs once; existing keys take the raw-write path.
 local metaCalls = 0

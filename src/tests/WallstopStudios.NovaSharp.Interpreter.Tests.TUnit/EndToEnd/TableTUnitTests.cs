@@ -247,8 +247,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 scriptB.DoString(
                     @"local values = { 1 }
-values[1] = foreign()
-return values[1]"
+local key = #""a""
+values[key] = foreign()
+return values[key]"
                 )
             );
             await Assert

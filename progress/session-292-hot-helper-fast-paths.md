@@ -74,13 +74,13 @@ centers in the four deterministic scenarios:
   instead of repeating them for every candidate pair.
 - Added `HotPathHelpersMatchAcrossDispatchModes` with its five-version fixture
   covering argument binding/varargs/tuple expansion, CLR callbacks and
-  coroutines, table read/write fast paths, metatable fallback, constructor/nil
-  writes, and global lookup/assignment through the plain, sandbox-instrumented,
-  and stepping-debugger loops. Added
-  `ExistingIntegerEntryUpdateRejectsForeignScriptResource` with its
-  NovaSharp-only fixture pinning the integer fast-path ownership check. The
-  corpus was regenerated (2,237 snippets, 533 NovaSharp-only) and metadata
-  validation passed.
+  coroutines, literal and dynamic-key table read/write fast paths, metatable
+  fallback, constructor/nil writes, and global lookup/assignment through the
+  plain, sandbox-instrumented, and stepping-debugger loops. Added
+  `ExistingIntegerEntryUpdateRejectsForeignScriptResource` with a dynamic
+  integer key and its NovaSharp-only fixture pinning the integer fast-path
+  ownership check. The corpus was regenerated (2,237 snippets, 533
+  NovaSharp-only, 1,704 comparable) and metadata validation passed.
 
 ## Deterministic instruction counts
 

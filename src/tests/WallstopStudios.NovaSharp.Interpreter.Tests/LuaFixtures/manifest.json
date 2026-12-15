@@ -25062,7 +25062,7 @@
       "test": "TableTUnitTests.ExistingIntegerEntryUpdateRejectsForeignScriptResource",
       "lua_versions": [],
       "novasharp_only": true,
-      "expects_error": false
+      "expects_error": true
     }
   ]
 }
