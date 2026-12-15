@@ -41,8 +41,9 @@ Changes:
   contiguous array fails (including the temporary page-plus-flat peak or an
   oversized instruction stream), the store stays on the paged layout as a
   fallback instead of failing execution. If growing the flat array on a later
-  append fails, the existing flat instructions migrate back into pages and
-  execution continues on the paged fallback.
+  append fails, the existing flat array stays live as the first segment and
+  subsequent instructions append into pages indexed after that prefix, avoiding
+  a second full copy under memory pressure.
 - The indexer, `GetReference`, `Append`, and retained-byte estimate support both
   storage modes. `GetExecutable` uses the flat fast path and keeps the paged
   lookup behind a non-inlined fallback; it removes the per-dispatch
@@ -75,17 +76,19 @@ Changes:
 
 ## Review follow-up
 
-OpenAI review flagged two allocation-failure paths in the contiguous store:
+Review findings covered three allocation-failure paths in the contiguous store:
 initial compaction can fail for an oversized bytecode stream or when the
 temporary page-plus-flat peak does not fit, and later flat growth can fail when
 a `load` appends to a large executed chunk. `PrepareForExecutionSlow` catches
 `OutOfMemoryException` around compaction and keeps the paged storage;
-`GetAppendSlot` catches growth allocation failure, migrates the existing flat
-instructions back into pages, and continues on the paged fallback. `GetExecutable`
-routes to the flat fast path when present and keeps the paged lookup non-inlined
-otherwise. `DisableExecutionCompactionForTests` and `FailFlatGrowthForTests` let
-the five-version fixture test execute both forced paged fallback paths and
-append afterward.
+`GetAppendSlot` catches growth allocation failure and switches to a segmented
+layout that keeps the existing flat array as its first segment and appends new
+instructions into pages, avoiding a full duplicate copy under memory pressure.
+`GetExecutable` routes the flat prefix directly and uses the paged tail or pure
+paged fallback otherwise; no partial migration pages are ever published or
+omitted from retained-byte accounting. `DisableExecutionCompactionForTests` and
+`FailFlatGrowthForTests` let the five-version fixture test execute both forced
+fallback paths and append afterward.
 
 ## Evidence
 
@@ -97,15 +100,15 @@ base `67f7ae40`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 12,750,797 | 12,091,086 | **−5.174%** | −5.155% | +0.427% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 18,392,686 | 17,874,182 | **−2.819%** | −2.771% | +0.271% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 17,402,082 | 17,157,937 | **−1.403%** | −1.509% | +0.182% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 42,482,043 | 40,508,124 | **−4.646%** | −4.649% | −0.276% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 12,748,575 | 12,271,046 | **−3.746%** | −3.733% | +0.324% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 18,392,794 | 18,017,739 | **−2.039%** | −2.011% | +0.368% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 17,403,352 | 17,245,264 | **−0.908%** | −0.894% | +0.309% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 42,482,043 | 41,073,498 | **−3.316%** | −3.308% | +0.527% | equal | **IMPROVEMENT** |
 
-`RunPlainDispatchLoop` self instructions fell by 662,665 (`ExecIncr`),
-528,530 (`OneResultCall`), 250,000 (`CoroutineResume`), and 1,978,697
+`RunPlainDispatchLoop` self instructions fell by 480,375 (`ExecIncr`),
+389,230 (`OneResultCall`), 172,137 (`CoroutineResume`), and 1,413,431
 (`TableGetSet`). All quiet, total, native, and digest gates passed with a
-0.0000% baseline spread and at most 0.0007% leave-one-out null spread.
+0.0000% baseline spread and at most 0.0021% leave-one-out null spread.
 
 ### Timed attempts
 
@@ -140,8 +143,8 @@ claim of a timed adoption.
   `check-suppressions.py`, and `check-plan-hygiene.py` — clean.
 - `bash ./scripts/dev/pre-commit.sh` — passed (recorded after formatting).
 - Final deterministic instruction-count run with the review-hardened code:
-  all four scenarios passed, outputs equal, −5.174% `ExecIncr`, −2.819%
-  `OneResultCall`, −1.403% `CoroutineResume`, −4.646% `TableGetSet` quiet sum.
+  all four scenarios passed, outputs equal, −3.746% `ExecIncr`, −2.039%
+  `OneResultCall`, −0.908% `CoroutineResume`, −3.316% `TableGetSet` quiet sum.
 
 ## Residual
 
@@ -155,7 +158,8 @@ claim of a timed adoption.
   execution (page-to-flat compaction); the cold-load compile-only allocation
   gate stays unchanged and the harness scenarios include the preparation cost
   outside their timed inner loop. Failed compaction keeps paged execution, so an
-  oversized or memory-constrained store never loses executable bytecode.
-- The flat fast path adds one null check of the compacted array (`GetExecutable`)
-  versus a direct array field; the paged fallback lookup is non-inlined so the
-  common flat loop stays compact.
+  oversized or memory-constrained store never loses executable bytecode; failed
+  flat growth keeps the flat prefix and appends into pages.
+- The flat fast path checks the flat segment range (`GetExecutable`) before the
+  paged tail/fallback lookup, which is non-inlined so the common flat loop stays
+  compact.

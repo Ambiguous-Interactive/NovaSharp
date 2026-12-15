@@ -67,7 +67,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         /// <summary>
         /// Gets the contiguous execution array, or <c>null</c> until compaction succeeds or
-        /// when execution remains on the paged fallback.
+        /// when execution remains on the paged fallback. After a later growth-allocation
+        /// failure this prefix stays live and appended instructions continue in pages.
         /// </summary>
         internal Instruction[] Flat => _flat;
 
@@ -77,8 +78,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal bool DisableExecutionCompactionForTests { get; set; }
 
         /// <summary>
-        /// Forces flat growth to fail for a test so execution exercises the paged migration
-        /// fallback.
+        /// Forces flat growth to fail for a test so appends exercise the segmented paged tail.
         /// </summary>
         internal bool FailFlatGrowthForTests { get; set; }
 
@@ -178,7 +178,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Instruction[] flat = _flat;
             if (flat != null)
             {
-                return ref flat[index];
+                if ((uint)index < (uint)flat.Length)
+                {
+                    return ref flat[index];
+                }
+
+                return ref GetPagedInstruction(index - flat.Length);
             }
 
             return ref GetPagedInstruction(index);
@@ -190,13 +195,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Instruction[][] pages = _pages;
             if (pages == null)
             {
-                Instruction[] flat = Volatile.Read(ref _flat);
-                if (flat == null)
-                {
-                    throw new InvalidOperationException("Instruction storage is unavailable.");
-                }
-
-                return ref flat[index];
+                throw new InvalidOperationException("Instruction storage is unavailable.");
             }
 
             return ref pages[index >> PageShift][index & PageMask];
@@ -224,8 +223,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Instruction[] flat = _flat;
             if (flat != null)
             {
-                if ((uint)index >= (uint)flat.Length)
+                if (!_pagedOnly)
                 {
+                    if ((uint)index < (uint)flat.Length)
+                    {
+                        return ref flat[index];
+                    }
+
                     int required = index + 1;
                     int capacity = flat.Length == 0 ? 16 : flat.Length * 2;
                     if (capacity < required)
@@ -233,16 +237,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         capacity = required;
                     }
 
-                    if (FailFlatGrowthForTests || !TryGrowFlat(ref flat, capacity))
+                    if (!FailFlatGrowthForTests && TryGrowFlat(ref flat, capacity))
                     {
-                        SwitchToPagedFallback();
-                        return ref GetPagedAppendSlot(index);
+                        Volatile.Write(ref _flat, flat);
+                        return ref flat[index];
                     }
 
-                    Volatile.Write(ref _flat, flat);
+                    _pagedOnly = true;
+                }
+                else if ((uint)index < (uint)flat.Length)
+                {
+                    return ref flat[index];
                 }
 
-                return ref flat[index];
+                return ref GetSegmentedAppendSlot(index, flat.Length);
             }
 
             return ref GetPagedAppendSlot(index);
@@ -261,6 +269,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        private ref Instruction GetSegmentedAppendSlot(int index, int flatLength)
+        {
+            int offset = index - flatLength;
+            int page = offset >> PageShift;
+            if (page >= _pageCount)
+            {
+                EnsurePage(page);
+            }
+
+            return ref _pages[page][offset & PageMask];
+        }
+
         private ref Instruction GetPagedAppendSlot(int index)
         {
             int page = index >> PageShift;
@@ -270,31 +290,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             return ref _pages[page][index & PageMask];
-        }
-
-        private void SwitchToPagedFallback()
-        {
-            Instruction[] flat = _flat;
-            if (flat == null)
-            {
-                _pagedOnly = true;
-                return;
-            }
-
-            int existingCount = _count;
-            for (int index = 0; index < existingCount; index++)
-            {
-                int page = index >> PageShift;
-                if (page >= _pageCount)
-                {
-                    EnsurePage(page);
-                }
-
-                _pages[page][index & PageMask] = flat[index];
-            }
-
-            Volatile.Write(ref _flat, null);
-            _pagedOnly = true;
         }
 
         /// <summary>
@@ -369,13 +364,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 bytes += (long)flat.Length * InstructionSizeBytes;
             }
-            else
+
+            bytes += (long)_pageCount * PageSize * InstructionSizeBytes;
+            if (_pages != null)
             {
-                bytes += (long)_pageCount * PageSize * InstructionSizeBytes;
-                if (_pages != null)
-                {
-                    bytes += (long)_pages.Length * IntPtr.Size;
-                }
+                bytes += (long)_pages.Length * IntPtr.Size;
             }
 
             bytes += (long)_valuePageCount * PageSize * ValueSizeBytes;
