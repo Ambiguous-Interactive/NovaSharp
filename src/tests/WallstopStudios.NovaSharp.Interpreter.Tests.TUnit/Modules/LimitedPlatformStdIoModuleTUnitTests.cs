@@ -674,6 +674,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task LimitedPlatformSeekableBomSeekLineAndNumberReads(
+            LuaCompatibilityVersion version
+        )
+        {
+            Encoding[] encodings =
+            {
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+                Encoding.Unicode,
+                Encoding.UTF32,
+            };
+            string[] bodies = { "xreturn 42\n", "123abc" };
+            string[] scripts =
+            {
+                "assert(io.read(1) == 'x'); assert(io.stdin:seek('set', 0) == 0); local line = assert(io.read('*l')); return line == 'xreturn 42'",
+                "assert(io.read(1) == '1'); assert(io.stdin:seek('set', 0) == 0); local n = assert(io.read('*n')); return n == 123",
+            };
+            for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
+            {
+                Encoding encoding = encodings[encodingIndex];
+                byte[] preamble = encoding.GetPreamble();
+                for (int inputIndex = 0; inputIndex < bodies.Length; inputIndex++)
+                {
+                    byte[] body = encoding.GetBytes(bodies[inputIndex]);
+                    byte[] inputBytes = ConcatBytes(preamble, body);
+                    using MemoryStream input = new(inputBytes, writable: false);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
+
+                    LuaValue result = await lua.RunAsync(scripts[inputIndex]).ConfigureAwait(false);
+
+                    await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+                }
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task LimitedPlatformBinaryDumpPreservesTrailingStdInput(
             LuaCompatibilityVersion version
         )

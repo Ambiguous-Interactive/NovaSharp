@@ -458,6 +458,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             return ReadToEnd();
         }
 
+        /// <summary>
+        /// Skips a detected encoding preamble when a read or peek begins at the raw preamble
+        /// start after a seek, discarding any reader buffer filled from that start.
+        /// </summary>
+        private void AlignPreambleStartForRead()
+        {
+            if (
+                _streamInstance == null
+                || !_streamInstance.CanSeek
+                || !_hasInputPreamble
+                || _logicalPosition != _inputPreambleStart
+            )
+            {
+                return;
+            }
+
+            if (_streamReaderInstance != null)
+            {
+                ResetReaderBuffer(_inputPreambleEnd);
+            }
+            else
+            {
+                _streamInstance.Position = _inputPreambleEnd;
+                _logicalPosition = _inputPreambleEnd;
+                _pendingCarriageReturnOnRead = false;
+            }
+        }
+
         /// <summary>Exposes the backing writer to derived types for inspection.</summary>
         protected StreamWriter StreamWriterInstance
         {
@@ -492,6 +520,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
 
                 StreamReader reader = GetReader();
+                AlignPreambleStartForRead();
                 if (_streamInstance.CanSeek)
                 {
                     if (!reader.EndOfStream)
@@ -598,20 +627,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             CheckFileIsNotClosed();
             StreamReader reader = GetReader();
+            AlignPreambleStartForRead();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
-            if (
-                _streamInstance.CanSeek
-                && _hasInputPreamble
-                && positionBeforeRead == _inputPreambleStart
-            )
-            {
-                // BOM detection is reapplied on a read after seeking back to the raw start,
-                // without moving the stream during the seek itself.
-                _streamInstance.Position = _inputPreambleEnd;
-                _logicalPosition = _inputPreambleEnd;
-                positionBeforeRead = _inputPreambleEnd;
-            }
-
             char[] buffer = new char[p];
             int length = 0;
             bool usedPendingLowSurrogate = false;
@@ -785,7 +802,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return _pendingLowSurrogate.Value;
             }
 
-            return (char)GetReader().Peek();
+            StreamReader reader = GetReader();
+            AlignPreambleStartForRead();
+            return (char)reader.Peek();
         }
 
         /// <inheritdoc />
@@ -922,7 +941,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return _pendingLowSurrogate.Value;
             }
 
-            return GetReader()?.Peek() ?? -1;
+            StreamReader reader = GetReader();
+            AlignPreambleStartForRead();
+            return reader?.Peek() ?? -1;
         }
 
         /// <inheritdoc />
