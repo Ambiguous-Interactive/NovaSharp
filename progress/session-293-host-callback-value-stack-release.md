@@ -77,9 +77,10 @@ hand control to host code, with no `Array.Clear` on ordinary Lua returns:
   protected calls (`pcall`/`xpcall`) and `tostring` continuations pay the
   deferred check on protected returns; ordinary Lua-to-Lua returns do not.
 - `Script.ReleaseDeferredValueStackSlots` checks the processor's best-effort
-  thread owner before writing, so a cross-thread host call on an unsupported
-  concurrent `Script` use cannot clear slots owned by the executing thread;
-  VM-internal call sites already run on the owning thread.
+  thread owner before writing and skips unowned processors, so a cross-thread
+  host call on an unsupported concurrent `Script` use cannot observe an
+  unowned transition or clear slots owned by another thread; VM-internal call
+  sites already run on the owning thread.
 
 With the checks at those sites the added work is 4 instructions per VM CLR
 callback in the deterministic profile and none on ordinary Lua-return paths.
@@ -115,18 +116,18 @@ base `692448ae`, artifact `artifacts/instruction-deltas-s293.md`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 10,206,776 | 10,206,776 | **+0.000%** | +0.005% | +0.350% | equal | **PASS** |
-| `OneResultCall` | 16,322,413 | 16,326,509 | +0.025% | +0.018% | +0.347% | equal | **PASS** |
-| `CoroutineResume` | 15,020,231 | 15,040,413 | +0.134% | +0.116% | −0.314% | equal | **PASS** |
-| `TableGetSet` | 31,060,398 | 31,060,398 | **+0.000%** | −0.006% | −0.113% | equal | **PASS** |
+| `ExecIncr` | 10,208,063 | 10,208,080 | **+0.000%** | +0.016% | −0.116% | equal | **PASS** |
+| `OneResultCall` | 16,320,417 | 16,324,513 | +0.025% | +0.028% | +0.376% | equal | **PASS** |
+| `CoroutineResume` | 15,019,410 | 15,039,895 | +0.136% | −0.054% | −0.389% | equal | **PASS** |
+| `TableGetSet` | 31,059,827 | 31,059,735 | −0.000% | −0.002% | −0.331% | equal | **PASS** |
 
 All quiet, total, native, and digest gates passed with 0.0000% baseline spread
-and at most 0.0003% null-arm spread. The quiet changes are 16,388 instructions
+and at most 0.0058% null-arm spread. The quiet changes are 16,388 instructions
 in `Processor.InternalExecCallClrFast` (+4 per CLR callback across 4,097
 callbacks: the initial resume plus 4,096 loop resumes) and one extra guard
 instruction per function call in `CheckSandboxCallStackDepth` (+4,096
-`OneResultCall`, +4,097 `CoroutineResume`) after adding the non-null sandbox
-callback release; `ExecIncr` and `TableGetSet` quiet self instructions are
+`OneResultCall`, +4,097 `CoroutineResume`) after adding the sandbox callback
+release; `ExecIncr` and `TableGetSet` quiet self instructions are effectively
 identical.
 
 ## Timed benchmarks

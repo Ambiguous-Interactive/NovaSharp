@@ -165,11 +165,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             System.Func<Script, string, bool> callback = sandbox.OnFunctionAccessDenied;
-            if (callback != null)
-            {
-                script.ReleaseDeferredValueStackSlots();
-            }
-
+            script.ReleaseDeferredValueStackSlots();
             if (callback == null || !callback(script, functionName))
             {
                 throw new SandboxViolationException(
@@ -199,11 +195,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             System.Func<Script, string, bool> callback = sandbox.OnModuleAccessDenied;
-            if (callback != null)
-            {
-                script.ReleaseDeferredValueStackSlots();
-            }
-
+            script.ReleaseDeferredValueStackSlots();
             if (callback == null || !callback(script, moduleName))
             {
                 throw new SandboxViolationException(

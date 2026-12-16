@@ -4613,14 +4613,11 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
                 // Invoke callback if set
                 Func<Script, int, bool> callback = sandbox.OnCoroutineLimitExceeded;
-                if (callback != null)
+                ReleaseDeferredValueStackSlots();
+                if (callback != null && callback(this, currentCount))
                 {
-                    ReleaseDeferredValueStackSlots();
-                    if (callback(this, currentCount))
-                    {
-                        // Callback returned true - allow continuation
-                        return;
-                    }
+                    // Callback returned true - allow continuation
+                    return;
                 }
 
                 // Throw violation exception

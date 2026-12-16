@@ -267,6 +267,13 @@ return boom(6)"
 
             using (DeferredActionScope.Run(() => processor.SetThreadOwnershipStateForTests(-1, 0)))
             {
+                script.ReleaseDeferredValueStackSlots();
+                await Assert
+                    .That(stack.DeferredClearTopForTests)
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+                await Assert.That(stack[0].IsNil).IsFalse().ConfigureAwait(false);
+
                 processor.SetThreadOwnershipStateForTests(
                     Environment.CurrentManagedThreadId + 1,
                     1

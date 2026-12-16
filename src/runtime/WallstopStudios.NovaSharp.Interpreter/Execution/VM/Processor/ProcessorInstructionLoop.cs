@@ -962,11 +962,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (currentMemory > sandboxMaxMemoryBytes)
                     {
                         Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
-                        if (callback != null)
-                        {
-                            ReleaseDeferredValueStackSlots();
-                        }
-
+                        ReleaseDeferredValueStackSlots();
                         if (callback == null || !callback(_script, currentMemory))
                         {
                             throw new SandboxViolationException(
@@ -6099,11 +6095,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (currentDepth >= maxDepth)
             {
                 Func<Script, int, bool> callback = sandbox.OnRecursionLimitExceeded;
-                if (callback != null)
-                {
-                    ReleaseDeferredValueStackSlots();
-                }
-
+                ReleaseDeferredValueStackSlots();
                 if (callback == null || !callback(_script, currentDepth))
                 {
                     throw new SandboxViolationException(

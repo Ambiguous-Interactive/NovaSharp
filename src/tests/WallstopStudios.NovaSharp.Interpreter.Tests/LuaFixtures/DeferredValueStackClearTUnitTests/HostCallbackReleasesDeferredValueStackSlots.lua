@@ -16,8 +16,8 @@ local metamethod = proxy.probe
 
 local handled = select(2, xpcall(function()
     consume(host_create())
-    local missing
-    return missing.field
+    local holder = {}
+    return holder.missing.field
 end, host_check))
 
 consume(host_create())

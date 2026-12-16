@@ -1037,7 +1037,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal bool IsOwnedByCurrentThread()
         {
             int owner = Volatile.Read(ref _owningThreadId);
-            return owner == -1 || owner == GetThreadId();
+            return owner != -1 && owner == GetThreadId();
         }
 
         /// <summary>
