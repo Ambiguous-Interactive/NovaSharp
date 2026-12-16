@@ -2,6 +2,8 @@ namespace WallstopStudios.NovaSharp.Unity.Samples
 {
     using System;
     using System.Globalization;
+    using System.IO;
+    using System.Text;
     using global::NovaSharp;
     using UnityEngine;
     using Stopwatch = System.Diagnostics.Stopwatch;
@@ -52,6 +54,7 @@ end
         private LuaFunction _tickFunction;
         private LuaFunction _tableFunction;
         private LuaFunction _callbackFunction;
+        private MemoryStream _standardOutput;
 
         private void Start()
         {
@@ -125,7 +128,8 @@ end
                         " checksum=",
                         checksum.ToString("F0", CultureInfo.InvariantCulture),
                         " generated=",
-                        generated
+                        generated,
+                        " stdio=ok"
                     )
                 );
             }
@@ -164,9 +168,13 @@ end
                 return;
             }
 
-            LuaEngine lua = LuaEngine.Create();
+            _standardOutput = new MemoryStream();
+            LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions { StandardOutput = _standardOutput }
+            );
             lua.Globals.Set("host_add", lua.CreateCallback(HostAdd, "host_add"));
             lua.Run(BenchmarkScript, "NovaSharpIL2CPPSpotCheck");
+            RunStdIoCheck(lua);
 
             LuaFunction tickFunction = lua.Globals.Get("nova_tick").AsFunction();
             LuaFunction tableFunction = lua.Globals.Get("nova_table").AsFunction();
@@ -207,6 +215,36 @@ end
         }
 #endif
 
+        /// <summary>
+        /// Verifies the limited-platform stdio-only io table against the host-supplied
+        /// standard output stream. File-system entry points must stay absent.
+        /// </summary>
+        private void RunStdIoCheck(LuaEngine lua)
+        {
+            LuaValue result = lua.Run(
+                "assert(io.open == nil and io.popen == nil and io.tmpfile == nil)\n"
+                    + "assert(not pcall(io.input, 'path'))\n"
+                    + "assert(io.type(io.stdout) == 'file' and io.type(io.stderr) == 'file')\n"
+                    + "io.write('spotcheck')\n"
+                    + "io.flush()\n"
+                    + "return true",
+                "NovaSharpIL2CPPStdIo"
+            );
+            string text = Encoding.UTF8.GetString(_standardOutput.ToArray());
+            if (!result.AsBoolean() || text != "spotcheck")
+            {
+                throw new InvalidOperationException(
+                    string.Concat(
+                        "Stdio check returned '",
+                        result.ToString(),
+                        "' and wrote '",
+                        text,
+                        "'"
+                    )
+                );
+            }
+        }
+
         private double RunOneIteration()
         {
             LuaValue tickResult = _tickFunction.Call();
@@ -230,6 +268,7 @@ end
         private void OnDestroy()
         {
             _lua?.Dispose();
+            _standardOutput?.Dispose();
         }
     }
 }

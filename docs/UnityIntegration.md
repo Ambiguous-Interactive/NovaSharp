@@ -73,6 +73,16 @@ The implementation namespaces (`WallstopStudios.NovaSharp.Interpreter.*`) are
 internal, so `mod.json` manifest helpers and the legacy `Script` API are not part
 of the host API.
 
+Unity uses the limited platform accessor, which removes `io` and `os` file-system
+and process access. Supplying `LuaEngineOptions.StandardInput`,
+`StandardOutput`, or `StandardError` with host streams enables a stdio-only `io`
+table (`io.read`, `io.write`, `io.stdin`/`stdout`/`stderr`, default-stream
+`io.lines`/`io.input`/`io.output`, `io.flush`, `io.close`, and `io.type`).
+`io.open`, `io.popen`, and `io.tmpfile` stay absent, and filename arguments to
+`io.input`/`io.output`/`io.lines` raise a catchable Lua platform error. See
+[Standard streams](HostApi.md#standard-streams) for the exact table shape and
+lifetime rules.
+
 ### Bind C# Types with `[LuaObject]`
 
 Hosts expose C# objects to Lua through the `[LuaObject]` source generator
@@ -155,7 +165,7 @@ nuget install unity-nuget -OutputDirectory tools # optional helper
 
 Document the NovaSharp version/hash alongside the package so consumers know which runtime they are using.
 
-The generated package includes an `IL2CPP Spot Check` sample. Import that sample, build the `IL2CPPSpotCheck` scene with IL2CPP, run the player, and inspect the player log for a line beginning with `NOVASHARP_IL2CPP_SPOTCHECK PASS`. Its `generated=42` field shows that the package's source generator bound a `[LuaObject]` type in the player. A failure emits one line beginning with `NOVASHARP_IL2CPP_SPOTCHECK FAIL` and includes single-line exception type and message fields. This is a stopwatch smoke test for the Unity player path, not a replacement for the BenchmarkDotNet comparison suite.
+The generated package includes an `IL2CPP Spot Check` sample. Import that sample, build the `IL2CPPSpotCheck` scene with IL2CPP, run the player, and inspect the player log for a line beginning with `NOVASHARP_IL2CPP_SPOTCHECK PASS`. Its `generated=42` field shows that the package's source generator bound a `[LuaObject]` type in the player, and its `stdio=ok` field shows the stdio-only `io` path ran against host-supplied standard streams. A failure emits one line beginning with `NOVASHARP_IL2CPP_SPOTCHECK FAIL` and includes single-line exception type and message fields. This is a stopwatch smoke test for the Unity player path, not a replacement for the BenchmarkDotNet comparison suite.
 
 ## 5. Keep Tests in .NET, Not Unity
 

@@ -1,0 +1,103 @@
+# Session 294 — limited-platform stdio-only io module
+
+Advances the Unity compatibility lane (B2) and closes
+[#341](https://github.com/Ambiguous-Interactive/NovaSharp/issues/341): Unity and
+other limited platforms previously stripped the whole `io` library even when the
+host supplied standard streams. No Lua semantics changed on full platforms and
+no new Unity payload assembly was added.
+
+## Backlog and CI review
+
+- Open issues: 128 across two cursor pages (100 + 28; `pageInfo.hasNextPage` was
+  false on page two; `totalCount` 128). No open pull requests or draft PRs.
+- `main` CI was green at `12f5e4c3` (Tests, CSharpier, Benchmarks, Pages; PR
+  #441 merged session 293's deferred value-stack work).
+- Highest gameplay-impact open issues remain the host-process crashes and
+  semantic divergences: recursive `__tostring` through `string.format`
+  ([#393](https://github.com/Ambiguous-Interactive/NovaSharp/issues/393)),
+  non-callable `__tostring` escaping `pcall`
+  ([#392](https://github.com/Ambiguous-Interactive/NovaSharp/issues/392)),
+  `__mode` weak tables ([#415](https://github.com/Ambiguous-Interactive/NovaSharp/issues/415)),
+  table-constructor evaluation order
+  ([#382](https://github.com/Ambiguous-Interactive/NovaSharp/issues/382)), the
+  CLI abort ([#374](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374)),
+  and the `io.open` mode matrix ([#362](https://github.com/Ambiguous-Interactive/NovaSharp/issues/362)).
+  They remain queued; this session took the focused Unity integration item.
+
+## Decision and change
+
+`LimitedPlatformAccessor.FilterSupportedCoreModules` still strips `Io` and
+`OsSystem`, so no file-system or process path is enabled on Unity, WebGL,
+consoles, or other limited platforms. When the host explicitly supplies at least
+one of `LuaEngineOptions.StandardInput`, `StandardOutput`, or `StandardError`
+(and the requested modules include `Io`), `ModuleRegister` now registers a new
+internal `StdIoModule` instead of the full `IoModule`.
+
+- The stdio-only table exposes `io.stdin`/`io.stdout`/`io.stderr`, `io.read`,
+  `io.write`, `io.flush`, `io.close`, `io.type`, `io.input`, `io.output`, and
+  default-stream `io.lines`, all with argument-view callbacks. It reuses the full
+  module's initialization, metatable `__index`, standard handles, and default
+  stream helpers.
+- `io.open`, `io.popen`, and `io.tmpfile` are absent (`nil`). Filename or number
+  arguments to `io.input`, `io.output`, and `io.lines` raise the catchable Lua
+  error `io.<name> cannot open files on this platform.` Other invalid argument
+  types still produce the normal `FILE* expected` type error.
+- A missing host stream is backed by `Stream.Null` (EOF on input, discarded
+  writes) in the stdio-only module instead of calling the limited platform
+  accessor, which throws `NotImplementedException`. Without host streams, or
+  when a `Modules` selection omits `Io`, `io` stays absent.
+- `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
+  the same registry handles, so they work unchanged with the stdio-only module.
+- Updated `docs/HostApi.md#standard-streams`, `docs/UnityIntegration.md`, the
+  `IL2CPPSpotCheck` sample (`stdio=ok` field and host-stream check), and the B2
+  plan entry.
+
+## Verification
+
+- Red gate: the new test class copied onto base `12f5e4c3` fails 15 of 20
+  cases (`LimitedPlatformWithHostStreamsExposesStdIo` and
+  `LimitedPlatformMissingHostStreamsUseEmptyStreams` on all five versions, plus
+  the `Io`-selection half; the 5 passing cases are the absent-`io` controls).
+  The failure is the expected `attempt to index a nil value` / `nil` assert
+  because the base limited platform registers no `io` table.
+- New data-driven TUnit coverage
+  (`LimitedPlatformStdIoModuleTUnitTests`) on Lua 5.1–5.5 and fixture
+  `LimitedPlatformStdIoModuleTUnitTests/LimitedPlatformWithHostStreamsExposesStdIo.lua`
+  covers standard handles, `io.read`/`io.write`/`io.flush`/`io.stderr`,
+  default-stream `io.lines`, write/read output routing, absent file-system
+  functions, filename rejection for `io.input`/`io.output`/`io.lines` (string
+  and number), normal `FILE*` type errors, absent `io` without streams, explicit
+  `Modules` selection, and `Stream.Null` fallback for missing streams.
+- `./scripts/build/quick.sh` — 0 warnings, 0 errors.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 20 passed, 0 failed.
+- Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
+  passed.
+- `./scripts/test/quick.sh --full` — 17,234 passed, 0 failed, 0 skipped.
+- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
+  snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
+  NovaSharp-only and standalone; corpus counts unchanged).
+- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM package
+  builds with the existing 4-DLL runtime payload.
+- Documentation/naming/spelling audits, namespace, branding, lints, Markdown
+  formatting/links, `python3 tools/test_lua_fixture_metadata.py` — clean.
+- Lua comparison 5.1–5.5: 5.1 (1127 pass / 236 both-error), 5.2 (924 / 178),
+  5.3 (1115 / 292), and 5.5 (1295 / 314) match reference exactly with zero
+  mismatches or ratchet changes. 5.4 reproduces only the two known devcontainer
+  reference artifacts (`local lua5.4` 5.4.4 vs CI 5.4.7):
+  `TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
+  and `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`.
+- `bash ./scripts/dev/pre-commit.sh` — passed (including CSharpier, Markdown,
+  documentation/naming/spelling audits, fixture catalog, branding, namespace,
+  lints, skill index).
+
+## Residual
+
+- Unity Editor (Mono), IL2CPP player, and WebGL execution of the updated
+  `IL2CPPSpotCheck` sample still needs a licensed Unity runner; the sample code
+  and `stdio=ok` field are ready and the remaining evidence is tracked by
+  [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294).
+- Unity 6 generator scope evidence in
+  [#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344) and
+  removal of unreachable reflection descriptor machinery in
+  [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339) remain
+  open B2 work.

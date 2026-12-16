@@ -256,6 +256,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 throw new ArgumentNullException(nameof(table));
             }
 
+            CoreModules requestedModules = modules;
             modules = Script.GlobalOptions.Platform.FilterSupportedCoreModules(modules);
             LuaCompatibilityProfile profile = GetCompatibilityProfile(table.OwnerScript);
 
@@ -354,6 +355,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             {
                 RegisterModuleType(table, typeof(IoModule));
             }
+            else if (
+                requestedModules.Has(CoreModules.Io)
+                && HostSuppliesStandardStreams(table.OwnerScript)
+            )
+            {
+                RegisterModuleType(table, typeof(StdIoModule));
+            }
 
             if (modules.Has(CoreModules.Debug))
             {
@@ -366,6 +374,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             }
 
             return table;
+        }
+
+        private static bool HostSuppliesStandardStreams(Script script)
+        {
+            if (script == null)
+            {
+                return false;
+            }
+
+            ScriptOptions options = script.Options;
+            return options != null
+                && (options.Stdin != null || options.Stdout != null || options.Stderr != null);
         }
 
         /// <summary>
