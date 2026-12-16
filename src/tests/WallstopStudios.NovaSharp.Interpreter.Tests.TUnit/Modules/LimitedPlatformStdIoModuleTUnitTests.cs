@@ -269,24 +269,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             byte[] inputBytes = new byte[prefix.Length + dump.Length];
             Buffer.BlockCopy(prefix, 0, inputBytes, 0, prefix.Length);
             Buffer.BlockCopy(dump, 0, inputBytes, prefix.Length, dump.Length);
-            using MemoryStream input = new(inputBytes, writable: false);
-            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
-                new LimitedPlatformAccessor()
-            );
-            using LuaEngine lua = LuaEngine.Create(
-                new LuaEngineOptions
-                {
-                    Version = LuaVersionData.ToFacadeVersion(version),
-                    StandardInput = input,
-                }
-            );
 
-            LuaValue result = await lua.RunAsync(
-                    "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); return chunk()"
-                )
-                .ConfigureAwait(false);
+            for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+            {
+                using MemoryStream inner = new(inputBytes, writable: false);
+                using Stream input =
+                    nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
 
-            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                LuaValue result = await lua.RunAsync(
+                        "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); return chunk()"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformLoadfileSynchronizesConsumedStdin(
+            LuaCompatibilityVersion version
+        )
+        {
+            string[] inputs = { "header\nreturn 42\n", "header\nreturn = = 1\n" };
+            for (int inputIndex = 0; inputIndex < inputs.Length; inputIndex++)
+            {
+                using MemoryStream input = new(
+                    Encoding.UTF8.GetBytes(inputs[inputIndex]),
+                    writable: false
+                );
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        inputIndex == 0
+                            ? "local line = assert(io.read('*l')); assert(line == 'header'); local first = assert(loadfile()); assert(first() == 42); local second = assert(loadfile()); return second() == nil"
+                            : "local line = assert(io.read('*l')); assert(line == 'header'); local failed = loadfile(); assert(failed == nil); local second = assert(loadfile()); return second() == nil"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            }
         }
 
         [Test]

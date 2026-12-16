@@ -49,6 +49,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <summary>Whether there's a pending carriage return from the previous read.</summary>
         protected bool _pendingCarriageReturnOnRead;
 
+        private char? _pendingByteCountHighSurrogate;
+        private long _consumedInputBytes;
+        private bool _recordingPreambleChecked;
+
         /// <summary>
         /// Initializes the userdata with the supplied stream, reader, and writer handles.
         /// </summary>
@@ -78,6 +82,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         protected void InitializeDeferred(Stream stream, bool isInputMode, bool isBinaryMode)
         {
+            if (isInputMode && !stream.CanSeek)
+            {
+                stream = new RecordingReadStream(stream);
+            }
+
             _streamInstance = stream;
             _streamReaderInstance = null;
             _streamWriterInstance = null;
@@ -154,6 +163,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Synchronizes this handle's logical position and buffered reader after a host consumer
+        /// loaded the remaining seekable stream directly.
+        /// </summary>
+        internal void SynchronizeInputPosition()
+        {
+            if (_streamInstance == null || !_streamInstance.CanSeek)
+            {
+                return;
+            }
+
+            long position = _streamInstance.Position;
+            if (_streamReaderInstance != null)
+            {
+                ResetReaderBuffer(position);
+            }
+            else
+            {
+                _logicalPosition = position;
+                _pendingCarriageReturnOnRead = false;
+            }
+        }
+
+        /// <summary>
+        /// Captures the remaining raw bytes of a recorded non-seekable input stream and marks
+        /// the handle as consumed so later reads see end-of-file.
+        /// </summary>
+        internal Stream TryTakeBufferedInputAsStream()
+        {
+            if (_streamInstance is not RecordingReadStream recording)
+            {
+                return null;
+            }
+
+            if (_pendingByteCountHighSurrogate.HasValue && _streamReaderInstance != null)
+            {
+                char pending = _pendingByteCountHighSurrogate.Value;
+                _consumedInputBytes += _streamReaderInstance.CurrentEncoding.GetByteCount(
+                    new[] { pending },
+                    0,
+                    1
+                );
+                _pendingByteCountHighSurrogate = null;
+            }
+
+            recording.DiscardConsumedPrefix(_consumedInputBytes);
+            _consumedInputBytes = 0;
+            _recordingPreambleChecked = false;
+            Stream remaining = recording.CreateRemainingStream();
+            if (_streamReaderInstance != null)
+            {
+                _streamReaderInstance.Dispose();
+                _streamReaderInstance = null;
+            }
+
+            _pendingCarriageReturnOnRead = false;
+            return remaining;
         }
 
         /// <summary>
@@ -303,17 +371,81 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             char[] buffer = new char[p];
             StreamReader reader = GetReader();
             int length = reader.ReadBlock(buffer, 0, p);
-            if (_streamInstance.CanSeek && length > 0)
+            if (length > 0)
             {
-                Encoding encoding = reader.CurrentEncoding;
-                long bytesRead = encoding.GetByteCount(buffer, 0, length);
-                long expectedPosition = positionBeforeRead + bytesRead;
-                _logicalPosition = expectedPosition;
-                ResetReaderBuffer(expectedPosition);
+                if (_streamInstance.CanSeek)
+                {
+                    Encoding encoding = reader.CurrentEncoding;
+                    long bytesRead = encoding.GetByteCount(buffer, 0, length);
+                    long expectedPosition = positionBeforeRead + bytesRead;
+                    _logicalPosition = expectedPosition;
+                    ResetReaderBuffer(expectedPosition);
+                }
+                else if (_streamInstance is RecordingReadStream recording)
+                {
+                    TrackRecordingConsumedBytes(recording, reader.CurrentEncoding, buffer, length);
+                }
             }
 
             string chunk = new string(buffer, 0, length);
             return NormalizeReadChunk(chunk);
+        }
+
+        private void TrackRecordingConsumedBytes(
+            RecordingReadStream recording,
+            Encoding encoding,
+            char[] buffer,
+            int length
+        )
+        {
+            if (!_recordingPreambleChecked)
+            {
+                _recordingPreambleChecked = true;
+                byte[] preamble = encoding.GetPreamble();
+                if (preamble.Length > 0 && recording.StartsWith(preamble))
+                {
+                    _consumedInputBytes += preamble.Length;
+                }
+            }
+
+            _consumedInputBytes += CountEncodedBytes(encoding, buffer, length);
+            recording.DiscardConsumedPrefix(_consumedInputBytes);
+        }
+
+        private long CountEncodedBytes(Encoding encoding, char[] buffer, int length)
+        {
+            long bytes = 0;
+            int start = 0;
+            if (_pendingByteCountHighSurrogate.HasValue)
+            {
+                if (length > 0 && char.IsLowSurrogate(buffer[0]))
+                {
+                    char[] pair = { _pendingByteCountHighSurrogate.Value, buffer[0] };
+                    bytes += encoding.GetByteCount(pair, 0, 2);
+                    start = 1;
+                }
+                else
+                {
+                    char[] single = { _pendingByteCountHighSurrogate.Value };
+                    bytes += encoding.GetByteCount(single, 0, 1);
+                }
+
+                _pendingByteCountHighSurrogate = null;
+            }
+
+            int count = length - start;
+            if (count > 0 && char.IsHighSurrogate(buffer[length - 1]))
+            {
+                _pendingByteCountHighSurrogate = buffer[length - 1];
+                count--;
+            }
+
+            if (count > 0)
+            {
+                bytes += encoding.GetByteCount(buffer, start, count);
+            }
+
+            return bytes;
         }
 
         /// <inheritdoc />

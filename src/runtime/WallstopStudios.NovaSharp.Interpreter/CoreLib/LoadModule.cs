@@ -994,14 +994,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             StreamFileUserDataBase bufferedInput = IoModule.GetStandardInputFile(script);
+            bool synchronizeInput = false;
             if (bufferedInput != null)
             {
-                if (bufferedInput.TryAlignBufferedInput())
+                Stream bufferedStream = bufferedInput.TryTakeBufferedInputAsStream();
+                if (bufferedStream != null)
+                {
+                    stdin = bufferedStream;
+                }
+                else if (bufferedInput.TryAlignBufferedInput())
                 {
                     stdin = bufferedInput.UnderlyingStream ?? stdin;
+                    synchronizeInput = true;
                 }
                 else if (bufferedInput.HasBufferedInput)
                 {
+                    // Fallback for a non-seekable handle created with an eager reader rather than
+                    // the deferred standard-stream wrapper.
                     return script.LoadString(
                         bufferedInput.ReadRemainingText(),
                         globalContext,
@@ -1014,7 +1023,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
             }
 
-            return script.LoadStream(stdin, globalContext, "stdin");
+            try
+            {
+                return script.LoadStream(stdin, globalContext, "stdin");
+            }
+            finally
+            {
+                if (synchronizeInput)
+                {
+                    bufferedInput.SynchronizeInputPosition();
+                }
+            }
         }
     }
 }
