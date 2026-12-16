@@ -142,7 +142,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
                 else if (_streamInstance is RecordingReadStream recording)
                 {
-                    recording.PrimeBomPrefix();
+                    DetectRecordingPreamble(recording);
                 }
 
                 bool useStoredEncoding = seekable || _hasInputPreamble;
@@ -156,6 +156,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             return _streamReaderInstance;
+        }
+
+        private void DetectRecordingPreamble(RecordingReadStream recording)
+        {
+            if (_detectedInputPreamble != null)
+            {
+                return;
+            }
+
+            recording.PrimeBomPrefix();
+            byte[] probe = new byte[4];
+            int probeCount = recording.CopyPrimedBytes(probe);
+            byte[] detected = MatchPreamble(probe, probeCount, out Encoding detectedEncoding);
+            if (detected == null)
+            {
+                return;
+            }
+
+            _detectedInputPreamble = detected;
+            _detectedInputEncoding = detectedEncoding;
+            _hasInputPreamble = true;
+            _inputPreambleStart = 0;
+            _inputPreambleEnd = detected.Length;
+            recording.DiscardPrimedBytes(detected.Length);
         }
 
         private void EnsureSeekablePreambleDetected()
@@ -173,19 +197,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             long originalPosition = _streamInstance.Position;
             byte[] buffer = new byte[4];
-            int totalRead = 0;
+            int totalRead;
             try
             {
-                while (totalRead < buffer.Length)
-                {
-                    int read = _streamInstance.Read(buffer, totalRead, buffer.Length - totalRead);
-                    if (read <= 0)
-                    {
-                        break;
-                    }
-
-                    totalRead += read;
-                }
+                totalRead = RecordingReadStream.ReadBomProbePrefix(_streamInstance, buffer);
             }
             finally
             {
@@ -404,26 +419,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     );
                 }
 
-                if (_detectedInputPreamble == null)
-                {
-                    recording.PrimeBomPrefix();
-                    byte[] probe = new byte[4];
-                    int probeCount = recording.CopyPrimedBytes(probe);
-                    byte[] detected = MatchPreamble(
-                        probe,
-                        probeCount,
-                        out Encoding detectedEncoding
-                    );
-                    if (detected != null)
-                    {
-                        _detectedInputPreamble = detected;
-                        _detectedInputEncoding = detectedEncoding;
-                        _hasInputPreamble = true;
-                        _inputPreambleStart = 0;
-                        _inputPreambleEnd = detected.Length;
-                        recording.DiscardPrimedBytes(detected.Length);
-                    }
-                }
+                DetectRecordingPreamble(recording);
 
                 _consumedInputCharacters = 0;
                 _recordingPreambleChecked = false;

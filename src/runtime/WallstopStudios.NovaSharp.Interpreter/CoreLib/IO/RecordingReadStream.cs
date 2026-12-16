@@ -108,49 +108,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return;
             }
 
-            int first = _inner.ReadByte();
-            if (first < 0)
+            byte[] prime = new byte[4];
+            int count = ReadBomProbePrefix(_inner, prime);
+            if (count <= 0)
             {
                 return;
-            }
-
-            byte[] prime = new byte[4];
-            prime[0] = (byte)first;
-            int count = 1;
-            if (first == 0xEF)
-            {
-                if (TryAppendPrimeByte(prime, ref count) && prime[1] == 0xBB)
-                {
-                    TryAppendPrimeByte(prime, ref count);
-                }
-            }
-            else if (first == 0xFF)
-            {
-                if (
-                    TryAppendPrimeByte(prime, ref count)
-                    && prime[1] == 0xFE
-                    && TryAppendPrimeByte(prime, ref count)
-                    && prime[2] == 0x00
-                )
-                {
-                    TryAppendPrimeByte(prime, ref count);
-                }
-            }
-            else if (first == 0xFE)
-            {
-                TryAppendPrimeByte(prime, ref count);
-            }
-            else if (first == 0x00)
-            {
-                if (
-                    TryAppendPrimeByte(prime, ref count)
-                    && prime[1] == 0x00
-                    && TryAppendPrimeByte(prime, ref count)
-                    && prime[2] == 0xFE
-                )
-                {
-                    TryAppendPrimeByte(prime, ref count);
-                }
             }
 
             _primeData = prime;
@@ -158,15 +120,73 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             _primePosition = 0;
         }
 
-        private bool TryAppendPrimeByte(byte[] prime, ref int count)
+        /// <summary>
+        /// Reads only the initial bytes needed to distinguish a supported BOM, stopping as soon
+        /// as the bytes read cannot match any preamble.
+        /// </summary>
+        internal static int ReadBomProbePrefix(Stream stream, byte[] buffer)
         {
-            int next = _inner.ReadByte();
+            int first = stream.ReadByte();
+            if (first < 0)
+            {
+                return 0;
+            }
+
+            buffer[0] = (byte)first;
+            int count = 1;
+            if (first == 0xEF)
+            {
+                if (TryAppendProbeByte(stream, buffer, ref count) && buffer[1] == 0xBB)
+                {
+                    TryAppendProbeByte(stream, buffer, ref count);
+                }
+            }
+            else if (first == 0xFF)
+            {
+                if (
+                    TryAppendProbeByte(stream, buffer, ref count)
+                    && buffer[1] == 0xFE
+                    && TryAppendProbeByte(stream, buffer, ref count)
+                    && buffer[2] == 0x00
+                )
+                {
+                    TryAppendProbeByte(stream, buffer, ref count);
+                }
+            }
+            else if (first == 0xFE)
+            {
+                TryAppendProbeByte(stream, buffer, ref count);
+            }
+            else if (first == 0x00)
+            {
+                if (
+                    TryAppendProbeByte(stream, buffer, ref count)
+                    && buffer[1] == 0x00
+                    && TryAppendProbeByte(stream, buffer, ref count)
+                    && buffer[2] == 0xFE
+                )
+                {
+                    TryAppendProbeByte(stream, buffer, ref count);
+                }
+            }
+
+            return count;
+        }
+
+        private static bool TryAppendProbeByte(Stream stream, byte[] buffer, ref int count)
+        {
+            if (count >= buffer.Length)
+            {
+                return false;
+            }
+
+            int next = stream.ReadByte();
             if (next < 0)
             {
                 return false;
             }
 
-            prime[count++] = (byte)next;
+            buffer[count++] = (byte)next;
             return true;
         }
 
@@ -463,8 +483,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         internal void RestoreFromHandoff(HandoffStream handoff)
         {
             byte[] leftover = handoff.TakeUnreadBytes();
-            Stream inner = handoff.Inner;
-            _inner = leftover.Length > 0 ? new PrefixedReadStream(leftover, inner) : inner;
+            Stream tail = handoff.Inner;
+            if (tail is PrefixedReadStream prefixed)
+            {
+                byte[] remaining = prefixed.TakeRemainingPrefix();
+                if (remaining.Length > 0)
+                {
+                    if (leftover.Length == 0)
+                    {
+                        leftover = remaining;
+                    }
+                    else
+                    {
+                        byte[] combined = new byte[leftover.Length + remaining.Length];
+                        Buffer.BlockCopy(leftover, 0, combined, 0, leftover.Length);
+                        Buffer.BlockCopy(remaining, 0, combined, leftover.Length, remaining.Length);
+                        leftover = combined;
+                    }
+                }
+
+                tail = prefixed.Tail;
+            }
+
+            _inner = leftover.Length > 0 ? new PrefixedReadStream(leftover, tail) : tail;
             _streamOffset = handoff.BaseOffset + handoff.ConsumedBytes;
             _start = 0;
             _end = 0;
@@ -701,6 +742,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             public override void Flush() { }
+
+            internal Stream Tail => _tail;
+
+            internal byte[] TakeRemainingPrefix()
+            {
+                int remaining = _prefix.Length - _prefixPosition;
+                if (remaining <= 0)
+                {
+                    _prefixPosition = _prefix.Length;
+                    return Array.Empty<byte>();
+                }
+
+                byte[] copy = new byte[remaining];
+                Buffer.BlockCopy(_prefix, _prefixPosition, copy, 0, remaining);
+                _prefixPosition = _prefix.Length;
+                return copy;
+            }
 
             public override int Read(byte[] buffer, int offset, int count)
             {

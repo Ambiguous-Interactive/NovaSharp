@@ -10,6 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using global::TUnit.Core;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.CoreLib;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Platforms;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
@@ -689,11 +690,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             {
                 ConcatBytes(preamble, dump),
                 ConcatBytes(preamble, dump, trailing),
+                ConcatBytes(preamble, dump, trailing),
             };
             string[] scripts =
             {
                 "local f = assert(loadfile()); return f()",
                 "local f = assert(loadfile()); local v = f(); local tail = assert(io.read('*a')); return v .. ':' .. tail",
+                "assert(io.read(0)); local f = assert(loadfile()); local v = f(); local tail = assert(io.read('*a')); return v .. ':' .. tail",
             };
             for (int inputIndex = 0; inputIndex < inputs.Length; inputIndex++)
             {
@@ -948,6 +951,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .ConfigureAwait(false);
 
             await Assert.That(result.AsInteger()).IsEqualTo(1).ConfigureAwait(false);
+
+            using StrictSeekableInputStream seekableInput = new(Encoding.UTF8.GetBytes("x"));
+            using ScriptPlatformScope seekablePlatform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine seekableLua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = seekableInput,
+                }
+            );
+
+            LuaValue seekableResult = await seekableLua
+                .RunAsync("return io.read(1) == 'x'")
+                .ConfigureAwait(false);
+
+            await Assert.That(seekableResult.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task RecordingPrefixStreamsFlattenAcrossHandoffs()
+        {
+            using NonSeekableStream host = new(new MemoryStream(new byte[16], writable: false));
+            using RecordingReadStream recording = new(host);
+            FieldInfo innerField = typeof(RecordingReadStream).GetField(
+                "_inner",
+                BindingFlags.Instance | BindingFlags.NonPublic
+            );
+
+            for (int i = 0; i < 500; i++)
+            {
+                Stream inner = (Stream)innerField.GetValue(recording);
+                using RecordingReadStream.HandoffStream handoff = new(
+                    inner,
+                    new byte[] { 1, 2, 3, 4 },
+                    0
+                );
+                handoff.ReadByte();
+                recording.RestoreFromHandoff(handoff);
+            }
+
+            Stream current = (Stream)innerField.GetValue(recording);
+            int depth = 0;
+            while (current != null && current.GetType().Name == "PrefixedReadStream")
+            {
+                depth++;
+                FieldInfo tailField = current
+                    .GetType()
+                    .GetField("_tail", BindingFlags.Instance | BindingFlags.NonPublic);
+                current = (Stream)tailField.GetValue(current);
+            }
+
+            await Assert.That(depth).IsLessThanOrEqualTo(1).ConfigureAwait(false);
         }
 
         [Test]
@@ -1141,6 +1198,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             }
 
             return combined;
+        }
+
+        private sealed class StrictSeekableInputStream : Stream
+        {
+            private readonly byte[] _data;
+            private int _position;
+
+            internal StrictSeekableInputStream(byte[] data)
+            {
+                _data = data;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => true;
+
+            public override bool CanWrite => false;
+
+            public override long Length => _data.Length;
+
+            public override long Position
+            {
+                get => _position;
+                set => _position = (int)value;
+            }
+
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (_position >= _data.Length)
+                {
+                    throw new InvalidOperationException(
+                        "Read past the available input; the stream is still live."
+                    );
+                }
+
+                int toCopy = Math.Min(count, _data.Length - _position);
+                Buffer.BlockCopy(_data, _position, buffer, offset, toCopy);
+                _position += toCopy;
+                return toCopy;
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                long target = origin switch
+                {
+                    SeekOrigin.Begin => offset,
+                    SeekOrigin.Current => _position + offset,
+                    SeekOrigin.End => _data.Length + offset,
+                    _ => throw new ArgumentOutOfRangeException(nameof(origin)),
+                };
+                _position = (int)target;
+                return _position;
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
         }
 
         private sealed class StrictEndOfInputStream : Stream
