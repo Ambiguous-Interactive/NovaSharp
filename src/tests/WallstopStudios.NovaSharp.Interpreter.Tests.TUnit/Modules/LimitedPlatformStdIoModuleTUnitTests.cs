@@ -328,6 +328,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task LimitedPlatformSeekClearsPendingLowSurrogate(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream input = new(Encoding.UTF8.GetBytes("😀abc"), writable: false);
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = input,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync(
+                    "local first = assert(io.read(1)); assert(#first == 1); assert(io.stdin:seek('set', 0) == 0); local again = assert(io.read(1)); local low = assert(io.read(1)); local rest = assert(io.read('*a')); return first == again and low ~= again and rest == 'abc'"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task LimitedPlatformInvalidUtf8LineKeepsFollowingLoadfileInput(
             LuaCompatibilityVersion version
         )

@@ -275,19 +275,23 @@ return b"
                 }
             );
 
-            Task<LuaValue> run = Task.Run(() =>
-                script.DoString(
-                    @"local sum = 0
+            Task<LuaValue> run = Task.Factory.StartNew(
+                () =>
+                    script.DoString(
+                        @"local sum = 0
 for i = 1, 64 do
     sum = sum + probe()
 end
 return sum"
-                )
+                    ),
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default
             );
 
             using (DeferredActionScope.Run(() => attachCompleted.Set()))
             {
-                bool entered = callbackEntered.Wait(TimeSpan.FromSeconds(10));
+                bool entered = callbackEntered.Wait(TimeSpan.FromSeconds(30));
                 await Assert.That(entered).IsTrue().ConfigureAwait(false);
                 script.AttachDebugger(debugger);
             }

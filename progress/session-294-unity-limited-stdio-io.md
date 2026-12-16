@@ -67,8 +67,9 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   re-prepended (unless the remainder is a binary dump), consumed raw bytes are
   measured by replaying the decoder rather than re-encoding replacement
   characters, split surrogate pairs keep fixed-length read counts while
-  preserving the pending low surrogate for peek/EOF/next read, the recorded
-  buffer compacts/grows safely and is released after capture, and the buffered
+  preserving the pending low surrogate for peek/EOF/next read and clearing it
+  on seek or rewind, the recorded buffer compacts/grows safely and is released
+  after capture, and the buffered
   reader uses `leaveOpen` so the host `StandardInput` stream is never disposed.
   Later `io.stdin` reads see EOF.
 - `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
@@ -105,9 +106,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   streams, repeated `loadfile()` after success and syntax-error consumption
   seeing EOF, non-seekable UTF-16/UTF-32 BOM stdin and host-stream readability
   after load, split surrogate input and line-ending surrogates followed by
-  `loadfile()`, an invalid UTF-8 line before `loadfile()`, a filtering subclass
-  without an explicit capability override keeping `io` absent, and a reflection
-  test that all `StdIoModule` callbacks/init carry `[Preserve]`.
+  `loadfile()`, an invalid UTF-8 line before `loadfile()`, clearing a pending
+  surrogate on seek, a filtering subclass without an explicit capability
+  override keeping `io` absent, and a reflection test that all `StdIoModule`
+  callbacks/init carry `[Preserve]`.
 - Independent adversarial reviews: found no file-system/process reachability;
   follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
   `loadfile`/`dofile`, the UPM package docs link, negative/partial-stream test
@@ -129,11 +131,16 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   surrogate count/alignment, invalid UTF-8 raw byte tracking, recursion/record
   buffer growth, and retained/quadratic recording buffer) were all fixed with
   regression coverage.
+- CI diagnosis: the `b34be52b` Ubuntu `dotnet-tests` run hit a timing failure in
+  `CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop`
+  (`callbackEntered.Wait(10s)` timed out under parallel load). Changed its
+  producer to a dedicated `LongRunning` task and raised the wait ceiling to 30s
+  so threadpool saturation cannot fail the handoff test; focused rerun passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 76 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 81 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,290 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,295 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).
