@@ -39,6 +39,92 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task TableConstructorEvaluatesFieldsInSourceOrder(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new Script(version, CoreModulePresets.Complete);
+            string summary = script
+                .DoString(
+                    @"
+local log = {}
+local function f(n) log[#log + 1] = n return n end
+local function multi() return 1, 2, 3 end
+local t = { f('a'), x = f('b'), f('c'), [f('k')] = f('v') }
+local trailing = { multi(), x = 9 }
+local expanded = { f('d'), multi() }
+local overwritten = { 'y', [1] = 'x' }
+local keyedFirst = { [1] = 'x', 'y' }
+local middle = { 'a', [2] = 'x', 'b' }
+local mixed = { f('e'), [f(3)] = f('x'), f('f') }
+local function none() end
+local ok = pcall(function() local _ = { 'pending', [none()] = 1 } end)
+local after = pcall(function() return 42 end)
+local summary = table.concat(log, ' ')
+    .. '|' .. tostring(t.x) .. tostring(t.k) .. t[1] .. t[2]
+    .. '|' .. tostring(trailing[1]) .. tostring(trailing[2]) .. tostring(trailing.x)
+    .. '|' .. #expanded .. expanded[1] .. expanded[2] .. expanded[3] .. expanded[4]
+    .. '|' .. overwritten[1] .. keyedFirst[1] .. middle[1] .. middle[2]
+    .. '|' .. mixed[1] .. mixed[2] .. mixed[3]
+    .. '|' .. tostring(ok) .. tostring(after)
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            await Assert
+                .That(summary)
+                .IsEqualTo("a b c k v d e 3 x f|bvac|1nil9|4d123|yyab|efx|falsetrue")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task TableConstructorFlushesPositionalBatchesAtFifty(
+            LuaCompatibilityVersion version
+        )
+        {
+            string fifty = BuildPositionalFields(50);
+            string fortyNine = BuildPositionalFields(49);
+            string fiftyOne = BuildPositionalFields(51);
+            Script script = new Script(version, CoreModulePresets.Complete);
+
+            string exactSource =
+                "local t = { " + fifty + ", [1] = 'x' }; return t[1] .. ',' .. t[50]";
+            string splitSource =
+                "local t = { " + fortyNine + ", [1] = 'x', 'p50' }; return t[1] .. ',' .. t[50]";
+            string overflowSource =
+                "local t = { " + fiftyOne + ", [1] = 'x' }; return t[1] .. ',' .. t[51]";
+            LuaValue exact = script.DoString(exactSource);
+            LuaValue split = script.DoString(splitSource);
+            LuaValue overflow = script.DoString(overflowSource);
+
+            await Assert.That(exact.String).IsEqualTo("x,p50").ConfigureAwait(false);
+            await Assert.That(split.String).IsEqualTo("p1,p50").ConfigureAwait(false);
+            await Assert.That(overflow.String).IsEqualTo("x,p51").ConfigureAwait(false);
+        }
+
+        private static string BuildPositionalFields(int count)
+        {
+            System.Text.StringBuilder builder = new();
+            for (int i = 1; i <= count; i++)
+            {
+                if (i > 1)
+                {
+                    builder.Append(", ");
+                }
+
+                builder.Append("'p");
+                builder.Append(i);
+                builder.Append('\'');
+            }
+
+            return builder.ToString();
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task TableMethod1(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);

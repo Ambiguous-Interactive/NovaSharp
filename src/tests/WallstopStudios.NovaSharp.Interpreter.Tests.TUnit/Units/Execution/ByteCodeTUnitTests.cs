@@ -607,9 +607,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaCompatibilityVersion version
         )
         {
-            InstructionRef instruction = new ByteCode(new Script()).EmitTblInitI(lastpos: true);
+            InstructionRef instruction = new ByteCode(new Script()).EmitTblInitI(
+                lastpos: true,
+                pendingPositions: 1
+            );
             await Assert.That(instruction.OpCode).IsEqualTo(OpCode.TblInitI).ConfigureAwait(false);
             await Assert.That(instruction.NumVal).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(instruction.NumVal2).IsEqualTo(0).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -622,9 +626,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaCompatibilityVersion version
         )
         {
-            InstructionRef instruction = new ByteCode(new Script()).EmitTblInitI(lastpos: false);
+            InstructionRef instruction = new ByteCode(new Script()).EmitTblInitI(
+                lastpos: false,
+                pendingPositions: 3
+            );
             await Assert.That(instruction.OpCode).IsEqualTo(OpCode.TblInitI).ConfigureAwait(false);
             await Assert.That(instruction.NumVal).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(instruction.NumVal2).IsEqualTo(3).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

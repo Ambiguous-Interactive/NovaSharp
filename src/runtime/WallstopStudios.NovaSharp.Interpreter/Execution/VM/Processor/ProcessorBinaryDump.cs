@@ -24,8 +24,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// - 0x151: LuaNumber format (preserves integer vs float subtype for Lua 5.3+ semantics)
         /// - 0x152: Fused loop instructions (ForLoop replaces Incr + JFor; IterCall and IterLoop
         ///   replace ExpTuple, Call, StoreLcl, Pop, Local, IterUpd, and JNil in generic for)
+        /// - 0x153: Table-constructor batches encode pending positional stack depth in TblInitN
+        ///   and batch size in TblInitI
         /// </summary>
-        private const int DumpChunkVersion = 0x152;
+        private const int DumpChunkVersion = 0x153;
 
         /// <summary>
         /// Determines whether the provided stream contains a NovaSharp chunk header.

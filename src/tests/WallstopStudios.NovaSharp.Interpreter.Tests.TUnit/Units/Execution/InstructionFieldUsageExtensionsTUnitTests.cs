@@ -9,7 +9,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     internal sealed class InstructionFieldUsageExtensionsTUnitTests
     {
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments((int)OpCode.TblInitN, 0)]
+        [global::TUnit.Core.Arguments((int)OpCode.TblInitN, (int)InstructionFieldUsage.NumVal)]
+        [global::TUnit.Core.Arguments(
+            (int)OpCode.TblInitI,
+            (int)(InstructionFieldUsage.NumVal | InstructionFieldUsage.NumVal2)
+        )]
         [global::TUnit.Core.Arguments((int)OpCode.Pop, (int)InstructionFieldUsage.NumVal)]
         [global::TUnit.Core.Arguments(
             (int)OpCode.Enter,

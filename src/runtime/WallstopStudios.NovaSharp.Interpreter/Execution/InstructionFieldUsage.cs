@@ -45,7 +45,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         {
             switch (op)
             {
-                case OpCode.TblInitN:
                 case OpCode.Scalar:
                 case OpCode.IterPrep:
                 case OpCode.NewTable:
@@ -65,12 +64,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.CNot:
                 case OpCode.ToBool:
                     return default;
+                case OpCode.TblInitN:
+                    return InstructionFieldUsage.NumVal;
                 case OpCode.Pop:
                 case OpCode.Copy:
-                case OpCode.TblInitI:
                 case OpCode.Ret:
                 case OpCode.MkTuple:
                     return InstructionFieldUsage.NumVal;
+                case OpCode.TblInitI:
+                    return InstructionFieldUsage.NumVal | InstructionFieldUsage.NumVal2;
                 case OpCode.Enter:
                 case OpCode.Leave:
                 case OpCode.Exit:

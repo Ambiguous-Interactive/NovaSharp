@@ -782,20 +782,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits the table-initializer opcode for next-field appends.
+        /// Emits the table-initializer opcode for keyed-field writes.
         /// </summary>
-        public InstructionRef EmitTblInitN()
+        /// <param name="pendingPositions">
+        /// Number of positional values held on the stack between the target table and the key/value
+        /// pair being stored.
+        /// </param>
+        public InstructionRef EmitTblInitN(int pendingPositions)
         {
-            return AppendInstruction(OpCode.TblInitN);
+            if (pendingPositions < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pendingPositions));
+            }
+
+            return AppendInstruction(OpCode.TblInitN, numVal: pendingPositions);
         }
 
         /// <summary>
         /// Emits the table-initializer opcode for array-style writes.
         /// </summary>
-        /// <param name="lastpos">True when this is the final array fill, enabling fast path cleanup.</param>
-        public InstructionRef EmitTblInitI(bool lastpos)
+        /// <param name="lastpos">True when this is the final array fill, enabling tuple expansion.</param>
+        /// <param name="pendingPositions">
+        /// Number of positional values held on the stack for this batch. Values are written from
+        /// the oldest pending slot upward.
+        /// </param>
+        public InstructionRef EmitTblInitI(bool lastpos, int pendingPositions)
         {
-            return AppendInstruction(OpCode.TblInitI, numVal: lastpos ? 1 : 0);
+            if (pendingPositions <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pendingPositions));
+            }
+
+            return AppendInstruction(
+                OpCode.TblInitI,
+                numVal: lastpos ? 1 : 0,
+                numVal2: pendingPositions > 1 ? pendingPositions : 0
+            );
         }
 
         /// <summary>

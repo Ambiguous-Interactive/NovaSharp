@@ -5530,6 +5530,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private void ExecTblInitI(in Instruction i)
         {
+            int pendingCount = i.NumVal2;
+            if (pendingCount > 1)
+            {
+                // stack: tbl - oldest .. newest
+                LuaValue batchTable = _valueStack.Peek(pendingCount);
+                if (batchTable.Type != DataType.Table)
+                {
+                    throw new InternalErrorException(
+                        "Unexpected type in table ctor : {0}",
+                        batchTable
+                    );
+                }
+
+                bool lastPosition = i.NumVal != 0;
+                for (int offset = pendingCount - 1; offset >= 0; offset--)
+                {
+                    batchTable.Table.InitNextArrayKeys(
+                        _valueStack.Peek(offset),
+                        lastPosition && offset == 0
+                    );
+                }
+
+                _valueStack.RemoveLast(pendingCount);
+                return;
+            }
+
             // stack: tbl - val
             LuaValue val = _valueStack.Pop();
             LuaValue tbl = _valueStack.Peek();
@@ -5544,10 +5570,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private void ExecTblInitN(in Instruction i)
         {
-            // stack: tbl - key - val
+            // stack: tbl - pending positional values - key - val
             LuaValue val = _valueStack.Pop();
             LuaValue key = _valueStack.Pop();
-            LuaValue tbl = _valueStack.Peek();
+            LuaValue tbl = _valueStack.Peek(i.NumVal);
 
             if (tbl.Type != DataType.Table)
             {
