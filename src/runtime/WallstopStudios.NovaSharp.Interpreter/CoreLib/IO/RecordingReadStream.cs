@@ -170,6 +170,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             return true;
         }
 
+        /// <summary>
+        /// Copies the unread primed prefix bytes without advancing past them.
+        /// </summary>
+        internal int CopyPrimedBytes(byte[] destination)
+        {
+            int remaining = _primeLength - _primePosition;
+            if (remaining <= 0 || destination == null || destination.Length == 0)
+            {
+                return 0;
+            }
+
+            int toCopy = Math.Min(remaining, destination.Length);
+            Buffer.BlockCopy(_primeData, _primePosition, destination, 0, toCopy);
+            return toCopy;
+        }
+
+        /// <summary>
+        /// Drops primed bytes whose stream offsets have been consumed as an encoding preamble.
+        /// </summary>
+        internal void DiscardPrimedBytes(int count)
+        {
+            int remaining = _primeLength - _primePosition;
+            if (count <= 0 || remaining <= 0)
+            {
+                return;
+            }
+
+            int drop = Math.Min(count, remaining);
+            _primePosition += drop;
+            _streamOffset += drop;
+        }
+
         /// <inheritdoc />
         public override long Seek(long offset, SeekOrigin origin)
         {

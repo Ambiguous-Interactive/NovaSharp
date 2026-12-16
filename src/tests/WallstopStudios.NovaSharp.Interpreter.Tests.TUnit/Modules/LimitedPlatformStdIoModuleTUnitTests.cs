@@ -674,6 +674,106 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task LimitedPlatformDirectLoadfileSkipsBomBeforeBinaryDump(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script dumpSource = new(version);
+            LuaValue chunk = dumpSource.LoadString("return 42");
+            using MemoryStream dumpStream = new();
+            dumpSource.Dump(chunk, dumpStream);
+            byte[] dump = dumpStream.ToArray();
+            byte[] preamble = Encoding.UTF8.GetPreamble();
+            byte[] trailing = Encoding.UTF8.GetBytes("TAIL");
+            byte[][] inputs =
+            {
+                ConcatBytes(preamble, dump),
+                ConcatBytes(preamble, dump, trailing),
+            };
+            string[] scripts =
+            {
+                "local f = assert(loadfile()); return f()",
+                "local f = assert(loadfile()); local v = f(); local tail = assert(io.read('*a')); return v .. ':' .. tail",
+            };
+            for (int inputIndex = 0; inputIndex < inputs.Length; inputIndex++)
+            {
+                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                {
+                    using MemoryStream inner = new(inputs[inputIndex], writable: false);
+                    using Stream input =
+                        nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
+
+                    LuaValue result = await lua.RunAsync(scripts[inputIndex]).ConfigureAwait(false);
+
+                    if (inputIndex == 0)
+                    {
+                        await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await Assert
+                            .That(result.AsString())
+                            .IsEqualTo("42:TAIL")
+                            .ConfigureAwait(false);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformSeekableDoubleBomKeepsSecondAsData(
+            LuaCompatibilityVersion version
+        )
+        {
+            Encoding[] encodings =
+            {
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+                Encoding.Unicode,
+                Encoding.BigEndianUnicode,
+                Encoding.UTF32,
+            };
+            for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
+            {
+                Encoding encoding = encodings[encodingIndex];
+                byte[] preamble = encoding.GetPreamble();
+                byte[] inputBytes = ConcatBytes(preamble, preamble, encoding.GetBytes("A"));
+                using MemoryStream input = new(inputBytes, writable: false);
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        "local c = assert(io.read(1)); local pos = assert(io.stdin:seek()); local rest = assert(io.read('*a')); return #c == 1 and c ~= 'A' and rest == 'A' and pos == "
+                            + (preamble.Length * 2).ToString(
+                                System.Globalization.CultureInfo.InvariantCulture
+                            )
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task LimitedPlatformSeekableBomSeekLineAndNumberReads(
             LuaCompatibilityVersion version
         )

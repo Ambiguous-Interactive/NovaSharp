@@ -19,7 +19,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private static readonly byte[] Utf16BePreamble = { 0xFE, 0xFF };
         private static readonly byte[] Utf32LePreamble = { 0xFF, 0xFE, 0x00, 0x00 };
         private static readonly byte[] Utf32BePreamble = { 0x00, 0x00, 0xFE, 0xFF };
-        private static readonly Encoding Utf32BeEncoding = new UTF32Encoding(
+        private static readonly Encoding Utf8NoBom = new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false
+        );
+        private static readonly Encoding Utf16LeNoBom = new UnicodeEncoding(
+            bigEndian: false,
+            byteOrderMark: false
+        );
+        private static readonly Encoding Utf16BeNoBom = new UnicodeEncoding(
+            bigEndian: true,
+            byteOrderMark: false
+        );
+        private static readonly Encoding Utf32LeNoBom = new UTF32Encoding(
+            bigEndian: false,
+            byteOrderMark: false
+        );
+        private static readonly Encoding Utf32BeNoBom = new UTF32Encoding(
             bigEndian: true,
             byteOrderMark: false
         );
@@ -121,12 +136,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (_streamReaderInstance == null && _isInputMode)
             {
                 bool seekable = _streamInstance != null && _streamInstance.CanSeek;
-                if (!_preambleDetectionDone && seekable)
+                if (seekable)
                 {
-                    _preambleDetectionDone = true;
-                    DetectSeekablePreamble();
+                    EnsureSeekablePreambleDetected();
                 }
-                else if (!seekable && _streamInstance is RecordingReadStream recording)
+                else if (_streamInstance is RecordingReadStream recording)
                 {
                     recording.PrimeBomPrefix();
                 }
@@ -134,7 +148,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 bool useStoredEncoding = seekable || _hasInputPreamble;
                 _streamReaderInstance = new StreamReader(
                     _streamInstance,
-                    useStoredEncoding ? _detectedInputEncoding ?? Encoding.UTF8 : Encoding.UTF8,
+                    useStoredEncoding ? _detectedInputEncoding ?? Utf8NoBom : Encoding.UTF8,
                     detectEncodingFromByteOrderMarks: !seekable && !_hasInputPreamble,
                     bufferSize: 1024,
                     leaveOpen: true
@@ -142,6 +156,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             return _streamReaderInstance;
+        }
+
+        private void EnsureSeekablePreambleDetected()
+        {
+            if (_streamInstance == null || !_streamInstance.CanSeek || _preambleDetectionDone)
+            {
+                return;
+            }
+
+            _preambleDetectionDone = true;
+            DetectSeekablePreamble();
         }
 
         private void DetectSeekablePreamble()
@@ -183,7 +208,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 _hasInputPreamble = false;
                 _inputPreambleStart = 0;
                 _inputPreambleEnd = 0;
-                _detectedInputEncoding = Encoding.UTF8;
+                _detectedInputEncoding = Utf8NoBom;
                 _logicalPosition = originalPosition;
             }
         }
@@ -192,36 +217,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (Matches(buffer, count, Utf32LePreamble))
             {
-                encoding = Encoding.UTF32;
+                encoding = Utf32LeNoBom;
                 return Utf32LePreamble;
             }
 
             if (Matches(buffer, count, Utf32BePreamble))
             {
-                encoding = Utf32BeEncoding;
+                encoding = Utf32BeNoBom;
                 return Utf32BePreamble;
             }
 
             if (Matches(buffer, count, Utf8Preamble))
             {
-                encoding = Encoding.UTF8;
+                encoding = Utf8NoBom;
                 return Utf8Preamble;
             }
 
             if (Matches(buffer, count, Utf16LePreamble))
             {
-                encoding = Encoding.Unicode;
+                encoding = Utf16LeNoBom;
                 return Utf16LePreamble;
             }
 
             if (Matches(buffer, count, Utf16BePreamble))
             {
-                encoding = Encoding.BigEndianUnicode;
+                encoding = Utf16BeNoBom;
                 return Utf16BePreamble;
             }
 
             encoding = null;
             return null;
+        }
+
+        private static Encoding WithoutPreamble(Encoding encoding)
+        {
+            if (encoding == null || encoding.GetPreamble().Length == 0)
+            {
+                return encoding ?? Utf8NoBom;
+            }
+
+            return encoding.CodePage switch
+            {
+                65001 => Utf8NoBom,
+                1200 => Utf16LeNoBom,
+                1201 => Utf16BeNoBom,
+                12000 => Utf32LeNoBom,
+                12001 => Utf32BeNoBom,
+                _ => encoding,
+            };
         }
 
         private static bool Matches(byte[] buffer, int count, byte[] preamble)
@@ -291,6 +334,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return false;
             }
 
+            EnsureSeekablePreambleDetected();
             _pendingLowSurrogate = null;
             if (_streamReaderInstance != null)
             {
@@ -360,6 +404,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     );
                 }
 
+                if (_detectedInputPreamble == null)
+                {
+                    recording.PrimeBomPrefix();
+                    byte[] probe = new byte[4];
+                    int probeCount = recording.CopyPrimedBytes(probe);
+                    byte[] detected = MatchPreamble(
+                        probe,
+                        probeCount,
+                        out Encoding detectedEncoding
+                    );
+                    if (detected != null)
+                    {
+                        _detectedInputPreamble = detected;
+                        _detectedInputEncoding = detectedEncoding;
+                        _hasInputPreamble = true;
+                        _inputPreambleStart = 0;
+                        _inputPreambleEnd = detected.Length;
+                        recording.DiscardPrimedBytes(detected.Length);
+                    }
+                }
+
                 _consumedInputCharacters = 0;
                 _recordingPreambleChecked = false;
                 byte[] preamble = _detectedInputPreamble;
@@ -375,11 +440,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return handoff;
             }
 
-            if (
-                _streamInstance == null
-                || !_streamInstance.CanSeek
-                || _detectedInputPreamble == null
-            )
+            if (_streamInstance == null || !_streamInstance.CanSeek)
+            {
+                return null;
+            }
+
+            EnsureSeekablePreambleDetected();
+            if (_detectedInputPreamble == null)
             {
                 return null;
             }
@@ -744,7 +811,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 if (preamble.Length > 0 && recording.StartsWith(preamble))
                 {
                     _detectedInputPreamble = preamble;
-                    _detectedInputEncoding = encoding;
+                    _detectedInputEncoding = WithoutPreamble(encoding);
                     _hasInputPreamble = true;
                     _inputPreambleStart = 0;
                     _inputPreambleEnd = preamble.Length;

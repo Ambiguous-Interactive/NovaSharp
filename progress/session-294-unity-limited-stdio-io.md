@@ -68,7 +68,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   remaining host stream. `Processor.IsDumpStream` inspects without closing or
   requiring `Length`. Detected UTF-8/UTF-16/UTF-32 BOM preambles are accounted
   for seekable positions and re-prepended for text handoff (binary dumps bypass
-  the synthetic preamble), consumed raw bytes are found by decoding read-ahead
+  the synthetic preamble), direct `loadfile()`/`dofile()` detects a preamble
+  before binary-dump inspection on seekable and non-seekable inputs, explicit
+  readers use BOM-less encodings so a second BOM remains data, consumed raw
+  bytes are found by decoding read-ahead
   bytes and locating the suffix boundary that reproduces the unconsumed text
   rather than re-encoding replacement characters (preserving pending decoder
   bytes, with a fast re-encoding path for valid text), short-read BOM detection
@@ -125,7 +128,9 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   seekable UTF-16 BOM loads after seek-back, UTF-16 BOM
   encoding retention across non-seekable binary-dump handoffs for both trailing
   reads and a second `loadfile()`, BOM probing stopping when a UTF-8 prefix is
-  ruled out, binary dumps after a BOM preamble with no draining of trailing
+  ruled out, direct BOM-prefixed binary dumps with and without trailing bytes,
+  double-BOM inputs keeping the second BOM as data with exact raw positions,
+  binary dumps after a BOM preamble with no draining of trailing
   stdin bytes (and a strict stream that rejects reads past the dump), clearing
   a pending surrogate on seek, a filtering subclass without an explicit
   capability override keeping `io` absent, and a reflection test that all
@@ -155,8 +160,9 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   exact BOM seek coordinates, binary dump preamble closed-stream handling, and
   preserving trailing stdin bytes after a binary chunk without draining) were
   fixed in the final follow-up with regression coverage; preserving preamble and
-  encoding state across repeated handoffs and stopping BOM probing once a prefix
-  is ruled out were fixed in the final follow-up too. OpenAI's byte-counted
+  encoding state across repeated handoffs, stopping BOM probing once a prefix
+  is ruled out, preserving a second BOM as data, and detecting BOMs before
+  direct binary-dump loads were fixed in the final follow-up too. OpenAI's byte-counted
   fixed-length read finding reflects the pre-existing UTF-16 string-backed `io`
   model tracked by
   [#201](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201); this
@@ -168,10 +174,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   producer to a dedicated `LongRunning` task and raised the wait ceiling to 30s
   so threadpool saturation cannot fail the handoff test; focused rerun passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 121 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 131 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,335 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,345 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).
