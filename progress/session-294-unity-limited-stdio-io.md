@@ -65,14 +65,16 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   `StreamReader`) and hands the exact remaining seekable byte stream to
   `Script.LoadStream`/undump. Detected UTF-8/UTF-16/UTF-32 BOM preambles are
   accounted for seekable positions and re-prepended (unless the remainder is a
-  binary dump), consumed raw bytes are measured by replaying the decoder rather
-  than re-encoding replacement characters (keeping a byte that also emits an
-  unconsumed character), split surrogate pairs keep fixed-length read counts while
-  preserving the pending low surrogate for peek/EOF/next read and clearing it
-  when seek or rewind actually repositions, the recorded buffer compacts/grows safely and is released
-  after capture, and the buffered
-  reader uses `leaveOpen` so the host `StandardInput` stream is never disposed.
-  Later `io.stdin` reads see EOF.
+  binary dump), consumed raw bytes are found by decoding the read-ahead bytes
+  and locating the suffix boundary that reproduces the unconsumed text rather
+  than re-encoding replacement characters (preserving pending decoder bytes,
+  with a fast re-encoding path for valid text), seekable preamble detection
+  loops over short reads and seeks back to the start of the encoded content,
+  split surrogate pairs keep fixed-length read counts while preserving the
+  pending low surrogate for peek/EOF/next read and clearing it when seek or
+  rewind actually repositions, the recorded buffer compacts/grows safely and is
+  released after capture, and the buffered reader uses `leaveOpen` so the host
+  `StandardInput` stream is never disposed. Later `io.stdin` reads see EOF.
 - `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
   the same registry handles, so `print` and `io.write` stay ordered with the
   stdio-only module.
@@ -107,11 +109,13 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   streams, repeated `loadfile()` after success and syntax-error consumption
   seeing EOF, non-seekable and seekable UTF-8/UTF-16/UTF-32 BOM stdin and
   host-stream readability after load, split surrogate input and line-ending
-  surrogates followed by `loadfile()`, invalid UTF-8 (0xFF and 0xC2) before
-  `loadfile()`, clearing a pending
-  surrogate on seek, a filtering subclass without an explicit capability
-  override keeping `io` absent, and a reflection test that all `StdIoModule`
-  callbacks/init carry `[Preserve]`.
+  surrogates followed by `loadfile()` on seekable and non-seekable streams,
+  invalid UTF-8 (0xFF, 0xC2, and consecutive/mixed invalid prefixes) before
+  `loadfile()`, UTF-16 lone-surrogate alignment, short-read seekable BOM
+  detection, seeking back to BOM position zero, clearing a pending surrogate on
+  seek, a filtering subclass without an explicit capability override keeping
+  `io` absent, and a reflection test that all `StdIoModule` callbacks/init carry
+  `[Preserve]`.
 - Independent adversarial reviews: found no file-system/process reachability;
   follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
   `loadfile`/`dofile`, the UPM package docs link, negative/partial-stream test
@@ -130,19 +134,24 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   `loadfile()` could re-read stale seekable stdin was fixed by the post-load
   synchronization (including failure exits). Final adversarial review findings
   (host `StandardInput` disposal, UTF-16/UTF-32 BOM preservation, split
-  surrogate count/alignment, invalid UTF-8 raw byte tracking, recursion/record
+  surrogate count/alignment, invalid UTF-8 raw byte tracking including decoder
+  lookahead, seekable BOM seek-back, short preamble reads, recursion/record
   buffer growth, and retained/quadratic recording buffer) were all fixed with
-  regression coverage.
+  regression coverage. OpenAI's byte-counted fixed-length read finding reflects
+  the pre-existing UTF-16 string-backed `io` model tracked by
+  [#201](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201); this
+  PR keeps the shared `StreamFileUserDataBase` character semantics rather than
+  changing Lua string representation.
 - CI diagnosis: the `b34be52b` Ubuntu `dotnet-tests` run hit a timing failure in
   `CompilerDispatchFoldingTUnitTests.DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop`
   (`callbackEntered.Wait(10s)` timed out under parallel load). Changed its
   producer to a dedicated `LongRunning` task and raised the wait ceiling to 30s
   so threadpool saturation cannot fail the handoff test; focused rerun passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 86 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 101 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,300 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,315 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).
@@ -171,3 +180,8 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   removal of unreachable reflection descriptor machinery in
   [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339) remain
   open B2 work.
+- Fixed-length `io.read(n)` counts UTF-16 characters across the shared stream
+  file userdata; byte-counted reads depend on the Lua string representation
+  research gate in
+  [#201](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201) and are
+  unchanged here.

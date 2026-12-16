@@ -170,30 +170,140 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return 0;
             }
 
-            Decoder decoder = encoding.GetDecoder();
-            char[] chars = new char[4];
-            int index = _start;
-            long charactersSeen = 0;
-            while (index < _end && charactersSeen < consumedCharacters)
+            int byteCount = FindConsumedByteCount(
+                encoding,
+                _data,
+                _start,
+                _end - _start,
+                consumedCharacters,
+                out long charactersRemoved
+            );
+            _start += byteCount;
+            _streamOffset += byteCount;
+            return charactersRemoved;
+        }
+
+        /// <summary>
+        /// Finds the byte prefix of <paramref name="bytes"/> that yields
+        /// <paramref name="consumedCharacters"/> decoded characters while leaving the rest of the
+        /// input decodable to the identical remainder text.
+        /// </summary>
+        internal static int FindConsumedByteCount(
+            Encoding encoding,
+            byte[] bytes,
+            int offset,
+            int count,
+            long consumedCharacters,
+            out long charactersRemoved
+        )
+        {
+            if (count <= 0 || consumedCharacters <= 0)
             {
-                int byteIndex = index;
-                int produced = decoder.GetChars(_data, index, 1, chars, 0, flush: false);
-                index++;
-                charactersSeen += produced;
-                if (charactersSeen > consumedCharacters)
+                charactersRemoved = 0;
+                return 0;
+            }
+
+            const int boundarySearchWindow = 16;
+
+            string fullText = encoding.GetString(bytes, offset, count);
+            int consumed = (int)Math.Min(consumedCharacters, fullText.Length);
+            if (consumed <= 0)
+            {
+                charactersRemoved = 0;
+                return 0;
+            }
+
+            if (consumed >= fullText.Length)
+            {
+                charactersRemoved = consumed;
+                return count;
+            }
+
+            string remainingText = fullText.Substring(consumed);
+            int remainingBytes = encoding.GetByteCount(remainingText);
+            int candidate = count - remainingBytes;
+            if (
+                candidate >= 0
+                && candidate <= count
+                && SuffixMatches(encoding, bytes, offset, count, candidate, remainingText)
+            )
+            {
+                charactersRemoved = consumed;
+                return candidate;
+            }
+
+            int hint = FindBoundaryHint(encoding, bytes, offset, count, consumed);
+            int searchStart = Math.Max(0, hint - boundarySearchWindow);
+            int searchEnd = Math.Min(count, hint + boundarySearchWindow);
+            for (int skip = searchStart; skip <= searchEnd; skip++)
+            {
+                if (SuffixMatches(encoding, bytes, offset, count, skip, remainingText))
                 {
-                    // Keep the byte that also produced an unconsumed character so the remainder
-                    // can be decoded independently without dropping that character.
-                    index = byteIndex;
-                    charactersSeen = consumedCharacters;
-                    break;
+                    charactersRemoved = consumed;
+                    return skip;
                 }
             }
 
-            int dropped = index - _start;
-            _start = index;
-            _streamOffset += dropped;
-            return charactersSeen;
+            // Built-in encodings always have a matching boundary within the hint window; retain
+            // this fallback for custom encodings.
+            for (int skip = 0; skip <= count; skip++)
+            {
+                if (SuffixMatches(encoding, bytes, offset, count, skip, remainingText))
+                {
+                    charactersRemoved = consumed;
+                    return skip;
+                }
+            }
+
+            charactersRemoved = consumed;
+            return candidate < 0 ? 0 : Math.Min(candidate, count);
+        }
+
+        private static int FindBoundaryHint(
+            Encoding encoding,
+            byte[] bytes,
+            int offset,
+            int count,
+            int consumedCharacters
+        )
+        {
+            Decoder decoder = encoding.GetDecoder();
+            char[] characters = new char[Math.Max(4, encoding.GetMaxCharCount(1))];
+            long charactersSeen = 0;
+            for (int index = 0; index < count; index++)
+            {
+                int produced = decoder.GetChars(
+                    bytes,
+                    offset + index,
+                    1,
+                    characters,
+                    0,
+                    flush: false
+                );
+                charactersSeen += produced;
+                if (charactersSeen >= consumedCharacters)
+                {
+                    return index;
+                }
+            }
+
+            return count;
+        }
+
+        private static bool SuffixMatches(
+            Encoding encoding,
+            byte[] bytes,
+            int offset,
+            int count,
+            int skip,
+            string expected
+        )
+        {
+            return string.Equals(
+                encoding.GetString(bytes, offset + skip, count - skip),
+                expected,
+                StringComparison.Ordinal
+            );
         }
 
         /// <summary>

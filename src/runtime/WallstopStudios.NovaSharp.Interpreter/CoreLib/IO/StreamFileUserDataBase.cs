@@ -19,6 +19,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private static readonly byte[] Utf16BePreamble = { 0xFE, 0xFF };
         private static readonly byte[] Utf32LePreamble = { 0xFF, 0xFE, 0x00, 0x00 };
         private static readonly byte[] Utf32BePreamble = { 0x00, 0x00, 0xFE, 0xFF };
+        private static readonly Encoding Utf32BeEncoding = new UTF32Encoding(
+            bigEndian: true,
+            byteOrderMark: false
+        );
 
         /// <summary>Underlying stream instance backing this userdata.</summary>
         protected Stream _streamInstance;
@@ -61,6 +65,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private bool _recordingPreambleChecked;
         private bool _preambleDetectionDone;
         private byte[] _detectedInputPreamble;
+        private long _detectedInputPreambleEnd;
+        private Encoding _detectedInputEncoding;
 
         /// <summary>
         /// Initializes the userdata with the supplied stream, reader, and writer handles.
@@ -111,7 +117,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (_streamReaderInstance == null && _isInputMode)
             {
-                if (!_preambleDetectionDone && _streamInstance != null && _streamInstance.CanSeek)
+                bool seekable = _streamInstance != null && _streamInstance.CanSeek;
+                if (!_preambleDetectionDone && seekable)
                 {
                     _preambleDetectionDone = true;
                     DetectSeekablePreamble();
@@ -119,8 +126,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
                 _streamReaderInstance = new StreamReader(
                     _streamInstance,
-                    Encoding.UTF8,
-                    detectEncodingFromByteOrderMarks: true,
+                    seekable ? _detectedInputEncoding ?? Encoding.UTF8 : Encoding.UTF8,
+                    detectEncodingFromByteOrderMarks: !seekable,
                     bufferSize: 1024,
                     leaveOpen: true
                 );
@@ -133,51 +140,74 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             long originalPosition = _streamInstance.Position;
             byte[] buffer = new byte[4];
-            int read;
+            int totalRead = 0;
             try
             {
-                read = _streamInstance.Read(buffer, 0, buffer.Length);
+                while (totalRead < buffer.Length)
+                {
+                    int read = _streamInstance.Read(buffer, totalRead, buffer.Length - totalRead);
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    totalRead += read;
+                }
             }
             finally
             {
                 _streamInstance.Position = originalPosition;
             }
 
-            byte[] preamble = MatchPreamble(buffer, read);
+            byte[] preamble = MatchPreamble(buffer, totalRead, out Encoding encoding);
             if (preamble != null)
             {
                 _detectedInputPreamble = preamble;
-                _logicalPosition += preamble.Length;
+                _detectedInputPreambleEnd = originalPosition + preamble.Length;
+                _detectedInputEncoding = encoding;
+                _streamInstance.Position = _detectedInputPreambleEnd;
+                _logicalPosition = _detectedInputPreambleEnd;
+            }
+            else
+            {
+                _detectedInputEncoding = Encoding.UTF8;
+                _logicalPosition = originalPosition;
             }
         }
 
-        private static byte[] MatchPreamble(byte[] buffer, int count)
+        private static byte[] MatchPreamble(byte[] buffer, int count, out Encoding encoding)
         {
             if (Matches(buffer, count, Utf32LePreamble))
             {
+                encoding = Encoding.UTF32;
                 return Utf32LePreamble;
             }
 
             if (Matches(buffer, count, Utf32BePreamble))
             {
+                encoding = Utf32BeEncoding;
                 return Utf32BePreamble;
             }
 
             if (Matches(buffer, count, Utf8Preamble))
             {
+                encoding = Encoding.UTF8;
                 return Utf8Preamble;
             }
 
             if (Matches(buffer, count, Utf16LePreamble))
             {
+                encoding = Encoding.Unicode;
                 return Utf16LePreamble;
             }
 
             if (Matches(buffer, count, Utf16BePreamble))
             {
+                encoding = Encoding.BigEndianUnicode;
                 return Utf16BePreamble;
             }
 
+            encoding = null;
             return null;
         }
 
@@ -555,28 +585,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (length > 0)
             {
                 Encoding encoding = reader.CurrentEncoding;
+                long consumedCharacters =
+                    length - (usedPendingLowSurrogate ? 1 : 0) + (heldLowSurrogate ? 1 : 0);
                 if (_streamInstance.CanSeek)
                 {
-                    long bytesRead = CountReadBytes(
-                        encoding,
-                        buffer,
-                        length,
-                        usedPendingLowSurrogate,
-                        heldLowSurrogate
-                    );
-                    long expectedPosition = positionBeforeRead + bytesRead;
+                    bool hasReplacementCharacter = false;
+                    for (int i = 0; i < length; i++)
+                    {
+                        if (buffer[i] == '\uFFFD')
+                        {
+                            hasReplacementCharacter = true;
+                            break;
+                        }
+                    }
+
+                    long expectedPosition;
+                    if (hasReplacementCharacter)
+                    {
+                        long readEnd = _streamInstance.Position;
+                        int rawLength =
+                            readEnd > positionBeforeRead ? (int)(readEnd - positionBeforeRead) : 0;
+                        byte[] raw = new byte[rawLength];
+                        if (rawLength > 0)
+                        {
+                            _streamInstance.Position = positionBeforeRead;
+                            int filled = 0;
+                            while (filled < rawLength)
+                            {
+                                int read = _streamInstance.Read(raw, filled, rawLength - filled);
+                                if (read <= 0)
+                                {
+                                    break;
+                                }
+
+                                filled += read;
+                            }
+                        }
+
+                        int consumedBytes = RecordingReadStream.FindConsumedByteCount(
+                            encoding,
+                            raw,
+                            0,
+                            rawLength,
+                            consumedCharacters,
+                            out _
+                        );
+                        expectedPosition = positionBeforeRead + consumedBytes;
+                    }
+                    else
+                    {
+                        long bytesRead = CountReadBytes(
+                            encoding,
+                            buffer,
+                            length,
+                            usedPendingLowSurrogate,
+                            heldLowSurrogate
+                        );
+                        expectedPosition = positionBeforeRead + bytesRead;
+                    }
+
                     _logicalPosition = expectedPosition;
                     ResetReaderBuffer(expectedPosition);
                 }
                 else if (_streamInstance is RecordingReadStream recording)
                 {
-                    TrackRecordingConsumedCharacters(
-                        recording,
-                        encoding,
-                        length,
-                        usedPendingLowSurrogate,
-                        heldLowSurrogate
-                    );
+                    TrackRecordingConsumedCharacters(recording, encoding, consumedCharacters);
                 }
             }
 
@@ -587,9 +660,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private void TrackRecordingConsumedCharacters(
             RecordingReadStream recording,
             Encoding encoding,
-            int length,
-            bool usedPendingLowSurrogate,
-            bool heldLowSurrogate
+            long consumedCharacters
         )
         {
             if (!_recordingPreambleChecked)
@@ -603,8 +674,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
             }
 
-            _consumedInputCharacters +=
-                length - (usedPendingLowSurrogate ? 1 : 0) + (heldLowSurrogate ? 1 : 0);
+            _consumedInputCharacters += consumedCharacters;
             if (recording.RetainedLength > 65536 && _consumedInputCharacters > 0)
             {
                 _consumedInputCharacters -= recording.DiscardConsumedCharacters(
@@ -889,15 +959,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     }
                 }
 
-                long position = _streamInstance.Position;
-                if (position != _logicalPosition)
+                long requestedPosition = _streamInstance.Position;
+                long position = requestedPosition;
+                if (_detectedInputPreamble != null && position < _detectedInputPreambleEnd)
+                {
+                    position = _detectedInputPreambleEnd;
+                    _streamInstance.Position = position;
+                }
+
+                if (requestedPosition != _logicalPosition)
                 {
                     _pendingLowSurrogate = null;
                 }
 
                 _logicalPosition = position;
                 ResetReaderBuffer(position);
-                return position;
+                return requestedPosition;
             }
             catch (ScriptRuntimeException)
             {
@@ -961,6 +1038,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         protected override void ResetToPosition(long position)
         {
+            if (_detectedInputPreamble != null && position < _detectedInputPreambleEnd)
+            {
+                position = _detectedInputPreambleEnd;
+            }
+
             if (position != _logicalPosition)
             {
                 _pendingLowSurrogate = null;

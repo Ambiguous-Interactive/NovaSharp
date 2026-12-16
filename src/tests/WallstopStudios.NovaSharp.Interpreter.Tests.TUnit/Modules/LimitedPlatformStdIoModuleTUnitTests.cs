@@ -306,23 +306,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             };
             for (int i = 0; i < inputs.Length; i++)
             {
-                using NonSeekableStream input = new(
-                    new MemoryStream(Encoding.UTF8.GetBytes(inputs[i]), writable: false)
-                );
-                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
-                    new LimitedPlatformAccessor()
-                );
-                using LuaEngine lua = LuaEngine.Create(
-                    new LuaEngineOptions
-                    {
-                        Version = LuaVersionData.ToFacadeVersion(version),
-                        StandardInput = input,
-                    }
-                );
+                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                {
+                    byte[] inputBytes = Encoding.UTF8.GetBytes(inputs[i]);
+                    using MemoryStream inner = new(inputBytes, writable: false);
+                    using Stream input =
+                        nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
 
-                LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
+                    LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
 
-                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                    await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                }
             }
         }
 
@@ -373,10 +377,134 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             byte[] script = Encoding.UTF8.GetBytes("return 42\n");
             for (int i = 0; i < inputs.Length; i++)
             {
-                byte[] inputBytes = new byte[inputs[i].Length + script.Length];
-                Buffer.BlockCopy(inputs[i], 0, inputBytes, 0, inputs[i].Length);
-                Buffer.BlockCopy(script, 0, inputBytes, inputs[i].Length, script.Length);
-                using NonSeekableStream input = new(new MemoryStream(inputBytes, writable: false));
+                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                {
+                    byte[] inputBytes = new byte[inputs[i].Length + script.Length];
+                    Buffer.BlockCopy(inputs[i], 0, inputBytes, 0, inputs[i].Length);
+                    Buffer.BlockCopy(script, 0, inputBytes, inputs[i].Length, script.Length);
+                    using MemoryStream inner = new(inputBytes, writable: false);
+                    using Stream input =
+                        nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
+
+                    LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
+
+                    await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                }
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformConsecutiveInvalidBytesKeepPendingByte(
+            LuaCompatibilityVersion version
+        )
+        {
+            byte[][] prefixes =
+            {
+                new byte[] { 0xC2, 0xC2 },
+                new byte[] { 0xE0, 0xC2 },
+                new byte[] { 0xC2, 0xE0 },
+                new byte[] { 0xF0, 0x90, 0xC2 },
+                new byte[] { 0xE0, 0x80, 0x80, 0xC2 },
+            };
+            byte[] script = Encoding.UTF8.GetBytes("return 42\n");
+            for (int prefixIndex = 0; prefixIndex < prefixes.Length; prefixIndex++)
+            {
+                byte[] prefix = prefixes[prefixIndex];
+                byte[] bytes = new byte[prefix.Length + script.Length];
+                Buffer.BlockCopy(prefix, 0, bytes, 0, prefix.Length);
+                Buffer.BlockCopy(script, 0, bytes, prefix.Length, script.Length);
+                string decoded = Encoding.UTF8.GetString(bytes);
+                char first = decoded[0];
+                int firstLength =
+                    char.IsHighSurrogate(first)
+                    && decoded.Length > 1
+                    && char.IsLowSurrogate(decoded[1])
+                        ? 2
+                        : 1;
+                string expectedRemainder = decoded.Substring(firstLength);
+                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                {
+                    using MemoryStream inner = new(bytes, writable: false);
+                    using Stream input =
+                        nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
+
+                    LuaValue result = await lua.RunAsync(
+                            "local c = assert(io.read(1)); return assert(io.read('*a'))"
+                        )
+                        .ConfigureAwait(false);
+
+                    await Assert
+                        .That(result.AsString())
+                        .IsEqualTo(expectedRemainder)
+                        .ConfigureAwait(false);
+                }
+
+                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                {
+                    using MemoryStream inner = new(bytes, writable: false);
+                    using Stream input =
+                        nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
+
+                    LuaValue result = await lua.RunAsync(
+                            "local c = assert(io.read(1)); local chunk = loadfile(); return chunk and chunk() or -1"
+                        )
+                        .ConfigureAwait(false);
+
+                    await Assert.That(result.AsInteger()).IsEqualTo(-1).ConfigureAwait(false);
+                }
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformUtf16LoneSurrogateKeepsFollowingLoadfileAligned(
+            LuaCompatibilityVersion version
+        )
+        {
+            Encoding encoding = Encoding.Unicode;
+            byte[] preamble = encoding.GetPreamble();
+            byte[] invalid = { 0x00, 0xD8 };
+            byte[] body = encoding.GetBytes("return 42\n");
+            byte[] inputBytes = new byte[preamble.Length + invalid.Length + body.Length];
+            Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
+            Buffer.BlockCopy(invalid, 0, inputBytes, preamble.Length, invalid.Length);
+            Buffer.BlockCopy(body, 0, inputBytes, preamble.Length + invalid.Length, body.Length);
+            for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+            {
+                using MemoryStream inner = new(inputBytes, writable: false);
+                using Stream input =
+                    nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
                 using ScriptPlatformScope platform = ScriptPlatformScope.Override(
                     new LimitedPlatformAccessor()
                 );
@@ -388,7 +516,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                     }
                 );
 
-                LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
+                LuaValue result = await lua.RunAsync(
+                        "local c = assert(io.read(1)); assert(#c == 1); local chunk = assert(loadfile()); return chunk()"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformShortReadSeekableBomDetectionPreservesInput(
+            LuaCompatibilityVersion version
+        )
+        {
+            Encoding[] encodings =
+            {
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+                Encoding.UTF32,
+            };
+            for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
+            {
+                Encoding encoding = encodings[encodingIndex];
+                byte[] preamble = encoding.GetPreamble();
+                byte[] body = encoding.GetBytes("xreturn 42\n");
+                byte[] inputBytes = new byte[preamble.Length + body.Length];
+                Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
+                Buffer.BlockCopy(body, 0, inputBytes, preamble.Length, body.Length);
+                using MemoryStream inner = new(inputBytes, writable: false);
+                using ShortReadStream input = new(inner);
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
+                    )
+                    .ConfigureAwait(false);
 
                 await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
             }
@@ -407,6 +579,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 Encoding.BigEndianUnicode,
                 Encoding.UTF32,
             };
+            string[] scripts =
+            {
+                "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()",
+                "local c = assert(io.read(1)); assert(io.stdin:seek('set', 0) == 0); local again = assert(io.read(1)); return again == c",
+            };
             for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
             {
                 Encoding encoding = encodings[encodingIndex];
@@ -415,24 +592,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 byte[] inputBytes = new byte[preamble.Length + body.Length];
                 Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
                 Buffer.BlockCopy(body, 0, inputBytes, preamble.Length, body.Length);
-                using MemoryStream input = new(inputBytes, writable: false);
-                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
-                    new LimitedPlatformAccessor()
-                );
-                using LuaEngine lua = LuaEngine.Create(
-                    new LuaEngineOptions
+                for (int scriptIndex = 0; scriptIndex < scripts.Length; scriptIndex++)
+                {
+                    using MemoryStream input = new(inputBytes, writable: false);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
+
+                    LuaValue result = await lua.RunAsync(scripts[scriptIndex])
+                        .ConfigureAwait(false);
+
+                    if (scriptIndex == 0)
                     {
-                        Version = LuaVersionData.ToFacadeVersion(version),
-                        StandardInput = input,
+                        await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
                     }
-                );
-
-                LuaValue result = await lua.RunAsync(
-                        "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
-                    )
-                    .ConfigureAwait(false);
-
-                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                    else
+                    {
+                        await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+                    }
+                }
             }
         }
 
@@ -656,6 +841,67 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             public override CoreModules FilterSupportedCoreModules(CoreModules coreModules)
             {
                 return coreModules & ~CoreModules.Io;
+            }
+        }
+
+        private sealed class ShortReadStream : Stream
+        {
+            private readonly Stream _inner;
+
+            internal ShortReadStream(Stream inner)
+            {
+                _inner = inner;
+            }
+
+            public override bool CanRead => _inner.CanRead;
+
+            public override bool CanSeek => _inner.CanSeek;
+
+            public override bool CanWrite => _inner.CanWrite;
+
+            public override long Length => _inner.Length;
+
+            public override long Position
+            {
+                get => _inner.Position;
+                set => _inner.Position = value;
+            }
+
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (count <= 0)
+                {
+                    return 0;
+                }
+
+                return _inner.Read(buffer, offset, 1);
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                return _inner.Seek(offset, origin);
+            }
+
+            public override void SetLength(long value)
+            {
+                _inner.SetLength(value);
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                _inner.Write(buffer, offset, count);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    _inner.Dispose();
+                }
+
+                base.Dispose(disposing);
             }
         }
 
