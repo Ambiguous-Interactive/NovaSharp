@@ -83,6 +83,18 @@ analyzer rejects the others at build time.
 | `ref`/`out`/`in`, pointers, generics                     | Rejected (`NS0003`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `Task` and `ValueTask` returns                           | Rejected (`NS0005`) until the async adapter contract exists.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
+## Value lifetime
+
+The VM defers clearing dead value-stack slots between ordinary Lua-to-Lua
+returns. Before it transfers control to host code—a Lua callback, a sandbox
+limit or access callback, an error handler, a continuation, a metamethod, a
+generated or reflection descriptor member, a debugger event, or a host print,
+loader, random, or time hook—it releases those slots, and nested CLR-to-Lua
+calls release them on return to the host caller. A host callback that forces a
+full GC therefore cannot observe a discarded Lua temporary as still reachable
+through the VM stack. Suspended and finished coroutines release their dead
+slots at suspension or death.
+
 ## Host capability decisions
 
 The facade-only cutover (session 262) left several legacy host capabilities

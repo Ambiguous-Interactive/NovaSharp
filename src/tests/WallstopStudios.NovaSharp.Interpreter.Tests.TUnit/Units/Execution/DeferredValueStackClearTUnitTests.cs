@@ -1,6 +1,8 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
     using System;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -10,8 +12,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -142,6 +148,167 @@ return boom(6)"
             {
                 await Assert.That(valueStack[i].IsNil).IsTrue().ConfigureAwait(false);
             }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task HostCallbackReleasesDeferredValueStackSlots(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            List<string> output = new();
+            script.Options.DebugPrint = output.Add;
+            WeakReference weakValue = null;
+            script.Globals["host_create"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    LuaValue created = CreateTrackedTable(script, out WeakReference weak);
+                    weakValue = weak;
+                    return created;
+                }
+            );
+            script.Globals["host_check"] = LuaValue.NewCallback(
+                (_, _) => CheckCollected(weakValue)
+            );
+            script.Globals["host_view_check"] = LuaValue.NewCallbackView(
+                script,
+                (ScriptExecutionContext _, CallbackArgumentsView _) => CheckCollected(weakValue)
+            );
+            script.Globals["host_nocontext_check"] = LuaValue.NewCallbackView(
+                script,
+                (CallbackArgumentsView _) => CheckCollected(weakValue)
+            );
+            script.Globals["host_call_lua"] = LuaValue.NewCallback(
+                (ScriptExecutionContext context, CallbackArguments args) =>
+                {
+                    context.Call(args[0]);
+                    return CheckCollected(weakValue);
+                }
+            );
+            script.Globals["probe"] = UserData.Create(
+                script,
+                new object(),
+                new CheckOnIndexDescriptor(() => CheckCollected(weakValue))
+            );
+
+            LuaValue result = LuaFixtureHelper
+                .ForCallingTest<DeferredValueStackClearTUnitTests>()
+                .RunFixture(script);
+
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", output))
+                .IsEqualTo("true\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue")
+                .ConfigureAwait(false);
+        }
+
+        private sealed class CheckOnIndexDescriptor : IUserDataDescriptor
+        {
+            private readonly Func<LuaValue> _check;
+
+            internal CheckOnIndexDescriptor(Func<LuaValue> check)
+            {
+                _check = check;
+            }
+
+            public string Name => "probe";
+
+            public Type Type => typeof(object);
+
+            public bool TryIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                bool isDirectIndexing,
+                out LuaValue value
+            )
+            {
+                value = _check();
+                return true;
+            }
+
+            public bool SetIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                LuaValue value,
+                bool isDirectIndexing
+            )
+            {
+                return false;
+            }
+
+            public string AsString(object obj)
+            {
+                return obj != null ? obj.ToString() : null;
+            }
+
+            public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
+            {
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            public bool IsTypeCompatible(Type type, object obj)
+            {
+                return type != null && type.IsInstanceOfType(obj);
+            }
+        }
+
+        [Test]
+        public async Task ScriptReleaseSkipsProcessorOwnedByAnotherThread()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            Processor processor = script.GetMainProcessorForTests();
+            FastStack<LuaValue> stack = processor.GetValueStackForTests();
+            stack.Push(LuaValue.FromString("retained"));
+            stack.CropAtCount(0);
+
+            using (DeferredActionScope.Run(() => processor.SetThreadOwnershipStateForTests(-1, 0)))
+            {
+                script.ReleaseDeferredValueStackSlots();
+                await Assert
+                    .That(stack.DeferredClearTopForTests)
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+                await Assert.That(stack[0].IsNil).IsFalse().ConfigureAwait(false);
+
+                processor.SetThreadOwnershipStateForTests(
+                    Environment.CurrentManagedThreadId + 1,
+                    1
+                );
+                script.ReleaseDeferredValueStackSlots();
+                await Assert
+                    .That(stack.DeferredClearTopForTests)
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+                await Assert.That(stack[0].IsNil).IsFalse().ConfigureAwait(false);
+
+                processor.SetThreadOwnershipStateForTests(Environment.CurrentManagedThreadId, 1);
+                script.ReleaseDeferredValueStackSlots();
+                await Assert
+                    .That(stack.DeferredClearTopForTests)
+                    .IsEqualTo(0)
+                    .ConfigureAwait(false);
+                await Assert.That(stack[0].IsNil).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        private static LuaValue CheckCollected(WeakReference weakValue)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            return LuaValue.FromBoolean(weakValue != null && !weakValue.IsAlive);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static LuaValue CreateTrackedTable(Script script, out WeakReference weak)
+        {
+            Table table = new(script);
+            weak = new WeakReference(table);
+            return LuaValue.NewTable(table);
         }
 
         [Test]

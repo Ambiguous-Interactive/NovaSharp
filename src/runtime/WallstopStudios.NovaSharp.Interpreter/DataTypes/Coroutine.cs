@@ -475,6 +475,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
             else if (Type == CoroutineType.ClrCallback)
             {
+                context.ReleaseDeferredValueStackSlots();
                 LuaValue ret = _clrCallback.HasArgumentViewCallback
                     ? _clrCallback.InvokeArgumentViewSpan(context, args)
                     : _clrCallback.InvokeLegacySpan(context, args);

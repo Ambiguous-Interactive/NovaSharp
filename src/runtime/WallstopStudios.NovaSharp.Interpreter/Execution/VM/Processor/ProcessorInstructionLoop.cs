@@ -163,6 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _script.IsRenewingSandboxInstructionBudget = true;
                 try
                 {
+                    ReleaseDeferredValueStackSlots();
                     renewed = callback(_script, exhausted.Executed);
                 }
                 finally
@@ -295,6 +296,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (_debug.DebuggerAttached != null)
                 {
+                    ReleaseDeferredValueStackSlots();
                     if (_debug.DebuggerAttached.SignalRuntimeException(exception))
                     {
                         if (instructionPtr >= 0 && instructionPtr < _rootChunk.Code.Count)
@@ -374,6 +376,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             )
                             {
                                 cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
+                                ReleaseDeferredValueStackSlots();
 
                                 LuaValue handled = errorHandler.Invoke(
                                     new ScriptExecutionContext(this, errorHandler, sourceRef),
@@ -959,6 +962,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (currentMemory > sandboxMaxMemoryBytes)
                     {
                         Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
+                        ReleaseDeferredValueStackSlots();
                         if (callback == null || !callback(_script, currentMemory))
                         {
                             throw new SandboxViolationException(
@@ -1628,6 +1632,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else if (messageHandler.Type == DataType.ClrFunction)
                     {
+                        ReleaseDeferredValueStackSlots();
                         ScriptExecutionContext ctx = new(this, messageHandler.Callback, sourceRef);
                         ret = messageHandler.Callback.Invoke(ctx, args);
                     }
@@ -1816,6 +1821,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (metamethod.Type == DataType.ClrFunction)
             {
                 CallbackFunction callback = metamethod.Callback;
+                ReleaseDeferredValueStackSlots();
                 LuaValue result;
                 try
                 {
@@ -3448,6 +3454,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             SourceRef callingSourceRef
         )
         {
+            ReleaseDeferredValueStackSlots();
             CallStackItem frame = RentCallFrame();
             frame.ClrFunction = callback;
             frame.ReturnAddress = instructionPtr;
@@ -3601,6 +3608,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (fn.Type == DataType.ClrFunction)
             {
                 CallbackFunction callback = fn.Callback;
+                ReleaseDeferredValueStackSlots();
 
                 CallStackItem frame = RentCallFrame();
                 frame.ClrFunction = callback;
@@ -3689,6 +3697,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         continuation,
                         callingSourceRef
                     );
+                    ReleaseDeferredValueStackSlots();
                     ret = continuation.HasArgumentViewCallback
                         ? continuation.InvokeArgumentViewFixed(continuationContext, ret)
                         : continuation.InvokeLegacyFixed(continuationContext, ret);
@@ -4171,6 +4180,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 ScriptExecutionContext executionContext = new(this, continuation, i.SourceCodeRef);
                 LuaValue continuationArgument = _valueStack.Pop();
+                ReleaseDeferredValueStackSlots();
                 // Argument-view continuations stay array-backed so TryGetSpan preserves
                 // the public behavior of CallbackFunction.Invoke.
                 LuaValue continuationReturn = continuation.HasArgumentViewCallback
@@ -4490,6 +4500,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallbackArguments args
         )
         {
+            context.ReleaseDeferredValueStackSlots();
             LuaValue[] values = args.GetArray();
             return callback.HasArgumentViewCallback
                 ? callback.InvokeArgumentViewStack(context, values, 0, values.Length, false)
@@ -4502,6 +4513,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue value
         )
         {
+            context.ReleaseDeferredValueStackSlots();
             return callback.HasArgumentViewCallback
                 ? callback.InvokeArgumentViewFixed(context, value)
                 : callback.InvokeLegacyFixed(context, value);
@@ -5730,6 +5742,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     UserData ud = obj.UserData;
 
+                    ReleaseDeferredValueStackSlots();
                     if (
                         !ud.Descriptor.SetIndex(
                             GetScript(),
@@ -6082,6 +6095,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (currentDepth >= maxDepth)
             {
                 Func<Script, int, bool> callback = sandbox.OnRecursionLimitExceeded;
+                ReleaseDeferredValueStackSlots();
                 if (callback == null || !callback(_script, currentDepth))
                 {
                     throw new SandboxViolationException(

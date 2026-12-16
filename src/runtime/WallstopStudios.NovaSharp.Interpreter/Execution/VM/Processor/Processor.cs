@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using global::NovaSharp;
     using Debugging;
@@ -957,6 +958,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _callFrameCacheHolds;
 
         /// <summary>
+        /// Releases value-stack slots that earlier call returns left dead above the head.
+        /// Host callbacks can run GC and observe weak references, so the dead references must not
+        /// stay reachable across a CLR callback invocation.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void ReleaseDeferredValueStackSlots()
+        {
+            if (_valueStack.HasDeferredClear)
+            {
+                _valueStack.ClearDeadRange();
+            }
+        }
+
+        /// <summary>
         /// Unwinds processor bookkeeping and signals debugger listeners when execution ends.
         /// </summary>
         private void LeaveProcessor()
@@ -978,6 +993,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     && _debug.DebuggerAttached != null
                 )
                 {
+                    ReleaseDeferredValueStackSlots();
                     _debug.DebuggerAttached.SignalExecutionEnded();
                 }
             }
@@ -994,6 +1010,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ClearBorrowedTupleBuffers();
                     }
                 }
+                else if (!outermostLeave)
+                {
+                    // A nested CLR-to-Lua call returns to host code (a callback or an
+                    // environment hook) while the outer execution stays active. Release the
+                    // crop tail before control returns to that host caller.
+                    _valueStack.ClearDeadRange();
+                }
 
                 // A host debugger can re-enter from SignalExecutionEnded after _executionNesting
                 // reached zero, so the cache and thread ownership follow their own entry count
@@ -1005,6 +1028,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     Volatile.Write(ref _owningThreadId, -1);
                 }
             }
+        }
+
+        /// <summary>
+        /// Gets whether the calling thread may access this processor's stacks. Unguarded host
+        /// entry paths use this best-effort check to avoid writing a processor another thread owns.
+        /// </summary>
+        internal bool IsOwnedByCurrentThread()
+        {
+            int owner = Volatile.Read(ref _owningThreadId);
+            return owner != -1 && owner == GetThreadId();
         }
 
         /// <summary>

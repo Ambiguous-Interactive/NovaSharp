@@ -83,6 +83,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             while (true)
             {
+                script.ReleaseDeferredValueStackSlots();
                 string input = script.Options.DebugInput(DebugPrompt);
 
                 if (input == null)
@@ -108,19 +109,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
                     if (result.HasValue && result.Value.Type != DataType.Void)
                     {
+                        script.ReleaseDeferredValueStackSlots();
                         script.Options.DebugPrint(result.Value.ToRawString());
                     }
                 }
                 catch (InterpreterException ex)
                 {
+                    script.ReleaseDeferredValueStackSlots();
                     script.Options.DebugPrint(ex.DecoratedMessage ?? ex.Message);
                 }
                 catch (InvalidOperationException ex)
                 {
+                    script.ReleaseDeferredValueStackSlots();
                     script.Options.DebugPrint(ex.Message);
                 }
                 catch (ArgumentException ex)
                 {
+                    script.ReleaseDeferredValueStackSlots();
                     script.Options.DebugPrint(ex.Message);
                 }
             }

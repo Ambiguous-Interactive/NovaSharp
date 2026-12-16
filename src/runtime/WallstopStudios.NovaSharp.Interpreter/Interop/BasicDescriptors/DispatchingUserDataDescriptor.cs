@@ -648,6 +648,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
                 throw new ArgumentNullException(nameof(script));
             }
 
+            script.ReleaseDeferredValueStackSlots();
             if (mdesc is OverloadedMethodMemberDescriptor overloads)
             {
                 return ExecuteOverloadedIndexer(overloads, script, obj, index, value);
@@ -665,6 +666,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
             }
 
             CallbackFunction callback = v.Callback;
+            script.ReleaseDeferredValueStackSlots();
 
             if (index.Type != DataType.Tuple)
             {

@@ -244,6 +244,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 CallbackFunction callback
             )
             {
+                context.ReleaseDeferredValueStackSlots();
                 if (callback.HasArgumentViewCallback)
                 {
                     return _count switch
@@ -611,6 +612,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         internal Processor ActiveProcessor => _processor.ActiveProcessor;
 
         /// <summary>
+        /// Releases value-stack slots that earlier call returns left dead before host code runs.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining
+        )]
+        internal void ReleaseDeferredValueStackSlots()
+        {
+            Processor processor = _isDynamicExecution ? _processor.ActiveProcessor : _processor;
+            if (processor != null && processor.IsOwnedByCurrentThread())
+            {
+                processor.ReleaseDeferredValueStackSlots();
+            }
+        }
+
+        /// <summary>
         /// Gets the coroutine currently performing the call.
         /// </summary>
         public Coroutine CallingCoroutine => _processor.AssociatedCoroutine;
@@ -660,11 +676,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 
             if (func.Type == DataType.ClrFunction && func.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return CompleteDirectClrCall(func.Callback.InvokeArgumentViewFixed(this));
             }
 
             if (func.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return CompleteDirectClrCall(func.Callback.InvokeLegacyFixed(this));
             }
 
@@ -894,6 +912,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         {
             if (func.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 LuaValue ret = func.Callback.HasArgumentViewCallback
                     ? func.Callback.InvokeArgumentViewSpan(this, args)
                     : func.Callback.InvokeLegacySpan(this, args);
@@ -994,6 +1013,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             {
                 while (true)
                 {
+                    ReleaseDeferredValueStackSlots();
                     LuaValue ret = func.Callback.Invoke(this, args, false);
 
                     if (ret.Type == DataType.YieldRequest)
@@ -1716,6 +1736,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 
         private LuaValue InvokeTailCallback(CallbackFunction callback, LuaValue value)
         {
+            ReleaseDeferredValueStackSlots();
             if (value.Type == DataType.Tuple)
             {
                 LuaValue[] values = value.Tuple;

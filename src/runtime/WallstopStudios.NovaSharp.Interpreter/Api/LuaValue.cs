@@ -1365,6 +1365,7 @@ namespace NovaSharp
 
                 if (_object is UserData ud)
                 {
+                    ud.OwnerScript?.ReleaseDeferredValueStackSlots();
                     string str = ud.Descriptor.AsString(ud.Object);
                     if (str != null)
                     {
@@ -1404,6 +1405,7 @@ namespace NovaSharp
 
                 if (_object is UserData ud)
                 {
+                    ud.OwnerScript?.ReleaseDeferredValueStackSlots();
                     string str = ud.Descriptor.AsString(ud.Object);
                     if (str != null)
                     {

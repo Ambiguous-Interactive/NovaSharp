@@ -168,6 +168,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     UserData userData = target.UserData;
                     if (isWrite)
                     {
+                        executionContext.ReleaseDeferredValueStackSlots();
                         if (
                             userData.Descriptor.SetIndex(
                                 executionContext.Script,

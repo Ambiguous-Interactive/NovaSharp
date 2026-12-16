@@ -284,6 +284,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Gets whether a crop left dead slots above the current head that still hold references.
+        /// </summary>
+        internal bool HasDeferredClear => _deferredClearTop > _headIdx;
+
+        /// <summary>
         /// Gets the highest slot a crop left for the next boundary clear (test helper).
         /// </summary>
         internal int DeferredClearTopForTests => _deferredClearTop;

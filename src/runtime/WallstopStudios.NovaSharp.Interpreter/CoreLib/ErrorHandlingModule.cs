@@ -99,6 +99,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 {
                     try
                     {
+                        executionContext.ReleaseDeferredValueStackSlots();
                         LuaValue ret = args[0].Callback.Invoke(executionContext, a);
                         if (ret.Type == DataType.TailCallRequest)
                         {
@@ -282,6 +283,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 {
                     try
                     {
+                        context.ReleaseDeferredValueStackSlots();
                         LuaValue ownerResult = ownerErrorHandler.HasArgumentViewCallback
                             ? ownerErrorHandler.InvokeArgumentViewFixed(context, args[0])
                             : ownerErrorHandler.InvokeLegacyFixed(context, args[0]);
@@ -348,6 +350,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackArguments args
         )
         {
+            context.ReleaseDeferredValueStackSlots();
             LuaValue[] values = args.GetArray();
             return callback.HasArgumentViewCallback
                 ? callback.InvokeArgumentViewStack(context, values, 0, values.Length, false)

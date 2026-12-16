@@ -699,9 +699,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static ITimeProvider ResolveTimeProvider(ScriptExecutionContext context)
         {
-            return context.HasProcessor
-                ? context.OwnerScript.TimeProvider
-                : SystemTimeProvider.Instance;
+            if (context.HasProcessor)
+            {
+                context.ReleaseDeferredValueStackSlots();
+                return context.OwnerScript.TimeProvider;
+            }
+
+            return SystemTimeProvider.Instance;
         }
 
         private static DateTime ResolveStartTimeUtc(ScriptExecutionContext context) =>
