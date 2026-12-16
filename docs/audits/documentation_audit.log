@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 202 undocumented public/internal type declarations.
+Found 227 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -28,11 +28,37 @@ Found 202 undocumented public/internal type declarations.
   - line 1725: missing XML docs for `AsString()`
   - line 1735: missing XML docs for `TryMetaIndex()`
   - line 1741: missing XML docs for `IsTypeCompatible()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/RecordingReadStream.cs
+  - line 608: missing XML docs for `BaseOffset`
+  - line 610: missing XML docs for `Inner`
+  - line 612: missing XML docs for `ConsumedBytes`
+  - line 650: missing XML docs for `CanRead`
+  - line 652: missing XML docs for `CanSeek`
+  - line 654: missing XML docs for `CanWrite`
+  - line 656: missing XML docs for `Length`
+  - line 664: missing XML docs for `Flush()`
+  - line 666: missing XML docs for `Read()`
+  - line 702: missing XML docs for `ReadByte()`
+  - line 719: missing XML docs for `Seek()`
+  - line 738: missing XML docs for `SetLength()`
+  - line 743: missing XML docs for `Write()`
+  - line 794: missing XML docs for `CanRead`
+  - line 796: missing XML docs for `CanSeek`
+  - line 798: missing XML docs for `CanWrite`
+  - line 800: missing XML docs for `Length`
+  - line 808: missing XML docs for `Flush()`
+  - line 810: missing XML docs for `Tail`
+  - line 812: missing XML docs for `TakeRemainingPrefix()`
+  - line 827: missing XML docs for `Read()`
+  - line 840: missing XML docs for `ReadByte()`
+  - line 850: missing XML docs for `Seek()`
+  - line 855: missing XML docs for `SetLength()`
+  - line 860: missing XML docs for `Write()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
-  - line 14: missing XML docs for `class StreamFileUserDataBase`
+  - line 15: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
-  - line 44: missing XML docs for `Sentinel`
-  - line 46: missing XML docs for `Depth`
+  - line 45: missing XML docs for `Sentinel`
+  - line 47: missing XML docs for `Depth`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableIteratorsModule.cs
   - line 75: missing XML docs for `NextArray`
   - line 77: missing XML docs for `Next`
@@ -224,27 +250,27 @@ Found 202 undocumented public/internal type declarations.
 - src/tooling/WallstopStudios.NovaSharp.LuaBatchRunner/LuaBatchRunner.cs
   - line 35: missing XML docs for `ExitCode`
   - line 87: missing XML docs for `FilterSupportedCoreModules()`
-  - line 90: missing XML docs for `GetEnvironmentVariable()`
-  - line 93: missing XML docs for `IsRunningOnAOT()`
-  - line 95: missing XML docs for `GetPlatformName()`
-  - line 97: missing XML docs for `DefaultPrint()`
-  - line 99: missing XML docs for `DefaultInput()`
-  - line 101: missing XML docs for `OpenFile()`
-  - line 104: missing XML docs for `GetStandardStream()`
-  - line 106: missing XML docs for `GetTempFileName()`
-  - line 108: missing XML docs for `FileExists()`
-  - line 110: missing XML docs for `DeleteFile()`
-  - line 112: missing XML docs for `MoveFile()`
-  - line 114: missing XML docs for `ExecuteCommand()`
-  - line 211: missing XML docs for `ExitFast()`
-  - line 251: missing XML docs for `class Program`
-  - line 392: missing XML docs for `Main()`
-  - line 1071: missing XML docs for `CanRead`
-  - line 1073: missing XML docs for `CanSeek`
-  - line 1075: missing XML docs for `CanWrite`
-  - line 1077: missing XML docs for `Length`
-  - line 1085: missing XML docs for `Flush()`
-  - line 1087: missing XML docs for `Write()`
-  - line 1092: missing XML docs for `Read()`
-  - line 1097: missing XML docs for `Seek()`
-  - line 1102: missing XML docs for `SetLength()`
+  - line 93: missing XML docs for `GetEnvironmentVariable()`
+  - line 96: missing XML docs for `IsRunningOnAOT()`
+  - line 98: missing XML docs for `GetPlatformName()`
+  - line 100: missing XML docs for `DefaultPrint()`
+  - line 102: missing XML docs for `DefaultInput()`
+  - line 104: missing XML docs for `OpenFile()`
+  - line 107: missing XML docs for `GetStandardStream()`
+  - line 109: missing XML docs for `GetTempFileName()`
+  - line 111: missing XML docs for `FileExists()`
+  - line 113: missing XML docs for `DeleteFile()`
+  - line 115: missing XML docs for `MoveFile()`
+  - line 117: missing XML docs for `ExecuteCommand()`
+  - line 214: missing XML docs for `ExitFast()`
+  - line 254: missing XML docs for `class Program`
+  - line 395: missing XML docs for `Main()`
+  - line 1074: missing XML docs for `CanRead`
+  - line 1076: missing XML docs for `CanSeek`
+  - line 1078: missing XML docs for `CanWrite`
+  - line 1080: missing XML docs for `Length`
+  - line 1088: missing XML docs for `Flush()`
+  - line 1090: missing XML docs for `Write()`
+  - line 1095: missing XML docs for `Read()`
+  - line 1100: missing XML docs for `Seek()`
+  - line 1105: missing XML docs for `SetLength()`

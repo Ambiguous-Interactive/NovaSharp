@@ -154,6 +154,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         }
 
         /// <summary>
+        /// Determines whether the platform allows a stdio-only <c>io</c> module when the full
+        /// module is filtered out. Defaults to false so platform filters stay authoritative.
+        /// </summary>
+        public virtual bool SupportsStdIoOnlyModule()
+        {
+            return false;
+        }
+
+        /// <summary>
         /// Default handler for 'print' calls. Can be customized in ScriptOptions
         /// </summary>
         /// <param name="content">The content.</param>

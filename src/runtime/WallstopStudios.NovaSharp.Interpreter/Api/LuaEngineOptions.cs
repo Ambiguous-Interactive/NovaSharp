@@ -105,7 +105,9 @@ namespace NovaSharp
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> uses the platform's standard input. A non-null stream must be
-        /// readable. The engine reads from the stream but never disposes it.
+        /// readable. The engine reads from the stream but never disposes it. On a limited platform
+        /// where another host stream enables stdio-only <c>io</c>, an unsupplied input reads
+        /// end-of-file.
         /// </remarks>
         public Stream StandardInput { get; set; }
 
@@ -118,7 +120,9 @@ namespace NovaSharp
         /// writable. <c>print</c> writes through the <c>io.stdout</c> handle, so it stays in order
         /// with writes to <c>io.stdout</c>; in Lua 5.2+ each <c>print</c> line flushes the stream,
         /// as in reference Lua. Text a script buffered with <c>setvbuf</c> is flushed when the
-        /// engine is disposed. The engine writes to the stream but never disposes it.
+        /// engine is disposed. The engine writes to the stream but never disposes it. On a limited
+        /// platform where another host stream enables stdio-only <c>io</c>, an unsupplied output
+        /// discards writes.
         /// </remarks>
         public Stream StandardOutput { get; set; }
 
@@ -129,7 +133,9 @@ namespace NovaSharp
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> uses the platform's standard error. A non-null stream must be
-        /// writable. The engine writes to the stream but never disposes it.
+        /// writable. The engine writes to the stream but never disposes it. On a limited platform
+        /// where another host stream enables stdio-only <c>io</c>, an unsupplied error stream
+        /// discards writes.
         /// </remarks>
         public Stream StandardError { get; set; }
 

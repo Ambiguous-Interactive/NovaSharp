@@ -23,6 +23,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         public CoreModules FilterSupportedCoreModules(CoreModules coreModules);
 
         /// <summary>
+        /// Determines whether the platform allows a stdio-only <c>io</c> module when the host
+        /// supplies standard streams even though the full <c>io</c> module is filtered out.
+        /// </summary>
+        public bool SupportsStdIoOnlyModule();
+
+        /// <summary>
         /// Gets an environment variable. Must be implemented, but an implementation is allowed
         /// to always return null if a more meaningful implementation cannot be achieved or is
         /// not desired.

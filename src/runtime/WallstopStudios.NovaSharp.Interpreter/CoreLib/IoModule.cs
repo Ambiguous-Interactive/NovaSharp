@@ -31,6 +31,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="ioTable">The table representing the <c>io</c> namespace.</param>
         public static void NovaSharpInit(Table globalTable, Table ioTable)
         {
+            Initialize(globalTable, ioTable, allowMissingHostStreams: false);
+        }
+
+        /// <summary>
+        /// Shared initializer for the full <c>io</c> module and the limited-platform stdio-only
+        /// module. When <paramref name="allowMissingHostStreams"/> is set, a standard stream the
+        /// host did not supply is backed by <see cref="Stream.Null"/> instead of querying the
+        /// platform accessor for a stream the limited platform does not provide.
+        /// </summary>
+        internal static void Initialize(
+            Table globalTable,
+            Table ioTable,
+            bool allowMissingHostStreams
+        )
+        {
             globalTable = ModuleArgumentValidation.RequireTable(globalTable, nameof(globalTable));
             ioTable = ModuleArgumentValidation.RequireTable(ioTable, nameof(ioTable));
             Script ownerScript = ModuleArgumentValidation.RequireScript(
@@ -51,9 +66,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             // Create the handles now, with the streams captured at module-open time. Only the
             // buffered reader/writer wrappers are deferred to first use.
-            SetStandardFile(ownerScript, StandardFileType.StdIn, ownerScript.Options.Stdin);
-            SetStandardFile(ownerScript, StandardFileType.StdOut, ownerScript.Options.Stdout);
-            SetStandardFile(ownerScript, StandardFileType.StdErr, ownerScript.Options.Stderr);
+            SetStandardFile(
+                ownerScript,
+                StandardFileType.StdIn,
+                ownerScript.Options.Stdin,
+                allowMissingHostStreams
+            );
+            SetStandardFile(
+                ownerScript,
+                StandardFileType.StdOut,
+                ownerScript.Options.Stdout,
+                allowMissingHostStreams
+            );
+            SetStandardFile(
+                ownerScript,
+                StandardFileType.StdErr,
+                ownerScript.Options.Stderr,
+                allowMissingHostStreams
+            );
         }
 
         private static LuaValue __index_callback(
@@ -129,6 +159,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
+        /// Returns the script's <c>io.stdin</c> handle, or <see langword="null"/> when the
+        /// <c>io</c> module is not loaded.
+        /// </summary>
+        /// <param name="script">Script whose standard-input handle is returned.</param>
+        internal static StreamFileUserDataBase GetStandardInputFile(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            return AsFile(script.Registry.Get(StandardFileKey(StandardFileType.StdIn)))
+                as StreamFileUserDataBase;
+        }
+
+        /// <summary>
         /// Flushes text buffered in <c>io.stdout</c>, <c>io.stderr</c>, and the default output
         /// file, as reference Lua's C runtime does when the interpreter exits. Absent, closed, and
         /// unwritten handles are skipped, and a failing stream does not stop the others: stream
@@ -166,12 +208,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
         }
 
-        private static void SetStandardFile(Script s, StandardFileType file, Stream optionsStream)
+        private static void SetStandardFile(
+            Script s,
+            StandardFileType file,
+            Stream optionsStream,
+            bool allowMissingHostStreams
+        )
         {
             s = ModuleArgumentValidation.RequireScript(s, nameof(s));
             Table r = s.Registry;
 
-            optionsStream ??= Script.GlobalOptions.Platform.GetStandardStream(file);
+            if (optionsStream == null && !allowMissingHostStreams)
+            {
+                optionsStream = Script.GlobalOptions.Platform.GetStandardStream(file);
+            }
+
             optionsStream ??= Stream.Null;
 
             FileUserDataBase udb =
@@ -317,8 +368,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Close(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.close</c>.</summary>
         [NovaSharpModuleMethod(Name = "close")]
-        private static LuaValue Close(
+        internal static LuaValue Close(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
@@ -361,8 +413,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Flush(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.flush</c>.</summary>
         [NovaSharpModuleMethod(Name = "flush")]
-        private static LuaValue Flush(
+        internal static LuaValue Flush(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
@@ -396,8 +449,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Input(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.input</c>.</summary>
         [NovaSharpModuleMethod(Name = "input")]
-        private static LuaValue Input(
+        internal static LuaValue Input(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
@@ -426,13 +480,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Output(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.output</c>.</summary>
         [NovaSharpModuleMethod(Name = "output")]
-        private static LuaValue Output(
+        internal static LuaValue Output(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
         {
             return HandleDefaultStreamSetter(executionContext, args, StandardFileType.StdOut);
+        }
+
+        /// <summary>
+        /// Rejects file-name arguments on the limited-platform stdio-only module, where only
+        /// host-supplied standard streams are reachable. Strings and numbers select a path in the
+        /// full module, so they raise the platform restriction instead of reaching the file system.
+        /// </summary>
+        internal static void RejectFilePathArgument(CallbackArgumentsView args, string functionName)
+        {
+            if (args.Count == 0)
+            {
+                return;
+            }
+
+            DataType type = args[0].Type;
+            if (type == DataType.String || type == DataType.Number)
+            {
+                throw new ScriptRuntimeException(
+                    "io.{0} cannot open files on this platform.",
+                    functionName
+                );
+            }
         }
 
         private static LuaValue HandleDefaultStreamSetter(
@@ -523,8 +600,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Lines(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.lines</c>.</summary>
         [NovaSharpModuleMethod(Name = "lines")]
-        private static LuaValue Lines(
+        internal static LuaValue Lines(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
@@ -781,8 +859,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Type(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.type</c>.</summary>
         [NovaSharpModuleMethod(Name = "type")]
-        private static LuaValue Type(
+        internal static LuaValue Type(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
@@ -824,8 +903,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Read(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.read</c>.</summary>
         [NovaSharpModuleMethod(Name = "read")]
-        private static LuaValue Read(
+        internal static LuaValue Read(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )
@@ -856,8 +936,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Write(executionContext, new CallbackArgumentsView(args));
         }
 
+        /// <summary>Argument-view implementation of Lua's <c>io.write</c>.</summary>
         [NovaSharpModuleMethod(Name = "write")]
-        private static LuaValue Write(
+        internal static LuaValue Write(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args
         )

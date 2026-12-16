@@ -67,14 +67,14 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    the cold-load first-run gap ([#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404))
    and the parser cluster in #401. Exit when `Large` is ≤10x, strings stay ≤3x,
    allocations stay ≥5x below baseline, and fib/Hanoi/Unity do not regress.
-1. B2: ship the UPM package, Lua assets/loaders, and allocation-gated Unity
-   value marshalling; prove Mono, IL2CPP, and WebGL paths, including the shipped
-   generator's `generated=42` spot-check field ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)).
-   Runtime payload is 4 DLLs / 4.2 MB (was 9 / 5.6 MB), gated by the dependency test; runtime userdata
-   skip the registry (session 267), so [delete the reflection machinery](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
-   Session 281 removed the per-type Unity detection scan: first engine creation
-   fell 60.9 → 43.0 ms (−29.4%) and startup no longer enumerates every loaded
-   type under IL2CPP.
+1. B2: prove Mono, IL2CPP, and WebGL paths and the shipped
+   `generated=42` and stdio-only `io` spot-check fields
+   ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294));
+   resolve the generator scope question in
+   [#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344); and
+   [delete the reflection machinery](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
+   The UPM runtime payload is 4 DLLs / 4.2 MB, gated by the dependency test;
+   limited platforms expose stdio-only `io` when host standard streams are supplied.
 
 ## Later or gated
 

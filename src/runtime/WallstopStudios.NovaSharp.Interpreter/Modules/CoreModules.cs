@@ -81,7 +81,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         OsSystem = 1 << 12,
 
         /// <summary>
-        /// The methods of "io" and "file" packages. These are not supported under Unity.
+        /// The methods of "io" and "file" packages. Limited platforms strip the full module and
+        /// expose a stdio-only subset when host standard streams are supplied.
         /// </summary>
         Io = 1 << 13,
 

@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using global::NovaSharp;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -973,9 +974,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (stdin == null)
             {
-                stdin = Script.GlobalOptions.Platform.GetStandardStream(
-                    Platforms.StandardFileType.StdIn
-                );
+                try
+                {
+                    stdin = Script.GlobalOptions.Platform.GetStandardStream(
+                        Platforms.StandardFileType.StdIn
+                    );
+                }
+                catch (System.NotImplementedException)
+                {
+                    // Limited platforms reject platform stdio; report the missing stream as a
+                    // catchable Lua error instead of leaking the accessor's .NET exception.
+                    stdin = null;
+                }
             }
 
             if (stdin == null)
@@ -983,7 +993,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new ScriptRuntimeException("stdin stream is not available.");
             }
 
-            return script.LoadStream(stdin, globalContext, "stdin");
+            StreamFileUserDataBase bufferedInput = IoModule.GetStandardInputFile(script);
+            bool synchronizeInput = false;
+            if (bufferedInput != null)
+            {
+                Stream bufferedStream = bufferedInput.TryTakeBufferedInputAsStream();
+                if (bufferedStream != null)
+                {
+                    stdin = bufferedStream;
+                    synchronizeInput = true;
+                }
+                else if (bufferedInput.TryAlignBufferedInput())
+                {
+                    stdin = bufferedInput.UnderlyingStream ?? stdin;
+                    synchronizeInput = true;
+                }
+                else if (bufferedInput.HasBufferedInput)
+                {
+                    // Fallback for a non-seekable handle created with an eager reader rather than
+                    // the deferred standard-stream wrapper.
+                    return script.LoadString(
+                        bufferedInput.ReadRemainingText(),
+                        globalContext,
+                        "stdin"
+                    );
+                }
+                else
+                {
+                    stdin = bufferedInput.UnderlyingStream ?? stdin;
+                }
+            }
+
+            try
+            {
+                return script.LoadStream(stdin, globalContext, "stdin");
+            }
+            finally
+            {
+                if (synchronizeInput)
+                {
+                    bufferedInput.SynchronizeInputPosition();
+                }
+            }
         }
     }
 }

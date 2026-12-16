@@ -1938,6 +1938,8 @@ return summary
             public CoreModules FilterSupportedCoreModules(CoreModules coreModules) =>
                 _inner.FilterSupportedCoreModules(coreModules);
 
+            public bool SupportsStdIoOnlyModule() => _inner.SupportsStdIoOnlyModule();
+
             public string GetEnvironmentVariable(string envvarname) =>
                 _inner.GetEnvironmentVariable(envvarname);
 

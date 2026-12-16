@@ -37,6 +37,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         }
 
         /// <summary>
+        /// Limited platforms can expose a stdio-only <c>io</c> table when the host supplies
+        /// standard streams, without enabling file-system or process access. A custom subclass
+        /// that overrides <see cref="FilterSupportedCoreModules"/> must override this explicitly
+        /// to opt in; inheriting this class alone keeps the fallback disabled.
+        /// </summary>
+        public override bool SupportsStdIoOnlyModule()
+        {
+            return GetType() == typeof(LimitedPlatformAccessor);
+        }
+
+        /// <summary>
         /// A function used to open files in the 'io' module.
         /// LimitedPlatformAccessorBase does NOT offer a meaningful implementation of this method and
         /// thus does not support 'io' and 'os' modules.

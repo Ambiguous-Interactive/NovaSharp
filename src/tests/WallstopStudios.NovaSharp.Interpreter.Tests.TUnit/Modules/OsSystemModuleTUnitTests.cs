@@ -652,6 +652,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             public CoreModules FilterSupportedCoreModules(CoreModules coreModules) => coreModules;
 
+            public bool SupportsStdIoOnlyModule() => false;
+
             public string GetEnvironmentVariable(string envvarname)
             {
                 Environment.TryGetValue(envvarname, out string value);
