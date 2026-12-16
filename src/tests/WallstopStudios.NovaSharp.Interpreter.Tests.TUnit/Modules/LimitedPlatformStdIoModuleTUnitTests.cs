@@ -364,28 +364,76 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             LuaCompatibilityVersion version
         )
         {
-            byte[] remainder = Encoding.UTF8.GetBytes("\nreturn 42\n");
-            byte[] inputBytes = new byte[1 + remainder.Length];
-            inputBytes[0] = 0xFF;
-            Buffer.BlockCopy(remainder, 0, inputBytes, 1, remainder.Length);
-            using NonSeekableStream input = new(new MemoryStream(inputBytes, writable: false));
-            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
-                new LimitedPlatformAccessor()
-            );
-            using LuaEngine lua = LuaEngine.Create(
-                new LuaEngineOptions
-                {
-                    Version = LuaVersionData.ToFacadeVersion(version),
-                    StandardInput = input,
-                }
-            );
+            byte[][] inputs = { new byte[] { 0xFF, (byte)'\n' }, new byte[] { 0xC2 } };
+            string[] scripts =
+            {
+                "local line = assert(io.read('*l')); local chunk = assert(loadfile()); return chunk()",
+                "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()",
+            };
+            byte[] script = Encoding.UTF8.GetBytes("return 42\n");
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                byte[] inputBytes = new byte[inputs[i].Length + script.Length];
+                Buffer.BlockCopy(inputs[i], 0, inputBytes, 0, inputs[i].Length);
+                Buffer.BlockCopy(script, 0, inputBytes, inputs[i].Length, script.Length);
+                using NonSeekableStream input = new(new MemoryStream(inputBytes, writable: false));
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
 
-            LuaValue result = await lua.RunAsync(
-                    "local line = assert(io.read('*l')); local chunk = assert(loadfile()); return chunk()"
-                )
-                .ConfigureAwait(false);
+                LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
 
-            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformSeekableBomStdinLoadsThroughLoadfile(
+            LuaCompatibilityVersion version
+        )
+        {
+            Encoding[] encodings =
+            {
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+                Encoding.Unicode,
+                Encoding.BigEndianUnicode,
+                Encoding.UTF32,
+            };
+            for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
+            {
+                Encoding encoding = encodings[encodingIndex];
+                byte[] preamble = encoding.GetPreamble();
+                byte[] body = encoding.GetBytes("xreturn 42\n");
+                byte[] inputBytes = new byte[preamble.Length + body.Length];
+                Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
+                Buffer.BlockCopy(body, 0, inputBytes, preamble.Length, body.Length);
+                using MemoryStream input = new(inputBytes, writable: false);
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            }
         }
 
         [Test]

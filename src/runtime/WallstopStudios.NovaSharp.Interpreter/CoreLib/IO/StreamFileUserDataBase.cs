@@ -14,6 +14,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 #pragma warning disable CA1001 // Buffers are disposed through Lua's CloseCore lifecycle instead of IDisposable.
     internal abstract class StreamFileUserDataBase : FileUserDataBase
     {
+        private static readonly byte[] Utf8Preamble = { 0xEF, 0xBB, 0xBF };
+        private static readonly byte[] Utf16LePreamble = { 0xFF, 0xFE };
+        private static readonly byte[] Utf16BePreamble = { 0xFE, 0xFF };
+        private static readonly byte[] Utf32LePreamble = { 0xFF, 0xFE, 0x00, 0x00 };
+        private static readonly byte[] Utf32BePreamble = { 0x00, 0x00, 0xFE, 0xFF };
+
         /// <summary>Underlying stream instance backing this userdata.</summary>
         protected Stream _streamInstance;
 
@@ -53,6 +59,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private char? _pendingLowSurrogate;
         private long _consumedInputCharacters;
         private bool _recordingPreambleChecked;
+        private bool _preambleDetectionDone;
         private byte[] _detectedInputPreamble;
 
         /// <summary>
@@ -104,6 +111,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (_streamReaderInstance == null && _isInputMode)
             {
+                if (!_preambleDetectionDone && _streamInstance != null && _streamInstance.CanSeek)
+                {
+                    _preambleDetectionDone = true;
+                    DetectSeekablePreamble();
+                }
+
                 _streamReaderInstance = new StreamReader(
                     _streamInstance,
                     Encoding.UTF8,
@@ -114,6 +127,76 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             return _streamReaderInstance;
+        }
+
+        private void DetectSeekablePreamble()
+        {
+            long originalPosition = _streamInstance.Position;
+            byte[] buffer = new byte[4];
+            int read;
+            try
+            {
+                read = _streamInstance.Read(buffer, 0, buffer.Length);
+            }
+            finally
+            {
+                _streamInstance.Position = originalPosition;
+            }
+
+            byte[] preamble = MatchPreamble(buffer, read);
+            if (preamble != null)
+            {
+                _detectedInputPreamble = preamble;
+                _logicalPosition += preamble.Length;
+            }
+        }
+
+        private static byte[] MatchPreamble(byte[] buffer, int count)
+        {
+            if (Matches(buffer, count, Utf32LePreamble))
+            {
+                return Utf32LePreamble;
+            }
+
+            if (Matches(buffer, count, Utf32BePreamble))
+            {
+                return Utf32BePreamble;
+            }
+
+            if (Matches(buffer, count, Utf8Preamble))
+            {
+                return Utf8Preamble;
+            }
+
+            if (Matches(buffer, count, Utf16LePreamble))
+            {
+                return Utf16LePreamble;
+            }
+
+            if (Matches(buffer, count, Utf16BePreamble))
+            {
+                return Utf16BePreamble;
+            }
+
+            return null;
+        }
+
+        private static bool Matches(byte[] buffer, int count, byte[] preamble)
+        {
+            if (count < preamble.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < preamble.Length; i++)
+            {
+                if (buffer[i] != preamble[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private StreamWriter GetWriter()
@@ -205,40 +288,91 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         internal Stream TryTakeBufferedInputAsStream()
         {
-            if (_streamInstance is not RecordingReadStream recording)
+            if (_streamInstance is RecordingReadStream recording)
+            {
+                _pendingLowSurrogate = null;
+                if (_streamReaderInstance != null && _consumedInputCharacters > 0)
+                {
+                    recording.DiscardConsumedCharacters(
+                        _streamReaderInstance.CurrentEncoding,
+                        _consumedInputCharacters
+                    );
+                }
+
+                _consumedInputCharacters = 0;
+                _recordingPreambleChecked = false;
+                byte[] preamble = _detectedInputPreamble;
+                _detectedInputPreamble = null;
+                MemoryStream remaining = PrependPreambleIfNeeded(
+                    recording.CreateRemainingStream(),
+                    preamble
+                );
+
+                _streamReaderInstance = null;
+
+                _pendingCarriageReturnOnRead = false;
+                return remaining;
+            }
+
+            if (
+                _streamInstance == null
+                || !_streamInstance.CanSeek
+                || _detectedInputPreamble == null
+            )
             {
                 return null;
             }
 
+            if (_streamReaderInstance != null)
+            {
+                ResetReaderBuffer(_logicalPosition);
+            }
+
             _pendingLowSurrogate = null;
-            if (_streamReaderInstance != null && _consumedInputCharacters > 0)
+            MemoryStream seekableRemainder = new();
+            byte[] chunk = new byte[4096];
+            while (true)
             {
-                recording.DiscardConsumedCharacters(
-                    _streamReaderInstance.CurrentEncoding,
-                    _consumedInputCharacters
-                );
+                int read = _streamInstance.Read(chunk, 0, chunk.Length);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                seekableRemainder.Write(chunk, 0, read);
             }
 
-            _consumedInputCharacters = 0;
-            _recordingPreambleChecked = false;
-            byte[] preamble = _detectedInputPreamble;
+            _logicalPosition = _streamInstance.Position;
+            if (_streamReaderInstance != null)
+            {
+                ResetReaderBuffer(_logicalPosition);
+            }
+            else
+            {
+                _pendingCarriageReturnOnRead = false;
+            }
+
+            seekableRemainder.Position = 0;
+            byte[] seekablePreamble = _detectedInputPreamble;
             _detectedInputPreamble = null;
-            MemoryStream remaining = recording.CreateRemainingStream();
-            if (preamble != null && preamble.Length > 0 && !Processor.IsDumpStream(remaining))
+            return PrependPreambleIfNeeded(seekableRemainder, seekablePreamble);
+        }
+
+        private static MemoryStream PrependPreambleIfNeeded(MemoryStream remaining, byte[] preamble)
+        {
+            remaining.Position = 0;
+            if (preamble == null || preamble.Length == 0 || Processor.IsDumpStream(remaining))
             {
-                byte[] raw = remaining.ToArray();
-                MemoryStream prefixed = new(preamble.Length + raw.Length);
-                prefixed.Write(preamble, 0, preamble.Length);
-                prefixed.Write(raw, 0, raw.Length);
-                prefixed.Position = 0;
-                remaining.Dispose();
-                remaining = prefixed;
+                return remaining;
             }
 
-            _streamReaderInstance = null;
-
-            _pendingCarriageReturnOnRead = false;
-            return remaining;
+            byte[] raw = remaining.ToArray();
+            MemoryStream prefixed = new(preamble.Length + raw.Length);
+            prefixed.Write(preamble, 0, preamble.Length);
+            prefixed.Write(raw, 0, raw.Length);
+            prefixed.Position = 0;
+            remaining.Dispose();
+            return prefixed;
         }
 
         /// <summary>
@@ -389,6 +523,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected override string ReadBuffer(int p)
         {
             CheckFileIsNotClosed();
+            StreamReader reader = GetReader();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
             char[] buffer = new char[p];
             int length = 0;
@@ -401,7 +536,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 usedPendingLowSurrogate = true;
             }
 
-            StreamReader reader = GetReader();
             if (length < p)
             {
                 length += reader.ReadBlock(buffer, length, p - length);

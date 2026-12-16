@@ -63,10 +63,11 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   sees EOF; a non-seekable stream is wrapped in `RecordingReadStream`, which
   retains raw read-ahead bytes (including binary dump bytes decoded as text by
   `StreamReader`) and hands the exact remaining seekable byte stream to
-  `Script.LoadStream`/undump. Detected UTF-16/UTF-32 BOM preambles are
-  re-prepended (unless the remainder is a binary dump), consumed raw bytes are
-  measured by replaying the decoder rather than re-encoding replacement
-  characters, split surrogate pairs keep fixed-length read counts while
+  `Script.LoadStream`/undump. Detected UTF-8/UTF-16/UTF-32 BOM preambles are
+  accounted for seekable positions and re-prepended (unless the remainder is a
+  binary dump), consumed raw bytes are measured by replaying the decoder rather
+  than re-encoding replacement characters (keeping a byte that also emits an
+  unconsumed character), split surrogate pairs keep fixed-length read counts while
   preserving the pending low surrogate for peek/EOF/next read and clearing it
   when seek or rewind actually repositions, the recorded buffer compacts/grows safely and is released
   after capture, and the buffered
@@ -104,9 +105,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   `loadfile()`/`dofile()` sharing buffered input on a non-seekable stream,
   buffered binary-dump stdin through `loadfile()` on seekable and non-seekable
   streams, repeated `loadfile()` after success and syntax-error consumption
-  seeing EOF, non-seekable UTF-16/UTF-32 BOM stdin and host-stream readability
-  after load, split surrogate input and line-ending surrogates followed by
-  `loadfile()`, an invalid UTF-8 line before `loadfile()`, clearing a pending
+  seeing EOF, non-seekable and seekable UTF-8/UTF-16/UTF-32 BOM stdin and
+  host-stream readability after load, split surrogate input and line-ending
+  surrogates followed by `loadfile()`, invalid UTF-8 (0xFF and 0xC2) before
+  `loadfile()`, clearing a pending
   surrogate on seek, a filtering subclass without an explicit capability
   override keeping `io` absent, and a reflection test that all `StdIoModule`
   callbacks/init carry `[Preserve]`.
@@ -137,10 +139,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   producer to a dedicated `LongRunning` task and raised the wait ceiling to 30s
   so threadpool saturation cannot fail the handoff test; focused rerun passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 81 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 86 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,295 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,300 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

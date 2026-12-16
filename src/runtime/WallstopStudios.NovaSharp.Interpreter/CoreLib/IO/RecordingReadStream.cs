@@ -176,9 +176,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             long charactersSeen = 0;
             while (index < _end && charactersSeen < consumedCharacters)
             {
+                int byteIndex = index;
                 int produced = decoder.GetChars(_data, index, 1, chars, 0, flush: false);
                 index++;
                 charactersSeen += produced;
+                if (charactersSeen > consumedCharacters)
+                {
+                    // Keep the byte that also produced an unconsumed character so the remainder
+                    // can be decoded independently without dropping that character.
+                    index = byteIndex;
+                    charactersSeen = consumedCharacters;
+                    break;
+                }
             }
 
             int dropped = index - _start;
