@@ -138,17 +138,18 @@ The probes report zero steady-state allocated bytes per run on both arms.
 
 | Workload | Base mean | Branch mean | Paired delta median | Pair deltas | Gate |
 | --- | ---: | ---: | ---: | --- | --- |
-| `FibonacciRecursive` (`fib(30)`) | 205,700.3 µs | 203,983.9 µs | −0.72% | −0.72%, −1.92%, +0.15% | neutral |
-| `TowerOfHanoi` | 3,685.2 µs | 3,649.8 µs | −0.67% | −0.67%, −0.23%, −1.97% | neutral |
-| `CoroutinePingPong` | 180.8 µs | 181.8 µs | +1.12% | +1.14%, +1.12%, −0.60% | noise; deterministic `CoroutineResume` +0.109% |
-| `HostCallback` (200k Lua→CLR calls/run) | 27,916.5 µs | 28,113.9 µs | +1.10% | −0.42%, +1.47%, +1.10% | +0.72% mean cost of the pre-callback check |
+| `FibonacciRecursive` (`fib(30)`) | 201,028.7 µs | 198,662.7 µs | −1.28% | −1.47%, −1.28%, −0.78% | neutral/noise |
+| `TowerOfHanoi` | 3,644.9 µs | 3,554.4 µs | −3.34% | −0.62%, −3.34%, −3.44% | neutral/noise |
+| `CoroutinePingPong` | 178.6 µs | 176.3 µs | −1.18% | −0.82%, −1.18%, −1.94% | neutral/noise |
+| `HostCallback` (200k Lua→CLR calls/run) | 28,612.2 µs | 29,278.0 µs | −0.68% | −2.86%, −0.68%, +10.33% | noisy; +0.7–1.1% cost in earlier runs |
 
-The pair deltas for the Lua-heavy workloads move in both directions across
-runs on the shared host (an earlier three-pair run measured −0.72% Fibonacci,
-−0.26% Hanoi, and −0.60% CoroutinePingPong), matching the unchanged
-deterministic scenarios. The host-callback probe includes the intended
-four-instruction release check per call (0.72% mean across three pairs) and
-reports 0 B per run on both arms.
+Earlier three-pair runs on the same final host measured `FibonacciRecursive`
+−0.72%, `TowerOfHanoi` −0.67%, `CoroutinePingPong` +1.12% and +0.60%, and
+`HostCallback` +0.72%/+1.10% mean/median, showing the shared host moves the
+Lua-heavy probes by a few percent in either direction across windows. The
+host-callback probe includes the intended four-instruction release check per
+call and reports 0 B per run on both arms; deterministic callgrind is the
+regression gate for this slice.
 
 ## Validation
 
