@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using global::NovaSharp;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -990,6 +991,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             if (stdin == null)
             {
                 throw new ScriptRuntimeException("stdin stream is not available.");
+            }
+
+            StreamFileUserDataBase bufferedInput = IoModule.GetStandardInputFile(script);
+            if (bufferedInput != null && bufferedInput.HasBufferedInput)
+            {
+                return script.LoadString(bufferedInput.ReadRemainingText(), globalContext, "stdin");
             }
 
             return script.LoadStream(stdin, globalContext, "stdin");

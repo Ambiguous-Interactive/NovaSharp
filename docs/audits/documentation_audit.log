@@ -31,8 +31,8 @@ Found 202 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
   - line 14: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
-  - line 44: missing XML docs for `Sentinel`
-  - line 46: missing XML docs for `Depth`
+  - line 45: missing XML docs for `Sentinel`
+  - line 47: missing XML docs for `Depth`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableIteratorsModule.cs
   - line 75: missing XML docs for `NextArray`
   - line 77: missing XML docs for `Next`

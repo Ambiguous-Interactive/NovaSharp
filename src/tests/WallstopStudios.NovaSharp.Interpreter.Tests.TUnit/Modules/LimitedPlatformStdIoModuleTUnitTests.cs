@@ -219,6 +219,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task LimitedPlatformIoReadSharesBufferedInputWithLoadfileAndDofile(
+            LuaCompatibilityVersion version
+        )
+        {
+            for (int useDofile = 0; useDofile < 2; useDofile++)
+            {
+                using MemoryStream input = new(
+                    Encoding.UTF8.GetBytes("first line\nreturn 42\n"),
+                    writable: false
+                );
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        useDofile == 0
+                            ? "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); return chunk()"
+                            : "local first = assert(io.read('*l')); assert(first == 'first line'); return dofile()"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task LimitedPlatformMissingStandardInputMakesLoadfileCatchable(
             LuaCompatibilityVersion version
         )

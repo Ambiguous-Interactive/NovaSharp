@@ -159,6 +159,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
+        /// Returns the script's <c>io.stdin</c> handle, or <see langword="null"/> when the
+        /// <c>io</c> module is not loaded.
+        /// </summary>
+        /// <param name="script">Script whose standard-input handle is returned.</param>
+        internal static StreamFileUserDataBase GetStandardInputFile(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            return AsFile(script.Registry.Get(StandardFileKey(StandardFileType.StdIn)))
+                as StreamFileUserDataBase;
+        }
+
+        /// <summary>
         /// Flushes text buffered in <c>io.stdout</c>, <c>io.stderr</c>, and the default output
         /// file, as reference Lua's C runtime does when the interpreter exits. Absent, closed, and
         /// unwritten handles are skipped, and a failing stream does not stop the others: stream

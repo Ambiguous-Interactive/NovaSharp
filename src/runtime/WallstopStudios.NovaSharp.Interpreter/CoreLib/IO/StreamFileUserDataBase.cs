@@ -125,6 +125,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             set => _streamReaderInstance = value;
         }
 
+        /// <summary>
+        /// Gets whether this handle has created its buffered reader and can therefore hold
+        /// characters read past the underlying stream position.
+        /// </summary>
+        internal bool HasBufferedInput => _streamReaderInstance != null;
+
+        /// <summary>
+        /// Reads all remaining text through this handle's buffered reader, preserving characters
+        /// already buffered by earlier reads such as <c>io.read</c>.
+        /// </summary>
+        internal string ReadRemainingText()
+        {
+            return ReadToEnd();
+        }
+
         /// <summary>Exposes the backing writer to derived types for inspection.</summary>
         protected StreamWriter StreamWriterInstance
         {
