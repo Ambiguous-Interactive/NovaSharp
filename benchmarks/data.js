@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797389917741,
+  "lastUpdate": 1797446557099,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -13246,6 +13246,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 364.171,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "90803501b35e84062c47a7f9af5d9d054b3f7edf",
+          "message": "feat: expose stdio-only io module on limited platforms (#341) (#442)\n\n## Summary\n\n- Closes #341 and advances the Unity compatibility lane (B2): limited\nplatforms (Unity, WebGL, consoles) can now expose a stdio-only `io`\ntable when the host supplies at least one of\n`LuaEngineOptions.StandardInput`, `StandardOutput`, or `StandardError`.\n- Adds `IPlatformAccessor.SupportsStdIoOnlyModule()` (default false;\nonly the exact built-in `LimitedPlatformAccessor` opts in, while\nsubclasses must opt in explicitly) so a custom platform filter that\ndisables `Io` for security stays authoritative. Internal `StdIoModule`\nprovides argument-view callbacks with `[Preserve]` linker rooting and\nreuses `IoModule` initialization, metatable `__index`, standard handles,\nand default-stream helpers. Exposed: `io.stdin`/`stdout`/`stderr`,\n`io.read`, `io.write`, `io.flush`, `io.close`, `io.type`, `io.input`,\n`io.output`, and default-stream `io.lines`.\n- Keeps file-system/process entry points absent (`io.open`, `io.popen`,\n`io.tmpfile` are `nil`; `os.remove`/`rename`/`execute`/`tmpname`/`exit`\nstay absent while `os.time`/`os.date` remain). Filename/number arguments\nto `io.input`/`io.output`/`io.lines` raise the catchable Lua error\n`io.<name> cannot open files on this platform.`\n- Missing host streams in the stdio-only table use `Stream.Null`\n(EOF/discard) instead of querying the limited platform accessor. Without\nhost streams, or when `Modules` omits `Io`, `io` stays absent. `print`\nshares `io.stdout` and stays ordered with `io.write`.\n- Fixes no-filename `loadfile()`/`dofile()` on limited platforms to\nconvert the accessor's `NotImplementedException` into the catchable Lua\nerror `stdin stream is not available.`; host `StandardInput` keeps them\nworking. When `io.stdin` has buffered input from `io.read()`, a seekable\nstream is aligned and re-synchronized after loading (including error\nexits) so repeated loads see EOF; a non-seekable stream is wrapped in\n`RecordingReadStream` and handed through a lazy seekable `HandoffStream`\nthat retains raw read-ahead bytes, re-prepends detected UTF-16/UTF-32\nBOM preambles for text, keeps host streams open, reads split surrogates\nwhole, restores trailing stdin bytes after a binary chunk, and passes\nexact remaining bytes to binary-aware `Script.LoadStream`/undump without\ndraining or waiting for EOF. `Processor.IsDumpStream` peeks without\nclosing streams; BOM probing stops once the prefix is ruled out on both\nseekable and non-seekable streams and does not wait for extra bytes when\na lone NUL byte already forms a complete character, non-seekable\npreamble detection runs eagerly before reader construction (including\nbefore `io.read(0)`), restored prefix streams flatten instead of\nnesting, detected preamble/encoding state persists across repeated\nhandoffs, post-seek peeks/line/numeric reads discard stale reader\nbuffers before skipping the BOM, direct loadfile detects BOMs before\nbinary-dump inspection, explicit readers use BOM-less encodings so\nconsecutive BOMs preserve the second one as data, and exact BOM seek\ncoordinates are covered on Lua 5.1–5.5.\n- Adds data-driven TUnit coverage on Lua 5.1–5.5 plus fixture\n`LimitedPlatformStdIoModuleTUnitTests/LimitedPlatformWithHostStreamsExposesStdIo.lua`,\nupdates `docs/HostApi.md#standard-streams`, `docs/UnityIntegration.md`,\n`LuaEngineOptions` XML remarks, the `IL2CPPSpotCheck` sample (`stdio=ok`\nfield and host-stream check), `PLAN.md`, and\n`progress/session-294-unity-limited-stdio-io.md`.\n\n## Review follow-up\n\n- Independent adversarial reviews (four rounds, final APPROVE with zero\nfindings): no file-system/process reachability; findings addressed\nacross `88328eff`, `b52448e7`, `fc47d7ae`, and `d2782495`: `[Preserve]`\nlinker rooting with reflection test, catchable missing-stdin\n`loadfile`/`dofile`, both `loadfile()` and `dofile()` success paths with\n`StandardInput`, `LuaEngineOptions` limited-platform remarks, absolute\nUPM-safe docs link, no-filename `dofile()` success coverage, and\nexpanded negative/partial-stream coverage (including `os` system\nfunctions, single-stream modes, and non-seekable buffered input).\n- OpenAI reviews: platform-filter authority and inherited-capability\nfindings addressed with the explicit non-inherited\n`SupportsStdIoOnlyModule()` opt-in plus negative-control test\n(`PlatformWithoutStdIoCapabilityKeepsIoAbsent`); buffered-input loss and\nnon-seekable binary preservation findings addressed via seekable\nalignment/synchronization and `RecordingReadStream`, with text,\nbinary-dump (seekable and non-seekable), and repeated-load regression\ntests across Lua 5.1–5.5.\n- CodeRabbit finding on stale seekable `io.stdin` position after raw\nloading addressed by post-load `SynchronizeInputPosition()` in\n`finally`, with regression coverage for success and syntax-error\nconsumption. Later CodeRabbit findings (overshooting decoder output\nboundary, complete preamble probe over short reads, and seekable\nconsumed raw-byte accounting for invalid UTF-8) addressed in `00d72c6f`\nand `aab4418a` with regression coverage on both seekable and\nnon-seekable streams.\n- Final adversarial review findings (non-seekable host stream disposal,\nUTF-8/UTF-16/UTF-32 BOM preamble preservation for seekable and\nnon-seekable stdin, split surrogate alignment/count semantics, raw\nconsumed-byte tracking for invalid UTF-8 including decoder lookahead,\nexact BOM seek coordinates, short preamble reads on\nseekable/non-seekable streams, post-load BOM seek-back, binary dump\npreamble stream lifetime, preserving trailing stdin bytes after a binary\nchunk without draining, compaction/growth from an empty recording\nbuffer, retained/quadratic recording buffer, stale pending surrogate\nacross `seek`/non-moving seek/rewind) addressed across `6b7fbc06`,\n`b34be52b`, `e79bf0f9`, `00d72c6f`, `aab4418a`, `5965bb4c`, `4454c313`,\n`a1a1222a`, `d612a80e`, `3d455610`, `4b0a23ac`, `c6975fe2`, and\n`74a386d1` with regression coverage for host-stream readability, BOM\nencodings, short-read preamble detection (stopping once a prefix is\nruled out on seekable and non-seekable streams, not probing past a lone\nlive NUL byte, and preserving seekable UTF-32BE short reads), completed\nencoding detection preserving trailing BOMs after non-seekable binary\nhandoffs as data, exact seek offsets inside BOM, seek-back to zero\nbefore/after loadfile, post-seek line and numeric reads, repeated\nseekable UTF-16 BOM loads, retained UTF-16 encoding across non-seekable\nbinary-dump handoffs, direct BOM-prefixed binary dumps with and without\ntrailing data including after `io.read(0)`, double-BOM inputs keeping\nthe second BOM as data, flattened prefix-stream depth across repeated\nhandoffs, split surrogates (fixed-length reads on seekable/non-seekable\nstreams, line-ending surrogates, UTF-16 lone surrogate, seek\nreset/preservation), invalid UTF-8 lines (0xFF, 0xC2, and\nconsecutive/mixed invalid prefixes on seekable/non-seekable streams),\nrepeated reads/loads, and binary dumps with BOM/trailing data and strict\nno-read-past-dump streams.\n- OpenAI finding on UTF-16 character-counted fixed-length reads is the\npre-existing Lua string representation divergence tracked by #201; this\nPR preserves the shared `StreamFileUserDataBase` character semantics\nrather than changing Lua string representation.\n- CI diagnosis: an Ubuntu `dotnet-tests` flake in the pre-existing\ndebugger-attach handoff test timed out waiting for its `Task.Run`\nproducer under parallel load; changed the producer to a dedicated\n`LongRunning` task and raised the wait ceiling to 30s.\n- CodeRabbit approved `88328eff`; followed by capability, coverage,\nbuffered-stdin, binary-dump, stdin-synchronization, and\nstream-lifetime/encoding follow-up commits.\n\n## Testing\n\n- Red gate: initial new test class on base `12f5e4c3` failed 15/20 cases\n(all feature cases; absent-`io` controls passed).\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full` — 17,351 passed, 0 failed, 0 skipped\n(Linux).\n- Focused `LimitedPlatformStdIoModuleTUnitTests` — 137 passed, 0 failed\n(5.1–5.5); `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` —\n161 passed.\n- Full Lua fixture comparison 5.1–5.5: 5.1 (1127 pass/236 both-error),\n5.2 (924/178), 5.3 (1115/292), 5.5 (1295/314) match reference exactly\nwith 0 mismatches/ratchet changes; 5.4 reproduces only the two known\ndevcontainer reference artifacts (local 5.4.4 vs CI 5.4.7:\n`OperationsUseVersionedIndexingAndLength` and\n`GenericForClosingValueFollowsLexicalExitOrder`).\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM\npackage builds with the unchanged 4-DLL runtime payload.\n- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown\nformatting/links, documentation/naming/spelling audits, fixture catalog,\nbranding, namespace, lints, skill index). Corpus extraction: 2,237\nsnippets, 533 NovaSharp-only, 1,704 comparable (unchanged). Fixture\nmetadata tests 6/6.\n- Unity Editor/IL2CPP/WebGL execution of the updated spot check still\nrequires a licensed Unity runner; tracked by #294.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` via\n`./scripts/build/quick.sh --all` (0 warnings, 0 errors)\n- Additional analyzer/build/test commands:\n  - `./scripts/test/quick.sh --full` — 17,351 passed\n  - `bash scripts/packaging/build-unity-package.sh` — passed\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/HostApi.md`,\n`docs/UnityIntegration.md`, `PLAN.md`,\n`progress/session-294-unity-limited-stdio-io.md`)\n- [x] No helper script changes\n- [x] Listed exact local verification commands and results\n- [ ] PR CI is green, or any failing/pending check is named with current\ndiagnosis\n- [x] Benchmark comparison/Lua comparison PR comments reviewed (0 phase\ngate failures; Lua comparison +0 matches across versions, no ratchet\nchanges; 5.4 only the two known devcontainer reference artifacts)",
+          "timestamp": "2026-12-16T10:37:08-08:00",
+          "tree_id": "450510d429bfec1aad6662e136581c485bb17462",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/90803501b35e84062c47a7f9af5d9d054b3f7edf"
+        },
+        "date": 1797446556586,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 123.49,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 150.576,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 151.511,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 189.085,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 218.359,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 222.361,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 221.719,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 254.49,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 249.985,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 243.394,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 293.681,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 296.555,
             "unit": "ns",
             "extra": ""
           }
