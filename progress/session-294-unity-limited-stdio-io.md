@@ -63,7 +63,11 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   sees EOF; a non-seekable stream is wrapped in `RecordingReadStream`, which
   retains raw read-ahead bytes (including binary dump bytes decoded as text by
   `StreamReader`) and hands the exact remaining seekable byte stream to
-  `Script.LoadStream`/undump. Later `io.stdin` reads see EOF.
+  `Script.LoadStream`/undump. Detected UTF-16/UTF-32 BOM preambles are
+  re-prepended, split UTF-16 surrogate pairs are read whole, the recorded buffer
+  tracks a consumed offset without per-character compaction and is released
+  after capture, and the buffered reader uses `leaveOpen` so the host
+  `StandardInput` stream is never disposed. Later `io.stdin` reads see EOF.
 - `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
   the same registry handles, so `print` and `io.write` stay ordered with the
   stdio-only module.
@@ -96,9 +100,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   `loadfile()`/`dofile()` sharing buffered input on a non-seekable stream,
   buffered binary-dump stdin through `loadfile()` on seekable and non-seekable
   streams, repeated `loadfile()` after success and syntax-error consumption
-  seeing EOF, a filtering subclass without an explicit capability override
-  keeping `io` absent, and a reflection test that all `StdIoModule`
-  callbacks/init carry `[Preserve]`.
+  seeing EOF, non-seekable UTF-16/UTF-32 BOM stdin and host-stream readability
+  after load, split surrogate input followed by `loadfile()`, a filtering
+  subclass without an explicit capability override keeping `io` absent, and a
+  reflection test that all `StdIoModule` callbacks/init carry `[Preserve]`.
 - Independent adversarial reviews: found no file-system/process reachability;
   follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
   `loadfile`/`dofile`, the UPM package docs link, negative/partial-stream test
@@ -115,12 +120,15 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   bytes through `RecordingReadStream` for binary-safe `LoadStream`, with
   regression tests on Lua 5.1–5.5. A CodeRabbit finding that a second
   `loadfile()` could re-read stale seekable stdin was fixed by the post-load
-  synchronization (including failure exits).
+  synchronization (including failure exits). Final adversarial review findings
+  (host `StandardInput` disposal, UTF-16/UTF-32 BOM preservation, split
+  surrogate alignment, and retained/quadratic recording buffer) were all fixed
+  with regression coverage.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 61 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 71 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,275 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,285 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

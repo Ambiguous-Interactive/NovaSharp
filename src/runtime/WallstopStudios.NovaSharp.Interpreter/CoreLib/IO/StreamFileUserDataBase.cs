@@ -52,6 +52,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private char? _pendingByteCountHighSurrogate;
         private long _consumedInputBytes;
         private bool _recordingPreambleChecked;
+        private byte[] _detectedInputPreamble;
 
         /// <summary>
         /// Initializes the userdata with the supplied stream, reader, and writer handles.
@@ -102,7 +103,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             if (_streamReaderInstance == null && _isInputMode)
             {
-                _streamReaderInstance = new StreamReader(_streamInstance);
+                _streamReaderInstance = new StreamReader(
+                    _streamInstance,
+                    Encoding.UTF8,
+                    detectEncodingFromByteOrderMarks: true,
+                    bufferSize: 1024,
+                    leaveOpen: true
+                );
             }
 
             return _streamReaderInstance;
@@ -213,7 +220,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             recording.DiscardConsumedPrefix(_consumedInputBytes);
             _consumedInputBytes = 0;
             _recordingPreambleChecked = false;
-            Stream remaining = recording.CreateRemainingStream();
+            byte[] preamble = _detectedInputPreamble;
+            _detectedInputPreamble = null;
+            Stream remaining = recording.CreateRemainingStream(preamble);
             if (_streamReaderInstance != null)
             {
                 _streamReaderInstance.Dispose();
@@ -368,9 +377,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             CheckFileIsNotClosed();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
-            char[] buffer = new char[p];
+            char[] buffer = new char[p + 1];
             StreamReader reader = GetReader();
             int length = reader.ReadBlock(buffer, 0, p);
+            if (length == p && p > 0 && char.IsHighSurrogate(buffer[length - 1]))
+            {
+                int peek = reader.Peek();
+                if (peek >= 0 && char.IsLowSurrogate((char)peek))
+                {
+                    buffer[length] = (char)reader.Read();
+                    length++;
+                }
+            }
+
             if (length > 0)
             {
                 if (_streamInstance.CanSeek)
@@ -405,6 +424,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 if (preamble.Length > 0 && recording.StartsWith(preamble))
                 {
                     _consumedInputBytes += preamble.Length;
+                    _detectedInputPreamble = preamble;
                 }
             }
 

@@ -245,13 +245,79 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
                 LuaValue result = await lua.RunAsync(
                         useDofile == 0
-                            ? "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); return chunk()"
-                            : "local first = assert(io.read('*l')); assert(first == 'first line'); return dofile()"
+                            ? "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); local value = chunk(); assert(value == 42); assert(io.read() == nil); local second = assert(loadfile()); assert(second() == nil); return value"
+                            : "local first = assert(io.read('*l')); assert(first == 'first line'); local value = dofile(); assert(value == 42); assert(io.read() == nil); local second = assert(loadfile()); assert(second() == nil); return value"
                     )
                     .ConfigureAwait(false);
 
                 await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                await Assert.That(input.CanRead).IsTrue().ConfigureAwait(false);
             }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformNonSeekableUtf16BomStdinLoadsThroughLoadfile(
+            LuaCompatibilityVersion version
+        )
+        {
+            Encoding[] encodings = { Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF32 };
+            for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
+            {
+                Encoding encoding = encodings[encodingIndex];
+                byte[] preamble = encoding.GetPreamble();
+                byte[] body = encoding.GetBytes("first line\nreturn 42\n");
+                byte[] inputBytes = new byte[preamble.Length + body.Length];
+                Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
+                Buffer.BlockCopy(body, 0, inputBytes, preamble.Length, body.Length);
+                using NonSeekableStream input = new(new MemoryStream(inputBytes, writable: false));
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); return chunk()"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                await Assert.That(input.CanRead).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformSurrogateSplitKeepsFollowingLoadfileAligned(
+            LuaCompatibilityVersion version
+        )
+        {
+            using NonSeekableStream input = new(
+                new MemoryStream(Encoding.UTF8.GetBytes("😀return 42\n"), writable: false)
+            );
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = input,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync(
+                    "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
         }
 
         [Test]

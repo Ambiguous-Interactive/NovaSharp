@@ -11,8 +11,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     {
         private readonly Stream _inner;
         private byte[] _data = new byte[256];
-        private int _count;
-        private long _baseOffset;
+        private int _start;
+        private int _end;
+        private long _streamOffset;
 
         /// <summary>
         /// Initializes a recording wrapper around a non-seekable input stream.
@@ -91,11 +92,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                _inner.Dispose();
-            }
-
+            // The wrapper never owns the host stream; engines must not dispose StandardInput.
             base.Dispose(disposing);
         }
 
@@ -105,14 +102,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         internal bool StartsWith(byte[] prefix)
         {
-            if (_baseOffset != 0 || prefix == null || prefix.Length == 0 || _count < prefix.Length)
+            if (
+                _streamOffset != 0
+                || prefix == null
+                || prefix.Length == 0
+                || _end - _start < prefix.Length
+            )
             {
                 return false;
             }
 
             for (int i = 0; i < prefix.Length; i++)
             {
-                if (_data[i] != prefix[i])
+                if (_data[_start + i] != prefix[i])
                 {
                     return false;
                 }
@@ -126,32 +128,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         internal void DiscardConsumedPrefix(long consumedBytes)
         {
-            if (consumedBytes <= _baseOffset)
+            if (consumedBytes <= _streamOffset)
             {
                 return;
             }
 
-            long dropLong = consumedBytes - _baseOffset;
-            if (dropLong >= _count)
+            long dropLong = consumedBytes - _streamOffset;
+            int available = _end - _start;
+            if (dropLong >= available)
             {
-                _baseOffset += _count;
-                _count = 0;
+                _streamOffset += available;
+                _start = 0;
+                _end = 0;
                 return;
             }
 
             int drop = (int)dropLong;
-            int remaining = _count - drop;
-            Buffer.BlockCopy(_data, drop, _data, 0, remaining);
-            _count = remaining;
-            _baseOffset += drop;
+            _start += drop;
+            _streamOffset += drop;
         }
 
         /// <summary>
-        /// Drains the remaining underlying stream into a seekable in-memory stream containing
-        /// the raw bytes not yet consumed by the buffered reader, and releases retained bytes.
+        /// Drains the remaining underlying stream into a seekable in-memory stream containing the
+        /// raw bytes not yet consumed by the buffered reader, optionally re-prepending an encoding
+        /// preamble, and releases the retained buffer.
         /// </summary>
-        internal Stream CreateRemainingStream()
+        internal Stream CreateRemainingStream(byte[] prefix)
         {
+            int prefixLength = prefix?.Length ?? 0;
+            MemoryStream remaining = new(prefixLength + (_end - _start) + 64);
+            if (prefixLength > 0)
+            {
+                remaining.Write(prefix, 0, prefixLength);
+            }
+
+            int retained = _end - _start;
+            if (retained > 0)
+            {
+                remaining.Write(_data, _start, retained);
+            }
+
             byte[] chunk = new byte[4096];
             while (true)
             {
@@ -161,38 +177,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     break;
                 }
 
-                Append(chunk, 0, read);
+                remaining.Write(chunk, 0, read);
             }
 
-            byte[] remaining = new byte[_count];
-            if (_count > 0)
-            {
-                Buffer.BlockCopy(_data, 0, remaining, 0, _count);
-            }
-
-            _baseOffset += _count;
-            _count = 0;
-            return new MemoryStream(remaining, writable: false);
+            _streamOffset += retained;
+            _start = 0;
+            _end = 0;
+            _data = Array.Empty<byte>();
+            remaining.Position = 0;
+            return remaining;
         }
 
         private void Append(byte[] source, int offset, int count)
         {
-            int required = _count + count;
-            if (required > _data.Length)
+            int retained = _end - _start;
+            if (retained + count > _data.Length)
             {
                 int capacity = _data.Length;
-                while (capacity < required)
+                while (capacity < retained + count)
                 {
                     capacity *= 2;
                 }
 
                 byte[] grown = new byte[capacity];
-                Buffer.BlockCopy(_data, 0, grown, 0, _count);
+                if (retained > 0)
+                {
+                    Buffer.BlockCopy(_data, _start, grown, 0, retained);
+                }
+
                 _data = grown;
+                _start = 0;
+                _end = retained;
+            }
+            else if (_start > 0 && _end == _data.Length)
+            {
+                if (retained > 0)
+                {
+                    Buffer.BlockCopy(_data, _start, _data, 0, retained);
+                }
+
+                _start = 0;
+                _end = retained;
             }
 
-            Buffer.BlockCopy(source, offset, _data, _count, count);
-            _count = required;
+            Buffer.BlockCopy(source, offset, _data, _end, count);
+            _end += count;
         }
     }
 }
