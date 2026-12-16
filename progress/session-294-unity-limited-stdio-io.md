@@ -68,7 +68,7 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   measured by replaying the decoder rather than re-encoding replacement
   characters, split surrogate pairs keep fixed-length read counts while
   preserving the pending low surrogate for peek/EOF/next read and clearing it
-  on seek or rewind, the recorded buffer compacts/grows safely and is released
+  when seek or rewind actually repositions, the recorded buffer compacts/grows safely and is released
   after capture, and the buffered
   reader uses `leaveOpen` so the host `StandardInput` stream is never disposed.
   Later `io.stdin` reads see EOF.

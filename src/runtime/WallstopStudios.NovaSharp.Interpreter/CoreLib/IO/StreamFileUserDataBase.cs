@@ -756,7 +756,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
 
                 long position = _streamInstance.Position;
-                _pendingLowSurrogate = null;
+                if (position != _logicalPosition)
+                {
+                    _pendingLowSurrogate = null;
+                }
+
                 _logicalPosition = position;
                 ResetReaderBuffer(position);
                 return position;
@@ -823,7 +827,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         protected override void ResetToPosition(long position)
         {
-            _pendingLowSurrogate = null;
+            if (position != _logicalPosition)
+            {
+                _pendingLowSurrogate = null;
+            }
+
             _logicalPosition = position;
             ResetReaderBuffer(position);
         }

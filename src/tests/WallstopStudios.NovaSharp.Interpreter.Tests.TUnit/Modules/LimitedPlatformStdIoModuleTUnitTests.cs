@@ -332,24 +332,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             LuaCompatibilityVersion version
         )
         {
-            using MemoryStream input = new(Encoding.UTF8.GetBytes("😀abc"), writable: false);
-            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
-                new LimitedPlatformAccessor()
-            );
-            using LuaEngine lua = LuaEngine.Create(
-                new LuaEngineOptions
-                {
-                    Version = LuaVersionData.ToFacadeVersion(version),
-                    StandardInput = input,
-                }
-            );
+            string[] scripts =
+            {
+                "local first = assert(io.read(1)); assert(#first == 1); assert(io.stdin:seek('set', 0) == 0); local again = assert(io.read(1)); local low = assert(io.read(1)); local rest = assert(io.read('*a')); return first == again and low ~= again and rest == 'abc'",
+                "local first = assert(io.read(1)); local pos = assert(io.stdin:seek('cur', 0)); local same = assert(io.stdin:seek()); local rest = assert(io.read('*a')); return pos == 4 and same == 4 and #rest == 4 and rest:sub(2) == 'abc'",
+                "local first = assert(io.read(1)); local n = io.read('*n'); local rest = assert(io.read('*a')); return n == nil and #rest == 4 and rest:sub(2) == 'abc'",
+            };
+            for (int i = 0; i < scripts.Length; i++)
+            {
+                using MemoryStream input = new(Encoding.UTF8.GetBytes("😀abc"), writable: false);
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
 
-            LuaValue result = await lua.RunAsync(
-                    "local first = assert(io.read(1)); assert(#first == 1); assert(io.stdin:seek('set', 0) == 0); local again = assert(io.read(1)); local low = assert(io.read(1)); local rest = assert(io.read('*a')); return first == again and low ~= again and rest == 'abc'"
-                )
-                .ConfigureAwait(false);
+                LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
 
-            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+                await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            }
         }
 
         [Test]
