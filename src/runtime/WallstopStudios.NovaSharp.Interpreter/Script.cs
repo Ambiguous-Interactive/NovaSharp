@@ -2823,11 +2823,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
             }
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(this);
             }
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback)
                 );
@@ -2852,11 +2854,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(this, arg);
             }
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg
@@ -2891,11 +2895,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2);
             }
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg1,
@@ -2934,11 +2940,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2, arg3);
             }
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg1,
@@ -2987,11 +2995,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2, arg3, arg4);
             }
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg1,
@@ -3050,6 +3060,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(
                     this,
                     arg1,
@@ -3062,6 +3073,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg1,
@@ -3125,6 +3137,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(
                     this,
                     arg1,
@@ -3138,6 +3151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg1,
@@ -3206,6 +3220,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeArgumentViewFixed(
                     this,
                     arg1,
@@ -3220,6 +3235,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return function.Callback.InvokeLegacyFixed(
                     CreateDynamicExecutionContext(function.Callback),
                     arg1,
@@ -3314,6 +3330,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 if (function.Callback.HasArgumentViewCallback)
                 {
                     return function.Callback.InvokeArgumentViewSpan(this, args);
@@ -3435,6 +3452,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 return _mainProcessor.CopyBorrowedTupleIfNeeded(
                     function.Callback.Invoke(this, args)
                 );
@@ -3537,6 +3555,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 if (function.Callback.HasArgumentViewCallback)
                 {
                     return function.Callback.InvokeArgumentViewFixed(
@@ -3590,6 +3609,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             if (function.Type == DataType.ClrFunction)
             {
+                ReleaseDeferredValueStackSlots();
                 if (function.Callback.HasArgumentViewCallback)
                 {
                     return function.Callback.InvokeArgumentViewFixed(
@@ -5156,6 +5176,16 @@ namespace WallstopStudios.NovaSharp.Interpreter
         internal ScriptExecutionContext CreateDynamicExecutionContext(CallbackFunction func = null)
         {
             return new ScriptExecutionContext(_mainProcessor, func, null, isDynamic: true);
+        }
+
+        /// <summary>
+        /// Releases deferred value-stack dead slots on the processor currently executing this
+        /// script before host code runs.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ReleaseDeferredValueStackSlots()
+        {
+            _mainProcessor.ActiveProcessor.ReleaseDeferredValueStackSlots();
         }
 
         /// <summary>

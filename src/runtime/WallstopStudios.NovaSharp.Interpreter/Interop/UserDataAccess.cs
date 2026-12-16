@@ -19,6 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
             out LuaValue value
         )
         {
+            script?.ReleaseDeferredValueStackSlots();
             if (descriptor.TryIndex(script, obj, index, isDirectIndexing, out value))
             {
                 return true;
@@ -37,6 +38,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
             out LuaValue value
         )
         {
+            script?.ReleaseDeferredValueStackSlots();
             if (descriptor.TryMetaIndex(script, obj, metaname, out value))
             {
                 return true;
@@ -55,6 +57,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
             out LuaValue value
         )
         {
+            script?.ReleaseDeferredValueStackSlots();
             if (userData.TryIndex(script, index, isDirectIndexing, out value))
             {
                 return true;
@@ -72,6 +75,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
             out LuaValue value
         )
         {
+            script?.ReleaseDeferredValueStackSlots();
             if (userData.TryMetaIndex(script, metaname, out value))
             {
                 return true;

@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using global::NovaSharp;
     using Debugging;
@@ -955,6 +956,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _owningThreadId = -1;
         private int _executionNesting;
         private int _callFrameCacheHolds;
+
+        /// <summary>
+        /// Releases value-stack slots that earlier call returns left dead above the head.
+        /// Host callbacks can run GC and observe weak references, so the dead references must not
+        /// stay reachable across a CLR callback invocation.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void ReleaseDeferredValueStackSlots()
+        {
+            if (_valueStack.HasDeferredClear)
+            {
+                _valueStack.ClearDeadRange();
+            }
+        }
 
         /// <summary>
         /// Unwinds processor bookkeeping and signals debugger listeners when execution ends.

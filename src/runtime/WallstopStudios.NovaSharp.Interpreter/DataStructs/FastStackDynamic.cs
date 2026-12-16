@@ -170,6 +170,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Indicates whether a crop left dead slots that still hold references. The list-backed
+        /// stack clears removed slots eagerly, so it never has a deferred range.
+        /// </summary>
+        internal bool HasDeferredClear
+        {
+            get
+            {
+                _ = Count;
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Satisfies the fixed-stack boundary API. <see cref="List{T}.RemoveRange"/> already
         /// clears the removed slots, so there is no deferred range to release.
         /// </summary>
