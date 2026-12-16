@@ -298,9 +298,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             LuaCompatibilityVersion version
         )
         {
-            using NonSeekableStream input = new(
-                new MemoryStream(Encoding.UTF8.GetBytes("😀return 42\n"), writable: false)
-            );
+            string[] inputs = { "😀return 42\n", "first😀\nreturn 42\n" };
+            string[] scripts =
+            {
+                "local c = assert(io.read(1)); assert(#c == 1); local chunk = assert(loadfile()); return chunk()",
+                "local line = assert(io.read('*l')); assert(#line == 7); local chunk = assert(loadfile()); return chunk()",
+            };
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                using NonSeekableStream input = new(
+                    new MemoryStream(Encoding.UTF8.GetBytes(inputs[i]), writable: false)
+                );
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(scripts[i]).ConfigureAwait(false);
+
+                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformInvalidUtf8LineKeepsFollowingLoadfileInput(
+            LuaCompatibilityVersion version
+        )
+        {
+            byte[] remainder = Encoding.UTF8.GetBytes("\nreturn 42\n");
+            byte[] inputBytes = new byte[1 + remainder.Length];
+            inputBytes[0] = 0xFF;
+            Buffer.BlockCopy(remainder, 0, inputBytes, 1, remainder.Length);
+            using NonSeekableStream input = new(new MemoryStream(inputBytes, writable: false));
             using ScriptPlatformScope platform = ScriptPlatformScope.Override(
                 new LimitedPlatformAccessor()
             );
@@ -313,7 +349,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             );
 
             LuaValue result = await lua.RunAsync(
-                    "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
+                    "local line = assert(io.read('*l')); local chunk = assert(loadfile()); return chunk()"
                 )
                 .ConfigureAwait(false);
 

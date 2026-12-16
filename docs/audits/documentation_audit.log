@@ -29,7 +29,7 @@ Found 202 undocumented public/internal type declarations.
   - line 1735: missing XML docs for `TryMetaIndex()`
   - line 1741: missing XML docs for `IsTypeCompatible()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
-  - line 14: missing XML docs for `class StreamFileUserDataBase`
+  - line 15: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
   - line 45: missing XML docs for `Sentinel`
   - line 47: missing XML docs for `Depth`

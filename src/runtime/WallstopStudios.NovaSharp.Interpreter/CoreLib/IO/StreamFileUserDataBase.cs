@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
     /// <summary>
     /// Abstract class implementing a file Lua userdata. Methods are meant to be called by Lua code.
@@ -49,8 +50,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <summary>Whether there's a pending carriage return from the previous read.</summary>
         protected bool _pendingCarriageReturnOnRead;
 
-        private char? _pendingByteCountHighSurrogate;
-        private long _consumedInputBytes;
+        private char? _pendingLowSurrogate;
+        private long _consumedInputCharacters;
         private bool _recordingPreambleChecked;
         private byte[] _detectedInputPreamble;
 
@@ -164,6 +165,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return false;
             }
 
+            _pendingLowSurrogate = null;
             if (_streamReaderInstance != null)
             {
                 ResetReaderBuffer(_logicalPosition);
@@ -184,6 +186,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             long position = _streamInstance.Position;
+            _pendingLowSurrogate = null;
             if (_streamReaderInstance != null)
             {
                 ResetReaderBuffer(position);
@@ -196,8 +199,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Captures the remaining raw bytes of a recorded non-seekable input stream and marks
-        /// the handle as consumed so later reads see end-of-file.
+        /// Captures the remaining raw bytes of a recorded non-seekable input stream, detaches the
+        /// buffered reader without disposing the host stream, and marks the handle consumed so
+        /// later reads see end-of-file.
         /// </summary>
         internal Stream TryTakeBufferedInputAsStream()
         {
@@ -206,28 +210,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 return null;
             }
 
-            if (_pendingByteCountHighSurrogate.HasValue && _streamReaderInstance != null)
+            _pendingLowSurrogate = null;
+            if (_streamReaderInstance != null && _consumedInputCharacters > 0)
             {
-                char pending = _pendingByteCountHighSurrogate.Value;
-                _consumedInputBytes += _streamReaderInstance.CurrentEncoding.GetByteCount(
-                    new[] { pending },
-                    0,
-                    1
+                recording.DiscardConsumedCharacters(
+                    _streamReaderInstance.CurrentEncoding,
+                    _consumedInputCharacters
                 );
-                _pendingByteCountHighSurrogate = null;
             }
 
-            recording.DiscardConsumedPrefix(_consumedInputBytes);
-            _consumedInputBytes = 0;
+            _consumedInputCharacters = 0;
             _recordingPreambleChecked = false;
             byte[] preamble = _detectedInputPreamble;
             _detectedInputPreamble = null;
-            Stream remaining = recording.CreateRemainingStream(preamble);
-            if (_streamReaderInstance != null)
+            MemoryStream remaining = recording.CreateRemainingStream();
+            if (preamble != null && preamble.Length > 0 && !Processor.IsDumpStream(remaining))
             {
-                _streamReaderInstance.Dispose();
-                _streamReaderInstance = null;
+                byte[] raw = remaining.ToArray();
+                MemoryStream prefixed = new(preamble.Length + raw.Length);
+                prefixed.Write(preamble, 0, preamble.Length);
+                prefixed.Write(raw, 0, raw.Length);
+                prefixed.Position = 0;
+                remaining.Dispose();
+                remaining = prefixed;
             }
+
+            _streamReaderInstance = null;
 
             _pendingCarriageReturnOnRead = false;
             return remaining;
@@ -270,6 +278,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             if (_isInputMode)
             {
+                if (_pendingLowSurrogate.HasValue)
+                {
+                    return false;
+                }
+
                 StreamReader reader = GetReader();
                 if (_streamInstance.CanSeek)
                 {
@@ -377,32 +390,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             CheckFileIsNotClosed();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
-            char[] buffer = new char[p + 1];
+            char[] buffer = new char[p];
+            int length = 0;
+            bool usedPendingLowSurrogate = false;
+            if (_pendingLowSurrogate.HasValue && p > 0)
+            {
+                buffer[0] = _pendingLowSurrogate.Value;
+                _pendingLowSurrogate = null;
+                length = 1;
+                usedPendingLowSurrogate = true;
+            }
+
             StreamReader reader = GetReader();
-            int length = reader.ReadBlock(buffer, 0, p);
-            if (length == p && p > 0 && char.IsHighSurrogate(buffer[length - 1]))
+            if (length < p)
+            {
+                length += reader.ReadBlock(buffer, length, p - length);
+            }
+
+            bool heldLowSurrogate = false;
+            if (length > 0 && p > 0 && char.IsHighSurrogate(buffer[length - 1]))
             {
                 int peek = reader.Peek();
                 if (peek >= 0 && char.IsLowSurrogate((char)peek))
                 {
-                    buffer[length] = (char)reader.Read();
-                    length++;
+                    _pendingLowSurrogate = (char)reader.Read();
+                    heldLowSurrogate = true;
                 }
             }
 
             if (length > 0)
             {
+                Encoding encoding = reader.CurrentEncoding;
                 if (_streamInstance.CanSeek)
                 {
-                    Encoding encoding = reader.CurrentEncoding;
-                    long bytesRead = encoding.GetByteCount(buffer, 0, length);
+                    long bytesRead = CountReadBytes(
+                        encoding,
+                        buffer,
+                        length,
+                        usedPendingLowSurrogate,
+                        heldLowSurrogate
+                    );
                     long expectedPosition = positionBeforeRead + bytesRead;
                     _logicalPosition = expectedPosition;
                     ResetReaderBuffer(expectedPosition);
                 }
                 else if (_streamInstance is RecordingReadStream recording)
                 {
-                    TrackRecordingConsumedBytes(recording, reader.CurrentEncoding, buffer, length);
+                    TrackRecordingConsumedCharacters(
+                        recording,
+                        encoding,
+                        length,
+                        usedPendingLowSurrogate,
+                        heldLowSurrogate
+                    );
                 }
             }
 
@@ -410,11 +450,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             return NormalizeReadChunk(chunk);
         }
 
-        private void TrackRecordingConsumedBytes(
+        private void TrackRecordingConsumedCharacters(
             RecordingReadStream recording,
             Encoding encoding,
-            char[] buffer,
-            int length
+            int length,
+            bool usedPendingLowSurrogate,
+            bool heldLowSurrogate
         )
         {
             if (!_recordingPreambleChecked)
@@ -423,55 +464,62 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 byte[] preamble = encoding.GetPreamble();
                 if (preamble.Length > 0 && recording.StartsWith(preamble))
                 {
-                    _consumedInputBytes += preamble.Length;
                     _detectedInputPreamble = preamble;
+                    recording.DiscardConsumedPrefix(preamble.Length);
                 }
             }
 
-            _consumedInputBytes += CountEncodedBytes(encoding, buffer, length);
-            recording.DiscardConsumedPrefix(_consumedInputBytes);
+            _consumedInputCharacters +=
+                length - (usedPendingLowSurrogate ? 1 : 0) + (heldLowSurrogate ? 1 : 0);
+            if (recording.RetainedLength > 65536 && _consumedInputCharacters > 0)
+            {
+                _consumedInputCharacters -= recording.DiscardConsumedCharacters(
+                    encoding,
+                    _consumedInputCharacters
+                );
+            }
         }
 
-        private long CountEncodedBytes(Encoding encoding, char[] buffer, int length)
+        private long CountReadBytes(
+            Encoding encoding,
+            char[] buffer,
+            int length,
+            bool usedPendingLowSurrogate,
+            bool heldLowSurrogate
+        )
         {
-            long bytes = 0;
-            int start = 0;
-            if (_pendingByteCountHighSurrogate.HasValue)
-            {
-                if (length > 0 && char.IsLowSurrogate(buffer[0]))
-                {
-                    char[] pair = { _pendingByteCountHighSurrogate.Value, buffer[0] };
-                    bytes += encoding.GetByteCount(pair, 0, 2);
-                    start = 1;
-                }
-                else
-                {
-                    char[] single = { _pendingByteCountHighSurrogate.Value };
-                    bytes += encoding.GetByteCount(single, 0, 1);
-                }
-
-                _pendingByteCountHighSurrogate = null;
-            }
-
+            int start = usedPendingLowSurrogate ? 1 : 0;
             int count = length - start;
-            if (count > 0 && char.IsHighSurrogate(buffer[length - 1]))
+            if (count <= 0)
             {
-                _pendingByteCountHighSurrogate = buffer[length - 1];
-                count--;
+                return 0;
             }
 
-            if (count > 0)
+            if (heldLowSurrogate && char.IsHighSurrogate(buffer[length - 1]))
             {
-                bytes += encoding.GetByteCount(buffer, start, count);
+                long bytes = 0;
+                int before = count - 1;
+                if (before > 0)
+                {
+                    bytes += encoding.GetByteCount(buffer, start, before);
+                }
+
+                char[] pair = { buffer[length - 1], _pendingLowSurrogate.Value };
+                return bytes + encoding.GetByteCount(pair, 0, 2);
             }
 
-            return bytes;
+            return encoding.GetByteCount(buffer, start, count);
         }
 
         /// <inheritdoc />
         protected override char Peek()
         {
             CheckFileIsNotClosed();
+            if (_pendingLowSurrogate.HasValue)
+            {
+                return _pendingLowSurrogate.Value;
+            }
+
             return (char)GetReader().Peek();
         }
 
@@ -604,6 +652,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         protected override int PeekRaw()
         {
             CheckFileIsNotClosed();
+            if (_pendingLowSurrogate.HasValue)
+            {
+                return _pendingLowSurrogate.Value;
+            }
+
             return GetReader()?.Peek() ?? -1;
         }
 

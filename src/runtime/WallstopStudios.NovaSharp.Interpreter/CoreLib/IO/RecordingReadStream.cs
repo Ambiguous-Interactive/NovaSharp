@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 {
     using System;
     using System.IO;
+    using System.Text;
 
     /// <summary>
     /// Wraps a non-seekable input stream and retains raw bytes read ahead so buffered text
@@ -43,6 +44,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             set => throw new NotSupportedException();
         }
 
+        /// <summary>
+        /// Gets the number of raw bytes currently retained in the read-ahead buffer.
+        /// </summary>
+        internal int RetainedLength => _end - _start;
+
         /// <inheritdoc />
         public override void Flush() { }
 
@@ -64,8 +70,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             int value = _inner.ReadByte();
             if (value >= 0)
             {
-                byte single = (byte)value;
-                Append(new[] { single }, 0, 1);
+                if (_end == _data.Length)
+                {
+                    CompactOrGrow(1);
+                }
+
+                _data[_end++] = (byte)value;
             }
 
             return value;
@@ -149,20 +159,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Drains the remaining underlying stream into a seekable in-memory stream containing the
-        /// raw bytes not yet consumed by the buffered reader, optionally re-prepending an encoding
-        /// preamble, and releases the retained buffer.
+        /// Decodes retained bytes from the current boundary and drops the raw bytes that produced
+        /// exactly <paramref name="consumedCharacters"/> UTF-16 characters, returning the count
+        /// actually discarded.
         /// </summary>
-        internal Stream CreateRemainingStream(byte[] prefix)
+        internal long DiscardConsumedCharacters(Encoding encoding, long consumedCharacters)
         {
-            int prefixLength = prefix?.Length ?? 0;
-            MemoryStream remaining = new(prefixLength + (_end - _start) + 64);
-            if (prefixLength > 0)
+            if (consumedCharacters <= 0 || _start >= _end)
             {
-                remaining.Write(prefix, 0, prefixLength);
+                return 0;
             }
 
+            Decoder decoder = encoding.GetDecoder();
+            char[] chars = new char[4];
+            int index = _start;
+            long charactersSeen = 0;
+            while (index < _end && charactersSeen < consumedCharacters)
+            {
+                int produced = decoder.GetChars(_data, index, 1, chars, 0, flush: false);
+                index++;
+                charactersSeen += produced;
+            }
+
+            int dropped = index - _start;
+            _start = index;
+            _streamOffset += dropped;
+            return charactersSeen;
+        }
+
+        /// <summary>
+        /// Drains the remaining underlying stream into a seekable in-memory stream containing the
+        /// raw bytes not yet consumed by the buffered reader and releases the retained buffer.
+        /// </summary>
+        internal MemoryStream CreateRemainingStream()
+        {
             int retained = _end - _start;
+            MemoryStream remaining = new(retained + 64);
             if (retained > 0)
             {
                 remaining.Write(_data, _start, retained);
@@ -190,26 +222,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private void Append(byte[] source, int offset, int count)
         {
-            int retained = _end - _start;
-            if (retained + count > _data.Length)
+            if (_end + count > _data.Length)
             {
-                int capacity = _data.Length;
-                while (capacity < retained + count)
-                {
-                    capacity *= 2;
-                }
-
-                byte[] grown = new byte[capacity];
-                if (retained > 0)
-                {
-                    Buffer.BlockCopy(_data, _start, grown, 0, retained);
-                }
-
-                _data = grown;
-                _start = 0;
-                _end = retained;
+                CompactOrGrow(count);
             }
-            else if (_start > 0 && _end == _data.Length)
+
+            Buffer.BlockCopy(source, offset, _data, _end, count);
+            _end += count;
+        }
+
+        private void CompactOrGrow(int incomingCount)
+        {
+            int retained = _end - _start;
+            if (_start > 0)
             {
                 if (retained > 0)
                 {
@@ -220,8 +245,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 _end = retained;
             }
 
-            Buffer.BlockCopy(source, offset, _data, _end, count);
-            _end += count;
+            if (_end + incomingCount > _data.Length)
+            {
+                int capacity = Math.Max(_data.Length, 256);
+                while (capacity < _end + incomingCount)
+                {
+                    capacity *= 2;
+                }
+
+                byte[] grown = new byte[capacity];
+                if (_end > 0)
+                {
+                    Buffer.BlockCopy(_data, 0, grown, 0, _end);
+                }
+
+                _data = grown;
+            }
         }
     }
 }
