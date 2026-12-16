@@ -131,10 +131,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     recording.PrimeBomPrefix();
                 }
 
+                bool useStoredEncoding = seekable || _hasInputPreamble;
                 _streamReaderInstance = new StreamReader(
                     _streamInstance,
-                    seekable ? _detectedInputEncoding ?? Encoding.UTF8 : Encoding.UTF8,
-                    detectEncodingFromByteOrderMarks: !seekable,
+                    useStoredEncoding ? _detectedInputEncoding ?? Encoding.UTF8 : Encoding.UTF8,
+                    detectEncodingFromByteOrderMarks: !seekable && !_hasInputPreamble,
                     bufferSize: 1024,
                     leaveOpen: true
                 );
@@ -362,7 +363,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 _consumedInputCharacters = 0;
                 _recordingPreambleChecked = false;
                 byte[] preamble = _detectedInputPreamble;
-                _detectedInputPreamble = null;
                 RecordingReadStream.HandoffStream handoff = recording.CreateHandoffStream();
                 if (preamble != null && preamble.Length > 0 && !Processor.IsDumpStream(handoff))
                 {
@@ -429,9 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
 
             seekableRemainder.Position = 0;
-            byte[] seekablePreamble = _detectedInputPreamble;
-            _detectedInputPreamble = null;
-            return PrependPreambleIfNeeded(seekableRemainder, seekablePreamble);
+            return PrependPreambleIfNeeded(seekableRemainder, _detectedInputPreamble);
         }
 
         private static MemoryStream PrependPreambleIfNeeded(MemoryStream remaining, byte[] preamble)
@@ -729,6 +727,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 if (preamble.Length > 0 && recording.StartsWith(preamble))
                 {
                     _detectedInputPreamble = preamble;
+                    _detectedInputEncoding = encoding;
+                    _hasInputPreamble = true;
+                    _inputPreambleStart = 0;
+                    _inputPreambleEnd = preamble.Length;
                     recording.DiscardConsumedPrefix(preamble.Length);
                 }
             }

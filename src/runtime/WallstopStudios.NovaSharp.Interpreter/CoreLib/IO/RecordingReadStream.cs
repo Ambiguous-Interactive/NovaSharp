@@ -117,23 +117,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             byte[] prime = new byte[4];
             prime[0] = (byte)first;
             int count = 1;
-            if (first == 0xEF || first == 0xFF || first == 0xFE || first == 0x00)
+            if (first == 0xEF)
             {
-                while (count < prime.Length)
+                if (TryAppendPrimeByte(prime, ref count) && prime[1] == 0xBB)
                 {
-                    int next = _inner.ReadByte();
-                    if (next < 0)
-                    {
-                        break;
-                    }
-
-                    prime[count++] = (byte)next;
+                    TryAppendPrimeByte(prime, ref count);
+                }
+            }
+            else if (first == 0xFF)
+            {
+                if (
+                    TryAppendPrimeByte(prime, ref count)
+                    && prime[1] == 0xFE
+                    && TryAppendPrimeByte(prime, ref count)
+                    && prime[2] == 0x00
+                )
+                {
+                    TryAppendPrimeByte(prime, ref count);
+                }
+            }
+            else if (first == 0xFE)
+            {
+                TryAppendPrimeByte(prime, ref count);
+            }
+            else if (first == 0x00)
+            {
+                if (
+                    TryAppendPrimeByte(prime, ref count)
+                    && prime[1] == 0x00
+                    && TryAppendPrimeByte(prime, ref count)
+                    && prime[2] == 0xFE
+                )
+                {
+                    TryAppendPrimeByte(prime, ref count);
                 }
             }
 
             _primeData = prime;
             _primeLength = count;
             _primePosition = 0;
+        }
+
+        private bool TryAppendPrimeByte(byte[] prime, ref int count)
+        {
+            int next = _inner.ReadByte();
+            if (next < 0)
+            {
+                return false;
+            }
+
+            prime[count++] = (byte)next;
+            return true;
         }
 
         /// <inheritdoc />

@@ -29,29 +29,29 @@ Found 225 undocumented public/internal type declarations.
   - line 1735: missing XML docs for `TryMetaIndex()`
   - line 1741: missing XML docs for `IsTypeCompatible()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/RecordingReadStream.cs
-  - line 437: missing XML docs for `BaseOffset`
-  - line 439: missing XML docs for `Inner`
-  - line 441: missing XML docs for `ConsumedBytes`
-  - line 479: missing XML docs for `CanRead`
-  - line 481: missing XML docs for `CanSeek`
-  - line 483: missing XML docs for `CanWrite`
-  - line 485: missing XML docs for `Length`
-  - line 493: missing XML docs for `Flush()`
-  - line 495: missing XML docs for `Read()`
-  - line 531: missing XML docs for `ReadByte()`
-  - line 548: missing XML docs for `Seek()`
-  - line 567: missing XML docs for `SetLength()`
-  - line 572: missing XML docs for `Write()`
-  - line 623: missing XML docs for `CanRead`
-  - line 625: missing XML docs for `CanSeek`
-  - line 627: missing XML docs for `CanWrite`
-  - line 629: missing XML docs for `Length`
-  - line 637: missing XML docs for `Flush()`
-  - line 639: missing XML docs for `Read()`
-  - line 652: missing XML docs for `ReadByte()`
-  - line 662: missing XML docs for `Seek()`
-  - line 667: missing XML docs for `SetLength()`
-  - line 672: missing XML docs for `Write()`
+  - line 471: missing XML docs for `BaseOffset`
+  - line 473: missing XML docs for `Inner`
+  - line 475: missing XML docs for `ConsumedBytes`
+  - line 513: missing XML docs for `CanRead`
+  - line 515: missing XML docs for `CanSeek`
+  - line 517: missing XML docs for `CanWrite`
+  - line 519: missing XML docs for `Length`
+  - line 527: missing XML docs for `Flush()`
+  - line 529: missing XML docs for `Read()`
+  - line 565: missing XML docs for `ReadByte()`
+  - line 582: missing XML docs for `Seek()`
+  - line 601: missing XML docs for `SetLength()`
+  - line 606: missing XML docs for `Write()`
+  - line 657: missing XML docs for `CanRead`
+  - line 659: missing XML docs for `CanSeek`
+  - line 661: missing XML docs for `CanWrite`
+  - line 663: missing XML docs for `Length`
+  - line 671: missing XML docs for `Flush()`
+  - line 673: missing XML docs for `Read()`
+  - line 686: missing XML docs for `ReadByte()`
+  - line 696: missing XML docs for `Seek()`
+  - line 701: missing XML docs for `SetLength()`
+  - line 706: missing XML docs for `Write()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
   - line 15: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
