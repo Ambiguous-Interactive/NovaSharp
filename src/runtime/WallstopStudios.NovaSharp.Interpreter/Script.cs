@@ -2215,12 +2215,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(globalContext);
 
             Table globals = globalContext ?? _globalTable;
+            ReleaseDeferredValueStackSlots();
             resolvedFilename = ResolveFileNameWithLegacyFallback(
                 Options.ScriptLoader,
                 filename,
                 globals
             );
 
+            ReleaseDeferredValueStackSlots();
             return Options.ScriptLoader.LoadFile(resolvedFilename, globals);
         }
 
@@ -4611,10 +4613,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
                 // Invoke callback if set
                 Func<Script, int, bool> callback = sandbox.OnCoroutineLimitExceeded;
-                if (callback != null && callback(this, currentCount))
+                if (callback != null)
                 {
-                    // Callback returned true - allow continuation
-                    return;
+                    ReleaseDeferredValueStackSlots();
+                    if (callback(this, currentCount))
+                    {
+                        // Callback returned true - allow continuation
+                        return;
+                    }
                 }
 
                 // Throw violation exception
@@ -4954,6 +4960,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             string filename;
             IReadOnlyList<string> searchedPaths = null;
 
+            ReleaseDeferredValueStackSlots();
             if (loader is ScriptLoaderBase baseLoader)
             {
                 ModuleResolutionResult result = baseLoader.TryResolveModuleName(modname, globals);
@@ -5054,6 +5061,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             string message = sb.ToString();
 
             Action<string> sink = Options.DebugPrint ?? Script.GlobalOptions.Platform.DefaultPrint;
+            ReleaseDeferredValueStackSlots();
             sink(message);
 
             _bit32CompatibilityWarningEmitted = true;
@@ -5185,7 +5193,11 @@ namespace WallstopStudios.NovaSharp.Interpreter
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void ReleaseDeferredValueStackSlots()
         {
-            _mainProcessor.ActiveProcessor.ReleaseDeferredValueStackSlots();
+            Processor processor = _mainProcessor.ActiveProcessor;
+            if (processor.IsOwnedByCurrentThread())
+            {
+                processor.ReleaseDeferredValueStackSlots();
+            }
         }
 
         /// <summary>

@@ -157,6 +157,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private void ListenDebugger(in Instruction instr, int instructionPtr)
         {
+            ReleaseDeferredValueStackSlots();
             bool isOnDifferentRef = false;
 
             if (instr.SourceCodeRef != null && _debug.LastHlRef != null)
@@ -439,6 +440,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="instructionPtr">Current instruction pointer.</param>
         private void RefreshDebugger(bool hard, int instructionPtr)
         {
+            ReleaseDeferredValueStackSlots();
             SourceRef sref = GetCurrentSourceRef(instructionPtr);
             ScriptExecutionContext context = new(this, null, sref);
 

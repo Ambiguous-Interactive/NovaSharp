@@ -163,6 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _script.IsRenewingSandboxInstructionBudget = true;
                 try
                 {
+                    ReleaseDeferredValueStackSlots();
                     renewed = callback(_script, exhausted.Executed);
                 }
                 finally
@@ -295,6 +296,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (_debug.DebuggerAttached != null)
                 {
+                    ReleaseDeferredValueStackSlots();
                     if (_debug.DebuggerAttached.SignalRuntimeException(exception))
                     {
                         if (instructionPtr >= 0 && instructionPtr < _rootChunk.Code.Count)
@@ -374,6 +376,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             )
                             {
                                 cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
+                                ReleaseDeferredValueStackSlots();
 
                                 LuaValue handled = errorHandler.Invoke(
                                     new ScriptExecutionContext(this, errorHandler, sourceRef),
@@ -959,6 +962,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (currentMemory > sandboxMaxMemoryBytes)
                     {
                         Func<Script, long, bool> callback = sandbox.OnMemoryLimitExceeded;
+                        if (callback != null)
+                        {
+                            ReleaseDeferredValueStackSlots();
+                        }
+
                         if (callback == null || !callback(_script, currentMemory))
                         {
                             throw new SandboxViolationException(
@@ -6091,6 +6099,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (currentDepth >= maxDepth)
             {
                 Func<Script, int, bool> callback = sandbox.OnRecursionLimitExceeded;
+                if (callback != null)
+                {
+                    ReleaseDeferredValueStackSlots();
+                }
+
                 if (callback == null || !callback(_script, currentDepth))
                 {
                     throw new SandboxViolationException(

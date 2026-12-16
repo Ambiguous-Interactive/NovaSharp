@@ -85,12 +85,15 @@ analyzer rejects the others at build time.
 
 ## Value lifetime
 
-The VM defers clearing dead value-stack slots between Lua-to-Lua returns. Before
-it transfers control to host code—a Lua callback, an error handler, a
-metamethod, or a generated or reflection descriptor member—it releases those
-slots, so a host callback that forces a full GC cannot observe a discarded Lua
-temporary as still reachable through the VM stack. Suspended and finished
-coroutines release their dead slots at suspension or death.
+The VM defers clearing dead value-stack slots between ordinary Lua-to-Lua
+returns. Before it transfers control to host code—a Lua callback, a sandbox
+limit or access callback, an error handler, a continuation, a metamethod, a
+generated or reflection descriptor member, a debugger event, or a host print,
+loader, random, or time hook—it releases those slots, and nested CLR-to-Lua
+calls release them on return to the host caller. A host callback that forces a
+full GC therefore cannot observe a discarded Lua temporary as still reachable
+through the VM stack. Suspended and finished coroutines release their dead
+slots at suspension or death.
 
 ## Host capability decisions
 

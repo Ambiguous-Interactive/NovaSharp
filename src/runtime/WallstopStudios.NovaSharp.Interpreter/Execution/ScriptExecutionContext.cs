@@ -620,7 +620,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         internal void ReleaseDeferredValueStackSlots()
         {
             Processor processor = _isDynamicExecution ? _processor.ActiveProcessor : _processor;
-            processor?.ReleaseDeferredValueStackSlots();
+            if (processor != null && processor.IsOwnedByCurrentThread())
+            {
+                processor.ReleaseDeferredValueStackSlots();
+            }
         }
 
         /// <summary>

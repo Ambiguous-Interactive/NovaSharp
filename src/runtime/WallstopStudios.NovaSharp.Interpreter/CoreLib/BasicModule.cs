@@ -961,6 +961,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
             }
 
+            script.ReleaseDeferredValueStackSlots();
             script.Options.DebugPrint(sb.ToString());
 
             return LuaValue.Nil;
@@ -1454,6 +1455,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
             else if (script.Options.Stderr != null)
             {
+                script.ReleaseDeferredValueStackSlots();
                 using StreamWriter writer = new(
                     script.Options.Stderr,
                     new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
@@ -1465,6 +1467,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
             else
             {
+                script.ReleaseDeferredValueStackSlots();
                 Console.Error.Write("Lua warning: ");
                 Console.Error.WriteLine(payload);
             }

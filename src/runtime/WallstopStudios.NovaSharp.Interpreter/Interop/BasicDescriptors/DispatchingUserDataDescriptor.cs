@@ -666,6 +666,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors
             }
 
             CallbackFunction callback = v.Callback;
+            script.ReleaseDeferredValueStackSlots();
 
             if (index.Type != DataType.Tuple)
             {

@@ -17,6 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -178,6 +179,13 @@ return boom(6)"
                 script,
                 (CallbackArgumentsView _) => CheckCollected(weakValue)
             );
+            script.Globals["host_call_lua"] = LuaValue.NewCallback(
+                (ScriptExecutionContext context, CallbackArguments args) =>
+                {
+                    context.Call(args[0]);
+                    return CheckCollected(weakValue);
+                }
+            );
             script.Globals["probe"] = UserData.Create(
                 script,
                 new object(),
@@ -191,7 +199,7 @@ return boom(6)"
             await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
             await Assert
                 .That(string.Join("\n", output))
-                .IsEqualTo("true\ttrue\ttrue\ttrue\ttrue\ttrue")
+                .IsEqualTo("true\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue")
                 .ConfigureAwait(false);
         }
 
@@ -245,6 +253,38 @@ return boom(6)"
             public bool IsTypeCompatible(Type type, object obj)
             {
                 return type != null && type.IsInstanceOfType(obj);
+            }
+        }
+
+        [Test]
+        public async Task ScriptReleaseSkipsProcessorOwnedByAnotherThread()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            Processor processor = script.GetMainProcessorForTests();
+            FastStack<LuaValue> stack = processor.GetValueStackForTests();
+            stack.Push(LuaValue.FromString("retained"));
+            stack.CropAtCount(0);
+
+            using (DeferredActionScope.Run(() => processor.SetThreadOwnershipStateForTests(-1, 0)))
+            {
+                processor.SetThreadOwnershipStateForTests(
+                    Environment.CurrentManagedThreadId + 1,
+                    1
+                );
+                script.ReleaseDeferredValueStackSlots();
+                await Assert
+                    .That(stack.DeferredClearTopForTests)
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+                await Assert.That(stack[0].IsNil).IsFalse().ConfigureAwait(false);
+
+                processor.SetThreadOwnershipStateForTests(Environment.CurrentManagedThreadId, 1);
+                script.ReleaseDeferredValueStackSlots();
+                await Assert
+                    .That(stack.DeferredClearTopForTests)
+                    .IsEqualTo(0)
+                    .ConfigureAwait(false);
+                await Assert.That(stack[0].IsNil).IsTrue().ConfigureAwait(false);
             }
         }
 

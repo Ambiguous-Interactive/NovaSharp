@@ -36,7 +36,7 @@ host-called trim hook (option 2).
 
 Option 1 was chosen: it removes the observation without requiring every host to
 cooperate, and preserves the measured gain because `ClearDeadRange` stays off
-the Lua-to-Lua return path. The first implementation put a release call in
+ordinary Lua-to-Lua returns. The first implementation put a release call in
 `CallbackFunction`'s shared invocation methods. That version failed the
 deterministic instruction gate (`OneResultCall` +0.85% and `CoroutineResume`
 +0.55%) because inlining added 12–20 instructions and a few hundred bytes of
@@ -65,9 +65,24 @@ hand control to host code, with no `Array.Clear` on ordinary Lua returns:
   userdata descriptors inherit the same release through those paths.
 - Callbacks run from CoreLib (`ErrorHandlingModule` owner handlers and
   `Coroutine` CLR callback resume) release before their direct nested calls.
+- Sandbox limit/access callbacks (`OnInstructionLimitExceeded`,
+  `OnMemoryLimitExceeded`, `OnRecursionLimitExceeded`,
+  `OnCoroutineLimitExceeded`, `OnFunctionAccessDenied`, `OnModuleAccessDenied`),
+  direct host option hooks (print/warn sinks, debug input, script loader,
+  random and time providers), debugger callbacks, descriptor `AsString` display
+  formatting, and the exception-unwind error handler invoke all release before
+  handing control to host code. Nested CLR-to-Lua calls (`LeaveProcessor` when
+  not outermost) clear the crop tail before returning to the host caller.
+- Continuation entry points still release before invoking their callback, so
+  protected calls (`pcall`/`xpcall`) and `tostring` continuations pay the
+  deferred check on protected returns; ordinary Lua-to-Lua returns do not.
+- `Script.ReleaseDeferredValueStackSlots` checks the processor's best-effort
+  thread owner before writing, so a cross-thread host call on an unsupported
+  concurrent `Script` use cannot clear slots owned by the executing thread;
+  VM-internal call sites already run on the owning thread.
 
 With the checks at those sites the added work is 4 instructions per VM CLR
-callback in the deterministic profile and none on the Lua-return paths.
+callback in the deterministic profile and none on ordinary Lua-return paths.
 
 ## Change
 
@@ -83,9 +98,12 @@ callback in the deterministic profile and none on the Lua-return paths.
   `HostCallbackReleasesDeferredValueStackSlots.lua`. It drops a host-created
   table through a Lua call return and forces full GC from a legacy callback, an
   argument-view callback, a no-context callback, a `__index` metamethod, an
-  `xpcall` error handler, and a userdata descriptor's `TryIndex`, asserting
-  each observes the table collected. The test was red on all five versions
-  before the production change.
+  `xpcall` error handler (with the protected function creating and discarding
+  the table and raising a VM indexing error without another CLR call), a
+  nested `ScriptExecutionContext.Call` back into Lua, and a userdata
+  descriptor's `TryIndex`, asserting each observes the table collected. The test was red on all five versions before the production
+  change. Added `ScriptReleaseSkipsProcessorOwnedByAnotherThread` to pin the
+  cross-thread ownership guard.
 - Documented the host-visible value lifetime guarantee in
   `docs/HostApi.md#value-lifetime` and updated `PLAN.md`.
 
@@ -97,16 +115,19 @@ base `692448ae`, artifact `artifacts/instruction-deltas-s293.md`):
 
 | Scenario | Baseline quiet median | Candidate quiet median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 10,208,046 | 10,208,046 | **+0.000%** | +0.001% | −0.443% | equal | **PASS** |
-| `OneResultCall` | 16,321,235 | 16,321,235 | **+0.000%** | +0.015% | +0.003% | equal | **PASS** |
-| `CoroutineResume` | 15,019,928 | 15,036,316 | +0.109% | +0.098% | +0.031% | equal | **PASS** |
-| `TableGetSet` | 31,060,181 | 31,060,181 | **+0.000%** | +0.004% | +0.004% | equal | **PASS** |
+| `ExecIncr` | 10,206,776 | 10,206,776 | **+0.000%** | +0.005% | +0.350% | equal | **PASS** |
+| `OneResultCall` | 16,322,413 | 16,326,509 | +0.025% | +0.018% | +0.347% | equal | **PASS** |
+| `CoroutineResume` | 15,020,231 | 15,040,413 | +0.134% | +0.116% | −0.314% | equal | **PASS** |
+| `TableGetSet` | 31,060,398 | 31,060,398 | **+0.000%** | −0.006% | −0.113% | equal | **PASS** |
 
 All quiet, total, native, and digest gates passed with 0.0000% baseline spread
-and at most 0.0127% null-arm spread. The only quiet change is 16,388
-instructions in `Processor.InternalExecCallClrFast` (+4 per CLR callback across
-4,096 resumes); the other three scenarios are byte-for-byte identical in quiet
-self instructions.
+and at most 0.0003% null-arm spread. The quiet changes are 16,388 instructions
+in `Processor.InternalExecCallClrFast` (+4 per CLR callback across 4,097
+callbacks: the initial resume plus 4,096 loop resumes) and one extra guard
+instruction per function call in `CheckSandboxCallStackDepth` (+4,096
+`OneResultCall`, +4,097 `CoroutineResume`) after adding the non-null sandbox
+callback release; `ExecIncr` and `TableGetSet` quiet self instructions are
+identical.
 
 ## Timed benchmarks
 
@@ -132,8 +153,8 @@ reports 0 B per run on both arms.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,213 passed, 0 failed, 0 skipped.
-- Focused `DeferredValueStackClearTUnitTests` — 22 passed; `FastStackTUnitTests`
+- `./scripts/test/quick.sh --full` — 17,214 passed, 0 failed, 0 skipped.
+- Focused `DeferredValueStackClearTUnitTests` — 23 passed; `FastStackTUnitTests`
   — 31 passed.
 - Full Lua comparison 5.1–5.5: 5.1 (1127/236), 5.2 (924/178), 5.3 (1115/292),
   and 5.5 (1295/314) match reference exactly; 5.4 reproduces only the two known

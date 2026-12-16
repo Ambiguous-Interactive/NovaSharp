@@ -1245,6 +1245,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue m = args.AsType(0, "random", DataType.Number, true);
             LuaValue n = args.AsType(1, "random", DataType.Number, true);
             IRandomProvider r = executionContext.Script.RandomProvider;
+            executionContext.ReleaseDeferredValueStackSlots();
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
 
             // No arguments: return float in [0, 1)
@@ -1459,6 +1460,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             Script script = executionContext.Script;
             IRandomProvider r = script.RandomProvider;
+            executionContext.ReleaseDeferredValueStackSlots();
             LuaCompatibilityVersion version = script.CompatibilityVersion;
 
             // Resolve Latest to current default version
