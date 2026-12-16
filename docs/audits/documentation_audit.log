@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 202 undocumented public/internal type declarations.
+Found 225 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -28,6 +28,30 @@ Found 202 undocumented public/internal type declarations.
   - line 1725: missing XML docs for `AsString()`
   - line 1735: missing XML docs for `TryMetaIndex()`
   - line 1741: missing XML docs for `IsTypeCompatible()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/RecordingReadStream.cs
+  - line 437: missing XML docs for `BaseOffset`
+  - line 439: missing XML docs for `Inner`
+  - line 441: missing XML docs for `ConsumedBytes`
+  - line 479: missing XML docs for `CanRead`
+  - line 481: missing XML docs for `CanSeek`
+  - line 483: missing XML docs for `CanWrite`
+  - line 485: missing XML docs for `Length`
+  - line 493: missing XML docs for `Flush()`
+  - line 495: missing XML docs for `Read()`
+  - line 531: missing XML docs for `ReadByte()`
+  - line 548: missing XML docs for `Seek()`
+  - line 567: missing XML docs for `SetLength()`
+  - line 572: missing XML docs for `Write()`
+  - line 623: missing XML docs for `CanRead`
+  - line 625: missing XML docs for `CanSeek`
+  - line 627: missing XML docs for `CanWrite`
+  - line 629: missing XML docs for `Length`
+  - line 637: missing XML docs for `Flush()`
+  - line 639: missing XML docs for `Read()`
+  - line 652: missing XML docs for `ReadByte()`
+  - line 662: missing XML docs for `Seek()`
+  - line 667: missing XML docs for `SetLength()`
+  - line 672: missing XML docs for `Write()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
   - line 15: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs

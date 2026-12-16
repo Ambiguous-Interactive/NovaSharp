@@ -61,20 +61,24 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   back to its logical consumed position (`TryAlignBufferedInput`) and
   re-synchronized after loading (including syntax-error exits) so a second load
   sees EOF; a non-seekable stream is wrapped in `RecordingReadStream`, which
-  retains raw read-ahead bytes (including binary dump bytes decoded as text by
-  `StreamReader`) and hands the exact remaining seekable byte stream to
-  `Script.LoadStream`/undump. Detected UTF-8/UTF-16/UTF-32 BOM preambles are
-  accounted for seekable positions and re-prepended (unless the remainder is a
-  binary dump), consumed raw bytes are found by decoding the read-ahead bytes
-  and locating the suffix boundary that reproduces the unconsumed text rather
-  than re-encoding replacement characters (preserving pending decoder bytes,
-  with a fast re-encoding path for valid text), seekable preamble detection
-  loops over short reads and seeks back to the start of the encoded content,
-  split surrogate pairs keep fixed-length read counts while preserving the
-  pending low surrogate for peek/EOF/next read and clearing it when seek or
-  rewind actually repositions, the recorded buffer compacts/grows safely and is
-  released after capture, and the buffered reader uses `leaveOpen` so the host
-  `StandardInput` stream is never disposed. Later `io.stdin` reads see EOF.
+  retains raw read-ahead bytes and hands them through a lazy seekable
+  `HandoffStream` to `Script.LoadStream`/undump. Passing a binary dump consumes
+  only the dump bytes, leaves trailing stdin bytes for later reads, and does not
+  drain or wait for EOF; the loader's unread bytes are restored in front of the
+  remaining host stream. `Processor.IsDumpStream` inspects without closing or
+  requiring `Length`. Detected UTF-8/UTF-16/UTF-32 BOM preambles are accounted
+  for seekable positions and re-prepended for text handoff (binary dumps bypass
+  the synthetic preamble), consumed raw bytes are found by decoding read-ahead
+  bytes and locating the suffix boundary that reproduces the unconsumed text
+  rather than re-encoding replacement characters (preserving pending decoder
+  bytes, with a fast re-encoding path for valid text), short-read BOM detection
+  buffers initial non-seekable bytes through `PrimeBomPrefix` and probes
+  seekable inputs until four bytes/EOF, seeks honor exact raw byte offsets while
+  reads from the preamble start reapply BOM skipping, split surrogate pairs keep
+  fixed-length read counts while preserving the pending low surrogate for
+  peek/EOF/next read and clearing it when seek or rewind actually repositions,
+  the recorded buffer compacts/grows safely, and the buffered reader uses
+  `leaveOpen` so the host `StandardInput` stream is never disposed.
 - `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
   the same registry handles, so `print` and `io.write` stay ordered with the
   stdio-only module.
@@ -111,11 +115,14 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   host-stream readability after load, split surrogate input and line-ending
   surrogates followed by `loadfile()` on seekable and non-seekable streams,
   invalid UTF-8 (0xFF, 0xC2, and consecutive/mixed invalid prefixes) before
-  `loadfile()`, UTF-16 lone-surrogate alignment, short-read seekable BOM
-  detection, seeking back to BOM position zero, clearing a pending surrogate on
-  seek, a filtering subclass without an explicit capability override keeping
-  `io` absent, and a reflection test that all `StdIoModule` callbacks/init carry
-  `[Preserve]`.
+  `loadfile()`, UTF-16 lone-surrogate alignment, short-read BOM detection for
+  UTF-8/UTF-16LE/UTF-16BE/UTF-32 on seekable and non-seekable streams, exact
+  seek offsets inside a BOM and seeking back to zero before and after
+  `loadfile()`, binary dumps after a BOM preamble with no draining of trailing
+  stdin bytes (and a strict stream that rejects reads past the dump), clearing
+  a pending surrogate on seek, a filtering subclass without an explicit
+  capability override keeping `io` absent, and a reflection test that all
+  `StdIoModule` callbacks/init carry `[Preserve]`.
 - Independent adversarial reviews: found no file-system/process reachability;
   follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
   `loadfile`/`dofile`, the UPM package docs link, negative/partial-stream test
@@ -137,8 +144,12 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   surrogate count/alignment, invalid UTF-8 raw byte tracking including decoder
   lookahead, seekable BOM seek-back, short preamble reads, recursion/record
   buffer growth, and retained/quadratic recording buffer) were all fixed with
-  regression coverage. OpenAI's byte-counted fixed-length read finding reflects
-  the pre-existing UTF-16 string-backed `io` model tracked by
+  regression coverage. Later findings (short-read non-seekable BOM probing,
+  exact BOM seek coordinates, binary dump preamble closed-stream handling, and
+  preserving trailing stdin bytes after a binary chunk without draining) were
+  fixed in the final follow-up with regression coverage. OpenAI's byte-counted
+  fixed-length read finding reflects the pre-existing UTF-16 string-backed `io`
+  model tracked by
   [#201](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201); this
   PR keeps the shared `StreamFileUserDataBase` character semantics rather than
   changing Lua string representation.
@@ -148,10 +159,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   producer to a dedicated `LongRunning` task and raised the wait ceiling to 30s
   so threadpool saturation cannot fail the handoff test; focused rerun passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 101 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 106 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,315 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,320 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

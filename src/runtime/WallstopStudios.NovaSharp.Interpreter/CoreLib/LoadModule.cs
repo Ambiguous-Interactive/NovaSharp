@@ -1001,6 +1001,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 if (bufferedStream != null)
                 {
                     stdin = bufferedStream;
+                    synchronizeInput = true;
                 }
                 else if (bufferedInput.TryAlignBufferedInput())
                 {

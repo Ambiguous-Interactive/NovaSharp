@@ -40,19 +40,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             long originalPosition = stream.Position;
-
-            if (stream.Length - originalPosition >= 8)
+            try
             {
-                using BinaryReader br = new(stream, Encoding.UTF8);
+                using BinaryReader br = new(stream, Encoding.UTF8, leaveOpen: true);
                 ulong magic = br.ReadUInt64();
-                stream.Seek(originalPosition, SeekOrigin.Begin);
                 return magic == DumpChunkMagic;
             }
-            else
+            catch (EndOfStreamException)
+            {
+                return false;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            finally
             {
                 stream.Seek(originalPosition, SeekOrigin.Begin);
             }
-            return false;
         }
 
         /// <summary>

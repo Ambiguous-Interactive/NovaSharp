@@ -64,9 +64,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private long _consumedInputCharacters;
         private bool _recordingPreambleChecked;
         private bool _preambleDetectionDone;
+        private bool _hasInputPreamble;
         private byte[] _detectedInputPreamble;
-        private long _detectedInputPreambleEnd;
+        private long _inputPreambleStart;
+        private long _inputPreambleEnd;
         private Encoding _detectedInputEncoding;
+        private RecordingReadStream.HandoffStream _recordingHandoff;
 
         /// <summary>
         /// Initializes the userdata with the supplied stream, reader, and writer handles.
@@ -123,6 +126,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     _preambleDetectionDone = true;
                     DetectSeekablePreamble();
                 }
+                else if (!seekable && _streamInstance is RecordingReadStream recording)
+                {
+                    recording.PrimeBomPrefix();
+                }
 
                 _streamReaderInstance = new StreamReader(
                     _streamInstance,
@@ -163,13 +170,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (preamble != null)
             {
                 _detectedInputPreamble = preamble;
-                _detectedInputPreambleEnd = originalPosition + preamble.Length;
+                _hasInputPreamble = true;
+                _inputPreambleStart = originalPosition;
+                _inputPreambleEnd = originalPosition + preamble.Length;
                 _detectedInputEncoding = encoding;
-                _streamInstance.Position = _detectedInputPreambleEnd;
-                _logicalPosition = _detectedInputPreambleEnd;
+                _streamInstance.Position = _inputPreambleEnd;
+                _logicalPosition = _inputPreambleEnd;
             }
             else
             {
+                _hasInputPreamble = false;
+                _inputPreambleStart = 0;
+                _inputPreambleEnd = 0;
                 _detectedInputEncoding = Encoding.UTF8;
                 _logicalPosition = originalPosition;
             }
@@ -289,10 +301,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         /// <summary>
         /// Synchronizes this handle's logical position and buffered reader after a host consumer
-        /// loaded the remaining seekable stream directly.
+        /// loaded the remaining stream directly, restoring any bytes a non-seekable loader left
+        /// unread.
         /// </summary>
         internal void SynchronizeInputPosition()
         {
+            if (_streamInstance is RecordingReadStream recording)
+            {
+                RecordingReadStream.HandoffStream handoff = _recordingHandoff;
+                _recordingHandoff = null;
+                if (handoff != null)
+                {
+                    recording.RestoreFromHandoff(handoff);
+                    _streamReaderInstance = null;
+                    _pendingLowSurrogate = null;
+                    _pendingCarriageReturnOnRead = false;
+                    _consumedInputCharacters = 0;
+                    _recordingPreambleChecked = false;
+                }
+
+                return;
+            }
+
             if (_streamInstance == null || !_streamInstance.CanSeek)
             {
                 return;
@@ -312,9 +342,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Captures the remaining raw bytes of a recorded non-seekable input stream, detaches the
-        /// buffered reader without disposing the host stream, and marks the handle consumed so
-        /// later reads see end-of-file.
+        /// Prepares the remaining raw input for a host loader. A recorded non-seekable input is
+        /// handed off lazily so bytes after a binary chunk stay available; a seekable stream is
+        /// aligned directly, or buffered with its encoding preamble for text handoff.
         /// </summary>
         internal Stream TryTakeBufferedInputAsStream()
         {
@@ -333,15 +363,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 _recordingPreambleChecked = false;
                 byte[] preamble = _detectedInputPreamble;
                 _detectedInputPreamble = null;
-                MemoryStream remaining = PrependPreambleIfNeeded(
-                    recording.CreateRemainingStream(),
-                    preamble
-                );
+                RecordingReadStream.HandoffStream handoff = recording.CreateHandoffStream();
+                if (preamble != null && preamble.Length > 0 && !Processor.IsDumpStream(handoff))
+                {
+                    handoff.Prepend(preamble);
+                }
 
+                _recordingHandoff = handoff;
                 _streamReaderInstance = null;
-
                 _pendingCarriageReturnOnRead = false;
-                return remaining;
+                return handoff;
             }
 
             if (
@@ -356,6 +387,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (_streamReaderInstance != null)
             {
                 ResetReaderBuffer(_logicalPosition);
+            }
+
+            if (_hasInputPreamble && _streamInstance.Position == _inputPreambleStart)
+            {
+                _streamInstance.Position = _inputPreambleEnd;
+                _logicalPosition = _inputPreambleEnd;
+                if (_streamReaderInstance != null)
+                {
+                    ResetReaderBuffer(_inputPreambleEnd);
+                }
+            }
+
+            if (Processor.IsDumpStream(_streamInstance))
+            {
+                return null;
             }
 
             _pendingLowSurrogate = null;
@@ -555,6 +601,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             CheckFileIsNotClosed();
             StreamReader reader = GetReader();
             long positionBeforeRead = _streamInstance.CanSeek ? _logicalPosition : 0;
+            if (
+                _streamInstance.CanSeek
+                && _hasInputPreamble
+                && positionBeforeRead == _inputPreambleStart
+            )
+            {
+                // BOM detection is reapplied on a read after seeking back to the raw start,
+                // without moving the stream during the seek itself.
+                _streamInstance.Position = _inputPreambleEnd;
+                _logicalPosition = _inputPreambleEnd;
+                positionBeforeRead = _inputPreambleEnd;
+            }
+
             char[] buffer = new char[p];
             int length = 0;
             bool usedPendingLowSurrogate = false;
@@ -960,20 +1019,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
 
                 long requestedPosition = _streamInstance.Position;
-                long position = requestedPosition;
-                if (_detectedInputPreamble != null && position < _detectedInputPreambleEnd)
-                {
-                    position = _detectedInputPreambleEnd;
-                    _streamInstance.Position = position;
-                }
-
                 if (requestedPosition != _logicalPosition)
                 {
                     _pendingLowSurrogate = null;
                 }
 
-                _logicalPosition = position;
-                ResetReaderBuffer(position);
+                _logicalPosition = requestedPosition;
+                ResetReaderBuffer(requestedPosition);
                 return requestedPosition;
             }
             catch (ScriptRuntimeException)
@@ -1038,11 +1090,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         protected override void ResetToPosition(long position)
         {
-            if (_detectedInputPreamble != null && position < _detectedInputPreambleEnd)
-            {
-                position = _detectedInputPreambleEnd;
-            }
-
             if (position != _logicalPosition)
             {
                 _pendingLowSurrogate = null;

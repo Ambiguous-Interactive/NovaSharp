@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
     using System.IO;
     using System.Text;
 
@@ -10,11 +11,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     /// </summary>
     internal sealed class RecordingReadStream : Stream
     {
-        private readonly Stream _inner;
+        private Stream _inner;
         private byte[] _data = new byte[256];
         private int _start;
         private int _end;
         private long _streamOffset;
+        private byte[] _primeData = Array.Empty<byte>();
+        private int _primePosition;
+        private int _primeLength;
 
         /// <summary>
         /// Initializes a recording wrapper around a non-seekable input stream.
@@ -55,6 +59,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         public override int Read(byte[] buffer, int offset, int count)
         {
+            if (_primePosition < _primeLength)
+            {
+                int toCopy = Math.Min(count, _primeLength - _primePosition);
+                Buffer.BlockCopy(_primeData, _primePosition, buffer, offset, toCopy);
+                _primePosition += toCopy;
+                Append(buffer, offset, toCopy);
+                return toCopy;
+            }
+
             int read = _inner.Read(buffer, offset, count);
             if (read > 0)
             {
@@ -67,18 +80,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         public override int ReadByte()
         {
+            if (_primePosition < _primeLength)
+            {
+                byte primed = _primeData[_primePosition++];
+                AppendByte(primed);
+                return primed;
+            }
+
             int value = _inner.ReadByte();
             if (value >= 0)
             {
-                if (_end == _data.Length)
-                {
-                    CompactOrGrow(1);
-                }
-
-                _data[_end++] = (byte)value;
+                AppendByte((byte)value);
             }
 
             return value;
+        }
+
+        /// <summary>
+        /// Reads just the initial bytes from the host stream to let short-reading non-seekable
+        /// streams present a complete BOM to <see cref="StreamReader"/> detection. Primed bytes
+        /// are replayed to later reads and recorded then.
+        /// </summary>
+        internal void PrimeBomPrefix()
+        {
+            if (_primeLength > 0 || _streamOffset != 0 || _end != _start || _primeData.Length > 0)
+            {
+                return;
+            }
+
+            int first = _inner.ReadByte();
+            if (first < 0)
+            {
+                return;
+            }
+
+            byte[] prime = new byte[4];
+            prime[0] = (byte)first;
+            int count = 1;
+            if (first == 0xEF || first == 0xFF || first == 0xFE || first == 0x00)
+            {
+                while (count < prime.Length)
+                {
+                    int next = _inner.ReadByte();
+                    if (next < 0)
+                    {
+                        break;
+                    }
+
+                    prime[count++] = (byte)next;
+                }
+            }
+
+            _primeData = prime;
+            _primeLength = count;
+            _primePosition = 0;
         }
 
         /// <inheritdoc />
@@ -307,36 +362,323 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Drains the remaining underlying stream into a seekable in-memory stream containing the
-        /// raw bytes not yet consumed by the buffered reader and releases the retained buffer.
+        /// Detaches the retained bytes and underlying stream into a seekable handoff stream so
+        /// loaders can inspect and consume a dump without draining the rest of standard input.
         /// </summary>
-        internal MemoryStream CreateRemainingStream()
+        internal HandoffStream CreateHandoffStream()
         {
             int retained = _end - _start;
-            MemoryStream remaining = new(retained + 64);
+            int primeRemaining = _primeLength - _primePosition;
+            byte[] prefix = new byte[retained + primeRemaining];
             if (retained > 0)
             {
-                remaining.Write(_data, _start, retained);
+                Buffer.BlockCopy(_data, _start, prefix, 0, retained);
             }
 
-            byte[] chunk = new byte[4096];
-            while (true)
+            if (primeRemaining > 0)
             {
-                int read = _inner.Read(chunk, 0, chunk.Length);
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                remaining.Write(chunk, 0, read);
+                Buffer.BlockCopy(_primeData, _primePosition, prefix, retained, primeRemaining);
             }
 
-            _streamOffset += retained;
+            HandoffStream handoff = new(_inner, prefix, _streamOffset);
             _start = 0;
             _end = 0;
             _data = Array.Empty<byte>();
-            remaining.Position = 0;
-            return remaining;
+            _primeData = Array.Empty<byte>();
+            _primePosition = 0;
+            _primeLength = 0;
+            return handoff;
+        }
+
+        /// <summary>
+        /// Restores unread bytes from a handoff stream in front of the remaining host stream so
+        /// later <c>io.stdin</c> reads continue where the loader stopped.
+        /// </summary>
+        internal void RestoreFromHandoff(HandoffStream handoff)
+        {
+            byte[] leftover = handoff.TakeUnreadBytes();
+            Stream inner = handoff.Inner;
+            _inner = leftover.Length > 0 ? new PrefixedReadStream(leftover, inner) : inner;
+            _streamOffset = handoff.BaseOffset + handoff.ConsumedBytes;
+            _start = 0;
+            _end = 0;
+            _data = Array.Empty<byte>();
+            _primeData = Array.Empty<byte>();
+            _primePosition = 0;
+            _primeLength = 0;
+        }
+
+        /// <summary>
+        /// Seekable, lazily filled view over recorded standard-input bytes and the remaining host
+        /// stream. Bytes read for a loader remain available so unread bytes can be handed back.
+        /// </summary>
+        [SuppressMessage(
+            "Usage",
+            "CA2213:Disposable fields should be disposed",
+            Justification = "HandoffStream borrows the host stream and must never dispose it."
+        )]
+        internal sealed class HandoffStream : Stream
+        {
+            private readonly long _baseOffset;
+            private readonly Stream _inner;
+            private byte[] _buffer;
+            private int _position;
+            private int _end;
+            private int _syntheticPrefixLength;
+
+            internal HandoffStream(Stream inner, byte[] initialBytes, long baseOffset)
+            {
+                _inner = inner;
+                _buffer = initialBytes;
+                _end = initialBytes.Length;
+                _baseOffset = baseOffset;
+            }
+
+            internal long BaseOffset => _baseOffset;
+
+            internal Stream Inner => _inner;
+
+            internal int ConsumedBytes => Math.Max(0, _position - _syntheticPrefixLength);
+
+            /// <summary>
+            /// Prepends a detected encoding preamble without changing the underlying stream.
+            /// </summary>
+            internal void Prepend(byte[] preamble)
+            {
+                if (preamble == null || preamble.Length == 0)
+                {
+                    return;
+                }
+
+                byte[] combined = new byte[preamble.Length + _end];
+                Buffer.BlockCopy(preamble, 0, combined, 0, preamble.Length);
+                Buffer.BlockCopy(_buffer, 0, combined, preamble.Length, _end);
+                _buffer = combined;
+                _end = combined.Length;
+                _position = 0;
+                _syntheticPrefixLength += preamble.Length;
+            }
+
+            /// <summary>
+            /// Copies the raw bytes fetched from the underlying stream that the loader did not
+            /// consume, excluding any synthetic preamble.
+            /// </summary>
+            internal byte[] TakeUnreadBytes()
+            {
+                int start = Math.Max(_position, _syntheticPrefixLength);
+                if (start >= _end)
+                {
+                    return Array.Empty<byte>();
+                }
+
+                byte[] leftover = new byte[_end - start];
+                Buffer.BlockCopy(_buffer, start, leftover, 0, leftover.Length);
+                return leftover;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => true;
+
+            public override bool CanWrite => false;
+
+            public override long Length => _end;
+
+            public override long Position
+            {
+                get => _position;
+                set => Seek(value, SeekOrigin.Begin);
+            }
+
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (buffer == null)
+                {
+                    throw new ArgumentNullException(nameof(buffer));
+                }
+
+                if (offset < 0 || count < 0 || offset + count > buffer.Length)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(count));
+                }
+
+                if (count == 0)
+                {
+                    return 0;
+                }
+
+                if (_position >= _end)
+                {
+                    EnsureCapacity(_end + count);
+                    int fetched = _inner.Read(_buffer, _end, count);
+                    if (fetched <= 0)
+                    {
+                        return 0;
+                    }
+
+                    _end += fetched;
+                }
+
+                int available = _end - _position;
+                int toCopy = Math.Min(count, available);
+                Buffer.BlockCopy(_buffer, _position, buffer, offset, toCopy);
+                _position += toCopy;
+                return toCopy;
+            }
+
+            public override int ReadByte()
+            {
+                if (_position >= _end)
+                {
+                    int value = _inner.ReadByte();
+                    if (value < 0)
+                    {
+                        return -1;
+                    }
+
+                    EnsureCapacity(_end + 1);
+                    _buffer[_end++] = (byte)value;
+                }
+
+                return _buffer[_position++];
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                long target = origin switch
+                {
+                    SeekOrigin.Begin => offset,
+                    SeekOrigin.Current => _position + offset,
+                    SeekOrigin.End => _end + offset,
+                    _ => throw new ArgumentOutOfRangeException(nameof(origin)),
+                };
+
+                if (target < 0 || target > _end)
+                {
+                    throw new IOException("Cannot seek outside buffered input.");
+                }
+
+                _position = (int)target;
+                return _position;
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                // The host stream belongs to the caller; the handoff view never closes it.
+                base.Dispose(disposing);
+            }
+
+            private void EnsureCapacity(int required)
+            {
+                if (required <= _buffer.Length)
+                {
+                    return;
+                }
+
+                int capacity = Math.Max(_buffer.Length, 256);
+                while (capacity < required)
+                {
+                    capacity = capacity <= int.MaxValue / 2 ? capacity * 2 : required;
+                }
+
+                byte[] grown = new byte[capacity];
+                if (_end > 0)
+                {
+                    Buffer.BlockCopy(_buffer, 0, grown, 0, _end);
+                }
+
+                _buffer = grown;
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "CA2213:Disposable fields should be disposed",
+            Justification = "PrefixedReadStream borrows the host stream and must never dispose it."
+        )]
+        private sealed class PrefixedReadStream : Stream
+        {
+            private readonly byte[] _prefix;
+            private readonly Stream _tail;
+            private int _prefixPosition;
+
+            internal PrefixedReadStream(byte[] prefix, Stream tail)
+            {
+                _prefix = prefix;
+                _tail = tail;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => false;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (_prefixPosition < _prefix.Length)
+                {
+                    int toCopy = Math.Min(count, _prefix.Length - _prefixPosition);
+                    Buffer.BlockCopy(_prefix, _prefixPosition, buffer, offset, toCopy);
+                    _prefixPosition += toCopy;
+                    return toCopy;
+                }
+
+                return _tail.Read(buffer, offset, count);
+            }
+
+            public override int ReadByte()
+            {
+                if (_prefixPosition < _prefix.Length)
+                {
+                    return _prefix[_prefixPosition++];
+                }
+
+                return _tail.ReadByte();
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                // The wrapped host stream remains owned by RecordingReadStream.
+                base.Dispose(disposing);
+            }
         }
 
         private void Append(byte[] source, int offset, int count)
@@ -348,6 +690,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             Buffer.BlockCopy(source, offset, _data, _end, count);
             _end += count;
+        }
+
+        private void AppendByte(byte value)
+        {
+            if (_end == _data.Length)
+            {
+                CompactOrGrow(1);
+            }
+
+            _data[_end++] = value;
         }
 
         private void CompactOrGrow(int incomingCount)

@@ -527,13 +527,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
-        public async Task LimitedPlatformShortReadSeekableBomDetectionPreservesInput(
+        public async Task LimitedPlatformShortReadBomDetectionPreservesInput(
             LuaCompatibilityVersion version
         )
         {
             Encoding[] encodings =
             {
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+                Encoding.Unicode,
+                Encoding.BigEndianUnicode,
                 Encoding.UTF32,
             };
             for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
@@ -544,25 +546,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 byte[] inputBytes = new byte[preamble.Length + body.Length];
                 Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
                 Buffer.BlockCopy(body, 0, inputBytes, preamble.Length, body.Length);
-                using MemoryStream inner = new(inputBytes, writable: false);
-                using ShortReadStream input = new(inner);
-                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
-                    new LimitedPlatformAccessor()
-                );
-                using LuaEngine lua = LuaEngine.Create(
-                    new LuaEngineOptions
-                    {
-                        Version = LuaVersionData.ToFacadeVersion(version),
-                        StandardInput = input,
-                    }
-                );
+                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                {
+                    using MemoryStream inner = new(inputBytes, writable: false);
+                    using ShortReadStream shortInput = new(inner);
+                    using Stream input =
+                        nonSeekable == 0 ? (Stream)shortInput : new NonSeekableStream(shortInput);
+                    using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                        new LimitedPlatformAccessor()
+                    );
+                    using LuaEngine lua = LuaEngine.Create(
+                        new LuaEngineOptions
+                        {
+                            Version = LuaVersionData.ToFacadeVersion(version),
+                            StandardInput = input,
+                        }
+                    );
 
-                LuaValue result = await lua.RunAsync(
-                        "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
-                    )
-                    .ConfigureAwait(false);
+                    LuaValue result = await lua.RunAsync(
+                            "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()"
+                        )
+                        .ConfigureAwait(false);
 
-                await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                    await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+                }
             }
         }
 
@@ -583,6 +590,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             {
                 "local c = assert(io.read(1)); local chunk = assert(loadfile()); return chunk()",
                 "local c = assert(io.read(1)); assert(io.stdin:seek('set', 0) == 0); local again = assert(io.read(1)); return again == c",
+                "local c = assert(io.read(1)); local chunk = assert(loadfile()); assert(chunk() == 42); assert(io.stdin:seek('set', 0) == 0); local again = assert(io.read(1)); return again == c",
+                "assert(io.stdin:seek('set', 0) == 0); assert(io.stdin:seek('cur', 0) == 0); assert(io.stdin:seek('set', 1) == 1); assert(io.stdin:seek('cur', 0) == 1); assert(io.stdin:seek('set', 0) == 0); local c = assert(io.read(1)); return c == 'x'",
             };
             for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
             {
@@ -660,6 +669,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
                 await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
             }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformBinaryDumpPreservesTrailingStdInput(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script dumpSource = new(version);
+            LuaValue chunk = dumpSource.LoadString("return 42");
+            using MemoryStream dumpStream = new();
+            dumpSource.Dump(chunk, dumpStream);
+            byte[] dump = dumpStream.ToArray();
+            byte[] trailing = Encoding.UTF8.GetBytes("TAIL");
+            byte[] preamble = Encoding.UTF8.GetPreamble();
+            byte[] line = Encoding.UTF8.GetBytes("first line\n");
+            byte[] plainInput = ConcatBytes(dump, trailing);
+            byte[] bomInput = ConcatBytes(preamble, line, dump, trailing);
+            byte[][] inputs = { plainInput, bomInput, bomInput };
+            string firstScript =
+                "local chunk = assert(loadfile()); local value = chunk(); local tail = assert(io.read('*a')); return value .. ':' .. tail";
+            string lineScript =
+                "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); local value = chunk(); local tail = assert(io.read('*a')); return value .. ':' .. tail";
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                bool nonSeekable = i < 2;
+                using MemoryStream inner = new(inputs[i], writable: false);
+                using Stream input = nonSeekable ? new NonSeekableStream(inner) : (Stream)inner;
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(i == 0 ? firstScript : lineScript)
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.AsString()).IsEqualTo("42:TAIL").ConfigureAwait(false);
+            }
+
+            using StrictEndOfDumpStream strictInput = new(dump);
+            using ScriptPlatformScope strictPlatform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine strictLua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = strictInput,
+                }
+            );
+
+            LuaValue strictResult = await strictLua
+                .RunAsync("local chunk = assert(loadfile()); return chunk()")
+                .ConfigureAwait(false);
+
+            await Assert.That(strictResult.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
         }
 
         [Test]
@@ -834,6 +905,82 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             return Encoding
                 .UTF8.GetString(stream.ToArray())
                 .Replace("\r\n", "\n", System.StringComparison.Ordinal);
+        }
+
+        private static byte[] ConcatBytes(params byte[][] parts)
+        {
+            int total = 0;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                total += parts[i].Length;
+            }
+
+            byte[] combined = new byte[total];
+            int offset = 0;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Buffer.BlockCopy(parts[i], 0, combined, offset, parts[i].Length);
+                offset += parts[i].Length;
+            }
+
+            return combined;
+        }
+
+        private sealed class StrictEndOfDumpStream : Stream
+        {
+            private readonly byte[] _data;
+            private int _position;
+
+            internal StrictEndOfDumpStream(byte[] data)
+            {
+                _data = data;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => false;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (_position >= _data.Length)
+                {
+                    throw new InvalidOperationException(
+                        "Read past the completed binary dump; loadfile must not drain stdin."
+                    );
+                }
+
+                int toCopy = Math.Min(count, _data.Length - _position);
+                Buffer.BlockCopy(_data, _position, buffer, offset, toCopy);
+                _position += toCopy;
+                return toCopy;
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
         }
 
         private sealed class FilteringPlatformAccessor : LimitedPlatformAccessor
