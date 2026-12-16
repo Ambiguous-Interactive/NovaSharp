@@ -126,10 +126,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
+        /// Gets the underlying stream wrapped by this handle.
+        /// </summary>
+        internal Stream UnderlyingStream => _streamInstance;
+
+        /// <summary>
         /// Gets whether this handle has created its buffered reader and can therefore hold
         /// characters read past the underlying stream position.
         /// </summary>
         internal bool HasBufferedInput => _streamReaderInstance != null;
+
+        /// <summary>
+        /// Discards read-ahead buffering and aligns a seekable stream with the logical consumed
+        /// position so host consumers can read the exact raw remainder. Returns false when the
+        /// stream cannot seek and any buffered characters must instead be read through this handle.
+        /// </summary>
+        internal bool TryAlignBufferedInput()
+        {
+            if (_streamInstance == null || !_streamInstance.CanSeek)
+            {
+                return false;
+            }
+
+            if (_streamReaderInstance != null)
+            {
+                ResetReaderBuffer(_logicalPosition);
+            }
+
+            return true;
+        }
 
         /// <summary>
         /// Reads all remaining text through this handle's buffered reader, preserving characters

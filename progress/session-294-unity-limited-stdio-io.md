@@ -57,9 +57,12 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   `stdin stream is not available.`, so no-filename `loadfile()`/`dofile()` no
   longer leak a host exception; supplying `StandardInput` keeps them working.
   When `io.stdin` has already buffered input (for example from `io.read()`),
-  `loadfile()`/`dofile()` consume the remainder through that same buffered
-  reader (`StreamFileUserDataBase.HasBufferedInput`/`ReadRemainingText`) instead
-  of reading the raw stream at EOF and losing the buffered bytes.
+  `loadfile()`/`dofile()` preserve the remainder: a seekable stream is aligned
+  back to its logical consumed position (`TryAlignBufferedInput`) so raw binary
+  dumps still pass through `Script.LoadStream`/undump, while a non-seekable
+  stream's trapped characters are read through the same buffered reader
+  (`HasBufferedInput`/`ReadRemainingText`) instead of reading the raw stream at
+  EOF and losing them.
 - `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
   the same registry handles, so `print` and `io.write` stay ordered with the
   stdio-only module.
@@ -89,9 +92,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   host stream enabling stdio-only `io`, `Stream.Null` fallback for missing
   streams, no-filename `loadfile()` and `dofile()` with `StandardInput`,
   catchable missing-stdin errors for both, `io.read()` followed by
-  `loadfile()`/`dofile()` sharing buffered input, a filtering accessor without
-  the stdio-only capability keeping `io` absent, and a reflection test that all
-  `StdIoModule` callbacks/init carry `[Preserve]`.
+  `loadfile()`/`dofile()` sharing buffered input on a non-seekable stream,
+  buffered binary-dump stdin through `loadfile()`, a filtering subclass without
+  an explicit capability override keeping `io` absent, and a reflection test
+  that all `StdIoModule` callbacks/init carry `[Preserve]`.
 - Independent adversarial reviews: found no file-system/process reachability;
   follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
   `loadfile`/`dofile`, the UPM package docs link, negative/partial-stream test
@@ -99,16 +103,18 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   remarks for the limited-platform missing-stream fallback.
 - OpenAI reviews: the platform-filter authority finding was addressed with the
   explicit `IPlatformAccessor.SupportsStdIoOnlyModule()` capability (default
-  false, opted in by `LimitedPlatformAccessor`) plus a negative-control test;
-  `LuaEngineOptions` remarks and the streaming docs were updated to match. A
-  follow-up finding that `io.read()` could lose buffered input before
-  `loadfile()`/`dofile()` was addressed by sharing the buffered `io.stdin`
-  reader, with a regression test on Lua 5.1–5.5.
+  false, opted in only by the exact built-in `LimitedPlatformAccessor` type;
+  subclasses must override it explicitly) plus a filtering-subclass negative
+  control; `LuaEngineOptions` remarks and the streaming docs were updated to
+  match. A follow-up finding that `io.read()` could lose buffered input before
+  `loadfile()`/`dofile()` was addressed by aligning seekable streams and sharing
+  the buffered `io.stdin` reader for non-seekable streams, with regression tests
+  for both and for binary dumps on Lua 5.1–5.5.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 51 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 56 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,265 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,270 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

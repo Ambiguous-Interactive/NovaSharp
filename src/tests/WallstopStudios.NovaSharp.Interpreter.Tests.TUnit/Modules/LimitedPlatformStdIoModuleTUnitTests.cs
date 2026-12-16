@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
+    using System;
     using System.IO;
     using System.Reflection;
     using System.Text;
@@ -225,9 +226,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             for (int useDofile = 0; useDofile < 2; useDofile++)
             {
-                using MemoryStream input = new(
-                    Encoding.UTF8.GetBytes("first line\nreturn 42\n"),
-                    writable: false
+                using NonSeekableStream input = new(
+                    new MemoryStream(
+                        Encoding.UTF8.GetBytes("first line\nreturn 42\n"),
+                        writable: false
+                    )
                 );
                 using ScriptPlatformScope platform = ScriptPlatformScope.Override(
                     new LimitedPlatformAccessor()
@@ -249,6 +252,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
                 await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
             }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformBufferedStdInputPreservesBinaryDump(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script dumpSource = new(version);
+            LuaValue chunk = dumpSource.LoadString("return 42");
+            using MemoryStream dumpStream = new();
+            dumpSource.Dump(chunk, dumpStream);
+            byte[] prefix = Encoding.UTF8.GetBytes("first line\n");
+            byte[] dump = dumpStream.ToArray();
+            byte[] inputBytes = new byte[prefix.Length + dump.Length];
+            Buffer.BlockCopy(prefix, 0, inputBytes, 0, prefix.Length);
+            Buffer.BlockCopy(dump, 0, inputBytes, prefix.Length, dump.Length);
+            using MemoryStream input = new(inputBytes, writable: false);
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = input,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync(
+                    "local first = assert(io.read('*l')); assert(first == 'first line'); local chunk = assert(loadfile()); return chunk()"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
         }
 
         [Test]
@@ -392,7 +430,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         private sealed class FilteringPlatformAccessor : LimitedPlatformAccessor
         {
-            public override bool SupportsStdIoOnlyModule() => false;
+            public override CoreModules FilterSupportedCoreModules(CoreModules coreModules)
+            {
+                return coreModules & ~CoreModules.Io;
+            }
+        }
+
+        private sealed class NonSeekableStream : Stream
+        {
+            private readonly Stream _inner;
+
+            internal NonSeekableStream(Stream inner)
+            {
+                _inner = inner;
+            }
+
+            public override bool CanRead => _inner.CanRead;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => false;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                return _inner.Read(buffer, offset, count);
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    _inner.Dispose();
+                }
+
+                base.Dispose(disposing);
+            }
         }
     }
 }

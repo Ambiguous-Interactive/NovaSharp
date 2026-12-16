@@ -994,9 +994,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             StreamFileUserDataBase bufferedInput = IoModule.GetStandardInputFile(script);
-            if (bufferedInput != null && bufferedInput.HasBufferedInput)
+            if (bufferedInput != null)
             {
-                return script.LoadString(bufferedInput.ReadRemainingText(), globalContext, "stdin");
+                if (bufferedInput.TryAlignBufferedInput())
+                {
+                    stdin = bufferedInput.UnderlyingStream ?? stdin;
+                }
+                else if (bufferedInput.HasBufferedInput)
+                {
+                    return script.LoadString(
+                        bufferedInput.ReadRemainingText(),
+                        globalContext,
+                        "stdin"
+                    );
+                }
+                else
+                {
+                    stdin = bufferedInput.UnderlyingStream ?? stdin;
+                }
             }
 
             return script.LoadStream(stdin, globalContext, "stdin");
