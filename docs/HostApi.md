@@ -148,13 +148,16 @@ handles (`io.stdin`, `io.stdout`, `io.stderr`), `io.read`, `io.write`,
 the default stream. File-system and process entry points are absent
 (`io.open`, `io.popen`, and `io.tmpfile` are `nil`); filename arguments to
 `io.input`, `io.output`, and `io.lines` raise
-`io.<name> cannot open files on this platform.` A standard stream the host did
-not supply reads end-of-file or discards writes instead of querying the limited
-platform accessor. Without host-supplied streams, `io` stays absent, and a
-`Modules` set without `Io` never loads it. `os` file and process functions stay
-stripped while `os.time` and `os.date` remain available. This keeps Unity,
-WebGL, and console hosts able to support mod logging and line input without
-granting file-system access.
+`io.<name> cannot open files on this platform.` In the stdio-only table, a
+standard stream the host did not supply reads end-of-file or discards writes
+instead of querying the limited platform accessor. `loadfile()` or `dofile()`
+without a filename uses `StandardInput`; on a limited platform without a supplied
+input stream they raise the catchable Lua error
+`stdin stream is not available.` Without host-supplied
+streams, `io` stays absent, and a `Modules` set without `Io` never loads it.
+`os` file and process functions stay stripped while `os.time` and `os.date`
+remain available. This keeps Unity, WebGL, and console hosts able to support mod
+logging and line input without granting file-system access.
 
 When `io` is not loaded, only `print`, `warn`, and `loadfile` or `dofile` use
 these streams.

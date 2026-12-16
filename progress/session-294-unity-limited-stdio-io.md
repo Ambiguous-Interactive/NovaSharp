@@ -37,25 +37,34 @@ internal `StdIoModule` instead of the full `IoModule`.
   `io.write`, `io.flush`, `io.close`, `io.type`, `io.input`, `io.output`, and
   default-stream `io.lines`, all with argument-view callbacks. It reuses the full
   module's initialization, metatable `__index`, standard handles, and default
-  stream helpers.
+  stream helpers. Every reflection-discovered `StdIoModule` callback and its
+  `NovaSharpInit` carry `[Preserve]` so IL2CPP managed stripping keeps them.
 - `io.open`, `io.popen`, and `io.tmpfile` are absent (`nil`). Filename or number
   arguments to `io.input`, `io.output`, and `io.lines` raise the catchable Lua
   error `io.<name> cannot open files on this platform.` Other invalid argument
-  types still produce the normal `FILE* expected` type error.
+  types still produce the normal `FILE* expected` type error. `os` file and
+  process functions stay absent while `os.time` and `os.date` remain.
 - A missing host stream is backed by `Stream.Null` (EOF on input, discarded
   writes) in the stdio-only module instead of calling the limited platform
   accessor, which throws `NotImplementedException`. Without host streams, or
   when a `Modules` selection omits `Io`, `io` stays absent.
+- `LoadModule.LoadFromStandardInput` catches the limited accessor's
+  `NotImplementedException` and raises the catchable Lua error
+  `stdin stream is not available.`, so no-filename `loadfile()`/`dofile()` no
+  longer leak a host exception; supplying `StandardInput` keeps them working.
 - `LuaEngine`'s print-to-`StandardOutput` sharing and flush-on-dispose paths use
-  the same registry handles, so they work unchanged with the stdio-only module.
-- Updated `docs/HostApi.md#standard-streams`, `docs/UnityIntegration.md`, the
+  the same registry handles, so `print` and `io.write` stay ordered with the
+  stdio-only module.
+- Updated `docs/HostApi.md#standard-streams`, `docs/UnityIntegration.md`
+  (absolute GitHub link because the UPM package does not ship `HostApi.md`), the
   `IL2CPPSpotCheck` sample (`stdio=ok` field and host-stream check), and the B2
   plan entry.
 
 ## Verification
 
-- Red gate: the new test class copied onto base `12f5e4c3` fails 15 of 20
-  cases (`LimitedPlatformWithHostStreamsExposesStdIo` and
+- Red gate: the initial 20-case version of the new test class copied onto base
+  `12f5e4c3` failed 15 of 20 cases
+  (`LimitedPlatformWithHostStreamsExposesStdIo` and
   `LimitedPlatformMissingHostStreamsUseEmptyStreams` on all five versions, plus
   the `Io`-selection half; the 5 passing cases are the absent-`io` controls).
   The failure is the expected `attempt to index a nil value` / `nil` assert
@@ -64,15 +73,23 @@ internal `StdIoModule` instead of the full `IoModule`.
   (`LimitedPlatformStdIoModuleTUnitTests`) on Lua 5.1–5.5 and fixture
   `LimitedPlatformStdIoModuleTUnitTests/LimitedPlatformWithHostStreamsExposesStdIo.lua`
   covers standard handles, `io.read`/`io.write`/`io.flush`/`io.stderr`,
-  default-stream `io.lines`, write/read output routing, absent file-system
-  functions, filename rejection for `io.input`/`io.output`/`io.lines` (string
-  and number), normal `FILE*` type errors, absent `io` without streams, explicit
-  `Modules` selection, and `Stream.Null` fallback for missing streams.
+  default-stream `io.lines`, `print` sharing `io.stdout`, write/read output
+  routing, absent `io.open`/`io.popen`/`io.tmpfile` and `os` system functions,
+  present `os.time`/`os.date`, filename rejection for
+  `io.input`/`io.output`/`io.lines` (string and number), normal `FILE*` type
+  errors, absent `io` without streams, explicit `Modules` selection, any single
+  host stream enabling stdio-only `io`, `Stream.Null` fallback for missing
+  streams, no-filename `loadfile()`/`dofile()` with and without `StandardInput`,
+  and a reflection test that all `StdIoModule` callbacks/init carry `[Preserve]`.
+- Independent adversarial review: found no file-system/process reachability;
+  follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
+  `loadfile`/`dofile`, the UPM package docs link, and the negative/partial-stream
+  test gaps above.
 - `./scripts/build/quick.sh` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 20 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 36 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,234 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,250 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

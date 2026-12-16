@@ -1,12 +1,15 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System.IO;
+    using System.Reflection;
     using System.Text;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
     using global::TUnit.Core;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Platforms;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
@@ -53,7 +56,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
             await Assert
                 .That(ReadNormalizedText(output))
-                .IsEqualTo("out:first line\n")
+                .IsEqualTo("out:first line\nlog:\tfirst line\n")
                 .ConfigureAwait(false);
             await Assert
                 .That(ReadNormalizedText(error))
@@ -128,6 +131,129 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                     .IsEqualTo("table|nil|file")
                     .ConfigureAwait(false);
             }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformEnablesStdIoForAnySingleHostStream(
+            LuaCompatibilityVersion version
+        )
+        {
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+
+            for (int streamKind = 0; streamKind < 3; streamKind++)
+            {
+                using MemoryStream input = new(
+                    streamKind == 0 ? Encoding.UTF8.GetBytes("return 40 + 2") : [],
+                    writable: false
+                );
+                using MemoryStream output = new();
+                using MemoryStream error = new();
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = streamKind == 0 ? input : null,
+                        StandardOutput = streamKind == 1 ? output : null,
+                        StandardError = streamKind == 2 ? error : null,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        "return type(io) .. '|' .. io.type(io.stdin) .. '|' .. io.type(io.stdout) .. '|' .. io.type(io.stderr)"
+                    )
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(result.AsString())
+                    .IsEqualTo("table|file|file|file")
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformStandardInputEnablesLoadfile(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream input = new(Encoding.UTF8.GetBytes("return 40 + 2"));
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = input,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync("local chunk = assert(loadfile()); return chunk()")
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task LimitedPlatformMissingStandardInputMakesLoadfileCatchable(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream output = new();
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardOutput = output,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync(
+                    "local okLoad, errLoad = pcall(loadfile)\n"
+                        + "local okDo, errDo = pcall(dofile)\n"
+                        + "local message = 'stdin stream is not available'\n"
+                        + "return not okLoad and tostring(errLoad):find(message, 1, true) ~= nil and not okDo and tostring(errDo):find(message, 1, true) ~= nil"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task StdIoCallbacksAreRootedForUnityLinker()
+        {
+            MethodInfo[] methods = typeof(StdIoModule).GetMethods(
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
+            );
+            int rooted = 0;
+
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodInfo method = methods[i];
+                bool discovered =
+                    method.Name == "NovaSharpInit"
+                    || method.GetCustomAttribute<NovaSharpModuleMethodAttribute>() != null;
+                if (!discovered)
+                {
+                    continue;
+                }
+
+                rooted++;
+                await Assert
+                    .That(method.GetCustomAttribute<PreserveAttribute>())
+                    .IsNotNull()
+                    .Because(
+                        $"StdIoModule.{method.Name} is discovered by reflection and must stay rooted under IL2CPP"
+                    );
+            }
+
+            await Assert.That(rooted).IsEqualTo(9).ConfigureAwait(false);
         }
 
         [Test]

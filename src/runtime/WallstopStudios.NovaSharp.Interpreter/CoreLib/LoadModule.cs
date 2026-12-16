@@ -973,9 +973,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (stdin == null)
             {
-                stdin = Script.GlobalOptions.Platform.GetStandardStream(
-                    Platforms.StandardFileType.StdIn
-                );
+                try
+                {
+                    stdin = Script.GlobalOptions.Platform.GetStandardStream(
+                        Platforms.StandardFileType.StdIn
+                    );
+                }
+                catch (System.NotImplementedException)
+                {
+                    // Limited platforms reject platform stdio; report the missing stream as a
+                    // catchable Lua error instead of leaking the accessor's .NET exception.
+                    stdin = null;
+                }
             }
 
             if (stdin == null)

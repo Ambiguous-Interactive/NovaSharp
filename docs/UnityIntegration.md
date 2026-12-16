@@ -80,8 +80,8 @@ table (`io.read`, `io.write`, `io.stdin`/`stdout`/`stderr`, default-stream
 `io.lines`/`io.input`/`io.output`, `io.flush`, `io.close`, and `io.type`).
 `io.open`, `io.popen`, and `io.tmpfile` stay absent, and filename arguments to
 `io.input`/`io.output`/`io.lines` raise a catchable Lua platform error. See
-[Standard streams](HostApi.md#standard-streams) for the exact table shape and
-lifetime rules.
+[Standard streams](https://github.com/Ambiguous-Interactive/NovaSharp/blob/main/docs/HostApi.md#standard-streams)
+for the exact table shape and lifetime rules.
 
 ### Bind C# Types with `[LuaObject]`
 
