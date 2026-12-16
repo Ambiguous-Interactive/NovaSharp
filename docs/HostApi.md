@@ -141,8 +141,10 @@ the engine never disposes a host stream.
   first.
 
 On a limited platform (Unity and other platforms whose accessor strips the full
-`io` and `os` modules), supplying any of `StandardInput`, `StandardOutput`, or
-`StandardError` enables a stdio-only `io` table. It exposes the three standard
+`io` and `os` modules and explicitly allows the stdio-only capability), supplying
+any of `StandardInput`, `StandardOutput`, or `StandardError` enables a stdio-only
+`io` table. A custom accessor that filters `Io` without that capability keeps
+`io` absent even when streams are supplied. It exposes the three standard
 handles (`io.stdin`, `io.stdout`, `io.stderr`), `io.read`, `io.write`,
 `io.flush`, `io.close`, `io.type`, `io.input`, `io.output`, and `io.lines` over
 the default stream. File-system and process entry points are absent

@@ -257,7 +257,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             }
 
             CoreModules requestedModules = modules;
-            modules = Script.GlobalOptions.Platform.FilterSupportedCoreModules(modules);
+            IPlatformAccessor platform = Script.GlobalOptions.Platform;
+            modules = platform.FilterSupportedCoreModules(modules);
             LuaCompatibilityProfile profile = GetCompatibilityProfile(table.OwnerScript);
 
             if (modules.Has(CoreModules.GlobalConsts))
@@ -357,6 +358,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             }
             else if (
                 requestedModules.Has(CoreModules.Io)
+                && platform.SupportsStdIoOnlyModule()
                 && HostSuppliesStandardStreams(table.OwnerScript)
             )
             {

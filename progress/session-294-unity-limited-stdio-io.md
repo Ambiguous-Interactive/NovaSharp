@@ -28,10 +28,14 @@ no new Unity payload assembly was added.
 
 `LimitedPlatformAccessor.FilterSupportedCoreModules` still strips `Io` and
 `OsSystem`, so no file-system or process path is enabled on Unity, WebGL,
-consoles, or other limited platforms. When the host explicitly supplies at least
-one of `LuaEngineOptions.StandardInput`, `StandardOutput`, or `StandardError`
-(and the requested modules include `Io`), `ModuleRegister` now registers a new
-internal `StdIoModule` instead of the full `IoModule`.
+consoles, or other limited platforms. `IPlatformAccessor` gained an explicit
+`SupportsStdIoOnlyModule()` capability (default false on
+`PlatformAccessorBase`; the built-in limited accessor opts in), so a custom
+platform filter that disables `Io` for security stays authoritative. When that
+capability is present, the host explicitly supplies at least one of
+`LuaEngineOptions.StandardInput`, `StandardOutput`, or `StandardError`, and the
+requested modules include `Io`, `ModuleRegister` now registers a new internal
+`StdIoModule` instead of the full `IoModule`.
 
 - The stdio-only table exposes `io.stdin`/`io.stdout`/`io.stderr`, `io.read`,
   `io.write`, `io.flush`, `io.close`, `io.type`, `io.input`, `io.output`, and
@@ -67,7 +71,7 @@ internal `StdIoModule` instead of the full `IoModule`.
   (`LimitedPlatformWithHostStreamsExposesStdIo` and
   `LimitedPlatformMissingHostStreamsUseEmptyStreams` on all five versions, plus
   the `Io`-selection half; the 5 passing cases are the absent-`io` controls).
-  The failure is the expected `attempt to index a nil value` / `nil` assert
+  The failure is the expected `attempt to index a nil value` / `nil` assertion
   because the base limited platform registers no `io` table.
 - New data-driven TUnit coverage
   (`LimitedPlatformStdIoModuleTUnitTests`) on Lua 5.1–5.5 and fixture
@@ -79,17 +83,24 @@ internal `StdIoModule` instead of the full `IoModule`.
   `io.input`/`io.output`/`io.lines` (string and number), normal `FILE*` type
   errors, absent `io` without streams, explicit `Modules` selection, any single
   host stream enabling stdio-only `io`, `Stream.Null` fallback for missing
-  streams, no-filename `loadfile()`/`dofile()` with and without `StandardInput`,
-  and a reflection test that all `StdIoModule` callbacks/init carry `[Preserve]`.
-- Independent adversarial review: found no file-system/process reachability;
+  streams, no-filename `loadfile()` and `dofile()` with `StandardInput`,
+  catchable missing-stdin errors for both, a filtering accessor without the
+  stdio-only capability keeping `io` absent, and a reflection test that all
+  `StdIoModule` callbacks/init carry `[Preserve]`.
+- Independent adversarial reviews: found no file-system/process reachability;
   follow-ups addressed were `[Preserve]` linker rooting, catchable missing-stdin
-  `loadfile`/`dofile`, the UPM package docs link, and the negative/partial-stream
-  test gaps above.
-- `./scripts/build/quick.sh` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 36 passed, 0 failed.
+  `loadfile`/`dofile`, the UPM package docs link, negative/partial-stream test
+  gaps, no-filename `dofile()` success coverage, and `LuaEngineOptions` XML
+  remarks for the limited-platform missing-stream fallback.
+- OpenAI review: the platform-filter authority finding was addressed with the
+  explicit `IPlatformAccessor.SupportsStdIoOnlyModule()` capability (default
+  false, opted in by `LimitedPlatformAccessor`) plus a negative-control test;
+  `LuaEngineOptions` remarks and the streaming docs were updated to match.
+- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 46 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,250 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,260 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

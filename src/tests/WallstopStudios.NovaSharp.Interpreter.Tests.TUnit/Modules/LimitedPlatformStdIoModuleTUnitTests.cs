@@ -198,6 +198,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task LimitedPlatformStandardInputEnablesDofile(LuaCompatibilityVersion version)
+        {
+            using MemoryStream input = new(Encoding.UTF8.GetBytes("return 42"));
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = input,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync("return dofile()").ConfigureAwait(false);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task LimitedPlatformMissingStandardInputMakesLoadfileCatchable(
             LuaCompatibilityVersion version
         )
@@ -223,6 +244,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .ConfigureAwait(false);
 
             await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task PlatformWithoutStdIoCapabilityKeepsIoAbsent(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream output = new();
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new FilteringPlatformAccessor()
+            );
+            using LuaEngine lua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardOutput = output,
+                }
+            );
+
+            LuaValue result = await lua.RunAsync("return type(io)").ConfigureAwait(false);
+
+            await Assert.That(result.AsString()).IsEqualTo("nil").ConfigureAwait(false);
         }
 
         [Test]
@@ -310,6 +354,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             return Encoding
                 .UTF8.GetString(stream.ToArray())
                 .Replace("\r\n", "\n", System.StringComparison.Ordinal);
+        }
+
+        private sealed class FilteringPlatformAccessor : LimitedPlatformAccessor
+        {
+            public override bool SupportsStdIoOnlyModule() => false;
         }
     }
 }
