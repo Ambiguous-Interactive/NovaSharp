@@ -126,45 +126,90 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         internal static int ReadBomProbePrefix(Stream stream, byte[] buffer)
         {
-            int first = stream.ReadByte();
-            if (first < 0)
+            int maxBytes = Math.Min(buffer.Length, 4);
+            int count = stream.Read(buffer, 0, maxBytes);
+            if (count <= 0)
             {
                 return 0;
             }
 
-            buffer[0] = (byte)first;
-            int count = 1;
+            int first = buffer[0];
+            if (count == 1 && first == 0x00)
+            {
+                // A lone NUL is already a complete default character. Do not block a live
+                // stream for extra bytes just to see whether it could be a UTF-32BE BOM.
+                return 1;
+            }
+
             if (first == 0xEF)
             {
-                if (TryAppendProbeByte(stream, buffer, ref count) && buffer[1] == 0xBB)
+                if (count == 1 && !TryAppendProbeByte(stream, buffer, ref count))
+                {
+                    return count;
+                }
+
+                if (buffer[1] != 0xBB)
+                {
+                    return count;
+                }
+
+                if (count == 2)
                 {
                     TryAppendProbeByte(stream, buffer, ref count);
                 }
             }
             else if (first == 0xFF)
             {
-                if (
-                    TryAppendProbeByte(stream, buffer, ref count)
-                    && buffer[1] == 0xFE
-                    && TryAppendProbeByte(stream, buffer, ref count)
-                    && buffer[2] == 0x00
-                )
+                if (count == 1 && !TryAppendProbeByte(stream, buffer, ref count))
+                {
+                    return count;
+                }
+
+                if (buffer[1] != 0xFE)
+                {
+                    return count;
+                }
+
+                if (count == 2 && !TryAppendProbeByte(stream, buffer, ref count))
+                {
+                    return count;
+                }
+
+                if (buffer[2] != 0x00)
+                {
+                    return count;
+                }
+
+                if (count == 3)
                 {
                     TryAppendProbeByte(stream, buffer, ref count);
                 }
             }
             else if (first == 0xFE)
             {
-                TryAppendProbeByte(stream, buffer, ref count);
+                if (count == 1)
+                {
+                    TryAppendProbeByte(stream, buffer, ref count);
+                }
             }
             else if (first == 0x00)
             {
-                if (
-                    TryAppendProbeByte(stream, buffer, ref count)
-                    && buffer[1] == 0x00
-                    && TryAppendProbeByte(stream, buffer, ref count)
-                    && buffer[2] == 0xFE
-                )
+                if (buffer[1] != 0x00)
+                {
+                    return count;
+                }
+
+                if (count == 2 && !TryAppendProbeByte(stream, buffer, ref count))
+                {
+                    return count;
+                }
+
+                if (buffer[2] != 0xFE)
+                {
+                    return count;
+                }
+
+                if (count == 3)
                 {
                     TryAppendProbeByte(stream, buffer, ref count);
                 }

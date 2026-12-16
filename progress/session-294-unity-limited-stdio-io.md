@@ -75,8 +75,9 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   bytes and locating the suffix boundary that reproduces the unconsumed text
   rather than re-encoding replacement characters (preserving pending decoder
   bytes, with a fast re-encoding path for valid text), BOM probes on seekable
-  and non-seekable streams stop as soon as the bytes cannot match a preamble,
-  non-seekable preamble detection runs eagerly before reader construction (so
+  and non-seekable streams stop as soon as the bytes cannot match a preamble
+  and do not wait for extra bytes when a lone NUL is already a complete
+  character, non-seekable preamble detection runs eagerly before reader construction (so
   non-consuming reads cannot hide a BOM), restored prefix streams flatten
   instead of nesting, seeks honor exact raw byte offsets while peeks and reads from the preamble
   start reapply BOM skipping after discarding stale reader buffers, detected
@@ -132,7 +133,8 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   ruled out, direct BOM-prefixed binary dumps with and without trailing bytes
   including after `io.read(0)`, double-BOM inputs keeping the second BOM as data
   with exact raw positions, strict seekable live streams rejecting reads past one
-  ASCII byte, flattened prefix-stream depth across repeated handoffs,
+  ASCII byte, a live non-seekable stream serving one NUL byte without a second
+  read, flattened prefix-stream depth across repeated handoffs,
   binary dumps after a BOM preamble with no draining of trailing
   stdin bytes (and a strict stream that rejects reads past the dump), clearing
   a pending surrogate on seek, a filtering subclass without an explicit

@@ -969,6 +969,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .ConfigureAwait(false);
 
             await Assert.That(seekableResult.Boolean).IsTrue().ConfigureAwait(false);
+
+            using StrictEndOfInputStream nulInput = new(new byte[] { 0x00 });
+            using ScriptPlatformScope nulPlatform = ScriptPlatformScope.Override(
+                new LimitedPlatformAccessor()
+            );
+            using LuaEngine nulLua = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    StandardInput = nulInput,
+                }
+            );
+
+            LuaValue nulResult = await nulLua
+                .RunAsync("return #assert(io.read(1))")
+                .ConfigureAwait(false);
+
+            await Assert.That(nulResult.AsInteger()).IsEqualTo(1).ConfigureAwait(false);
         }
 
         [Test]
