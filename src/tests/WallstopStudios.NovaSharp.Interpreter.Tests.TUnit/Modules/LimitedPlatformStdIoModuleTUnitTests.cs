@@ -678,6 +678,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [Test]
         [AllLuaVersions]
+        public async Task LimitedPlatformBinaryDumpPreservesTrailingBomAsData(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script dumpSource = new(version);
+            LuaValue chunk = dumpSource.LoadString("return 42");
+            using MemoryStream dumpStream = new();
+            dumpSource.Dump(chunk, dumpStream);
+            byte[] inputBytes = ConcatBytes(
+                dumpStream.ToArray(),
+                Encoding.UTF8.GetPreamble(),
+                Encoding.UTF8.GetBytes("TAIL")
+            );
+            for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+            {
+                using MemoryStream inner = new(inputBytes, writable: false);
+                using Stream input =
+                    nonSeekable == 0 ? (Stream)inner : new NonSeekableStream(inner);
+                using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                    new LimitedPlatformAccessor()
+                );
+                using LuaEngine lua = LuaEngine.Create(
+                    new LuaEngineOptions
+                    {
+                        Version = LuaVersionData.ToFacadeVersion(version),
+                        StandardInput = input,
+                    }
+                );
+
+                LuaValue result = await lua.RunAsync(
+                        "local f = assert(loadfile()); local v = f(); local tail = assert(io.read('*a')); return v == 42 and #tail == 5 and tail:sub(2) == 'TAIL'"
+                    )
+                    .ConfigureAwait(false);
+
+                await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task LimitedPlatformDirectLoadfileSkipsBomBeforeBinaryDump(
             LuaCompatibilityVersion version
         )

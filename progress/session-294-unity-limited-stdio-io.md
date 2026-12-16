@@ -79,10 +79,12 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   and do not wait for extra bytes when a lone NUL is already a complete
   character, non-seekable preamble detection runs eagerly before reader construction (so
   non-consuming reads cannot hide a BOM), restored prefix streams flatten
-  instead of nesting, seeks honor exact raw byte offsets while peeks and reads from the preamble
-  start reapply BOM skipping after discarding stale reader buffers, detected
-  preamble and encoding state persist across
-  repeated loadfile handoffs and reader recreation, split surrogate pairs keep
+  instead of nesting, completed initial encoding detection persists so
+  recreated post-handoff readers treat trailing BOMs as data, seeks honor exact
+  raw byte offsets while peeks and reads from the preamble start reapply BOM
+  skipping after discarding stale reader buffers, detected preamble and encoding
+  state persist across repeated loadfile handoffs and reader recreation, split
+  surrogate pairs keep
   fixed-length read counts while preserving the pending low surrogate for
   peek/EOF/next read and clearing it when seek or rewind actually repositions,
   the recorded buffer compacts/grows safely, and the buffered reader uses
@@ -132,7 +134,8 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   encoding retention across non-seekable binary-dump handoffs for both trailing
   reads and a second `loadfile()`, BOM probing stopping when a UTF-8 prefix is
   ruled out, direct BOM-prefixed binary dumps with and without trailing bytes
-  including after `io.read(0)`, double-BOM inputs keeping the second BOM as data
+  including after `io.read(0)`, trailing UTF-8 BOMs after a binary dump kept as
+  data, double-BOM inputs keeping the second BOM as data
   with exact raw positions, strict seekable live streams rejecting reads past one
   ASCII byte, a live non-seekable stream serving one NUL byte without a second
   read, flattened prefix-stream depth across repeated handoffs,
@@ -180,10 +183,10 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   producer to a dedicated `LongRunning` task and raised the wait ceiling to 30s
   so threadpool saturation cannot fail the handoff test; focused rerun passed.
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- Focused `LimitedPlatformStdIoModuleTUnitTests` — 132 passed, 0 failed.
+- Focused `LimitedPlatformStdIoModuleTUnitTests` — 137 passed, 0 failed.
 - Focused `IoModule` — 386 passed; `NovaSharpFacadeSmokeTUnitTests` — 161
   passed.
-- `./scripts/test/quick.sh --full` — 17,346 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,351 passed, 0 failed, 0 skipped.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,237
   snippets, 533 NovaSharp-only, 1,704 comparable (new fixture is
   NovaSharp-only and standalone; corpus counts unchanged).

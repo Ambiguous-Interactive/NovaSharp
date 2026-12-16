@@ -79,6 +79,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private long _consumedInputCharacters;
         private bool _recordingPreambleChecked;
         private bool _preambleDetectionDone;
+        private bool _inputEncodingDetectionCompleted;
         private bool _hasInputPreamble;
         private byte[] _detectedInputPreamble;
         private long _inputPreambleStart;
@@ -140,19 +141,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 {
                     EnsureSeekablePreambleDetected();
                 }
-                else if (_streamInstance is RecordingReadStream recording)
+                else if (
+                    !_inputEncodingDetectionCompleted
+                    && _streamInstance is RecordingReadStream recording
+                )
                 {
                     DetectRecordingPreamble(recording);
                 }
 
-                bool useStoredEncoding = seekable || _hasInputPreamble;
+                bool useStoredEncoding =
+                    seekable || _hasInputPreamble || _inputEncodingDetectionCompleted;
                 _streamReaderInstance = new StreamReader(
                     _streamInstance,
                     useStoredEncoding ? _detectedInputEncoding ?? Utf8NoBom : Encoding.UTF8,
-                    detectEncodingFromByteOrderMarks: !seekable && !_hasInputPreamble,
+                    detectEncodingFromByteOrderMarks: !seekable
+                        && !_hasInputPreamble
+                        && !_inputEncodingDetectionCompleted,
                     bufferSize: 1024,
                     leaveOpen: true
                 );
+
+                if (!seekable)
+                {
+                    _inputEncodingDetectionCompleted = true;
+                    _detectedInputEncoding ??= Utf8NoBom;
+                }
             }
 
             return _streamReaderInstance;
@@ -420,6 +433,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
 
                 DetectRecordingPreamble(recording);
+                _inputEncodingDetectionCompleted = true;
+                _detectedInputEncoding ??= Utf8NoBom;
 
                 _consumedInputCharacters = 0;
                 _recordingPreambleChecked = false;
