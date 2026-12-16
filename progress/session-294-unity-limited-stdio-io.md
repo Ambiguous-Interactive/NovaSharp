@@ -124,7 +124,8 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   surrogates followed by `loadfile()` on seekable and non-seekable streams,
   invalid UTF-8 (0xFF, 0xC2, and consecutive/mixed invalid prefixes) before
   `loadfile()`, UTF-16 lone-surrogate alignment, short-read BOM detection for
-  UTF-8/UTF-16LE/UTF-16BE/UTF-32 on seekable and non-seekable streams, exact
+  UTF-8/UTF-16LE/UTF-16BE/UTF-32LE on seekable and non-seekable streams plus
+  UTF-32BE on seekable streams, exact
   seek offsets inside a BOM and seeking back to zero before and after
   `loadfile()`, line and numeric reads after seeking back to BOM start, repeated
   seekable UTF-16 BOM loads after seek-back, UTF-16 BOM
@@ -216,3 +217,7 @@ requested modules include `Io`, `ModuleRegister` now registers a new internal
   research gate in
   [#201](https://github.com/Ambiguous-Interactive/NovaSharp/issues/201) and are
   unchanged here.
+- On a non-seekable stream returning one byte per read, a lone NUL is treated
+  as a complete character rather than waiting for a possible UTF-32BE BOM
+  prefix; normal batch reads and seekable short-read streams still detect
+  UTF-32BE BOMs.

@@ -137,8 +137,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             if (count == 1 && first == 0x00)
             {
                 // A lone NUL is already a complete default character. Do not block a live
-                // stream for extra bytes just to see whether it could be a UTF-32BE BOM.
-                return 1;
+                // stream for extra bytes just to see whether it could be a UTF-32BE BOM;
+                // seekable streams with known remaining bytes can still finish the probe.
+                bool hasKnownRemainingBytes = false;
+                if (stream.CanSeek)
+                {
+                    try
+                    {
+                        hasKnownRemainingBytes = stream.Position < stream.Length;
+                    }
+                    catch (NotSupportedException) { }
+                }
+
+                if (!hasKnownRemainingBytes)
+                {
+                    return 1;
+                }
             }
 
             if (first == 0xEF)
@@ -194,6 +208,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
             else if (first == 0x00)
             {
+                if (count == 1 && !TryAppendProbeByte(stream, buffer, ref count))
+                {
+                    return count;
+                }
+
                 if (buffer[1] != 0x00)
                 {
                     return count;

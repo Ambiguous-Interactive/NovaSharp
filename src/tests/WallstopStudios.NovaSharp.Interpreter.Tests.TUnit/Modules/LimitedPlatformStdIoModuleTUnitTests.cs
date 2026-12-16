@@ -538,7 +538,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 Encoding.Unicode,
                 Encoding.BigEndianUnicode,
                 Encoding.UTF32,
+                new UTF32Encoding(bigEndian: true, byteOrderMark: true),
             };
+            bool[] testNonSeekable = { true, true, true, true, false };
             for (int encodingIndex = 0; encodingIndex < encodings.Length; encodingIndex++)
             {
                 Encoding encoding = encodings[encodingIndex];
@@ -547,7 +549,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 byte[] inputBytes = new byte[preamble.Length + body.Length];
                 Buffer.BlockCopy(preamble, 0, inputBytes, 0, preamble.Length);
                 Buffer.BlockCopy(body, 0, inputBytes, preamble.Length, body.Length);
-                for (int nonSeekable = 0; nonSeekable < 2; nonSeekable++)
+                int nonSeekableModes = testNonSeekable[encodingIndex] ? 2 : 1;
+                for (int nonSeekable = 0; nonSeekable < nonSeekableModes; nonSeekable++)
                 {
                     using MemoryStream inner = new(inputBytes, writable: false);
                     using ShortReadStream shortInput = new(inner);
