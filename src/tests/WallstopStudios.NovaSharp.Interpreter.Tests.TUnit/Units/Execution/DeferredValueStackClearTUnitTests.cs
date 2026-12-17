@@ -298,9 +298,13 @@ return boom(6)"
 
         private static LuaValue CheckCollected(WeakReference weakValue)
         {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+            for (int attempt = 0; attempt < 3 && weakValue != null && weakValue.IsAlive; attempt++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+
             return LuaValue.FromBoolean(weakValue != null && !weakValue.IsAlive);
         }
 

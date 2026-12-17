@@ -102,9 +102,10 @@ dependency changed.
 - Close-time writer disposal failures now still dispose reader/stream, mark the
   handle closed, and untrack it while preserving the error tuple; added
   `CloseFlushFailureStillClosesAndUntracksHandle`.
-- Diagnostics always write through the shared `io.stderr` handle when `io` is
-  loaded (preserving buffering and custom platform stderr), and resolve the
-  platform standard-error stream when `io` is absent; added
+- Diagnostics prefer a host-overridden default error handle (used by the batch
+  runner capture), otherwise write through the shared `io.stderr` handle when
+  `io` is loaded (preserving buffering and custom platform stderr), and resolve
+  the platform standard-error stream when `io` is absent; added
   `WarnSharesBufferedStandardErrorOrder` and updated the console-warning test to
   capture platform stderr.
 - Debug prompts flush before input is read while earlier buffered stderr writes
@@ -120,8 +121,9 @@ dependency changed.
 - Diagnostic writes bypass the text-mode newline translation that already
   receives `Environment.NewLine` text, avoiding doubled line endings on Windows.
 - Marked the GC-sensitive `HostCallbackReleasesDeferredValueStackSlots` test
-  `[NotInParallel]` so Windows test scheduling cannot contend with its
-  `GC.Collect` checks.
+  `[NotInParallel]`, retried its collection probe, and drained finalizers after
+  the abandoned-file GC test so parallel scheduling and finalizer state cannot
+  contend with its `GC.Collect` checks.
 
 ## Residual
 

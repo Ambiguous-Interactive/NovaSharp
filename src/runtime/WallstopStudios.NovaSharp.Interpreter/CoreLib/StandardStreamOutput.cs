@@ -61,7 +61,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             script.ReleaseDeferredValueStackSlots();
-            StreamFileUserDataBase stderrFile = IoModule.GetStandardErrorFile(script);
+            StreamFileUserDataBase stderrFile = IoModule.GetErrorFile(script);
             if (stderrFile != null)
             {
                 if (flushPrompt)

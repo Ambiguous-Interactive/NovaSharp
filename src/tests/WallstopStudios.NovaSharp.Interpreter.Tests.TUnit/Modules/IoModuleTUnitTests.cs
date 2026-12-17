@@ -1805,6 +1805,8 @@ return summary
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
 
             await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
             await Assert
