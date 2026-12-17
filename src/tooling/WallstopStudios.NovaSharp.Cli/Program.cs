@@ -163,7 +163,7 @@ namespace WallstopStudios.NovaSharp.Cli
         private static bool ExecuteScriptMode(CliParseResult parseResult)
         {
             string resolvedScriptPath = ResolveScriptPath(parseResult.ScriptPath);
-            ScriptOptions options = new(Script.DefaultOptions);
+            ScriptOptions options = new(Script.DefaultOptions) { UseLuaErrorLocations = true };
 
             // Apply explicit version if provided; otherwise try to detect from mod.json
             if (parseResult.LuaVersion.HasValue)
@@ -188,7 +188,15 @@ namespace WallstopStudios.NovaSharp.Cli
                     script.CompatibilityProfile.GetFeatureSummary()
                 )
             );
-            script.DoFile(resolvedScriptPath);
+            try
+            {
+                script.DoFile(resolvedScriptPath);
+            }
+            catch (InterpreterException ex)
+            {
+                ReportScriptError(script, ex);
+            }
+
             return true;
         }
 
@@ -200,15 +208,29 @@ namespace WallstopStudios.NovaSharp.Cli
             ScriptOptions options = new(Script.DefaultOptions)
             {
                 CompatibilityVersion = luaVersion,
+                UseLuaErrorLocations = true,
             };
             Script script = new(CoreModulePresets.Complete, options);
 
-            foreach (string chunk in parseResult.InlineChunks)
+            try
             {
-                script.DoString(chunk);
+                foreach (string chunk in parseResult.InlineChunks)
+                {
+                    script.DoString(chunk);
+                }
+            }
+            catch (InterpreterException ex)
+            {
+                ReportScriptError(script, ex);
             }
 
             return true;
+        }
+
+        private static void ReportScriptError(Script script, InterpreterException exception)
+        {
+            ScriptErrorReporter.Report(Console.Error, script, exception);
+            Environment.ExitCode = 1;
         }
 
         /// <summary>

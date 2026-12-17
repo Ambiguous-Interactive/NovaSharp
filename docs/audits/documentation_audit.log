@@ -14,20 +14,20 @@ Found 228 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CompiledScript.cs
   - line 621: missing XML docs for `ExecuteValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/DebugModule.cs
-  - line 1663: missing XML docs for `Value`
-  - line 1668: missing XML docs for `Function`
-  - line 1669: missing XML docs for `Mask`
-  - line 1670: missing XML docs for `Count`
-  - line 1683: missing XML docs for `Upvalue`
-  - line 1685: missing XML docs for `ReferenceId`
-  - line 1687: missing XML docs for `ToString()`
-  - line 1698: missing XML docs for `Name`
-  - line 1700: missing XML docs for `Type`
-  - line 1702: missing XML docs for `TryIndex()`
-  - line 1714: missing XML docs for `SetIndex()`
-  - line 1725: missing XML docs for `AsString()`
-  - line 1735: missing XML docs for `TryMetaIndex()`
-  - line 1741: missing XML docs for `IsTypeCompatible()`
+  - line 1660: missing XML docs for `Value`
+  - line 1665: missing XML docs for `Function`
+  - line 1666: missing XML docs for `Mask`
+  - line 1667: missing XML docs for `Count`
+  - line 1680: missing XML docs for `Upvalue`
+  - line 1682: missing XML docs for `ReferenceId`
+  - line 1684: missing XML docs for `ToString()`
+  - line 1695: missing XML docs for `Name`
+  - line 1697: missing XML docs for `Type`
+  - line 1699: missing XML docs for `TryIndex()`
+  - line 1711: missing XML docs for `SetIndex()`
+  - line 1722: missing XML docs for `AsString()`
+  - line 1732: missing XML docs for `TryMetaIndex()`
+  - line 1738: missing XML docs for `IsTypeCompatible()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/RecordingReadStream.cs
   - line 608: missing XML docs for `BaseOffset`
   - line 610: missing XML docs for `Inner`
@@ -212,14 +212,14 @@ Found 228 undocumented public/internal type declarations.
   - line 96: missing XML docs for `Clone()`
   - line 313: missing XML docs for `EnterIsolationScope()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
-  - line 622: missing XML docs for `IsRenewingSandboxInstructionBudget`
-  - line 641: missing XML docs for `BeginDefaultOptionsScope()`
-  - line 771: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2650: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2653: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5219: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5227: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5354: missing XML docs for `Dispose()`
+  - line 623: missing XML docs for `IsRenewingSandboxInstructionBudget`
+  - line 642: missing XML docs for `BeginDefaultOptionsScope()`
+  - line 772: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
+  - line 2816: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2819: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5383: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5391: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5518: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

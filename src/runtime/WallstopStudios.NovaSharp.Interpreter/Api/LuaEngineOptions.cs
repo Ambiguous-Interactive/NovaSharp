@@ -101,7 +101,8 @@ namespace NovaSharp
 
         /// <summary>
         /// Gets or sets the stream that Lua reads as standard input (<c>io.stdin</c>,
-        /// <c>io.read</c>, and <c>loadfile</c> or <c>dofile</c> without a file name).
+        /// <c>io.read</c>, <c>debug.debug</c>, and <c>loadfile</c> or <c>dofile</c> without a
+        /// file name).
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> uses the platform's standard input. A non-null stream must be
@@ -127,9 +128,10 @@ namespace NovaSharp
         public Stream StandardOutput { get; set; }
 
         /// <summary>
-        /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c>, and
+        /// Gets or sets the stream that Lua writes as standard error (<c>io.stderr</c>,
         /// Lua 5.4+ <c>warn</c> output once a script enables it with <c>warn("@on")</c> and no
-        /// <c>_WARN</c> handler is set).
+        /// <c>_WARN</c> handler is set, NovaSharp compatibility diagnostics, and
+        /// <c>debug.debug</c> prompt and error output).
         /// </summary>
         /// <remarks>
         /// <see langword="null"/> uses the platform's standard error. A non-null stream must be

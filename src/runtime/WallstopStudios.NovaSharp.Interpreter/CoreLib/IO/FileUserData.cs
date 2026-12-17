@@ -27,6 +27,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             StreamWriter writer = (stream.CanWrite) ? new StreamWriter(stream, encoding) : null;
 
             Initialize(stream, reader, writer, isBinaryMode);
+            TrackOpenFile(script);
         }
     }
 }

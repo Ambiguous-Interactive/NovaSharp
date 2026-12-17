@@ -40,6 +40,92 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private const int BadFileDescriptorErrno = 9;
 
+        private Script _openFileScript;
+
+        /// <summary>
+        /// Gets or sets the next script-opened file in the intrusive tracking list.
+        /// </summary>
+        internal FileUserDataBase NextOpenFile { get; set; }
+
+        /// <summary>
+        /// Gets or sets the previous script-opened file in the intrusive tracking list.
+        /// </summary>
+        internal FileUserDataBase PreviousOpenFile { get; set; }
+
+        /// <summary>
+        /// Adds this script-owned file to the list closed when the engine is disposed.
+        /// </summary>
+        /// <param name="script">Script that owns the file handle.</param>
+        internal void TrackOpenFile(Script script)
+        {
+            _openFileScript = script;
+            script.RegisterOpenFile(this);
+        }
+
+        /// <summary>
+        /// Removes this handle from the script's open-file list, if it is tracked.
+        /// </summary>
+        internal void UntrackOpenFile()
+        {
+            Script script = _openFileScript;
+            if (script == null)
+            {
+                return;
+            }
+
+            _openFileScript = null;
+            script.UnregisterOpenFile(this);
+        }
+
+        /// <summary>
+        /// Closes this handle during engine disposal, ignoring stream failures like reference Lua
+        /// ignores errors when it closes its state.
+        /// </summary>
+        internal void CloseForEngineDisposal()
+        {
+            try
+            {
+                if (IsOpen())
+                {
+                    CloseCore();
+                }
+            }
+            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
+            {
+                // Reference Lua ignores file close failures while closing the state.
+            }
+            finally
+            {
+                UntrackOpenFile();
+            }
+        }
+
+        /// <summary>
+        /// Reads one line for <c>debug.debug</c>, returning <c>null</c> at end of input or on a
+        /// stream failure.
+        /// </summary>
+        /// <returns>The next line without its terminator, or <c>null</c>.</returns>
+        internal string ReadLineForDebug()
+        {
+            if (!IsOpen())
+            {
+                return null;
+            }
+
+            try
+            {
+                return ReadLine(false);
+            }
+            catch (ScriptRuntimeException)
+            {
+                return null;
+            }
+            catch (Exception ex) when (IsRecoverableIoException(ex))
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         /// Implements Lua's <c>file:read</c> and <c>io.read</c> (§6.8) as reference Lua's
         /// <c>g_read</c> does: each format reads one value, and reading stops at the first
@@ -590,6 +676,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             try
             {
                 string msg = CloseCore();
+                UntrackOpenFile();
                 return msg == null
                     ? LuaValue.True
                     : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));

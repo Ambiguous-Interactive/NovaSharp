@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 {
     using System;
+    using System.Diagnostics;
     using System.IO;
     using System.Runtime.CompilerServices;
     using System.Threading;
@@ -96,6 +97,63 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                         .ConfigureAwait(false);
                 })
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments("error('boom')", "{path}:1: boom")]
+        [global::TUnit.Core.Arguments("error({code = 7})", "(error object is a table value)")]
+        public async Task ScriptErrorReportsLuaMessageAndTracebackToStandardError(
+            string scriptSource,
+            string expectedMessage
+        )
+        {
+            using TempFileScope scriptScope = TempFileScope.Create(
+                namePrefix: "cli-error-",
+                extension: ".lua"
+            );
+            string scriptPath = scriptScope.FilePath;
+            await File.WriteAllTextAsync(scriptPath, scriptSource).ConfigureAwait(false);
+            string cliPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "WallstopStudios.NovaSharp.Cli.dll"
+            );
+            string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+            if (string.IsNullOrEmpty(dotnet))
+            {
+                dotnet = "dotnet";
+            }
+
+            ProcessStartInfo startInfo = new(dotnet)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            startInfo.ArgumentList.Add(cliPath);
+            startInfo.ArgumentList.Add("-v");
+            startInfo.ArgumentList.Add("5.4");
+            startInfo.ArgumentList.Add(scriptPath);
+
+            using Process process = Process.Start(startInfo);
+            Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+            Task<string> standardError = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            string error = await standardError.ConfigureAwait(false);
+            string output = await standardOutput.ConfigureAwait(false);
+
+            await Assert.That(process.ExitCode).IsEqualTo(1).ConfigureAwait(false);
+            string expectedError = expectedMessage.Replace(
+                "{path}",
+                Path.GetFullPath(scriptPath),
+                StringComparison.Ordinal
+            );
+            await Assert
+                .That(error)
+                .Contains(ScriptErrorReporter.ProgramName + ": " + expectedError)
+                .ConfigureAwait(false);
+            await Assert.That(error).Contains("stack traceback:").ConfigureAwait(false);
+            await Assert.That(error).Contains("in function 'error'").ConfigureAwait(false);
+            await Assert.That(output).DoesNotContain("Unhandled exception").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

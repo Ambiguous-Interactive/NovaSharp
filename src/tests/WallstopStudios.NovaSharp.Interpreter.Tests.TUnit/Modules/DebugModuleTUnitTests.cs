@@ -3,6 +3,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.IO;
+    using System.Text;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -1302,10 +1304,8 @@ return debug.getmetatable(target).marker, info.what
             await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
         }
 
-        // NOTE: Tests for the debug.debug REPL loop (interactive input) are skipped because
-        // using ReplInterpreter within a running script context triggers a VM state issue
-        // (ArgumentOutOfRangeException in ProcessingLoop). This pre-existing testing gap is
-        // tracked in docs/Testing.md. The DebugInput check and null-exits-loop paths are covered above.
+        // debug.debug executes statements and rejects bare expressions as syntax errors,
+        // matching reference Lua's statements-only debug command chunk.
 
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
@@ -1332,6 +1332,34 @@ return debug.getmetatable(target).marker, info.what
             script.DoString("debug.debug()");
 
             await Assert.That(capturedPrompt).IsEqualTo("lua_debug> ").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task DebugDebugErrorsWriteToStandardError(LuaCompatibilityVersion version)
+        {
+            using MemoryStream error = new();
+            List<string> printed = new();
+            Queue<string> commands = new();
+            commands.Enqueue("error('boom')");
+            ScriptOptions options = new()
+            {
+                CompatibilityVersion = version,
+                DebugInput = _ => commands.Count == 0 ? null : commands.Dequeue(),
+                DebugPrint = printed.Add,
+                Stderr = error,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+
+            script.DoString("debug.debug()");
+
+            string errorText = Encoding.UTF8.GetString(error.ToArray());
+            await Assert.That(errorText).Contains("boom").ConfigureAwait(false);
+            await Assert.That(printed.Count).IsZero().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

@@ -72,6 +72,15 @@ namespace NovaSharp
             _script.FacadeEngine = this;
             _globals = new LuaTable(_script, _script.Globals);
 
+            if (options.StandardInput != null)
+            {
+                _script.Options.DebugInput = prompt =>
+                {
+                    StandardStreamOutput.Write(_script, prompt);
+                    return _script.ReadDebugInputLine();
+                };
+            }
+
             if (options.Print == null && options.StandardOutput != null)
             {
                 // Reference Lua's print writes to stdout. Share io.stdout's handle so print and
@@ -438,19 +447,23 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Flushes Lua's standard output, standard error, and default output files, then
-        /// invalidates handles created by the engine. Host streams are not disposed.
+        /// Closes files a script opened, flushes Lua's standard output, standard error, and
+        /// default output files, then invalidates handles created by the engine. Host streams
+        /// are not disposed.
         /// </summary>
         /// <remarks>
-        /// A host stream that fails or was already disposed does not stop the other outputs, and
-        /// its failure is ignored, as the C runtime ignores flush failures when reference Lua
-        /// exits. A script that must observe them calls <c>io.flush()</c> or
+        /// Closing script-opened files flushes their buffered output and releases their handles,
+        /// as reference Lua closes open files when it closes its state. A host stream that fails
+        /// or was already disposed does not stop the other handles, and its failure is ignored,
+        /// as the C runtime ignores close and flush failures when reference Lua exits. A script
+        /// that must observe them calls <c>file:close()</c>, <c>io.flush()</c>, or
         /// <c>file:flush()</c> first. A second call does nothing.
         /// </remarks>
         public void Dispose()
         {
             if (_script.InvalidateFacadeLifetime())
             {
+                _script.CloseOpenFiles();
                 IoModule.FlushOutputFiles(_script);
             }
         }

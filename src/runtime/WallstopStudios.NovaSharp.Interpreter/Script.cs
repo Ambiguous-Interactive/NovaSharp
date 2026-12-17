@@ -72,6 +72,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private readonly Sandboxing.AllocationTracker _allocationTracker;
         private readonly Execution.ScriptCompilationCache _compilationCache;
         private int _facadeLifetimeInvalidated;
+        private CoreLib.IO.FileUserDataBase _openFilesHead;
         private bool _bit32CompatibilityWarningEmitted;
         private bool _warningOutputEnabled;
         private static ScriptGlobalOptions GlobalOptionsSnapshot;
@@ -801,6 +802,171 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             _compilationCache?.Clear();
             return true;
+        }
+
+        /// <summary>
+        /// Adds a script-opened file to the intrusive list that engine disposal closes.
+        /// </summary>
+        /// <param name="file">File handle opened by this script.</param>
+        internal void RegisterOpenFile(CoreLib.IO.FileUserDataBase file)
+        {
+            file.PreviousOpenFile = null;
+            file.NextOpenFile = _openFilesHead;
+            if (_openFilesHead != null)
+            {
+                _openFilesHead.PreviousOpenFile = file;
+            }
+
+            _openFilesHead = file;
+        }
+
+        /// <summary>
+        /// Removes a file handle from the list of script-opened files.
+        /// </summary>
+        /// <param name="file">File handle that closed or is being removed.</param>
+        internal void UnregisterOpenFile(CoreLib.IO.FileUserDataBase file)
+        {
+            CoreLib.IO.FileUserDataBase previous = file.PreviousOpenFile;
+            CoreLib.IO.FileUserDataBase next = file.NextOpenFile;
+            if (previous != null)
+            {
+                previous.NextOpenFile = next;
+            }
+            else if (ReferenceEquals(_openFilesHead, file))
+            {
+                _openFilesHead = next;
+            }
+
+            if (next != null)
+            {
+                next.PreviousOpenFile = previous;
+            }
+
+            file.PreviousOpenFile = null;
+            file.NextOpenFile = null;
+        }
+
+        /// <summary>
+        /// Gets the number of script-opened file handles that are still tracked.
+        /// </summary>
+        internal int OpenFileCount
+        {
+            get
+            {
+                int count = 0;
+                for (
+                    CoreLib.IO.FileUserDataBase file = _openFilesHead;
+                    file != null;
+                    file = file.NextOpenFile
+                )
+                {
+                    count++;
+                }
+
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Closes every file handle this script opened, flushing buffered output as reference
+        /// Lua does when it closes the state. Host-supplied standard streams are not tracked and
+        /// stay open; stream failures are ignored.
+        /// </summary>
+        internal void CloseOpenFiles()
+        {
+            while (_openFilesHead != null)
+            {
+                CoreLib.IO.FileUserDataBase file = _openFilesHead;
+                try
+                {
+                    file.CloseForEngineDisposal();
+                }
+                finally
+                {
+                    UnregisterOpenFile(file);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads one line for <c>debug.debug</c> from the script's standard input handle.
+        /// </summary>
+        /// <returns>The next line without its terminator, or <c>null</c> at end of input.</returns>
+        internal string ReadDebugInputLine()
+        {
+            CoreLib.IO.FileUserDataBase input = IoModule.GetStandardInputFile(this);
+            if (input != null)
+            {
+                return input.ReadLineForDebug();
+            }
+
+            Stream stdin = Options.Stdin;
+            if (stdin == null)
+            {
+                try
+                {
+                    stdin = GlobalOptions.Platform.GetStandardStream(StandardFileType.StdIn);
+                }
+                catch (NotImplementedException)
+                {
+                    stdin = null;
+                }
+            }
+
+            if (stdin == null)
+            {
+                return null;
+            }
+
+            return ReadUnbufferedDebugLine(stdin);
+        }
+
+        private static string ReadUnbufferedDebugLine(Stream stream)
+        {
+            using MemoryStream buffer = new();
+            while (true)
+            {
+                int value;
+                try
+                {
+                    value = stream.ReadByte();
+                }
+                catch (Exception ex)
+                    when (ex is IOException
+                        || ex is ObjectDisposedException
+                        || ex is NotSupportedException
+                        || ex is UnauthorizedAccessException
+                    )
+                {
+                    return null;
+                }
+
+                if (value < 0)
+                {
+                    if (buffer.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    break;
+                }
+
+                if (value == '\n')
+                {
+                    break;
+                }
+
+                buffer.WriteByte((byte)value);
+            }
+
+            byte[] bytes = buffer.ToArray();
+            int length = bytes.Length;
+            if (length > 0 && bytes[length - 1] == '\r')
+            {
+                length--;
+            }
+
+            return System.Text.Encoding.UTF8.GetString(bytes, 0, length);
         }
 
         /// <summary>
@@ -5060,9 +5226,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             );
             string message = sb.ToString();
 
-            Action<string> sink = Options.DebugPrint ?? Script.GlobalOptions.Platform.DefaultPrint;
-            ReleaseDeferredValueStackSlots();
-            sink(message);
+            StandardStreamOutput.WriteLine(this, message);
 
             _bit32CompatibilityWarningEmitted = true;
         }

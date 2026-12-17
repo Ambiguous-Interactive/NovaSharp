@@ -1453,23 +1453,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 script.CallLibraryValues(warnHandler, LuaValue.NewString(payload));
             }
-            else if (script.Options.Stderr != null)
-            {
-                script.ReleaseDeferredValueStackSlots();
-                using StreamWriter writer = new(
-                    script.Options.Stderr,
-                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                    bufferSize: 1024,
-                    leaveOpen: true
-                );
-                writer.Write("Lua warning: ");
-                writer.WriteLine(payload);
-            }
             else
             {
-                script.ReleaseDeferredValueStackSlots();
-                Console.Error.Write("Lua warning: ");
-                Console.Error.WriteLine(payload);
+                StandardStreamOutput.WriteLine(script, "Lua warning: " + payload);
             }
 
             return LuaValue.Nil;
