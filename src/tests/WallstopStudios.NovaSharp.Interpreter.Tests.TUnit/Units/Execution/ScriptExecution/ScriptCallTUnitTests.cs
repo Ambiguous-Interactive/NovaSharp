@@ -62,10 +62,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         {
             Script script = new(version, CoreModulePresets.Complete);
 
-            ArgumentException exception = ExpectException<ArgumentException>(() =>
+            ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 script.CallValues(LuaValue.Nil)
             );
-            await Assert.That(exception.Message).Contains("not a function");
+            await Assert.That(exception.Message).Contains("attempt to call a nil value");
         }
 
         [global::TUnit.Core.Test]
@@ -121,10 +121,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue notCallable = LuaValue.NewString("nope");
 
-            ArgumentException exception = ExpectException<ArgumentException>(() =>
+            ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 script.CallValues(notCallable)
             );
-            await Assert.That(exception.Message).Contains("has no __call metamethod");
+            await Assert.That(exception.Message).Contains("attempt to call a string value");
         }
 
         [global::TUnit.Core.Test]
@@ -296,10 +296,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         {
             Script script = new(version, CoreModulePresets.Complete);
 
-            ArgumentException exception = ExpectException<ArgumentException>(() =>
+            ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 script.Call((object)"not callable")
             );
-            await Assert.That(exception.Message).Contains("__call metamethod");
+            await Assert.That(exception.Message).Contains("attempt to call a string value");
         }
 
         [global::TUnit.Core.Test]
@@ -312,10 +312,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         {
             Script script = new(version, CoreModulePresets.Complete);
 
-            ArgumentException exception = ExpectException<ArgumentException>(() =>
+            ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 script.Call((object)null)
             );
-            await Assert.That(exception.Message).Contains("__call metamethod");
+            await Assert.That(exception.Message).Contains("attempt to call a nil value");
         }
 
         [global::TUnit.Core.Test]

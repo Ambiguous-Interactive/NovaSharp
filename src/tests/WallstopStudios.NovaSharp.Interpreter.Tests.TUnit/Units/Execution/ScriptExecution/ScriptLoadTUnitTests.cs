@@ -476,11 +476,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         {
             Script script = new(version);
 
-            ArgumentException exception = ExpectException<ArgumentException>(() =>
+            ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
                 script.CallValues(LuaValue.NewString("nope"))
             );
 
-            await Assert.That(exception.Message).Contains("has no __call metamethod");
+            await Assert.That(exception.Message).Contains("attempt to call a string value");
         }
 
         [global::TUnit.Core.Test]

@@ -1797,7 +1797,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaValue second = boundCallable.ExecuteValues(LuaValue.FromNumber(10));
 
             meta.Set("__call", LuaValue.Nil);
-            ArgumentException removedException = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException removedException = Assert.Throws<ScriptRuntimeException>(() =>
                 boundCallable.ExecuteValues(LuaValue.FromNumber(10))
             );
 
@@ -1805,7 +1805,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(second.Number).IsEqualTo(30d).ConfigureAwait(false);
             await Assert
                 .That(removedException.Message)
-                .Contains("__call metamethod")
+                .Contains("attempt to call a table value")
                 .ConfigureAwait(false);
         }
 

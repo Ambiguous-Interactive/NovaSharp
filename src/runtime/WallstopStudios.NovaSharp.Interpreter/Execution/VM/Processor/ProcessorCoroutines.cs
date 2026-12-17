@@ -377,6 +377,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private LuaValue ResumeCoroutine(in ClrCallArguments args)
         {
+            EnterSynchronousEntry();
             bool entered = false;
             bool executionStarted = false;
 
@@ -598,6 +599,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     LeaveProcessor();
                 }
+
+                LeaveSynchronousEntry();
             }
         }
 

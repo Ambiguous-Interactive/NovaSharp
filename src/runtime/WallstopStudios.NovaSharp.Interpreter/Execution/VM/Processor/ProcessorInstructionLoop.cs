@@ -1654,7 +1654,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     if (messageHandler.Type == DataType.Function)
                     {
-                        ret = Call(messageHandler, args);
+                        bool relaxedSynchronousDepth = RelaxSynchronousEntryDepthForErrorHandler();
+                        try
+                        {
+                            ret = Call(messageHandler, args);
+                        }
+                        finally
+                        {
+                            RestoreSynchronousEntryDepthAfterErrorHandler(relaxedSynchronousDepth);
+                        }
                     }
                     else if (messageHandler.Type == DataType.ClrFunction)
                     {
@@ -4362,6 +4370,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     tcd = composed;
                 }
 
+                int valueStackBaseline = _valueStack.Count;
+                int executionStackDepth = _executionStack.Count;
                 _valueStack.Push(tcd.Function);
 
                 ReadOnlySpan<LuaValue> tailArgs = tcd.ArgsSpan;
@@ -4370,20 +4380,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _valueStack.Push(tailArgs[ii]);
                 }
 
-                return InternalExecCall(
-                    tailArgs.Length,
-                    instructionPtr,
-                    tcd.ErrorHandler,
-                    tcd.Continuation,
-                    false,
-                    null,
-                    tcd.ErrorHandlerBeforeUnwindValue,
-                    tcd.HasErrorHandlerBeforeUnwind,
-                    allowTailCallFrameReuse,
-                    returnFlags,
-                    discardResult,
-                    tcd.CannotYield
-                );
+                try
+                {
+                    return InternalExecCall(
+                        tailArgs.Length,
+                        instructionPtr,
+                        tcd.ErrorHandler,
+                        tcd.Continuation,
+                        false,
+                        null,
+                        tcd.ErrorHandlerBeforeUnwindValue,
+                        tcd.HasErrorHandlerBeforeUnwind,
+                        allowTailCallFrameReuse,
+                        returnFlags,
+                        discardResult,
+                        tcd.CannotYield
+                    );
+                }
+                catch (ScriptRuntimeException exception)
+                    when (tcd.ErrorHandler != null && _executionStack.Count == executionStackDepth)
+                {
+                    // A tail-call target can fail before any frame owns the request's error
+                    // handler (for example a non-callable __tostring). Restore the value stack
+                    // and route the failure through the protected call's handler here so pcall
+                    // still catches it.
+                    _valueStack.CropAtCount(valueStackBaseline);
+                    _valueStack.ClearDeadRange();
+                    return HandleTailCallDispatchError(
+                        exception,
+                        instructionPtr,
+                        returnFlags,
+                        tcd.ErrorHandler
+                    );
+                }
             }
             else if (tail.Type == DataType.YieldRequest)
             {
@@ -4397,6 +4426,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if ((returnFlags & CallStackItemFlags.SingleOperatorResult) != 0)
             {
                 _valueStack.Set(0, AdjustCallResult(tail, returnFlags));
+            }
+
+            return instructionPtr;
+        }
+
+        private int HandleTailCallDispatchError(
+            ScriptRuntimeException exception,
+            int instructionPtr,
+            CallStackItemFlags returnFlags,
+            CallbackFunction errorHandler
+        )
+        {
+            LuaCompatibilityVersion errorVersion = LuaVersionDefaults.Resolve(
+                _script.CompatibilityVersion
+            );
+            SourceRef sourceRef = GetCurrentSourceRef(instructionPtr);
+            using (
+                PooledResource<LuaValue[]> pooled = DynValueArrayPool.Get(
+                    1,
+                    out LuaValue[] callbackArgs
+                )
+            )
+            {
+                callbackArgs[0] = exception.GetCaughtErrorObject(errorVersion);
+                ReleaseDeferredValueStackSlots();
+                LuaValue handled = errorHandler.Invoke(
+                    new ScriptExecutionContext(this, errorHandler, sourceRef),
+                    callbackArgs
+                );
+                _valueStack.Push(AdjustCallResult(handled, returnFlags));
             }
 
             return instructionPtr;
