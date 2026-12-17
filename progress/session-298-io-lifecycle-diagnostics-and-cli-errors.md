@@ -108,6 +108,11 @@ dependency changed.
   `DebugDebugWritesPromptToStandardErrorWithoutStandardInput`.
 - CLI error formatting honors `__tostring` for Lua 5.2+ error objects and the
   Lua 5.1 non-string wording; the process test covers a custom `__tostring`.
+- Diagnostic writes bypass the text-mode newline translation that already
+  receives `Environment.NewLine` text, avoiding doubled line endings on Windows.
+- Marked the GC-sensitive `HostCallbackReleasesDeferredValueStackSlots` test
+  `[NotInParallel]` so Windows test scheduling cannot contend with its
+  `GC.Collect` checks.
 
 ## Residual
 

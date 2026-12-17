@@ -151,6 +151,7 @@ return boom(6)"
         }
 
         [Test]
+        [NotInParallel]
         [AllLuaVersions]
         public async Task HostCallbackReleasesDeferredValueStackSlots(
             LuaCompatibilityVersion version

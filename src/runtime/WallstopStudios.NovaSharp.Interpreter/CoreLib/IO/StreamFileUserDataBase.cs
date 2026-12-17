@@ -888,6 +888,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         protected override void Write(string value)
         {
+            WriteText(value, translateNewlines: true);
+        }
+
+        private void WriteText(string value, bool translateNewlines)
+        {
             CheckFileIsNotClosed();
             string textToWrite = value;
 
@@ -905,7 +910,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
             }
 
-            if (!_isBinaryMode && value != null && Environment.NewLine != "\n" && containsLineFeed)
+            if (
+                translateNewlines
+                && !_isBinaryMode
+                && value != null
+                && Environment.NewLine != "\n"
+                && containsLineFeed
+            )
             {
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
@@ -992,7 +1003,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             try
             {
-                Write(text);
+                WriteText(text, translateNewlines: false);
             }
             catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
             {
