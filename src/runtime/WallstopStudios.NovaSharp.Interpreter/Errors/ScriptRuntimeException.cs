@@ -55,7 +55,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
                 return _errorValue;
             }
 
-            return LuaValue.NewString(DecoratedMessage ?? Message ?? string.Empty);
+            return LuaValue.NewString(LuaDecoratedMessage ?? Message ?? string.Empty);
         }
 
         /// <summary>
@@ -542,6 +542,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
         public static ScriptRuntimeException StackOverflow()
         {
             return new ScriptRuntimeException("stack overflow");
+        }
+
+        /// <summary>
+        /// Creates the Lua "C stack overflow" error raised when synchronous CLR-to-Lua
+        /// re-entry nesting passes the host-safe ceiling.
+        /// </summary>
+        /// <returns>
+        /// The exception to be raised.
+        /// </returns>
+        public static ScriptRuntimeException CStackOverflow()
+        {
+            return new ScriptRuntimeException("C stack overflow") { DoNotDecorateMessage = true };
         }
 
         /// <summary>

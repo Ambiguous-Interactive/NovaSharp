@@ -563,9 +563,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
             List<ModuleMethodRegistration> methodActions = new();
             MethodInfo[] methods = Framework.Do.GetMethods(t);
+            string[][] selectedNames = null;
             if (Framework.Do.GetAssembly(t) == Framework.Do.GetAssembly(typeof(ModuleRegister)))
             {
-                methods = SelectPreferredBuiltInModuleMethods(methods);
+                methods = SelectPreferredBuiltInModuleMethods(methods, out selectedNames);
             }
 
             for (int i = 0; i < methods.Length; i++)
@@ -612,12 +613,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                         func = CreateLegacyCallback(mi);
                     }
 
+                    string[] names = selectedNames != null ? selectedNames[i] : null;
+                    if (names == null)
+                    {
+                        names = GetModuleNames(attr, mi.Name);
+                    }
+
                     methodActions.Add(
                         new ModuleMethodRegistration(
                             ModuleRegistrationActionKind.Callback,
                             mi,
                             compatibility,
-                            GetModuleNames(attr, mi.Name),
+                            names,
                             func,
                             viewFunc,
                             viewNoContextFunc,
@@ -727,6 +734,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// <param name="methods">The reflected built-in module methods to filter.</param>
         /// <returns>The methods that should be registered for the built-in module.</returns>
         internal static MethodInfo[] SelectPreferredBuiltInModuleMethods(MethodInfo[] methods)
+        {
+            return SelectPreferredBuiltInModuleMethods(methods, out _);
+        }
+
+        private static MethodInfo[] SelectPreferredBuiltInModuleMethods(
+            MethodInfo[] methods,
+            out string[][] selectedNames
+        )
         {
             int count = methods.Length;
             bool[] processed = new bool[count];
@@ -839,16 +854,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 }
             }
 
-            List<MethodInfo> selected = new(count);
+            int selectedCount = 0;
             for (int i = 0; i < count; i++)
             {
                 if (!excluded[i])
                 {
-                    selected.Add(methods[i]);
+                    selectedCount++;
                 }
             }
 
-            return selected.ToArray();
+            MethodInfo[] selected = new MethodInfo[selectedCount];
+            string[][] selectedNameTable = new string[selectedCount][];
+            int selectedIndex = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (!excluded[i])
+                {
+                    selected[selectedIndex] = methods[i];
+                    selectedNameTable[selectedIndex] = namesByMethod[i];
+                    selectedIndex++;
+                }
+            }
+
+            selectedNames = selectedNameTable;
+            return selected;
         }
 
         private static bool IsSameBuiltInCallbackGroup(
@@ -1112,54 +1141,70 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
         private static string[] GetModuleNameVariants(string explicitName, string memberName)
         {
-            HashSet<string> names = new(StringComparer.Ordinal);
-
-            void AddCandidate(string candidate)
-            {
-                if (!string.IsNullOrEmpty(candidate))
-                {
-                    names.Add(candidate);
-                }
-            }
-
-            AddCandidate(explicitName);
-            AddCandidate(memberName);
+            string[] buffer = new string[8];
+            int count = 0;
+            AddNameVariant(buffer, ref count, explicitName);
+            AddNameVariant(buffer, ref count, memberName);
 
             if (!string.IsNullOrEmpty(memberName))
             {
                 string normalized = DescriptorHelpers.NormalizeUppercaseRuns(memberName);
-                AddCandidate(normalized);
+                AddNameVariant(buffer, ref count, normalized);
 
-                if (memberName.Length > 0)
+                string lowerFirst = char.ToLowerInvariant(memberName[0]) + memberName.Substring(1);
+                AddNameVariant(buffer, ref count, lowerFirst);
+
+                if (!string.IsNullOrEmpty(normalized))
                 {
-                    string lowerFirst =
-                        char.ToLowerInvariant(memberName[0]) + memberName.Substring(1);
-                    AddCandidate(lowerFirst);
-
                     string normalizedLowerFirst =
                         char.ToLowerInvariant(normalized[0]) + normalized.Substring(1);
-                    AddCandidate(normalizedLowerFirst);
+                    AddNameVariant(buffer, ref count, normalizedLowerFirst);
                 }
 
-                AddCandidate(InvariantString.ToLowerInvariantIfNeeded(memberName));
+                AddNameVariant(
+                    buffer,
+                    ref count,
+                    InvariantString.ToLowerInvariantIfNeeded(memberName)
+                );
             }
 
             if (!string.IsNullOrEmpty(explicitName) && explicitName != memberName)
             {
                 string normalizedExplicit = DescriptorHelpers.NormalizeUppercaseRuns(explicitName);
-                AddCandidate(normalizedExplicit);
+                AddNameVariant(buffer, ref count, normalizedExplicit);
 
-                if (explicitName.Length > 0)
+                string lowerFirstExplicit =
+                    char.ToLowerInvariant(explicitName[0]) + explicitName.Substring(1);
+                AddNameVariant(buffer, ref count, lowerFirstExplicit);
+            }
+
+            if (count == buffer.Length)
+            {
+                return buffer;
+            }
+
+            string[] result = new string[count];
+            Array.Copy(buffer, result, count);
+            return result;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void AddNameVariant(string[] buffer, ref int count, string candidate)
+        {
+            if (string.IsNullOrEmpty(candidate))
+            {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (string.Equals(buffer[i], candidate, StringComparison.Ordinal))
                 {
-                    string lowerFirstExplicit =
-                        char.ToLowerInvariant(explicitName[0]) + explicitName.Substring(1);
-                    AddCandidate(lowerFirstExplicit);
+                    return;
                 }
             }
 
-            string[] result = new string[names.Count];
-            names.CopyTo(result);
-            return result;
+            buffer[count++] = candidate;
         }
 
         private static bool IsMemberCompatible(

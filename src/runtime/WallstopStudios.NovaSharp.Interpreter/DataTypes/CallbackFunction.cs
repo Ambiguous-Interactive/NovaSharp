@@ -372,6 +372,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with one fixed argument.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg,

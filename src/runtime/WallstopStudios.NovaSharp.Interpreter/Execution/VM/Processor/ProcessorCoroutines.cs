@@ -332,7 +332,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
         /// call result would have had, borrowing processor-owned storage for the common arities.
         /// </summary>
-        private void PushResumeArguments(ClrCallArguments args)
+        private void PushResumeArguments(in ClrCallArguments args)
         {
             int count = args.Count;
             if (count == 0)
@@ -375,8 +375,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _valueStack.Push(args.ToTuple());
         }
 
-        private LuaValue ResumeCoroutine(ClrCallArguments args)
+        private LuaValue ResumeCoroutine(in ClrCallArguments args)
         {
+            EnterSynchronousEntry();
             bool entered = false;
             bool executionStarted = false;
 
@@ -579,24 +580,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                if (entered)
+                try
                 {
-                    // A suspended or dead coroutine is not covered by the main processor's
-                    // execution boundary, and either state can outlive the host call. Release
-                    // the temporaries its calls cropped before it can sit idle.
-                    if (_state != CoroutineState.Running)
+                    if (entered)
                     {
-                        _valueStack.ClearDeadRange();
-                    }
+                        // A suspended or dead coroutine is not covered by the main processor's
+                        // execution boundary, and either state can outlive the host call. Release
+                        // the temporaries its calls cropped before it can sit idle.
+                        if (_state != CoroutineState.Running)
+                        {
+                            _valueStack.ClearDeadRange();
+                        }
 
-                    if (_state == CoroutineState.Dead)
-                    {
-                        // Finished coroutine handles can stay reachable in game code; return spare
-                        // frames to the shared pool instead of retaining them on a dead processor.
-                        DrainHeldCallFrameCache();
-                    }
+                        if (_state == CoroutineState.Dead)
+                        {
+                            // Finished coroutine handles can stay reachable in game code; return spare
+                            // frames to the shared pool instead of retaining them on a dead processor.
+                            DrainHeldCallFrameCache();
+                        }
 
-                    LeaveProcessor();
+                        LeaveProcessor();
+                    }
+                }
+                finally
+                {
+                    LeaveSynchronousEntry();
                 }
             }
         }

@@ -578,7 +578,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return new WatchItem()
                 {
                     IsError = true,
-                    Value = LuaValue.NewString(ex.DecoratedMessage ?? ex.Message),
+                    Value = LuaValue.NewString(ex.LuaDecoratedMessage ?? ex.Message),
                     Name = dynExpr.ExpressionCode,
                 };
             }

@@ -26,6 +26,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
+
+        // Synchronous CLR-to-Lua entries share one thread-wide stack budget so nested calls
+        // across Script instances cannot bypass the ceiling and overflow the host stack.
+        [ThreadStatic]
+        private static int SynchronousEntryDepth;
+
+        [ThreadStatic]
+        private static bool ErrorHandlerSlotInUse;
+
+        // Reference Lua caps nested C calls at LUAI_MAXCCALLS (200). Managed frames and
+        // exception dispatch per synchronous CLR-to-Lua entry are larger, so 23 is the measured
+        // ceiling (24 while an error message handler reserves one callback slot) that leaves
+        // headroom on a 1 MiB thread stack (Unity's main thread) across string.format,
+        // table.sort, gsub, and xpcall re-entry while preserving the 17-module require chain.
+        private const int MaxSynchronousEntryDepth = 23;
+        private const int ErrorHandlerCallbackReserve = 1;
         private const int MaxRetainedCallFrames = 32;
         private const int CallFrameCacheIdle = 0;
         private const int CallFrameCacheExecuting = 1;
@@ -546,6 +562,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.CallChunkCore(entryPointAddress, closureScope, hasFunction, function);
             }
 
+            bool isOutermostEntry = SynchronousEntryDepth == 0;
+            EnterSynchronousEntry();
             bool entered = false;
             try
             {
@@ -585,11 +603,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _pendingResumeAbort = selfCloseException;
                 throw;
             }
+            catch (InterpreterException ex) when (isOutermostEntry)
+            {
+                ex.AppendCompatibilityContext(_script);
+                throw;
+            }
             finally
             {
-                if (entered)
+                try
                 {
-                    LeaveProcessor();
+                    if (entered)
+                    {
+                        LeaveProcessor();
+                    }
+                }
+                finally
+                {
+                    LeaveSynchronousEntry();
                 }
             }
         }
@@ -715,9 +745,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Enters a synchronous CLR-to-Lua boundary, enforcing the reference-compatible
+        /// C-stack ceiling so deep callback re-entry raises a catchable Lua error instead of
+        /// exhausting the host stack.
+        /// </summary>
+        private static void EnterSynchronousEntry()
+        {
+            int limit = ErrorHandlerSlotInUse
+                ? MaxSynchronousEntryDepth + ErrorHandlerCallbackReserve
+                : MaxSynchronousEntryDepth;
+            if (SynchronousEntryDepth >= limit)
+            {
+                throw ScriptRuntimeException.CStackOverflow();
+            }
+
+            SynchronousEntryDepth++;
+        }
+
+        private static void LeaveSynchronousEntry()
+        {
+            SynchronousEntryDepth--;
+        }
+
+        internal static bool IsOutermostSynchronousEntry => SynchronousEntryDepth == 0;
+
+        /// <summary>
+        /// Error message handlers run while the failing nested entry is still at the ceiling.
+        /// Reuse that entry's slot once so the handler can run under the reference before-unwind
+        /// semantics without allowing further nested handler recursion past the ceiling.
+        /// </summary>
+        private static bool RelaxSynchronousEntryDepthForErrorHandler()
+        {
+            if (SynchronousEntryDepth < MaxSynchronousEntryDepth || ErrorHandlerSlotInUse)
+            {
+                return false;
+            }
+
+            ErrorHandlerSlotInUse = true;
+            SynchronousEntryDepth--;
+            return true;
+        }
+
+        private static void RestoreSynchronousEntryDepthAfterErrorHandler(bool relaxed)
+        {
+            if (relaxed)
+            {
+                ErrorHandlerSlotInUse = false;
+                SynchronousEntryDepth++;
+            }
+        }
+
         private LuaValue Call(
             LuaValue function,
-            ClrCallArguments args,
+            in ClrCallArguments args,
             SourceRef callingSource = null,
             bool reuseInstructionBudget = false
         )
@@ -728,6 +809,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.Call(function, args, callingSource, reuseInstructionBudget);
             }
 
+            bool isOutermostEntry = SynchronousEntryDepth == 0;
+            EnterSynchronousEntry();
             bool entered = false;
             try
             {
@@ -775,11 +858,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _pendingResumeAbort = selfCloseException;
                 throw;
             }
+            catch (InterpreterException ex) when (isOutermostEntry)
+            {
+                ex.AppendCompatibilityContext(_script);
+                throw;
+            }
             finally
             {
-                if (entered)
+                try
                 {
-                    LeaveProcessor();
+                    if (entered)
+                    {
+                        LeaveProcessor();
+                    }
+                }
+                finally
+                {
+                    LeaveSynchronousEntry();
                 }
             }
         }
@@ -808,7 +903,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int PushClrToScriptStackFrame(
             CallStackItemFlags Flags,
             LuaValue function,
-            ClrCallArguments args
+            in ClrCallArguments args
         )
         {
             return PushClrToScriptStackFrameCore(Flags, hasFunction: true, function, args);
@@ -817,7 +912,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Pushes a CLR-to-script frame when the function is already at the top of the value stack.
         /// </summary>
-        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, ClrCallArguments args)
+        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, in ClrCallArguments args)
         {
             return PushClrToScriptStackFrameCore(Flags, hasFunction: false, LuaValue.Nil, args);
         }
@@ -826,7 +921,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallStackItemFlags Flags,
             bool hasFunction,
             LuaValue function,
-            ClrCallArguments args
+            in ClrCallArguments args
         )
         {
             // This entry setup runs outside the instruction loop's unwind, so a stack overflow thrown here
@@ -904,7 +999,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int PushAdjustedArguments(ClrCallArguments args)
+        private int PushAdjustedArguments(in ClrCallArguments args)
         {
             int count = args.Count;
             if (count == 0)

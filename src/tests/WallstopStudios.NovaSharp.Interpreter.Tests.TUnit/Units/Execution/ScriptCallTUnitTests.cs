@@ -66,11 +66,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             Script script = new(version, CoreModulePresets.Complete);
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.CallValues(LuaValue.Nil)
             );
 
-            await Assert.That(exception.Message).Contains("not a function").ConfigureAwait(false);
+            await Assert
+                .That(exception.Message)
+                .Contains("attempt to call a nil value")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -1304,11 +1307,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             target.MetaTable = targetMeta;
             proxy.MetaTable = proxyMeta;
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.CallValues(LuaValue.NewTable(target))
             );
 
-            await Assert.That(exception.Message).Contains("__call").ConfigureAwait(false);
+            await Assert
+                .That(exception.Message)
+                .Contains("attempt to call a table value")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -1337,11 +1343,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 LuaValue.NewString("unexpected")
             );
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 CallLegacyCallbackWithSequentialArguments(script, target, arity)
             );
 
-            await Assert.That(exception.Message).Contains("__call").ConfigureAwait(false);
+            await Assert
+                .That(exception.Message)
+                .Contains("attempt to call a table value")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -2748,11 +2757,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             );
             LuaValue[] args = CreateSequentialArguments(5);
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.Call(target, args.AsSpan())
             );
 
-            await Assert.That(exception.Message).Contains("__call").ConfigureAwait(false);
+            await Assert
+                .That(exception.Message)
+                .Contains("attempt to call a table value")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -2783,13 +2795,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             Script script = new(version, CoreModulePresets.Complete);
             LuaValue notCallable = LuaValue.NewString("nope");
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.CallValues(notCallable)
             );
 
             await Assert
                 .That(exception.Message)
-                .Contains("has no __call metamethod")
+                .Contains("attempt to call a string value")
                 .ConfigureAwait(false);
         }
 
@@ -3275,13 +3287,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             Script script = new(version, CoreModulePresets.Complete);
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.Call((object)"not callable")
             );
 
             await Assert
                 .That(exception.Message)
-                .Contains("__call metamethod")
+                .Contains("attempt to call a string value")
                 .ConfigureAwait(false);
         }
 
@@ -3295,13 +3307,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             Script script = new(version, CoreModulePresets.Complete);
 
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.Call((object)null)
             );
 
             await Assert
                 .That(exception.Message)
-                .Contains("__call metamethod")
+                .Contains("attempt to call a nil value")
                 .ConfigureAwait(false);
         }
 

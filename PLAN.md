@@ -23,11 +23,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–293 closed integer, dispatch, flat-fetch, debugger, helper,
-   table, registration, and deferred value-stack release work (evidence in
-   `progress/`). Next: loop/arithmetic helpers in
-   [#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438) and
-   flat growth in [#434](https://github.com/Ambiguous-Interactive/NovaSharp/issues/434).
+   Sessions 283–297 closed integer, dispatch, flat-fetch, debugger, helper,
+   table, registration, call-path, startup-normalization, deferred value-stack
+   release, and callback re-entry safety work (evidence in `progress/`). Next:
+   `ExecForLoop`/switch-table probes ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438)),
+   flat growth ([#434](https://github.com/Ambiguous-Interactive/NovaSharp/issues/434)),
+   and re-entry frame reduction ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445)).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
@@ -45,8 +46,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    then close the remaining
    [coroutine-close audit cases](https://github.com/Ambiguous-Interactive/NovaSharp/issues/229).
 1. Fix the session 267 parity bugs, worst first: [`io.open` append and update modes](https://github.com/Ambiguous-Interactive/NovaSharp/issues/362),
-   [closing to-be-closed locals on backward `goto`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/322), the [CLI abort](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374), and the `__tostring` crashes past `pcall` ([#392](https://github.com/Ambiguous-Interactive/NovaSharp/issues/392), [#393](https://github.com/Ambiguous-Interactive/NovaSharp/issues/393));
-   then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367), [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373), [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377)–[#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381)), [`string.format('%p')`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391), [numeral strings as number arguments](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395), and the [5.1 pattern depth limit](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376).
+   [closing to-be-closed locals on backward `goto`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/322), and the [CLI abort](https://github.com/Ambiguous-Interactive/NovaSharp/issues/374);
+   then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367), [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373), [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377)–[#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381), [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446)), [`string.format('%p')`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391), [numeral strings as number arguments](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395), and the [5.1 pattern depth limit](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376).
 1. A1d: measure remaining `LuaValue` copy sites and `in`/`ref` call-site changes;
    retain only demonstrated wins. The 24-byte value layout landed in session 256.
 1. A2: pack instructions and constants into contiguous chunk storage, version the

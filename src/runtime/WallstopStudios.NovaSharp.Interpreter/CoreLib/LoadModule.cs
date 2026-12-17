@@ -657,7 +657,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return string.Empty;
             }
 
-            return ex.DecoratedMessage ?? ex.Message;
+            return ex.LuaDecoratedMessage ?? ex.Message;
         }
 
         /// <summary>
@@ -807,7 +807,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             RequireState requireState = GetRequireState(script);
             if (requireState.Depth >= MaxRequireDepth)
             {
-                throw new ScriptRuntimeException("C stack overflow");
+                throw ScriptRuntimeException.CStackOverflow();
             }
 
             requireState.Depth++;

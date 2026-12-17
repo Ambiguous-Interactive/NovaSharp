@@ -1361,7 +1361,18 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (!IsDirectCallTarget(function))
             {
-                _ = GetCallableMetamethodOrThrow(function);
+                try
+                {
+                    _ = GetCallableMetamethodOrThrow(function);
+                }
+                catch (ScriptRuntimeException ex)
+                {
+                    throw new ArgumentException(
+                        "function is not a function and has no __call metamethod.",
+                        nameof(function),
+                        ex
+                    );
+                }
             }
         }
 
@@ -1516,9 +1527,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
         private LuaValue ExecuteLuaFunctionWithoutArguments(LuaValue function)
         {
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function), static state =>
-                state._mainProcessor.CallFunctionWithoutArguments(state.function)
-            );
+            try
+            {
+                return _mainProcessor.CallFunctionWithoutArguments(function);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1533,9 +1550,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg);
             }
 
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function, arg), static state =>
-                state._mainProcessor.Call(state.function, state.arg)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1555,10 +1578,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2),
-                static state => state._mainProcessor.Call(state.function, state.arg1, state.arg2)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1580,11 +1608,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3),
-                static state =>
-                    state._mainProcessor.Call(state.function, state.arg1, state.arg2, state.arg3)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1608,17 +1640,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1644,18 +1674,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1683,19 +1710,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1725,20 +1748,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2368,7 +2386,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 result = _mainProcessor.CallChunk(cached._entryPointAddress, closureScope);
                 return true;
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2462,7 +2480,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return action();
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2481,7 +2499,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return action(state);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2814,7 +2832,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(LuaValue function)
         {
             this.CheckScriptOwnership(function);
@@ -2848,7 +2866,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(LuaValue function, LuaValue arg)
         {
             this.CheckScriptOwnership(function);
@@ -2874,9 +2892,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg);
             }
 
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function, arg), static state =>
-                state._mainProcessor.Call(state.function, state.arg)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2888,7 +2912,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(LuaValue function, LuaValue arg1, LuaValue arg2)
         {
             this.CheckScriptOwnership(function);
@@ -2916,10 +2940,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2),
-                static state => state._mainProcessor.Call(state.function, state.arg1, state.arg2)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2932,7 +2961,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(LuaValue function, LuaValue arg1, LuaValue arg2, LuaValue arg3)
         {
             this.CheckScriptOwnership(function);
@@ -2962,11 +2991,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3),
-                static state =>
-                    state._mainProcessor.Call(state.function, state.arg1, state.arg2, state.arg3)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2980,7 +3013,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(
             LuaValue function,
             LuaValue arg1,
@@ -3018,17 +3051,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3043,7 +3074,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(
             LuaValue function,
             LuaValue arg1,
@@ -3091,18 +3122,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3118,7 +3146,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(
             LuaValue function,
             LuaValue arg1,
@@ -3170,19 +3198,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3199,7 +3223,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(
             LuaValue function,
             LuaValue arg1,
@@ -3255,20 +3279,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3279,7 +3298,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(LuaValue function, ReadOnlySpan<LuaValue> args)
         {
             this.CheckScriptOwnership(function);
@@ -3305,9 +3324,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                     || !CanCallMetamethod(metafunction)
                 )
                 {
-                    throw new ArgumentException(
-                        "function is not a function and has no __call metamethod."
-                    );
+                    throw ScriptRuntimeException.AttemptToCallNonFunc(function.Type);
                 }
 
                 if (
@@ -3390,7 +3407,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallValues(LuaValue function, params LuaValue[] args)
         {
             if (args == null)
@@ -3421,9 +3438,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                     || !CanCallMetamethod(metafunction)
                 )
                 {
-                    throw new ArgumentException(
-                        "function is not a function and has no __call metamethod."
-                    );
+                    throw ScriptRuntimeException.AttemptToCallNonFunc(function.Type);
                 }
 
                 if (
@@ -3465,9 +3480,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return ExecuteLuaFunctionWithoutArguments(function);
             }
 
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function, args), static state =>
-                state._mainProcessor.Call(state.function, state.args)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, args);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         private LuaValue ExecuteSpanCallWithCompatibilityGuard(
@@ -3479,7 +3500,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, args);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3583,19 +3604,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         private LuaValue CallDirectTarget(
@@ -3639,20 +3656,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3676,19 +3688,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg5);
             this.CheckScriptOwnership(arg6);
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3714,20 +3722,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg6);
             this.CheckScriptOwnership(arg7);
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         private LuaValue CallNonFunction(LuaValue function)
@@ -3983,7 +3986,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return metafunction;
             }
 
-            throw new ArgumentException("function is not a function and has no __call metamethod.");
+            throw ScriptRuntimeException.AttemptToCallNonFunc(function.Type);
         }
 
         private static LuaValue[] CreateCallMetamethodArguments(
@@ -4017,7 +4020,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not callable.</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(LuaValue function, object[] args)
         {
             if (args == null)
@@ -4036,7 +4039,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not callable.</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(LuaValue function, ReadOnlySpan<object> args)
         {
             switch (args.Length)
@@ -4118,7 +4121,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(LuaValue function, object arg)
         {
             return CallValues(function, LuaValue.FromObject(this, arg));
@@ -4133,7 +4136,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(LuaValue function, object arg1, object arg2)
         {
             return CallValues(
@@ -4153,7 +4156,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(
             LuaValue function,
             object arg1,
@@ -4180,7 +4183,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(
             LuaValue function,
             object arg1,
@@ -4210,7 +4213,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(
             LuaValue function,
             object arg1,
@@ -4243,7 +4246,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(
             LuaValue function,
             object arg1,
@@ -4279,7 +4282,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         internal LuaValue CallObjectArgumentsCore(
             LuaValue function,
             object arg1,
@@ -4308,7 +4311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// </summary>
         /// <param name="function">The Lua/NovaSharp function to be called</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function)
         {
             return CallValues(LuaValue.FromObject(this, function));
@@ -4320,7 +4323,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="function">The Lua/NovaSharp function to be called </param>
         /// <param name="arg">The argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, object arg)
         {
             return CallValues(LuaValue.FromObject(this, function), LuaValue.FromObject(this, arg));
@@ -4333,7 +4336,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="arg1">The first argument to pass to the function.</param>
         /// <param name="arg2">The second argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, object arg1, object arg2)
         {
             return CallValues(
@@ -4351,7 +4354,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="arg2">The second argument to pass to the function.</param>
         /// <param name="arg3">The third argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, object arg1, object arg2, object arg3)
         {
             return CallValues(
@@ -4371,7 +4374,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="arg3">The third argument to pass to the function.</param>
         /// <param name="arg4">The fourth argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, object arg1, object arg2, object arg3, object arg4)
         {
             return CallValues(
@@ -4393,7 +4396,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="arg4">The fourth argument to pass to the function.</param>
         /// <param name="arg5">The fifth argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(
             object function,
             object arg1,
@@ -4424,7 +4427,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="arg5">The fifth argument to pass to the function.</param>
         /// <param name="arg6">The sixth argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(
             object function,
             object arg1,
@@ -4458,7 +4461,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="arg6">The sixth argument to pass to the function.</param>
         /// <param name="arg7">The seventh argument to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(
             object function,
             object arg1,
@@ -4489,7 +4492,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="args">The preconverted Lua arguments to pass to the function.</param>
         /// <returns>The return value(s) of the function call.</returns>
         /// <exception cref="System.ArgumentNullException">Thrown if <paramref name="args"/> is null.</exception>
-        /// <exception cref="System.ArgumentException">Thrown if function is not callable.</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, LuaValue[] args)
         {
             if (args == null)
@@ -4506,7 +4509,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="function">The Lua/NovaSharp function to be called.</param>
         /// <param name="args">The preconverted Lua arguments to pass to the function.</param>
         /// <returns>The return value(s) of the function call.</returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not callable.</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, ReadOnlySpan<LuaValue> args)
         {
             return CallValues(LuaValue.FromObject(this, function), args);
@@ -4518,7 +4521,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="function">The Lua/NovaSharp function to be called </param>
         /// <param name="args">The arguments to pass to the function.</param>
         /// <returns></returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue Call(object function, params object[] args)
         {
             if (args == null)
@@ -4537,7 +4540,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not callable.</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue CallObjectArguments(object function, object[] args)
         {
             if (args == null)
@@ -4556,7 +4559,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>
         /// The return value(s) of the function call.
         /// </returns>
-        /// <exception cref="System.ArgumentException">Thrown if function is not callable.</exception>
+        /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
         public LuaValue CallObjectArguments(object function, ReadOnlySpan<object> args)
         {
             return CallObjectArgumentsCore(LuaValue.FromObject(this, function), args);

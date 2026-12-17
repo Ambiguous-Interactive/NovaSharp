@@ -849,7 +849,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecTblInitI(i);
                         break;
                     case OpCode.Index:
-                        instructionPtr = ExecIndexBasic(i, instructionPtr);
+                        instructionPtr = i.HasValue
+                            ? ExecIndexBasicNamed(i, instructionPtr)
+                            : ExecIndexBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
                             goto yield_to_calling_coroutine;
@@ -857,6 +859,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexN:
+                        instructionPtr = i.HasValue
+                            ? ExecIndexNamed(i, instructionPtr)
+                            : ExecIndex(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexL:
                         instructionPtr = ExecIndex(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -866,7 +877,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSet:
-                        instructionPtr = ExecIndexSetBasic(i, instructionPtr);
+                        instructionPtr = i.HasValue
+                            ? ExecIndexSetBasicNamed(i, instructionPtr)
+                            : ExecIndexSetBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
                             goto yield_to_calling_coroutine;
@@ -1368,7 +1381,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecTblInitI(i);
                         break;
                     case OpCode.Index:
-                        instructionPtr = ExecIndexBasic(i, instructionPtr);
+                        instructionPtr = i.HasValue
+                            ? ExecIndexBasicNamed(i, instructionPtr)
+                            : ExecIndexBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
                             goto yield_to_calling_coroutine;
@@ -1376,6 +1391,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexN:
+                        instructionPtr = i.HasValue
+                            ? ExecIndexNamed(i, instructionPtr)
+                            : ExecIndex(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexL:
                         instructionPtr = ExecIndex(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -1385,7 +1409,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSet:
-                        instructionPtr = ExecIndexSetBasic(i, instructionPtr);
+                        instructionPtr = i.HasValue
+                            ? ExecIndexSetBasicNamed(i, instructionPtr)
+                            : ExecIndexSetBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
                             goto yield_to_calling_coroutine;
@@ -1628,7 +1654,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     if (messageHandler.Type == DataType.Function)
                     {
-                        ret = Call(messageHandler, args);
+                        bool relaxedSynchronousDepth = RelaxSynchronousEntryDepthForErrorHandler();
+                        try
+                        {
+                            ret = Call(messageHandler, args);
+                        }
+                        finally
+                        {
+                            RestoreSynchronousEntryDepthAfterErrorHandler(relaxedSynchronousDepth);
+                        }
                     }
                     else if (messageHandler.Type == DataType.ClrFunction)
                     {
@@ -2882,9 +2916,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             ValueSlot[] scope = _executionStack.Peek().LocalScope;
             int controlSlot = i.Symbol.IndexValue;
-            for (int slot = controlSlot + 1; slot <= clearToInclusive; slot++)
+            int firstClearedSlot = controlSlot + 1;
+            if (clearToInclusive == firstClearedSlot)
             {
-                scope[slot] = default;
+                scope[firstClearedSlot] = default;
+            }
+            else
+            {
+                for (int slot = firstClearedSlot; slot <= clearToInclusive; slot++)
+                {
+                    scope[slot] = default;
+                }
             }
 
             scope[controlSlot] = new ValueSlot(index);
@@ -3273,6 +3315,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // The overwhelming majority of calls have no varargs and no trailing expanded tuple or
             // void, so bind their arguments directly from the value-stack span. VmCallArguments
             // only needs to unpack the final argument when it expands to a different arity.
+            if (!hasVarargs)
+            {
+                if (numargs == 0)
+                {
+                    for (int parameterIndex = 0; parameterIndex < fixedCount; parameterIndex++)
+                    {
+                        scope[symbols[parameterIndex].IndexValue].Assign(LuaValue.Nil);
+                    }
+
+                    return;
+                }
+
+                if (numargs == 1 && fixedCount == 1)
+                {
+                    LuaValue singleArgument = _valueStack.Peek();
+                    if (
+                        singleArgument.Type != DataType.Tuple
+                        && singleArgument.Type != DataType.Void
+                    )
+                    {
+#if DEBUG
+                        System.Diagnostics.Debug.Assert(!symbols[0].IsToBeClosed);
+                        System.Diagnostics.Debug.Assert(
+                            frame.ToBeClosedIndices == null
+                                || !frame.ToBeClosedIndices.Contains(symbols[0].IndexValue)
+                        );
+#endif
+                        scope[symbols[0].IndexValue].Assign(singleArgument);
+                        return;
+                    }
+                }
+            }
+
             if (
                 !hasVarargs
                 && (
@@ -3660,7 +3735,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         }
                     }
                 }
-                catch
+                catch when (_pendingResumeAbort != null)
                 {
                     // A Lua 5.5 self-close aborts to the resume boundary with a longjmp that
                     // host code cannot intercept. If the callback caught the internal abort and
@@ -4295,6 +4370,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     tcd = composed;
                 }
 
+                int valueStackBaseline = _valueStack.Count;
+                int executionStackDepth = _executionStack.Count;
                 _valueStack.Push(tcd.Function);
 
                 ReadOnlySpan<LuaValue> tailArgs = tcd.ArgsSpan;
@@ -4303,20 +4380,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _valueStack.Push(tailArgs[ii]);
                 }
 
-                return InternalExecCall(
-                    tailArgs.Length,
-                    instructionPtr,
-                    tcd.ErrorHandler,
-                    tcd.Continuation,
-                    false,
-                    null,
-                    tcd.ErrorHandlerBeforeUnwindValue,
-                    tcd.HasErrorHandlerBeforeUnwind,
-                    allowTailCallFrameReuse,
-                    returnFlags,
-                    discardResult,
-                    tcd.CannotYield
-                );
+                try
+                {
+                    return InternalExecCall(
+                        tailArgs.Length,
+                        instructionPtr,
+                        tcd.ErrorHandler,
+                        tcd.Continuation,
+                        false,
+                        null,
+                        tcd.ErrorHandlerBeforeUnwindValue,
+                        tcd.HasErrorHandlerBeforeUnwind,
+                        allowTailCallFrameReuse,
+                        returnFlags,
+                        discardResult,
+                        tcd.CannotYield
+                    );
+                }
+                catch (ScriptRuntimeException exception)
+                    when (tcd.ErrorHandler != null && _executionStack.Count == executionStackDepth)
+                {
+                    // A tail-call target can fail before any frame owns the request's error
+                    // handler (for example a non-callable __tostring). Restore the value stack
+                    // and route the failure through the protected call's handler here so pcall
+                    // still catches it.
+                    _valueStack.CropAtCount(valueStackBaseline);
+                    _valueStack.ClearDeadRange();
+                    return HandleTailCallDispatchError(
+                        exception,
+                        instructionPtr,
+                        returnFlags,
+                        discardResult,
+                        tcd.ErrorHandler,
+                        tcd.HasErrorHandlerBeforeUnwind,
+                        tcd.ErrorHandlerBeforeUnwindValue
+                    );
+                }
             }
             else if (tail.Type == DataType.YieldRequest)
             {
@@ -4330,6 +4429,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if ((returnFlags & CallStackItemFlags.SingleOperatorResult) != 0)
             {
                 _valueStack.Set(0, AdjustCallResult(tail, returnFlags));
+            }
+
+            return instructionPtr;
+        }
+
+        private int HandleTailCallDispatchError(
+            ScriptRuntimeException exception,
+            int instructionPtr,
+            CallStackItemFlags returnFlags,
+            bool discardResult,
+            CallbackFunction errorHandler,
+            bool hasErrorHandlerBeforeUnwind,
+            LuaValue errorHandlerBeforeUnwind
+        )
+        {
+            LuaCompatibilityVersion errorVersion = LuaVersionDefaults.Resolve(
+                _script.CompatibilityVersion
+            );
+            SourceRef sourceRef = GetCurrentSourceRef(instructionPtr);
+            if (hasErrorHandlerBeforeUnwind)
+            {
+                LuaValue leadingError = PerformMessageDecorationBeforeUnwind(
+                    errorHandlerBeforeUnwind,
+                    exception.GetErrorObject(),
+                    sourceRef,
+                    out string decoratedMessage
+                );
+                exception.SetErrorValue(leadingError);
+                exception.DecoratedMessage = decoratedMessage;
+                exception.ErrorHandlerBeforeUnwindDecorated = true;
+            }
+
+            using (
+                PooledResource<LuaValue[]> pooled = DynValueArrayPool.Get(
+                    1,
+                    out LuaValue[] callbackArgs
+                )
+            )
+            {
+                callbackArgs[0] = exception.GetCaughtErrorObject(errorVersion);
+                ReleaseDeferredValueStackSlots();
+                LuaValue handled = errorHandler.Invoke(
+                    new ScriptExecutionContext(this, errorHandler, sourceRef),
+                    callbackArgs
+                );
+                if (
+                    !discardResult
+                    || handled.Type == DataType.YieldRequest
+                    || handled.Type == DataType.TailCallRequest
+                )
+                {
+                    _valueStack.Push(AdjustCallResult(handled, returnFlags));
+                }
             }
 
             return instructionPtr;
@@ -4621,6 +4773,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecSubSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecSubSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4629,20 +4787,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Subtract(ln.Value, rn.Value)));
                 return instructionPtr;
             }
-            else
-            {
-                _valueStack.Pop();
 
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Sub, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+            _valueStack.Pop();
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Sub, instructionPtr);
+            if (ip != -1)
+            {
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecMul(in Instruction i, int instructionPtr)
@@ -4664,6 +4818,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecMulSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecMulSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4672,20 +4832,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Multiply(ln.Value, rn.Value)));
                 return instructionPtr;
             }
-            else
-            {
-                _valueStack.Pop();
 
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mul, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+            _valueStack.Pop();
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mul, instructionPtr);
+            if (ip != -1)
+            {
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecMod(in Instruction i, int instructionPtr)
@@ -4714,6 +4870,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecModSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecModSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4726,18 +4888,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
                 return instructionPtr;
             }
-            else
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mod, instructionPtr);
+            if (ip != -1)
             {
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Mod, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecDiv(in Instruction i, int instructionPtr)
@@ -4752,6 +4910,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecDivSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecDivSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4761,20 +4925,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Divide(ln.Value, rn.Value)));
                 return instructionPtr;
             }
-            else
-            {
-                _valueStack.Pop();
 
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Div, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+            _valueStack.Pop();
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Div, instructionPtr);
+            if (ip != -1)
+            {
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecFloorDiv(in Instruction i, int instructionPtr)
@@ -4804,6 +4964,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecFloorDivSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecFloorDivSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4815,18 +4981,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.Push(LuaValue.NewNumber(LuaNumber.FloorDivide(ln.Value, rn.Value)));
                 return instructionPtr;
             }
-            else
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.IDiv, instructionPtr);
+            if (ip != -1)
             {
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.IDiv, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecPower(in Instruction i, int instructionPtr)
@@ -4841,6 +5003,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecPowerSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecPowerSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4850,20 +5018,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.ReplaceTop(LuaValue.NewNumber(LuaNumber.Power(ln.Value, rn.Value)));
                 return instructionPtr;
             }
-            else
-            {
-                _valueStack.Pop();
 
-                int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Pow, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
-                }
+            _valueStack.Pop();
+
+            int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Pow, instructionPtr);
+            if (ip != -1)
+            {
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
         private int ExecBitAnd(in Instruction i, int instructionPtr)
@@ -4923,13 +5087,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecBitNotSlow(value, number.HasValue, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBitNotSlow(LuaValue value, bool isNumeric, int instructionPtr)
+        {
             int ip = InternalInvokeUnaryMetaMethod(value, value, Metamethods.Bnot, instructionPtr);
             if (ip != -1)
             {
                 return ip;
             }
 
-            throw CreateBitwiseError(value, number.HasValue);
+            throw CreateBitwiseError(value, isNumeric);
         }
 
         private int ExecBitwiseBinary(
@@ -4953,6 +5123,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecBitwiseBinarySlow(
+                l,
+                r,
+                metamethodName,
+                leftNumber.HasValue,
+                rightNumber.HasValue,
+                instructionPtr
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBitwiseBinarySlow(
+            LuaValue l,
+            LuaValue r,
+            string metamethodName,
+            bool leftIsNumeric,
+            bool rightIsNumeric,
+            int instructionPtr
+        )
+        {
             l = l.IsVoid() ? LuaValue.Nil : l;
             r = r.IsVoid() ? LuaValue.Nil : r;
             int ip = InternalInvokeBinaryMetaMethod(l, r, metamethodName, instructionPtr);
@@ -4961,10 +5151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return ip;
             }
 
-            throw CreateBitwiseError(
-                leftNumber.HasValue ? r : l,
-                leftNumber.HasValue && rightNumber.HasValue
-            );
+            throw CreateBitwiseError(leftIsNumeric ? r : l, leftIsNumeric && rightIsNumeric);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -5022,6 +5209,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
+            return ExecNegSlow(r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecNegSlow(LuaValue r, int instructionPtr)
+        {
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
 
             if (rn.HasValue)
@@ -5031,18 +5224,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.Push(LuaValue.NewNumber(result));
                 return instructionPtr;
             }
-            else
+
+            int ip = InternalInvokeUnaryMetaMethod(r, r, Metamethods.Unm, instructionPtr);
+            if (ip != -1)
             {
-                int ip = InternalInvokeUnaryMetaMethod(r, r, Metamethods.Unm, instructionPtr);
-                if (ip != -1)
-                {
-                    return ip;
-                }
-                else
-                {
-                    throw ScriptRuntimeException.ArithmeticOnNonNumber(r);
-                }
+                return ip;
             }
+
+            throw ScriptRuntimeException.ArithmeticOnNonNumber(r);
         }
 
         /// <summary>
@@ -5114,6 +5303,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
             }
 
+            DataType leftType = l.Type;
+            if (leftType == r.Type && leftType != DataType.Table)
+            {
+                if (
+                    leftType == DataType.Number
+                    || leftType == DataType.String
+                    || leftType == DataType.Boolean
+                    || leftType == DataType.Nil
+                    || leftType == DataType.Void
+                )
+                {
+                    return PushComparisonResult(
+                        r.Equals(l, _script.CompatibilityVersion),
+                        instructionPtr,
+                        OpCode.ToBool
+                    );
+                }
+            }
+
+            return ExecEqSlow(l, r, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecEqSlow(LuaValue l, LuaValue r, int instructionPtr)
+        {
             if (l.Type == DataType.UserData || r.Type == DataType.UserData)
             {
                 if (IsLuaObjectValue(l) || IsLuaObjectValue(r))
@@ -5315,6 +5529,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecOrderingMetamethod(
             LuaValue left,
             LuaValue right,
@@ -5586,24 +5801,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexSetBasic(in Instruction i, int instructionPtr)
         {
             // stack: vals.. - base - index
-            int baseOffset = i.HasValue ? 0 : 1;
-            LuaValue originalIdx = i.HasValue ? _code.GetValueAt(i.ValueIndex) : _valueStack.Peek();
+            LuaValue originalIdx = _valueStack.Peek();
             LuaValue idx = originalIdx.ToScalar();
-            LuaValue obj = _valueStack.Peek(baseOffset).ToScalar();
-            int stringKeyHash =
-                i.HasValue && originalIdx.Type == DataType.String
-                    ? TableStorage.ComputeStringHash(originalIdx.String)
-                    : -1;
+            LuaValue obj = _valueStack.Peek(1).ToScalar();
 
             if (obj.Type == DataType.Table)
             {
-                LuaValue value = SelectResult(
-                    _valueStack.Peek(i.NumVal + baseOffset + 1),
-                    i.NumVal2
-                );
+                LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 2), i.NumVal2);
                 bool probed = true;
                 bool updated;
-                if (!i.HasValue && idx.IsInteger)
+                if (idx.IsInteger)
                 {
                     long integerKey = idx.IntegerPayload;
                     if (integerKey >= 1 && integerKey <= int.MaxValue)
@@ -5618,20 +5825,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 else
                 {
-                    updated = obj.Table.TrySetExistingValue(idx, value, stringKeyHash);
+                    updated = obj.Table.TrySetExistingValue(idx, value, -1);
                 }
 
                 if (updated)
                 {
-                    if (baseOffset == 0)
-                    {
-                        _valueStack.RemoveLast();
-                    }
-                    else
-                    {
-                        _valueStack.RemoveLast(2);
-                    }
+                    _valueStack.RemoveLast(2);
+                    return instructionPtr;
+                }
 
+                return ExecIndexSetBasicSlow(
+                    in i,
+                    instructionPtr,
+                    stringKeyHash: -1,
+                    skipTableLookup: probed
+                );
+            }
+
+            return ExecIndexSetBasicSlow(
+                in i,
+                instructionPtr,
+                stringKeyHash: -1,
+                skipTableLookup: false
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetBasicNamed(in Instruction i, int instructionPtr)
+        {
+            // stack: vals.. - base
+            LuaValue originalIdx = _code.GetValueAt(i.ValueIndex);
+            LuaValue idx = originalIdx.ToScalar();
+            LuaValue obj = _valueStack.Peek().ToScalar();
+            int stringKeyHash =
+                originalIdx.Type == DataType.String
+                    ? TableStorage.ComputeStringHash(originalIdx.String)
+                    : -1;
+
+            if (obj.Type == DataType.Table)
+            {
+                LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 1), i.NumVal2);
+                if (obj.Table.TrySetExistingValue(idx, value, stringKeyHash))
+                {
+                    _valueStack.RemoveLast();
                     return instructionPtr;
                 }
 
@@ -5639,7 +5875,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     in i,
                     instructionPtr,
                     stringKeyHash,
-                    skipTableLookup: probed
+                    skipTableLookup: true
                 );
             }
 
@@ -5830,38 +6066,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexBasic(in Instruction i, int instructionPtr)
         {
             // stack: base - index
-            if (i.HasValue)
-            {
-                LuaValue obj = _valueStack.Peek().ToScalar();
-                if (obj.Type == DataType.Table)
-                {
-                    LuaValue idx = _code.GetValueAt(i.ValueIndex).ToScalar();
-                    LuaValue v;
-                    int stringKeyHash = i.NumVal2;
-                    if (stringKeyHash >= 0 && idx.Type == DataType.String)
-                    {
-                        if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
-                        {
-                            v = obj.Table.GetValue(idx);
-                        }
-                    }
-                    else
-                    {
-                        v = obj.Table.GetValue(idx);
-                    }
-
-                    if (!v.IsNil)
-                    {
-                        _valueStack.ReplaceTop(v);
-                        return instructionPtr;
-                    }
-
-                    return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
-                }
-
-                return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: false);
-            }
-
             LuaValue stackIdx = _valueStack.Peek().ToScalar();
             LuaValue baseObj = _valueStack.Peek(1).ToScalar();
             if (baseObj.Type == DataType.Table)
@@ -5888,6 +6092,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     _valueStack.Set(1, v);
                     _valueStack.RemoveLast(1);
+                    return instructionPtr;
+                }
+
+                return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
+            }
+
+            return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: false);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexBasicNamed(in Instruction i, int instructionPtr)
+        {
+            // stack: base
+            LuaValue obj = _valueStack.Peek().ToScalar();
+            if (obj.Type == DataType.Table)
+            {
+                LuaValue idx = _code.GetValueAt(i.ValueIndex).ToScalar();
+                LuaValue v;
+                int stringKeyHash = i.NumVal2;
+                if (stringKeyHash >= 0 && idx.Type == DataType.String)
+                {
+                    if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    {
+                        v = obj.Table.GetValue(idx);
+                    }
+                }
+                else
+                {
+                    v = obj.Table.GetValue(idx);
+                }
+
+                if (!v.IsNil)
+                {
+                    _valueStack.ReplaceTop(v);
                     return instructionPtr;
                 }
 
@@ -5971,6 +6209,62 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 isNameIndex,
                 isMultiIndex,
                 skipTableLookup: !isMultiIndex && obj.Type == DataType.Table,
+                instructionPtr
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexNamed(in Instruction i, int instructionPtr)
+        {
+            // stack: base
+            LuaValue originalIdx = _code.GetValueAt(i.ValueIndex);
+            LuaValue idx = originalIdx.ToScalar();
+            LuaValue obj = _valueStack.Pop().ToScalar();
+            int stringKeyHash = i.NumVal2;
+
+            if (obj.Type == DataType.Table)
+            {
+                LuaValue v;
+                if (stringKeyHash >= 0 && idx.Type == DataType.String)
+                {
+                    if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    {
+                        v = obj.Table.GetValue(idx);
+                    }
+                }
+                else
+                {
+                    v = obj.Table.GetValue(idx);
+                }
+
+                if (!v.IsNil)
+                {
+                    _valueStack.Push(v);
+                    return instructionPtr;
+                }
+
+                return ExecIndexSlow(
+                    in i,
+                    originalIdx,
+                    idx,
+                    obj,
+                    stringKeyHash,
+                    isNameIndex: true,
+                    isMultiIndex: false,
+                    skipTableLookup: true,
+                    instructionPtr
+                );
+            }
+
+            return ExecIndexSlow(
+                in i,
+                originalIdx,
+                idx,
+                obj,
+                stringKeyHash,
+                isNameIndex: true,
+                isMultiIndex: false,
+                skipTableLookup: false,
                 instructionPtr
             );
         }
