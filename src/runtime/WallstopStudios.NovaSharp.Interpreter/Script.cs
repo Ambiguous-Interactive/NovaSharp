@@ -1516,9 +1516,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
         private LuaValue ExecuteLuaFunctionWithoutArguments(LuaValue function)
         {
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function), static state =>
-                state._mainProcessor.CallFunctionWithoutArguments(state.function)
-            );
+            try
+            {
+                return _mainProcessor.CallFunctionWithoutArguments(function);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1533,9 +1539,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg);
             }
 
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function, arg), static state =>
-                state._mainProcessor.Call(state.function, state.arg)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1555,10 +1567,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2),
-                static state => state._mainProcessor.Call(state.function, state.arg1, state.arg2)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1580,11 +1597,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3),
-                static state =>
-                    state._mainProcessor.Call(state.function, state.arg1, state.arg2, state.arg3)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1608,17 +1629,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1644,18 +1663,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1683,19 +1699,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -1725,20 +1737,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2874,9 +2881,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg);
             }
 
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function, arg), static state =>
-                state._mainProcessor.Call(state.function, state.arg)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2916,10 +2929,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2),
-                static state => state._mainProcessor.Call(state.function, state.arg1, state.arg2)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2962,11 +2980,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3),
-                static state =>
-                    state._mainProcessor.Call(state.function, state.arg1, state.arg2, state.arg3)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3018,17 +3040,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3091,18 +3111,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3170,19 +3187,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3255,20 +3268,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3465,9 +3473,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return ExecuteLuaFunctionWithoutArguments(function);
             }
 
-            return ExecuteWithCompatibilityGuard((_mainProcessor, function, args), static state =>
-                state._mainProcessor.Call(state.function, state.args)
-            );
+            try
+            {
+                return _mainProcessor.Call(function, args);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         private LuaValue ExecuteSpanCallWithCompatibilityGuard(
@@ -3583,19 +3597,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         private LuaValue CallDirectTarget(
@@ -3639,20 +3649,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3676,19 +3681,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg5);
             this.CheckScriptOwnership(arg6);
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         /// <summary>
@@ -3714,20 +3715,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg6);
             this.CheckScriptOwnership(arg7);
 
-            return ExecuteWithCompatibilityGuard(
-                (_mainProcessor, function, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-                static state =>
-                    state._mainProcessor.Call(
-                        state.function,
-                        state.arg1,
-                        state.arg2,
-                        state.arg3,
-                        state.arg4,
-                        state.arg5,
-                        state.arg6,
-                        state.arg7
-                    )
-            );
+            try
+            {
+                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            }
+            catch (InterpreterException ex)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
 
         private LuaValue CallNonFunction(LuaValue function)

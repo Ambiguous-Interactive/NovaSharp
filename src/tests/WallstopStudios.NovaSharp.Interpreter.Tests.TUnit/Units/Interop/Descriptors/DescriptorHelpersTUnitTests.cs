@@ -229,6 +229,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Descri
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments("HTTPRequestURL", "HttpRequestUrl")]
+        [global::TUnit.Core.Arguments("GPUFPSCounter", "GpufpsCounter")]
+        [global::TUnit.Core.Arguments("value-with-dash", "ValueWithDash")]
+        [global::TUnit.Core.Arguments("___leading__trailing", "LeadingTrailing")]
+        [global::TUnit.Core.Arguments("a1b2C3", "A1B2C3")]
+        [global::TUnit.Core.Arguments("Value123Name", "Value123Name")]
+        [global::TUnit.Core.Arguments("", "")]
+        [global::TUnit.Core.Arguments("___", "")]
+        [global::TUnit.Core.Arguments("Lang2D", "Lang2D")]
+        [global::TUnit.Core.Arguments("XMLHTTPRequest", "XmlhttpRequest")]
+        [global::TUnit.Core.Arguments("A", "A")]
+        [global::TUnit.Core.Arguments("1a", "1A")]
+        [global::TUnit.Core.Arguments("a_1", "A1")]
+        [global::TUnit.Core.Arguments("café", "Café")]
+        public async Task NormalizeUppercaseRunsPreservesWordBoundaries(
+            string input,
+            string expected
+        )
+        {
+            await Assert
+                .That(DescriptorHelpers.NormalizeUppercaseRuns(input))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task NameTransformationsCoverCamelCaseAndSnakeCaseVariants()
         {
             await Assert

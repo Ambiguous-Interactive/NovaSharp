@@ -332,7 +332,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
         /// call result would have had, borrowing processor-owned storage for the common arities.
         /// </summary>
-        private void PushResumeArguments(ClrCallArguments args)
+        private void PushResumeArguments(in ClrCallArguments args)
         {
             int count = args.Count;
             if (count == 0)
@@ -375,7 +375,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _valueStack.Push(args.ToTuple());
         }
 
-        private LuaValue ResumeCoroutine(ClrCallArguments args)
+        private LuaValue ResumeCoroutine(in ClrCallArguments args)
         {
             bool entered = false;
             bool executionStarted = false;

@@ -101,6 +101,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task GetFieldUsageCoversEveryDefinedOpcode()
+        {
+            int covered = 0;
+            foreach (OpCode opCode in Enum.GetValues<OpCode>())
+            {
+                if ((int)opCode < 0)
+                {
+                    continue;
+                }
+
+                _ = opCode.GetFieldUsage();
+                covered++;
+            }
+
+            await Assert.That(covered).IsGreaterThan(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public void GetFieldUsageThrowsOnUnknownOpcode()
         {
             OpCode invalidOpcode = (OpCode)int.MaxValue;

@@ -63,6 +63,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.Power:
                 case OpCode.CNot:
                 case OpCode.ToBool:
+                case OpCode.BitAnd:
+                case OpCode.BitOr:
+                case OpCode.BitXor:
+                case OpCode.BitNot:
+                case OpCode.ShiftLeft:
+                case OpCode.ShiftRight:
+                case OpCode.FloorDiv:
                     return default;
                 case OpCode.TblInitN:
                     return InstructionFieldUsage.NumVal;

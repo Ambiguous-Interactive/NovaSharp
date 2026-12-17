@@ -717,7 +717,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private LuaValue Call(
             LuaValue function,
-            ClrCallArguments args,
+            in ClrCallArguments args,
             SourceRef callingSource = null,
             bool reuseInstructionBudget = false
         )
@@ -808,7 +808,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int PushClrToScriptStackFrame(
             CallStackItemFlags Flags,
             LuaValue function,
-            ClrCallArguments args
+            in ClrCallArguments args
         )
         {
             return PushClrToScriptStackFrameCore(Flags, hasFunction: true, function, args);
@@ -817,7 +817,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Pushes a CLR-to-script frame when the function is already at the top of the value stack.
         /// </summary>
-        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, ClrCallArguments args)
+        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, in ClrCallArguments args)
         {
             return PushClrToScriptStackFrameCore(Flags, hasFunction: false, LuaValue.Nil, args);
         }
@@ -826,7 +826,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallStackItemFlags Flags,
             bool hasFunction,
             LuaValue function,
-            ClrCallArguments args
+            in ClrCallArguments args
         )
         {
             // This entry setup runs outside the instruction loop's unwind, so a stack overflow thrown here
@@ -904,7 +904,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int PushAdjustedArguments(ClrCallArguments args)
+        private int PushAdjustedArguments(in ClrCallArguments args)
         {
             int count = args.Count;
             if (count == 0)
