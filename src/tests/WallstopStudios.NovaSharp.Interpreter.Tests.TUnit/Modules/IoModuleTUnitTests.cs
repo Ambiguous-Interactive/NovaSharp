@@ -1784,6 +1784,31 @@ return summary
             await Assert.That(contents).IsEqualTo("left open").ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task DroppedOpenFileIsNotRetainedByScript(LuaCompatibilityVersion version)
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            Script script = CreateScriptWithVersion(version);
+            string source = string.Concat(
+                "local f = assert(io.open('",
+                temp.EscapedPath,
+                "', 'w')); f:write('dropped')"
+            );
+            script.DoString(source);
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
+        }
+
         private static LuaValue OpenTrackedFile(Script script, string escapedPath)
         {
             string source = string.Concat("return assert(io.open('", escapedPath, "', 'w'))");

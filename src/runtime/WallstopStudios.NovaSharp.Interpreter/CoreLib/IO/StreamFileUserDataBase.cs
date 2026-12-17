@@ -974,6 +974,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
+        /// Gets whether this output handle holds buffered text or buffers later writes.
+        /// </summary>
+        internal bool HasBufferedOutput => !_isClosed && !_isInputMode && !_autoFlush;
+
+        /// <summary>
+        /// Writes diagnostic text through this handle so buffering and ordering match Lua
+        /// writes to the same stream. Stream failures are ignored.
+        /// </summary>
+        /// <param name="text">Text to write without an implicit terminator.</param>
+        internal void WriteDiagnosticText(string text)
+        {
+            if (_isClosed || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            try
+            {
+                Write(text);
+            }
+            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
+            {
+                // Diagnostics have nowhere else to go when the host stream fails.
+            }
+        }
+
+        /// <summary>
         /// Flushes text this handle buffered, for engine disposal. A handle Lua never wrote
         /// through is left alone, and stream failures are ignored, as the C runtime ignores them
         /// when reference Lua exits; scripts observe them through <c>file:flush</c>.
@@ -1029,23 +1056,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         {
             CheckFileIsNotClosed();
 
+            Exception failure = null;
             if (_streamWriterInstance != null)
             {
-                FlushPendingSurrogate(_streamWriterInstance);
-                _streamWriterInstance.Dispose();
+                try
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                }
+                catch (Exception ex) when (IsCloseException(ex))
+                {
+                    failure = ex;
+                }
+
+                try
+                {
+                    _streamWriterInstance.Dispose();
+                }
+                catch (Exception ex) when (IsCloseException(ex))
+                {
+                    failure ??= ex;
+                }
             }
 
             if (_streamReaderInstance != null)
             {
-                _streamReaderInstance.Dispose();
+                try
+                {
+                    _streamReaderInstance.Dispose();
+                }
+                catch (Exception ex) when (IsCloseException(ex))
+                {
+                    failure ??= ex;
+                }
             }
 
-            _streamInstance.Dispose();
+            if (_streamInstance != null)
+            {
+                try
+                {
+                    _streamInstance.Dispose();
+                }
+                catch (Exception ex) when (IsCloseException(ex))
+                {
+                    failure ??= ex;
+                }
+            }
 
             _isClosed = true;
             _pendingCarriageReturnOnRead = false;
 
+            if (failure != null)
+            {
+                throw failure;
+            }
+
             return null;
+        }
+
+        private static bool IsCloseException(Exception exception)
+        {
+            return IsRecoverableIoException(exception) || exception is ArgumentException;
         }
 
         /// <inheritdoc />

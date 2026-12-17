@@ -4,6 +4,8 @@ namespace WallstopStudios.NovaSharp.Cli
     using System.IO;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -84,10 +86,74 @@ namespace WallstopStudios.NovaSharp.Cli
                     return errorValue.ToPrintString(script.CompatibilityVersion);
                 }
 
+                if (
+                    script != null
+                    && TryFormatErrorObjectWithMetamethod(script, errorValue, out string formatted)
+                )
+                {
+                    return formatted;
+                }
+
+                if (
+                    script != null
+                    && LuaVersionDefaults.Resolve(script.CompatibilityVersion)
+                        == LuaCompatibilityVersion.Lua51
+                )
+                {
+                    return "(error object is not a string)";
+                }
+
                 return "(error object is a " + errorValue.Type.ToLuaTypeString() + " value)";
             }
 
             return exception.LuaDecoratedMessage ?? exception.DecoratedMessage ?? exception.Message;
+        }
+
+        private static bool TryFormatErrorObjectWithMetamethod(
+            Script script,
+            LuaValue errorValue,
+            out string formatted
+        )
+        {
+            formatted = null;
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                script.CompatibilityVersion
+            );
+            if (
+                version == LuaCompatibilityVersion.Lua51
+                || !script.TryGetMetamethod(
+                    errorValue,
+                    Metamethods.ToStringMeta,
+                    out LuaValue metamethod
+                )
+                || metamethod.IsNil
+            )
+            {
+                return false;
+            }
+
+            try
+            {
+                LuaValue result = script.CallValues(metamethod, errorValue);
+                if (result.Type == DataType.String)
+                {
+                    formatted = result.String;
+                    return true;
+                }
+
+                if (result.Type == DataType.Number && version == LuaCompatibilityVersion.Lua52)
+                {
+                    formatted = result.ToPrintString(script.CompatibilityVersion);
+                    return true;
+                }
+            }
+            catch (InterpreterException ex)
+            {
+                formatted = ex.LuaDecoratedMessage ?? ex.Message;
+                return true;
+            }
+
+            return false;
         }
     }
 }

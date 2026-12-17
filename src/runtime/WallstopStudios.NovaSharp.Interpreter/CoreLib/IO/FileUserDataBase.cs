@@ -43,14 +43,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         private Script _openFileScript;
 
         /// <summary>
-        /// Gets or sets the next script-opened file in the intrusive tracking list.
+        /// Gets or sets the index of this handle in its script's weak open-file list.
         /// </summary>
-        internal FileUserDataBase NextOpenFile { get; set; }
-
-        /// <summary>
-        /// Gets or sets the previous script-opened file in the intrusive tracking list.
-        /// </summary>
-        internal FileUserDataBase PreviousOpenFile { get; set; }
+        internal int OpenFileIndex { get; set; } = -1;
 
         /// <summary>
         /// Adds this script-owned file to the list closed when the engine is disposed.
@@ -75,6 +70,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             _openFileScript = null;
             script.UnregisterOpenFile(this);
+        }
+
+        /// <summary>
+        /// Clears tracking state before engine disposal closes this handle.
+        /// </summary>
+        internal void DetachOpenFileTracking()
+        {
+            _openFileScript = null;
+            OpenFileIndex = -1;
         }
 
         /// <summary>
@@ -676,7 +680,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             try
             {
                 string msg = CloseCore();
-                UntrackOpenFile();
                 return msg == null
                     ? LuaValue.True
                     : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));
@@ -688,6 +691,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             catch (Exception ex) when (IsRecoverableIoException(ex))
             {
                 return CreateIoFailure(ex);
+            }
+            finally
+            {
+                if (!IsOpen())
+                {
+                    UntrackOpenFile();
+                }
             }
         }
 
@@ -1210,7 +1220,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             );
         }
 
-        private static bool IsRecoverableIoException(Exception exception)
+        protected static bool IsRecoverableIoException(Exception exception)
         {
             return exception switch
             {

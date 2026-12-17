@@ -21,25 +21,33 @@ dependency changed.
 ## Change
 
 - **Engine-owned file lifecycle (#343):** `FileUserData` now registers itself on
-  an intrusive doubly-linked list owned by `Script`, so closing a handle
-  removes it without allocating per write and without retaining closed handles.
-  `LuaEngine.Dispose` closes every script-opened file (`io.open`, `io.tmpfile`,
-  `io.input(path)`, `io.output(path)`, `io.lines(path)`), flushing buffered
-  output before releasing the handle, then flushes standard streams as before.
-  Host-supplied standard streams are not tracked and stay open. Close failures
-  are ignored like reference Lua's state close.
+  a weak `Script`-owned list, so closing a handle removes it without allocating
+  per write, closed handles are not retained, and the host GC can still collect
+  an abandoned open handle. `LuaEngine.Dispose` closes every surviving
+  script-opened file (`io.open`, `io.tmpfile`, `io.input(path)`,
+  `io.output(path)`, `io.lines(path)`), flushing buffered output before
+  releasing the handle, then flushes standard streams as before. Host-supplied
+  standard streams are not tracked and stay open. Close failures still mark the
+  stream handle closed, dispose reader/stream, and untrack it while returning
+  the reference error tuple; engine-disposal close failures are ignored like
+  reference Lua's state close.
 - **Diagnostics to stderr (#342):** added `StandardStreamOutput`, shared by the
-  `bit32` compatibility warning, Lua `warn`, and `debug.debug` errors. The
-  `bit32` warning no longer reaches `DebugPrint`/stdout. `LuaEngine` now wires
-  `StandardInput` into `debug.debug` and writes its prompt to `StandardError`;
-  when the `io` module is absent, stdin is read unbuffered so later `loadfile`
-  reads do not lose buffered bytes.
+  `bit32` compatibility warning, Lua `warn`, and `debug.debug` errors. When `io`
+  is loaded, diagnostics write through the same `io.stderr` handle so
+  `setvbuf("full")` buffering preserves write order. The `bit32` warning no
+  longer reaches `DebugPrint`/stdout. `LuaEngine` wires `StandardInput` and
+  `StandardError` into `debug.debug` prompt/input handling (including prompt
+  routing when only `StandardError` is supplied); when the `io` module is
+  absent, stdin is read unbuffered so later `loadfile` reads do not lose
+  buffered bytes.
 - **CLI script errors (#374):** `Program` catches `InterpreterException` for
   script and `-e` execution, reports `<program>: <message>` plus a Lua-style
   `stack traceback:` to stderr through `ScriptErrorReporter`, and sets exit
-  code 1. Script/inline modes use reference line-only error locations. Non-string
-  error objects format as `(error object is a <type> value)`; string/number
-  errors match reference text. Syntax errors report without a traceback.
+  code 1. Script/inline modes use reference line-only error locations.
+  Non-string error objects invoke `__tostring` like reference Lua's message
+  handler (Lua 5.2+), fall back to `(error object is a <type> value)`, and
+  match Lua 5.1's `(error object is not a string)`; string/number errors match
+  reference text. Syntax errors report without a traceback.
 - Updated `docs/HostApi.md` and `LuaEngineOptions` XML docs for stream routing,
   file-close lifetime, and `debug.debug` standard input/error behavior.
 
@@ -48,22 +56,27 @@ dependency changed.
 - `NovaSharpFacadeSmokeTUnitTests` + fixtures:
   `DisposeClosesBufferedScriptOpenedFile.lua`,
   `DisposeClosesReplacedDefaultOutputFile.lua`,
-  `Bit32CompatibilityWarningWritesStandardError.lua`, and
-  `DebugDebugReadsStandardInputAndWritesErrorsToStandardError.lua`.
-- `IoModuleTUnitTests`: tracked open handles are released on `close` and
-  `Script.CloseOpenFiles` closes handles and flushes output.
+  `Bit32CompatibilityWarningWritesStandardError.lua`,
+  `DebugDebugReadsStandardInputAndWritesErrorsToStandardError.lua`,
+  `DebugDebugWritesPromptToStandardErrorWithoutStandardInput.lua`, and
+  `WarnSharesBufferedStandardErrorOrder.lua`.
+- `IoModuleTUnitTests`: tracked open handles are released on `close`,
+  `Script.CloseOpenFiles` closes handles and flushes output, and dropped open
+  handles are not retained by the script.
+- `StreamFileUserDataBaseTUnitTests`: a close-time writer dispose failure still
+  marks the handle closed, disposes its stream, and removes it from tracking.
 - `DebugModuleTUnitTests`: `debug.debug` errors go to `StandardError`, not
   `DebugPrint`; prompt/null-exit paths remain covered.
 - Updated `Bit32CompatibilityWarningTUnitTests` and both `ScriptCallTUnitTests`
   suites to assert stderr routing and empty print output.
 - `CliIntegrationTUnitTests`: process-level CLI test checks exit code 1, stderr
-  message and traceback, no unhandled exception, for string and non-string
-  errors.
+  message and traceback, no unhandled exception, for string, plain-table, and
+  `__tostring` error objects.
 
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,459 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,473 passed, 0 failed, 0 skipped.
 - Lua fixture comparison with `scripts/tests/compare-lua-outputs.py --enforce`:
   - 5.1: 1,135 match / 236 both-error, 0 mismatches.
   - 5.2: 933 match / 178 both-error, 0 mismatches.
@@ -72,12 +85,29 @@ dependency changed.
     reference artifacts (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
     and `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`).
   - 5.5: 1,305 match / 314 both-error, 0 mismatches.
-- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,239
-  snippets, 534 NovaSharp-only, 1,705 comparable;
+- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,242
+  snippets, 537 NovaSharp-only, 1,705 comparable;
   `python3 tools/test_lua_fixture_metadata.py` — 6/6 passed.
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM package
   builds with the unchanged runtime DLL payload and verified analyzer metadata.
 - `bash ./scripts/dev/pre-commit.sh` — passed.
+
+## Review follow-up
+
+- Replaced the strong open-file tracking list with weak references so abandoned
+  handles can be collected, while keeping close-time removal and disposal-time
+  close of surviving handles; added `DroppedOpenFileIsNotRetainedByScript`.
+- Close-time writer disposal failures now still dispose reader/stream, mark the
+  handle closed, and untrack it while preserving the error tuple; added
+  `CloseFlushFailureStillClosesAndUntracksHandle`.
+- Diagnostics write through the shared `io.stderr` handle when buffered (or when
+  a host stderr stream is configured), preserving buffered write order; added
+  `WarnSharesBufferedStandardErrorOrder`.
+- `LuaEngine` installs debug prompt/input handling when `StandardError` is set
+  without `StandardInput`; added
+  `DebugDebugWritesPromptToStandardErrorWithoutStandardInput`.
+- CLI error formatting honors `__tostring` for Lua 5.2+ error objects and the
+  Lua 5.1 non-string wording; the process test covers a custom `__tostring`.
 
 ## Residual
 

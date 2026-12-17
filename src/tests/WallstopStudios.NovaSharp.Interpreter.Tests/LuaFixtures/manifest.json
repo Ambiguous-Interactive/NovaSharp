@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2239,
-  "novasharp_only": 534,
+  "total_snippets": 2242,
+  "novasharp_only": 537,
   "comparable": 1705,
   "by_version": {
     "5.1": 1112,
@@ -25082,6 +25082,30 @@
       "path": "DebugModuleTUnitTests/DebugDebugErrorsWriteToStandardError.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/DebugModuleTUnitTests.cs:1360",
       "test": "DebugModuleTUnitTests.DebugDebugErrorsWriteToStandardError",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "StreamFileUserDataBaseTUnitTests/CloseFlushFailureStillClosesAndUntracksHandle.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StreamFileUserDataBaseTUnitTests.cs:265",
+      "test": "StreamFileUserDataBaseTUnitTests.CloseFlushFailureStillClosesAndUntracksHandle",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "StreamFileUserDataBaseTUnitTests/CloseFlushFailureStillClosesAndUntracksHandle_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StreamFileUserDataBaseTUnitTests.cs:268",
+      "test": "StreamFileUserDataBaseTUnitTests.CloseFlushFailureStillClosesAndUntracksHandle",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "StreamFileUserDataBaseTUnitTests/CloseFlushFailureStillClosesAndUntracksHandle_2.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/StreamFileUserDataBaseTUnitTests.cs:274",
+      "test": "StreamFileUserDataBaseTUnitTests.CloseFlushFailureStillClosesAndUntracksHandle",
       "lua_versions": [],
       "novasharp_only": true,
       "expects_error": false

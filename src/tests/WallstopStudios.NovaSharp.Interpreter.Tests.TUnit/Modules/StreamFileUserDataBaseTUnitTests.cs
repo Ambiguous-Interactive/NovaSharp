@@ -255,6 +255,27 @@ return first .. ';' .. tostring(ok) .. ':' .. second
         }
 
         [global::TUnit.Core.Test]
+        public async Task CloseFlushFailureStillClosesAndUntracksHandle()
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript();
+            TestStreamFileUserData file = new("seed", allowWrite: true);
+            file.TrackOpenFile(script);
+            script.Globals["file"] = FileUserDataDescriptor.CreateValue(script, file);
+            script.DoString("file:write('buffered')");
+            file.TriggerCloseFailure();
+
+            LuaValue result = script.DoString("return file:close()");
+
+            await Assert.That(result.Tuple[0].IsNil).IsTrue();
+            await Assert.That(result.Tuple[1].String).Contains("close flush failure");
+            await Assert.That(file.IsOpen()).IsFalse();
+            await Assert.That(script.OpenFileCount).IsZero();
+            LuaValue fileType = script.DoString("return io.type(file)");
+            await Assert.That(fileType.String).IsEqualTo("closed file");
+        }
+
+        [global::TUnit.Core.Test]
         public async Task FlushReturnsTrueWhenWriterPresent()
         {
             using PlatformDetectorOverrideScope scope = InitializeTest();
@@ -1810,6 +1831,13 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 writer.ThrowOnFlush = true;
             }
 
+            internal void TriggerCloseFailure()
+            {
+                FaultyStreamWriter writer = InnerWriter
+                    ?? throw new InvalidOperationException("Writer is not available.");
+                writer.ThrowOnDispose = true;
+            }
+
             internal void TriggerSeekFailure()
             {
                 InnerStream.ThrowOnSeek = true;
@@ -1910,6 +1938,7 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 : base(stream, encoding, bufferSize, leaveOpen) { }
 
             internal bool ThrowOnFlush { get; set; }
+            internal bool ThrowOnDispose { get; set; }
 
             public override void Flush()
             {
@@ -1920,6 +1949,17 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 }
 
                 base.Flush();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && ThrowOnDispose)
+                {
+                    ThrowOnDispose = false;
+                    throw new IOException("close flush failure");
+                }
+
+                base.Dispose(disposing);
             }
         }
     }

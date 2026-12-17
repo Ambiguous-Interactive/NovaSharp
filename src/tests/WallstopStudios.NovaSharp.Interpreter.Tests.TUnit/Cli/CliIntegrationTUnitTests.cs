@@ -100,8 +100,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
         [global::TUnit.Core.Arguments("error('boom')", "{path}:1: boom")]
         [global::TUnit.Core.Arguments("error({code = 7})", "(error object is a table value)")]
+        [global::TUnit.Core.Arguments(
+            "error(setmetatable({}, {__tostring = function() return 'custom' end}))",
+            "custom"
+        )]
         public async Task ScriptErrorReportsLuaMessageAndTracebackToStandardError(
             string scriptSource,
             string expectedMessage

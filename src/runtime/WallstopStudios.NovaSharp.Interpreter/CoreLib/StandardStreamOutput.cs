@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using System;
     using System.IO;
     using System.Text;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
 
     /// <summary>
     /// Writes diagnostics and interactive debug output to the script's standard error stream.
@@ -34,6 +35,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             script.ReleaseDeferredValueStackSlots();
             Stream error = script.Options.Stderr;
+            StreamFileUserDataBase stderrFile = IoModule.GetStandardErrorFile(script);
+            if (stderrFile != null && (error != null || stderrFile.HasBufferedOutput))
+            {
+                stderrFile.WriteDiagnosticText(text);
+                return;
+            }
+
             if (error != null)
             {
                 try

@@ -582,6 +582,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         }
 
         [Test]
+        [AllLuaVersions]
+        public async Task DebugDebugWritesPromptToStandardErrorWithoutStandardInput(
+            LuaCompatibilityVersion version
+        )
+        {
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new WallstopStudios.NovaSharp.Interpreter.Platforms.LimitedPlatformAccessor()
+            );
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+                StandardError = error,
+            };
+            options.Modules |= LuaCoreModules.Debug;
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.IsNil).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(error))
+                .IsEqualTo("lua_debug> ")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task WarnSharesBufferedStandardErrorOrder(LuaCompatibilityVersion version)
+        {
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+                StandardError = error,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(error))
+                .IsEqualTo("beforeLua warning: after\n")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
         public async Task WarnWritesToStandardError(LuaCompatibilityVersion version)
         {

@@ -133,7 +133,8 @@ the engine never disposes a host stream.
   line in Lua 5.2+ (not in 5.1), and ignores write failures.
 - `io.stderr`, Lua 5.4+ `warn` output (after `warn("@on")`, with no `_WARN`
   handler), NovaSharp compatibility diagnostics, and `debug.debug` prompt and
-  error output write `StandardError`.
+  error output write `StandardError`. Diagnostics share the `io.stderr` handle
+  when `io` is loaded, so buffered writes keep their order.
 - `LuaEngine.Dispose` closes every file a script opened (`io.open`,
   `io.tmpfile`, `io.input(path)`, `io.output(path)`, `io.lines(path)`),
   flushing buffered output before releasing the handle, as reference Lua closes

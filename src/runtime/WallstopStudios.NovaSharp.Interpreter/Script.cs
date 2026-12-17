@@ -72,7 +72,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private readonly Sandboxing.AllocationTracker _allocationTracker;
         private readonly Execution.ScriptCompilationCache _compilationCache;
         private int _facadeLifetimeInvalidated;
-        private CoreLib.IO.FileUserDataBase _openFilesHead;
+        private List<WeakReference<CoreLib.IO.FileUserDataBase>> _openFiles;
         private bool _bit32CompatibilityWarningEmitted;
         private bool _warningOutputEnabled;
         private static ScriptGlobalOptions GlobalOptionsSnapshot;
@@ -805,86 +805,134 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
-        /// Adds a script-opened file to the intrusive list that engine disposal closes.
+        /// Adds a script-opened file to the weak list that engine disposal closes without
+        /// preventing the host GC from collecting an abandoned handle.
         /// </summary>
         /// <param name="file">File handle opened by this script.</param>
         internal void RegisterOpenFile(CoreLib.IO.FileUserDataBase file)
         {
-            file.PreviousOpenFile = null;
-            file.NextOpenFile = _openFilesHead;
-            if (_openFilesHead != null)
+            if (_openFiles == null)
             {
-                _openFilesHead.PreviousOpenFile = file;
+                _openFiles = new List<WeakReference<CoreLib.IO.FileUserDataBase>>(4);
+            }
+            else if (_openFiles.Count >= 16)
+            {
+                PruneDeadOpenFiles();
+                _openFiles ??= new List<WeakReference<CoreLib.IO.FileUserDataBase>>(4);
             }
 
-            _openFilesHead = file;
+            file.OpenFileIndex = _openFiles.Count;
+            _openFiles.Add(new WeakReference<CoreLib.IO.FileUserDataBase>(file));
         }
 
         /// <summary>
-        /// Removes a file handle from the list of script-opened files.
+        /// Removes a file handle from the weak list of script-opened files.
         /// </summary>
         /// <param name="file">File handle that closed or is being removed.</param>
         internal void UnregisterOpenFile(CoreLib.IO.FileUserDataBase file)
         {
-            CoreLib.IO.FileUserDataBase previous = file.PreviousOpenFile;
-            CoreLib.IO.FileUserDataBase next = file.NextOpenFile;
-            if (previous != null)
+            List<WeakReference<CoreLib.IO.FileUserDataBase>> openFiles = _openFiles;
+            int index = file.OpenFileIndex;
+            file.OpenFileIndex = -1;
+            if (openFiles == null || (uint)index >= (uint)openFiles.Count)
             {
-                previous.NextOpenFile = next;
-            }
-            else if (ReferenceEquals(_openFilesHead, file))
-            {
-                _openFilesHead = next;
+                return;
             }
 
-            if (next != null)
+            int lastIndex = openFiles.Count - 1;
+            if (index != lastIndex)
             {
-                next.PreviousOpenFile = previous;
+                openFiles[index] = openFiles[lastIndex];
+                if (openFiles[index].TryGetTarget(out CoreLib.IO.FileUserDataBase moved))
+                {
+                    moved.OpenFileIndex = index;
+                }
             }
 
-            file.PreviousOpenFile = null;
-            file.NextOpenFile = null;
+            openFiles.RemoveAt(lastIndex);
+            if (openFiles.Count == 0)
+            {
+                _openFiles = null;
+            }
         }
 
         /// <summary>
-        /// Gets the number of script-opened file handles that are still tracked.
+        /// Gets the number of live script-opened file handles that are still tracked.
         /// </summary>
         internal int OpenFileCount
         {
             get
             {
-                int count = 0;
-                for (
-                    CoreLib.IO.FileUserDataBase file = _openFilesHead;
-                    file != null;
-                    file = file.NextOpenFile
-                )
+                if (_openFiles == null)
                 {
-                    count++;
+                    return 0;
                 }
 
-                return count;
+                PruneDeadOpenFiles();
+                return _openFiles?.Count ?? 0;
             }
         }
 
         /// <summary>
-        /// Closes every file handle this script opened, flushing buffered output as reference
-        /// Lua does when it closes the state. Host-supplied standard streams are not tracked and
-        /// stay open; stream failures are ignored.
+        /// Closes every live file handle this script opened, flushing buffered output as
+        /// reference Lua does when it closes the state. Host-supplied standard streams are not
+        /// tracked and stay open; stream failures are ignored.
         /// </summary>
         internal void CloseOpenFiles()
         {
-            while (_openFilesHead != null)
+            List<WeakReference<CoreLib.IO.FileUserDataBase>> openFiles = _openFiles;
+            _openFiles = null;
+            if (openFiles == null)
             {
-                CoreLib.IO.FileUserDataBase file = _openFilesHead;
-                try
+                return;
+            }
+
+            for (int index = openFiles.Count - 1; index >= 0; index--)
+            {
+                if (!openFiles[index].TryGetTarget(out CoreLib.IO.FileUserDataBase file))
                 {
-                    file.CloseForEngineDisposal();
+                    continue;
                 }
-                finally
+
+                file.DetachOpenFileTracking();
+                file.CloseForEngineDisposal();
+            }
+        }
+
+        private void PruneDeadOpenFiles()
+        {
+            List<WeakReference<CoreLib.IO.FileUserDataBase>> openFiles = _openFiles;
+            if (openFiles == null)
+            {
+                return;
+            }
+
+            int writeIndex = 0;
+            for (int readIndex = 0; readIndex < openFiles.Count; readIndex++)
+            {
+                WeakReference<CoreLib.IO.FileUserDataBase> reference = openFiles[readIndex];
+                if (!reference.TryGetTarget(out CoreLib.IO.FileUserDataBase file))
                 {
-                    UnregisterOpenFile(file);
+                    continue;
                 }
+
+                if (writeIndex != readIndex)
+                {
+                    openFiles[writeIndex] = reference;
+                }
+
+                file.OpenFileIndex = writeIndex;
+                writeIndex++;
+            }
+
+            if (writeIndex < openFiles.Count)
+            {
+                openFiles.RemoveRange(writeIndex, openFiles.Count - writeIndex);
+            }
+
+            if (openFiles.Count == 0)
+            {
+                _openFiles = null;
             }
         }
 
@@ -2883,6 +2931,22 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return CallValues(function);
             }
+        }
+
+        /// <summary>
+        /// Resolves a metamethod on a value without invoking it.
+        /// </summary>
+        /// <param name="value">Value whose metatable is searched.</param>
+        /// <param name="metamethod">Metamethod event name.</param>
+        /// <param name="resolvedMetamethod">Resolved metamethod, or nil when absent.</param>
+        /// <returns><see langword="true"/> when the metamethod exists.</returns>
+        internal bool TryGetMetamethod(
+            LuaValue value,
+            string metamethod,
+            out LuaValue resolvedMetamethod
+        )
+        {
+            return _mainProcessor.TryGetMetamethod(value, metamethod, out resolvedMetamethod);
         }
 
         /// <summary>
