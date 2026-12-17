@@ -9,6 +9,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using global::TUnit.Core;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -119,6 +121,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert
                 .That(string.Join("\n", output))
                 .IsEqualTo("false|false")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task CallsAcrossScriptInstancesShareReentryCeiling()
+        {
+            Script outer = new(LuaCompatibilityVersion.Latest, CoreModulePresets.Complete);
+            outer.Globals.Set("reenter", LuaValue.NewCallback(ReenterAcrossScripts, "reenter"));
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                outer.DoString("return reenter()")
+            );
+
+            await Assert.That(exception.Message).Contains("C stack overflow").ConfigureAwait(false);
+
+            Script fresh = new(LuaCompatibilityVersion.Latest, CoreModulePresets.Complete);
+            await Assert
+                .That(fresh.DoString("return 1").Number)
+                .IsEqualTo(1d)
                 .ConfigureAwait(false);
         }
 
@@ -255,6 +276,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             await Assert.That(exited).IsTrue().ConfigureAwait(false);
             await Assert.That(failure).IsNull().ConfigureAwait(false);
+        }
+
+        private static LuaValue ReenterAcrossScripts(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            Script nested = new(LuaCompatibilityVersion.Latest, CoreModulePresets.Complete);
+            nested.Globals.Set("reenter", LuaValue.NewCallback(ReenterAcrossScripts, "reenter"));
+            return nested.DoString("return reenter()");
         }
 
         private static List<string> RunFixtureScript(

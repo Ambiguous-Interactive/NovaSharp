@@ -51,8 +51,9 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
   value-stack slots. `pcall(tostring, bad)` and
   `xpcall(tostring, handler, bad)` now match reference Lua.
 - Synchronous CLR-to-Lua entries (`Processor.Call`, `CallChunkCore`, and
-  `ResumeCoroutine`) share a root-processor depth counter with a measured
-  ceiling of 24, chosen to fit a 1 MiB thread stack (Unity's main thread)
+  `ResumeCoroutine`) share a thread-wide depth counter so nested `Script`
+  instances cannot bypass the ceiling. The measured ceiling is 24, chosen to
+  fit a 1 MiB thread stack (Unity's main thread)
   across recursive `string.format`, `table.sort`, `gsub`, and `xpcall`
   re-entry while preserving the 17-module `require` chain. Depth resets in a
   nested `finally` even when processor cleanup throws. Error message handlers
@@ -93,6 +94,8 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
     callbacks complete on 5.1–5.5.
   - `DiscardedPcallDispatchFailuresDoNotLeakValueStack` loops 500 discarded
     `pcall(tostring, bad)` calls and asserts no value-stack drift.
+  - `CallsAcrossScriptInstancesShareReentryCeiling` verifies nested `Script`
+    instances share the thread-wide ceiling and a later fresh script runs.
   - `RecursiveReentryFitsOneMiBBoundedThreadStack` runs the recursive
     `string.format`, `table.sort`, `xpcall`, and nested-handler fixtures on a
     1 MiB worker thread.
@@ -102,7 +105,7 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,419 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,420 passed, 0 failed, 0 skipped.
 - Lua fixture comparison 5.1–5.5 after review fixes and fixture split: 5.1
   (1,134 match / 236 both-error), 5.2 (932 / 178), 5.3 (1,123 / 292), and 5.5
   (1,304 / 314) match reference exactly with zero mismatches or ratchet

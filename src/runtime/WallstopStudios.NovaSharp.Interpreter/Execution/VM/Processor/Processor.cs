@@ -26,9 +26,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
-        private readonly Processor _rootProcessor;
-        private int _synchronousEntryDepth;
-        private bool _errorHandlerSlotInUse;
+
+        // Synchronous CLR-to-Lua entries share one thread-wide stack budget so nested calls
+        // across Script instances cannot bypass the ceiling and overflow the host stack.
+        [ThreadStatic]
+        private static int SynchronousEntryDepth;
+
+        [ThreadStatic]
+        private static bool ErrorHandlerSlotInUse;
 
         // Reference Lua caps nested C calls at LUAI_MAXCCALLS (200). Managed frames and
         // exception dispatch per synchronous CLR-to-Lua entry are larger, so 24 is the measured
@@ -421,7 +426,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _code = byteCode.Code;
             _globalTable = globalContext;
             _script = script;
-            _rootProcessor = this;
             _state = CoroutineState.Main;
             LuaValue.NewCoroutine(new Coroutine(this)); // creates an associated coroutine for the main processor
         }
@@ -449,7 +453,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _globalTable = parentProcessor._globalTable;
             _script = parentProcessor._script;
             _parent = parentProcessor;
-            _rootProcessor = parentProcessor._rootProcessor;
             _state = CoroutineState.NotStarted;
         }
 
@@ -474,7 +477,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _globalTable = parentProcessor._globalTable;
             _script = parentProcessor._script;
             _parent = parentProcessor;
-            _rootProcessor = parentProcessor._rootProcessor;
             _state = CoroutineState.NotStarted;
         }
 
@@ -559,7 +561,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.CallChunkCore(entryPointAddress, closureScope, hasFunction, function);
             }
 
-            bool isOutermostEntry = _rootProcessor._synchronousEntryDepth == 0;
+            bool isOutermostEntry = SynchronousEntryDepth == 0;
             EnterSynchronousEntry();
             bool entered = false;
             try
@@ -747,51 +749,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// C-stack ceiling so deep callback re-entry raises a catchable Lua error instead of
         /// exhausting the host stack.
         /// </summary>
-        private void EnterSynchronousEntry()
+        private static void EnterSynchronousEntry()
         {
-            Processor root = _rootProcessor;
-            if (root._synchronousEntryDepth >= MaxSynchronousEntryDepth)
+            if (SynchronousEntryDepth >= MaxSynchronousEntryDepth)
             {
                 throw ScriptRuntimeException.CStackOverflow();
             }
 
-            root._synchronousEntryDepth++;
+            SynchronousEntryDepth++;
         }
 
-        private void LeaveSynchronousEntry()
+        private static void LeaveSynchronousEntry()
         {
-            _rootProcessor._synchronousEntryDepth--;
+            SynchronousEntryDepth--;
         }
 
-        internal bool IsOutermostSynchronousEntry => _rootProcessor._synchronousEntryDepth == 0;
+        internal static bool IsOutermostSynchronousEntry => SynchronousEntryDepth == 0;
 
         /// <summary>
         /// Error message handlers run while the failing nested entry is still at the ceiling.
         /// Reuse that entry's slot once so the handler can run under the reference before-unwind
         /// semantics without allowing further nested handler recursion past the ceiling.
         /// </summary>
-        private bool RelaxSynchronousEntryDepthForErrorHandler()
+        private static bool RelaxSynchronousEntryDepthForErrorHandler()
         {
-            Processor root = _rootProcessor;
-            if (
-                root._synchronousEntryDepth < MaxSynchronousEntryDepth
-                || root._errorHandlerSlotInUse
-            )
+            if (SynchronousEntryDepth < MaxSynchronousEntryDepth || ErrorHandlerSlotInUse)
             {
                 return false;
             }
 
-            root._errorHandlerSlotInUse = true;
-            root._synchronousEntryDepth--;
+            ErrorHandlerSlotInUse = true;
+            SynchronousEntryDepth--;
             return true;
         }
 
-        private void RestoreSynchronousEntryDepthAfterErrorHandler(bool relaxed)
+        private static void RestoreSynchronousEntryDepthAfterErrorHandler(bool relaxed)
         {
             if (relaxed)
             {
-                _rootProcessor._errorHandlerSlotInUse = false;
-                _rootProcessor._synchronousEntryDepth++;
+                ErrorHandlerSlotInUse = false;
+                SynchronousEntryDepth++;
             }
         }
 
@@ -808,7 +805,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.Call(function, args, callingSource, reuseInstructionBudget);
             }
 
-            bool isOutermostEntry = _rootProcessor._synchronousEntryDepth == 0;
+            bool isOutermostEntry = SynchronousEntryDepth == 0;
             EnterSynchronousEntry();
             bool entered = false;
             try
