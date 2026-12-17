@@ -130,17 +130,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             Script outer = new(LuaCompatibilityVersion.Latest, CoreModulePresets.Complete);
             outer.Globals.Set("reenter", LuaValue.NewCallback(ReenterAcrossScripts, "reenter"));
 
+            LuaValue outerChunk = outer.LoadString("return reenter()");
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                outer.DoString("return reenter()")
+                outer.Call(outerChunk)
             );
 
             await Assert.That(exception.Message).Contains("C stack overflow").ConfigureAwait(false);
 
             Script fresh = new(LuaCompatibilityVersion.Latest, CoreModulePresets.Complete);
-            await Assert
-                .That(fresh.DoString("return 1").Number)
-                .IsEqualTo(1d)
-                .ConfigureAwait(false);
+            LuaValue freshChunk = fresh.LoadString("return 1");
+            await Assert.That(fresh.Call(freshChunk).Number).IsEqualTo(1d).ConfigureAwait(false);
         }
 
         [Test]
@@ -285,7 +284,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             Script nested = new(LuaCompatibilityVersion.Latest, CoreModulePresets.Complete);
             nested.Globals.Set("reenter", LuaValue.NewCallback(ReenterAcrossScripts, "reenter"));
-            return nested.DoString("return reenter()");
+            LuaValue chunk = nested.LoadString("return reenter()");
+            return nested.Call(chunk);
         }
 
         private static List<string> RunFixtureScript(
