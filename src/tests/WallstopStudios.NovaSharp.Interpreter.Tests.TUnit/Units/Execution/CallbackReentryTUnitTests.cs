@@ -93,6 +93,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [Test]
+        [AllLuaVersions]
+        public async Task XpcallHandlerCallbackReserve(LuaCompatibilityVersion version)
+        {
+            List<string> output = RunFixtureScript(
+                version,
+                LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
+            );
+
+            await Assert.That(string.Join("\n", output)).IsEqualTo("false|x").ConfigureAwait(false);
+        }
+
+        [Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public async Task XpcallMessageHandlerSeesTostringDispatchError(
             LuaCompatibilityVersion version
@@ -223,6 +235,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                             nameof(RecursiveSortReentryRaisesCStackOverflow),
                             nameof(XpcallMessageHandlerSeesCStackOverflow),
                             nameof(XpcallMessageHandlerSeesTostringDispatchError),
+                            nameof(XpcallHandlerCallbackReserve),
                             nameof(NestedXpcallHandlerRespectsCStackCeiling),
                         };
                         foreach (string fixtureName in fixtures)
@@ -242,6 +255,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                                     "false|H:C stack overflow",
                                 nameof(XpcallMessageHandlerSeesTostringDispatchError) =>
                                     "false|H:attempt to call a number value",
+                                nameof(XpcallHandlerCallbackReserve) => "false|x",
                                 _ => "false|false",
                             };
                             if (output != expected)

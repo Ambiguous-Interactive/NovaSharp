@@ -52,17 +52,19 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
   `xpcall(tostring, handler, bad)` now match reference Lua.
 - Synchronous CLR-to-Lua entries (`Processor.Call`, `CallChunkCore`, and
   `ResumeCoroutine`) share a thread-wide depth counter so nested `Script`
-  instances cannot bypass the ceiling. The measured ceiling is 24, chosen to
-  fit a 1 MiB thread stack (Unity's main thread)
-  across recursive `string.format`, `table.sort`, `gsub`, and `xpcall`
-  re-entry while preserving the 17-module `require` chain. Depth resets in a
-  nested `finally` even when processor cleanup throws. Error message handlers
-  reuse a single failing entry's slot at most once, so nested xpcall handlers
-  cannot bypass the ceiling. The ceiling failure raises
+  instances cannot bypass the ceiling. The measured ceiling is 23 (24 while an
+  error message handler reserves one callback slot), chosen to fit a 1 MiB
+  thread stack (Unity's main thread) across recursive `string.format`,
+  `table.sort`, `gsub`, and `xpcall` re-entry while preserving the 17-module
+  `require` chain. Depth resets in a nested `finally` even when processor
+  cleanup throws. Error message handlers reuse a single failing entry's slot
+  at most once and may make one reserved Lua callback, so nested xpcall
+  handlers cannot bypass the ceiling while a message handler can still run a
+  small guarded callback. The ceiling failure raises
   `ScriptRuntimeException.CStackOverflow()` (`C stack overflow`, not
   source-decorated).
 - Reduced per-entry managed stack cost so the ceiling could move from 18 to
-  24: `LuaStringFormat` conversion/check helpers and fixed-argument callback
+  23: `LuaStringFormat` conversion/check helpers and fixed-argument callback
   dispatch no longer inline their full branch frames, and compatibility
   context appending moved to the outer `Processor.Call`/`CallChunkCore`
   boundary with filtered per-entry catches. Compatibility-callback exception
@@ -75,7 +77,7 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
 
 ## Coverage
 
-- New `CallbackReentryTUnitTests` plus seven fixtures:
+- New `CallbackReentryTUnitTests` plus eight fixtures:
   - `NonCallableMetamethodsAreCatchable.lua` — `pcall(tostring, ...)` and
     Lua 5.2+ `pcall(string.format, '%s', ...)` with non-callable `__tostring`,
     including the Lua 5.1 string-error contract.
@@ -88,6 +90,8 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
     runs before unwind and sees `C stack overflow` on 5.1–5.5.
   - `XpcallMessageHandlerSeesTostringDispatchError.lua` — protected tail-call
     dispatch failure runs the request's message handler on 5.2–5.5.
+  - `XpcallHandlerCallbackReserve.lua` — an overflow message handler can still
+    run a `string.gsub` replacement callback and return its result on 5.1–5.5.
   - `NestedXpcallHandlerRespectsCStackCeiling.lua` — nested handler recursion
     stays bounded and matches reference `false|false` on 5.1–5.5.
   - `BoundedGsubReentryCompletes.lua` — 20 nested `string.gsub` replacement
@@ -105,7 +109,7 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,420 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,425 passed, 0 failed, 0 skipped.
 - Lua fixture comparison 5.1–5.5 after review fixes and fixture split: 5.1
   (1,134 match / 236 both-error), 5.2 (932 / 178), 5.3 (1,123 / 292), and 5.5
   (1,304 / 314) match reference exactly with zero mismatches or ratchet

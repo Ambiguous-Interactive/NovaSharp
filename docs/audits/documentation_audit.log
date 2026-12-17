@@ -167,8 +167,8 @@ Found 228 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 723: missing XML docs for `CallLibraryFunction()`
-  - line 767: missing XML docs for `IsOutermostSynchronousEntry`
+  - line 724: missing XML docs for `CallLibraryFunction()`
+  - line 771: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 228: missing XML docs for `EnterProtectedClrCall()`
   - line 233: missing XML docs for `LeaveProtectedClrCall()`
