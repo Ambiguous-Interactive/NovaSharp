@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 227 undocumented public/internal type declarations.
+Found 228 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -167,12 +167,13 @@ Found 227 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 708: missing XML docs for `CallLibraryFunction()`
+  - line 721: missing XML docs for `CallLibraryFunction()`
+  - line 766: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 228: missing XML docs for `EnterProtectedClrCall()`
   - line 233: missing XML docs for `LeaveProtectedClrCall()`
-  - line 948: missing XML docs for `class CoroutineSelfCloseException`
-  - line 950: missing XML docs for `CloseError`
+  - line 953: missing XML docs for `class CoroutineSelfCloseException`
+  - line 955: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 58: missing XML docs for `Options`
   - line 59: missing XML docs for `Limit`
@@ -189,7 +190,7 @@ Found 227 undocumented public/internal type declarations.
   - line 134: missing XML docs for `Dispose()`
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
   - line 3250: missing XML docs for `Count`
-  - line 5399: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 5425: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
   - line 314: missing XML docs for `TryIndex()`
   - line 818: missing XML docs for `TryMetaIndex()`

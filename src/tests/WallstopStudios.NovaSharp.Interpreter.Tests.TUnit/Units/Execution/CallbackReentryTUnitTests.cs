@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using global::TUnit.Assertions;
     using global::TUnit.Core;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -18,8 +19,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     /// </summary>
     internal sealed class CallbackReentryTUnitTests
     {
-        private const string RecursiveReentryOutput =
-            "false|C stack overflow\nfalse|C stack overflow\nfalse|C stack overflow";
+        private const string RecursiveSortOutput = "false|C stack overflow";
+        private const string RecursiveStringOutput =
+            "false|C stack overflow\nfalse|C stack overflow";
 
         [Test]
         [AllLuaVersions]
@@ -43,22 +45,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
         [Test]
         [AllLuaVersions]
-        public async Task RecursiveReentryRaisesCStackOverflow(LuaCompatibilityVersion version)
+        public async Task RecursiveSortReentryRaisesCStackOverflow(LuaCompatibilityVersion version)
         {
             List<string> output = RunFixtureScript(
                 version,
                 LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
             );
 
-            string expected =
-                version == LuaCompatibilityVersion.Lua51
-                    ? "false|true\nfalse|C stack overflow\nfalse|C stack overflow"
-                    : RecursiveReentryOutput;
-            await Assert.That(string.Join("\n", output)).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", output))
+                .IsEqualTo(RecursiveSortOutput)
+                .ConfigureAwait(false);
         }
 
         [Test]
-        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task RecursiveStringReentryRaisesCStackOverflow(
+            LuaCompatibilityVersion version
+        )
+        {
+            List<string> output = RunFixtureScript(
+                version,
+                LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
+            );
+
+            await Assert
+                .That(string.Join("\n", output))
+                .IsEqualTo(RecursiveStringOutput)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task XpcallMessageHandlerSeesCStackOverflow(LuaCompatibilityVersion version)
         {
             List<string> output = RunFixtureScript(
@@ -70,6 +88,96 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(string.Join("\n", output))
                 .IsEqualTo("false|H:C stack overflow")
                 .ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
+        public async Task XpcallMessageHandlerSeesTostringDispatchError(
+            LuaCompatibilityVersion version
+        )
+        {
+            List<string> output = RunFixtureScript(
+                version,
+                LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
+            );
+
+            await Assert
+                .That(string.Join("\n", output))
+                .IsEqualTo("false|H:attempt to call a number value")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task NestedXpcallHandlerRespectsCStackCeiling(LuaCompatibilityVersion version)
+        {
+            List<string> output = RunFixtureScript(
+                version,
+                LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
+            );
+
+            await Assert
+                .That(string.Join("\n", output))
+                .IsEqualTo("false|false")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task BoundedGsubReentryCompletes(LuaCompatibilityVersion version)
+        {
+            List<string> output = RunFixtureScript(
+                version,
+                LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
+            );
+
+            await Assert.That(string.Join("\n", output)).IsEqualTo("true|ok").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DiscardedPcallDispatchFailuresDoNotLeakValueStack(
+            LuaCompatibilityVersion version
+        )
+        {
+            int baselineDepth = -1;
+            int finalDepth = -1;
+            int probeCount = 0;
+            Script script = new(version, CoreModulePresets.Complete);
+            script.Globals.Set(
+                "probe",
+                LuaValue.NewCallback(
+                    (context, _) =>
+                    {
+                        int depth = context.GetCallingProcessorValueStackDepthForTests();
+                        if (probeCount++ == 0)
+                        {
+                            baselineDepth = depth;
+                        }
+                        else
+                        {
+                            finalDepth = depth;
+                        }
+
+                        return LuaValue.Nil;
+                    },
+                    "probe"
+                )
+            );
+
+            script.DoString(
+                """
+                local bad = setmetatable({}, { __tostring = 5 })
+                probe()
+                for _ = 1, 500 do
+                    pcall(tostring, bad)
+                end
+                probe()
+                """
+            );
+
+            await Assert.That(baselineDepth).IsGreaterThanOrEqualTo(0).ConfigureAwait(false);
+            await Assert.That(finalDepth).IsEqualTo(baselineDepth).ConfigureAwait(false);
         }
 
         [Test]
@@ -89,14 +197,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 {
                     try
                     {
-                        List<string> lines = RunFixtureScript(
-                            LuaCompatibilityVersion.Latest,
-                            new LuaFixtureHelper(
-                                nameof(CallbackReentryTUnitTests),
-                                nameof(RecursiveReentryRaisesCStackOverflow)
-                            )
-                        );
-                        output = string.Join("\n", lines);
+                        List<string> fixtures = new()
+                        {
+                            nameof(RecursiveStringReentryRaisesCStackOverflow),
+                            nameof(RecursiveSortReentryRaisesCStackOverflow),
+                            nameof(XpcallMessageHandlerSeesCStackOverflow),
+                            nameof(XpcallMessageHandlerSeesTostringDispatchError),
+                            nameof(NestedXpcallHandlerRespectsCStackCeiling),
+                        };
+                        foreach (string fixtureName in fixtures)
+                        {
+                            List<string> lines = RunFixtureScript(
+                                LuaCompatibilityVersion.Latest,
+                                new LuaFixtureHelper(nameof(CallbackReentryTUnitTests), fixtureName)
+                            );
+                            output = string.Join("\n", lines);
+                            string expected = fixtureName switch
+                            {
+                                nameof(RecursiveStringReentryRaisesCStackOverflow) =>
+                                    RecursiveStringOutput,
+                                nameof(RecursiveSortReentryRaisesCStackOverflow) =>
+                                    RecursiveSortOutput,
+                                nameof(XpcallMessageHandlerSeesCStackOverflow) =>
+                                    "false|H:C stack overflow",
+                                nameof(XpcallMessageHandlerSeesTostringDispatchError) =>
+                                    "false|H:attempt to call a number value",
+                                _ => "false|false",
+                            };
+                            if (output != expected)
+                            {
+                                throw new InvalidOperationException(
+                                    string.Concat(
+                                        fixtureName,
+                                        " produced '",
+                                        output,
+                                        "' instead of '",
+                                        expected,
+                                        "'"
+                                    )
+                                );
+                            }
+                        }
                     }
                     catch (Exception exception)
                     {
@@ -114,7 +255,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             await Assert.That(exited).IsTrue().ConfigureAwait(false);
             await Assert.That(failure).IsNull().ConfigureAwait(false);
-            await Assert.That(output).IsEqualTo(RecursiveReentryOutput).ConfigureAwait(false);
         }
 
         private static List<string> RunFixtureScript(

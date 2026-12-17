@@ -3735,7 +3735,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         }
                     }
                 }
-                catch
+                catch when (_pendingResumeAbort != null)
                 {
                     // A Lua 5.5 self-close aborts to the resume boundary with a longjmp that
                     // host code cannot intercept. If the callback caught the internal abort and
@@ -4410,7 +4410,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         exception,
                         instructionPtr,
                         returnFlags,
-                        tcd.ErrorHandler
+                        discardResult,
+                        tcd.ErrorHandler,
+                        tcd.HasErrorHandlerBeforeUnwind,
+                        tcd.ErrorHandlerBeforeUnwindValue
                     );
                 }
             }
@@ -4435,13 +4438,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ScriptRuntimeException exception,
             int instructionPtr,
             CallStackItemFlags returnFlags,
-            CallbackFunction errorHandler
+            bool discardResult,
+            CallbackFunction errorHandler,
+            bool hasErrorHandlerBeforeUnwind,
+            LuaValue errorHandlerBeforeUnwind
         )
         {
             LuaCompatibilityVersion errorVersion = LuaVersionDefaults.Resolve(
                 _script.CompatibilityVersion
             );
             SourceRef sourceRef = GetCurrentSourceRef(instructionPtr);
+            if (hasErrorHandlerBeforeUnwind)
+            {
+                LuaValue leadingError = PerformMessageDecorationBeforeUnwind(
+                    errorHandlerBeforeUnwind,
+                    exception.GetErrorObject(),
+                    sourceRef,
+                    out string decoratedMessage
+                );
+                exception.SetErrorValue(leadingError);
+                exception.DecoratedMessage = decoratedMessage;
+                exception.ErrorHandlerBeforeUnwindDecorated = true;
+            }
+
             using (
                 PooledResource<LuaValue[]> pooled = DynValueArrayPool.Get(
                     1,
@@ -4455,7 +4474,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     new ScriptExecutionContext(this, errorHandler, sourceRef),
                     callbackArgs
                 );
-                _valueStack.Push(AdjustCallResult(handled, returnFlags));
+                if (
+                    !discardResult
+                    || handled.Type == DataType.YieldRequest
+                    || handled.Type == DataType.TailCallRequest
+                )
+                {
+                    _valueStack.Push(AdjustCallResult(handled, returnFlags));
+                }
             }
 
             return instructionPtr;

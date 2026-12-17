@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 {
     using System;
     using System.Globalization;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
@@ -274,6 +275,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Mirrors Lua 5.1-5.3 <c>scanformat</c>: flags, then at most two width and two precision
         /// digits.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ScanLegacySpec(string format, int start)
         {
             int position = start;
@@ -308,6 +310,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Mirrors Lua 5.4 <c>getformat</c>: the conversion follows the longest run of flags,
         /// nonzero digits, and periods. Each conversion then validates the run.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ScanModernSpec(string format, int start)
         {
             int position = start;
@@ -345,6 +348,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Mirrors Lua 5.4 <c>checkformat</c>: only the conversion's flags, a width that does not
         /// start with '0', and a precision where the conversion takes one.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void CheckModernSpec(
             bool modern,
             string format,
@@ -389,6 +393,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             }
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static ScriptRuntimeException InvalidConversion(
             string format,
             int start,
@@ -429,6 +434,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             );
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static FormatSpec ParseSpec(string format, int start, int conversionIndex)
         {
             FormatSpec spec = new() { precision = -1, hasModifiers = conversionIndex > start };
@@ -484,6 +490,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return spec;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static double CheckNumber(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args,
@@ -493,6 +500,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return args.AsType(executionContext, argIndex, FunctionName, DataType.Number).Number;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static long CheckInteger(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args,
@@ -509,6 +517,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return number.IsInteger ? number.AsInteger : (long)number.ToDouble;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static long CheckSignedInteger(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args,
@@ -539,6 +548,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return value;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static ulong CheckUnsignedInteger(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args,
@@ -614,6 +624,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Appends a sign or prefix and a body, padded to the field width. Zero padding goes
         /// between the prefix and the body.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendField(
             ref Utf16ValueStringBuilder output,
             ReadOnlySpan<char> prefix,
@@ -662,6 +673,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return spec.spaceSign ? " ".AsSpan() : ReadOnlySpan<char>.Empty;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendCharacter(
             ref Utf16ValueStringBuilder output,
             char value,
@@ -707,6 +719,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return position;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendSignedInteger(
             ref Utf16ValueStringBuilder output,
             long value,
@@ -731,6 +744,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             );
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendUnsignedInteger(
             ref Utf16ValueStringBuilder output,
             ulong value,
@@ -778,6 +792,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             );
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendFloat(
             ref Utf16ValueStringBuilder output,
             double value,
@@ -1261,6 +1276,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Appends the <c>%q</c> form: a quoted string on every version, and from Lua 5.3 also
         /// number, nil, and boolean literals (<c>addliteral</c>).
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendLiteral(
             ScriptExecutionContext executionContext,
             CallbackArgumentsView args,
@@ -1303,6 +1319,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             AppendQuoted(text, version, ref output);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendNumberLiteral(
             LuaNumber number,
             LuaCompatibilityVersion version,
@@ -1350,6 +1367,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             AppendFloat(ref output, floatValue, 'a', spec);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendQuoted(
             string text,
             LuaCompatibilityVersion version,

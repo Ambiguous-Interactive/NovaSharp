@@ -22,6 +22,13 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
   branch after rebuilding and running the full suite. Session 296's progress
   brief and deterministic instruction-count evidence remain in
   `progress/session-296-hot-helper-prologues.md`.
+- PR #447 review findings addressed: nested error-handler depth bypass, valid
+  bounded callback recursion, protected dispatch message handlers, discarded
+  dispatch results, and cleanup ordering on `LeaveProcessor()` exceptions. CI
+  failure on Windows Lua 5.3 came from the reference interpreter crashing on
+  200-level `string.format`/`gsub` recursion with its 1 MiB stack; those
+  fixtures are scoped to Lua 5.4/5.5, while `table.sort` recursion and the
+  bounded `gsub` case remain five-version fixtures.
 
 ## Change — session 296 carry-forward
 
@@ -39,51 +46,68 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
   tests and XML documentation.
 - `InternalCheckForTailRequests` now restores the value stack and routes a
   protected tail-call dispatch failure through the request's error handler when
-  no callee frame owns it yet, so `pcall(tostring, badValue)` catches a
-  non-callable `__tostring`.
+  no callee frame owns it yet, applies any before-unwind message handler, and
+  honors `discardResult` so discarded `pcall(tostring, bad)` calls cannot leak
+  value-stack slots. `pcall(tostring, bad)` and
+  `xpcall(tostring, handler, bad)` now match reference Lua.
 - Synchronous CLR-to-Lua entries (`Processor.Call`, `CallChunkCore`, and
   `ResumeCoroutine`) share a root-processor depth counter with a measured
-  ceiling of 18, chosen to fit a 1 MiB thread stack (Unity's main thread) while
-  preserving the 17-module `require` chain. Depth is reset in `finally` on all
-  paths. The ceiling failure raises `ScriptRuntimeException.CStackOverflow()`
-  (`C stack overflow`, not source-decorated), and xpcall/error-message handlers
-  reuse the failing entry's slot so reference before-unwind handler behavior is
-  preserved.
-- Lua-visible error values now use `InterpreterException.LuaDecoratedMessage`
-  (`ScriptRuntimeException.GetErrorObject`, `LoadModule` syntax errors, and
-  debugger watch errors), removing host-only `[compatibility: ...]` suffixes
-  from `pcall`/`xpcall` results and nested load errors.
+  ceiling of 24, chosen to fit a 1 MiB thread stack (Unity's main thread)
+  across recursive `string.format`, `table.sort`, `gsub`, and `xpcall`
+  re-entry while preserving the 17-module `require` chain. Depth resets in a
+  nested `finally` even when processor cleanup throws. Error message handlers
+  reuse a single failing entry's slot at most once, so nested xpcall handlers
+  cannot bypass the ceiling. The ceiling failure raises
+  `ScriptRuntimeException.CStackOverflow()` (`C stack overflow`, not
+  source-decorated).
+- Reduced per-entry managed stack cost so the ceiling could move from 18 to
+  24: `LuaStringFormat` conversion/check helpers and fixed-argument callback
+  dispatch no longer inline their full branch frames, and compatibility
+  context appending moved to the outer `Processor.Call`/`CallChunkCore`
+  boundary with filtered per-entry catches. Compatibility-callback exception
+  catches in `InternalExecCall` filter on a pending resume abort instead of
+  catching every error. Lua-visible error values use
+  `InterpreterException.LuaDecoratedMessage` (`ScriptRuntimeException.GetErrorObject`,
+  `LoadModule` syntax errors, and debugger watch errors), removing host-only
+  `[compatibility: ...]` suffixes from `pcall`/`xpcall` results and nested load
+  errors.
 
 ## Coverage
 
-- New `CallbackReentryTUnitTests` plus fixtures:
+- New `CallbackReentryTUnitTests` plus seven fixtures:
   - `NonCallableMetamethodsAreCatchable.lua` — `pcall(tostring, ...)` and
     Lua 5.2+ `pcall(string.format, '%s', ...)` with non-callable `__tostring`,
     including the Lua 5.1 string-error contract.
-  - `RecursiveReentryRaisesCStackOverflow.lua` — recursive `__tostring` via
-    `string.format('%s', self)`, recursive `table.sort` comparator, and
-    recursive `string.gsub` replacement all return catchable
-    `C stack overflow` on 5.1–5.5 (the 5.1 format branch checks its string-error
-    contract).
-  - `XpcallMessageHandlerSeesCStackOverflow.lua` — live message handler runs
-    before unwind and sees `C stack overflow` on 5.2–5.5.
-  - `RecursiveReentryFitsOneMiBBoundedThreadStack` runs the recursive fixture on
-    a 1 MiB worker thread and verifies the catchable error and continued
-    execution.
+  - `RecursiveSortReentryRaisesCStackOverflow.lua` — recursive `table.sort`
+    comparator re-entry raises catchable `C stack overflow` on 5.1–5.5.
+  - `RecursiveStringReentryRaisesCStackOverflow.lua` — recursive `__tostring`
+    via `string.format('%s', self)` and recursive `string.gsub` replacement on
+    5.4–5.5 (reference 5.2/5.3 builds crash on 1 MiB stacks at 200 C calls).
+  - `XpcallMessageHandlerSeesCStackOverflow.lua` — live xpcall message handler
+    runs before unwind and sees `C stack overflow` on 5.1–5.5.
+  - `XpcallMessageHandlerSeesTostringDispatchError.lua` — protected tail-call
+    dispatch failure runs the request's message handler on 5.2–5.5.
+  - `NestedXpcallHandlerRespectsCStackCeiling.lua` — nested handler recursion
+    stays bounded and matches reference `false|false` on 5.1–5.5.
+  - `BoundedGsubReentryCompletes.lua` — 20 nested `string.gsub` replacement
+    callbacks complete on 5.1–5.5.
+  - `DiscardedPcallDispatchFailuresDoNotLeakValueStack` loops 500 discarded
+    `pcall(tostring, bad)` calls and asserts no value-stack drift.
+  - `RecursiveReentryFitsOneMiBBoundedThreadStack` runs the recursive
+    `string.format`, `table.sort`, `xpcall`, and nested-handler fixtures on a
+    1 MiB worker thread.
 - Updated `ScriptCall`/`ScriptLoad` tests to the Lua runtime error contract for
   non-callable values and the translated binding contract.
 
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,397 passed, 0 failed, 0 skipped.
-  Focused final `CallbackReentryTUnitTests` run after the last test cleanup:
-  15 passed.
-- Lua fixture comparison 5.1–5.5 after adding the three callback re-entry
-  fixtures: 5.1 (1,131 match / 236 both-error), 5.2 (929 / 178), 5.3 (1,120 /
-  292), and 5.5 (1,300 / 314) match reference exactly with zero mismatches or
-  ratchet changes. 5.4 reproduces only the two known devcontainer reference
-  artifacts (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
+- `./scripts/test/quick.sh --full` — 17,419 passed, 0 failed, 0 skipped.
+- Lua fixture comparison 5.1–5.5 after review fixes and fixture split: 5.1
+  (1,134 match / 236 both-error), 5.2 (932 / 178), 5.3 (1,123 / 292), and 5.5
+  (1,304 / 314) match reference exactly with zero mismatches or ratchet
+  changes. 5.4 reproduces only the two known devcontainer reference artifacts
+  (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
   and `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`).
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,238
   snippets, 533 NovaSharp-only, 1,705 comparable; `python3
@@ -96,15 +120,17 @@ and [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446).
 ## Residual
 
 - [#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445): reduce
-  synchronous CLR-to-Lua re-entry frame cost and align the global ceiling with
-  `LoadModule.MaxRequireDepth`/Unity stack measurements.
+  synchronous CLR-to-Lua re-entry frame cost further and align the global
+  ceiling with `LoadModule.MaxRequireDepth`/Unity stack measurements; the
+  reviewed ceiling is now 24 and bounded gsub recursion depth 20 passes.
 - [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446):
   Lua 5.1 callback argument errors reached through `pcall` use explicit library
   names (`format`, `tostring`) where reference uses `?`.
 - [#334](https://github.com/Ambiguous-Interactive/NovaSharp/issues/334):
   `=` chunk names and `[clr]` level-2 prefix items remain open; the
   compatibility-suffix portion was advanced on the Lua-visible error and
-  nested-load paths touched here.
+  nested-load paths touched here. Nested-rethrow clones still copy the
+  host-facing decorated message.
 - [#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438) and
   [#434](https://github.com/Ambiguous-Interactive/NovaSharp/issues/434):
   remaining A5 probes/flat growth remain open.

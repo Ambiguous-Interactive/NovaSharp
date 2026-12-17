@@ -28,12 +28,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private readonly FastStack<CallStackItem> _executionStack;
         private readonly Processor _rootProcessor;
         private int _synchronousEntryDepth;
+        private bool _errorHandlerSlotInUse;
 
-        // Reference Lua caps nested C calls at LUAI_MAXCCALLS (200). Managed frames per
-        // synchronous CLR-to-Lua entry are larger, so 18 is the measured ceiling that leaves
-        // headroom on a 1 MiB thread stack (Unity's main thread) while preserving the
-        // 17-module require chain.
-        private const int MaxSynchronousEntryDepth = 18;
+        // Reference Lua caps nested C calls at LUAI_MAXCCALLS (200). Managed frames and
+        // exception dispatch per synchronous CLR-to-Lua entry are larger, so 24 is the measured
+        // ceiling that leaves headroom on a 1 MiB thread stack (Unity's main thread) across
+        // string.format, table.sort, gsub, and xpcall re-entry while preserving the 17-module
+        // require chain.
+        private const int MaxSynchronousEntryDepth = 24;
         private const int MaxRetainedCallFrames = 32;
         private const int CallFrameCacheIdle = 0;
         private const int CallFrameCacheExecuting = 1;
@@ -557,6 +559,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.CallChunkCore(entryPointAddress, closureScope, hasFunction, function);
             }
 
+            bool isOutermostEntry = _rootProcessor._synchronousEntryDepth == 0;
             EnterSynchronousEntry();
             bool entered = false;
             try
@@ -597,14 +600,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _pendingResumeAbort = selfCloseException;
                 throw;
             }
+            catch (InterpreterException ex) when (isOutermostEntry)
+            {
+                ex.AppendCompatibilityContext(_script);
+                throw;
+            }
             finally
             {
-                if (entered)
+                try
                 {
-                    LeaveProcessor();
+                    if (entered)
+                    {
+                        LeaveProcessor();
+                    }
                 }
-
-                LeaveSynchronousEntry();
+                finally
+                {
+                    LeaveSynchronousEntry();
+                }
             }
         }
 
@@ -750,19 +763,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _rootProcessor._synchronousEntryDepth--;
         }
 
+        internal bool IsOutermostSynchronousEntry => _rootProcessor._synchronousEntryDepth == 0;
+
         /// <summary>
         /// Error message handlers run while the failing nested entry is still at the ceiling.
-        /// Reuse that entry's slot so the handler can run under the reference-before-unwind
-        /// semantics without allowing further nested re-entry past the ceiling.
+        /// Reuse that entry's slot once so the handler can run under the reference before-unwind
+        /// semantics without allowing further nested handler recursion past the ceiling.
         /// </summary>
         private bool RelaxSynchronousEntryDepthForErrorHandler()
         {
             Processor root = _rootProcessor;
-            if (root._synchronousEntryDepth < MaxSynchronousEntryDepth)
+            if (
+                root._synchronousEntryDepth < MaxSynchronousEntryDepth
+                || root._errorHandlerSlotInUse
+            )
             {
                 return false;
             }
 
+            root._errorHandlerSlotInUse = true;
             root._synchronousEntryDepth--;
             return true;
         }
@@ -771,6 +790,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (relaxed)
             {
+                _rootProcessor._errorHandlerSlotInUse = false;
                 _rootProcessor._synchronousEntryDepth++;
             }
         }
@@ -788,6 +808,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.Call(function, args, callingSource, reuseInstructionBudget);
             }
 
+            bool isOutermostEntry = _rootProcessor._synchronousEntryDepth == 0;
             EnterSynchronousEntry();
             bool entered = false;
             try
@@ -836,14 +857,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _pendingResumeAbort = selfCloseException;
                 throw;
             }
+            catch (InterpreterException ex) when (isOutermostEntry)
+            {
+                ex.AppendCompatibilityContext(_script);
+                throw;
+            }
             finally
             {
-                if (entered)
+                try
                 {
-                    LeaveProcessor();
+                    if (entered)
+                    {
+                        LeaveProcessor();
+                    }
                 }
-
-                LeaveSynchronousEntry();
+                finally
+                {
+                    LeaveSynchronousEntry();
+                }
             }
         }
 

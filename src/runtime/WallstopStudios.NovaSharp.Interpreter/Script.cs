@@ -1531,7 +1531,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.CallFunctionWithoutArguments(function);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1554,7 +1554,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1582,7 +1582,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1612,7 +1612,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1644,7 +1644,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1678,7 +1678,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1714,7 +1714,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -1752,7 +1752,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2386,7 +2386,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 result = _mainProcessor.CallChunk(cached._entryPointAddress, closureScope);
                 return true;
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2480,7 +2480,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return action();
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2499,7 +2499,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return action(state);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2896,7 +2896,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2944,7 +2944,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -2995,7 +2995,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3055,7 +3055,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3126,7 +3126,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3202,7 +3202,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3283,7 +3283,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3484,7 +3484,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, args);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3500,7 +3500,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, args);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3608,7 +3608,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3660,7 +3660,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3692,7 +3692,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
@@ -3726,7 +3726,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
-            catch (InterpreterException ex)
+            catch (InterpreterException ex) when (_mainProcessor.IsOutermostSynchronousEntry)
             {
                 ex.AppendCompatibilityContext(this);
                 throw;
