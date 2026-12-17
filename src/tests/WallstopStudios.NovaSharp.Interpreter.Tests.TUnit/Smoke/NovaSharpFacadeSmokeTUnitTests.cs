@@ -599,16 +599,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             options.Modules |= LuaCoreModules.Debug;
 
             LuaValue fixtureResult;
+            string promptBeforeDispose;
             using (LuaEngine lua = LuaEngine.Create(options))
             {
                 fixtureResult = RunCallbackFixture(lua);
+                promptBeforeDispose = ReadNormalizedText(error);
             }
 
             await Assert.That(fixtureResult.IsNil).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(ReadNormalizedText(error))
-                .IsEqualTo("lua_debug> ")
-                .ConfigureAwait(false);
+            await Assert.That(promptBeforeDispose).IsEqualTo("lua_debug> ").ConfigureAwait(false);
         }
 
         [Test]

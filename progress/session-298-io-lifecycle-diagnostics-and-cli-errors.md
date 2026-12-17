@@ -76,7 +76,7 @@ dependency changed.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,473 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,475 passed, 0 failed, 0 skipped.
 - Lua fixture comparison with `scripts/tests/compare-lua-outputs.py --enforce`:
   - 5.1: 1,135 match / 236 both-error, 0 mismatches.
   - 5.2: 933 match / 178 both-error, 0 mismatches.
@@ -95,19 +95,28 @@ dependency changed.
 ## Review follow-up
 
 - Replaced the strong open-file tracking list with weak references so abandoned
-  handles can be collected, while keeping close-time removal and disposal-time
-  close of surviving handles; added `DroppedOpenFileIsNotRetainedByScript`.
+  handles can be collected, while adding a `FileUserData` finalizer that flushes
+  and closes abandoned buffered handles without touching the script list from
+  the finalizer thread; added `DroppedOpenFileIsNotRetainedByScript` (asserts
+  buffered text survives collection).
 - Close-time writer disposal failures now still dispose reader/stream, mark the
   handle closed, and untrack it while preserving the error tuple; added
   `CloseFlushFailureStillClosesAndUntracksHandle`.
-- Diagnostics write through the shared `io.stderr` handle when buffered (or when
-  a host stderr stream is configured), preserving buffered write order; added
-  `WarnSharesBufferedStandardErrorOrder`.
-- `LuaEngine` installs debug prompt/input handling when `StandardError` is set
-  without `StandardInput`; added
-  `DebugDebugWritesPromptToStandardErrorWithoutStandardInput`.
-- CLI error formatting honors `__tostring` for Lua 5.2+ error objects and the
-  Lua 5.1 non-string wording; the process test covers a custom `__tostring`.
+- Diagnostics always write through the shared `io.stderr` handle when `io` is
+  loaded (preserving buffering and custom platform stderr), and resolve the
+  platform standard-error stream when `io` is absent; added
+  `WarnSharesBufferedStandardErrorOrder` and updated the console-warning test to
+  capture platform stderr.
+- Debug prompts flush before input is read while earlier buffered stderr writes
+  keep their order; `LuaEngine` installs the standard-stream debug callback for
+  default streams too, and `DebugDebugWritesPromptToStandardErrorWithoutStandardInput`
+  asserts the prompt is visible before disposal with `setvbuf("full")`.
+- CLI script and `-e` execution close script-opened files and flush standard
+  outputs in `finally`; added `CliClosesScriptFilesAndFlushesOutputAtExit`.
+- CLI error formatting honors first-value `__tostring` results (including tuple
+  returns) for Lua 5.2+, suppresses the traceback when `__tostring` supplies the
+  message, matches the Lua 5.1 non-string wording, and covers multi-value
+  `__tostring` in the process test.
 - Diagnostic writes bypass the text-mode newline translation that already
   receives `Environment.NewLine` text, avoiding doubled line endings on Windows.
 - Marked the GC-sensitive `HostCallbackReleasesDeferredValueStackSlots` test

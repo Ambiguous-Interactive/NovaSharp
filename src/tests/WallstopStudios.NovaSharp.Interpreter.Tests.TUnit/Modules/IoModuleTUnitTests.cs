@@ -1798,7 +1798,7 @@ return summary
             string source = string.Concat(
                 "local f = assert(io.open('",
                 temp.EscapedPath,
-                "', 'w')); f:write('dropped')"
+                "', 'w')); assert(f:setvbuf('full')); f:write('dropped buffered')"
             );
             script.DoString(source);
 
@@ -1807,6 +1807,10 @@ return summary
             GC.Collect();
 
             await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
+            await Assert
+                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .IsEqualTo("dropped buffered")
+                .ConfigureAwait(false);
         }
 
         private static LuaValue OpenTrackedFile(Script script, string escapedPath)

@@ -18,7 +18,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Platforms;
     using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.TestInfrastructure;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
     internal sealed class BasicModuleTUnitTests
     {
@@ -383,22 +385,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             LuaCompatibilityVersion version
         )
         {
+            using MemoryStream stderr = new();
+            IPlatformAccessor inner = Script.GlobalOptions.Platform;
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new StderrCapturingPlatformAccessor(inner, stderr)
+            );
             Script script = CreateScript(version);
             script.Globals.Set("_WARN", LuaValue.Nil);
 
-            string output = string.Empty;
-            await ConsoleTestUtilities
-                .WithConsoleCaptureAsync(
-                    consoleScope =>
-                    {
-                        script.DoString("warn('@on'); warn('console-warning')");
-                        output = consoleScope.Writer.ToString();
-                        return Task.CompletedTask;
-                    },
-                    captureError: true
-                )
-                .ConfigureAwait(false);
+            script.DoString("warn('@on'); warn('console-warning')");
 
+            string output = Encoding.UTF8.GetString(stderr.ToArray());
             await Assert
                 .That(output)
                 .IsEqualTo("Lua warning: console-warning" + Environment.NewLine);
@@ -2475,6 +2472,56 @@ return reader()
                 default:
                     throw new NotSupportedException($"Unsupported IL operand type: {operandType}");
             }
+        }
+
+        private sealed class StderrCapturingPlatformAccessor : IPlatformAccessor
+        {
+            private readonly IPlatformAccessor _inner;
+            private readonly Stream _stderr;
+
+            internal StderrCapturingPlatformAccessor(IPlatformAccessor inner, Stream stderr)
+            {
+                _inner = inner;
+                _stderr = stderr;
+            }
+
+            public CoreModules FilterSupportedCoreModules(CoreModules coreModules) =>
+                _inner.FilterSupportedCoreModules(coreModules);
+
+            public bool SupportsStdIoOnlyModule() => _inner.SupportsStdIoOnlyModule();
+
+            public string GetEnvironmentVariable(string envvarname) =>
+                _inner.GetEnvironmentVariable(envvarname);
+
+            public bool IsRunningOnAOT() => _inner.IsRunningOnAOT();
+
+            public string GetPlatformName() => _inner.GetPlatformName();
+
+            public void DefaultPrint(string content) => _inner.DefaultPrint(content);
+
+            public string DefaultInput(string prompt) => _inner.DefaultInput(prompt);
+
+            public Stream OpenFile(
+                Script script,
+                string filename,
+                Encoding encoding,
+                string mode
+            ) => _inner.OpenFile(script, filename, encoding, mode);
+
+            public Stream GetStandardStream(StandardFileType type) =>
+                type == StandardFileType.StdErr ? _stderr : _inner.GetStandardStream(type);
+
+            public string GetTempFileName() => _inner.GetTempFileName();
+
+            public void ExitFast(int exitCode) => _inner.ExitFast(exitCode);
+
+            public bool FileExists(string file) => _inner.FileExists(file);
+
+            public void DeleteFile(string file) => _inner.DeleteFile(file);
+
+            public void MoveFile(string src, string dst) => _inner.MoveFile(src, dst);
+
+            public int ExecuteCommand(string cmdline) => _inner.ExecuteCommand(cmdline);
         }
     }
 }

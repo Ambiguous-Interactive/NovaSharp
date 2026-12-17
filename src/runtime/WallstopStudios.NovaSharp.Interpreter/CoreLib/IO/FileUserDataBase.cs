@@ -82,10 +82,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
-        /// Closes this handle during engine disposal, ignoring stream failures like reference Lua
-        /// ignores errors when it closes its state.
+        /// Closes this handle and releases its tracking state. Stream failures are ignored.
         /// </summary>
-        internal void CloseForEngineDisposal()
+        public void Dispose()
         {
             try
             {
@@ -100,7 +99,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             }
             finally
             {
+#pragma warning disable CA1816 // Lua file handles close through Lua's lifecycle rather than IDisposable.
+                GC.SuppressFinalize(this);
+#pragma warning restore CA1816
                 UntrackOpenFile();
+            }
+        }
+
+        /// <summary>
+        /// Closes this handle during engine disposal, ignoring stream failures like reference Lua
+        /// ignores errors when it closes its state.
+        /// </summary>
+        internal void CloseForEngineDisposal()
+        {
+            Dispose();
+        }
+
+        /// <summary>
+        /// Flushes and closes an abandoned script-owned handle during finalization without
+        /// touching the script's tracking list from the finalizer thread.
+        /// </summary>
+        internal void CloseForFinalizer()
+        {
+            DetachOpenFileTracking();
+            try
+            {
+                if (IsOpen())
+                {
+                    CloseCore();
+                }
+            }
+            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
+            {
+                // Finalization ignores stream failures; the host is shutting down the handle.
             }
         }
 
@@ -696,7 +727,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 if (!IsOpen())
                 {
-                    UntrackOpenFile();
+                    Dispose();
                 }
             }
         }

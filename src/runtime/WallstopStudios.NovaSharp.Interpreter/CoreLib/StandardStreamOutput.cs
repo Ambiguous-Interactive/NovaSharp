@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using System.IO;
     using System.Text;
     using WallstopStudios.NovaSharp.Interpreter.CoreLib.IO;
+    using WallstopStudios.NovaSharp.Interpreter.Platforms;
 
     /// <summary>
     /// Writes diagnostics and interactive debug output to the script's standard error stream.
@@ -23,6 +24,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="text">Text to write.</param>
         internal static void Write(Script script, string text)
         {
+            WriteCore(script, text, flushPrompt: false);
+        }
+
+        /// <summary>
+        /// Writes an interactive prompt to standard error and flushes it so the prompt is visible
+        /// before the engine waits for input. Earlier buffered writes keep their order.
+        /// </summary>
+        /// <param name="script">Script whose standard error stream receives the prompt.</param>
+        /// <param name="prompt">Prompt text to write.</param>
+        internal static void WritePrompt(Script script, string prompt)
+        {
+            WriteCore(script, prompt, flushPrompt: true);
+        }
+
+        /// <summary>
+        /// Writes one line to the script's standard error stream.
+        /// </summary>
+        /// <param name="script">Script whose standard error stream receives the line.</param>
+        /// <param name="line">Line text without its terminator.</param>
+        internal static void WriteLine(Script script, string line)
+        {
+            Write(script, (line ?? string.Empty) + Environment.NewLine);
+        }
+
+        private static void WriteCore(Script script, string text, bool flushPrompt)
+        {
             if (script == null)
             {
                 throw new ArgumentNullException(nameof(script));
@@ -34,12 +61,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             script.ReleaseDeferredValueStackSlots();
-            Stream error = script.Options.Stderr;
             StreamFileUserDataBase stderrFile = IoModule.GetStandardErrorFile(script);
-            if (stderrFile != null && (error != null || stderrFile.HasBufferedOutput))
+            if (stderrFile != null)
             {
-                stderrFile.WriteDiagnosticText(text);
+                if (flushPrompt)
+                {
+                    stderrFile.WriteDiagnosticPrompt(text);
+                }
+                else
+                {
+                    stderrFile.WriteDiagnosticText(text);
+                }
+
                 return;
+            }
+
+            Stream error = script.Options.Stderr;
+            if (error == null)
+            {
+                try
+                {
+                    error = Script.GlobalOptions.Platform.GetStandardStream(
+                        StandardFileType.StdErr
+                    );
+                }
+                catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+                {
+                    error = null;
+                }
             }
 
             if (error != null)
@@ -70,16 +119,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 // The platform error stream is unavailable; there is nowhere else to report it.
             }
-        }
-
-        /// <summary>
-        /// Writes one line to the script's standard error stream.
-        /// </summary>
-        /// <param name="script">Script whose standard error stream receives the line.</param>
-        /// <param name="line">Line text without its terminator.</param>
-        internal static void WriteLine(Script script, string line)
-        {
-            Write(script, (line ?? string.Empty) + Environment.NewLine);
         }
 
         private static bool IsRecoverableDiagnosticStreamException(Exception exception)

@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Cli
     using WallstopStudios.NovaSharp.Cli.Commands.Implementations;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Modding;
@@ -196,6 +197,10 @@ namespace WallstopStudios.NovaSharp.Cli
             {
                 ReportScriptError(script, ex);
             }
+            finally
+            {
+                CloseScriptOutputs(script);
+            }
 
             return true;
         }
@@ -223,8 +228,18 @@ namespace WallstopStudios.NovaSharp.Cli
             {
                 ReportScriptError(script, ex);
             }
+            finally
+            {
+                CloseScriptOutputs(script);
+            }
 
             return true;
+        }
+
+        private static void CloseScriptOutputs(Script script)
+        {
+            script.CloseOpenFiles();
+            IoModule.FlushOutputFiles(script);
         }
 
         private static void ReportScriptError(Script script, InterpreterException exception)

@@ -1012,6 +1012,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
+        /// Writes an interactive prompt through this handle and flushes it before input is read,
+        /// preserving any earlier buffered output ahead of the prompt.
+        /// </summary>
+        /// <param name="prompt">Prompt text to write.</param>
+        internal void WriteDiagnosticPrompt(string prompt)
+        {
+            if (_isClosed || string.IsNullOrEmpty(prompt))
+            {
+                return;
+            }
+
+            try
+            {
+                WriteText(prompt, translateNewlines: false);
+                if (_streamWriterInstance != null && !_autoFlush)
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                    _streamWriterInstance.Flush();
+                }
+            }
+            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
+            {
+                // The prompt has nowhere to go when the host stream fails.
+            }
+        }
+
+        /// <summary>
         /// Flushes text this handle buffered, for engine disposal. A handle Lua never wrote
         /// through is left alone, and stream failures are ignored, as the C runtime ignores them
         /// when reference Lua exits; scripts observe them through <c>file:flush</c>.

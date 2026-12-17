@@ -29,5 +29,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             Initialize(stream, reader, writer, isBinaryMode);
             TrackOpenFile(script);
         }
+
+        ~FileUserData()
+        {
+            CloseForFinalizer();
+        }
     }
 }

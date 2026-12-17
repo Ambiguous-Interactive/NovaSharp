@@ -12907,142 +12907,6 @@
       "expects_error": false
     },
     {
-      "path": "BasicModuleTUnitTests/ToStringMetamethodTailRequestsReuseContinuation.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:42",
-      "test": "BasicModuleTUnitTests.ToStringMetamethodTailRequestsReuseContinuation",
-      "lua_versions": [
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "BasicModuleTUnitTests/SelectErrorsOnNonIntegerIndexLua53Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1001",
-      "test": "BasicModuleTUnitTests.SelectErrorsOnNonIntegerIndexLua53Plus",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/SelectTruncatesNonIntegerIndexLua51And52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1014",
-      "test": "BasicModuleTUnitTests.SelectTruncatesNonIntegerIndexLua51And52",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/SelectAcceptsIntegralFloatLua53Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1029",
-      "test": "BasicModuleTUnitTests.SelectAcceptsIntegralFloatLua53Plus",
-      "lua_versions": [
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/ErrorLevelErrorsOnNonIntegerLua53Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1047",
-      "test": "BasicModuleTUnitTests.ErrorLevelErrorsOnNonIntegerLua53Plus",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/ErrorLevelTruncatesNonIntegerLua51And52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1061",
-      "test": "BasicModuleTUnitTests.ErrorLevelTruncatesNonIntegerLua51And52",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintCallsGlobalTostringInLua51To53.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1083",
-      "test": "BasicModuleTUnitTests.PrintCallsGlobalTostringInLua51To53",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintUsesTostringMetamethodDirectlyInLua54Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1113",
-      "test": "BasicModuleTUnitTests.PrintUsesTostringMetamethodDirectlyInLua54Plus",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintCallsGlobalTostringForPlainTablesInLua51To53.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1176",
-      "test": "BasicModuleTUnitTests.PrintCallsGlobalTostringForPlainTablesInLua51To53",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintCallsGlobalTostringForNumbersInLua51To53.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1206",
-      "test": "BasicModuleTUnitTests.PrintCallsGlobalTostringForNumbersInLua51To53",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintIgnoresGlobalTostringForNumbersInLua54Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1238",
-      "test": "BasicModuleTUnitTests.PrintIgnoresGlobalTostringForNumbersInLua54Plus",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintSeparatesArgumentsWithTabs.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1267",
-      "test": "BasicModuleTUnitTests.PrintSeparatesArgumentsWithTabs",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintWorksWithClrFunctionTostringInLua51To53.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1295",
-      "test": "BasicModuleTUnitTests.PrintWorksWithClrFunctionTostringInLua51To53",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "MathModuleTUnitTests/LogUsesDefaultBaseWhenOmitted.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/MathModuleTUnitTests.cs:23",
       "test": "MathModuleTUnitTests.LogUsesDefaultBaseWhenOmitted",
@@ -20657,77 +20521,6 @@
       "expects_error": false
     },
     {
-      "path": "BasicModuleTUnitTests/BasicModuleViewMethodsAvoidLegacyArrayMaterialization.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1724",
-      "test": "BasicModuleTUnitTests.BasicModuleViewMethodsAvoidLegacyArrayMaterialization",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintIgnoresGlobalTostringForPlainTablesInLua54Plus_1.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1427",
-      "test": "BasicModuleTUnitTests.PrintIgnoresGlobalTostringForPlainTablesInLua54Plus",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/RegisteredBasicCallbacksUseArgumentViews.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1632",
-      "test": "BasicModuleTUnitTests.RegisteredBasicCallbacksUseArgumentViews",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/RegisteredBasicCallbacksUseArgumentViews_1.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1648",
-      "test": "BasicModuleTUnitTests.RegisteredBasicCallbacksUseArgumentViews",
-      "lua_versions": [
-        "5.1"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/RegisteredBasicCallbacksUseArgumentViews_2.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1724",
-      "test": "BasicModuleTUnitTests.RegisteredBasicCallbacksUseArgumentViews",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/ToNumberReturnsNilForInvalidHexString_1.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:624",
-      "test": "BasicModuleTUnitTests.ToNumberReturnsNilForInvalidHexString",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "CallbackFunctionTUnitTests/ArgumentViewCountsForwardedMultiReturnsWithoutVoidSentinel.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/CallbackFunctionTUnitTests.cs:489",
       "test": "CallbackFunctionTUnitTests.ArgumentViewCountsForwardedMultiReturnsWithoutVoidSentinel",
@@ -20939,72 +20732,6 @@
         "5.1",
         "5.2",
         "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/WarnDefaultsOffAndHonorsControlMessages.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:359",
-      "test": "BasicModuleTUnitTests.WarnDefaultsOffAndHonorsControlMessages",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/WarnInvokesCustomWarnHandler.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:283",
-      "test": "BasicModuleTUnitTests.WarnInvokesCustomWarnHandler",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/WarnUsesConfiguredStderrWhenHandlerMissing.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:303",
-      "test": "BasicModuleTUnitTests.WarnUsesConfiguredStderrWhenHandlerMissing",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/WarnValidatesEveryArgumentWhileDisabled.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:387",
-      "test": "BasicModuleTUnitTests.WarnValidatesEveryArgumentWhileDisabled",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "BasicModuleTUnitTests/WarnValidatesEveryArgumentWhileDisabled_1.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:390",
-      "test": "BasicModuleTUnitTests.WarnValidatesEveryArgumentWhileDisabled",
-      "lua_versions": [
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": true
-    },
-    {
-      "path": "BasicModuleTUnitTests/WarnWritesToConsoleWhenNoHandlerOrConfiguredStderr.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:326",
-      "test": "BasicModuleTUnitTests.WarnWritesToConsoleWhenNoHandlerOrConfiguredStderr",
-      "lua_versions": [
         "5.4",
         "5.5"
       ],
@@ -22375,20 +22102,6 @@
       "expects_error": false
     },
     {
-      "path": "BasicModuleTUnitTests/AssertPreservesLuaErrorValues.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1936",
-      "test": "BasicModuleTUnitTests.AssertPreservesLuaErrorValues",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "CloseAttributeTUnitTests/CloseMetamethodsReceiveLuaErrorObjects.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CloseAttributeTUnitTests.cs:236",
       "test": "CloseAttributeTUnitTests.CloseMetamethodsReceiveLuaErrorObjects",
@@ -23045,29 +22758,6 @@
       "expects_error": false
     },
     {
-      "path": "BasicModuleTUnitTests/PrintKeepsTostringErrorMessageInLua51To52.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1482",
-      "test": "BasicModuleTUnitTests.PrintKeepsTostringErrorMessageInLua51To52",
-      "lua_versions": [
-        "5.1",
-        "5.2"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintUsesTostringErrorTextInLua53Plus.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1455",
-      "test": "BasicModuleTUnitTests.PrintUsesTostringErrorTextInLua53Plus",
-      "lua_versions": [
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "StringLibTUnitTests/FormatPercentSUsesNullForNonStringTostringResultInLua52.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:342",
       "test": "StringLibTUnitTests.FormatPercentSUsesNullForNonStringTostringResultInLua52",
@@ -23113,51 +22803,11 @@
       "expects_error": false
     },
     {
-      "path": "BasicModuleTUnitTests/PrintCompletesTostringMetamethodAcrossVersions.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1511",
-      "test": "BasicModuleTUnitTests.PrintCompletesTostringMetamethodAcrossVersions",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "StringLibTUnitTests/FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/StringLibTUnitTests.cs:323",
       "test": "StringLibTUnitTests.FormatPercentSUsesNullPrecisionForNonStringTostringResultInLua52",
       "lua_versions": [],
       "novasharp_only": true,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintUsesFirstOverrideTostringResultInLua51To53.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1597",
-      "test": "BasicModuleTUnitTests.PrintUsesFirstOverrideTostringResultInLua51To53",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
-      "path": "BasicModuleTUnitTests/PrintReadsGlobalTostringOnceAcrossArguments.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1717",
-      "test": "BasicModuleTUnitTests.PrintReadsGlobalTostringOnceAcrossArguments",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
       "expects_error": false
     },
     {
@@ -25108,6 +24758,356 @@
       "test": "StreamFileUserDataBaseTUnitTests.CloseFlushFailureStillClosesAndUntracksHandle",
       "lua_versions": [],
       "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/AssertPreservesLuaErrorValues.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1936",
+      "test": "BasicModuleTUnitTests.AssertPreservesLuaErrorValues",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/BasicModuleViewMethodsAvoidLegacyArrayMaterialization.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1724",
+      "test": "BasicModuleTUnitTests.BasicModuleViewMethodsAvoidLegacyArrayMaterialization",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/ErrorLevelErrorsOnNonIntegerLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1047",
+      "test": "BasicModuleTUnitTests.ErrorLevelErrorsOnNonIntegerLua53Plus",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/ErrorLevelTruncatesNonIntegerLua51And52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1061",
+      "test": "BasicModuleTUnitTests.ErrorLevelTruncatesNonIntegerLua51And52",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintCallsGlobalTostringForNumbersInLua51To53.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1206",
+      "test": "BasicModuleTUnitTests.PrintCallsGlobalTostringForNumbersInLua51To53",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintCallsGlobalTostringForPlainTablesInLua51To53.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1176",
+      "test": "BasicModuleTUnitTests.PrintCallsGlobalTostringForPlainTablesInLua51To53",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintCallsGlobalTostringInLua51To53.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1083",
+      "test": "BasicModuleTUnitTests.PrintCallsGlobalTostringInLua51To53",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintCompletesTostringMetamethodAcrossVersions.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1511",
+      "test": "BasicModuleTUnitTests.PrintCompletesTostringMetamethodAcrossVersions",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintIgnoresGlobalTostringForNumbersInLua54Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1238",
+      "test": "BasicModuleTUnitTests.PrintIgnoresGlobalTostringForNumbersInLua54Plus",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintIgnoresGlobalTostringForPlainTablesInLua54Plus_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1427",
+      "test": "BasicModuleTUnitTests.PrintIgnoresGlobalTostringForPlainTablesInLua54Plus",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintKeepsTostringErrorMessageInLua51To52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1482",
+      "test": "BasicModuleTUnitTests.PrintKeepsTostringErrorMessageInLua51To52",
+      "lua_versions": [
+        "5.1",
+        "5.2"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintReadsGlobalTostringOnceAcrossArguments.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1717",
+      "test": "BasicModuleTUnitTests.PrintReadsGlobalTostringOnceAcrossArguments",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintSeparatesArgumentsWithTabs.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1267",
+      "test": "BasicModuleTUnitTests.PrintSeparatesArgumentsWithTabs",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintUsesFirstOverrideTostringResultInLua51To53.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1597",
+      "test": "BasicModuleTUnitTests.PrintUsesFirstOverrideTostringResultInLua51To53",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintUsesTostringErrorTextInLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1455",
+      "test": "BasicModuleTUnitTests.PrintUsesTostringErrorTextInLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintUsesTostringMetamethodDirectlyInLua54Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1113",
+      "test": "BasicModuleTUnitTests.PrintUsesTostringMetamethodDirectlyInLua54Plus",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/PrintWorksWithClrFunctionTostringInLua51To53.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1295",
+      "test": "BasicModuleTUnitTests.PrintWorksWithClrFunctionTostringInLua51To53",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/RegisteredBasicCallbacksUseArgumentViews.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1632",
+      "test": "BasicModuleTUnitTests.RegisteredBasicCallbacksUseArgumentViews",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/RegisteredBasicCallbacksUseArgumentViews_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1648",
+      "test": "BasicModuleTUnitTests.RegisteredBasicCallbacksUseArgumentViews",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/RegisteredBasicCallbacksUseArgumentViews_2.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1724",
+      "test": "BasicModuleTUnitTests.RegisteredBasicCallbacksUseArgumentViews",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/SelectAcceptsIntegralFloatLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1029",
+      "test": "BasicModuleTUnitTests.SelectAcceptsIntegralFloatLua53Plus",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/SelectErrorsOnNonIntegerIndexLua53Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1001",
+      "test": "BasicModuleTUnitTests.SelectErrorsOnNonIntegerIndexLua53Plus",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/SelectTruncatesNonIntegerIndexLua51And52.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:1014",
+      "test": "BasicModuleTUnitTests.SelectTruncatesNonIntegerIndexLua51And52",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/ToNumberReturnsNilForInvalidHexString_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:624",
+      "test": "BasicModuleTUnitTests.ToNumberReturnsNilForInvalidHexString",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/ToStringMetamethodTailRequestsReuseContinuation.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:42",
+      "test": "BasicModuleTUnitTests.ToStringMetamethodTailRequestsReuseContinuation",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
+    },
+    {
+      "path": "BasicModuleTUnitTests/WarnDefaultsOffAndHonorsControlMessages.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:359",
+      "test": "BasicModuleTUnitTests.WarnDefaultsOffAndHonorsControlMessages",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/WarnInvokesCustomWarnHandler.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:283",
+      "test": "BasicModuleTUnitTests.WarnInvokesCustomWarnHandler",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/WarnUsesConfiguredStderrWhenHandlerMissing.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:303",
+      "test": "BasicModuleTUnitTests.WarnUsesConfiguredStderrWhenHandlerMissing",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BasicModuleTUnitTests/WarnValidatesEveryArgumentWhileDisabled.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:387",
+      "test": "BasicModuleTUnitTests.WarnValidatesEveryArgumentWhileDisabled",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
+    },
+    {
+      "path": "BasicModuleTUnitTests/WarnValidatesEveryArgumentWhileDisabled_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:390",
+      "test": "BasicModuleTUnitTests.WarnValidatesEveryArgumentWhileDisabled",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
+    },
+    {
+      "path": "BasicModuleTUnitTests/WarnWritesToConsoleWhenNoHandlerOrConfiguredStderr.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/BasicModuleTUnitTests.cs:326",
+      "test": "BasicModuleTUnitTests.WarnWritesToConsoleWhenNoHandlerOrConfiguredStderr",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     }
   ]

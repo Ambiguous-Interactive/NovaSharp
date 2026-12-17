@@ -72,14 +72,11 @@ namespace NovaSharp
             _script.FacadeEngine = this;
             _globals = new LuaTable(_script, _script.Globals);
 
-            if (options.StandardInput != null || options.StandardError != null)
+            _script.Options.DebugInput = prompt =>
             {
-                _script.Options.DebugInput = prompt =>
-                {
-                    StandardStreamOutput.Write(_script, prompt);
-                    return _script.ReadDebugInputLine();
-                };
-            }
+                StandardStreamOutput.WritePrompt(_script, prompt);
+                return _script.ReadDebugInputLine();
+            };
 
             if (options.Print == null && options.StandardOutput != null)
             {

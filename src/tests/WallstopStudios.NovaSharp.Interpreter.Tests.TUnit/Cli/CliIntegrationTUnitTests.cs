@@ -101,15 +101,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
         [global::TUnit.Core.Test]
         [global::TUnit.Core.NotInParallel]
-        [global::TUnit.Core.Arguments("error('boom')", "{path}:1: boom")]
-        [global::TUnit.Core.Arguments("error({code = 7})", "(error object is a table value)")]
+        [global::TUnit.Core.Arguments("error('boom')", "{path}:1: boom", true)]
+        [global::TUnit.Core.Arguments("error({code = 7})", "(error object is a table value)", true)]
         [global::TUnit.Core.Arguments(
             "error(setmetatable({}, {__tostring = function() return 'custom' end}))",
-            "custom"
+            "custom",
+            false
+        )]
+        [global::TUnit.Core.Arguments(
+            "error(setmetatable({}, {__tostring = function() return 'custom', 17 end}))",
+            "custom",
+            false
         )]
         public async Task ScriptErrorReportsLuaMessageAndTracebackToStandardError(
             string scriptSource,
-            string expectedMessage
+            string expectedMessage,
+            bool expectTraceback
         )
         {
             using TempFileScope scriptScope = TempFileScope.Create(
@@ -156,9 +163,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                 .That(error)
                 .Contains(ScriptErrorReporter.ProgramName + ": " + expectedError)
                 .ConfigureAwait(false);
-            await Assert.That(error).Contains("stack traceback:").ConfigureAwait(false);
-            await Assert.That(error).Contains("in function 'error'").ConfigureAwait(false);
+            if (expectTraceback)
+            {
+                await Assert.That(error).Contains("stack traceback:").ConfigureAwait(false);
+                await Assert.That(error).Contains("in function 'error'").ConfigureAwait(false);
+            }
+            else
+            {
+                await Assert.That(error).DoesNotContain("stack traceback:").ConfigureAwait(false);
+            }
+
             await Assert.That(output).DoesNotContain("Unhandled exception").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        public async Task CliClosesScriptFilesAndFlushesOutputAtExit()
+        {
+            using TempFileScope scriptScope = TempFileScope.Create(
+                namePrefix: "cli-open-file-",
+                extension: ".lua"
+            );
+            using TempFileScope outputScope = TempFileScope.CreateEmpty();
+            string scriptPath = scriptScope.FilePath;
+            string escapedOutputPath = outputScope.EscapedPath;
+            await File.WriteAllTextAsync(
+                    scriptPath,
+                    "local f = assert(io.open('"
+                        + escapedOutputPath
+                        + "', 'w'))\n"
+                        + "assert(f:setvbuf('full'))\n"
+                        + "f:write('buffered at exit')\n"
+                )
+                .ConfigureAwait(false);
+            string cliPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "WallstopStudios.NovaSharp.Cli.dll"
+            );
+            string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+            if (string.IsNullOrEmpty(dotnet))
+            {
+                dotnet = "dotnet";
+            }
+
+            ProcessStartInfo startInfo = new(dotnet)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            startInfo.ArgumentList.Add(cliPath);
+            startInfo.ArgumentList.Add(scriptPath);
+
+            using Process process = Process.Start(startInfo);
+            Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+            Task<string> standardError = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            string error = await standardError.ConfigureAwait(false);
+            _ = await standardOutput.ConfigureAwait(false);
+
+            await Assert.That(process.ExitCode).IsZero().ConfigureAwait(false);
+            await Assert.That(error).IsEqualTo(string.Empty).ConfigureAwait(false);
+            await Assert
+                .That(await File.ReadAllTextAsync(outputScope.FilePath).ConfigureAwait(false))
+                .IsEqualTo("buffered at exit")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

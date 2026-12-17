@@ -144,7 +144,9 @@ the engine never disposes a host stream.
   disposed host stream does not stop the other handles, and its failure is
   ignored, as reference Lua ignores close and flush failures at exit. Scripts
   that must observe failures call `file:close()`, `io.flush()`, or
-  `file:flush()` first.
+  `file:flush()` first. A script-opened handle that becomes unreachable is
+  finalized and flushed by the host GC, like reference Lua's `__gc` close; the
+  engine does not retain abandoned handles until disposal.
 
 On a limited platform (Unity and other platforms whose accessor strips the full
 `io` and `os` modules and explicitly allows the stdio-only capability), supplying

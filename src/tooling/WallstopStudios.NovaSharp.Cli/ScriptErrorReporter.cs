@@ -33,11 +33,12 @@ namespace WallstopStudios.NovaSharp.Cli
             InterpreterException exception
         )
         {
+            string message = FormatMessage(script, exception, out bool includeTraceback);
             writer.Write(ProgramName);
             writer.Write(": ");
-            writer.WriteLine(FormatMessage(script, exception));
+            writer.WriteLine(message);
 
-            if (exception.CallStack == null || exception.CallStack.Count == 0)
+            if (!includeTraceback || exception.CallStack == null || exception.CallStack.Count == 0)
             {
                 writer.Flush();
                 return;
@@ -71,8 +72,13 @@ namespace WallstopStudios.NovaSharp.Cli
             writer.Flush();
         }
 
-        private static string FormatMessage(Script script, InterpreterException exception)
+        private static string FormatMessage(
+            Script script,
+            InterpreterException exception,
+            out bool includeTraceback
+        )
         {
+            includeTraceback = true;
             if (exception is ScriptRuntimeException runtime && runtime.HasErrorValue)
             {
                 LuaValue errorValue = runtime.GetErrorObject();
@@ -88,7 +94,12 @@ namespace WallstopStudios.NovaSharp.Cli
 
                 if (
                     script != null
-                    && TryFormatErrorObjectWithMetamethod(script, errorValue, out string formatted)
+                    && TryFormatErrorObjectWithMetamethod(
+                        script,
+                        errorValue,
+                        out string formatted,
+                        out includeTraceback
+                    )
                 )
                 {
                     return formatted;
@@ -100,6 +111,7 @@ namespace WallstopStudios.NovaSharp.Cli
                         == LuaCompatibilityVersion.Lua51
                 )
                 {
+                    includeTraceback = false;
                     return "(error object is not a string)";
                 }
 
@@ -112,10 +124,12 @@ namespace WallstopStudios.NovaSharp.Cli
         private static bool TryFormatErrorObjectWithMetamethod(
             Script script,
             LuaValue errorValue,
-            out string formatted
+            out string formatted,
+            out bool includeTraceback
         )
         {
             formatted = null;
+            includeTraceback = true;
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 script.CompatibilityVersion
             );
@@ -134,16 +148,18 @@ namespace WallstopStudios.NovaSharp.Cli
 
             try
             {
-                LuaValue result = script.CallValues(metamethod, errorValue);
+                LuaValue result = FirstResultValue(script.CallValues(metamethod, errorValue));
                 if (result.Type == DataType.String)
                 {
                     formatted = result.String;
+                    includeTraceback = false;
                     return true;
                 }
 
                 if (result.Type == DataType.Number && version == LuaCompatibilityVersion.Lua52)
                 {
                     formatted = result.ToPrintString(script.CompatibilityVersion);
+                    includeTraceback = false;
                     return true;
                 }
             }
@@ -154,6 +170,17 @@ namespace WallstopStudios.NovaSharp.Cli
             }
 
             return false;
+        }
+
+        private static LuaValue FirstResultValue(LuaValue result)
+        {
+            if (result.Type != DataType.Tuple)
+            {
+                return result;
+            }
+
+            LuaValue[] values = result.Tuple;
+            return values != null && values.Length > 0 ? values[0] : LuaValue.Nil;
         }
     }
 }
