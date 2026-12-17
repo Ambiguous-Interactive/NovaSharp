@@ -40,6 +40,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private const int BadFileDescriptorErrno = 9;
 
+        private readonly object _closeSync = new();
         private Script _openFileScript;
 
         /// <summary>
@@ -86,23 +87,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         public void Dispose()
         {
-            try
+            lock (_closeSync)
             {
-                if (IsOpen())
+                try
                 {
-                    CloseCore();
+                    if (IsOpen())
+                    {
+                        CloseCore();
+                    }
                 }
-            }
-            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
-            {
-                // Reference Lua ignores file close failures while closing the state.
-            }
-            finally
-            {
+#pragma warning disable CA1031 // Engine disposal must not propagate arbitrary host stream failures.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Reference Lua ignores file close failures while closing the state.
+                }
+                finally
+                {
 #pragma warning disable CA1816 // Lua file handles close through Lua's lifecycle rather than IDisposable.
-                GC.SuppressFinalize(this);
+                    GC.SuppressFinalize(this);
 #pragma warning restore CA1816
-                UntrackOpenFile();
+                    UntrackOpenFile();
+                }
             }
         }
 
@@ -121,17 +127,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         internal void CloseForFinalizer()
         {
-            DetachOpenFileTracking();
-            try
+            lock (_closeSync)
             {
-                if (IsOpen())
+                DetachOpenFileTracking();
+                try
                 {
-                    CloseCore();
+                    if (IsOpen())
+                    {
+                        CloseCore();
+                    }
                 }
-            }
-            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
-            {
-                // Finalization ignores stream failures; the host is shutting down the handle.
+#pragma warning disable CA1031 // Finalizers must never let arbitrary host stream failures escape.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Finalization ignores stream failures; the host is shutting down the handle.
+                }
             }
         }
 
@@ -708,26 +719,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <returns>A <see cref="LuaValue"/> conveying <c>true</c> or the Lua error tuple.</returns>
         public LuaValue Close()
         {
-            try
+            lock (_closeSync)
             {
-                string msg = CloseCore();
-                return msg == null
-                    ? LuaValue.True
-                    : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));
-            }
-            catch (ScriptRuntimeException)
-            {
-                throw;
-            }
-            catch (Exception ex) when (IsRecoverableIoException(ex))
-            {
-                return CreateIoFailure(ex);
-            }
-            finally
-            {
-                if (!IsOpen())
+                try
                 {
-                    Dispose();
+                    string msg = CloseCore();
+                    return msg == null
+                        ? LuaValue.True
+                        : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));
+                }
+                catch (ScriptRuntimeException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (IsRecoverableIoException(ex))
+                {
+                    return CreateIoFailure(ex);
+                }
+                finally
+                {
+                    if (!IsOpen())
+                    {
+                        Dispose();
+                    }
                 }
             }
         }

@@ -105,14 +105,22 @@ namespace WallstopStudios.NovaSharp.Cli
                     return formatted;
                 }
 
-                if (
-                    script != null
-                    && LuaVersionDefaults.Resolve(script.CompatibilityVersion)
-                        == LuaCompatibilityVersion.Lua51
-                )
+                if (script != null)
                 {
-                    includeTraceback = false;
-                    return "(error object is not a string)";
+                    LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                        script.CompatibilityVersion
+                    );
+                    if (version == LuaCompatibilityVersion.Lua51)
+                    {
+                        includeTraceback = false;
+                        return "(error object is not a string)";
+                    }
+
+                    if (version == LuaCompatibilityVersion.Lua52)
+                    {
+                        includeTraceback = false;
+                        return "(no error message)";
+                    }
                 }
 
                 return "(error object is a " + errorValue.Type.ToLuaTypeString() + " value)";

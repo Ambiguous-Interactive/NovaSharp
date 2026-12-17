@@ -1090,6 +1090,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <inheritdoc />
+#pragma warning disable CA1031 // Host streams can throw arbitrary exceptions; close must attempt every disposal.
         protected override string CloseCore()
         {
             CheckFileIsNotClosed();
@@ -1101,7 +1102,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 {
                     FlushPendingSurrogate(_streamWriterInstance);
                 }
-                catch (Exception ex) when (IsCloseException(ex))
+                catch (Exception ex)
                 {
                     failure = ex;
                 }
@@ -1110,7 +1111,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 {
                     _streamWriterInstance.Dispose();
                 }
-                catch (Exception ex) when (IsCloseException(ex))
+                catch (Exception ex)
                 {
                     failure ??= ex;
                 }
@@ -1122,7 +1123,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 {
                     _streamReaderInstance.Dispose();
                 }
-                catch (Exception ex) when (IsCloseException(ex))
+                catch (Exception ex)
                 {
                     failure ??= ex;
                 }
@@ -1134,7 +1135,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 {
                     _streamInstance.Dispose();
                 }
-                catch (Exception ex) when (IsCloseException(ex))
+                catch (Exception ex)
                 {
                     failure ??= ex;
                 }
@@ -1150,11 +1151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             return null;
         }
-
-        private static bool IsCloseException(Exception exception)
-        {
-            return IsRecoverableIoException(exception) || exception is ArgumentException;
-        }
+#pragma warning restore CA1031
 
         /// <inheritdoc />
         public override bool Flush()

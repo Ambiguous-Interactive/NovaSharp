@@ -101,19 +101,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
         [global::TUnit.Core.Test]
         [global::TUnit.Core.NotInParallel]
-        [global::TUnit.Core.Arguments("error('boom')", "{path}:1: boom", true)]
-        [global::TUnit.Core.Arguments("error({code = 7})", "(error object is a table value)", true)]
+        [global::TUnit.Core.Arguments("5.4", "error('boom')", "{path}:1: boom", true)]
         [global::TUnit.Core.Arguments(
+            "5.4",
+            "error({code = 7})",
+            "(error object is a table value)",
+            true
+        )]
+        [global::TUnit.Core.Arguments("5.2", "error({})", "(no error message)", false)]
+        [global::TUnit.Core.Arguments("5.1", "error({})", "(error object is not a string)", false)]
+        [global::TUnit.Core.Arguments(
+            "5.4",
             "error(setmetatable({}, {__tostring = function() return 'custom' end}))",
             "custom",
             false
         )]
         [global::TUnit.Core.Arguments(
+            "5.4",
             "error(setmetatable({}, {__tostring = function() return 'custom', 17 end}))",
             "custom",
             false
         )]
         public async Task ScriptErrorReportsLuaMessageAndTracebackToStandardError(
+            string luaVersion,
             string scriptSource,
             string expectedMessage,
             bool expectTraceback
@@ -143,7 +153,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             };
             startInfo.ArgumentList.Add(cliPath);
             startInfo.ArgumentList.Add("-v");
-            startInfo.ArgumentList.Add("5.4");
+            startInfo.ArgumentList.Add(luaVersion);
             startInfo.ArgumentList.Add(scriptPath);
 
             using Process process = Process.Start(startInfo);
@@ -228,6 +238,58 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                 .That(await File.ReadAllTextAsync(outputScope.FilePath).ConfigureAwait(false))
                 .IsEqualTo("buffered at exit")
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        public async Task CliFlushesBufferedStderrBeforeReportingError()
+        {
+            using TempFileScope scriptScope = TempFileScope.Create(
+                namePrefix: "cli-stderr-order-",
+                extension: ".lua"
+            );
+            string scriptPath = scriptScope.FilePath;
+            await File.WriteAllTextAsync(
+                    scriptPath,
+                    "io.stderr:setvbuf('full')\n"
+                        + "io.stderr:write('prefix\\n')\n"
+                        + "error('boom')\n"
+                )
+                .ConfigureAwait(false);
+            string cliPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "WallstopStudios.NovaSharp.Cli.dll"
+            );
+            string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+            if (string.IsNullOrEmpty(dotnet))
+            {
+                dotnet = "dotnet";
+            }
+
+            ProcessStartInfo startInfo = new(dotnet)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            startInfo.ArgumentList.Add(cliPath);
+            startInfo.ArgumentList.Add("-v");
+            startInfo.ArgumentList.Add("5.4");
+            startInfo.ArgumentList.Add(scriptPath);
+
+            using Process process = Process.Start(startInfo);
+            Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+            Task<string> standardError = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            string error = await standardError.ConfigureAwait(false);
+            _ = await standardOutput.ConfigureAwait(false);
+
+            await Assert.That(process.ExitCode).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(error)
+                .StartsWith("prefix\n" + ScriptErrorReporter.ProgramName + ": ")
+                .ConfigureAwait(false);
+            await Assert.That(error).Contains(":3: boom").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

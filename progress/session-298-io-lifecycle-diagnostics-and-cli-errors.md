@@ -94,11 +94,16 @@ dependency changed.
 
 ## Review follow-up
 
-- Replaced the strong open-file tracking list with weak references so abandoned
-  handles can be collected, while adding a `FileUserData` finalizer that flushes
-  and closes abandoned buffered handles without touching the script list from
-  the finalizer thread; added `DroppedOpenFileIsNotRetainedByScript` (asserts
-  buffered text survives collection).
+- Replaced the strong open-file tracking list with long weak references
+  (`trackResurrection: true`) so abandoned handles can be collected while still
+  being discoverable for disposal until finalization completes; added a
+  `FileUserData` finalizer that flushes and closes abandoned buffered handles
+  without touching the script list from the finalizer thread. Close paths lock
+  per handle and contain all host-stream exceptions so finalization and engine
+  disposal never throw or skip remaining files; added
+  `DroppedOpenFileIsNotRetainedByScript`,
+  `CloseOpenFilesFlushesFileQueuedForFinalization`, and
+  `EngineDisposalContainsNonRecoverableCloseFailure`.
 - Close-time writer disposal failures now still dispose reader/stream, mark the
   handle closed, and untrack it while preserving the error tuple; added
   `CloseFlushFailureStillClosesAndUntracksHandle`.
@@ -113,11 +118,13 @@ dependency changed.
   default streams too, and `DebugDebugWritesPromptToStandardErrorWithoutStandardInput`
   asserts the prompt is visible before disposal with `setvbuf("full")`.
 - CLI script and `-e` execution close script-opened files and flush standard
-  outputs in `finally`; added `CliClosesScriptFilesAndFlushesOutputAtExit`.
+  outputs in `finally`, flushing buffered script stderr before reporting errors;
+  added `CliClosesScriptFilesAndFlushesOutputAtExit` and
+  `CliFlushesBufferedStderrBeforeReportingError`.
 - CLI error formatting honors first-value `__tostring` results (including tuple
   returns) for Lua 5.2+, suppresses the traceback when `__tostring` supplies the
-  message, matches the Lua 5.1 non-string wording, and covers multi-value
-  `__tostring` in the process test.
+  message, matches the Lua 5.1 non-string and Lua 5.2 no-message fallbacks, and
+  covers multi-value `__tostring` in the process test.
 - Diagnostic writes bypass the text-mode newline translation that already
   receives `Environment.NewLine` text, avoiding doubled line endings on Windows.
 - Marked the GC-sensitive `HostCallbackReleasesDeferredValueStackSlots` test

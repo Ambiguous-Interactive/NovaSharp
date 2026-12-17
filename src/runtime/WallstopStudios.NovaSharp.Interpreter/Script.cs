@@ -72,7 +72,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private readonly Sandboxing.AllocationTracker _allocationTracker;
         private readonly Execution.ScriptCompilationCache _compilationCache;
         private int _facadeLifetimeInvalidated;
-        private List<WeakReference<CoreLib.IO.FileUserDataBase>> _openFiles;
+        private List<WeakReference> _openFiles;
         private bool _bit32CompatibilityWarningEmitted;
         private bool _warningOutputEnabled;
         private static ScriptGlobalOptions GlobalOptionsSnapshot;
@@ -813,16 +813,16 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             if (_openFiles == null)
             {
-                _openFiles = new List<WeakReference<CoreLib.IO.FileUserDataBase>>(4);
+                _openFiles = new List<WeakReference>(4);
             }
             else if (_openFiles.Count >= 16)
             {
                 PruneDeadOpenFiles();
-                _openFiles ??= new List<WeakReference<CoreLib.IO.FileUserDataBase>>(4);
+                _openFiles ??= new List<WeakReference>(4);
             }
 
             file.OpenFileIndex = _openFiles.Count;
-            _openFiles.Add(new WeakReference<CoreLib.IO.FileUserDataBase>(file));
+            _openFiles.Add(new WeakReference(file, trackResurrection: true));
         }
 
         /// <summary>
@@ -831,7 +831,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="file">File handle that closed or is being removed.</param>
         internal void UnregisterOpenFile(CoreLib.IO.FileUserDataBase file)
         {
-            List<WeakReference<CoreLib.IO.FileUserDataBase>> openFiles = _openFiles;
+            List<WeakReference> openFiles = _openFiles;
             int index = file.OpenFileIndex;
             file.OpenFileIndex = -1;
             if (openFiles == null || (uint)index >= (uint)openFiles.Count)
@@ -843,7 +843,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             if (index != lastIndex)
             {
                 openFiles[index] = openFiles[lastIndex];
-                if (openFiles[index].TryGetTarget(out CoreLib.IO.FileUserDataBase moved))
+                if (openFiles[index].Target is CoreLib.IO.FileUserDataBase moved)
                 {
                     moved.OpenFileIndex = index;
                 }
@@ -880,7 +880,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// </summary>
         internal void CloseOpenFiles()
         {
-            List<WeakReference<CoreLib.IO.FileUserDataBase>> openFiles = _openFiles;
+            List<WeakReference> openFiles = _openFiles;
             _openFiles = null;
             if (openFiles == null)
             {
@@ -889,19 +889,28 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             for (int index = openFiles.Count - 1; index >= 0; index--)
             {
-                if (!openFiles[index].TryGetTarget(out CoreLib.IO.FileUserDataBase file))
+                if (openFiles[index].Target is not CoreLib.IO.FileUserDataBase file)
                 {
                     continue;
                 }
 
                 file.DetachOpenFileTracking();
-                file.CloseForEngineDisposal();
+                try
+                {
+                    file.CloseForEngineDisposal();
+                }
+#pragma warning disable CA1031 // Engine disposal must close every remaining handle even if a host stream fails.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Engine disposal must close every remaining handle even if a host stream fails.
+                }
             }
         }
 
         private void PruneDeadOpenFiles()
         {
-            List<WeakReference<CoreLib.IO.FileUserDataBase>> openFiles = _openFiles;
+            List<WeakReference> openFiles = _openFiles;
             if (openFiles == null)
             {
                 return;
@@ -910,8 +919,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
             int writeIndex = 0;
             for (int readIndex = 0; readIndex < openFiles.Count; readIndex++)
             {
-                WeakReference<CoreLib.IO.FileUserDataBase> reference = openFiles[readIndex];
-                if (!reference.TryGetTarget(out CoreLib.IO.FileUserDataBase file))
+                WeakReference reference = openFiles[readIndex];
+                if (reference.Target is not CoreLib.IO.FileUserDataBase file)
                 {
                     continue;
                 }

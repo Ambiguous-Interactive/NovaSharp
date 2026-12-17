@@ -276,6 +276,21 @@ return first .. ';' .. tostring(ok) .. ':' .. second
         }
 
         [global::TUnit.Core.Test]
+        public async Task EngineDisposalContainsNonRecoverableCloseFailure()
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript();
+            TestStreamFileUserData file = new("seed", allowWrite: true);
+            file.TrackOpenFile(script);
+            file.TriggerNonRecoverableCloseFailure();
+
+            script.CloseOpenFiles();
+
+            await Assert.That(file.IsOpen()).IsFalse();
+            await Assert.That(script.OpenFileCount).IsZero();
+        }
+
+        [global::TUnit.Core.Test]
         public async Task FlushReturnsTrueWhenWriterPresent()
         {
             using PlatformDetectorOverrideScope scope = InitializeTest();
@@ -1835,7 +1850,14 @@ return first .. ';' .. tostring(ok) .. ':' .. second
             {
                 FaultyStreamWriter writer = InnerWriter
                     ?? throw new InvalidOperationException("Writer is not available.");
-                writer.ThrowOnDispose = true;
+                writer.DisposeFailure = new IOException("close flush failure");
+            }
+
+            internal void TriggerNonRecoverableCloseFailure()
+            {
+                FaultyStreamWriter writer = InnerWriter
+                    ?? throw new InvalidOperationException("Writer is not available.");
+                writer.DisposeFailure = new FormatException("non-recoverable close failure");
             }
 
             internal void TriggerSeekFailure()
@@ -1938,7 +1960,7 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 : base(stream, encoding, bufferSize, leaveOpen) { }
 
             internal bool ThrowOnFlush { get; set; }
-            internal bool ThrowOnDispose { get; set; }
+            internal Exception DisposeFailure { get; set; }
 
             public override void Flush()
             {
@@ -1953,10 +1975,11 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             protected override void Dispose(bool disposing)
             {
-                if (disposing && ThrowOnDispose)
+                if (disposing && DisposeFailure != null)
                 {
-                    ThrowOnDispose = false;
-                    throw new IOException("close flush failure");
+                    Exception failure = DisposeFailure;
+                    DisposeFailure = null;
+                    throw failure;
                 }
 
                 base.Dispose(disposing);

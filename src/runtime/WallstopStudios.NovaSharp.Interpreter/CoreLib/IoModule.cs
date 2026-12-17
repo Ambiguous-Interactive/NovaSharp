@@ -202,6 +202,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
+        /// Flushes buffered diagnostic/error output before a host writes directly to standard
+        /// error, preserving earlier Lua writes ahead of host diagnostics.
+        /// </summary>
+        /// <param name="script">Script whose error output handle is flushed.</param>
+        internal static void FlushErrorFile(Script script)
+        {
+            script = ModuleArgumentValidation.RequireScript(script, nameof(script));
+            GetErrorFile(script)?.FlushBufferedOutput();
+        }
+
+        /// <summary>
         /// Flushes text buffered in <c>io.stdout</c>, <c>io.stderr</c>, and the default output
         /// file, as reference Lua's C runtime does when the interpreter exits. Absent, closed, and
         /// unwritten handles are skipped, and a failing stream does not stop the others: stream
