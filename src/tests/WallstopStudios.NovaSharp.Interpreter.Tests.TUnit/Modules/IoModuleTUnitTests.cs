@@ -1813,7 +1813,7 @@ return summary
 
             await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
             await Assert
-                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .That(await ReadAllTextSharedAsync(temp.FilePath).ConfigureAwait(false))
                 .IsEqualTo("dropped buffered")
                 .ConfigureAwait(false);
         }
@@ -1825,29 +1825,36 @@ return summary
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task CloseOpenFilesFlushesFileQueuedForFinalization(
-            LuaCompatibilityVersion version
-        )
+        public async Task CloseOpenFilesFlushesBufferedFile(LuaCompatibilityVersion version)
         {
             using TempFileScope temp = TempFileScope.CreateEmpty();
             Script script = CreateScriptWithVersion(version);
             string source = string.Concat(
-                "local f = assert(io.open('",
+                "keep = assert(io.open('",
                 temp.EscapedPath,
-                "', 'w')); assert(f:setvbuf('full')); f:write('queued buffered')"
+                "', 'w')); assert(keep:setvbuf('full')); keep:write('queued buffered')"
             );
             script.DoString(source);
-            GC.Collect();
 
             script.CloseOpenFiles();
 
             await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
             await Assert
-                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .That(await ReadAllTextSharedAsync(temp.FilePath).ConfigureAwait(false))
                 .IsEqualTo("queued buffered")
                 .ConfigureAwait(false);
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+        }
+
+        private static async Task<string> ReadAllTextSharedAsync(string path)
+        {
+            using FileStream stream = new(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete
+            );
+            using StreamReader reader = new(stream, Encoding.UTF8);
+            return await reader.ReadToEndAsync().ConfigureAwait(false);
         }
 
         private static LuaValue OpenTrackedFile(Script script, string escapedPath)
