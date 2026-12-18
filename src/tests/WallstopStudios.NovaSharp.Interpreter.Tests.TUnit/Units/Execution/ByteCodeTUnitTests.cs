@@ -845,6 +845,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         {
             const int initialCount = 32;
             const int finalCount = 2048;
+            const int expectedSlackDivisor = 8;
             InstructionStore store = new();
             for (int i = 0; i < initialCount; i++)
             {
@@ -857,7 +858,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             {
                 AppendInstructionForTests(store, OpCode.Debug, i);
                 int slack = store.Flat.Length - store.Count;
-                int violation = slack - InstructionStore.MaxFlatSlackForCount(store.Count);
+                int slackLimit = Math.Max(
+                    InstructionStore.PageSize,
+                    store.Count / expectedSlackDivisor
+                );
+                int violation = slack - slackLimit;
                 if (violation > worstSlackViolation)
                 {
                     worstSlackViolation = violation;

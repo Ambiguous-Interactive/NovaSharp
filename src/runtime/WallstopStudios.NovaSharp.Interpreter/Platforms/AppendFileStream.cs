@@ -2,6 +2,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
 {
     using System;
     using System.IO;
+    using System.Threading;
+    using System.Threading.Tasks;
 
     /// <summary>
     /// Wraps a seekable stream opened in append mode so every write lands at the current end of
@@ -62,20 +64,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
 
         public override void Write(byte[] buffer, int offset, int count)
         {
-            _inner.Seek(0, SeekOrigin.End);
+            SeekToEndIfSupported();
             _inner.Write(buffer, offset, count);
+        }
+
+        public override Task WriteAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken
+        )
+        {
+            SeekToEndIfSupported();
+            return _inner.WriteAsync(buffer, offset, count, cancellationToken);
+        }
+
+        public override ValueTask WriteAsync(
+            ReadOnlyMemory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
+        {
+            SeekToEndIfSupported();
+            return _inner.WriteAsync(buffer, cancellationToken);
         }
 
         public override void Write(ReadOnlySpan<byte> buffer)
         {
-            _inner.Seek(0, SeekOrigin.End);
+            SeekToEndIfSupported();
             _inner.Write(buffer);
         }
 
         public override void WriteByte(byte value)
         {
-            _inner.Seek(0, SeekOrigin.End);
+            SeekToEndIfSupported();
             _inner.WriteByte(value);
+        }
+
+        private void SeekToEndIfSupported()
+        {
+            if (_inner.CanSeek)
+            {
+                _inner.Seek(0, SeekOrigin.End);
+            }
         }
 
         protected override void Dispose(bool disposing)

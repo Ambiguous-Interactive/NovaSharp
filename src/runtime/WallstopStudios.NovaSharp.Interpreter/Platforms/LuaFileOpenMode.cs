@@ -4,6 +4,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     using System.IO;
 
     /// <summary>
+    /// Grammar used to validate a Lua file-open mode.
+    /// </summary>
+    internal enum LuaFileOpenModeGrammar
+    {
+        Legacy51,
+        Lua52,
+        Lua53Plus,
+    }
+
+    /// <summary>
     /// Parsed Lua file-open mode. Both platform accessors share this parser so host file opens
     /// match reference <c>fopen</c> modes instead of diverging by platform.
     /// </summary>
@@ -73,29 +83,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
                 FileShare.ReadWrite | FileShare.Delete
             );
 
-            if (!IsAppend)
+            try
             {
-                return stream;
-            }
+                if (!IsAppend)
+                {
+                    return stream;
+                }
 
-            if (!CanRead)
+                if (!CanRead && stream.CanSeek)
+                {
+                    stream.Seek(0, SeekOrigin.End);
+                }
+
+                return new AppendFileStream(stream);
+            }
+            catch
             {
-                stream.Seek(0, SeekOrigin.End);
+                stream.Dispose();
+                throw;
             }
-
-            return new AppendFileStream(stream);
         }
 
         /// <summary>
-        /// Parses a Lua open mode. Lua 5.2 and later use <c>l_checkmode</c>'s grammar: a
-        /// <c>r</c>, <c>w</c>, or <c>a</c> starter, an optional <c>+</c>, then only optional
-        /// <c>b</c> extensions. Lua 5.1 passes the mode to C <c>fopen</c>, so only the starter
-        /// is validated and trailing modifiers are treated leniently.
+        /// Parses a Lua open mode. Lua 5.2 uses its single-<c>b</c> <c>l_checkmode</c>
+        /// grammar, Lua 5.3+ allows repeated <c>b</c> modifiers, and Lua 5.1 passes the mode
+        /// to C <c>fopen</c>, so only the starter is validated and trailing modifiers are
+        /// treated leniently. Every version stops at the first embedded NUL, like C strings.
         /// </summary>
-        internal static bool TryParse(string mode, bool strict, out LuaFileOpenMode parsed)
+        internal static bool TryParse(
+            string mode,
+            LuaFileOpenModeGrammar grammar,
+            out LuaFileOpenMode parsed
+        )
         {
             parsed = default;
             if (string.IsNullOrEmpty(mode))
+            {
+                return false;
+            }
+
+            int length = mode.IndexOf('\0', StringComparison.Ordinal);
+            if (length < 0)
+            {
+                length = mode.Length;
+            }
+
+            if (length == 0)
             {
                 return false;
             }
@@ -109,27 +142,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
             bool plus = false;
             bool binary = false;
             int index = 1;
-            if (strict)
+            if (grammar == LuaFileOpenModeGrammar.Legacy51)
             {
-                if (index < mode.Length && mode[index] == '+')
-                {
-                    plus = true;
-                    index++;
-                }
-
-                for (; index < mode.Length; index++)
-                {
-                    if (mode[index] != 'b')
-                    {
-                        return false;
-                    }
-
-                    binary = true;
-                }
-            }
-            else
-            {
-                for (; index < mode.Length; index++)
+                for (; index < length; index++)
                 {
                     char modifier = mode[index];
                     if (modifier == '+')
@@ -138,6 +153,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
                     }
                     else if (modifier == 'b')
                     {
+                        binary = true;
+                    }
+                }
+            }
+            else
+            {
+                if (index < length && mode[index] == '+')
+                {
+                    plus = true;
+                    index++;
+                }
+
+                if (grammar == LuaFileOpenModeGrammar.Lua52)
+                {
+                    if (index < length)
+                    {
+                        if (mode[index] != 'b')
+                        {
+                            return false;
+                        }
+
+                        binary = true;
+                        index++;
+                    }
+
+                    if (index != length)
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    for (; index < length; index++)
+                    {
+                        if (mode[index] != 'b')
+                        {
+                            return false;
+                        }
+
                         binary = true;
                     }
                 }
@@ -154,7 +208,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
                 throw new ArgumentNullException(nameof(mode));
             }
 
-            if (!TryParse(mode, strict: false, out LuaFileOpenMode parsed))
+            if (!TryParse(mode, LuaFileOpenModeGrammar.Legacy51, out LuaFileOpenMode parsed))
             {
                 throw new ArgumentException($"Invalid Lua file open mode '{mode}'.", nameof(mode));
             }

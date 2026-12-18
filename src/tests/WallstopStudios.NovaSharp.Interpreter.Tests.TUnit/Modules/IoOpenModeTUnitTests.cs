@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     internal sealed class IoOpenModeTUnitTests
     {
         private const string CanonicalModesSummary =
-            "r:nil:abcdef|w:open:XY|a:open:abcdefXY|r+:nil:XYcdef|w+:open:XY|a+:open:abcdefXY|rb:nil:abcdef|wb:open:XY|ab:open:abcdefXY|r+b:nil:XYcdef|w+b:open:XY|a+b:open:abcdefXY";
+            "r:nil:abcdef|w:open:XY|a:open:abcdefXY|r+:nil:XYcdef|w+:open:XY|a+:open:abcdefXY|rb:nil:abcdef|wb:open:XY|ab:open:abcdefXY|r+b:nil:XYcdef|w+b:open:XY|a+b:open:abcdefXY|a:seek=2:abcdefZ|a+:seek=2:abcdefZ|ab:seek=2:abcdefZ|a+b:seek=2:abcdefZ";
 
         private const string InvalidModesSummary =
             "rw=err:invalid mode|rb+=err:invalid mode|r++=err:invalid mode|rt=err:invalid mode|x=err:invalid mode|<empty>=err:invalid mode";
@@ -65,6 +65,18 @@ for _, mode in ipairs(modes) do
   end
   os.remove(existing)
   out[#out + 1] = mode .. ':' .. missingResult .. ':' .. existingResult
+end
+for _, mode in ipairs({'a','a+','ab','a+b'}) do
+  local existing = os.tmpname()
+  local seed = assert(io.open(existing, 'wb'))
+  seed:write('abcdef')
+  seed:close()
+  local opened = assert(io.open(existing, mode))
+  local seekResult = opened:seek('set', 2)
+  opened:write('Z')
+  opened:close()
+  out[#out + 1] = mode .. ':seek=' .. tostring(seekResult) .. ':' .. readAll(existing)
+  os.remove(existing)
 end
 local summary = table.concat(out, '|')
 print(summary)
@@ -224,17 +236,89 @@ return summary
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RepeatedBinaryModifiersFollowCheckmodeVersion(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            string summary = script
+                .DoString(
+                    @"
+local out = {}
+for _, mode in ipairs({'rbb','wbb','r+bb'}) do
+  local name = os.tmpname()
+  local seed = assert(io.open(name, 'wb'))
+  seed:write('x')
+  seed:close()
+  local ok, file = pcall(io.open, name, mode)
+  if ok and file then
+    file:close()
+    out[#out + 1] = mode .. '=open'
+  elseif ok then
+    out[#out + 1] = mode .. '=nil'
+  else
+    out[#out + 1] = mode .. '=err:' .. tostring(file:match('%((.-)%)$'))
+  end
+  os.remove(name)
+end
+local summary = table.concat(out, '|')
+print(summary)
+return summary
+"
+                )
+                .String;
+
+            string expected = LuaVersionDefaults.Resolve(version) switch
+            {
+                LuaCompatibilityVersion.Lua52 =>
+                    "rbb=err:invalid mode|wbb=err:invalid mode|r+bb=err:invalid mode",
+                _ => "rbb=open|wbb=open|r+bb=open",
+            };
+            await Assert.That(summary).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments("rw", true)]
         [global::TUnit.Core.Arguments("rb+", true)]
         [global::TUnit.Core.Arguments("r++", true)]
         [global::TUnit.Core.Arguments("rt", true)]
         [global::TUnit.Core.Arguments("r b", true)]
+        [global::TUnit.Core.Arguments("rbb", true)]
         [global::TUnit.Core.Arguments("x", false)]
         [global::TUnit.Core.Arguments("", false)]
         [global::TUnit.Core.Arguments("R", false)]
         public async Task LegacyModesOnlyValidateTheStarterCharacter(string mode, bool expected)
         {
-            bool parsed = LuaFileOpenMode.TryParse(mode, strict: false, out _);
+            bool parsed = LuaFileOpenMode.TryParse(mode, LuaFileOpenModeGrammar.Legacy51, out _);
+
+            await Assert.That(parsed).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments("r", true)]
+        [global::TUnit.Core.Arguments("r+", true)]
+        [global::TUnit.Core.Arguments("w", true)]
+        [global::TUnit.Core.Arguments("w+", true)]
+        [global::TUnit.Core.Arguments("a", true)]
+        [global::TUnit.Core.Arguments("a+", true)]
+        [global::TUnit.Core.Arguments("rb", true)]
+        [global::TUnit.Core.Arguments("r+b", true)]
+        [global::TUnit.Core.Arguments("rbb", false)]
+        [global::TUnit.Core.Arguments("r+bb", false)]
+        [global::TUnit.Core.Arguments("wb", true)]
+        [global::TUnit.Core.Arguments("wb+", false)]
+        [global::TUnit.Core.Arguments("rw", false)]
+        [global::TUnit.Core.Arguments("rb+", false)]
+        [global::TUnit.Core.Arguments("r++", false)]
+        [global::TUnit.Core.Arguments("rt", false)]
+        [global::TUnit.Core.Arguments("r b", false)]
+        [global::TUnit.Core.Arguments("R", false)]
+        [global::TUnit.Core.Arguments("x", false)]
+        [global::TUnit.Core.Arguments("", false)]
+        public async Task Lua52ModesUseSingleBinaryModifierGrammar(string mode, bool expected)
+        {
+            bool parsed = LuaFileOpenMode.TryParse(mode, LuaFileOpenModeGrammar.Lua52, out _);
 
             await Assert.That(parsed).IsEqualTo(expected).ConfigureAwait(false);
         }
@@ -249,6 +333,8 @@ return summary
         [global::TUnit.Core.Arguments("rb", true)]
         [global::TUnit.Core.Arguments("r+b", true)]
         [global::TUnit.Core.Arguments("rbb", true)]
+        [global::TUnit.Core.Arguments("r+bb", true)]
+        [global::TUnit.Core.Arguments("rbb+", false)]
         [global::TUnit.Core.Arguments("wb", true)]
         [global::TUnit.Core.Arguments("wb+", false)]
         [global::TUnit.Core.Arguments("rw", false)]
@@ -259,11 +345,73 @@ return summary
         [global::TUnit.Core.Arguments("R", false)]
         [global::TUnit.Core.Arguments("x", false)]
         [global::TUnit.Core.Arguments("", false)]
-        public async Task StrictModesUseCheckmodeGrammar(string mode, bool expected)
+        public async Task Lua53PlusModesAllowRepeatedBinaryModifiers(string mode, bool expected)
         {
-            bool parsed = LuaFileOpenMode.TryParse(mode, strict: true, out _);
+            bool parsed = LuaFileOpenMode.TryParse(mode, LuaFileOpenModeGrammar.Lua53Plus, out _);
 
             await Assert.That(parsed).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task EmbeddedNulTruncatesModeLikeCString()
+        {
+            await Assert
+                .That(
+                    LuaFileOpenMode.TryParse(
+                        "r\0+",
+                        LuaFileOpenModeGrammar.Legacy51,
+                        out LuaFileOpenMode legacy
+                    )
+                )
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(legacy.CanWrite).IsFalse().ConfigureAwait(false);
+
+            await Assert
+                .That(
+                    LuaFileOpenMode.TryParse(
+                        "r\0x",
+                        LuaFileOpenModeGrammar.Lua52,
+                        out LuaFileOpenMode strict
+                    )
+                )
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(strict.IsBinary).IsFalse().ConfigureAwait(false);
+
+            await Assert
+                .That(
+                    LuaFileOpenMode.TryParse(
+                        "r\0b",
+                        LuaFileOpenModeGrammar.Lua53Plus,
+                        out LuaFileOpenMode binary
+                    )
+                )
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(binary.IsBinary).IsFalse().ConfigureAwait(false);
+
+            await Assert
+                .That(LuaFileOpenMode.TryParse("\0r", LuaFileOpenModeGrammar.Legacy51, out _))
+                .IsFalse()
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task AppendFileStreamWritesNonSeekableStreamsWithoutSeeking()
+        {
+            using NonSeekableWriteStream inner = new();
+            using AppendFileStream append = new(inner);
+            byte[] payload = Encoding.UTF8.GetBytes("hello");
+
+            await append.WriteAsync(payload.AsMemory()).ConfigureAwait(false);
+            append.WriteByte((byte)'!');
+            byte[] written = inner.ToArray();
+
+            await Assert
+                .That(Encoding.UTF8.GetString(written))
+                .IsEqualTo("hello!")
+                .ConfigureAwait(false);
         }
 
         private static Script CreateScript(LuaCompatibilityVersion version)
@@ -272,6 +420,75 @@ return summary
             Script script = new(CoreModulePresets.Complete, options);
             script.Options.DebugPrint = _ => { };
             return script;
+        }
+
+        private sealed class NonSeekableWriteStream : Stream
+        {
+            private readonly MemoryStream _inner = new();
+
+            public override bool CanRead => false;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => true;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public byte[] ToArray()
+            {
+                return _inner.ToArray();
+            }
+
+            public override void Flush()
+            {
+                _inner.Flush();
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                _inner.Write(buffer, offset, count);
+            }
+
+            public override void Write(ReadOnlySpan<byte> buffer)
+            {
+                _inner.Write(buffer);
+            }
+
+            public override void WriteByte(byte value)
+            {
+                _inner.WriteByte(value);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    _inner.Dispose();
+                }
+
+                base.Dispose(disposing);
+            }
         }
     }
 }

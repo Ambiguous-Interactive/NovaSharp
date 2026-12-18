@@ -770,13 +770,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             // Lua 5.2+ validates modes with l_checkmode's grammar. Lua 5.1 passes the mode to
             // C fopen, so only the starter character is rejected before platform handling.
-            if (
-                !LuaFileOpenMode.TryParse(
-                    mode,
-                    strict: resolvedVersion != LuaCompatibilityVersion.Lua51,
-                    out LuaFileOpenMode openMode
-                )
-            )
+            LuaFileOpenModeGrammar grammar = resolvedVersion switch
+            {
+                LuaCompatibilityVersion.Lua51 => LuaFileOpenModeGrammar.Legacy51,
+                LuaCompatibilityVersion.Lua52 => LuaFileOpenModeGrammar.Lua52,
+                _ => LuaFileOpenModeGrammar.Lua53Plus,
+            };
+            if (!LuaFileOpenMode.TryParse(mode, grammar, out LuaFileOpenMode openMode))
             {
                 if (resolvedVersion == LuaCompatibilityVersion.Lua51)
                 {

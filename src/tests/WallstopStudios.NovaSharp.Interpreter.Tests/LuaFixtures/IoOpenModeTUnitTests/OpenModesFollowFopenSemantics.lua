@@ -35,6 +35,18 @@ for _, mode in ipairs(modes) do
   os.remove(existing)
   out[#out + 1] = mode .. ':' .. missingResult .. ':' .. existingResult
 end
+for _, mode in ipairs({'a','a+','ab','a+b'}) do
+  local existing = os.tmpname()
+  local seed = assert(io.open(existing, 'wb'))
+  seed:write('abcdef')
+  seed:close()
+  local opened = assert(io.open(existing, mode))
+  local seekResult = opened:seek('set', 2)
+  opened:write('Z')
+  opened:close()
+  out[#out + 1] = mode .. ':seek=' .. tostring(seekResult) .. ':' .. readAll(existing)
+  os.remove(existing)
+end
 local summary = table.concat(out, '|')
 print(summary)
 return summary

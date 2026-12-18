@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 243 undocumented public/internal type declarations.
+Found 245 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -212,22 +212,24 @@ Found 243 undocumented public/internal type declarations.
   - line 96: missing XML docs for `Clone()`
   - line 313: missing XML docs for `EnterIsolationScope()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Platforms/AppendFileStream.cs
-  - line 19: missing XML docs for `CanRead`
-  - line 21: missing XML docs for `CanSeek`
-  - line 23: missing XML docs for `CanWrite`
-  - line 25: missing XML docs for `Length`
-  - line 33: missing XML docs for `Flush()`
-  - line 38: missing XML docs for `Read()`
-  - line 43: missing XML docs for `Read()`
-  - line 48: missing XML docs for `ReadByte()`
-  - line 53: missing XML docs for `Seek()`
-  - line 58: missing XML docs for `SetLength()`
-  - line 63: missing XML docs for `Write()`
-  - line 69: missing XML docs for `Write()`
-  - line 75: missing XML docs for `WriteByte()`
+  - line 21: missing XML docs for `CanRead`
+  - line 23: missing XML docs for `CanSeek`
+  - line 25: missing XML docs for `CanWrite`
+  - line 27: missing XML docs for `Length`
+  - line 35: missing XML docs for `Flush()`
+  - line 40: missing XML docs for `Read()`
+  - line 45: missing XML docs for `Read()`
+  - line 50: missing XML docs for `ReadByte()`
+  - line 55: missing XML docs for `Seek()`
+  - line 60: missing XML docs for `SetLength()`
+  - line 65: missing XML docs for `Write()`
+  - line 71: missing XML docs for `WriteAsync()`
+  - line 82: missing XML docs for `WriteAsync()`
+  - line 91: missing XML docs for `Write()`
+  - line 97: missing XML docs for `WriteByte()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Platforms/LuaFileOpenMode.cs
-  - line 67: missing XML docs for `OpenStream()`
-  - line 150: missing XML docs for `Parse()`
+  - line 77: missing XML docs for `OpenStream()`
+  - line 204: missing XML docs for `Parse()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
   - line 625: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 644: missing XML docs for `BeginDefaultOptionsScope()`

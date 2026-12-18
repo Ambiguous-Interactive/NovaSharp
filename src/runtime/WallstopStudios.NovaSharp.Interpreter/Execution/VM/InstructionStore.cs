@@ -101,15 +101,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal bool DisableExecutionCompactionForTests { get; set; }
 
         /// <summary>
-        /// Gets the maximum flat capacity slack allowed at the supplied instruction count.
-        /// </summary>
-        internal static int MaxFlatSlackForCount(int count)
-        {
-            int divisorSlack = count / FlatGrowthSlackDivisor;
-            return divisorSlack < PageSize ? PageSize : divisorSlack;
-        }
-
-        /// <summary>
         /// Forces flat growth to fail for a test so appends exercise the segmented paged tail.
         /// </summary>
         internal bool FailFlatGrowthForTests { get; set; }

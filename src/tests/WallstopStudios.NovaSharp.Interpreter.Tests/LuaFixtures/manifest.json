@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2246,
+  "total_snippets": 2247,
   "novasharp_only": 537,
-  "comparable": 1709,
+  "comparable": 1710,
   "by_version": {
-    "5.1": 1114,
-    "5.2": 837,
-    "5.3": 1092,
-    "5.4": 1211,
-    "5.5": 1260
+    "5.1": 1115,
+    "5.2": 838,
+    "5.3": 1093,
+    "5.4": 1212,
+    "5.5": 1261
   },
   "snippets": [
     {
@@ -25152,6 +25152,20 @@
       "path": "IoOpenModeTUnitTests/OpenModesFollowFopenSemantics.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoOpenModeTUnitTests.cs:35",
       "test": "IoOpenModeTUnitTests.OpenModesFollowFopenSemantics",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoOpenModeTUnitTests/RepeatedBinaryModifiersFollowCheckmodeVersion.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoOpenModeTUnitTests.cs:246",
+      "test": "IoOpenModeTUnitTests.RepeatedBinaryModifiersFollowCheckmodeVersion",
       "lua_versions": [
         "5.1",
         "5.2",
