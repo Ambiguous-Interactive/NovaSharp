@@ -1856,7 +1856,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 CallbackFunction callback = metamethod.Callback;
                 ReleaseDeferredValueStackSlots();
-                LuaValue result;
+                LuaValue result = default;
                 try
                 {
                     if (callback.HasArgumentViewNoContextCallback)
@@ -3543,7 +3543,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.DiscardResult = false;
             _executionStack.Push(frame);
 
-            LuaValue ret;
+            LuaValue ret = default;
             try
             {
                 if (callback.HasArgumentViewNoContextCallback)
@@ -3698,7 +3698,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 frame.DiscardResult = discardResult;
                 _executionStack.Push(frame);
 
-                LuaValue ret;
+                LuaValue ret = default;
                 try
                 {
                     if (callback.HasArgumentViewNoContextCallback)

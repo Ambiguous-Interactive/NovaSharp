@@ -160,6 +160,10 @@ dependency changed.
   without collapsing existing CRLF payloads, and `WriteLine` appends `"\n"`
   before translation; `ReadLineForDebugTreatsNonRecoverableReadFailureAsEof`
   uses `FormatException` outside the recoverable I/O predicate.
+- Host-callback frame result locals (`LuaValue ret`/`result`) are
+  default-initialized before callbacks run so stale stack-slot references
+  cannot root dead tables under fully interruptible GC info; this addresses the
+  Windows/macOS `HostCallbackReleasesDeferredValueStackSlots` CI failures.
 - CLI script, inline, REPL, and `run` scripts install the standard-stream
   `debug.debug` prompt/input callback; added
   `CliWiresDebugDebugToStandardStreams`.
@@ -178,6 +182,10 @@ dependency changed.
 - [#448](https://github.com/Ambiguous-Interactive/NovaSharp/issues/448):
   `debug.debug` still echoes return values to `DebugPrint` instead of discarding
   them like reference Lua's `db_debug`.
+- [#450](https://github.com/Ambiguous-Interactive/NovaSharp/issues/450): CLI
+  tracebacks do not yet preserve Lua 5.4/5.5 call-site kinds (`global`,
+  `local`, `field`, `upvalue`, `method`) because compiler call metadata and
+  stack-frame snapshots do not carry them yet.
 - [#343](https://github.com/Ambiguous-Interactive/NovaSharp/issues/343) tracked
   output-capable handles; the implementation closes all script-owned handles,
   matching reference state close, while leaving host standard streams open.
