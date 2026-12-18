@@ -60,6 +60,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return;
             }
 
+            text = TranslateDiagnosticNewlines(text);
             script.ReleaseDeferredValueStackSlots();
             StreamFileUserDataBase stderrFile = IoModule.GetErrorFile(script);
             if (stderrFile != null)
@@ -125,6 +126,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 // The platform error stream is unavailable; there is nowhere else to report it.
             }
+        }
+
+        private static string TranslateDiagnosticNewlines(string value)
+        {
+            if (
+                string.IsNullOrEmpty(value)
+                || Environment.NewLine == "\n"
+                || value.IndexOf('\n', StringComparison.Ordinal) < 0
+            )
+            {
+                return value;
+            }
+
+            return value
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace("\n", Environment.NewLine, StringComparison.Ordinal);
         }
     }
 }

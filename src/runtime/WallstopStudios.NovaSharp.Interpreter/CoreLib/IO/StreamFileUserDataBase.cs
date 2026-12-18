@@ -1003,7 +1003,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             try
             {
-                WriteText(TranslateDiagnosticNewlines(text), translateNewlines: false);
+                WriteText(text, translateNewlines: false);
             }
 #pragma warning disable CA1031 // Diagnostics must not fail the script when a host stream throws.
             catch (Exception)
@@ -1027,7 +1027,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
             try
             {
-                WriteText(TranslateDiagnosticNewlines(prompt), translateNewlines: false);
+                WriteText(prompt, translateNewlines: false);
                 if (_streamWriterInstance != null && !_autoFlush)
                 {
                     FlushPendingSurrogate(_streamWriterInstance);
@@ -1040,22 +1040,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 // The prompt has nowhere to go when the host stream fails.
             }
-        }
-
-        private static string TranslateDiagnosticNewlines(string value)
-        {
-            if (
-                string.IsNullOrEmpty(value)
-                || Environment.NewLine == "\n"
-                || value.IndexOf('\n', StringComparison.Ordinal) < 0
-            )
-            {
-                return value;
-            }
-
-            return value
-                .Replace("\r\n", "\n", StringComparison.Ordinal)
-                .Replace("\n", Environment.NewLine, StringComparison.Ordinal);
         }
 
         /// <summary>

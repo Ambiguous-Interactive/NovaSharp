@@ -76,7 +76,7 @@ dependency changed.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,500 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,503 passed, 0 failed, 0 skipped.
 - Lua fixture comparison with `scripts/tests/compare-lua-outputs.py --enforce`:
   - 5.1: 1,135 match / 236 both-error, 0 mismatches.
   - 5.2: 933 match / 178 both-error, 0 mismatches.
@@ -135,8 +135,15 @@ dependency changed.
   path and the direct standard-error path. Standard-error acquisition failures
   and debug-input stream failures also degrade gracefully.
 - Embedded diagnostic newlines are translated like a text-mode stream on
-  Windows without double-translating the appended line terminator; added
-  `WarnTranslatesEmbeddedNewlinesLikeTextStream`.
+  Windows without double-translating the appended line terminator, including
+  the no-`io` fallback stderr path; `WarnTranslatesEmbeddedNewlinesLikeTextStream`
+  covers both the `io.stderr` and fallback paths.
+- `ReadLineForDebug` treats arbitrary host stream failures as EOF; added
+  `ReadLineForDebugTreatsNonRecoverableReadFailureAsEof`.
+- Regenerated the fixture corpus for the new regression fixtures and added the
+  `CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua`
+  both-error signatures to `docs/testing/lua-error-ratchet.json`
+  (1,327 entries; ratchet check passes).
 - CLI error reporting sets exit code 1 before writing and contains writer
   write/flush failures; nested `__tostring` errors use the nested exception's
   call stack traceback; Lua 5.1/5.2 `error(nil)` and Lua 5.2 `__tostring`

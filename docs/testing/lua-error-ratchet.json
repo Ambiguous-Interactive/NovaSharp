@@ -102,6 +102,61 @@
       "nova_error_excerpt": "LuaFixtures/CallbackArgumentsSpanTUnitTests/SpanAccessWorksWithScriptCallbacks.lua:(6,7-16): attempt to call a nil value [compatibility: Lua 5.1]"
     },
     {
+      "file": "CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua",
+      "lua_version": "5.1",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "38343e2390f6343a535418e4cafa291fcb973f1c678232102d633b3dd020a941",
+      "nova_error_sha256": "ff4adc408a30fc3ccf10d306b0a6ffee513e1b1baae1fd8391df0eabfc2d8c76",
+      "lua_error_excerpt": "lua: ...tTests/ScriptErrorReporterContainsWriterFailures.lua:<line>: boom | stack traceback: | \t[C]: in function 'error' | \t...tTests/ScriptErrorReporterContainsWriterFailures.l...",
+      "nova_error_excerpt": "LuaFixtures/CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua:(6,5-13): boom [compatibility: Lua 5.1]"
+    },
+    {
+      "file": "CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua",
+      "lua_version": "5.2",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "6e586b71d4e5ed4e06c5fcfeaa71e495b7e4db529cf73e6ee96238ef03dccf31",
+      "nova_error_sha256": "c497e133373e646ba08125732cc2c77467d5ee15cc8878bab52b345e047eb733",
+      "lua_error_excerpt": "lua: ...TUnitTests/ScriptErrorReporterContainsWriterFailures.lua:<line>: boom | stack traceback: | \t[C]: in function 'error' | \t...TUnitTests/ScriptErrorReporterContainsWriterFa...",
+      "nova_error_excerpt": "LuaFixtures/CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua:(6,5-13): boom [compatibility: Lua 5.2]"
+    },
+    {
+      "file": "CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua",
+      "lua_version": "5.3",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "6e586b71d4e5ed4e06c5fcfeaa71e495b7e4db529cf73e6ee96238ef03dccf31",
+      "nova_error_sha256": "8717a77cf2f558919482286069db0eddfecf2c4f24959c33746d5a9f487b4374",
+      "lua_error_excerpt": "lua: ...TUnitTests/ScriptErrorReporterContainsWriterFailures.lua:<line>: boom | stack traceback: | \t[C]: in function 'error' | \t...TUnitTests/ScriptErrorReporterContainsWriterFa...",
+      "nova_error_excerpt": "LuaFixtures/CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua:(6,5-13): boom [compatibility: Lua 5.3]"
+    },
+    {
+      "file": "CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua",
+      "lua_version": "5.4",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "6e586b71d4e5ed4e06c5fcfeaa71e495b7e4db529cf73e6ee96238ef03dccf31",
+      "nova_error_sha256": "d51ca628df9ae9211e2c68b3c724b4ba151fb49e84ee29209731a694cf2f245a",
+      "lua_error_excerpt": "lua: ...TUnitTests/ScriptErrorReporterContainsWriterFailures.lua:<line>: boom | stack traceback: | \t[C]: in function 'error' | \t...TUnitTests/ScriptErrorReporterContainsWriterFa...",
+      "nova_error_excerpt": "LuaFixtures/CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua:(6,5-13): boom [compatibility: Lua 5.4]"
+    },
+    {
+      "file": "CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua",
+      "lua_version": "5.5",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "4d25c99f762861ce19b4351f5ccc026abe1d8b8782456fac04626487581a1588",
+      "nova_error_sha256": "b3d6b9689ae04e95f21ffbdbbb382962a453020151d848d202d02d29b729a89d",
+      "lua_error_excerpt": "lua: ...TUnitTests/ScriptErrorReporterContainsWriterFailures.lua:<line>: boom | stack traceback: | \t[C]: in global 'error' | \t...TUnitTests/ScriptErrorReporterContainsWriterFail...",
+      "nova_error_excerpt": "LuaFixtures/CliIntegrationTUnitTests/ScriptErrorReporterContainsWriterFailures.lua:(6,5-13): boom [compatibility: Lua 5.5]"
+    },
+    {
       "file": "ColonOperatorBehaviourTUnitTests/TreatAsColonDisablesMethodCallFlag.lua",
       "lua_version": "5.1",
       "classification": "unclassified",

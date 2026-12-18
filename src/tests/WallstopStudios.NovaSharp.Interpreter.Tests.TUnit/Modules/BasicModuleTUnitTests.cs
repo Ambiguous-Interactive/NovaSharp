@@ -314,10 +314,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, true)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, false)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, true)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, false)]
         public async Task WarnTranslatesEmbeddedNewlinesLikeTextStream(
-            LuaCompatibilityVersion version
+            LuaCompatibilityVersion version,
+            bool withIoModule
         )
         {
             using MemoryStream stderr = new();
@@ -326,7 +329,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 CompatibilityVersion = version,
                 Stderr = stderr,
             };
-            Script script = new(CoreModulePresets.Complete, options);
+            CoreModules modules = withIoModule
+                ? CoreModulePresets.Complete
+                : CoreModulePresets.SoftSandbox;
+            Script script = new(modules, options);
 
             script.DoString("warn('@on'); warn('first\\nsecond')");
 

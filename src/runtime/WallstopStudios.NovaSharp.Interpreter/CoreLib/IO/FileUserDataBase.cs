@@ -166,7 +166,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 return null;
             }
-            catch (Exception ex) when (IsRecoverableIoException(ex))
+#pragma warning disable CA1031 // Debug input must degrade to EOF when the host stream fails.
+            catch (Exception)
+#pragma warning restore CA1031
             {
                 return null;
             }

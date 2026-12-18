@@ -255,6 +255,17 @@ return first .. ';' .. tostring(ok) .. ':' .. second
         }
 
         [global::TUnit.Core.Test]
+        public async Task ReadLineForDebugTreatsNonRecoverableReadFailureAsEof()
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            TestStreamFileUserData file = new("seed\n") { ThrowInvalidOperationOnRead = true };
+
+            string line = file.ReadLineForDebug();
+
+            await Assert.That(line).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task CloseFlushFailureStillClosesAndUntracksHandle()
         {
             using PlatformDetectorOverrideScope scope = InitializeTest();
@@ -1675,6 +1686,8 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             internal bool ThrowOnWrite { get; set; }
 
+            internal bool ThrowInvalidOperationOnRead { get; set; }
+
             /// <summary>
             /// The number of writes that succeed before every later write throws an
             /// <see cref="IOException"/>; negative to never fail.
@@ -1762,6 +1775,11 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             protected override string ReadBuffer(int p)
             {
+                if (ThrowInvalidOperationOnRead)
+                {
+                    throw new InvalidOperationException("non-recoverable read failure");
+                }
+
                 if (ReadBufferCallsBeforeFailure == 0)
                 {
                     throw new IOException("read failure");
