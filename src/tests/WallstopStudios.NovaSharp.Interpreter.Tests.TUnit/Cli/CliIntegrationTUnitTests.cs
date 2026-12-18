@@ -295,11 +295,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             _ = await standardOutput.ConfigureAwait(false);
 
             await Assert.That(process.ExitCode).IsEqualTo(1).ConfigureAwait(false);
+            string normalizedError = error.Replace("\r\n", "\n", StringComparison.Ordinal);
             await Assert
-                .That(error)
+                .That(normalizedError)
                 .StartsWith("prefix\nmetamethod\n" + ScriptErrorReporter.ProgramName + ": custom")
                 .ConfigureAwait(false);
-            await Assert.That(error).DoesNotContain("stack traceback:").ConfigureAwait(false);
+            await Assert
+                .That(normalizedError)
+                .DoesNotContain("stack traceback:")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
