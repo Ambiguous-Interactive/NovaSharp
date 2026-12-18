@@ -23,13 +23,11 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–299 closed integer, dispatch, flat-fetch, debugger, helper,
-   table, registration, call-path, startup-normalization, deferred value-stack
-   release, callback re-entry safety, io open modes, bounded flat growth, and
-   reflection interop cleanup work (evidence in `progress/`). Next:
-   `ExecForLoop`/switch-table probes ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438)),
-   copy-free flat-growth tail ([#453](https://github.com/Ambiguous-Interactive/NovaSharp/issues/453)),
-   and re-entry frame reduction ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445)).
+   Sessions 283–300 closed dispatch, fetch, helper, table, call-path, re-entry,
+   io, and interop cleanup work (evidence in `progress/`). Next:
+   `ExecForLoop`/switch-table probes ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438))
+   and re-entry frame reduction ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445),
+   [#459](https://github.com/Ambiguous-Interactive/NovaSharp/issues/459)).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted

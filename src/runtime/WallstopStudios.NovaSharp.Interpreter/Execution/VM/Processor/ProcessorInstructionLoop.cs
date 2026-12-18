@@ -617,14 +617,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case OpCode.Call:
                         if (IsTailCallReturnSite(instructionPtr))
                         {
-                            instructionPtr = InternalExecCall(
+                            instructionPtr = InternalExecTailCall(
                                 i.NumVal,
                                 instructionPtr,
-                                null,
-                                null,
                                 false,
-                                i.Name,
-                                allowTailCallFrameReuse: true
+                                i.Name
                             );
                         }
                         else
@@ -649,14 +646,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.ThisCall:
-                        instructionPtr = InternalExecCall(
+                        instructionPtr = InternalExecTailCall(
                             i.NumVal,
                             instructionPtr,
-                            null,
-                            null,
                             true,
-                            i.Name,
-                            allowTailCallFrameReuse: true
+                            i.Name
                         );
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1149,14 +1143,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case OpCode.Call:
                         if (IsTailCallReturnSite(instructionPtr))
                         {
-                            instructionPtr = InternalExecCall(
+                            instructionPtr = InternalExecTailCall(
                                 i.NumVal,
                                 instructionPtr,
-                                null,
-                                null,
                                 false,
-                                i.Name,
-                                allowTailCallFrameReuse: true
+                                i.Name
                             );
                         }
                         else
@@ -1181,14 +1172,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.ThisCall:
-                        instructionPtr = InternalExecCall(
+                        instructionPtr = InternalExecTailCall(
                             i.NumVal,
                             instructionPtr,
-                            null,
-                            null,
                             true,
-                            i.Name,
-                            allowTailCallFrameReuse: true
+                            i.Name
                         );
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -3475,6 +3463,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
+        /// <summary>
+        /// Dispatches a tail-call return site to a Lua function through the frame-reusing
+        /// generic path, or to a direct CLR callback through the smaller fast path that keeps
+        /// the same tail-request and method-call semantics.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecTailCall(
+            int argsCount,
+            int instructionPtr,
+            bool thisCall,
+            string debugText
+        )
+        {
+            LuaValue fn = _valueStack.Peek(argsCount);
+            if (fn.Type == DataType.ClrFunction)
+            {
+                CheckSandboxCallStackDepth();
+                return InternalExecTailCallClrFast(
+                    fn.Callback,
+                    argsCount,
+                    instructionPtr,
+                    GetCurrentSourceRef(instructionPtr - 1),
+                    thisCall
+                );
+            }
+
+            return InternalExecCall(
+                argsCount,
+                instructionPtr,
+                null,
+                null,
+                thisCall,
+                debugText,
+                allowTailCallFrameReuse: true
+            );
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int InternalExecCallLuaNoTail(
             int argsCount,
@@ -3580,7 +3605,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                 }
             }
-            catch
+            catch when (_pendingResumeAbort != null)
             {
                 ThrowPendingResumeAbort();
                 throw;
@@ -3601,6 +3626,97 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return InternalCheckForTailRequests(
                 instructionPtr,
                 allowTailCallFrameReuse: false,
+                returnFlags: default,
+                discardResult: false,
+                outerContinuation: null,
+                outerErrorHandler: null,
+                outerCannotYield: false,
+                outerUnwindHandler: default,
+                outerHasUnwindHandler: false
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecTailCallClrFast(
+            CallbackFunction callback,
+            int argsCount,
+            int instructionPtr,
+            SourceRef callingSourceRef,
+            bool thisCall
+        )
+        {
+            ReleaseDeferredValueStackSlots();
+            CallStackItem frame = RentCallFrame();
+            frame.ClrFunction = callback;
+            frame.ReturnAddress = instructionPtr;
+            frame.CallingSourceRef = callingSourceRef;
+            frame.BasePointer = -1;
+            frame.ArgumentCount = argsCount;
+            frame.ErrorHandler = null;
+            frame.Continuation = null;
+            frame.SetErrorHandlerBeforeUnwind(default, hasHandler: false);
+            frame.Flags = thisCall ? CallStackItemFlags.MethodCall : default;
+            frame.DiscardResult = false;
+            _executionStack.Push(frame);
+
+            LuaValue ret = default;
+            try
+            {
+                if (callback.HasArgumentViewNoContextCallback)
+                {
+                    ret = callback.InvokeArgumentViewStack(
+                        _script,
+                        _valueStack,
+                        _valueStack.Count - argsCount,
+                        argsCount,
+                        isMethodCall: thisCall
+                    );
+                }
+                else
+                {
+                    ScriptExecutionContext context = new(this, callback, callingSourceRef);
+                    if (callback.HasArgumentViewCallback)
+                    {
+                        ret = callback.InvokeArgumentViewStack(
+                            context,
+                            _valueStack,
+                            _valueStack.Count - argsCount,
+                            argsCount,
+                            isMethodCall: thisCall
+                        );
+                    }
+                    else
+                    {
+                        ret = InvokeLegacyCallbackFromStack(
+                            callback,
+                            context,
+                            argsCount,
+                            isMethodCall: thisCall
+                        );
+                    }
+                }
+            }
+            catch when (_pendingResumeAbort != null)
+            {
+                ThrowPendingResumeAbort();
+                throw;
+            }
+
+            ThrowPendingResumeAbort();
+
+            _valueStack.RemoveLast(argsCount + 1);
+            frame.CallInputsConsumed = true;
+            if (ret.Type == DataType.YieldRequest)
+            {
+                ValidateCallYield(ret);
+            }
+
+            _valueStack.Push(ret);
+            ReturnCallFrame(_executionStack.Pop());
+
+            return InternalCheckForTailRequests(
+                instructionPtr,
+                allowTailCallFrameReuse: true,
                 returnFlags: default,
                 discardResult: false,
                 outerContinuation: null,

@@ -29,13 +29,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// Compilation appends instructions into fixed-size pages so a large chunk never copies the
     /// instructions already emitted. Before the first execution the store compacts those pages
     /// into one contiguous array, releasing the pages, so the dispatch loop fetches directly from
-    /// a single array. Appends after that grow the contiguous array with bounded slack so the
+    /// a single array. Appends after execution continue into pages while the executed array
+    /// remains an immutable prefix, avoiding copies for compile-only appends. On the next
+    /// execution entry the prefix and tail compact into one array with bounded slack, so the
     /// dispatch loop keeps its one-array fetch while retained capacity stays within a small
-    /// fraction of the stream. If growing that array fails, the existing array becomes an
-    /// immutable prefix and later instructions continue in pages, keeping the whole-store fast
-    /// path free of a range check. Refs returned by <see cref="Append"/> remain valid for the
-    /// lifetime of the chunk while it is still paged; once compacted, callers must consume the ref
-    /// before the next append.
+    /// fraction of the stream and repeated append/execute cycles stay amortized constant. If
+    /// compaction or growth is unavailable, the prefix and pages remain a segmented fallback,
+    /// keeping the whole-store fast path free of a range check. Refs returned by
+    /// <see cref="Append"/> remain valid for the lifetime of the chunk while it is segmented;
+    /// once flat, callers must consume the ref before the next append.
     /// </remarks>
     internal sealed class InstructionStore : IEnumerable<Instruction>
     {
@@ -89,9 +91,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         /// <summary>
         /// Gets the contiguous execution array, or <c>null</c> until compaction succeeds or
-        /// when execution remains on the paged fallback. After a later growth-allocation
-        /// failure the retained flat prefix is exposed here while appended instructions
-        /// continue in pages.
+        /// when execution remains on the paged fallback. After post-execution appends the
+        /// retained flat prefix is exposed here while appended instructions live in pages
+        /// until the next execution compacts them.
         /// </summary>
         internal Instruction[] Flat => _flat ?? _flatPrefix;
 
@@ -101,14 +103,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal bool DisableExecutionCompactionForTests { get; set; }
 
         /// <summary>
-        /// Forces flat growth to fail for a test so appends exercise the segmented paged tail.
+        /// Forces flat compaction to fail for a test so appends exercise the segmented paged
+        /// tail and execution stays on the paged fallback.
         /// </summary>
         internal bool FailFlatGrowthForTests { get; set; }
 
         /// <summary>
         /// Compacts the paged instruction storage into one contiguous array for the dispatch
-        /// loop. Executed once per chunk; later appends grow the contiguous array directly. If
-        /// the contiguous array cannot be allocated, execution stays on the paged storage.
+        /// loop. Executed once per chunk and again when post-execution appends have accumulated
+        /// in the segmented tail. If the contiguous array cannot be allocated, execution stays
+        /// on the paged storage.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void PrepareForExecution()
@@ -132,21 +136,55 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (DisableExecutionCompactionForTests)
                 {
-                    _pagedOnly = true;
+                    Volatile.Write(ref _pagedOnly, true);
                     return;
                 }
 
+                Instruction[] prefix = _flatPrefix;
                 try
                 {
-                    Instruction[] flat =
-                        _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
-
-                    for (int index = 0; index < _count; index++)
+                    if (prefix == null)
                     {
-                        flat[index] = _pages[index >> PageShift][index & PageMask];
+                        Instruction[] flat =
+                            _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
+
+                        for (int index = 0; index < _count; index++)
+                        {
+                            flat[index] = _pages[index >> PageShift][index & PageMask];
+                        }
+
+                        Volatile.Write(ref _flat, flat);
+                        _pages = null;
+                        _pageCount = 0;
+                        return;
                     }
 
-                    Volatile.Write(ref _flat, flat);
+                    if (FailFlatGrowthForTests)
+                    {
+                        Volatile.Write(ref _pagedOnly, true);
+                        return;
+                    }
+
+                    if (_count == prefix.Length)
+                    {
+                        Volatile.Write(ref _flat, prefix);
+                        _flatPrefix = null;
+                        return;
+                    }
+
+                    int slack = Math.Max(PageSize, _count / FlatGrowthSlackDivisor);
+                    Instruction[] recompacted = new Instruction[_count + slack];
+                    Array.Copy(prefix, recompacted, prefix.Length);
+                    int tailLength = _count - prefix.Length;
+                    for (int index = 0; index < tailLength; index++)
+                    {
+                        recompacted[prefix.Length + index] = _pages[index >> PageShift][
+                            index & PageMask
+                        ];
+                    }
+
+                    Volatile.Write(ref _flat, recompacted);
+                    _flatPrefix = null;
                     _pages = null;
                     _pageCount = 0;
                 }
@@ -259,28 +297,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return ref flat[index];
                 }
 
-                int required = index + 1;
-                int slack =
-                    flat.Length == 0
-                        ? PageSize
-                        : Math.Max(PageSize, flat.Length / FlatGrowthSlackDivisor);
-                int capacity = flat.Length + slack;
-                if (capacity < required)
-                {
-                    capacity = required;
-                }
-
-                if (!FailFlatGrowthForTests && TryGrowFlat(ref flat, capacity))
-                {
-                    Volatile.Write(ref _flat, flat);
-                    return ref flat[index];
-                }
-
-                // Keep the old flat array as the immutable prefix without copying it,
-                // then append later instructions into pages. Clearing _flat preserves
-                // the invariant that a non-null _flat covers the entire stream.
+                // Keep the executed array as an immutable prefix without copying it, then
+                // append later instructions into pages. Clearing _flat preserves the
+                // invariant that a non-null _flat covers the entire stream.
                 Volatile.Write(ref _flatPrefix, flat);
-                Volatile.Write(ref _pagedOnly, true);
                 Volatile.Write(ref _flat, null);
                 return ref GetSegmentedAppendSlot(index, flat.Length);
             }
@@ -292,19 +312,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             return ref GetPagedAppendSlot(index);
-        }
-
-        private static bool TryGrowFlat(ref Instruction[] flat, int capacity)
-        {
-            try
-            {
-                Array.Resize(ref flat, capacity);
-                return true;
-            }
-            catch (OutOfMemoryException)
-            {
-                return false;
-            }
         }
 
         private ref Instruction GetSegmentedAppendSlot(int index, int flatLength)

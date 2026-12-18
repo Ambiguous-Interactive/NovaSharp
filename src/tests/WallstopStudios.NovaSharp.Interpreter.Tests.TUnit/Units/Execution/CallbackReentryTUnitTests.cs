@@ -237,6 +237,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                             nameof(XpcallMessageHandlerSeesTostringDispatchError),
                             nameof(XpcallHandlerCallbackReserve),
                             nameof(NestedXpcallHandlerRespectsCStackCeiling),
+                            nameof(BoundedGsubReentryCompletes),
                         };
                         foreach (string fixtureName in fixtures)
                         {
@@ -256,6 +257,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                                 nameof(XpcallMessageHandlerSeesTostringDispatchError) =>
                                     "false|H:attempt to call a number value",
                                 nameof(XpcallHandlerCallbackReserve) => "false|x",
+                                nameof(BoundedGsubReentryCompletes) => "true|ok",
                                 _ => "false|false",
                             };
                             if (output != expected)

@@ -11,6 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
@@ -263,6 +264,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             LuaValue result = script.Call(function).ToScalar();
 
             await Assert.That(result.String).IsEqualTo("ok");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireAllowsChainUpToSharedSynchronousEntryCeiling(
+            LuaCompatibilityVersion version
+        )
+        {
+            int lastModule = Processor.MaxSynchronousEntryDepth - 1;
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody =
+                    "local name = ...; local n = tonumber(name); if n < "
+                    + lastModule.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " then return require(tostring(n + 1)) end; return 'ok'",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('1') end");
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.String).IsEqualTo("ok").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

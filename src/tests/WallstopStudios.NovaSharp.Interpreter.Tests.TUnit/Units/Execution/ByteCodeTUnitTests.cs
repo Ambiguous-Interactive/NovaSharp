@@ -836,9 +836,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         /// <summary>
-        /// Pins bounded post-execution flat growth: appending to an executed store may keep a
-        /// one-array fast path, but its retained slack must stay within one page or one eighth
-        /// of the stream instead of doubling to nearly twice the instruction count.
+        /// Pins copy-free post-execution appends and bounded recompaction slack: appending to an
+        /// executed store keeps the executed array as an immutable prefix while later
+        /// instructions go into pages without copying, then the next execution compacts the
+        /// stream into one array whose retained slack stays within one page or one eighth of the
+        /// stream.
         /// </summary>
         [global::TUnit.Core.Test]
         public async Task FlatInstructionStorageBoundsPostExecutionSlack()
@@ -853,24 +855,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             }
 
             store.PrepareForExecution();
-            int worstSlackViolation = int.MinValue;
+            Instruction[] prefix = store.Flat;
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
             for (int i = initialCount; i < finalCount; i++)
             {
                 AppendInstructionForTests(store, OpCode.Debug, i);
-                int slack = store.Flat.Length - store.Count;
-                int slackLimit = Math.Max(
-                    InstructionStore.PageSize,
-                    store.Count / expectedSlackDivisor
-                );
-                int violation = slack - slackLimit;
-                if (violation > worstSlackViolation)
-                {
-                    worstSlackViolation = violation;
-                }
             }
 
-            await Assert.That(worstSlackViolation).IsLessThanOrEqualTo(0).ConfigureAwait(false);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
+            int appendedCount = finalCount - initialCount;
+
+            await Assert.That(store.Flat).IsSameReferenceAs(prefix).ConfigureAwait(false);
+            await Assert.That(store.Flat.Length).IsEqualTo(initialCount).ConfigureAwait(false);
             await Assert.That(store.Count).IsEqualTo(finalCount).ConfigureAwait(false);
+            await Assert.That(store[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(store[finalCount - 1].NumVal)
+                .IsEqualTo(finalCount - 1)
+                .ConfigureAwait(false);
+            await Assert.That(allocated).IsLessThan((long)appendedCount * 88).ConfigureAwait(false);
+
+            store.PrepareForExecution();
+            int slack = store.Flat.Length - store.Count;
+            int slackLimit = Math.Max(
+                InstructionStore.PageSize,
+                store.Count / expectedSlackDivisor
+            );
+            await Assert.That(slack).IsGreaterThanOrEqualTo(0).ConfigureAwait(false);
+            await Assert.That(slack).IsLessThanOrEqualTo(slackLimit).ConfigureAwait(false);
             await Assert.That(store[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
             await Assert
                 .That(store[finalCount - 1].NumVal)
@@ -1020,7 +1037,7 @@ return answer
         }
 
         [global::TUnit.Core.Test]
-        public async Task InstructionStoreCompactsForExecutionAndGrowsOnAppend()
+        public async Task InstructionStoreCompactsForExecutionAndSegmentsPostExecutionAppends()
         {
             InstructionStore store = new();
             const int initialCount = 32;
@@ -1051,11 +1068,22 @@ return answer
             }
 
             await Assert.That(store.Count).IsEqualTo(100).ConfigureAwait(false);
-            await Assert.That(store.Flat.Length).IsGreaterThanOrEqualTo(100).ConfigureAwait(false);
+            await Assert.That(store.Flat).IsSameReferenceAs(firstFlat).ConfigureAwait(false);
             await Assert.That(store[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
             await Assert.That(store[5].NumVal).IsEqualTo(555).ConfigureAwait(false);
             await Assert.That(store[99].NumVal).IsEqualTo(99).ConfigureAwait(false);
             await Assert.That(store[99].OpCode).IsEqualTo(OpCode.Debug).ConfigureAwait(false);
+
+            store.PrepareForExecution();
+            await Assert.That(store.Flat).IsNotSameReferenceAs(firstFlat).ConfigureAwait(false);
+            await Assert.That(store.Flat.Length).IsGreaterThanOrEqualTo(100).ConfigureAwait(false);
+            await Assert
+                .That(store.Flat.Length)
+                .IsLessThanOrEqualTo(100 + Math.Max(InstructionStore.PageSize, 100 / 8))
+                .ConfigureAwait(false);
+            await Assert.That(store[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(store[5].NumVal).IsEqualTo(555).ConfigureAwait(false);
+            await Assert.That(store[99].NumVal).IsEqualTo(99).ConfigureAwait(false);
 
             Assert.Throws<ArgumentOutOfRangeException>(() =>
             {
@@ -1101,6 +1129,9 @@ return answer
             await Assert.That(growthStore[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
             await Assert.That(growthStore[31].NumVal).IsEqualTo(31).ConfigureAwait(false);
             await Assert.That(growthStore[32].NumVal).IsEqualTo(100).ConfigureAwait(false);
+            await Assert.That(growthStore[33].NumVal).IsEqualTo(101).ConfigureAwait(false);
+            growthStore.PrepareForExecution();
+            await Assert.That(growthStore.Flat).IsSameReferenceAs(growthFlat).ConfigureAwait(false);
             await Assert.That(growthStore[33].NumVal).IsEqualTo(101).ConfigureAwait(false);
             growthStore.GetReference(0).NumVal = 500;
             growthStore.GetReference(33).NumVal = 501;
