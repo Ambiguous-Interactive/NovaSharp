@@ -7,6 +7,8 @@ $workspace = $fixture.CreateSubdirectory('checkout with spaces')
 $helpers = $workspace.CreateSubdirectory('.devcontainer')
 $sourceFile = Join-Path $workspace '.env.local'
 $envFile = Join-Path $helpers '.mcp.env'
+$keyFile = Join-Path $helpers '.mcp.env.deepseek'
+$modelFile = Join-Path $helpers '.mcp.env.deepseek-model'
 $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
 function Assert-PrivateAcl($path) {
@@ -28,7 +30,7 @@ function Invoke-Preflight([switch]$ShouldFail) {
     }
     $output = & $command @arguments 2>&1
     $result = $LASTEXITCODE
-    if (($output -join "`n") -match 'synthetic-(zai|github|unrelated)') {
+    if (($output -join "`n") -match 'synthetic-(zai|github|deepseek|unrelated)') {
         throw 'Host preflight logged a credential'
     }
     if (($result -ne 0) -ne $ShouldFail.IsPresent) {
@@ -42,10 +44,12 @@ try {
     Push-Location -LiteralPath $workspace.FullName
     try {
         Invoke-Preflight
-        if ((Get-Item -LiteralPath $envFile).Length -ne 0) { throw 'Expected an empty Docker env file' }
+        foreach ($credentialFile in @($envFile, $keyFile, $modelFile)) {
+            if ((Get-Item -LiteralPath $credentialFile).Length -ne 0) { throw "Expected an empty runtime credential file: $credentialFile" }
+        }
 
         $expected = @('GITHUB_PERSONAL_ACCESS_TOKEN=synthetic-github', 'ZAI_API_KEY=synthetic-zai')
-        [IO.File]::WriteAllLines($sourceFile, $expected + 'OTHER=synthetic-unrelated')
+        [IO.File]::WriteAllLines($sourceFile, $expected + @('DEEPSEEK_CODING_PLAN_API_KEY=synthetic-deepseek', 'OTHER=synthetic-unrelated'))
         $acl = Get-Acl -LiteralPath $sourceFile
         $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
             [Security.Principal.SecurityIdentifier]::new('S-1-5-32-545'), 'Read', 'Allow'))
@@ -53,8 +57,16 @@ try {
         Invoke-Preflight
         Assert-PrivateAcl $sourceFile
         Assert-PrivateAcl $envFile
+        Assert-PrivateAcl $keyFile
+        Assert-PrivateAcl $modelFile
         if ((Get-Content -LiteralPath $envFile) -join "`n" -cne ($expected -join "`n")) {
             throw 'Docker env file contains the wrong assignments'
+        }
+        if ([IO.File]::ReadAllText($keyFile) -cne 'synthetic-deepseek') {
+            throw 'DeepSeek key file has the wrong contents'
+        }
+        if ([IO.File]::ReadAllText($modelFile) -cne 'deepseek-coding-plan/deepseek-flash') {
+            throw 'DeepSeek default-model file has the wrong contents'
         }
 
         [IO.File]::AppendAllText($sourceFile, "ZAI_API_KEY=duplicate`n")
@@ -62,14 +74,22 @@ try {
         if ((Get-Content -LiteralPath $envFile) -join "`n" -cne ($expected -join "`n")) {
             throw 'Invalid input changed the last published file'
         }
+        if ([IO.File]::ReadAllText($keyFile) -cne 'synthetic-deepseek') {
+            throw 'Invalid input changed the last published DeepSeek key'
+        }
+        if ([IO.File]::ReadAllText($modelFile) -cne 'deepseek-coding-plan/deepseek-flash') {
+            throw 'Invalid input changed the last published DeepSeek model'
+        }
         Remove-Item -LiteralPath $sourceFile
         Invoke-Preflight
-        if ((Get-Item -LiteralPath $envFile).Length -ne 0) { throw 'Removed credentials survived' }
+        foreach ($credentialFile in @($envFile, $keyFile, $modelFile)) {
+            if ((Get-Item -LiteralPath $credentialFile).Length -ne 0) { throw 'Removed credentials survived' }
+        }
 
         $outsideFile = Join-Path $fixture 'outside'
         [IO.File]::WriteAllText($outsideFile, 'sentinel')
         $originalAcl = (Get-Acl -LiteralPath $outsideFile).Sddl
-        foreach ($linkedPath in @($sourceFile, $envFile)) {
+        foreach ($linkedPath in @($sourceFile, $envFile, $keyFile, $modelFile)) {
             if ([IO.File]::Exists($linkedPath)) { [IO.File]::Delete($linkedPath) }
             New-Item -ItemType HardLink -Path $linkedPath -Target $outsideFile | Out-Null
             Invoke-Preflight -ShouldFail

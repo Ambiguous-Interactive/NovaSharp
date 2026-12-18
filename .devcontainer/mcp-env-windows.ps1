@@ -3,7 +3,8 @@
 # before any bytes are written.
 param(
     [Parameter(Mandatory)][string] $Workspace,
-    [Parameter(Mandatory)][ValidateSet('Protect', 'Publish')][string] $Action
+    [Parameter(Mandatory)][ValidateSet('Protect', 'Publish')][string] $Action,
+    [ValidateSet('.mcp.env', '.mcp.env.deepseek', '.mcp.env.deepseek-model')][string] $Target = '.mcp.env'
 )
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -79,10 +80,12 @@ $directory = [IO.Path]::Combine($Workspace, '.devcontainer')
 if (-not (Test-RegularPath $Workspace $true) -or -not (Test-RegularPath $directory $true)) {
     throw 'Workspace and .devcontainer must be real directories.'
 }
-$destination = [IO.Path]::Combine($directory, '.mcp.env')
+$destination = [IO.Path]::Combine($directory, $Target)
 if ($Action -eq 'Protect') {
     Invoke-WithCredentialLock {
-        Protect-ExistingFile $destination
+        foreach ($name in @('.mcp.env', '.mcp.env.deepseek', '.mcp.env.deepseek-model')) {
+            Protect-ExistingFile ([IO.Path]::Combine($directory, $name))
+        }
         Protect-ExistingFile ([IO.Path]::Combine($Workspace, '.env.local'))
     }
     return

@@ -6,8 +6,14 @@ set -euo pipefail
 
 workspace_dir="${1:-$(pwd -P)}"
 env_file="${workspace_dir}/.env.local"
-generated_file="${workspace_dir}/.devcontainer/.mcp.env"
-temporary_file=""
+devcontainer_dir="${workspace_dir}/.devcontainer"
+generated_env_file="${devcontainer_dir}/.mcp.env"
+generated_key_file="${devcontainer_dir}/.mcp.env.deepseek"
+generated_model_file="${devcontainer_dir}/.mcp.env.deepseek-model"
+temporary_env_file=""
+temporary_key_file=""
+temporary_model_file=""
+readonly deepseek_model="deepseek-coding-plan/deepseek-flash"
 
 fail() {
     printf '[devcontainer:mcp] ERROR: %s\n' "$*" >&2
@@ -15,9 +21,12 @@ fail() {
 }
 
 cleanup_temporary_file() {
-    if [ -n "${temporary_file}" ] && [ -f "${temporary_file}" ]; then
-        rm -f -- "${temporary_file}"
-    fi
+    local path
+    for path in "${temporary_env_file}" "${temporary_key_file}" "${temporary_model_file}"; do
+        if [ -n "${path}" ] && [ -f "${path}" ]; then
+            rm -f -- "${path}"
+        fi
+    done
 }
 
 protect_posix_file() {
@@ -35,16 +44,20 @@ protect_posix_file() {
 }
 
 [ -d "${workspace_dir}" ] || fail "Workspace directory does not exist."
-[ -d "${workspace_dir}/.devcontainer" ] && [ ! -L "${workspace_dir}/.devcontainer" ] \
+[ -d "${devcontainer_dir}" ] && [ ! -L "${devcontainer_dir}" ] \
     || fail ".devcontainer must be a real directory inside the workspace."
 trap cleanup_temporary_file EXIT
-[ ! -L "${generated_file}" ] \
-    || fail "Refusing to replace a symlinked .devcontainer/.mcp.env."
-if [ -e "${generated_file}" ] && [ ! -f "${generated_file}" ]; then
-    fail ".devcontainer/.mcp.env must be a regular file."
-fi
-# Keep the previous file available to other launches until the replacement is
-# ready. A failed preflight stops the current launch without changing that file.
+for generated_path in "${generated_env_file}" "${generated_key_file}" "${generated_model_file}"; do
+    generated_name="$(basename "${generated_path}")"
+    [ ! -L "${generated_path}" ] \
+        || fail "Refusing to replace a symlinked .devcontainer/${generated_name}."
+    if [ -e "${generated_path}" ] && [ ! -f "${generated_path}" ]; then
+        fail ".devcontainer/${generated_name} must be a regular file."
+    fi
+done
+unset generated_name generated_path
+# Keep the previous files available to other launches until replacements are
+# ready. A failed preflight stops the current launch without changing them.
 [ ! -L "${env_file}" ] \
     || fail "Refusing to read a symlinked .env.local."
 
@@ -103,6 +116,9 @@ if [ -e "${env_file}" ]; then
     done
 fi
 
+# Docker injects .mcp.env into every container process, so only credentials
+# that process-wide consumers require belong there. OpenCode reads the DeepSeek
+# key and conditional default model from separate private files instead.
 write_filtered_env() {
     if [ -n "${github_token}" ]; then
         printf 'GITHUB_PERSONAL_ACCESS_TOKEN=%s\n' "${github_token}"
@@ -110,24 +126,54 @@ write_filtered_env() {
     if [ -n "${zai_token}" ]; then
         printf 'ZAI_API_KEY=%s\n' "${zai_token}"
     fi
+}
+
+write_deepseek_key() {
     if [ -n "${deepseek_token}" ]; then
-        printf 'DEEPSEEK_CODING_PLAN_API_KEY=%s\n' "${deepseek_token}"
+        printf '%s' "${deepseek_token}"
+    fi
+}
+
+write_deepseek_model() {
+    if [ -n "${deepseek_token}" ]; then
+        printf '%s' "${deepseek_model}"
     fi
 }
 
 if [ -n "${windows_path_tool}" ]; then
     # An EOF alone can mean the producer was interrupted partway through.
-    { write_filtered_env && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action Publish \
+    { write_filtered_env && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' \
+        "${windows_helper[@]}" -Action Publish -Target .mcp.env \
         || fail "Could not publish the private Windows MCP environment file."
+    { write_deepseek_key && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' \
+        "${windows_helper[@]}" -Action Publish -Target .mcp.env.deepseek \
+        || fail "Could not publish the private Windows DeepSeek key file."
+    { write_deepseek_model && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' \
+        "${windows_helper[@]}" -Action Publish -Target .mcp.env.deepseek-model \
+        || fail "Could not publish the Windows DeepSeek default-model file."
 else
     umask 077
-    temporary_file="$(mktemp "${generated_file}.XXXXXX")" \
+    temporary_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
         || fail "Could not create the filtered MCP environment file."
-    protect_posix_file "${temporary_file}"
-    write_filtered_env >"${temporary_file}"
-    mv -f "${temporary_file}" "${generated_file}"
-    [ ! -e "${temporary_file}" ] && [ -f "${generated_file}" ] \
+    temporary_key_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
+        || fail "Could not create the OpenCode DeepSeek key file."
+    temporary_model_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
+        || fail "Could not create the OpenCode DeepSeek model file."
+    protect_posix_file "${temporary_env_file}"
+    protect_posix_file "${temporary_key_file}"
+    protect_posix_file "${temporary_model_file}"
+    write_filtered_env >"${temporary_env_file}"
+    write_deepseek_key >"${temporary_key_file}"
+    write_deepseek_model >"${temporary_model_file}"
+    mv -f "${temporary_env_file}" "${generated_env_file}"
+    mv -f "${temporary_key_file}" "${generated_key_file}"
+    mv -f "${temporary_model_file}" "${generated_model_file}"
+    [ ! -e "${temporary_env_file}" ] && [ -f "${generated_env_file}" ] \
         || fail "Atomic replacement did not create the filtered MCP environment file."
+    [ ! -e "${temporary_key_file}" ] && [ -f "${generated_key_file}" ] \
+        || fail "Atomic replacement did not create the OpenCode DeepSeek key file."
+    [ ! -e "${temporary_model_file}" ] && [ -f "${generated_model_file}" ] \
+        || fail "Atomic replacement did not create the OpenCode DeepSeek model file."
 fi
 trap - EXIT
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'

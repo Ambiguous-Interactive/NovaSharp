@@ -29,6 +29,7 @@ cat >"${test_bin}/codex" <<'STUB'
 set -euo pipefail
 {
     printf 'zai_key=%s\n' "${ZAI_API_KEY:+set}"
+    printf 'deepseek_key=%s\n' "${DEEPSEEK_CODING_PLAN_API_KEY-unset}"
     printf 'lowercase_zai_key=%s\n' "${zai_key-unset}"
     printf 'arg=%s\n' "$@"
 } >"${STUB_LOG:?}"
@@ -39,6 +40,7 @@ cat >"${test_bin}/claude" <<'STUB'
 set -euo pipefail
 {
     printf 'auth_token=%s\n' "${ANTHROPIC_AUTH_TOKEN:+set}"
+    printf 'deepseek_key=%s\n' "${DEEPSEEK_CODING_PLAN_API_KEY-unset}"
     printf 'zai_key=%s\n' "${ZAI_API_KEY-unset}"
     printf 'zai_key_alias=%s\n' "${Z_AI_API_KEY-unset}"
     printf 'zai_mcp_key=%s\n' "${ZAI_MCP_API_KEY-unset}"
@@ -103,9 +105,9 @@ grep -Eq '^env_key = "ZAI_API_KEY"$' "${codex_home}/devcontainer-zai.config.toml
     || fail "Codex profile does not use the environment key"
 grep -Eq '^model_reasoning_effort = "max"$' "${codex_home}/devcontainer-zai.config.toml" \
     || fail "Codex profile does not enable Z.ai reasoning"
-grep -Fq 'filters = { ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude" }' \
+grep -Fq 'filters = { ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude", DEEPSEEK_CODING_PLAN_API_KEY = "exclude" }' \
     "${codex_home}/devcontainer-zai.config.toml" \
-    || fail "Codex profile exposes Z.ai keys to tool subprocesses"
+    || fail "Codex profile exposes model credentials to tool subprocesses"
 grep -Fq "model_catalog_json = \"${codex_home}/devcontainer-zai-models.json\"" \
     "${codex_home}/devcontainer-zai.config.toml" \
     || fail "Codex profile ignored the custom CODEX_HOME catalog path"
@@ -119,10 +121,13 @@ HOME="${test_home}" \
 CODEX_HOME="${codex_home}" \
 STUB_LOG="${codex_log}" \
 ZAI_API_KEY="test-secret" \
+DEEPSEEK_CODING_PLAN_API_KEY="deepseek-launch-secret" \
 zai_key="ambient-lowercase-secret" \
 CODEX_ZAI_MODEL="glm-test" \
     "${launcher_bin}/codex-zai" exec "hello world"
 grep -Eq '^zai_key=set$' "${codex_log}" || fail "Codex did not receive the Z.ai key"
+grep -Eq '^deepseek_key=unset$' "${codex_log}" \
+    || fail "Codex launcher exposed the DeepSeek credential"
 grep -Eq '^lowercase_zai_key=unset$' "${codex_log}" || fail "Codex leaked its internal Z.ai key variable"
 grep -Eq '^arg=--profile$' "${codex_log}" || fail "Codex profile was not selected"
 grep -Eq '^arg=devcontainer-zai$' "${codex_log}" || fail "Codex profile name was not forwarded"
@@ -130,7 +135,7 @@ grep -Eq '^arg=glm-test$' "${codex_log}" || fail "Codex model override was not f
 grep -Eq '^arg=model_reasoning_effort="max"$' "${codex_log}" \
     || fail "Codex reasoning effort was not forwarded"
 grep -Eq '^arg=exec$' "${codex_log}" || fail "Codex subcommand was not forwarded"
-if grep -Eq 'test-secret' "${codex_log}"; then
+if grep -Eq 'test-secret|deepseek-launch-secret' "${codex_log}"; then
     fail "Codex key leaked into arguments"
 fi
 
@@ -140,6 +145,7 @@ HOME="${test_home}" \
 STUB_LOG="${claude_log}" \
 Z_AI_API_KEY="test-secret" \
 ZAI_MCP_API_KEY="stale-mcp-secret" \
+DEEPSEEK_CODING_PLAN_API_KEY="deepseek-claude-secret" \
 ANTHROPIC_API_KEY="native-secret" \
 CLAUDE_CODE_OAUTH_TOKEN="native-oauth-secret" \
 zai_key="ambient-lowercase-secret" \
@@ -159,6 +165,8 @@ STUB_BWRAP_FAIL=1 \
 ZAI_API_TIMEOUT_MS="123456" \
     "${launcher_bin}/claude-zai" --print "hello world"
 grep -Eq '^auth_token=set$' "${claude_log}" || fail "Claude did not receive the Z.ai token"
+grep -Eq '^deepseek_key=unset$' "${claude_log}" \
+    || fail "Claude launcher exposed the DeepSeek credential"
 grep -Eq '^zai_key=unset$' "${claude_log}" || fail "Claude retained the canonical Z.ai key"
 grep -Eq '^zai_key_alias=unset$' "${claude_log}" || fail "Claude retained the Z.ai key alias"
 grep -Eq '^zai_mcp_key=unset$' "${claude_log}" || fail "Claude retained the ambient MCP key alias"
@@ -197,7 +205,7 @@ grep -Eq '^arg=--strict-mcp-config$' "${claude_log}" \
 grep -Fq 'arg={"enabledMcpjsonServers":["github-mcp-server","zai-vision","zai-web-search","zai-web-reader","zai-zread"],"sandbox":{"enabled":false,"enableWeakerNestedSandbox":true}}' \
     "${claude_log}" \
     || fail "Claude Z.ai did not approve only its known project MCP servers"
-if grep -Eq 'test-secret|native-secret' "${claude_log}"; then
+if grep -Eq 'test-secret|native-secret|deepseek-claude-secret' "${claude_log}"; then
     fail "Claude credential leaked into arguments"
 fi
 if grep -Eq 'exec env' "${launcher_script}"; then
@@ -338,14 +346,14 @@ for name, url in urls.items():
     token = "GITHUB_PERSONAL_ACCESS_TOKEN" if name == "github-mcp-server" else "ZAI_API_KEY"
     assert server["headers"]["Authorization"] == f"Bearer {{env:{token}}}"
 assert opencode["mcp"]["github-mcp-server"]["headers"]["X-MCP-Readonly"] == "true"
-assert opencode["model"] == "deepseek-coding-plan/deepseek-flash"
+assert opencode["model"] == "{file:.devcontainer/.mcp.env.deepseek-model}"
 zai_provider = opencode["providers"]["zai-coding-plan"]
 assert zai_provider["settings"] == {"timeout": 300000, "chunkTimeout": 45000}
 deepseek_provider = opencode["providers"]["deepseek-coding-plan"]
-assert deepseek_provider["env"] == ["DEEPSEEK_CODING_PLAN_API_KEY"]
+assert "env" not in deepseek_provider
 assert deepseek_provider["package"] == "@opencode/ai/providers/openai-compatible"
 assert deepseek_provider["settings"]["baseURL"] == "https://api.deepseekv4pro.com/v1"
-assert deepseek_provider["settings"]["apiKey"] == "{env:DEEPSEEK_CODING_PLAN_API_KEY}"
+assert deepseek_provider["settings"]["apiKey"] == "{file:.devcontainer/.mcp.env.deepseek}"
 assert "deepseek-flash" in deepseek_provider["models"]
 assert "DEEPSEEK_CODING_PLAN_API_KEY=" in (root / ".env.local.example").read_text().splitlines()
 
@@ -373,6 +381,7 @@ assert codex_config["shell_environment_policy"]["filters"] == {
     "GITHUB_PERSONAL_ACCESS_TOKEN": "exclude",
     "ZAI_API_KEY": "exclude",
     "Z_AI_API_KEY": "exclude",
+    "DEEPSEEK_CODING_PLAN_API_KEY": "exclude",
 }
 
 claude_zai = json.loads((root / ".devcontainer/claude-zai.mcp.json").read_text())["mcpServers"]
@@ -432,6 +441,12 @@ git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env \
     || fail "generated MCP environment is not ignored by Git"
 git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.interrupted \
     || fail "temporary MCP environment files are not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.deepseek \
+    || fail "generated DeepSeek key file is not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.deepseek-model \
+    || fail "generated DeepSeek model file is not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.tmp.ignored \
+    || fail "temporary DeepSeek credential files are not ignored by Git"
 
 preflight_workspace="${test_root}/preflight workspace"
 mkdir -p "${preflight_workspace}/.devcontainer"
@@ -448,6 +463,8 @@ config = json.loads("\n".join(line for line in config.splitlines() if not line.l
 argv = [arg.replace("${localWorkspaceFolder}", r"X:\checkout with spaces") for arg in config["initializeCommand"]]
 subprocess.run(argv, cwd=workspace, check=True)
 assert (workspace / ".devcontainer/.mcp.env").read_bytes() == b""
+assert (workspace / ".devcontainer/.mcp.env.deepseek").read_bytes() == b""
+assert (workspace / ".devcontainer/.mcp.env.deepseek-model").read_bytes() == b""
 PY
 parent_symlink_workspace="${test_root}/parent-symlink-workspace"
 parent_symlink_target="${test_root}/outside-devcontainer"
@@ -461,17 +478,33 @@ fi
 grep -Fxq sentinel "${parent_symlink_target}/.mcp.env" \
     || fail "MCP credential preflight cleanup escaped through a symlinked parent directory"
 printf 'ZAI_API_KEY=stale-test-key\n' >"${preflight_workspace}/.devcontainer/.mcp.env"
+printf 'stale-deepseek-key' >"${preflight_workspace}/.devcontainer/.mcp.env.deepseek"
+printf 'stale-deepseek-model' >"${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model"
 bash "${mcp_env_check}" "${preflight_workspace}" \
     || fail "A checkout without .env.local must be able to start"
 [ -f "${preflight_workspace}/.devcontainer/.mcp.env" ] \
     && [ ! -s "${preflight_workspace}/.devcontainer/.mcp.env" ] \
     || fail "A missing .env.local must replace stale credentials with an empty env file"
+[ -f "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
+    && [ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
+    || fail "A missing .env.local must clear the stale DeepSeek key file"
+[ -f "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
+    && [ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
+    || fail "A missing .env.local must clear the DeepSeek default model"
 [ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
     || fail "Empty MCP environment permissions are not 600"
+[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek")" = "600" ] \
+    || fail "Empty DeepSeek key permissions are not 600"
+[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = "600" ] \
+    || fail "Empty DeepSeek model permissions are not 600"
 printf 'ZAI_API_KEY=zai-test\n' >"${preflight_workspace}/.env.local"
 bash "${mcp_env_check}" "${preflight_workspace}"
 [ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env")" = 'ZAI_API_KEY=zai-test' ] \
     || fail "Configuring Z.ai alone must not require or inject a GitHub token"
+[ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
+    || fail "Configuring Z.ai alone must not inject a DeepSeek key"
+[ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
+    || fail "Configuring Z.ai alone must not select the DeepSeek model"
 rm -- "${preflight_workspace}/.env.local"
 source_symlink_target="${test_root}/source-credentials"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
@@ -508,23 +541,40 @@ if grep -Eq 'github-test|zai-test|deepseek-test|must-not-propagate' "${test_root
     fail "MCP credential preflight leaked a secret to shell tracing"
 fi
 cp "${preflight_workspace}/.devcontainer/.mcp.env" "${test_root}/previous-mcp.env"
+cp "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" "${test_root}/previous-deepseek-key"
+cp "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" "${test_root}/previous-deepseek-model"
 [ "$(stat -c '%a' "${preflight_workspace}/.env.local")" = "600" ] \
     || fail "MCP credential preflight did not restrict .env.local permissions"
 [ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
     || fail "generated MCP environment permissions are not 600"
-[ "$(wc -l <"${preflight_workspace}/.devcontainer/.mcp.env")" = "3" ] \
+[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek")" = "600" ] \
+    || fail "generated DeepSeek key permissions are not 600"
+[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = "600" ] \
+    || fail "generated DeepSeek model permissions are not 600"
+[ "$(wc -l <"${preflight_workspace}/.devcontainer/.mcp.env")" = "2" ] \
     || fail "generated MCP environment contains unexpected assignments"
 grep -Fxq 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test' \
     "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "generated MCP environment omitted the GitHub credential"
 grep -Fxq 'ZAI_API_KEY=zai-test' "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "generated MCP environment omitted the Z.ai credential"
-grep -Fxq 'DEEPSEEK_CODING_PLAN_API_KEY=deepseek-test' \
-    "${preflight_workspace}/.devcontainer/.mcp.env" \
-    || fail "generated MCP environment omitted the DeepSeek credential"
+if grep -Fq 'deepseek' "${preflight_workspace}/.devcontainer/.mcp.env"; then
+    fail "generated MCP environment exposed the DeepSeek credential to child processes"
+fi
 if grep -Fq 'must-not-propagate' "${preflight_workspace}/.devcontainer/.mcp.env"; then
     fail "generated MCP environment propagated an unrelated secret"
 fi
+[ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env.deepseek")" = 'deepseek-test' ] \
+    || fail "generated OpenCode DeepSeek key file has the wrong value"
+[ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = 'deepseek-coding-plan/deepseek-flash' ] \
+    || fail "generated OpenCode DeepSeek default model is wrong"
+for generated_secret in \
+    "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
+    "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model"; do
+    if grep -Fq 'must-not-propagate' "${generated_secret}"; then
+        fail "generated OpenCode DeepSeek files propagated an unrelated secret"
+    fi
+done
 printf 'ZAI_API_KEY=\n' >>"${preflight_workspace}/.env.local"
 if bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-duplicate.log" 2>&1; then
     fail "MCP credential preflight accepted a duplicate key"
@@ -536,6 +586,10 @@ if grep -Fq 'zai-test' "${test_root}/preflight-duplicate.log"; then
 fi
 cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "invalid source changed the last published MCP environment"
+cmp -s "${test_root}/previous-deepseek-key" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
+    || fail "invalid source changed the last published DeepSeek key"
+cmp -s "${test_root}/previous-deepseek-model" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" \
+    || fail "invalid source changed the last published DeepSeek model"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\nDEEPSEEK_CODING_PLAN_API_KEY=deepseek-test\n' \
     >"${preflight_workspace}/.env.local"
 preflight_bin="${test_root}/preflight-bin"
@@ -549,12 +603,16 @@ if PATH="${preflight_bin}:${PATH}" \
     bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-move.log" 2>&1; then
     fail "MCP credential preflight ignored an atomic replacement failure"
 fi
-if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.*' -print -quit \
+if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.tmp.*' -print -quit \
     | grep -q .; then
     fail "MCP credential preflight left a secret-bearing temporary file"
 fi
 cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "atomic replacement failure changed the last published MCP environment"
+cmp -s "${test_root}/previous-deepseek-key" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
+    || fail "atomic replacement failure changed the last published DeepSeek key"
+cmp -s "${test_root}/previous-deepseek-model" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" \
+    || fail "atomic replacement failure changed the last published DeepSeek model"
 
 cat >"${preflight_bin}/mv" <<'STUB'
 #!/usr/bin/env bash
@@ -567,6 +625,10 @@ chmod 755 "${preflight_bin}/mv"
 if PATH="${preflight_bin}:${PATH}" \
     bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-post-move-signal.log" 2>&1; then
     fail "MCP credential preflight reported success after post-rename termination"
+fi
+if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.tmp.*' -print -quit \
+    | grep -q .; then
+    fail "post-rename termination left a secret-bearing temporary file"
 fi
 cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "post-rename termination removed the atomically published MCP environment"
@@ -583,7 +645,7 @@ if PATH="${preflight_bin}:${PATH}" \
 fi
 cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "terminated preflight changed the last published MCP environment"
-if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.*' -print -quit \
+if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.tmp.*' -print -quit \
     | grep -q .; then
     fail "terminated preflight left a secret-bearing temporary file"
 fi
@@ -600,6 +662,19 @@ fi
 grep -Fxq sentinel "${symlink_target}" \
     || fail "MCP credential preflight overwrote a symlink target"
 rm -f -- "${preflight_workspace}/.devcontainer/.mcp.env"
+for generated_name in .mcp.env.deepseek .mcp.env.deepseek-model; do
+    rm -- "${preflight_workspace}/.devcontainer/${generated_name}"
+    ln -s "${symlink_target}" "${preflight_workspace}/.devcontainer/${generated_name}"
+    if bash "${mcp_env_check}" "${preflight_workspace}" \
+        >"${test_root}/preflight-${generated_name}-symlink.log" 2>&1; then
+        fail "MCP credential preflight accepted a symlinked ${generated_name}"
+    fi
+    [ -L "${preflight_workspace}/.devcontainer/${generated_name}" ] \
+        || fail "MCP credential preflight replaced the ${generated_name} symlink"
+    grep -Fxq sentinel "${symlink_target}" \
+        || fail "MCP credential preflight overwrote the ${generated_name} symlink target"
+    rm -f -- "${preflight_workspace}/.devcontainer/${generated_name}"
+done
 
 cat >"${test_bin}/zai-mcp-server" <<'STUB'
 #!/usr/bin/env bash
@@ -607,6 +682,7 @@ set -euo pipefail
 {
     printf 'alias=%s\n' "${Z_AI_API_KEY:+set}"
     printf 'canonical=%s\n' "${ZAI_API_KEY-unset}"
+    printf 'deepseek=%s\n' "${DEEPSEEK_CODING_PLAN_API_KEY-unset}"
     printf 'github=%s\n' "${GITHUB_PERSONAL_ACCESS_TOKEN-unset}"
     printf 'bridge=%s\n' "${ZAI_MCP_API_KEY-unset}"
     printf 'anthropic_auth=%s\n' "${ANTHROPIC_AUTH_TOKEN-unset}"
@@ -637,18 +713,19 @@ GITHUB_TOKEN="github-token-test-secret" \
 GH_TOKEN="gh-token-test-secret" \
 OPENAI_API_KEY="openai-test-secret" \
 CODEX_API_KEY="codex-test-secret" \
+DEEPSEEK_CODING_PLAN_API_KEY="deepseek-vision-test-secret" \
 zai_api_key="ambient-lowercase-secret" \
     bash "${vision_launcher}" --probe
 grep -Eq '^alias=set$' "${vision_log}" || fail "Vision MCP did not receive the Z.ai key alias"
 grep -Eq '^canonical=unset$' "${vision_log}" || fail "Vision MCP retained the canonical Z.ai key"
 grep -Eq '^github=unset$' "${vision_log}" || fail "Vision MCP received the unrelated GitHub credential"
-for scrubbed in bridge anthropic_auth anthropic_api claude_oauth github_pat github_token gh_token openai codex lowercase_vision_key; do
+for scrubbed in bridge anthropic_auth anthropic_api claude_oauth github_pat github_token gh_token openai codex deepseek lowercase_vision_key; do
     grep -Fxq "${scrubbed}=unset" "${vision_log}" \
         || fail "Vision MCP exposed ${scrubbed} to the server"
 done
 grep -Eq '^mode=ZAI$' "${vision_log}" || fail "Vision MCP did not receive Z.ai mode"
 grep -Eq '^arg=--probe$' "${vision_log}" || fail "Vision MCP wrapper did not forward arguments"
-if grep -Eq 'vision-test-secret|github-test-secret' "${vision_log}"; then
+if grep -Eq 'vision-test-secret|github-test-secret|deepseek-vision-test-secret' "${vision_log}"; then
     fail "Vision MCP wrapper leaked the secret"
 fi
 
@@ -682,6 +759,7 @@ fi
     printf 'auth=%s\n' "${ANTHROPIC_AUTH_TOKEN-unset}"
     printf 'canonical=%s\n' "${ZAI_API_KEY-unset}"
     printf 'alias=%s\n' "${Z_AI_API_KEY-unset}"
+    printf 'deepseek=%s\n' "${DEEPSEEK_CODING_PLAN_API_KEY-unset}"
     printf 'github=%s\n' "${GITHUB_PERSONAL_ACCESS_TOKEN-unset}"
     printf 'claude_oauth=%s\n' "${CLAUDE_CODE_OAUTH_TOKEN-unset}"
     printf 'github_pat=%s\n' "${GITHUB_PAT-unset}"
@@ -716,6 +794,7 @@ for mapping in \
     GH_TOKEN="gh-token-test-secret" \
     OPENAI_API_KEY="openai-test-secret" \
     CODEX_API_KEY="codex-test-secret" \
+    DEEPSEEK_CODING_PLAN_API_KEY="deepseek-remote-test-secret" \
     token="ambient-lowercase-secret" \
     zai_mcp_token="ambient-internal-secret" \
         bash "${remote_launcher}" "${alias_name}"
@@ -723,11 +802,11 @@ for mapping in \
         || fail "Remote MCP wrapper mapped ${alias_name} to the wrong endpoint"
     grep -Fxq 'header=valid' "${remote_log}" \
         || fail "Remote MCP wrapper did not provide its authorization header"
-    for scrubbed in bridge_key auth canonical alias github claude_oauth github_pat github_token gh_token openai codex lowercase_token internal_token; do
+    for scrubbed in bridge_key auth canonical alias deepseek github claude_oauth github_pat github_token gh_token openai codex lowercase_token internal_token; do
         grep -Fxq "${scrubbed}=unset" "${remote_log}" \
             || fail "Remote MCP wrapper exposed ${scrubbed} to the bridge"
     done
-    if grep -Eq 'bridge-test-secret|model-test-secret|canonical-test-secret|alias-test-secret|github-test-secret' \
+    if grep -Eq 'bridge-test-secret|model-test-secret|canonical-test-secret|alias-test-secret|github-test-secret|deepseek-remote-test-secret' \
         "${remote_log}"; then
         fail "Remote MCP wrapper leaked a credential"
     fi

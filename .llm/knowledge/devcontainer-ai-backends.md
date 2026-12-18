@@ -54,15 +54,25 @@
   Nanocoder requires `NANOCODER_MCPSERVERS_FILE` because it does not search parent
   directories for `.mcp.json`.
 - **Fact:** A host preflight allowlists `GITHUB_PERSONAL_ACCESS_TOKEN`,
-  `ZAI_API_KEY`, and `DEEPSEEK_CODING_PLAN_API_KEY` from ignored `.env.local` into
-  an ignored Docker env file.
+  `ZAI_API_KEY`, and `DEEPSEEK_CODING_PLAN_API_KEY` from ignored `.env.local`.
+  It publishes the GitHub and Z.ai credentials to the ignored Docker env file
+  and the DeepSeek key plus conditional default model to separate ignored
+  OpenCode files. OpenCode reads those files with `{file:...}` substitution, so
+  the DeepSeek key never enters the container-wide process environment.
   The workspace-relative host hook uses native Windows ACLs on Windows drives
   and mode `0600` on POSIX storage. It atomically publishes after validation so a concurrent launch
-  can open the previous file. A failed preflight stops that launch. A missing
-  source publishes an empty file, allowing credential-free devcontainer startup.
+  can open the previous files. A failed preflight stops that launch. A missing
+  source publishes empty files, allowing credential-free devcontainer startup
+  without selecting the DeepSeek model.
 - **Fact:** The GitHub server sends `X-MCP-Readonly: true` in every frontend.
   The Vision wrapper maps only the required Z.ai alias and scrubs the canonical
-  Z.ai key and GitHub token before executing the package.
+  Z.ai key, GitHub token, and ambient DeepSeek Coding Plan key before executing
+  the package.
+- **Fact:** `.devcontainer/zai-mcp-remote.sh` scrubs the same credentials, and
+  `.devcontainer/ai-backends.sh` unsets the ambient DeepSeek key in both Z.ai
+  launchers and excludes it in generated Codex profiles. Because the normal
+  preflight no longer injects it into the container environment, these controls
+  are defense in depth for keys supplied by another process environment.
 - **Evidence:** Cross-repository hostile preflight tests, real frontend parsers,
   authenticated MCP initialization, cwd-shift probes, and a Claude tool-list
   oracle showing no GitHub write tools.

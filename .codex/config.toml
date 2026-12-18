@@ -14,7 +14,7 @@ args = ["web-search"]
 env_vars = ["ZAI_API_KEY"]
 
 [shell_environment_policy]
-filters = { GITHUB_PERSONAL_ACCESS_TOKEN = "exclude", ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude" }
+filters = { GITHUB_PERSONAL_ACCESS_TOKEN = "exclude", ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude", DEEPSEEK_CODING_PLAN_API_KEY = "exclude" }
 
 [mcp_servers.zai-web-reader]
 command = "zai-mcp-remote"

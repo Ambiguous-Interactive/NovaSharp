@@ -95,9 +95,10 @@ unrelated MCP children do not inherit the model-server credential. The trusted
 Z.ai MCP servers receive only their required credential. For Claude, their
 wrappers use `CLAUDE_PROJECT_DIR` to select a private, workspace-specific copy
 of the Z.ai key in the container user's home directory. Codex explicitly
-forwards only `ZAI_API_KEY` through its stdio MCP allowlist.
-The wrappers scrub the canonical key and unrelated tokens before starting the
-MCP process.
+forwards only `ZAI_API_KEY` through its stdio MCP allowlist. The Z.ai wrappers
+and launchers scrub the canonical key, `DEEPSEEK_CODING_PLAN_API_KEY`, and
+unrelated model credentials before starting the MCP process, and the Codex
+profiles exclude them from tool subprocesses.
 After moving a managed checkout, recreate its devcontainer from the new
 workspace path. Creation stages the credential for that path and reinstalls
 the launchers. For a standalone POSIX checkout, reinstall the launchers from
@@ -221,10 +222,13 @@ ambiguity.
 
 The repository's OpenCode configuration defines the Z.ai provider and the
 DeepSeek Coding Plan provider in `opencode.json`. The Z.ai provider sets a
-five-minute per-attempt request timeout and a 45-second streamed-chunk timeout;
-the DeepSeek provider reads `DEEPSEEK_CODING_PLAN_API_KEY` from the container
-environment and selects `deepseek-coding-plan/deepseek-flash` as the default
-model.
+five-minute per-attempt request timeout and a 45-second streamed-chunk timeout.
+The DeepSeek provider reads its API key from the generated
+`.devcontainer/.mcp.env.deepseek` file and selects
+`deepseek-coding-plan/deepseek-flash` through
+`.devcontainer/.mcp.env.deepseek-model` only when `DEEPSEEK_CODING_PLAN_API_KEY`
+is configured; otherwise that model file is empty and OpenCode keeps its normal
+default. The DeepSeek key is never written to the container-wide environment.
 `.opencode/plugins/bounded-network-retries.js` stops network retries after the
 third failed attempt or two minutes after the first retry begins, whichever
 happens first. These are containment, not a substitute for fixing the host: they
@@ -280,8 +284,10 @@ repository root still discovers every server.
 
 No credential is committed or stored in an image layer. Before container
 creation, the host preflight reads only the three allowlisted values from the
-ignored `.env.local` and atomically publishes an ignored Docker env file.
-The preflight restricts access to both files with an owner-only Windows ACL on
+ignored `.env.local`. It atomically publishes the ignored Docker env file for
+the GitHub and Z.ai credentials, plus separate private ignored files for the
+OpenCode DeepSeek API key and conditional default model. The preflight restricts
+all generated files and the source file with an owner-only Windows ACL on
 Windows drives and mode `0600` on POSIX filesystems. Each credential is optional.
 A failed preflight stops the launch and preserves the last published contents.
 Docker captures the environment at creation. After adding, changing, or removing
@@ -298,9 +304,11 @@ code .
 Use a least-privilege GitHub token. Every project definition sends
 `X-MCP-Readonly: true` by default, so unattended/YOLO sessions cannot invoke
 GitHub write tools. Remove that header only when intentional GitHub mutations
-are required; the token's permissions then define the available writes. The two
-keys enter the trusted container process environment and remain readable from
-the mounted workspace, so do not run untrusted repository code or agents.
+are required; the token's permissions then define the available writes. The
+GitHub and Z.ai keys enter the trusted container process environment, while the
+OpenCode DeepSeek key is read from its generated private file instead of the
+environment; all remain readable from the mounted workspace, so do not run
+untrusted repository code or agents.
 The isolated `claude-zai` launcher pre-approves only the five audited names;
 native Claude Code still asks before trusting project MCP definitions. Codex
 loads them only after the repository itself is trusted. The project entry
