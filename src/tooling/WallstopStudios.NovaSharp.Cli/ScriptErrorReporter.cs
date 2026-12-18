@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Cli
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
@@ -34,6 +35,11 @@ namespace WallstopStudios.NovaSharp.Cli
         )
         {
             string message = FormatMessage(script, exception, out bool includeTraceback);
+            if (script != null)
+            {
+                IoModule.FlushErrorFile(script);
+            }
+
             writer.Write(ProgramName);
             writer.Write(": ");
             writer.WriteLine(message);

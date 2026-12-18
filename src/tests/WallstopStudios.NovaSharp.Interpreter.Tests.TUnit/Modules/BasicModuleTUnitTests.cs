@@ -314,6 +314,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, true)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, false)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, true)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, false)]
+        public async Task WarnIgnoresNonRecoverableStderrWriteFailure(
+            LuaCompatibilityVersion version,
+            bool withIoModule
+        )
+        {
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stderr = new FormatThrowingStream(),
+            };
+            CoreModules modules = withIoModule
+                ? CoreModulePresets.Complete
+                : CoreModulePresets.SoftSandbox;
+            Script script = new(modules, options);
+            string source = withIoModule
+                ? "io.stderr:setvbuf('no'); warn('@on'); warn('must-not-throw'); return 'ok'"
+                : "warn('@on'); warn('must-not-throw'); return 'ok'";
+
+            LuaValue result = script.DoString(source);
+
+            await Assert.That(result.String).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task WarnStateIsIsolatedAcrossScripts(LuaCompatibilityVersion version)
@@ -2471,6 +2499,14 @@ return reader()
                     return sizeof(int) + (targetCount * sizeof(int));
                 default:
                     throw new NotSupportedException($"Unsupported IL operand type: {operandType}");
+            }
+        }
+
+        private sealed class FormatThrowingStream : MemoryStream
+        {
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new FormatException("diagnostic write failure");
             }
         }
 

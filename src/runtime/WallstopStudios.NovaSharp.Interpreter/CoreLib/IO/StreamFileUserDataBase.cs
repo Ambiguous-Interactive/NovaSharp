@@ -1005,7 +1005,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             {
                 WriteText(text, translateNewlines: false);
             }
-            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
+#pragma warning disable CA1031 // Diagnostics must not fail the script when a host stream throws.
+            catch (Exception)
+#pragma warning restore CA1031
             {
                 // Diagnostics have nowhere else to go when the host stream fails.
             }
@@ -1032,7 +1034,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                     _streamWriterInstance.Flush();
                 }
             }
-            catch (Exception ex) when (IsRecoverableIoException(ex) || ex is ArgumentException)
+#pragma warning disable CA1031 // Prompts must not fail the script when a host stream throws.
+            catch (Exception)
+#pragma warning restore CA1031
             {
                 // The prompt has nowhere to go when the host stream fails.
             }
@@ -1055,12 +1059,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 FlushPendingSurrogate(_streamWriterInstance);
                 _streamWriterInstance.Flush();
             }
-            catch (Exception ex)
-                when (ex is IOException
-                    || ex is ObjectDisposedException
-                    || ex is NotSupportedException
-                    || ex is UnauthorizedAccessException
-                )
+#pragma warning disable CA1031 // Disposal and exit flushing must contain arbitrary host stream failures.
+            catch (Exception)
+#pragma warning restore CA1031
             {
                 // The host stream failed or was disposed first; the text has nowhere to go.
             }

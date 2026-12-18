@@ -195,7 +195,6 @@ namespace WallstopStudios.NovaSharp.Cli
             }
             catch (InterpreterException ex)
             {
-                IoModule.FlushErrorFile(script);
                 ReportScriptError(script, ex);
             }
             finally
@@ -227,7 +226,6 @@ namespace WallstopStudios.NovaSharp.Cli
             }
             catch (InterpreterException ex)
             {
-                IoModule.FlushErrorFile(script);
                 ReportScriptError(script, ex);
             }
             finally

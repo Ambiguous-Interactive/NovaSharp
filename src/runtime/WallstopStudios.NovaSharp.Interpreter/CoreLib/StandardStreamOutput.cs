@@ -103,7 +103,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     );
                     writer.Write(text);
                 }
-                catch (Exception ex) when (IsRecoverableDiagnosticStreamException(ex))
+#pragma warning disable CA1031 // Diagnostics must not fail the script when a host stream throws.
+                catch (Exception)
+#pragma warning restore CA1031
                 {
                     // The host stream failed or was disposed; reference Lua ignores stderr errors.
                 }
@@ -115,20 +117,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 Console.Error.Write(text);
             }
-            catch (Exception ex) when (IsRecoverableDiagnosticStreamException(ex))
+#pragma warning disable CA1031 // Diagnostics must not fail the script when the error stream throws.
+            catch (Exception)
+#pragma warning restore CA1031
             {
                 // The platform error stream is unavailable; there is nowhere else to report it.
             }
-        }
-
-        private static bool IsRecoverableDiagnosticStreamException(Exception exception)
-        {
-            return exception
-                is IOException
-                    or ObjectDisposedException
-                    or NotSupportedException
-                    or UnauthorizedAccessException
-                    or ArgumentException;
         }
     }
 }

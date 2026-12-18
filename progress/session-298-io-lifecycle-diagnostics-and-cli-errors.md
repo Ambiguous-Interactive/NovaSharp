@@ -76,7 +76,7 @@ dependency changed.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,475 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,489 passed, 0 failed, 0 skipped.
 - Lua fixture comparison with `scripts/tests/compare-lua-outputs.py --enforce`:
   - 5.1: 1,135 match / 236 both-error, 0 mismatches.
   - 5.2: 933 match / 178 both-error, 0 mismatches.
@@ -118,13 +118,21 @@ dependency changed.
   default streams too, and `DebugDebugWritesPromptToStandardErrorWithoutStandardInput`
   asserts the prompt is visible before disposal with `setvbuf("full")`.
 - CLI script and `-e` execution close script-opened files and flush standard
-  outputs in `finally`, flushing buffered script stderr before reporting errors;
-  added `CliClosesScriptFilesAndFlushesOutputAtExit` and
-  `CliFlushesBufferedStderrBeforeReportingError`.
+  outputs in `finally`; `ScriptErrorReporter` flushes buffered script stderr
+  after formatting the error object (including any `__tostring` writes) and
+  before writing the report; added `CliClosesScriptFilesAndFlushesOutputAtExit`
+  and `CliFlushesBufferedStderrBeforeReportingError` (now covers a `__tostring`
+  that writes to fully buffered stderr).
 - CLI error formatting honors first-value `__tostring` results (including tuple
   returns) for Lua 5.2+, suppresses the traceback when `__tostring` supplies the
   message, matches the Lua 5.1 non-string and Lua 5.2 no-message fallbacks, and
-  covers multi-value `__tostring` in the process test.
+  covers multi-value `__tostring` in the process test. A failing `__tostring`
+  is covered against the reference Lua behavior: Lua 5.2–5.5 report the nested
+  error, while Lua 5.1 reports the non-string fallback.
+- Diagnostic writes, debug prompts, and exit/error flushes contain arbitrary
+  host stream exceptions so a failing stderr stream cannot break a valid script;
+  added `WarnIgnoresNonRecoverableStderrWriteFailure` for both the `io.stderr`
+  path and the direct standard-error path.
 - Diagnostic writes bypass the text-mode newline translation that already
   receives `Environment.NewLine` text, avoiding doubled line endings on Windows.
 - Marked the GC-sensitive `HostCallbackReleasesDeferredValueStackSlots` test

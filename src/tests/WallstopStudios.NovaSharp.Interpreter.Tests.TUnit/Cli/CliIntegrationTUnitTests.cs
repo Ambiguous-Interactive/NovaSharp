@@ -122,6 +122,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             "custom",
             false
         )]
+        [global::TUnit.Core.Arguments(
+            "5.4",
+            "error(setmetatable({}, {__tostring = function() error('inner') end}))",
+            "{path}:1: inner",
+            true
+        )]
         public async Task ScriptErrorReportsLuaMessageAndTracebackToStandardError(
             string luaVersion,
             string scriptSource,
@@ -253,7 +259,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                     scriptPath,
                     "io.stderr:setvbuf('full')\n"
                         + "io.stderr:write('prefix\\n')\n"
-                        + "error('boom')\n"
+                        + "local e = setmetatable({}, {__tostring = function()\n"
+                        + "  io.stderr:write('metamethod\\n')\n"
+                        + "  return 'custom'\n"
+                        + "end})\n"
+                        + "error(e)\n"
                 )
                 .ConfigureAwait(false);
             string cliPath = Path.Combine(
@@ -287,9 +297,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             await Assert.That(process.ExitCode).IsEqualTo(1).ConfigureAwait(false);
             await Assert
                 .That(error)
-                .StartsWith("prefix\n" + ScriptErrorReporter.ProgramName + ": ")
+                .StartsWith("prefix\nmetamethod\n" + ScriptErrorReporter.ProgramName + ": custom")
                 .ConfigureAwait(false);
-            await Assert.That(error).Contains(":3: boom").ConfigureAwait(false);
+            await Assert.That(error).DoesNotContain("stack traceback:").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
