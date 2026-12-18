@@ -70,7 +70,6 @@ These hooks check for issues and **fail the commit** if problems are found:
 When test files are staged, these additional checks run:
 
 - **Temp Path Usage** — Tests must use `TempFileScope`/`TempDirectoryScope` instead of `Path.GetTempPath()`
-- **UserData Scope** — Tests must use `UserDataRegistrationScope` instead of direct `UserData.RegisterType()`
 - **Console Capture** — Tests must use `ConsoleTestUtilities` helpers instead of direct scope instantiation (requires `rg`)
 - **Finally Blocks** — Tests should use scope helpers instead of manual `try/finally` cleanup (requires `rg`)
 
@@ -118,7 +117,7 @@ Replace "MoonSharp" with "NovaSharp" in your changes. If the reference is intent
 
 Follow the guidance in the error message. Generally:
 
-- Use scope helpers (`TempFileScope`, `UserDataRegistrationScope`, etc.) instead of direct API calls
+- Use scope helpers (`TempFileScope`, `ScriptGlobalOptionsScope`, etc.) instead of direct API calls
 - Avoid `finally` blocks in tests — use `IDisposable` scopes instead
 
 ### Tooling setup consistency fails

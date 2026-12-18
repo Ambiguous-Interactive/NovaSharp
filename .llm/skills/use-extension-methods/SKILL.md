@@ -1,6 +1,6 @@
 ---
 name: use-extension-methods
-description: "Reuse NovaSharp extension methods and helpers before adding duplicate utility code. Use for spans, path normalization, LuaValue conversions, table serialization, enum flags, reflection visibility, or DataType conversions."
+description: "Reuse NovaSharp extension methods and helpers before adding duplicate utility code. Use for spans, path normalization, LuaValue conversions, table serialization, enum flags, or DataType conversions."
 metadata:
   category: meta
   priority: reference
@@ -16,28 +16,26 @@ Use existing extension methods when:
 - Normalizing file paths across platforms
 - Converting `LuaValue` collections to CLR types
 - Serializing Lua tables to string format
-- Checking flags on enums (`CoreModules`, `MemberDescriptorAccess`)
-- Getting CLR visibility metadata from reflection types
+- Checking flags on enums (`CoreModules`)
 - Working with `DataType` enum conversions
 
 ## Available Extensions
 
-| Class                               | Key Methods                                                                   | Use Case                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
-| `StringSpanExtensions`              | `TrimWhitespace()`, `HasContent()`                                            | Zero-alloc span whitespace handling           |
-| `PathSpanExtensions`                | `SliceAfterLastSeparator()`, `NormalizeDirectorySeparators()`                 | Cross-platform path normalization             |
-| `LinqHelpers`                       | `Convert<T>()`, `OfDataType()`, `AsObjects()`                                 | Filter/convert `IEnumerable<LuaValue>`        |
-| `SerializationExtensions`           | `Serialize()`, `SerializeValue()`                                             | Table/LuaValue → Lua source string            |
-| `JsonTableConverter`                | `TableToJson()`                                                               | Table → JSON string                           |
-| `IListSortExtensions`               | `Sort<T,TComparer>()`                                                         | Zero-alloc list sorting with struct comparers |
-| `DataTypeExtensions`                | `ToLuaTypeString()`, `ToErrorTypeString()`, `CanHaveTypeMetatables()`         | DataType → Lua type names                     |
-| `DescriptorHelpers`                 | `IsDelegateType()`, `GetVisibilityFromAttributes()`, `IsPropertyInfoPublic()` | Reflection type analysis                      |
-| `IMemberDescriptorExtensions`       | `CanRead()`, `CanWrite()`, `CanExecute()`                                     | Member descriptor access checks               |
-| `CoreModulesExtensionMethods`       | `Has()`                                                                       | Flag checking on `CoreModules` enum           |
-| `ModuleRegister`                    | `RegisterCoreModules()`, `RegisterModuleType()`                               | Module registration on `Table`                |
-| `IScriptPrivateResourceExtensions`  | `CheckScriptOwnership()`                                                      | Script ownership validation                   |
-| `LuaCompatibilityProfileExtensions` | `GetFeatureSummary()`                                                         | Profile feature description                   |
-| `AsyncExtensions`                   | `DoStringAsync()`, `DoFileAsync()`, `CallAsync()`                             | Async wrappers for Script/Closure             |
+| Class                               | Key Methods                                                           | Use Case                                      |
+| ----------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| `StringSpanExtensions`              | `TrimWhitespace()`, `HasContent()`                                    | Zero-alloc span whitespace handling           |
+| `PathSpanExtensions`                | `SliceAfterLastSeparator()`, `NormalizeDirectorySeparators()`         | Cross-platform path normalization             |
+| `LinqHelpers`                       | `Convert<T>()`, `OfDataType()`, `AsObjects()`                         | Filter/convert `IEnumerable<LuaValue>`        |
+| `SerializationExtensions`           | `Serialize()`, `SerializeValue()`                                     | Table/LuaValue → Lua source string            |
+| `JsonTableConverter`                | `TableToJson()`                                                       | Table → JSON string                           |
+| `IListSortExtensions`               | `Sort<T,TComparer>()`                                                 | Zero-alloc list sorting with struct comparers |
+| `DataTypeExtensions`                | `ToLuaTypeString()`, `ToErrorTypeString()`, `CanHaveTypeMetatables()` | DataType → Lua type names                     |
+| `InteropNaming`                     | `NormalizeUppercaseRuns()`                                            | Module/property name normalization            |
+| `CoreModulesExtensionMethods`       | `Has()`                                                               | Flag checking on `CoreModules` enum           |
+| `ModuleRegister`                    | `RegisterCoreModules()`, `RegisterModuleType()`                       | Module registration on `Table`                |
+| `IScriptPrivateResourceExtensions`  | `CheckScriptOwnership()`                                              | Script ownership validation                   |
+| `LuaCompatibilityProfileExtensions` | `GetFeatureSummary()`                                                 | Profile feature description                   |
+| `AsyncExtensions`                   | `DoStringAsync()`, `DoFileAsync()`, `CallAsync()`                     | Async wrappers for Script/Closure             |
 
 ## Collection Extensions
 

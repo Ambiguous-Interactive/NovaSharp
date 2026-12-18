@@ -40,14 +40,6 @@ Flags `finally` blocks in test code that should use scope-based cleanup patterns
 python scripts/lint/check-test-finally.py
 ```
 
-### check-userdata-scope-usage.py
-
-Ensures tests use `UserDataRegistrationScope` rather than calling `UserData.RegisterType`/`UserData.UnregisterType` directly. Direct registration without proper scoping can leak type registrations between tests, causing flaky failures.
-
-```bash
-python scripts/lint/check-userdata-scope-usage.py
-```
-
 ### check-shell-executable.py
 
 Verifies that all `.sh` files in the repository have the executable bit set in git. Scripts without executable permissions cause "permission denied" errors on Linux/macOS CI runners. The fix is `git update-index --chmod=+x <script.sh>`.

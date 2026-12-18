@@ -97,7 +97,6 @@ python3 tools/NamespaceAudit/namespace_audit.py
 Common issues:
 
 - Using `Path.GetTempPath()` instead of `TestPathHelper`
-- Missing `UserDataIsolation` attributes
 - Console capture without proper semaphore
 - Using `finally` blocks that mask assertion failures
 
