@@ -2,7 +2,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
 {
     using System;
     using System.IO;
-    using System.Reflection;
     using System.Text;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -169,27 +168,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         public abstract void DefaultPrint(string content);
 
         /// <summary>
-        /// DEPRECATED.
-        /// This is kept for backward compatibility, see the overload taking a prompt as an input parameter.
-        ///
-        /// Default handler for interactive line input calls. Can be customized in ScriptOptions.
-        /// If an inheriting class wants to give a meaningful implementation, this method MUST be overridden.
-        /// </summary>
-        /// <returns>null</returns>
-        [Obsolete("Replace with DefaultInput(string)")]
-        public virtual string DefaultInput()
-        {
-            return null;
-        }
-
-        /// <summary>
         /// Default handler for interactive line input calls. Can be customized in ScriptOptions.
         /// If an inheriting class wants to give a meaningful implementation, this method MUST be overridden.
         /// </summary>
         /// <returns>null</returns>
         public virtual string DefaultInput(string prompt)
         {
-            return TryInvokeLegacyDefaultInput();
+            return null;
         }
 
         /// <summary>
@@ -289,29 +274,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         public virtual bool IsRunningOnAOT()
         {
             return PlatformAutoDetector.IsRunningOnAot;
-        }
-
-        private string TryInvokeLegacyDefaultInput()
-        {
-            MethodInfo legacyOverride = GetType()
-                .GetMethod(
-                    nameof(DefaultInput),
-                    BindingFlags.Instance | BindingFlags.Public,
-                    binder: null,
-                    types: Type.EmptyTypes,
-                    modifiers: null
-                );
-
-            if (
-                legacyOverride == null
-                || legacyOverride.DeclaringType == typeof(PlatformAccessorBase)
-            )
-            {
-                return null;
-            }
-
-            object result = legacyOverride.Invoke(this, Array.Empty<object>());
-            return result as string;
         }
     }
 }

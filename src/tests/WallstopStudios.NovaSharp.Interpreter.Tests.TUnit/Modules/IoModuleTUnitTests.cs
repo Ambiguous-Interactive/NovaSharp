@@ -1255,7 +1255,10 @@ return summary
         public async Task TypeReturnsNilForNonFileUserData(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
-            script.Globals["sampleUserData"] = UserData.Create(new SampleUserData());
+            script.Globals["sampleUserData"] = UserData.Create(
+                new SampleUserData(),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
 
             LuaValue result = script.DoString("return io.type(sampleUserData)");
 

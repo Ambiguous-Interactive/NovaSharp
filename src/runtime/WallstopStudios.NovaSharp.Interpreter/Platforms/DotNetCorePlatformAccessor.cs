@@ -15,44 +15,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     internal class DotNetCorePlatformAccessor : PlatformAccessorBase
     {
         /// <summary>
-        /// Converts a Lua string access mode to a FileAccess enum
-        /// </summary>
-        /// <param name="mode">The mode.</param>
-        /// <returns></returns>
-        public static FileAccess ParseFileAccess(string mode)
-        {
-            string normalized = NormalizeMode(mode);
-
-            return normalized switch
-            {
-                "r" => FileAccess.Read,
-                "r+" => FileAccess.ReadWrite,
-                "w" => FileAccess.Write,
-                "w+" => FileAccess.ReadWrite,
-                _ => FileAccess.ReadWrite,
-            };
-        }
-
-        /// <summary>
-        /// Converts a Lua string access mode to a ParseFileMode enum
-        /// </summary>
-        /// <param name="mode">The mode.</param>
-        /// <returns></returns>
-        public static FileMode ParseFileMode(string mode)
-        {
-            string normalized = NormalizeMode(mode);
-
-            return normalized switch
-            {
-                "r" => FileMode.Open,
-                "r+" => FileMode.OpenOrCreate,
-                "w" => FileMode.Create,
-                "w+" => FileMode.Truncate,
-                _ => FileMode.Append,
-            };
-        }
-
-        /// <summary>
         /// A function used to open files in the 'io' module.
         /// Can have an invalid implementation if 'io' module is filtered out.
         /// It should return a correctly initialized Stream for the given file and access
@@ -69,12 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
             string mode
         )
         {
-            return new FileStream(
-                filename,
-                ParseFileMode(mode),
-                ParseFileAccess(mode),
-                FileShare.ReadWrite | FileShare.Delete
-            );
+            return LuaFileOpenMode.Parse(mode).OpenStream(filename);
         }
 
         /// <summary>
@@ -251,42 +208,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
             }
 
             return startInfo;
-        }
-
-        private static string NormalizeMode(string mode)
-        {
-            if (mode == null)
-            {
-                throw new ArgumentNullException(nameof(mode));
-            }
-
-            string trimmed = mode.Trim();
-
-            if (trimmed.Length == 0)
-            {
-                return string.Empty;
-            }
-
-            char[] buffer = new char[trimmed.Length];
-            int index = 0;
-
-            foreach (char c in trimmed)
-            {
-                char lowered = char.ToLowerInvariant(c);
-                if (char.IsWhiteSpace(lowered))
-                {
-                    continue;
-                }
-
-                if (lowered == 'b')
-                {
-                    continue;
-                }
-
-                buffer[index++] = lowered;
-            }
-
-            return new string(buffer, 0, index);
         }
     }
 #endif

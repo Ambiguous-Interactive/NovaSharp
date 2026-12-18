@@ -19,7 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
     /// takes its file from argument 1, so <c>f.write(g, s)</c> writes to <c>g</c>, and a value
     /// that is not a file raises <c>bad argument #1 to 'write' (FILE* expected, got ...)</c>.
     /// </remarks>
-    internal sealed class FileUserDataDescriptor : IUserDataDescriptorTryAccess
+    internal sealed class FileUserDataDescriptor : IUserDataDescriptor
     {
         /// <summary>
         /// The descriptor of every file handle.

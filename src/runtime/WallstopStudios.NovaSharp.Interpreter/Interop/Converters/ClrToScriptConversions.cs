@@ -95,19 +95,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                 return true;
             }
 
-            Type type = obj.GetType();
-            if (
-                Script.GlobalOptions.CustomConverters.TryConvertClrToScript(
-                    type,
-                    script,
-                    obj,
-                    out result
-                )
-            )
-            {
-                return true;
-            }
-
             if (TryObjectToPrimitiveDynValue(obj, out result))
             {
                 return true;
@@ -153,7 +140,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                 MethodInfo mi = @delegate.Method;
 #endif
 
-                if (CallbackFunction.CheckArgumentViewNoContextCallbackSignature(mi, false))
+                if (CallbackFunction.CheckArgumentViewNoContextCallbackSignature(mi, true))
                 {
                     result = LuaValue.NewCallbackView(
                         script,
@@ -162,7 +149,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                     return true;
                 }
 
-                if (CallbackFunction.CheckArgumentViewCallbackSignature(mi, false))
+                if (CallbackFunction.CheckArgumentViewCallbackSignature(mi, true))
                 {
                     result = LuaValue.NewCallbackView(
                         script,
@@ -171,7 +158,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                     return true;
                 }
 
-                if (CallbackFunction.CheckLegacyCallbackSignature(mi, false))
+                if (CallbackFunction.CheckLegacyCallbackSignature(mi, true))
                 {
                     result = LuaValue.NewCallback(
                         script,
@@ -198,30 +185,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                 return value;
             }
 
-            if (UserData.TryCreate(script, obj, out value))
-            {
-                return value;
-            }
-
             // unregistered enums go as integers
             if (obj is Enum)
             {
                 return LuaValue.NewNumber(
                     NumericConversions.TypeToDouble(Enum.GetUnderlyingType(obj.GetType()), obj)
                 );
-            }
-
-            if (obj is Delegate @delegate)
-            {
-                return LuaValue.NewCallback(CallbackFunction.FromDelegate(script, @delegate));
-            }
-
-            if (obj is MethodInfo mi)
-            {
-                if (mi.IsStatic)
-                {
-                    return LuaValue.NewCallback(CallbackFunction.FromMethodInfo(script, mi));
-                }
             }
 
             if (obj is IList list)

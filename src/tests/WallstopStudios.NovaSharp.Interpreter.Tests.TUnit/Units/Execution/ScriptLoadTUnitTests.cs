@@ -813,7 +813,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaCompatibilityVersion version
         )
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new(version, CoreModulePresets.Complete);
             CompiledScript identity = script.CompileFunction(
                 "function(a) return a end",
@@ -866,82 +865,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(positive.ExecuteBoolean(300)).IsTrue().ConfigureAwait(false);
             await Assert.That(positive.ExecuteBoolean(301L)).IsTrue().ConfigureAwait(false);
             await Assert.That(identity.ExecuteBoolean(false)).IsFalse().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [ScriptGlobalOptionsIsolation]
-        public async Task CompileFunctionPrimitiveExecuteHonorsCustomConverters(
-            LuaCompatibilityVersion version
-        )
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                {
-                    registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) =>
-                            LuaValue.NewString(FormattableString.Invariant($"custom:{value}"))
-                    );
-                    registry.SetClrToScriptCustomConversion<string>(
-                        (_, value) => LuaValue.NewString("custom-string:" + value)
-                    );
-                }
-            );
-            Script script = new(version, CoreModulePresets.Complete);
-            CompiledScript identity = script.CompileFunction(
-                "function(a) return a end",
-                funcFriendlyName: "compiled_primitive_custom_identity"
-            );
-            CompiledScript isConverted = script.CompileFunction(
-                "function(a) return a == 'custom:42' end",
-                funcFriendlyName: "compiled_primitive_custom_check"
-            );
-            CompiledScript argumentCount = script.CompileFunction(
-                "function(...) return select('#', ...) end",
-                funcFriendlyName: "compiled_primitive_custom_argument_count"
-            );
-
-            LuaValue result = identity.Execute(42);
-            LuaValue stringResult = identity.Execute("bare");
-
-            await Assert.That(result.String).IsEqualTo("custom:42").ConfigureAwait(false);
-            await Assert
-                .That(stringResult.String)
-                .IsEqualTo("custom-string:bare")
-                .ConfigureAwait(false);
-            await Assert.That(isConverted.ExecuteBoolean(42)).IsTrue().ConfigureAwait(false);
-            Assert.Throws<ScriptRuntimeException>(() => identity.ExecuteNumber(42));
-
-            Script.GlobalOptions.CustomConverters.SetClrToScriptTryConversion<int>(
-                (Script _, int value, out LuaValue converted) =>
-                {
-                    if (value == 42)
-                    {
-                        converted = LuaValue.Nil;
-                        return true;
-                    }
-
-                    if (value == 43)
-                    {
-                        converted = LuaValue.Void;
-                        return true;
-                    }
-
-                    converted = LuaValue.Nil;
-                    return false;
-                }
-            );
-
-            LuaValue handledNil = identity.Execute(42);
-            LuaValue handledVoid = identity.Execute(43);
-            LuaValue declined = identity.Execute(44);
-
-            await Assert.That(handledNil.IsNil).IsTrue().ConfigureAwait(false);
-            await Assert.That(handledVoid.IsNil).IsTrue().ConfigureAwait(false);
-            await Assert.That(declined.Number).IsEqualTo(44d).ConfigureAwait(false);
-            await Assert.That(argumentCount.ExecuteNumber(42)).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert.That(argumentCount.ExecuteNumber(43)).IsEqualTo(0d).ConfigureAwait(false);
-            await Assert.That(argumentCount.ExecuteNumber(44)).IsEqualTo(1d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

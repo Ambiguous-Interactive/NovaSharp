@@ -102,13 +102,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return false;
             }
 
-            // Reflection descriptors supply CLR operators independently of Lua type metatables.
+            // Userdata descriptors supply CLR operators independently of Lua type metatables.
             return TryGetBinaryDescriptorMetamethod(left, right, eventName, out metamethod);
         }
 
         /// <summary>
         /// Gets whether a value is bound by a generated <c>LuaObjectType</c>, whose metamethods
-        /// follow Lua's operand rules rather than the reflection descriptors' CLR operators.
+        /// follow Lua's operand rules rather than descriptor-supplied CLR operators.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsLuaObjectValue(LuaValue value)

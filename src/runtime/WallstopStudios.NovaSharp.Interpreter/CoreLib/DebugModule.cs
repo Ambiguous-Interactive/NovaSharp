@@ -1690,7 +1690,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
         }
 
-        private sealed class UpvalueIdentifierDescriptor : IUserDataDescriptorTryAccess
+        private sealed class UpvalueIdentifierDescriptor : IUserDataDescriptor
         {
             public string Name => "upvalue";
 

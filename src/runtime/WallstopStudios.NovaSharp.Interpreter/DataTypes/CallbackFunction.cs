@@ -6,8 +6,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System.Threading;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
-    using WallstopStudios.NovaSharp.Interpreter.Interop;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors.ReflectionMemberDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Options;
 
     /// <summary>
@@ -15,7 +13,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// </summary>
     internal sealed class CallbackFunction : RefIdObject, IScriptPrivateResource
     {
-        private static InteropAccessMode DefaultAccessModeValue = InteropAccessMode.LazyOptimized;
         private readonly ScriptFunctionCallbackView _argumentViewCallback;
         private readonly ScriptFunctionCallbackViewNoContext _argumentViewNoContextCallback;
         private SharedState _sharedState;
@@ -1204,105 +1201,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Gets or sets the default access mode used when marshalling delegates
-        /// </summary>
-        /// <value>
-        /// The default access mode. Default, HideMembers and BackgroundOptimized are NOT supported.
-        /// </value>
-        /// <exception cref="System.ArgumentException">Default, HideMembers and BackgroundOptimized are NOT supported.</exception>
-        public static InteropAccessMode DefaultAccessMode
-        {
-            get { return DefaultAccessModeValue; }
-            set
-            {
-                if (
-                    value == InteropAccessMode.Default
-                    || value == InteropAccessMode.HideMembers
-                    || value == InteropAccessMode.BackgroundOptimized
-                )
-                {
-                    throw new ArgumentException("DefaultAccessMode");
-                }
-
-                DefaultAccessModeValue = value;
-            }
-        }
-
-        /// <summary>
-        /// Creates a CallbackFunction from a delegate.
-        /// </summary>
-        /// <param name="script">The script.</param>
-        /// <param name="del">The delegate.</param>
-        /// <param name="accessMode">The access mode.</param>
-        /// <returns></returns>
-        public static CallbackFunction FromDelegate(
-            Script script,
-            Delegate del,
-            InteropAccessMode accessMode = InteropAccessMode.Default
-        )
-        {
-            if (script == null)
-            {
-                throw new ArgumentNullException(nameof(script));
-            }
-
-            if (del == null)
-            {
-                throw new ArgumentNullException(nameof(del));
-            }
-
-            if (accessMode == InteropAccessMode.Default)
-            {
-                accessMode = DefaultAccessModeValue;
-            }
-
-#if NETFX_CORE
-            MethodMemberDescriptor descr = new MethodMemberDescriptor(
-                del.GetMethodInfo(),
-                accessMode
-            );
-#else
-            MethodMemberDescriptor descr = new(del.Method, accessMode);
-#endif
-            return descr.GetCallbackFunction(script, del.Target).BindToScript(script);
-        }
-
-        /// <summary>
-        /// Creates a CallbackFunction from a MethodInfo relative to a function.
-        /// </summary>
-        /// <param name="script">The script.</param>
-        /// <param name="mi">The MethodInfo object.</param>
-        /// <param name="obj">The object to which the function applies, or null for static methods.</param>
-        /// <param name="accessMode">The access mode.</param>
-        /// <returns></returns>
-        /// <exception cref="System.ArgumentException">The method is not static.</exception>
-        public static CallbackFunction FromMethodInfo(
-            Script script,
-            System.Reflection.MethodInfo mi,
-            object obj = null,
-            InteropAccessMode accessMode = InteropAccessMode.Default
-        )
-        {
-            if (script == null)
-            {
-                throw new ArgumentNullException(nameof(script));
-            }
-
-            if (mi == null)
-            {
-                throw new ArgumentNullException(nameof(mi));
-            }
-
-            if (accessMode == InteropAccessMode.Default)
-            {
-                accessMode = DefaultAccessModeValue;
-            }
-
-            MethodMemberDescriptor descr = new(mi, accessMode);
-            return descr.GetCallbackFunction(script, obj).BindToScript(script);
-        }
-
-        /// <summary>
         /// Gets or sets an object used as additional data to the callback function (available in the execution context).
         /// </summary>
         public object AdditionalData
@@ -1336,12 +1234,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public static bool CheckCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
-            return CheckLegacyCallbackSignature(mi, requirePublicVisibility)
-                || CheckArgumentViewCallbackSignature(mi, requirePublicVisibility)
-                || CheckArgumentViewNoContextCallbackSignature(mi, requirePublicVisibility);
+            return CheckLegacyCallbackSignature(mi, allowNonPublicVisibility)
+                || CheckArgumentViewCallbackSignature(mi, allowNonPublicVisibility)
+                || CheckArgumentViewNoContextCallbackSignature(mi, allowNonPublicVisibility);
         }
 
         /// <summary>
@@ -1349,12 +1247,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static bool CheckLegacyCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
             return CheckCallbackSignatureCore(
                 mi,
-                requirePublicVisibility,
+                allowNonPublicVisibility,
                 typeof(CallbackArguments)
             );
         }
@@ -1364,12 +1262,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static bool CheckArgumentViewCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
             return CheckCallbackSignatureCore(
                 mi,
-                requirePublicVisibility,
+                allowNonPublicVisibility,
                 typeof(CallbackArgumentsView)
             );
         }
@@ -1379,7 +1277,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static bool CheckArgumentViewNoContextCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
             if (mi == null)
@@ -1392,12 +1290,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return pi.Length == 1
                 && pi[0].ParameterType == typeof(CallbackArgumentsView)
                 && mi.ReturnType == typeof(LuaValue)
-                && (requirePublicVisibility || mi.IsPublic);
+                && (allowNonPublicVisibility || mi.IsPublic);
         }
 
         private static bool CheckCallbackSignatureCore(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility,
+            bool allowNonPublicVisibility,
             Type argumentsType
         )
         {
@@ -1413,7 +1311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && pi[0].ParameterType == typeof(ScriptExecutionContext)
                 && pi[1].ParameterType == argumentsType
                 && mi.ReturnType == typeof(LuaValue)
-                && (requirePublicVisibility || mi.IsPublic)
+                && (allowNonPublicVisibility || mi.IsPublic)
             );
         }
     }

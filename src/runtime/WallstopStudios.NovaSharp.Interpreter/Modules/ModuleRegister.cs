@@ -1148,7 +1148,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
             if (!string.IsNullOrEmpty(memberName))
             {
-                string normalized = DescriptorHelpers.NormalizeUppercaseRuns(memberName);
+                string normalized = InteropNaming.NormalizeUppercaseRuns(memberName);
                 AddNameVariant(buffer, ref count, normalized);
 
                 string lowerFirst = char.ToLowerInvariant(memberName[0]) + memberName.Substring(1);
@@ -1170,7 +1170,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
             if (!string.IsNullOrEmpty(explicitName) && explicitName != memberName)
             {
-                string normalizedExplicit = DescriptorHelpers.NormalizeUppercaseRuns(explicitName);
+                string normalizedExplicit = InteropNaming.NormalizeUppercaseRuns(explicitName);
                 AddNameVariant(buffer, ref count, normalizedExplicit);
 
                 string lowerFirstExplicit =

@@ -107,68 +107,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
     internal class StandardPlatformAccessor : PlatformAccessorBase
     {
         /// <summary>
-        /// Converts a Lua string access mode to a FileAccess enum
-        /// </summary>
-        /// <param name="mode">The mode.</param>
-        /// <returns></returns>
-        public static FileAccess ParseFileAccess(string mode)
-        {
-            string normalizedMode = NormalizeMode(mode);
-
-            if (normalizedMode == "r")
-            {
-                return FileAccess.Read;
-            }
-            else if (normalizedMode == "r+")
-            {
-                return FileAccess.ReadWrite;
-            }
-            else if (normalizedMode == "w")
-            {
-                return FileAccess.Write;
-            }
-            else if (normalizedMode == "w+")
-            {
-                return FileAccess.ReadWrite;
-            }
-            else
-            {
-                return FileAccess.ReadWrite;
-            }
-        }
-
-        /// <summary>
-        /// Converts a Lua string access mode to a ParseFileMode enum
-        /// </summary>
-        /// <param name="mode">The mode.</param>
-        /// <returns></returns>
-        public static FileMode ParseFileMode(string mode)
-        {
-            string normalizedMode = NormalizeMode(mode);
-
-            if (normalizedMode == "r")
-            {
-                return FileMode.Open;
-            }
-            else if (normalizedMode == "r+")
-            {
-                return FileMode.OpenOrCreate;
-            }
-            else if (normalizedMode == "w")
-            {
-                return FileMode.Create;
-            }
-            else if (normalizedMode == "w+")
-            {
-                return FileMode.Truncate;
-            }
-            else
-            {
-                return FileMode.Append;
-            }
-        }
-
-        /// <summary>
         /// A function used to open files in the 'io' module.
         /// Can have an invalid implementation if 'io' module is filtered out.
         /// It should return a correctly initialized Stream for the given file and access
@@ -185,12 +123,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
             string mode
         )
         {
-            return new FileStream(
-                filename,
-                ParseFileMode(mode),
-                ParseFileAccess(mode),
-                FileShare.ReadWrite | FileShare.Delete
-            );
+            return LuaFileOpenMode.Parse(mode).OpenStream(filename);
         }
 
         /// <summary>
@@ -336,32 +269,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Platforms
         public override string GetPlatformNamePrefix()
         {
             return "std";
-        }
-
-        private static string NormalizeMode(string mode)
-        {
-            if (mode == null)
-            {
-                throw new ArgumentNullException(nameof(mode));
-            }
-
-            if (mode.AsSpan().IndexOf("b", StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                return mode;
-            }
-
-            char[] buffer = new char[mode.Length];
-            int bufferIndex = 0;
-
-            foreach (char c in mode)
-            {
-                if (c != 'b' && c != 'B')
-                {
-                    buffer[bufferIndex++] = c;
-                }
-            }
-
-            return new string(buffer, 0, bufferIndex);
         }
     }
 #endif

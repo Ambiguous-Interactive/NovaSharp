@@ -72,7 +72,6 @@ If tests pass individually but fail together:
 ```csharp
 // Check for missing isolation attributes
 [Test]
-[UserDataIsolation]            // Missing this?
 [ScriptGlobalOptionsIsolation] // Missing this?
 [PlatformDetectorIsolation]    // Missing this?
 public async Task TheFailingTest(...)
@@ -81,7 +80,6 @@ public async Task TheFailingTest(...)
 Common isolation issues:
 
 - Global `Script.GlobalOptions` modifications
-- `UserData` type registrations persisting
 - Static state in production code
 - Console output capture conflicts
 

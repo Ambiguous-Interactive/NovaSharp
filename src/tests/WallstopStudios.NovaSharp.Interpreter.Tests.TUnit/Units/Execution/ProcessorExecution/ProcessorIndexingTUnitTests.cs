@@ -157,7 +157,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             }
         }
 
-        private sealed class PresenceAwareUserDataDescriptor : IUserDataDescriptorTryAccess
+        private sealed class PresenceAwareUserDataDescriptor : IUserDataDescriptor
         {
             public string Name => nameof(PresenceAwareUserDataDescriptor);
 

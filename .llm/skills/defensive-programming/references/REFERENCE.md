@@ -25,7 +25,7 @@ public LuaValue GetGlobal(string name)
 }
 
 // GOOD: Throw for truly exceptional/programmer errors
-public void RegisterType(Type type)
+public void BindType(Type type)
 {
     if (type == null)
     {

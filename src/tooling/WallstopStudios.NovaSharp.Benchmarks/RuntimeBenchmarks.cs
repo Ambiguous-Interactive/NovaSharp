@@ -7,6 +7,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
     using BenchmarkDotNet.Attributes;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modding;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
@@ -24,7 +25,6 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         private Script _script;
         private LuaValue _compiledEntry = LuaValue.Nil;
         private Func<double> _scenarioRunner;
-        private BenchmarkHost _host = new();
 
         /// <summary>
         /// Scenario that will be executed for the next benchmark iteration.
@@ -32,8 +32,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         [Params(
             nameof(RuntimeScenario.NumericLoops),
             nameof(RuntimeScenario.TableMutation),
-            nameof(RuntimeScenario.CoroutinePipeline),
-            nameof(RuntimeScenario.UserDataInterop)
+            nameof(RuntimeScenario.CoroutinePipeline)
         )]
         public string ScenarioName { get; set; } = nameof(RuntimeScenario.NumericLoops);
 
@@ -66,19 +65,8 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                 RuntimeScenario.NumericLoops => () => _script.CallValues(_compiledEntry).Number,
                 RuntimeScenario.TableMutation => RunTableScenario,
                 RuntimeScenario.CoroutinePipeline => RunCoroutineScenario,
-                RuntimeScenario.UserDataInterop => RunUserDataScenario,
                 _ => () => _script.CallValues(_compiledEntry).Number,
             };
-
-            if (
-                scenario == RuntimeScenario.UserDataInterop
-                && !UserData.IsTypeRegistered<BenchmarkHost>()
-            )
-            {
-                UserData.RegisterType<BenchmarkHost>();
-            }
-
-            _host = new BenchmarkHost();
         }
 
         /// <summary>
@@ -100,50 +88,6 @@ namespace WallstopStudios.NovaSharp.Benchmarks
 
         private double RunCoroutineScenario() =>
             _script.CallValues(_compiledEntry, LuaRuntimeSuites.CoroutineSteps).Number;
-
-        private double RunUserDataScenario()
-        {
-            _host.Reset();
-            return _script
-                .CallObjectArgumentsCore(_compiledEntry, _host, LuaRuntimeSuites.UserDataIterations)
-                .Number;
-        }
-    }
-
-    /// <summary>
-    /// Host object exposed to Lua scripts for the userdata interop scenario.
-    /// </summary>
-    internal sealed class BenchmarkHost
-    {
-        private double _store;
-
-        /// <summary>
-        /// Sums the provided operands and caches the intermediate result.
-        /// </summary>
-        /// <param name="left">Left operand.</param>
-        /// <param name="right">Right operand.</param>
-        /// <returns>Computed value used inside the scenario.</returns>
-        public double Accumulate(double left, double right)
-        {
-            double result = (left * 1.25) + (right * 0.75);
-            _store = result;
-            return result;
-        }
-
-        /// <summary>
-        /// Persists the supplied value in the backing store.
-        /// </summary>
-        public void Store(double value) => _store = value;
-
-        /// <summary>
-        /// Gets the most recently stored value.
-        /// </summary>
-        public double Stored => _store;
-
-        /// <summary>
-        /// Resets the backing store to zero.
-        /// </summary>
-        public void Reset() => _store = 0;
     }
 
     /// <summary>

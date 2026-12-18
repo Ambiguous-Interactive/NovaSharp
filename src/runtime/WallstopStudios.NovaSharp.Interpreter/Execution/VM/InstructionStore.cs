@@ -29,11 +29,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// Compilation appends instructions into fixed-size pages so a large chunk never copies the
     /// instructions already emitted. Before the first execution the store compacts those pages
     /// into one contiguous array, releasing the pages, so the dispatch loop fetches directly from
-    /// a single array. Appends after that grow the contiguous array. If growing that array fails,
-    /// the existing array becomes an immutable prefix and later instructions continue in pages,
-    /// keeping the whole-store fast path free of a range check. Refs returned by
-    /// <see cref="Append"/> remain valid for the lifetime of the chunk while it is still paged;
-    /// once compacted, callers must consume the ref before the next append.
+    /// a single array. Appends after that grow the contiguous array with bounded slack so the
+    /// dispatch loop keeps its one-array fetch while retained capacity stays within a small
+    /// fraction of the stream. If growing that array fails, the existing array becomes an
+    /// immutable prefix and later instructions continue in pages, keeping the whole-store fast
+    /// path free of a range check. Refs returned by <see cref="Append"/> remain valid for the
+    /// lifetime of the chunk while it is still paged; once compacted, callers must consume the ref
+    /// before the next append.
     /// </remarks>
     internal sealed class InstructionStore : IEnumerable<Instruction>
     {
@@ -50,6 +52,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal const int InitialPageDirectoryLength = 8;
 
         private const int PageMask = PageSize - 1;
+
+        /// <summary>
+        /// Divisor for post-execution flat growth slack: each growth adds at least one page and
+        /// otherwise at most one eighth of the current capacity, bounding retained flat slack
+        /// while keeping copy cost amortized constant per appended instruction.
+        /// </summary>
+        internal const int FlatGrowthSlackDivisor = 8;
 
         /// <summary>
         /// Instruction size in bytes: four ints plus four references.
@@ -251,7 +260,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int required = index + 1;
-                int capacity = flat.Length == 0 ? 16 : flat.Length * 2;
+                int slack =
+                    flat.Length == 0
+                        ? PageSize
+                        : Math.Max(PageSize, flat.Length / FlatGrowthSlackDivisor);
+                int capacity = flat.Length + slack;
                 if (capacity < required)
                 {
                     capacity = required;

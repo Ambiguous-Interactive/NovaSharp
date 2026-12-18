@@ -14,11 +14,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    [UserDataIsolation]
     internal sealed class DebugModuleTUnitTests
     {
         [global::TUnit.Core.Test]
@@ -695,9 +694,12 @@ return debug.getmetatable(target).marker, info.what
         public async Task SetUserValueThrowsForNonTableValue(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             LuaValue result = script.DoString(
                 @"
@@ -733,9 +735,12 @@ return debug.getmetatable(target).marker, info.what
         public async Task SetUserValueThrowsWhenNoValueProvided(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             LuaValue result = script.DoString(
                 @"
@@ -776,9 +781,12 @@ return debug.getmetatable(target).marker, info.what
         )
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             // In Lua 5.4+, getuservalue returns (value, hasValue) tuple
             LuaValue result = script.DoString(
@@ -804,9 +812,12 @@ return debug.getmetatable(target).marker, info.what
         )
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             // NovaSharp only supports slot 1; slot 2 should return nil, false
             LuaValue result = script.DoString(
@@ -938,9 +949,12 @@ return debug.getmetatable(target).marker, info.what
         public async Task SetUserValueLua54WithNParameterSlot1Works(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             LuaValue result = script.DoString(
                 @"
@@ -1003,9 +1017,12 @@ return debug.getmetatable(target).marker, info.what
         )
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             // NovaSharp only supports slot 1; slot 2 should return nil (fail)
             LuaValue result = script.DoString(
@@ -1034,9 +1051,12 @@ return debug.getmetatable(target).marker, info.what
         public async Task GetUserValueLua54DefaultNParameterIsOne(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             // Set a value, then get it without specifying n (should default to 1)
             LuaValue result = script.DoString(
@@ -1059,9 +1079,12 @@ return debug.getmetatable(target).marker, info.what
         public async Task GetUserValueLua53ReturnsOnlyOneValue(LuaCompatibilityVersion version)
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<DmTestUserDataClass>();
             DmTestUserDataClass obj = new();
-            script.Globals["ud"] = UserData.Create(obj);
+            script.Globals["ud"] = UserData.Create(
+                script,
+                obj,
+                new OpaqueUserDataDescriptor("DmTestUserDataClass", typeof(DmTestUserDataClass))
+            );
 
             // In Lua 5.1-5.3, getuservalue returns only one value
             LuaValue result = script.DoString(
@@ -2198,8 +2221,11 @@ return debug.getmetatable(target).marker, info.what
         )
         {
             Script script = CreateScriptWithVersion(version);
-            UserData.RegisterType<ThreadAwareUserData>();
-            script.Globals["hostEquality"] = UserData.Create(new ThreadAwareUserData());
+            script.Globals["hostEquality"] = UserData.Create(
+                script,
+                new ThreadAwareUserData(),
+                new ThreadAwareUserDataDescriptor()
+            );
             script.DoFile(
                 WallstopStudios
                     .NovaSharp.Tests.TestInfrastructure.LuaFixtures.LuaFixtureHelper.ForCallingTest<DebugModuleTUnitTests>()
@@ -3978,10 +4004,63 @@ return debug.getmetatable(target).marker, info.what
 
         private sealed class ThreadAwareUserData
         {
-            [NovaSharpUserDataMetamethod("__eq")]
             public static bool EqualToThread(LuaValue left, LuaValue right)
             {
                 return left.Type == DataType.Thread || right.Type == DataType.Thread;
+            }
+        }
+
+        private sealed class ThreadAwareUserDataDescriptor : IUserDataDescriptor
+        {
+            public string Name => "ThreadAwareUserData";
+
+            public Type Type => typeof(ThreadAwareUserData);
+
+            public bool TryIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                bool isDirectIndexing,
+                out LuaValue value
+            )
+            {
+                value = LuaValue.Nil;
+                return true;
+            }
+
+            public bool SetIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                LuaValue value,
+                bool isDirectIndexing
+            )
+            {
+                return false;
+            }
+
+            public string AsString(object obj)
+            {
+                return obj?.ToString();
+            }
+
+            public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
+            {
+                if (metaname == "__eq")
+                {
+                    value = LuaValue.NewCallback(script, (_, args) =>
+                        LuaValue.FromBoolean(ThreadAwareUserData.EqualToThread(args[0], args[1]))
+                    );
+                    return true;
+                }
+
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            public bool IsTypeCompatible(Type type, object obj)
+            {
+                return type != null && type.IsInstanceOfType(obj);
             }
         }
 

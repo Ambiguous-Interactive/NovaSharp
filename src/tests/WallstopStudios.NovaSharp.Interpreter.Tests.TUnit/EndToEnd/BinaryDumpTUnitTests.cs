@@ -221,7 +221,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             List<Table> captured = new();
             Script script = new(version, CoreModulePresets.Complete)
             {
-                Globals = { ["print"] = (Action<Table>)(captured.Add) },
+                Globals =
+                {
+                    ["print"] = LuaValue.NewCallback(
+                        (_, args) =>
+                        {
+                            captured.Add(args[0].Table);
+                            return LuaValue.Nil;
+                        }
+                    ),
+                },
             };
 
             script.DoString(

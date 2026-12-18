@@ -2759,7 +2759,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        private sealed class PresenceAwareMetamethodDescriptor : IUserDataDescriptorTryAccess
+        private sealed class PresenceAwareMetamethodDescriptor : IUserDataDescriptor
         {
             internal bool HandlesMetaIndex { get; set; }
 

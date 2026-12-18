@@ -20,13 +20,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    [UserDataIsolation]
     internal sealed class ClrToScriptConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
         public async Task TryObjectToTrivialDynValueCoversPrimitives()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
             Table table = new(script);
             table.Set(1, LuaValue.NewNumber(2));
@@ -81,7 +79,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task TryObjectToTrivialDynValueUsesCachedScalars()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
 
             LuaValue trueResult = ClrToScriptConversions
@@ -129,111 +126,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         }
 
         [global::TUnit.Core.Test]
-        public async Task TryObjectToSimpleDynValueUsesCustomConverters()
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                    registry.SetClrToScriptTryConversion<CustomValue>(
-                        (Script _, CustomValue value, out LuaValue converted) =>
-                        {
-                            if (value.Name == "nil")
-                            {
-                                converted = LuaValue.Nil;
-                                return true;
-                            }
-
-                            if (value.Name == "void")
-                            {
-                                converted = LuaValue.Void;
-                                return true;
-                            }
-
-                            if (value.Name == "decline")
-                            {
-                                converted = LuaValue.NewString("ignored");
-                                return false;
-                            }
-
-                            converted = LuaValue.NewString("converted");
-                            return true;
-                        }
-                    )
-            );
-            Script script = new();
-
-            bool handled = ClrToScriptConversions.TryObjectToSimpleDynValue(
-                script,
-                new CustomValue("converted"),
-                out LuaValue result
-            );
-            bool handledNil = ClrToScriptConversions.TryObjectToSimpleDynValue(
-                script,
-                new CustomValue("nil"),
-                out LuaValue nilResult
-            );
-            bool handledVoid = ClrToScriptConversions.TryObjectToSimpleDynValue(
-                script,
-                new CustomValue("void"),
-                out LuaValue voidResult
-            );
-            bool declined = ClrToScriptConversions.TryObjectToSimpleDynValue(
-                script,
-                new CustomValue("decline"),
-                out LuaValue declinedResult
-            );
-
-            await Assert.That(handled).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.String).IsEqualTo("converted").ConfigureAwait(false);
-            await Assert.That(handledNil).IsTrue().ConfigureAwait(false);
-            await Assert.That(nilResult.IsNil).IsTrue().ConfigureAwait(false);
-            await Assert.That(handledVoid).IsTrue().ConfigureAwait(false);
-            await Assert.That(voidResult.IsVoid()).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(ClrToScriptConversions.ObjectToDynValue(script, new CustomValue("nil")).IsNil)
-                .IsTrue()
-                .ConfigureAwait(false);
-            await Assert
-                .That(
-                    ClrToScriptConversions
-                        .ObjectToDynValue(script, new CustomValue("void"))
-                        .IsVoid()
-                )
-                .IsTrue()
-                .ConfigureAwait(false);
-            await Assert.That(declined).IsFalse().ConfigureAwait(false);
-            await Assert.That(declinedResult.IsNil).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(
-                    ClrToScriptConversions.TryObjectToSimpleDynValue(
-                        script,
-                        new CustomValue("decline")
-                    )
-                )
-                .IsNull()
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task TryObjectToSimpleDynValuePrefersPrimitiveCustomConverters()
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                    registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) =>
-                            LuaValue.NewString(FormattableString.Invariant($"custom:{value}"))
-                    )
-            );
-            Script script = new();
-
-            LuaValue result = ClrToScriptConversions.TryObjectToSimpleDynValue(script, 42).Value;
-
-            await Assert.That(result.String).IsEqualTo("custom:42").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task TryObjectToSimpleDynValueUsesCachedScalars()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
 
             LuaValue trueResult = ClrToScriptConversions
@@ -272,7 +166,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
             LuaCompatibilityVersion version
         )
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new(version);
             LuaValue closureValue = script.DoString("return function(a) return a end");
 
@@ -363,24 +256,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         }
 
         [global::TUnit.Core.Test]
-        public async Task ObjectToDynValueHandlesUserDataTypesEnumsAndDelegates()
+        public async Task ObjectToDynValueConvertsEnumsAndCallbackDelegates()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
-            using UserDataRegistrationScope registrationScope = RegisterSampleUserData();
             Script script = new();
-            SampleUserData instance = new();
-
-            LuaValue userData = ClrToScriptConversions.ObjectToDynValue(script, instance);
-            await Assert.That(userData.Type).IsEqualTo(DataType.UserData).ConfigureAwait(false);
-
-            LuaValue staticUserData = ClrToScriptConversions.ObjectToDynValue(
-                script,
-                typeof(SampleUserData)
-            );
-            await Assert
-                .That(staticUserData.Type)
-                .IsEqualTo(DataType.UserData)
-                .ConfigureAwait(false);
 
             LuaValue enumValue = ClrToScriptConversions.ObjectToDynValue(script, DayOfWeek.Friday);
             await Assert
@@ -388,7 +266,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
                 .IsEqualTo((double)DayOfWeek.Friday)
                 .ConfigureAwait(false);
 
-            Func<int> simpleDelegate = () => 5;
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> simpleDelegate =
+                StaticClrCallback;
             LuaValue delegateValue = ClrToScriptConversions.ObjectToDynValue(
                 script,
                 simpleDelegate
@@ -397,19 +276,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
                 .That(delegateValue.Type)
                 .IsEqualTo(DataType.ClrFunction)
                 .ConfigureAwait(false);
+        }
 
-            MethodInfo method = StaticClrCallbackMethodInfo;
-            LuaValue methodValue = ClrToScriptConversions.ObjectToDynValue(script, method);
-            await Assert
-                .That(methodValue.Type)
-                .IsEqualTo(DataType.ClrFunction)
-                .ConfigureAwait(false);
+        [global::TUnit.Core.Test]
+        public async Task ObjectToDynValueConvertsNonPublicLambdaDelegate()
+        {
+            Script script = new();
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback = (_, args) =>
+                LuaValue.NewNumber(args[0].Number * 2d);
+
+            LuaValue value = ClrToScriptConversions.ObjectToDynValue(script, callback);
+            LuaValue result = script.Call(callback, 21);
+
+            await Assert.That(value.Type).IsEqualTo(DataType.ClrFunction).ConfigureAwait(false);
+            await Assert.That(result.Number).IsEqualTo(42d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
         public async Task ObjectToDynValueConvertsCollectionsAndEnumerables()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
             List<int> list = new() { 1, 2 };
             Dictionary<string, int> dictionary = new(StringComparer.Ordinal) { ["key"] = 3 };
@@ -453,7 +338,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task ObjectToDynValueThrowsWhenConversionFails()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 ClrToScriptConversions.ObjectToDynValue(script, new object())
@@ -468,7 +352,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task ObjectToDynValueUsesCallbackFunction()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
             CallbackFunction function = new((_, _) => LuaValue.NewNumber(7));
 
@@ -485,7 +368,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task TryObjectToTrivialDynValuePreservesIntegerSubtype()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
 
             // Test various integer types
@@ -523,7 +405,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task TryObjectToTrivialDynValuePreservesFloatSubtype()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
 
             // Test float types - should NOT be integers
@@ -546,7 +427,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task TryObjectToSimpleDynValuePreservesIntegerSubtype()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
 
             // Large integer beyond double precision
@@ -563,7 +443,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         [global::TUnit.Core.Test]
         public async Task ObjectToDynValuePreservesIntegerSubtype()
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear();
             Script script = new();
 
             // Large integer beyond double precision
@@ -583,32 +462,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
             await Assert.That(intResult.LuaNumber.AsInteger).IsEqualTo(42L).ConfigureAwait(false);
         }
 
-        public static LuaValue StaticClrCallback(ScriptExecutionContext ctx, CallbackArguments args)
-        {
-            return LuaValue.NewNumber(42);
-        }
-
-        private static readonly MethodInfo StaticClrCallbackMethodInfo = (
-            (Func<ScriptExecutionContext, CallbackArguments, LuaValue>)StaticClrCallback
-        ).Method;
-
-        private static UserDataRegistrationScope RegisterSampleUserData()
-        {
-            UserDataRegistrationScope scope = UserDataRegistrationScope.Track<SampleUserData>(
-                ensureUnregistered: true
-            );
-            scope.RegisterType<SampleUserData>();
-            return scope;
-        }
-
         private static IEnumerable<string> YieldStrings()
         {
             yield return "a";
             yield return "b";
         }
 
-        private sealed class SampleUserData { }
-
-        private sealed record CustomValue(string Name);
+        public static LuaValue StaticClrCallback(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            return LuaValue.NewNumber(5);
+        }
     }
 }

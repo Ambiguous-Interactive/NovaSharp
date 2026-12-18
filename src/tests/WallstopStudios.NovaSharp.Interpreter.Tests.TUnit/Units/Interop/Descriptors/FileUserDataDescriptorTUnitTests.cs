@@ -259,10 +259,6 @@ end
                 .That(handle.UserData.Descriptor)
                 .IsSameReferenceAs(FileUserDataDescriptor.Instance)
                 .ConfigureAwait(false);
-            await Assert
-                .That(UserData.IsTypeRegistered<FileUserDataBase>())
-                .IsFalse()
-                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

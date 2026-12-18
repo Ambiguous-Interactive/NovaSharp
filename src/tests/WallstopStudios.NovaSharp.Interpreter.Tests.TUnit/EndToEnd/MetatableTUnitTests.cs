@@ -14,7 +14,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    [UserDataIsolation]
     internal sealed class MetatableTUnitTests
     {
         // Lua 5.2 introduced __ipairs, which the stock Lua 5.3 build retains.
@@ -226,35 +225,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             {
                 return _value;
             }
-        }
-
-        [global::TUnit.Core.Test]
-        [AllLuaVersions]
-        public async Task MetatableExtensibleObjectSample(LuaCompatibilityVersion version)
-        {
-            string script =
-                @"
-                extensibleObjectMeta = {
-                    __index = function(t, name)
-                        local obj = rawget(t, 'wrappedobj');
-                        if (obj) then return obj[name]; end
-                    end
-                }
-                myobj = { wrappedobj = o };
-                setmetatable(myobj, extensibleObjectMeta);
-                function myobj.extended()
-                    return 12;
-                end
-                return myobj.extended() * myobj.getSomething();
-                ";
-
-            Script scriptHost = new Script(version, CoreModulePresets.Complete);
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<MyObject>(ensureUnregistered: true);
-            registrationScope.RegisterType<MyObject>();
-            scriptHost.Globals["o"] = new MyObject();
-            LuaValue result = scriptHost.DoString(script);
-            await EndToEndDynValueAssert.ExpectAsync(result, 120).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

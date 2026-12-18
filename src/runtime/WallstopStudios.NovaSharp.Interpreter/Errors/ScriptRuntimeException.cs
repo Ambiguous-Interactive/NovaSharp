@@ -5,7 +5,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
     using System.Collections.Generic;
     using System.Globalization;
     using global::NovaSharp;
-    using Interop.BasicDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
@@ -896,53 +895,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Errors
             {
                 return new ScriptRuntimeException("attempt to call a {0} value", functype);
             }
-        }
-
-        /// <summary>
-        /// Creates a ScriptRuntimeException with a predefined error message specifying that
-        /// an attempt to access a non-static member from a static userdata was made
-        /// </summary>
-        /// <param name="desc">The member descriptor.</param>
-        public static ScriptRuntimeException AccessInstanceMemberOnStatics(IMemberDescriptor desc)
-        {
-            if (desc == null)
-            {
-                throw new ArgumentNullException(nameof(desc));
-            }
-
-            return new ScriptRuntimeException(
-                "attempt to access instance member {0} from a static userdata",
-                desc.Name
-            );
-        }
-
-        /// <summary>
-        /// Creates a ScriptRuntimeException with a predefined error message specifying that
-        /// an attempt to access a non-static member from a static userdata was made
-        /// </summary>
-        /// <param name="typeDescr">The type descriptor.</param>
-        /// <param name="desc">The member descriptor.</param>
-        /// <returns></returns>
-        public static ScriptRuntimeException AccessInstanceMemberOnStatics(
-            IUserDataDescriptor typeDescr,
-            IMemberDescriptor desc
-        )
-        {
-            if (typeDescr == null)
-            {
-                throw new ArgumentNullException(nameof(typeDescr));
-            }
-
-            if (desc == null)
-            {
-                throw new ArgumentNullException(nameof(desc));
-            }
-
-            return new ScriptRuntimeException(
-                "attempt to access instance member {0}.{1} from a static userdata",
-                typeDescr.Name,
-                desc.Name
-            );
         }
 
         /// <summary>

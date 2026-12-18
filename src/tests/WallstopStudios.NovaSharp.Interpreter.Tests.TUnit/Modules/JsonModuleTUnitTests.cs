@@ -12,7 +12,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Serialization.Json;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    [UserDataIsolation]
     internal sealed class JsonModuleTUnitTests
     {
         [Test]

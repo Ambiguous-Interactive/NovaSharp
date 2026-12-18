@@ -10,9 +10,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
     /// Regression tests for VM correctness and state protection.
@@ -196,16 +195,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         /// Verifies that userdata keys snapshot CLR object hashes before insertion.
         /// </summary>
         [Test]
-        [UserDataIsolation]
         public async Task TableKeySafetySnapshotsMutableUserDataHashes()
         {
-            UserData.RegisterType<MutableHashUserDataKey>();
-
             Script script = new();
             Table table = new(script);
             MutableHashUserDataKey hostKey = new(11);
-            bool created = UserData.TryCreate(hostKey, out LuaValue key);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue key = UserData.Create(
+                hostKey,
+                new OpaqueUserDataDescriptor("key", typeof(MutableHashUserDataKey))
+            );
 
             table.Set(key, LuaValue.NewString("userdata"));
             hostKey.Hash = 23;
@@ -219,21 +217,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         /// Verifies that UserData hash codes don't all collide.
         /// </summary>
         [Test]
-        [UserDataIsolation]
         public async Task UserDataHashCodesAreDifferent()
         {
-            // Register System.Object for UserData
-            UserData.RegisterType<TestUserDataObject1>();
-            UserData.RegisterType<TestUserDataObject2>();
-
             // Create two different UserData objects
             TestUserDataObject1 obj1 = new();
             TestUserDataObject2 obj2 = new();
 
-            bool createdFirst = UserData.TryCreate(obj1, out LuaValue ud1);
-            bool createdSecond = UserData.TryCreate(obj2, out LuaValue ud2);
-            await Assert.That(createdFirst).IsTrue().ConfigureAwait(false);
-            await Assert.That(createdSecond).IsTrue().ConfigureAwait(false);
+            LuaValue ud1 = UserData.Create(
+                obj1,
+                new OpaqueUserDataDescriptor("one", typeof(TestUserDataObject1))
+            );
+            LuaValue ud2 = UserData.Create(
+                obj2,
+                new OpaqueUserDataDescriptor("two", typeof(TestUserDataObject2))
+            );
 
             // Verify they are UserData type
             await Assert.That(ud1.Type).IsEqualTo(DataType.UserData).ConfigureAwait(false);

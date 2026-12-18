@@ -311,28 +311,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             LuaValue result = coroutine.Coroutine.Resume(40, 2);
 
             await Assert.That(result.Number).IsEqualTo(42d);
-
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                {
-                    registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) =>
-                            LuaValue.NewString(FormattableString.Invariant($"custom-int:{value}"))
-                    );
-                    registry.SetClrToScriptCustomConversion<string>(
-                        (_, value) => LuaValue.NewString("custom-string:" + value)
-                    );
-                }
-            );
-            LuaValue identity = script.DoString("return function(value) return value end");
-            LuaValue integerCoroutine = script.CreateCoroutineValue(identity);
-            LuaValue stringCoroutine = script.CreateCoroutineValue(identity);
-
-            LuaValue convertedInteger = integerCoroutine.Coroutine.Resume(42);
-            LuaValue convertedString = stringCoroutine.Coroutine.Resume("value");
-
-            await Assert.That(convertedInteger.String).IsEqualTo("custom-int:42");
-            await Assert.That(convertedString.String).IsEqualTo("custom-string:value");
         }
 
         [global::TUnit.Core.Test]

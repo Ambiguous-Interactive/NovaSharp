@@ -112,12 +112,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(captured).IsNotNull().ConfigureAwait(false);
             await Assert.That(captured!.IsMethodCall).IsFalse().ConfigureAwait(false);
 
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<SampleUserData>(ensureUnregistered: true);
-            registrationScope.RegisterType<SampleUserData>();
-
-            bool created = UserData.TryCreate(new SampleUserData(), out LuaValue userData);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue userData = UserData.Create(
+                script,
+                new SampleUserData(),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
             List<LuaValue> userDataArgs = new() { userData };
 
             function.Invoke(context, userDataArgs, isMethodCall: true);
@@ -150,12 +149,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             function.Invoke(context, nonUserData, isMethodCall: true);
             await Assert.That(capturedIsMethodCall).IsFalse().ConfigureAwait(false);
 
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<SampleUserData>(ensureUnregistered: true);
-            registrationScope.RegisterType<SampleUserData>();
-
-            bool created = UserData.TryCreate(new SampleUserData(), out LuaValue userData);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue userData = UserData.Create(
+                script,
+                new SampleUserData(),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
             List<LuaValue> userDataArgs = new() { userData };
 
             function.Invoke(context, userDataArgs, isMethodCall: true);
@@ -196,12 +194,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             function.Invoke(script, nonUserData, isMethodCall: true);
             await Assert.That(capturedIsMethodCall).IsFalse().ConfigureAwait(false);
 
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<SampleUserData>(ensureUnregistered: true);
-            registrationScope.RegisterType<SampleUserData>();
-
-            bool created = UserData.TryCreate(new SampleUserData(), out LuaValue userData);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue userData = UserData.Create(
+                script,
+                new SampleUserData(),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
             List<LuaValue> userDataArgs = new() { userData };
 
             function.Invoke(script, userDataArgs, isMethodCall: true);
@@ -281,96 +278,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             script.CallValues(LuaValue.NewCallback(function), default(LuaValue));
 
             await Assert.That(capturedType).IsEqualTo(DataType.Nil).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DefaultAccessModeRejectsUnsupportedValues()
-        {
-            using StaticValueScope<InteropAccessMode> modeScope =
-                StaticValueScope<InteropAccessMode>.Capture(
-                    () => CallbackFunction.DefaultAccessMode,
-                    value => CallbackFunction.DefaultAccessMode = value
-                );
-
-            ArgumentException defaultException = Assert.Throws<ArgumentException>(() =>
-                CallbackFunction.DefaultAccessMode = InteropAccessMode.Default
-            );
-            ArgumentException hideMembers = Assert.Throws<ArgumentException>(() =>
-                CallbackFunction.DefaultAccessMode = InteropAccessMode.HideMembers
-            );
-            ArgumentException backgroundOptimized = Assert.Throws<ArgumentException>(() =>
-                CallbackFunction.DefaultAccessMode = InteropAccessMode.BackgroundOptimized
-            );
-
-            await Assert.That(defaultException).IsNotNull().ConfigureAwait(false);
-            await Assert.That(hideMembers).IsNotNull().ConfigureAwait(false);
-            await Assert.That(backgroundOptimized).IsNotNull().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task FromDelegateUsesConfiguredDefaultAccessMode()
-        {
-            Script script = new();
-            using StaticValueScope<InteropAccessMode> modeScope =
-                StaticValueScope<InteropAccessMode>.Override(
-                    () => CallbackFunction.DefaultAccessMode,
-                    value => CallbackFunction.DefaultAccessMode = value,
-                    InteropAccessMode.Reflection
-                );
-
-            CallbackFunction function = CallbackFunction.FromDelegate(
-                script,
-                new Func<int, int>(SampleUserData.AddOne)
-            );
-
-            ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
-            List<LuaValue> args = new() { LuaValue.NewNumber(41) };
-
-            LuaValue result = function.Invoke(context, args);
-            await Assert.That(result.Number).IsEqualTo(42d).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task FromDelegateThrowsWhenScriptIsNull()
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                CallbackFunction.FromDelegate(null, new Func<int, int>(SampleUserData.AddOne))
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("script").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task FromDelegateThrowsWhenDelegateIsNull()
-        {
-            Script script = new();
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                CallbackFunction.FromDelegate(script, null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("del").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task FromMethodInfoThrowsWhenScriptIsNull()
-        {
-            MethodInfo method = SampleUserData.GetPublicCallbackMethod();
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                CallbackFunction.FromMethodInfo(null, method)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("script").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task FromMethodInfoThrowsWhenMethodInfoIsNull()
-        {
-            Script script = new();
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                CallbackFunction.FromMethodInfo(script, null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("mi").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

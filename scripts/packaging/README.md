@@ -146,12 +146,15 @@ Project-specific metadata (Description, PackageId) is in each `.csproj` file.
 
 When using NovaSharp in IL2CPP builds:
 
-1. **Reflection**: NovaSharp uses reflection for CLR interop. Use `[Preserve]` attributes or link.xml to prevent stripping.
-
-1. **AOT Compilation**: Pre-register types that will be used with Lua:
+1. **Reflection-free interop**: Bind CLR types with the `[LuaObject]` source generator rather than runtime reflection descriptors. The generator emits direct dispatch, so no reflection metadata or `[Preserve]` attributes are required for bound types.
 
    ```csharp
-   UserData.RegisterType<MyGameClass>();
+   [LuaObject]
+   internal sealed partial class MyGameClass
+   {
+       [LuaMember]
+       public int Value { get; set; }
+   }
    ```
 
 1. **Sandboxing**: The sandbox features (instruction limits, memory tracking) work in IL2CPP builds.

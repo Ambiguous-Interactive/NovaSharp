@@ -55,18 +55,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
             LuaCompatibilityVersion version
         )
         {
-            Script script = new(version)
-            {
-                Globals =
-                {
-                    ["sum"] = (Func<IDictionary<string, int>, int>)(dict => dict["x"] + dict["y"]),
-                },
-            };
+            Script script = new(version);
+            LuaValue tableValue = script.DoString("return { x = 10, y = 32 }");
 
-            LuaValue result = script.DoString("return sum({ x = 10, y = 32 })");
+            IDictionary<string, int> dictionary = tableValue.Read<IDictionary<string, int>>();
+            bool tried = tableValue.TryRead(out IDictionary<string, int> secondDictionary);
 
-            await Assert.That(result.Type).IsEqualTo(DataType.Number).ConfigureAwait(false);
-            await Assert.That(result.Number).IsEqualTo(42).ConfigureAwait(false);
+            await Assert
+                .That(dictionary["x"] + dictionary["y"])
+                .IsEqualTo(42)
+                .ConfigureAwait(false);
+            await Assert.That(tried).IsTrue().ConfigureAwait(false);
+            await Assert.That(secondDictionary["y"]).IsEqualTo(32).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -82,29 +82,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
                     ["role"] = "tester",
                 }
             );
-            script.Globals["payload"] = payload;
-            script.Globals["echo"] =
-                (Func<IDictionary<string, string>, IDictionary<string, string>>)(
-                    dict =>
-                    {
-                        dict["role"] = dict["role"].ToUpperInvariant();
-                        return dict;
-                    }
-                );
 
-            LuaValue mutated = script.DoString("return echo(payload)");
-            LuaValue tableAfterCall = LuaValue.FromObject(
-                script,
-                mutated.ToObject<IDictionary<string, string>>()
-            );
+            IDictionary<string, string> roundTrip = payload.Read<IDictionary<string, string>>();
+            roundTrip["role"] = roundTrip["role"].ToUpperInvariant();
+            LuaValue tableAfterCall = LuaValue.FromObject(script, roundTrip);
 
             await Assert
-                .That(mutated.Table.Get("name").String)
+                .That(tableAfterCall.Table.Get("name").String)
                 .IsEqualTo("nova")
-                .ConfigureAwait(false);
-            await Assert
-                .That(mutated.Table.Get("role").String)
-                .IsEqualTo("TESTER")
                 .ConfigureAwait(false);
             await Assert
                 .That(tableAfterCall.Table.Get("role").String)

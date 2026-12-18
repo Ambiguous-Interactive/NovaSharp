@@ -75,7 +75,6 @@ ______________________________________________________________________
 ## Isolation Attributes
 
 ```csharp
-[UserDataIsolation]            // Isolates UserData registry
 [ScriptGlobalOptionsIsolation] // Isolates global Script options
 [PlatformDetectorIsolation]    // Isolates platform detection
 ```

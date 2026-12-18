@@ -1,6 +1,6 @@
 ---
 name: clr-interop
-description: "Implement and verify NovaSharp C# and Lua interoperability through UserData, descriptors, registration, conversions, and calls. Use when exposing C# to Lua or calling Lua from C#."
+description: "Implement and verify NovaSharp C# and Lua interoperability through source-generated [LuaObject] bindings, LuaEngine callbacks, LuaValue conversions, and calls. Use when exposing C# to Lua or calling Lua from C#."
 metadata:
   category: lua
   priority: reference
@@ -14,107 +14,79 @@ ______________________________________________________________________
 
 ## Overview
 
-NovaSharp allows seamless interop between C# and Lua through the `UserData` system.
+NovaSharp binds C# types to Lua through the `[LuaObject]` source generator.
+Runtime reflection descriptors, `UserData.RegisterType`, custom converter
+registries, and registration policies were removed in
+[#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
+Host code uses the `NovaSharp` facade (`LuaEngine`, `LuaValue`, `LuaTable`,
+`LuaFunction`, `LuaCoroutine`, `LuaCallback`).
 
-**Key namespaces**: `NovaSharp` for the public value facade and `WallstopStudios.NovaSharp.Interpreter.Interop` for userdata registration.
-
-______________________________________________________________________
-
-## Registering C# Types
-
-### Basic registration
-
-```csharp
-// Register a type before using it in Lua
-UserData.RegisterType<MyClass>();
-
-// Or with specific access mode
-UserData.RegisterType<MyClass>(InteropAccessMode.LazyOptimized);
-```
-
-### Access modes
-
-| Mode                  | Description                 | Use Case                |
-| --------------------- | --------------------------- | ----------------------- |
-| `Reflection`          | Pure reflection, no caching | Debugging, rare types   |
-| `LazyOptimized`       | Lazy compilation + caching  | **Recommended default** |
-| `Preoptimized`        | Eager compilation           | Hot paths, known types  |
-| `BackgroundOptimized` | Background compilation      | Large type sets         |
+**Key namespaces**: `NovaSharp` for the public API. The
+`WallstopStudios.NovaSharp.Interpreter.*` namespaces are internal runtime
+implementation reached by repository tooling and tests through
+`InternalsVisibleTo`.
 
 ______________________________________________________________________
 
-## Exposing Types to Lua
+## Binding C# types
 
-### Simple class
+### Generated bindings
+
+Mark a partial type with `[LuaObject]` and its members with `[LuaMember]` or
+`[LuaMetamethod]`. The generator emits direct, reflection-free dispatch and
+implements `ILuaObject` explicitly.
 
 ```csharp
-public class Player
+using LuaEngine lua = LuaEngine.Create();
+lua.Globals.Set("player", lua.CreateObject(new Player { Health = 100 }));
+lua.Run("return player:damage(25)");
+
+[LuaObject("player")]
+internal sealed partial class Player
 {
-    public string Name { get; set; }
+    [LuaMember("health")]
     public int Health { get; set; }
 
-    public void TakeDamage(int amount)
-    {
-        Health -= amount;
-    }
+    [LuaMember("damage")]
+    public int Damage(int amount) => Health -= amount;
 }
-
-// Registration
-UserData.RegisterType<Player>();
-
-// Usage in script
-Script script = new Script();
-script.Globals["Player"] = typeof(Player);
-script.DoString(@"
-    local p = Player()
-    p.Name = 'Hero'
-    p.Health = 100
-    p:TakeDamage(25)
-    print(p.Health)  -- 75
-");
 ```
 
-### Passing instances
+### Callbacks
+
+Register host callbacks with the facade:
 
 ```csharp
-Player player = new Player { Name = "Hero", Health = 100 };
-script.Globals["player"] = player;
-script.DoString("player:TakeDamage(10)");
-// player.Health is now 90
+lua.Globals.Set(
+    "log",
+    lua.CreateCallback((context, args) => LuaValue.FromString(args[0].String))
+);
+
+LuaValue value = lua.Run("return log('hello')");
 ```
+
+Runtime-owned userdata (file handles, debug upvalue identifiers, dynamic
+expressions, JSON null, enumerable wrappers) is created by the runtime itself.
+Host code cannot register new reflection descriptors.
 
 ______________________________________________________________________
 
-## Controlling Visibility
+## Controlling visibility
 
-### Using attributes
+Use generator attributes:
 
-```csharp
-public class GameConfig
-{
-    // Visible to Lua (default for public members)
-    public int MaxPlayers { get; set; }
+| Attribute         | Purpose                           |
+| ----------------- | --------------------------------- |
+| `[LuaObject]`     | Bind a partial type               |
+| `[LuaMember]`     | Bind a method, property, or field |
+| `[LuaMetamethod]` | Bind a Lua metamethod             |
+| `[LuaIgnore]`     | Exclude a member from binding     |
 
-    // Hidden from Lua
-    [NovaSharpHidden]
-    public string InternalSecret { get; set; }
-
-    // Visible with different name
-    [NovaSharpUserDataMetamethod("__tostring")]
-    public string ToLuaString() => $"GameConfig({MaxPlayers})";
-}
-```
-
-### Attribute reference
-
-| Attribute                                 | Purpose                     |
-| ----------------------------------------- | --------------------------- |
-| `[NovaSharpHidden]`                       | Hide member from Lua        |
-| `[NovaSharpVisible(true/false)]`          | Explicit visibility control |
-| `[NovaSharpUserDataMetamethod("__name")]` | Expose as metamethod        |
+See [Host API](../../../docs/HostApi.md) for the bindable-shape rules.
 
 ______________________________________________________________________
 
 ## Additional guidance
 
-Read [the detailed reference](references/REFERENCE.md) for Calling Lua from C#, Working with Tables, LuaValue Conversions, Best Practices, and later sections.
+Read [the detailed reference](references/REFERENCE.md) for calling Lua from C#,
+working with tables, `LuaValue` conversions, and best practices.

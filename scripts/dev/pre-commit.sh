@@ -792,11 +792,6 @@ check_test_lint() {
     lint_failed=1
   fi
 
-  # Check for userdata scope violations
-  if ! run_python scripts/lint/check-userdata-scope-usage.py; then
-    lint_failed=1
-  fi
-
   # Check for console capture violations
   if ! run_python scripts/lint/check-console-capture-semaphore.py; then
     lint_failed=1

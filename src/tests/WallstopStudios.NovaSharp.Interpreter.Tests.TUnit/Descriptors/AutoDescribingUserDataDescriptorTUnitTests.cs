@@ -149,7 +149,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Descriptors
             await Assert.That(descriptor.IsTypeCompatible(typeof(string), 5)).IsFalse();
         }
 
-        private sealed class SampleUserData : IUserDataTypeTryAccess
+        private sealed class SampleUserData : IUserDataType
         {
             internal int IndexInvocations { get; private set; }
 
