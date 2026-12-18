@@ -338,6 +338,16 @@ for name, url in urls.items():
     token = "GITHUB_PERSONAL_ACCESS_TOKEN" if name == "github-mcp-server" else "ZAI_API_KEY"
     assert server["headers"]["Authorization"] == f"Bearer {{env:{token}}}"
 assert opencode["mcp"]["github-mcp-server"]["headers"]["X-MCP-Readonly"] == "true"
+assert opencode["model"] == "deepseek-coding-plan/deepseek-flash"
+zai_provider = opencode["providers"]["zai-coding-plan"]
+assert zai_provider["settings"] == {"timeout": 300000, "chunkTimeout": 45000}
+deepseek_provider = opencode["providers"]["deepseek-coding-plan"]
+assert deepseek_provider["env"] == ["DEEPSEEK_CODING_PLAN_API_KEY"]
+assert deepseek_provider["package"] == "@opencode/ai/providers/openai-compatible"
+assert deepseek_provider["settings"]["baseURL"] == "https://api.deepseekv4pro.com/v1"
+assert deepseek_provider["settings"]["apiKey"] == "{env:DEEPSEEK_CODING_PLAN_API_KEY}"
+assert "deepseek-flash" in deepseek_provider["models"]
+assert "DEEPSEEK_CODING_PLAN_API_KEY=" in (root / ".env.local.example").read_text().splitlines()
 
 with (root / ".codex/config.toml").open("rb") as stream:
     codex_config = tomllib.load(stream)
@@ -476,7 +486,7 @@ fi
 [ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env")" = 'ZAI_API_KEY=zai-test' ] \
     || fail "symlinked source changed the last published MCP environment"
 rm -f -- "${preflight_workspace}/.env.local"
-printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\r\nZAI_API_KEY=zai-test\r\nUNRELATED_SECRET=must-not-propagate\r\n' \
+printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\r\nZAI_API_KEY=zai-test\r\nDEEPSEEK_CODING_PLAN_API_KEY=deepseek-test\r\nUNRELATED_SECRET=must-not-propagate\r\n' \
     >"${preflight_workspace}/.env.local"
 chmod 644 "${preflight_workspace}/.env.local"
 credential_probe_bin="${test_root}/credential-probe-bin"
@@ -484,7 +494,7 @@ mkdir -p "${credential_probe_bin}"
 cat >"${credential_probe_bin}/sed" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-[ -z "${github_token:-}" ] && [ -z "${zai_token:-}" ] && [ -z "${value:-}" ] || exit 97
+[ -z "${github_token:-}" ] && [ -z "${zai_token:-}" ] && [ -z "${deepseek_token:-}" ] && [ -z "${value:-}" ] || exit 97
 [ -f "${NOVA_TEST_PREVIOUS_MCP_ENV:?}" ] || exit 98
 exec /bin/sed "$@"
 STUB
@@ -492,9 +502,9 @@ chmod 755 "${credential_probe_bin}/sed"
 printf 'ZAI_API_KEY=previous-key\n' >"${preflight_workspace}/.devcontainer/.mcp.env"
 PATH="${credential_probe_bin}:${PATH}" \
 NOVA_TEST_PREVIOUS_MCP_ENV="${preflight_workspace}/.devcontainer/.mcp.env" \
-github_token=ambient zai_token=ambient value=ambient \
+github_token=ambient zai_token=ambient deepseek_token=ambient value=ambient \
     bash -x "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-trace.log" 2>&1
-if grep -Eq 'github-test|zai-test|must-not-propagate' "${test_root}/preflight-trace.log"; then
+if grep -Eq 'github-test|zai-test|deepseek-test|must-not-propagate' "${test_root}/preflight-trace.log"; then
     fail "MCP credential preflight leaked a secret to shell tracing"
 fi
 cp "${preflight_workspace}/.devcontainer/.mcp.env" "${test_root}/previous-mcp.env"
@@ -502,13 +512,16 @@ cp "${preflight_workspace}/.devcontainer/.mcp.env" "${test_root}/previous-mcp.en
     || fail "MCP credential preflight did not restrict .env.local permissions"
 [ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
     || fail "generated MCP environment permissions are not 600"
-[ "$(wc -l <"${preflight_workspace}/.devcontainer/.mcp.env")" = "2" ] \
+[ "$(wc -l <"${preflight_workspace}/.devcontainer/.mcp.env")" = "3" ] \
     || fail "generated MCP environment contains unexpected assignments"
 grep -Fxq 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test' \
     "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "generated MCP environment omitted the GitHub credential"
 grep -Fxq 'ZAI_API_KEY=zai-test' "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "generated MCP environment omitted the Z.ai credential"
+grep -Fxq 'DEEPSEEK_CODING_PLAN_API_KEY=deepseek-test' \
+    "${preflight_workspace}/.devcontainer/.mcp.env" \
+    || fail "generated MCP environment omitted the DeepSeek credential"
 if grep -Fq 'must-not-propagate' "${preflight_workspace}/.devcontainer/.mcp.env"; then
     fail "generated MCP environment propagated an unrelated secret"
 fi
@@ -523,7 +536,7 @@ if grep -Fq 'zai-test' "${test_root}/preflight-duplicate.log"; then
 fi
 cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "invalid source changed the last published MCP environment"
-printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
+printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\nDEEPSEEK_CODING_PLAN_API_KEY=deepseek-test\n' \
     >"${preflight_workspace}/.env.local"
 preflight_bin="${test_root}/preflight-bin"
 mkdir -p "${preflight_bin}"

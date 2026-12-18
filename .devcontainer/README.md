@@ -74,7 +74,7 @@ rebuilding. A checkout can start without `.env.local`:
 
 ```bash
 [ -e .env.local ] || cp .env.local.example .env.local
-# Add or update ZAI_API_KEY and GITHUB_PERSONAL_ACCESS_TOKEN.
+# Add or update ZAI_API_KEY, GITHUB_PERSONAL_ACCESS_TOKEN, or DEEPSEEK_CODING_PLAN_API_KEY.
 codex-zai
 claude-zai
 ```
@@ -219,8 +219,12 @@ the official dispatcher pattern under `/etc/NetworkManager/dispatcher.d`. Route
 metrics alone select a preferred default route but do not remove same-subnet ARP
 ambiguity.
 
-The repository's Z.ai OpenCode provider also sets a five-minute per-attempt
-request timeout and a 45-second streamed-chunk timeout in `opencode.json`.
+The repository's OpenCode configuration defines the Z.ai provider and the
+DeepSeek Coding Plan provider in `opencode.json`. The Z.ai provider sets a
+five-minute per-attempt request timeout and a 45-second streamed-chunk timeout;
+the DeepSeek provider reads `DEEPSEEK_CODING_PLAN_API_KEY` from the container
+environment and selects `deepseek-coding-plan/deepseek-flash` as the default
+model.
 `.opencode/plugins/bounded-network-retries.js` stops network retries after the
 third failed attempt or two minutes after the first retry begins, whichever
 happens first. These are containment, not a substitute for fixing the host: they
@@ -275,7 +279,7 @@ Nanocoder receives the catalog's absolute path, so launching it below the
 repository root still discovers every server.
 
 No credential is committed or stored in an image layer. Before container
-creation, the host preflight reads only the two allowlisted values from the
+creation, the host preflight reads only the three allowlisted values from the
 ignored `.env.local` and atomically publishes an ignored Docker env file.
 The preflight restricts access to both files with an owner-only Windows ACL on
 Windows drives and mode `0600` on POSIX filesystems. Each credential is optional.
@@ -286,7 +290,7 @@ or `devcontainer up --workspace-folder . --remove-existing-container`.
 
 ```bash
 [ -e .env.local ] || cp .env.local.example .env.local
-# Add or update GITHUB_PERSONAL_ACCESS_TOKEN and ZAI_API_KEY, then:
+# Add or update GITHUB_PERSONAL_ACCESS_TOKEN, ZAI_API_KEY, or DEEPSEEK_CODING_PLAN_API_KEY, then:
 code .
 # Select “Dev Containers: Rebuild Container” if one already exists.
 ```

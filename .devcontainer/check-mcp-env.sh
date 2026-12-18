@@ -71,16 +71,17 @@ if [ -n "${windows_path_tool}" ]; then
         || fail "Could not protect Windows MCP credential paths."
 fi
 
-unset github_token zai_token value
+unset github_token zai_token deepseek_token value
 github_token=""
 zai_token=""
+deepseek_token=""
 if [ -e "${env_file}" ]; then
     [ -f "${env_file}" ] || fail ".env.local must be a regular file."
     if [ -z "${windows_path_tool}" ]; then
         protect_posix_file "${env_file}"
     fi
 
-    for key in GITHUB_PERSONAL_ACCESS_TOKEN ZAI_API_KEY; do
+    for key in GITHUB_PERSONAL_ACCESS_TOKEN ZAI_API_KEY DEEPSEEK_CODING_PLAN_API_KEY; do
         definition_count="$({ grep -Ec "^${key}=" "${env_file}" || [ "$?" = "1" ]; })"
         case "${definition_count}" in
             0) continue ;;
@@ -97,6 +98,7 @@ if [ -e "${env_file}" ]; then
         case "${key}" in
             GITHUB_PERSONAL_ACCESS_TOKEN) github_token="${value}" ;;
             ZAI_API_KEY) zai_token="${value}" ;;
+            DEEPSEEK_CODING_PLAN_API_KEY) deepseek_token="${value}" ;;
         esac
     done
 fi
@@ -107,6 +109,9 @@ write_filtered_env() {
     fi
     if [ -n "${zai_token}" ]; then
         printf 'ZAI_API_KEY=%s\n' "${zai_token}"
+    fi
+    if [ -n "${deepseek_token}" ]; then
+        printf 'DEEPSEEK_CODING_PLAN_API_KEY=%s\n' "${deepseek_token}"
     fi
 }
 

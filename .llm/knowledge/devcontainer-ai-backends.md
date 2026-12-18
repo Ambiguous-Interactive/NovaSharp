@@ -53,8 +53,9 @@
   Web Reader, and Zread are projected into each frontend's native project format.
   Nanocoder requires `NANOCODER_MCPSERVERS_FILE` because it does not search parent
   directories for `.mcp.json`.
-- **Fact:** A host preflight allowlists `GITHUB_PERSONAL_ACCESS_TOKEN` and
-  `ZAI_API_KEY` from ignored `.env.local` into an ignored Docker env file.
+- **Fact:** A host preflight allowlists `GITHUB_PERSONAL_ACCESS_TOKEN`,
+  `ZAI_API_KEY`, and `DEEPSEEK_CODING_PLAN_API_KEY` from ignored `.env.local` into
+  an ignored Docker env file.
   The workspace-relative host hook uses native Windows ACLs on Windows drives
   and mode `0600` on POSIX storage. It atomically publishes after validation so a concurrent launch
   can open the previous file. A failed preflight stops that launch. A missing
