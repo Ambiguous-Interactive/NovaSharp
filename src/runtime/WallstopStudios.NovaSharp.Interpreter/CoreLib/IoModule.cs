@@ -764,16 +764,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue vencoding = args.AsType(executionContext, 2, "open", DataType.String, true);
 
             string mode = vmode.IsNil ? "r" : vmode.String;
+            LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
 
-            // Version-specific handling for invalid mode:
-            // Lua 5.1: Returns (nil, error_message) for invalid mode
-            // Lua 5.2+: Throws "bad argument #2 to 'open' (invalid mode)"
-            if (ContainsInvalidModeCharacters(mode))
+            // Lua 5.2+ validates modes with l_checkmode's grammar. Lua 5.1 passes the mode to
+            // C fopen, so only the starter character is rejected before platform handling.
+            if (
+                !LuaFileOpenMode.TryParse(
+                    mode,
+                    strict: resolvedVersion != LuaCompatibilityVersion.Lua51,
+                    out LuaFileOpenMode openMode
+                )
+            )
             {
-                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                    executionContext.Script.CompatibilityVersion
-                );
-                if (version == LuaCompatibilityVersion.Lua51)
+                if (resolvedVersion == LuaCompatibilityVersion.Lua51)
                 {
                     return LuaValue.NewTuple(
                         LuaValue.Nil,
@@ -791,7 +796,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 // list of codes: http://msdn.microsoft.com/en-us/library/vstudio/system.text.encoding%28v=vs.90%29.aspx.
                 // In addition, "binary" is available.
                 Encoding e = null;
-                bool isBinary = Framework.Do.StringContainsChar(mode, 'b');
+                bool isBinary = openMode.IsBinary;
 
                 if (encoding == "binary")
                 {
@@ -1084,38 +1089,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 mode,
                 isBinaryMode
             );
-        }
-
-        private static bool ContainsInvalidModeCharacters(string mode)
-        {
-            if (string.IsNullOrEmpty(mode))
-            {
-                return true;
-            }
-
-            foreach (char candidate in mode)
-            {
-                if (!IsAllowedModeCharacter(candidate))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool IsAllowedModeCharacter(char candidate)
-        {
-            return candidate switch
-            {
-                'r' => true,
-                'a' => true,
-                'w' => true,
-                'b' => true,
-                't' => true,
-                '+' => true,
-                _ => false,
-            };
         }
 
         private static LuaValue CreateIoOpenFailure(Exception exception, string filename)

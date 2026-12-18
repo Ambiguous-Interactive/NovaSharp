@@ -14,83 +14,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Platforms
     internal sealed class StandardPlatformAccessorTUnitTests
     {
         [global::TUnit.Core.Test]
-        public async Task ParseFileAccessHandlesModes()
+        public async Task OpenFileRejectsInvalidMode()
         {
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("r"))
-                .IsEqualTo(FileAccess.Read)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("r+"))
-                .IsEqualTo(FileAccess.ReadWrite)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("w"))
-                .IsEqualTo(FileAccess.Write)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("w+"))
-                .IsEqualTo(FileAccess.ReadWrite)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("rb"))
-                .IsEqualTo(FileAccess.Read)
-                .ConfigureAwait(false);
-        }
+            using TempFileScope fileScope = TempFileScope.Create(extension: ".txt");
+            StandardPlatformAccessor accessor = new();
 
-        [global::TUnit.Core.Test]
-        public async Task ParseFileModeHandlesAppend()
-        {
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileMode("r"))
-                .IsEqualTo(FileMode.Open)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileMode("w"))
-                .IsEqualTo(FileMode.Create)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileMode("a"))
-                .IsEqualTo(FileMode.Append)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileMode("a+"))
-                .IsEqualTo(FileMode.Append)
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ParseFileAccessFallsBackToReadWrite()
-        {
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("a"))
-                .IsEqualTo(FileAccess.ReadWrite)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("a+"))
-                .IsEqualTo(FileAccess.ReadWrite)
-                .ConfigureAwait(false);
-            await Assert
-                .That(StandardPlatformAccessor.ParseFileAccess("unknown"))
-                .IsEqualTo(FileAccess.ReadWrite)
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ParseFileAccessThrowsWhenModeIsNull()
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                StandardPlatformAccessor.ParseFileAccess(null)
-            )!;
-
-            await Assert.That(exception.ParamName).IsEqualTo("mode").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ParseFileModeThrowsWhenModeIsNull()
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                StandardPlatformAccessor.ParseFileMode(null)
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                accessor.OpenFile(null, fileScope.FilePath, Encoding.UTF8, "z")
             )!;
 
             await Assert.That(exception.ParamName).IsEqualTo("mode").ConfigureAwait(false);
