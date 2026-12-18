@@ -60,6 +60,7 @@ namespace WallstopStudios.NovaSharp.Cli.Commands.Implementations
                 }
 
                 Script script = new(CoreModulePresets.Complete, options);
+                script.UseStandardStreamDebugInput();
                 LogCompatibilitySummary(resolvedPath, script);
                 script.DoFile(resolvedPath);
             }

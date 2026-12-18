@@ -15,6 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     using global::TUnit.Core;
     using global::WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
+    using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [SuppressMessage(
@@ -458,6 +459,185 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 .IsEqualTo("buffered")
                 .ConfigureAwait(false);
             await Assert.That(output.CanWrite).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DisposeClosesBufferedScriptOpenedFile(LuaCompatibilityVersion version)
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
+
+            LuaEngine lua = LuaEngine.Create(options);
+            lua.Globals["path"] = temp.FilePath;
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            long bufferedLength = new FileInfo(temp.FilePath).Length;
+            lua.Dispose();
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(bufferedLength).IsEqualTo(0L).ConfigureAwait(false);
+            await Assert
+                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .IsEqualTo("buffered file")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DisposeClosesReplacedDefaultOutputFile(LuaCompatibilityVersion version)
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
+
+            LuaEngine lua = LuaEngine.Create(options);
+            lua.Globals["path"] = temp.FilePath;
+            LuaValue fixtureResult = RunCallbackFixture(lua);
+            long bufferedLength = new FileInfo(temp.FilePath).Length;
+            lua.Dispose();
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert.That(bufferedLength).IsEqualTo(0L).ConfigureAwait(false);
+            await Assert
+                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .IsEqualTo("default output")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task Bit32CompatibilityWarningWritesStandardError(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream output = new MemoryStream();
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+                StandardOutput = output,
+                StandardError = error,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            string errorText = ReadNormalizedText(error);
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(output))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+            await Assert.That(errorText).Contains("require('bit32')").ConfigureAwait(false);
+            await Assert
+                .That(errorText.Split("require('bit32')").Length - 1)
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebugDebugReadsStandardInputAndWritesErrorsToStandardError(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream input = new MemoryStream(
+                Encoding.UTF8.GetBytes("error('boom')\n"),
+                writable: false
+            );
+            using MemoryStream output = new MemoryStream();
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+                StandardInput = input,
+                StandardOutput = output,
+                StandardError = error,
+            };
+            options.Modules |= LuaCoreModules.Debug;
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+            }
+
+            string errorText = ReadNormalizedText(error);
+            await Assert.That(fixtureResult.IsNil).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(output))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+            await Assert.That(errorText).Contains("lua_debug> ").ConfigureAwait(false);
+            await Assert.That(errorText).Contains("boom").ConfigureAwait(false);
+            await Assert.That(input.CanRead).IsTrue().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebugDebugWritesPromptToStandardErrorWithoutStandardInput(
+            LuaCompatibilityVersion version
+        )
+        {
+            using ScriptPlatformScope platform = ScriptPlatformScope.Override(
+                new WallstopStudios.NovaSharp.Interpreter.Platforms.LimitedPlatformAccessor()
+            );
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+                StandardError = error,
+            };
+            options.Modules |= LuaCoreModules.Debug;
+
+            LuaValue fixtureResult;
+            string promptBeforeDispose;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+                promptBeforeDispose = ReadNormalizedText(error);
+            }
+
+            await Assert.That(fixtureResult.IsNil).IsTrue().ConfigureAwait(false);
+            await Assert.That(promptBeforeDispose).IsEqualTo("lua_debug> ").ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task WarnSharesBufferedStandardErrorOrder(LuaCompatibilityVersion version)
+        {
+            using MemoryStream error = new MemoryStream();
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+                StandardError = error,
+            };
+
+            LuaValue fixtureResult;
+            using (LuaEngine lua = LuaEngine.Create(options))
+            {
+                fixtureResult = RunCallbackFixture(lua);
+
+                // Warnings flush the shared stderr buffer so hosts observe them before disposal.
+                await Assert
+                    .That(ReadNormalizedText(error))
+                    .IsEqualTo("beforeLua warning: after\n")
+                    .ConfigureAwait(false);
+            }
+
+            await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReadNormalizedText(error))
+                .IsEqualTo("beforeLua warning: after\n")
+                .ConfigureAwait(false);
         }
 
         [Test]

@@ -255,6 +255,53 @@ return first .. ';' .. tostring(ok) .. ':' .. second
         }
 
         [global::TUnit.Core.Test]
+        public async Task ReadLineForDebugTreatsNonRecoverableReadFailureAsEof()
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            TestStreamFileUserData file = new("seed\n") { ThrowFormatExceptionOnRead = true };
+
+            string line = file.ReadLineForDebug();
+
+            await Assert.That(line).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task CloseFlushFailureStillClosesAndUntracksHandle()
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript();
+            TestStreamFileUserData file = new("seed", allowWrite: true);
+            file.TrackOpenFile(script);
+            script.Globals["file"] = FileUserDataDescriptor.CreateValue(script, file);
+            script.DoString("file:write('buffered')");
+            file.TriggerCloseFailure();
+
+            LuaValue result = script.DoString("return file:close()");
+
+            await Assert.That(result.Tuple[0].IsNil).IsTrue();
+            await Assert.That(result.Tuple[1].String).Contains("close flush failure");
+            await Assert.That(file.IsOpen()).IsFalse();
+            await Assert.That(script.OpenFileCount).IsZero();
+            LuaValue fileType = script.DoString("return io.type(file)");
+            await Assert.That(fileType.String).IsEqualTo("closed file");
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task EngineDisposalContainsNonRecoverableCloseFailure()
+        {
+            using PlatformDetectorOverrideScope scope = InitializeTest();
+            Script script = CreateScript();
+            TestStreamFileUserData file = new("seed", allowWrite: true);
+            file.TrackOpenFile(script);
+            file.TriggerNonRecoverableCloseFailure();
+
+            script.CloseOpenFiles();
+
+            await Assert.That(file.IsOpen()).IsFalse();
+            await Assert.That(script.OpenFileCount).IsZero();
+        }
+
+        [global::TUnit.Core.Test]
         public async Task FlushReturnsTrueWhenWriterPresent()
         {
             using PlatformDetectorOverrideScope scope = InitializeTest();
@@ -1639,6 +1686,8 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             internal bool ThrowOnWrite { get; set; }
 
+            internal bool ThrowFormatExceptionOnRead { get; set; }
+
             /// <summary>
             /// The number of writes that succeed before every later write throws an
             /// <see cref="IOException"/>; negative to never fail.
@@ -1726,6 +1775,11 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             protected override string ReadBuffer(int p)
             {
+                if (ThrowFormatExceptionOnRead)
+                {
+                    throw new FormatException("non-recoverable read failure");
+                }
+
                 if (ReadBufferCallsBeforeFailure == 0)
                 {
                     throw new IOException("read failure");
@@ -1808,6 +1862,20 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 FaultyStreamWriter writer = InnerWriter
                     ?? throw new InvalidOperationException("Writer is not available.");
                 writer.ThrowOnFlush = true;
+            }
+
+            internal void TriggerCloseFailure()
+            {
+                FaultyStreamWriter writer = InnerWriter
+                    ?? throw new InvalidOperationException("Writer is not available.");
+                writer.DisposeFailure = new IOException("close flush failure");
+            }
+
+            internal void TriggerNonRecoverableCloseFailure()
+            {
+                FaultyStreamWriter writer = InnerWriter
+                    ?? throw new InvalidOperationException("Writer is not available.");
+                writer.DisposeFailure = new FormatException("non-recoverable close failure");
             }
 
             internal void TriggerSeekFailure()
@@ -1910,6 +1978,7 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 : base(stream, encoding, bufferSize, leaveOpen) { }
 
             internal bool ThrowOnFlush { get; set; }
+            internal Exception DisposeFailure { get; set; }
 
             public override void Flush()
             {
@@ -1920,6 +1989,18 @@ return first .. ';' .. tostring(ok) .. ':' .. second
                 }
 
                 base.Flush();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && DisposeFailure != null)
+                {
+                    Exception failure = DisposeFailure;
+                    DisposeFailure = null;
+                    throw failure;
+                }
+
+                base.Dispose(disposing);
             }
         }
     }

@@ -888,6 +888,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <inheritdoc />
         protected override void Write(string value)
         {
+            WriteText(value, translateNewlines: true);
+        }
+
+        private void WriteText(string value, bool translateNewlines)
+        {
             CheckFileIsNotClosed();
             string textToWrite = value;
 
@@ -905,7 +910,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 }
             }
 
-            if (!_isBinaryMode && value != null && Environment.NewLine != "\n" && containsLineFeed)
+            if (
+                translateNewlines
+                && !_isBinaryMode
+                && value != null
+                && Environment.NewLine != "\n"
+                && containsLineFeed
+            )
             {
                 textToWrite = value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
             }
@@ -974,6 +985,64 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <summary>
+        /// Gets whether this output handle holds buffered text or buffers later writes.
+        /// </summary>
+        internal bool HasBufferedOutput => !_isClosed && !_isInputMode && !_autoFlush;
+
+        /// <summary>
+        /// Writes diagnostic text through this handle so buffering and ordering match Lua
+        /// writes to the same stream. Stream failures are ignored.
+        /// </summary>
+        /// <param name="text">Text to write without an implicit terminator.</param>
+        internal void WriteDiagnosticText(string text)
+        {
+            if (_isClosed || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            try
+            {
+                WriteText(text, translateNewlines: false);
+            }
+#pragma warning disable CA1031 // Diagnostics must not fail the script when a host stream throws.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // Diagnostics have nowhere else to go when the host stream fails.
+            }
+        }
+
+        /// <summary>
+        /// Writes an interactive prompt through this handle and flushes it before input is read,
+        /// preserving any earlier buffered output ahead of the prompt.
+        /// </summary>
+        /// <param name="prompt">Prompt text to write.</param>
+        internal void WriteDiagnosticPrompt(string prompt)
+        {
+            if (_isClosed || string.IsNullOrEmpty(prompt))
+            {
+                return;
+            }
+
+            try
+            {
+                WriteText(prompt, translateNewlines: false);
+                if (_streamWriterInstance != null && !_autoFlush)
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                    _streamWriterInstance.Flush();
+                }
+            }
+#pragma warning disable CA1031 // Prompts must not fail the script when a host stream throws.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // The prompt has nowhere to go when the host stream fails.
+            }
+        }
+
+        /// <summary>
         /// Flushes text this handle buffered, for engine disposal. A handle Lua never wrote
         /// through is left alone, and stream failures are ignored, as the C runtime ignores them
         /// when reference Lua exits; scripts observe them through <c>file:flush</c>.
@@ -990,12 +1059,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
                 FlushPendingSurrogate(_streamWriterInstance);
                 _streamWriterInstance.Flush();
             }
-            catch (Exception ex)
-                when (ex is IOException
-                    || ex is ObjectDisposedException
-                    || ex is NotSupportedException
-                    || ex is UnauthorizedAccessException
-                )
+#pragma warning disable CA1031 // Disposal and exit flushing must contain arbitrary host stream failures.
+            catch (Exception)
+#pragma warning restore CA1031
             {
                 // The host stream failed or was disposed first; the text has nowhere to go.
             }
@@ -1025,28 +1091,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         /// <inheritdoc />
+#pragma warning disable CA1031 // Host streams can throw arbitrary exceptions; close must attempt every disposal.
         protected override string CloseCore()
         {
             CheckFileIsNotClosed();
 
+            Exception failure = null;
             if (_streamWriterInstance != null)
             {
-                FlushPendingSurrogate(_streamWriterInstance);
-                _streamWriterInstance.Dispose();
+                try
+                {
+                    FlushPendingSurrogate(_streamWriterInstance);
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+
+                try
+                {
+                    _streamWriterInstance.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure ??= ex;
+                }
             }
 
             if (_streamReaderInstance != null)
             {
-                _streamReaderInstance.Dispose();
+                try
+                {
+                    _streamReaderInstance.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure ??= ex;
+                }
             }
 
-            _streamInstance.Dispose();
+            if (_streamInstance != null)
+            {
+                try
+                {
+                    _streamInstance.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure ??= ex;
+                }
+            }
 
             _isClosed = true;
             _pendingCarriageReturnOnRead = false;
 
+            if (failure != null)
+            {
+                throw failure;
+            }
+
             return null;
         }
+#pragma warning restore CA1031
 
         /// <inheritdoc />
         public override bool Flush()

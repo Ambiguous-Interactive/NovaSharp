@@ -2,6 +2,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
+    using System.Text;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -366,18 +368,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             {
                 ModuleSource = "return function() return 'bit32' end",
             };
-            List<string> messages = new();
-            ScriptOptions options = new() { ScriptLoader = loader, DebugPrint = messages.Add };
+            List<string> printed = new();
+            using MemoryStream error = new();
+            ScriptOptions options = new()
+            {
+                ScriptLoader = loader,
+                DebugPrint = printed.Add,
+                Stderr = error,
+            };
             Script script = new(CoreModulePresets.Complete, options);
 
             LuaValue result = script.RequireModule("bit32");
 
+            string warning = Encoding.UTF8.GetString(error.ToArray());
             await Assert.That(loader.ResolveCalls).IsEqualTo(1);
             await Assert.That(loader.LoadCalls).IsEqualTo(1);
-            bool foundMessage = messages.Exists(m =>
-                m.Contains("require('bit32')", StringComparison.Ordinal)
-            );
-            await Assert.That(foundMessage).IsTrue();
+            await Assert.That(printed.Count).IsZero();
+            await Assert.That(warning).Contains("require('bit32')");
             await Assert.That(result.Type).IsEqualTo(DataType.Function);
         }
 
@@ -410,16 +417,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         public async Task RequireModuleWarnsOnlyOnceForBit32(LuaCompatibilityVersion version)
         {
             StubScriptLoader loader = new() { ModuleSource = "return function() end" };
-            List<string> messages = new();
+            List<string> printed = new();
+            using MemoryStream error = new();
             Script script = new(
                 CoreModulePresets.Complete,
-                new ScriptOptions { ScriptLoader = loader, DebugPrint = messages.Add }
+                new ScriptOptions
+                {
+                    ScriptLoader = loader,
+                    DebugPrint = printed.Add,
+                    Stderr = error,
+                }
             );
 
             script.RequireModule("bit32");
             script.RequireModule("bit32");
 
-            await Assert.That(messages.Count).IsEqualTo(1);
+            string warning = Encoding.UTF8.GetString(error.ToArray());
+            await Assert.That(printed.Count).IsZero();
+            await Assert.That(warning.Split("require('bit32')").Length - 1).IsEqualTo(1);
         }
 
         [global::TUnit.Core.Test]

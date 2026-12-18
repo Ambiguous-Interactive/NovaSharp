@@ -124,21 +124,29 @@ the platform streams for one engine. `null` keeps the platform stream, a
 non-null stream must be readable (input) or writable (output and error), and
 the engine never disposes a host stream.
 
-- `io.stdin`, `io.read`, and `loadfile` or `dofile` without a file name read
-  `StandardInput`.
+- `io.stdin`, `io.read`, `loadfile` or `dofile` without a file name, and
+  `debug.debug` read `StandardInput`.
 - `io.stdout` and `io.write` write `StandardOutput`. When `Print` is `null`,
   `print` writes there too, through the `io.stdout` handle, so it stays in
   order with writes to `io.stdout`. As in reference Lua, `print` writes to
   stdout even after `io.output` changes the default output, flushes after each
   line in Lua 5.2+ (not in 5.1), and ignores write failures.
-- `io.stderr` and Lua 5.4+ `warn` output (after `warn("@on")`, with no `_WARN`
-  handler) write `StandardError`.
-- `LuaEngine.Dispose` flushes text buffered in `io.stdout`, `io.stderr`, and
-  the default output file, so output a script buffered with `setvbuf("full")`
-  reaches the host stream. A failing or already disposed host stream does not
-  stop the other outputs, and its failure is ignored, as reference Lua ignores
-  flush failures at exit. Scripts that must observe failures call `io.flush()`
-  first.
+- `io.stderr`, Lua 5.4+ `warn` output (after `warn("@on")`, with no `_WARN`
+  handler), NovaSharp compatibility diagnostics, and `debug.debug` prompt and
+  error output write `StandardError`. Diagnostics share the `io.stderr` handle
+  when `io` is loaded, so buffered writes keep their order.
+- `LuaEngine.Dispose` closes every file a script opened (`io.open`,
+  `io.tmpfile`, `io.input(path)`, `io.output(path)`, `io.lines(path)`),
+  flushing buffered output before releasing the handle, as reference Lua closes
+  open files when it closes its state. It also flushes text buffered in
+  `io.stdout`, `io.stderr`, and the default output file, so output a script
+  buffered with `setvbuf("full")` reaches the host stream. A failing or already
+  disposed host stream does not stop the other handles, and its failure is
+  ignored, as reference Lua ignores close and flush failures at exit. Scripts
+  that must observe failures call `file:close()`, `io.flush()`, or
+  `file:flush()` first. A script-opened handle that becomes unreachable is
+  finalized and flushed by the host GC, like reference Lua's `__gc` close; the
+  engine does not retain abandoned handles until disposal.
 
 On a limited platform (Unity and other platforms whose accessor strips the full
 `io` and `os` modules and explicitly allows the stdio-only capability), supplying

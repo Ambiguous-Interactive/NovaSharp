@@ -115,18 +115,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
                 catch (InterpreterException ex)
                 {
-                    script.ReleaseDeferredValueStackSlots();
-                    script.Options.DebugPrint(ex.DecoratedMessage ?? ex.Message);
+                    StandardStreamOutput.WriteLine(script, ex.DecoratedMessage ?? ex.Message);
                 }
                 catch (InvalidOperationException ex)
                 {
-                    script.ReleaseDeferredValueStackSlots();
-                    script.Options.DebugPrint(ex.Message);
+                    StandardStreamOutput.WriteLine(script, ex.Message);
                 }
                 catch (ArgumentException ex)
                 {
-                    script.ReleaseDeferredValueStackSlots();
-                    script.Options.DebugPrint(ex.Message);
+                    StandardStreamOutput.WriteLine(script, ex.Message);
                 }
             }
 

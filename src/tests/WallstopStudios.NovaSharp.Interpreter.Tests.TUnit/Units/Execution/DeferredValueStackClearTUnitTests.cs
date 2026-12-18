@@ -151,6 +151,7 @@ return boom(6)"
         }
 
         [Test]
+        [NotInParallel]
         [AllLuaVersions]
         public async Task HostCallbackReleasesDeferredValueStackSlots(
             LuaCompatibilityVersion version
@@ -196,11 +197,12 @@ return boom(6)"
                 .ForCallingTest<DeferredValueStackClearTUnitTests>()
                 .RunFixture(script);
 
-            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            string observedOutput = string.Join("\n", output);
             await Assert
-                .That(string.Join("\n", output))
+                .That(observedOutput)
                 .IsEqualTo("true\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue")
                 .ConfigureAwait(false);
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
         }
 
         private sealed class CheckOnIndexDescriptor : IUserDataDescriptor
@@ -297,9 +299,13 @@ return boom(6)"
 
         private static LuaValue CheckCollected(WeakReference weakValue)
         {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+            for (int attempt = 0; attempt < 3 && weakValue != null && weakValue.IsAlive; attempt++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+
             return LuaValue.FromBoolean(weakValue != null && !weakValue.IsAlive);
         }
 

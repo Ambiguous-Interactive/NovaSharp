@@ -72,6 +72,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private readonly Sandboxing.AllocationTracker _allocationTracker;
         private readonly Execution.ScriptCompilationCache _compilationCache;
         private int _facadeLifetimeInvalidated;
+        private const int OpenFilePruneInterval = 16;
+        private List<WeakReference> _openFiles;
+        private int _nextOpenFilePruneCount = OpenFilePruneInterval;
         private bool _bit32CompatibilityWarningEmitted;
         private bool _warningOutputEnabled;
         private static ScriptGlobalOptions GlobalOptionsSnapshot;
@@ -801,6 +804,252 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             _compilationCache?.Clear();
             return true;
+        }
+
+        /// <summary>
+        /// Adds a script-opened file to the weak list that engine disposal closes without
+        /// preventing the host GC from collecting an abandoned handle.
+        /// </summary>
+        /// <param name="file">File handle opened by this script.</param>
+        internal void RegisterOpenFile(CoreLib.IO.FileUserDataBase file)
+        {
+            if (_openFiles == null)
+            {
+                _openFiles = new List<WeakReference>(4);
+                _nextOpenFilePruneCount = OpenFilePruneInterval;
+            }
+            else if (_openFiles.Count >= _nextOpenFilePruneCount)
+            {
+                PruneDeadOpenFiles();
+                if (_openFiles == null)
+                {
+                    _openFiles = new List<WeakReference>(4);
+                    _nextOpenFilePruneCount = OpenFilePruneInterval;
+                }
+                else
+                {
+                    int currentCount = Math.Max(_openFiles.Count, OpenFilePruneInterval);
+                    _nextOpenFilePruneCount =
+                        currentCount > int.MaxValue / 2 ? int.MaxValue : currentCount * 2;
+                }
+            }
+
+            file.OpenFileIndex = _openFiles.Count;
+            _openFiles.Add(new WeakReference(file, trackResurrection: true));
+        }
+
+        /// <summary>
+        /// Removes a file handle from the weak list of script-opened files.
+        /// </summary>
+        /// <param name="file">File handle that closed or is being removed.</param>
+        internal void UnregisterOpenFile(CoreLib.IO.FileUserDataBase file)
+        {
+            List<WeakReference> openFiles = _openFiles;
+            int index = file.OpenFileIndex;
+            file.OpenFileIndex = -1;
+            if (openFiles == null || (uint)index >= (uint)openFiles.Count)
+            {
+                return;
+            }
+
+            int lastIndex = openFiles.Count - 1;
+            if (index != lastIndex)
+            {
+                openFiles[index] = openFiles[lastIndex];
+                if (openFiles[index].Target is CoreLib.IO.FileUserDataBase moved)
+                {
+                    moved.OpenFileIndex = index;
+                }
+            }
+
+            openFiles.RemoveAt(lastIndex);
+            if (openFiles.Count == 0)
+            {
+                _openFiles = null;
+                _nextOpenFilePruneCount = OpenFilePruneInterval;
+            }
+        }
+
+        /// <summary>
+        /// Gets the number of live script-opened file handles that are still tracked.
+        /// </summary>
+        internal int OpenFileCount
+        {
+            get
+            {
+                if (_openFiles == null)
+                {
+                    return 0;
+                }
+
+                PruneDeadOpenFiles();
+                return _openFiles?.Count ?? 0;
+            }
+        }
+
+        /// <summary>
+        /// Closes every live file handle this script opened, flushing buffered output as
+        /// reference Lua does when it closes the state. Host-supplied standard streams are not
+        /// tracked and stay open; stream failures are ignored.
+        /// </summary>
+        internal void CloseOpenFiles()
+        {
+            List<WeakReference> openFiles = _openFiles;
+            _openFiles = null;
+            if (openFiles == null)
+            {
+                return;
+            }
+
+            for (int index = openFiles.Count - 1; index >= 0; index--)
+            {
+                if (openFiles[index].Target is not CoreLib.IO.FileUserDataBase file)
+                {
+                    continue;
+                }
+
+                file.DetachOpenFileTracking();
+                try
+                {
+                    file.CloseForEngineDisposal();
+                }
+#pragma warning disable CA1031 // Engine disposal must close every remaining handle even if a host stream fails.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Engine disposal must close every remaining handle even if a host stream fails.
+                }
+            }
+        }
+
+        private void PruneDeadOpenFiles()
+        {
+            List<WeakReference> openFiles = _openFiles;
+            if (openFiles == null)
+            {
+                return;
+            }
+
+            int writeIndex = 0;
+            for (int readIndex = 0; readIndex < openFiles.Count; readIndex++)
+            {
+                WeakReference reference = openFiles[readIndex];
+                if (reference.Target is not CoreLib.IO.FileUserDataBase file)
+                {
+                    continue;
+                }
+
+                if (writeIndex != readIndex)
+                {
+                    openFiles[writeIndex] = reference;
+                }
+
+                file.OpenFileIndex = writeIndex;
+                writeIndex++;
+            }
+
+            if (writeIndex < openFiles.Count)
+            {
+                openFiles.RemoveRange(writeIndex, openFiles.Count - writeIndex);
+            }
+
+            if (openFiles.Count == 0)
+            {
+                _openFiles = null;
+            }
+        }
+
+        /// <summary>
+        /// Routes <c>debug.debug</c> prompts to the script's active standard error handle and
+        /// reads commands from its standard input handle.
+        /// </summary>
+        internal void UseStandardStreamDebugInput()
+        {
+            Options.DebugInput = prompt =>
+            {
+                StandardStreamOutput.WritePrompt(this, prompt);
+                return ReadDebugInputLine();
+            };
+        }
+
+        /// <summary>
+        /// Reads one line for <c>debug.debug</c> from the script's standard input handle.
+        /// </summary>
+        /// <returns>The next line without its terminator, or <c>null</c> at end of input.</returns>
+        internal string ReadDebugInputLine()
+        {
+            CoreLib.IO.FileUserDataBase input = IoModule.GetStandardInputFile(this);
+            if (input != null)
+            {
+                return input.ReadLineForDebug();
+            }
+
+            Stream stdin = Options.Stdin;
+            if (stdin == null)
+            {
+                try
+                {
+                    stdin = GlobalOptions.Platform.GetStandardStream(StandardFileType.StdIn);
+                }
+#pragma warning disable CA1031 // Debug input must degrade to EOF when the host stream cannot be opened.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    stdin = null;
+                }
+            }
+
+            if (stdin == null)
+            {
+                return null;
+            }
+
+            return ReadUnbufferedDebugLine(stdin);
+        }
+
+        private static string ReadUnbufferedDebugLine(Stream stream)
+        {
+            using MemoryStream buffer = new();
+            while (true)
+            {
+                int value;
+                try
+                {
+                    value = stream.ReadByte();
+                }
+#pragma warning disable CA1031 // Debug input must degrade to EOF when the host stream fails.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    return null;
+                }
+
+                if (value < 0)
+                {
+                    if (buffer.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    break;
+                }
+
+                if (value == '\n')
+                {
+                    break;
+                }
+
+                buffer.WriteByte((byte)value);
+            }
+
+            byte[] bytes = buffer.ToArray();
+            int length = bytes.Length;
+            if (length > 0 && bytes[length - 1] == '\r')
+            {
+                length--;
+            }
+
+            return System.Text.Encoding.UTF8.GetString(bytes, 0, length);
         }
 
         /// <summary>
@@ -2717,6 +2966,22 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return CallValues(function);
             }
+        }
+
+        /// <summary>
+        /// Resolves a metamethod on a value without invoking it.
+        /// </summary>
+        /// <param name="value">Value whose metatable is searched.</param>
+        /// <param name="metamethod">Metamethod event name.</param>
+        /// <param name="resolvedMetamethod">Resolved metamethod, or nil when absent.</param>
+        /// <returns><see langword="true"/> when the metamethod exists.</returns>
+        internal bool TryGetMetamethod(
+            LuaValue value,
+            string metamethod,
+            out LuaValue resolvedMetamethod
+        )
+        {
+            return _mainProcessor.TryGetMetamethod(value, metamethod, out resolvedMetamethod);
         }
 
         /// <summary>
@@ -5060,9 +5325,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             );
             string message = sb.ToString();
 
-            Action<string> sink = Options.DebugPrint ?? Script.GlobalOptions.Platform.DefaultPrint;
-            ReleaseDeferredValueStackSlots();
-            sink(message);
+            StandardStreamOutput.WriteLine(this, message);
 
             _bit32CompatibilityWarningEmitted = true;
         }

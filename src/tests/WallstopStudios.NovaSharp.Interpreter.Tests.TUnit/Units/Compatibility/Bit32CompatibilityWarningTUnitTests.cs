@@ -2,6 +2,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
+    using System.Text;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -18,13 +20,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
         [Arguments(LuaCompatibilityVersion.Lua53)]
         public async Task RequireBit32InLua53EmitsWarningOnlyOnce(LuaCompatibilityVersion version)
         {
-            List<string> warnings = new();
+            List<string> printed = new();
+            using MemoryStream error = new();
             Script script = new(
                 CoreModulePresets.Complete,
                 new ScriptOptions
                 {
                     CompatibilityVersion = version,
-                    DebugPrint = warnings.Add,
+                    DebugPrint = printed.Add,
+                    Stderr = error,
                     ScriptLoader = new NullModuleScriptLoader(),
                 }
             );
@@ -37,9 +41,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Compatibility
                 "
             );
 
-            await Assert.That(warnings.Count).IsEqualTo(1).ConfigureAwait(false);
-            await Assert.That(warnings[0]).Contains("require('bit32')").ConfigureAwait(false);
-            await Assert.That(warnings[0]).Contains("Lua 5.3").ConfigureAwait(false);
+            string warnings = Encoding.UTF8.GetString(error.ToArray());
+            await Assert.That(printed.Count).IsZero().ConfigureAwait(false);
+            await Assert.That(warnings).Contains("require('bit32')").ConfigureAwait(false);
+            await Assert.That(warnings).Contains("Lua 5.3").ConfigureAwait(false);
+            await Assert
+                .That(warnings.Split("require('bit32')").Length - 1)
+                .IsEqualTo(1)
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

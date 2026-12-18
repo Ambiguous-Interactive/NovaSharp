@@ -1743,6 +1743,127 @@ return summary
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task OpenFileTracksScriptOwnedHandlesUntilClosed(
+            LuaCompatibilityVersion version
+        )
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            Script script = CreateScriptWithVersion(version);
+            LuaValue file = OpenTrackedFile(script, temp.EscapedPath);
+            script.Globals.Set("tracked_file", file);
+
+            await Assert.That(script.OpenFileCount).IsEqualTo(1).ConfigureAwait(false);
+
+            RunTrackedFileScript(script, "tracked_file:close()");
+
+            await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
+            LuaValue fileType = RunTrackedFileScript(script, "return io.type(tracked_file)");
+            await Assert.That(fileType.String).IsEqualTo("closed file").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task CloseOpenFilesClosesTrackedHandles(LuaCompatibilityVersion version)
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            Script script = CreateScriptWithVersion(version);
+            LuaValue file = OpenTrackedFile(script, temp.EscapedPath);
+            script.Globals.Set("tracked_file", file);
+            RunTrackedFileScript(script, "tracked_file:write('left open')");
+
+            script.CloseOpenFiles();
+
+            await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
+            LuaValue fileType = RunTrackedFileScript(script, "return io.type(tracked_file)");
+            await Assert.That(fileType.String).IsEqualTo("closed file").ConfigureAwait(false);
+            string contents = await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false);
+            await Assert.That(contents).IsEqualTo("left open").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task DroppedOpenFileIsNotRetainedByScript(LuaCompatibilityVersion version)
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            Script script = CreateScriptWithVersion(version);
+            string source = string.Concat(
+                "local f = assert(io.open('",
+                temp.EscapedPath,
+                "', 'w')); assert(f:setvbuf('full')); f:write('dropped buffered')"
+            );
+            script.DoString(source);
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
+            await Assert
+                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .IsEqualTo("dropped buffered")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task CloseOpenFilesFlushesFileQueuedForFinalization(
+            LuaCompatibilityVersion version
+        )
+        {
+            using TempFileScope temp = TempFileScope.CreateEmpty();
+            Script script = CreateScriptWithVersion(version);
+            string source = string.Concat(
+                "local f = assert(io.open('",
+                temp.EscapedPath,
+                "', 'w')); assert(f:setvbuf('full')); f:write('queued buffered')"
+            );
+            script.DoString(source);
+            GC.Collect();
+
+            script.CloseOpenFiles();
+
+            await Assert.That(script.OpenFileCount).IsZero().ConfigureAwait(false);
+            await Assert
+                .That(await File.ReadAllTextAsync(temp.FilePath).ConfigureAwait(false))
+                .IsEqualTo("queued buffered")
+                .ConfigureAwait(false);
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        private static LuaValue OpenTrackedFile(Script script, string escapedPath)
+        {
+            string source = string.Concat("return assert(io.open('", escapedPath, "', 'w'))");
+            return script.DoString(source);
+        }
+
+        private static LuaValue RunTrackedFileScript(Script script, string code)
+        {
+            return script.DoString(code);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task StdOutWritesHonorCustomScriptOptionStream(LuaCompatibilityVersion version)
         {
             MemoryStream capture = new();

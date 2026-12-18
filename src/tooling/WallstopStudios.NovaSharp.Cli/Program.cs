@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Cli
     using WallstopStudios.NovaSharp.Cli.Commands.Implementations;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Modding;
@@ -31,6 +32,7 @@ namespace WallstopStudios.NovaSharp.Cli
             {
                 Globals = { ["makestatic"] = (Func<string, LuaValue>)(MakeStatic) },
             };
+            script.UseStandardStreamDebugInput();
 
             if (CheckArgs(args, new ShellContext(script)))
             {
@@ -163,7 +165,7 @@ namespace WallstopStudios.NovaSharp.Cli
         private static bool ExecuteScriptMode(CliParseResult parseResult)
         {
             string resolvedScriptPath = ResolveScriptPath(parseResult.ScriptPath);
-            ScriptOptions options = new(Script.DefaultOptions);
+            ScriptOptions options = new(Script.DefaultOptions) { UseLuaErrorLocations = true };
 
             // Apply explicit version if provided; otherwise try to detect from mod.json
             if (parseResult.LuaVersion.HasValue)
@@ -182,13 +184,26 @@ namespace WallstopStudios.NovaSharp.Cli
             }
 
             Script script = new(CoreModulePresets.Complete, options);
+            script.UseStandardStreamDebugInput();
             Console.WriteLine(
                 CliMessages.ProgramRunningScript(
                     resolvedScriptPath,
                     script.CompatibilityProfile.GetFeatureSummary()
                 )
             );
-            script.DoFile(resolvedScriptPath);
+            try
+            {
+                script.DoFile(resolvedScriptPath);
+            }
+            catch (InterpreterException ex)
+            {
+                ReportScriptError(script, ex);
+            }
+            finally
+            {
+                CloseScriptOutputs(script);
+            }
+
             return true;
         }
 
@@ -200,15 +215,40 @@ namespace WallstopStudios.NovaSharp.Cli
             ScriptOptions options = new(Script.DefaultOptions)
             {
                 CompatibilityVersion = luaVersion,
+                UseLuaErrorLocations = true,
             };
             Script script = new(CoreModulePresets.Complete, options);
+            script.UseStandardStreamDebugInput();
 
-            foreach (string chunk in parseResult.InlineChunks)
+            try
             {
-                script.DoString(chunk);
+                foreach (string chunk in parseResult.InlineChunks)
+                {
+                    script.DoString(chunk);
+                }
+            }
+            catch (InterpreterException ex)
+            {
+                ReportScriptError(script, ex);
+            }
+            finally
+            {
+                CloseScriptOutputs(script);
             }
 
             return true;
+        }
+
+        private static void CloseScriptOutputs(Script script)
+        {
+            script.CloseOpenFiles();
+            IoModule.FlushOutputFiles(script);
+        }
+
+        private static void ReportScriptError(Script script, InterpreterException exception)
+        {
+            Environment.ExitCode = 1;
+            ScriptErrorReporter.Report(Console.Error, script, exception);
         }
 
         /// <summary>

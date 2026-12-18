@@ -40,6 +40,140 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private const int BadFileDescriptorErrno = 9;
 
+        private readonly object _closeSync = new();
+        private Script _openFileScript;
+
+        /// <summary>
+        /// Gets or sets the index of this handle in its script's weak open-file list.
+        /// </summary>
+        internal int OpenFileIndex { get; set; } = -1;
+
+        /// <summary>
+        /// Adds this script-owned file to the list closed when the engine is disposed.
+        /// </summary>
+        /// <param name="script">Script that owns the file handle.</param>
+        internal void TrackOpenFile(Script script)
+        {
+            _openFileScript = script;
+            script.RegisterOpenFile(this);
+        }
+
+        /// <summary>
+        /// Removes this handle from the script's open-file list, if it is tracked.
+        /// </summary>
+        internal void UntrackOpenFile()
+        {
+            Script script = _openFileScript;
+            if (script == null)
+            {
+                return;
+            }
+
+            _openFileScript = null;
+            script.UnregisterOpenFile(this);
+        }
+
+        /// <summary>
+        /// Clears tracking state before engine disposal closes this handle.
+        /// </summary>
+        internal void DetachOpenFileTracking()
+        {
+            _openFileScript = null;
+            OpenFileIndex = -1;
+        }
+
+        /// <summary>
+        /// Closes this handle and releases its tracking state. Stream failures are ignored.
+        /// </summary>
+        public void Dispose()
+        {
+            lock (_closeSync)
+            {
+                try
+                {
+                    if (IsOpen())
+                    {
+                        CloseCore();
+                    }
+                }
+#pragma warning disable CA1031 // Engine disposal must not propagate arbitrary host stream failures.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Reference Lua ignores file close failures while closing the state.
+                }
+                finally
+                {
+#pragma warning disable CA1816 // Lua file handles close through Lua's lifecycle rather than IDisposable.
+                    GC.SuppressFinalize(this);
+#pragma warning restore CA1816
+                    UntrackOpenFile();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Closes this handle during engine disposal, ignoring stream failures like reference Lua
+        /// ignores errors when it closes its state.
+        /// </summary>
+        internal void CloseForEngineDisposal()
+        {
+            Dispose();
+        }
+
+        /// <summary>
+        /// Flushes and closes an abandoned script-owned handle during finalization without
+        /// touching the script's tracking list from the finalizer thread.
+        /// </summary>
+        internal void CloseForFinalizer()
+        {
+            lock (_closeSync)
+            {
+                DetachOpenFileTracking();
+                try
+                {
+                    if (IsOpen())
+                    {
+                        CloseCore();
+                    }
+                }
+#pragma warning disable CA1031 // Finalizers must never let arbitrary host stream failures escape.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Finalization ignores stream failures; the host is shutting down the handle.
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads one line for <c>debug.debug</c>, returning <c>null</c> at end of input or on a
+        /// stream failure.
+        /// </summary>
+        /// <returns>The next line without its terminator, or <c>null</c>.</returns>
+        internal string ReadLineForDebug()
+        {
+            if (!IsOpen())
+            {
+                return null;
+            }
+
+            try
+            {
+                return ReadLine(false);
+            }
+            catch (ScriptRuntimeException)
+            {
+                return null;
+            }
+#pragma warning disable CA1031 // Debug input must degrade to EOF when the host stream fails.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         /// Implements Lua's <c>file:read</c> and <c>io.read</c> (§6.8) as reference Lua's
         /// <c>g_read</c> does: each format reads one value, and reading stops at the first
@@ -587,20 +721,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <returns>A <see cref="LuaValue"/> conveying <c>true</c> or the Lua error tuple.</returns>
         public LuaValue Close()
         {
-            try
+            lock (_closeSync)
             {
-                string msg = CloseCore();
-                return msg == null
-                    ? LuaValue.True
-                    : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));
-            }
-            catch (ScriptRuntimeException)
-            {
-                throw;
-            }
-            catch (Exception ex) when (IsRecoverableIoException(ex))
-            {
-                return CreateIoFailure(ex);
+                try
+                {
+                    string msg = CloseCore();
+                    return msg == null
+                        ? LuaValue.True
+                        : LuaValue.NewTuple(LuaValue.Nil, LuaValue.NewString(msg));
+                }
+                catch (ScriptRuntimeException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (IsRecoverableIoException(ex))
+                {
+                    return CreateIoFailure(ex);
+                }
+                finally
+                {
+                    if (!IsOpen())
+                    {
+                        Dispose();
+                    }
+                }
             }
         }
 
@@ -1123,7 +1267,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             );
         }
 
-        private static bool IsRecoverableIoException(Exception exception)
+        protected static bool IsRecoverableIoException(Exception exception)
         {
             return exception switch
             {
