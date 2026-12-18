@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797577582491,
+  "lastUpdate": 1797595905161,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -13822,6 +13822,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 304.143,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "35b67092199989d0db42eb0143ada1119df3c119",
+          "message": "fix: session 299 io modes, bounded instruction storage, and interop cleanup (#455)\n\n## Summary\n\nThis session closes:\n\n- Closes #362 — `io.open` implements C `fopen` semantics for all\ncanonical modes across both shipped platform accessors, plus\nversion-accurate mode validation (Lua 5.1 lenient, Lua 5.2 single-`b`,\nLua 5.3+ repeated-`b`), embedded-NUL truncation, append-on-write\nsemantics, and non-seekable FIFO/pipe append support.\n- Closes #434 — post-execution `InstructionStore` flat growth is bounded\nto one page or one eighth of capacity instead of doubling, cutting\nretained flat slack while preserving one-array dispatch and compile-only\ncopy-free paging.\n- Closes #339 — removes the reflection-based userdata\ndescriptor/registration/optimization/converter machinery that hosts can\nno longer reach, along with its test scaffolding, CLI registration\ncommands, and documentation references. Generated `[LuaObject]` bindings\nand runtime-owned userdata remain.\n`WallstopStudios.NovaSharp.Interpreter.dll` (netstandard2.1) shrinks by\n107,008 bytes (-11.68%).\n- Removes the obsolete parameterless\n`PlatformAccessorBase.DefaultInput()` and its reflection-based legacy\nfallback.\n- Adds lambda/non-public delegate callback regression coverage and\nprunes stale both-error ratchet entries for deleted fixtures.\n\nFollow-ups filed: #453 (evaluate copy-free segmented instruction tail to\nreduce append allocation tradeoff) and #454 (define Lua 5.1 legacy mode\nsuffix behavior vs host `fopen`).\n\n## Evidence\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full` — 16,073 passed before the final\nlambda-delegate regression test; focused conversion/callback/CLI suites\npass after it. PR CI is the final full-suite lane.\n- Full Lua fixture comparison 5.1, 5.2, 5.3, 5.5 — all comparable\nfixtures match reference; 5.4 reproduces only the two known devcontainer\nreference artifacts.\n- Corpus extraction (2,064 snippets) and\n`tools/test_lua_fixture_metadata.py` — clean.\n- `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM\npackage builds with the reduced runtime DLL.\n- `bash ./scripts/dev/pre-commit.sh` — passed on committed slices and\nmerge.\n- Detailed measurements and validation are recorded in\n`progress/session-299-unity-io-modes-instruction-storage-and-interop.md`.",
+          "timestamp": "2026-12-18T04:06:13-08:00",
+          "tree_id": "d1467b389819d830274443422dced85068384646",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/35b67092199989d0db42eb0143ada1119df3c119"
+        },
+        "date": 1797595904243,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 104.229,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 122.628,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 122.878,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 138.26,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 168.474,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 164.247,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 156.67,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 177.457,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 180.655,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 182.496,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 205.338,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 197.98,
             "unit": "ns",
             "extra": ""
           }
