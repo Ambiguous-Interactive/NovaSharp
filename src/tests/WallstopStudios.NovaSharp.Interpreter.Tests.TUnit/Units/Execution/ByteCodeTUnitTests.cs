@@ -835,6 +835,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(allocated).IsLessThan(measuredCount * 88).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// Pins bounded post-execution flat growth: appending to an executed store may keep a
+        /// one-array fast path, but its retained slack must stay within one page or one eighth
+        /// of the stream instead of doubling to nearly twice the instruction count.
+        /// </summary>
+        [global::TUnit.Core.Test]
+        public async Task FlatInstructionStorageBoundsPostExecutionSlack()
+        {
+            const int initialCount = 32;
+            const int finalCount = 2048;
+            InstructionStore store = new();
+            for (int i = 0; i < initialCount; i++)
+            {
+                AppendInstructionForTests(store, OpCode.Nop, i);
+            }
+
+            store.PrepareForExecution();
+            int worstSlackViolation = int.MinValue;
+            for (int i = initialCount; i < finalCount; i++)
+            {
+                AppendInstructionForTests(store, OpCode.Debug, i);
+                int slack = store.Flat.Length - store.Count;
+                int violation = slack - InstructionStore.MaxFlatSlackForCount(store.Count);
+                if (violation > worstSlackViolation)
+                {
+                    worstSlackViolation = violation;
+                }
+            }
+
+            await Assert.That(worstSlackViolation).IsLessThanOrEqualTo(0).ConfigureAwait(false);
+            await Assert.That(store.Count).IsEqualTo(finalCount).ConfigureAwait(false);
+            await Assert.That(store[0].NumVal).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(store[finalCount - 1].NumVal)
+                .IsEqualTo(finalCount - 1)
+                .ConfigureAwait(false);
+            long expectedBytes = (long)store.Flat.Length * InstructionStore.InstructionSizeBytes;
+            await Assert
+                .That(store.GetEstimatedRetainedBytes())
+                .IsEqualTo(expectedBytes)
+                .ConfigureAwait(false);
+        }
+
         private const int FlatInstructionStorageFixtureResult = 111;
 
         [global::TUnit.Core.Test]
