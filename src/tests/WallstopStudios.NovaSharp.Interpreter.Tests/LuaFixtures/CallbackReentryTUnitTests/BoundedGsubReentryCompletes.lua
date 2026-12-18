@@ -2,7 +2,7 @@
 -- @novasharp-only: false
 -- @expects-error: false
 
-local remaining = 20
+local remaining = 28
 local function recurse()
     if remaining == 0 then
         return "ok"

@@ -28,7 +28,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         // Lua 5.1 stores a non-indexable sentinel while a loader is running so a recursive
         // require reports the module loop instead of growing the C stack. Cache one per script
         // outside Lua-visible state so scripts cannot replace it through debug.getregistry().
-        private const int MaxRequireDepth = 24;
+        // The outer script call consumes one synchronous entry, so the reachable require chain
+        // is one shorter than the shared synchronous re-entry ceiling.
+        private const int MaxRequireDepth = Processor.MaxSynchronousEntryDepth - 1;
 
         private static readonly IUserDataDescriptor RequireSentinelDescriptor =
             new OpaqueUserDataDescriptor("require sentinel", typeof(object));

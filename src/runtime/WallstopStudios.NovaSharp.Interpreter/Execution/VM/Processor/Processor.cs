@@ -36,11 +36,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static bool ErrorHandlerSlotInUse;
 
         // Reference Lua caps nested C calls at LUAI_MAXCCALLS (200). Managed frames and
-        // exception dispatch per synchronous CLR-to-Lua entry are larger, so 23 is the measured
-        // ceiling (24 while an error message handler reserves one callback slot) that leaves
-        // headroom on a 1 MiB thread stack (Unity's main thread) across string.format,
-        // table.sort, gsub, and xpcall re-entry while preserving the 17-module require chain.
-        private const int MaxSynchronousEntryDepth = 23;
+        // exception dispatch per synchronous CLR-to-Lua entry are larger, so 32 is the measured
+        // ceiling (33 while an error message handler reserves one callback slot) that leaves
+        // headroom on a 1 MiB thread stack (Unity's main thread) and macOS default worker stacks
+        // across string.format, table.sort, gsub, and xpcall re-entry. Shared with LoadModule so
+        // its require-chain limit matches the global boundary instead of being shadowed by it.
+        internal const int MaxSynchronousEntryDepth = 32;
         private const int ErrorHandlerCallbackReserve = 1;
         private const int MaxRetainedCallFrames = 32;
         private const int CallFrameCacheIdle = 0;
