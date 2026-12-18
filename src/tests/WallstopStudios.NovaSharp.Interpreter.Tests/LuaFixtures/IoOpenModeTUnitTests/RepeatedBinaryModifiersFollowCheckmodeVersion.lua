@@ -1,8 +1,9 @@
--- @lua-versions: 5.1+
--- @novasharp-only: false
+-- @lua-versions: novasharp-only
+-- @novasharp-only: true
 -- @expects-error: false
 -- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoOpenModeTUnitTests.cs:246
 -- @test: IoOpenModeTUnitTests.RepeatedBinaryModifiersFollowCheckmodeVersion
+-- Compatibility notes: Windows reference Lua aborts when fopen receives repeated b modifiers; NovaSharp expected values were verified against Linux Lua 5.1-5.5.
 local out = {}
 for _, mode in ipairs({'rbb','wbb','r+bb'}) do
   local name = os.tmpname()
