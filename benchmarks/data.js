@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797508765065,
+  "lastUpdate": 1797565232313,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -13630,6 +13630,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 275.837,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a8571e81c2c8bc258ca3e02cda842a14441acb68",
+          "message": "fix: close engine files, route diagnostics to stderr, and report CLI errors (#449)\n\n## Summary\n\nCloses #343, closes #342, and closes #374. Files follow-ups #448\n(`debug.debug` return-value echo), #450 (Lua 5.4/5.5 call-kind traceback\nwording), and #451 (formatting error objects before `<close>`\nunwinding).\n\n- **Engine file lifecycle (#343):** script-opened `FileUserData` handles\nare tracked through long weak references (`trackResurrection: true`) so\nabandoned handles remain collectible and discoverable until\nfinalization. A `FileUserData` finalizer flushes and closes abandoned\nbuffered handles without touching the script list; `LuaEngine.Dispose`\ncloses every remaining handle with per-handle synchronization and\nexception containment, then flushes standard streams. Host-supplied\nstandard streams stay open. CLI script and `-e` modes close\nscript-opened files and flush standard outputs on exit.\n- **Diagnostics routing (#342):** added shared `StandardStreamOutput`.\nThe `bit32` compatibility warning, Lua `warn`, and `debug.debug` errors\nroute to the active stderr handle (host-overridden handle, shared\n`io.stderr`, or platform stderr), preserving buffering order.\n`LuaEngine` wires standard and host-supplied input/error streams into\n`debug.debug`, flushes prompts before reading, and avoids doubled\nWindows newlines. Without `io`, stdin is read unbuffered so later\n`loadfile` reads keep their bytes.\n- **CLI error reporting (#374):** script and `-e` execution catch\n`InterpreterException`, flush buffered script stderr (including writes\nperformed while formatting the error object), report `<program>:\n<message>` plus a Lua-style `stack traceback:` to stderr via\n`ScriptErrorReporter`, and exit 1. Error objects honor first-value\n`__tostring` results (including tuples) for Lua 5.2+, suppress the\ntraceback when `__tostring` supplies the message, match Lua 5.1\nnon-string and Lua 5.2 no-message fallbacks, and report syntax errors\nwithout a traceback, and contain arbitrary host stderr failures in\ndiagnostics, prompts, and error reporting; CLI, inline, REPL, and run\nscripts share standard-stream `debug.debug` input; Lua 5.1/5.2 nil\nerrors and Lua 5.2 `__tostring` result rules match reference behavior,\nincluding nested tracebacks.\n- Updated `docs/HostApi.md`, `LuaEngineOptions` XML docs, fixture\ncorpus, and `PLAN.md`.\n\n## Verification\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --full` — 17,506 passed, 0 failed, 0 skipped.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,244\nsnippets, 537 NovaSharp-only, 1,707 comparable.\n- Lua 5.5 comparison: 1,306 match / 315 both-error, zero mismatches. Lua\n5.4: 1,253 match / 303 both-error, reproduces only the two known\ndevcontainer reference artifacts. All Lua 5.1–5.5 OS matrix jobs pass.\n- Lua both-error ratchet: 1,327 entries, check passes. `bash\nscripts/packaging/build-unity-package.sh` — netstandard2.1 UPM package\nbuilds with verified analyzer metadata.\n- `bash ./scripts/dev/pre-commit.sh` and pre-push format/build checks —\npassed.",
+          "timestamp": "2026-12-17T19:34:53-08:00",
+          "tree_id": "48a065b3619eb7f9f2ebb2dad1a298de796e9100",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/a8571e81c2c8bc258ca3e02cda842a14441acb68"
+        },
+        "date": 1797565231822,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 171.534,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 204.558,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 196.722,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 216.342,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 256.616,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 269.58,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 247.912,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 296.205,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 301.018,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 280.953,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 331.012,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 332.129,
             "unit": "ns",
             "extra": ""
           }
