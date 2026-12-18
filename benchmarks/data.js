@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797565232313,
+  "lastUpdate": 1797577582491,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -13726,6 +13726,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 332.129,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4e3dbec2b3017281c9e949417f92b5a038a917ee",
+          "message": "chore(deps): bump pyyaml from 6.0.4 to 6.0.5 (#452)\n\nBumps [pyyaml](https://github.com/yaml/pyyaml) from 6.0.4 to 6.0.5.\n<details>\n<summary>Release notes</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/yaml/pyyaml/releases\">pyyaml's\nreleases</a>.</em></p>\n<blockquote>\n<h2>6.0.5</h2>\n<h2>What's Changed</h2>\n<ul>\n<li>Address merge keys regressions from 6.0.4, expanded test suite with\ncommunity assists (thanks to <a\nhref=\"https://github.com/franklesniak\"><code>@​franklesniak</code></a>\nand <a\nhref=\"https://github.com/Voxterrae\"><code>@​Voxterrae</code></a>).</li>\n<li>Limit base60 int parsing via\n<code>SafeConstructor._max_base60_places</code>, default 1000.\n(CVE-2026-142207)</li>\n</ul>\n<p><strong>Full Changelog</strong>: <a\nhref=\"https://github.com/yaml/pyyaml/compare/6.0.4...6.0.5\">https://github.com/yaml/pyyaml/compare/6.0.4...6.0.5</a></p>\n</blockquote>\n</details>\n<details>\n<summary>Changelog</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/yaml/pyyaml/blob/6.0.5/CHANGES\">pyyaml's\nchangelog</a>.</em></p>\n<blockquote>\n<p>6.0.5 (2026-12-14)</p>\n<ul>\n<li><a\nhref=\"https://redirect.github.com/yaml/pyyaml/pull/1018\">yaml/pyyaml#1018</a>\n-- Fix merge key regressions</li>\n<li><a\nhref=\"https://redirect.github.com/yaml/pyyaml/pull/1036\">yaml/pyyaml#1036</a>\n-- Limit base60 int construction places</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/yaml/pyyaml/commit/49e3d3a50246d84656b8670c10a5256119be9de8\"><code>49e3d3a</code></a>\nRelease 6.0.5 (<a\nhref=\"https://redirect.github.com/yaml/pyyaml/issues/1048\">#1048</a>)</li>\n<li><a\nhref=\"https://github.com/yaml/pyyaml/commit/2b8b205374e15488d4dace2670398f524914547d\"><code>2b8b205</code></a>\n6.0 backports (<a\nhref=\"https://redirect.github.com/yaml/pyyaml/issues/1041\">#1041</a>)</li>\n<li>See full diff in <a\nhref=\"https://github.com/yaml/pyyaml/compare/6.0.4...6.0.5\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\n\n[![Dependabot compatibility\nscore](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=pyyaml&package-manager=pip&previous-version=6.0.4&new-version=6.0.5)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)\n\nDependabot will resolve any conflicts with this PR as long as you don't\nalter it yourself. You can also trigger a rebase manually by commenting\n`@dependabot rebase`.\n\n[//]: # (dependabot-automerge-start)\n[//]: # (dependabot-automerge-end)\n\n---\n\n<details>\n<summary>Dependabot commands and options</summary>\n<br />\n\nYou can trigger Dependabot actions by commenting on this PR:\n- `@dependabot rebase` will rebase this PR\n- `@dependabot recreate` will recreate this PR, overwriting any edits\nthat have been made to it\n- `@dependabot show <dependency name> ignore conditions` will show all\nof the ignore conditions of the specified dependency\n- `@dependabot ignore this major version` will close this PR and stop\nDependabot creating any more for this major version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this minor version` will close this PR and stop\nDependabot creating any more for this minor version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this dependency` will close this PR and stop\nDependabot creating any more for this dependency (unless you reopen the\nPR or upgrade to it yourself)\n\n\n</details>\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-17T23:00:51-08:00",
+          "tree_id": "f53f659c71d64a5458da4ac26d295ebec259a6af",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/4e3dbec2b3017281c9e949417f92b5a038a917ee"
+        },
+        "date": 1797577581953,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 144.586,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 180.533,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 173.694,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 199.427,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 225.943,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 225.368,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 226.645,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 267.549,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 270.749,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 256.532,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 310.878,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 304.143,
             "unit": "ns",
             "extra": ""
           }
