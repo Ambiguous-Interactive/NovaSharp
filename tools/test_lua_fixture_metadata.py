@@ -107,38 +107,6 @@ class LuaFixtureMetadataTests(unittest.TestCase):
 
         self.assertEqual([], mismatches, "\n".join(mismatches))
 
-    def test_interop_equality_injected_userdata_fixtures_are_novasharp_only(
-        self,
-    ) -> None:
-        for relative_path in (
-            "ArithmOperatorsTestClass/InteropMetaEquality.lua",
-            "ArithmOperatorsTestClass/InteropMetaEquality_4.lua",
-        ):
-            with self.subTest(relative_path=relative_path):
-                metadata, text = read_header(relative_path)
-
-                self.assertEqual("novasharp-only", metadata.get("@lua-versions"))
-                self.assertEqual("true", metadata.get("@novasharp-only"))
-                self.assertIn("Uses injected variable: o1", text)
-
-    def test_interop_equality_self_comparison_does_not_expect_error(self) -> None:
-        metadata, _ = read_header("ArithmOperatorsTestClass/InteropMetaEquality.lua")
-
-        self.assertEqual("false", metadata.get("@expects-error"))
-
-    def test_interop_equality_manifest_matches_fixture_metadata(self) -> None:
-        manifest = read_manifest_by_path()
-
-        for relative_path in (
-            "ArithmOperatorsTestClass/InteropMetaEquality.lua",
-            "ArithmOperatorsTestClass/InteropMetaEquality_4.lua",
-        ):
-            with self.subTest(relative_path=relative_path):
-                entry = manifest[relative_path]
-
-                self.assertTrue(entry["novasharp_only"])
-                self.assertFalse(entry["expects_error"])
-
     def test_manifest_agrees_with_every_fixture_header(self) -> None:
         """The manifest is generated from the headers, so it must match them.
 

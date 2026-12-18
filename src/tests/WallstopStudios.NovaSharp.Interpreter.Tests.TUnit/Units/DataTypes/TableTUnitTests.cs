@@ -1022,24 +1022,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [ScriptGlobalOptionsIsolation]
         public async Task RawGetObjectReturnsValueWhenKeyExists(LuaCompatibilityVersion version)
         {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                {
-                    registry.SetClrToScriptCustomConversion<int>(
-                        (_, key) =>
-                            LuaValue.NewString(FormattableString.Invariant($"custom-key:{key}"))
-                    );
-                    registry.SetClrToScriptCustomConversion<string>(
-                        (_, key) => LuaValue.NewString("custom-string:" + key)
-                    );
-                }
-            );
             Table table = new(new Script(version));
             table.Set("existing", LuaValue.NewNumber(42));
             table.Set(7, LuaValue.NewNumber(84));
-            table.Set((object)7, LuaValue.NewString("converted integer"));
-            table.Set((object)"key", LuaValue.NewString("converted string"));
-            table.Set((object)true, LuaValue.NewString("default conversion"));
+            table.Set("key", LuaValue.NewString("string value"));
+            table.Set(true, LuaValue.NewString("default conversion"));
 
             bool foundInteger = table.TryRawGet((object)7, out LuaValue convertedInteger);
             LuaValue convertedString = table.Get((object)"key");
@@ -1048,13 +1035,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(table.RawGet("existing").Number).IsEqualTo(42).ConfigureAwait(false);
             await Assert.That(table.RawGet(7).Number).IsEqualTo(84).ConfigureAwait(false);
             await Assert.That(foundInteger).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(convertedInteger.String)
-                .IsEqualTo("converted integer")
-                .ConfigureAwait(false);
+            await Assert.That(convertedInteger.Number).IsEqualTo(84d).ConfigureAwait(false);
             await Assert
                 .That(convertedString.String)
-                .IsEqualTo("converted string")
+                .IsEqualTo("string value")
                 .ConfigureAwait(false);
             await Assert
                 .That(defaultConversion.String)
@@ -1063,15 +1047,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(table.Remove((object)7)).IsTrue().ConfigureAwait(false);
             await Assert.That(table.Remove((object)"key")).IsTrue().ConfigureAwait(false);
             await Assert.That(table.Remove((object)true)).IsTrue().ConfigureAwait(false);
-            await Assert.That(table.RawGet("custom-key:7").IsNil).IsTrue().ConfigureAwait(false);
-            await Assert
-                .That(table.RawGet("custom-string:key").IsNil)
-                .IsTrue()
-                .ConfigureAwait(false);
-            await Assert
-                .That(table.RawGetValue(LuaValue.True).IsNil)
-                .IsTrue()
-                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

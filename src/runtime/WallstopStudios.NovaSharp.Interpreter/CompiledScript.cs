@@ -5,7 +5,6 @@ namespace WallstopStudios.NovaSharp.Interpreter
     using global::NovaSharp;
     using DataTypes;
     using Errors;
-    using Interop;
 
     /// <summary>
     /// Represents a Lua/NovaSharp chunk or callable value that has already been resolved for a
@@ -85,11 +84,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(double arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertDoubleArgument(script, arg)
-            );
+            return GetScript()
+                .ExecuteTrustedCompiledFunction(_function, ConvertDoubleArgument(arg));
         }
 
         /// <summary>
@@ -100,11 +96,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(float arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertFloatArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertFloatArgument(arg));
         }
 
         /// <summary>
@@ -115,11 +107,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(int arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertIntArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertIntArgument(arg));
         }
 
         /// <summary>
@@ -130,11 +118,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(long arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertLongArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertLongArgument(arg));
         }
 
         /// <summary>
@@ -145,11 +129,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(bool arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertBoolArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertBoolArgument(arg));
         }
 
         /// <summary>
@@ -160,11 +140,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(char arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertCharArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertCharArgument(arg));
         }
 
         /// <summary>
@@ -175,11 +151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(byte arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertByteArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertByteArgument(arg));
         }
 
         /// <summary>
@@ -190,11 +162,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(sbyte arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertSByteArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertSByteArgument(arg));
         }
 
         /// <summary>
@@ -205,11 +173,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(short arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertShortArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertShortArgument(arg));
         }
 
         /// <summary>
@@ -220,11 +184,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(ushort arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertUShortArgument(script, arg)
-            );
+            return GetScript()
+                .ExecuteTrustedCompiledFunction(_function, ConvertUShortArgument(arg));
         }
 
         /// <summary>
@@ -235,11 +196,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(uint arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertUIntArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertUIntArgument(arg));
         }
 
         /// <summary>
@@ -250,11 +207,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <returns>The return value(s) of the chunk.</returns>
         public LuaValue Execute(ulong arg)
         {
-            Script script = GetScript();
-            return script.ExecuteTrustedCompiledFunction(
-                _function,
-                ConvertULongArgument(script, arg)
-            );
+            return GetScript().ExecuteTrustedCompiledFunction(_function, ConvertULongArgument(arg));
         }
 
         /// <summary>
@@ -1212,142 +1165,64 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return result.ToScalar().ToObject<T>();
         }
 
-        private static LuaValue ConvertBoolArgument(Script script, bool arg)
+        private static LuaValue ConvertBoolArgument(bool arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromBoolean(arg);
         }
 
-        private static LuaValue ConvertCharArgument(Script script, char arg)
+        private static LuaValue ConvertCharArgument(char arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.NewString(arg.ToString());
         }
 
-        private static LuaValue ConvertDoubleArgument(Script script, double arg)
+        private static LuaValue ConvertDoubleArgument(double arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromNumber(arg);
         }
 
-        private static LuaValue ConvertFloatArgument(Script script, float arg)
+        private static LuaValue ConvertFloatArgument(float arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromNumber(arg);
         }
 
-        private static LuaValue ConvertLongArgument(Script script, long arg)
+        private static LuaValue ConvertLongArgument(long arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
         }
 
-        private static LuaValue ConvertIntArgument(Script script, int arg)
+        private static LuaValue ConvertIntArgument(int arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
         }
 
-        private static LuaValue ConvertShortArgument(Script script, short arg)
+        private static LuaValue ConvertShortArgument(short arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
         }
 
-        private static LuaValue ConvertSByteArgument(Script script, sbyte arg)
+        private static LuaValue ConvertSByteArgument(sbyte arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
         }
 
-        private static LuaValue ConvertULongArgument(Script script, ulong arg)
+        private static LuaValue ConvertULongArgument(ulong arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(checked((long)arg));
         }
 
-        private static LuaValue ConvertUIntArgument(Script script, uint arg)
+        private static LuaValue ConvertUIntArgument(uint arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
         }
 
-        private static LuaValue ConvertUShortArgument(Script script, ushort arg)
+        private static LuaValue ConvertUShortArgument(ushort arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
         }
 
-        private static LuaValue ConvertByteArgument(Script script, byte arg)
+        private static LuaValue ConvertByteArgument(byte arg)
         {
-            if (TryCustomPrimitiveArgument(script, arg, out LuaValue converted))
-            {
-                return converted;
-            }
-
             return LuaValue.FromInteger(arg);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool TryCustomPrimitiveArgument<T>(
-            Script script,
-            T arg,
-            out LuaValue converted
-        )
-        {
-            ClrToScriptTryConverter converter =
-                Script.GlobalOptions.CustomConverters.GetClrToScriptTryConversion(typeof(T));
-            if (converter == null)
-            {
-                converted = LuaValue.Nil;
-                return false;
-            }
-
-            return converter(script, arg, out converted);
         }
 
         private static double ConvertNumberResult(LuaValue result)

@@ -10,7 +10,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.BasicDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Tests;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
@@ -374,42 +373,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 
         // ====== AccessInstanceMemberOnStatics null guards ======
 
-        [global::TUnit.Core.Test]
-        public async Task AccessInstanceMemberOnStaticsThrowsArgumentNullForNullDescriptor()
-        {
-            await Assert
-                .That(() => ScriptRuntimeException.AccessInstanceMemberOnStatics(null))
-                .ThrowsExactly<ArgumentNullException>()
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task AccessInstanceMemberOnStaticsWithTypeDescThrowsForNullTypeDescriptor()
-        {
-            IMemberDescriptor descriptor = new StubMemberDescriptor("Test", isStatic: false);
-            await Assert
-                .That(() =>
-                    ScriptRuntimeException.AccessInstanceMemberOnStatics(
-                        (IUserDataDescriptor)null,
-                        descriptor
-                    )
-                )
-                .ThrowsExactly<ArgumentNullException>()
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task AccessInstanceMemberOnStaticsWithTypeDescThrowsForNullMemberDescriptor()
-        {
-            IUserDataDescriptor typeDescriptor = new StubUserDataDescriptor("Vector3");
-            await Assert
-                .That(() =>
-                    ScriptRuntimeException.AccessInstanceMemberOnStatics(typeDescriptor, null)
-                )
-                .ThrowsExactly<ArgumentNullException>()
-                .ConfigureAwait(false);
-        }
-
         // ====== GetCoroutineStateName cache fallback ======
 
         [global::TUnit.Core.Test]
@@ -528,29 +491,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .IsEqualTo("attempt to yield from outside a coroutine");
         }
 
-        [global::TUnit.Core.Test]
-        public async Task AccessInstanceMemberOnStaticsValidatesDescriptors()
-        {
-            IMemberDescriptor descriptor = new StubMemberDescriptor("Length", isStatic: false);
-            IUserDataDescriptor typeDescriptor = new StubUserDataDescriptor("Vector3");
-
-            ScriptRuntimeException memberOnly =
-                ScriptRuntimeException.AccessInstanceMemberOnStatics(descriptor);
-            ScriptRuntimeException typed = ScriptRuntimeException.AccessInstanceMemberOnStatics(
-                typeDescriptor,
-                descriptor
-            );
-
-            await Assert
-                .That(memberOnly.Message)
-                .IsEqualTo("attempt to access instance member Length from a static userdata");
-            await Assert
-                .That(typed.Message)
-                .IsEqualTo(
-                    "attempt to access instance member Vector3.Length from a static userdata"
-                );
-        }
-
         // ====== Constructor and Rethrow coverage ======
 
         [global::TUnit.Core.Test]
@@ -643,66 +583,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         }
 
         private sealed class SampleClrType { }
-
-        private sealed class StubMemberDescriptor : IMemberDescriptor
-        {
-            public StubMemberDescriptor(string name, bool isStatic)
-            {
-                Name = name;
-                IsStatic = isStatic;
-            }
-
-            public bool IsStatic { get; }
-
-            public string Name { get; }
-
-            public MemberDescriptorAccess MemberAccess => MemberDescriptorAccess.CanRead;
-
-            public LuaValue GetValue(Script script, object obj) =>
-                throw new NotSupportedException();
-
-            public void SetValue(Script script, object obj, LuaValue value) =>
-                throw new NotSupportedException();
-        }
-
-        private sealed class StubUserDataDescriptor : IUserDataDescriptor
-        {
-            public StubUserDataDescriptor(string name)
-            {
-                Name = name;
-            }
-
-            public string Name { get; }
-
-            public Type Type => typeof(object);
-
-            public bool TryIndex(
-                Script script,
-                object obj,
-                LuaValue index,
-                bool isDirectIndexing,
-                out LuaValue value
-            ) => throw new NotSupportedException();
-
-            public bool SetIndex(
-                Script script,
-                object obj,
-                LuaValue index,
-                LuaValue value,
-                bool isDirectIndexing
-            ) => throw new NotSupportedException();
-
-            public string AsString(object obj) => throw new NotSupportedException();
-
-            public bool TryMetaIndex(
-                Script script,
-                object obj,
-                string metaname,
-                out LuaValue value
-            ) => throw new NotSupportedException();
-
-            public bool IsTypeCompatible(Type type, object obj) =>
-                throw new NotSupportedException();
-        }
     }
 }

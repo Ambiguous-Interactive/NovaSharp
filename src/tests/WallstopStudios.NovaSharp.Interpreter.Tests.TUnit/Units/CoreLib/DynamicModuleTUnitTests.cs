@@ -7,9 +7,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class DynamicModuleTUnitTests
     {
@@ -19,7 +18,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             LuaCompatibilityVersion version
         )
         {
-            using UserDataRegistrationScope registrationScope = RegisterDummyType();
             Script script = new(version, CoreModulePresets.Complete);
             script.Globals["value"] = LuaValue.NewNumber(6);
 
@@ -58,9 +56,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             LuaCompatibilityVersion version
         )
         {
-            using UserDataRegistrationScope registrationScope = RegisterDummyType();
             Script script = new(version, CoreModulePresets.Complete);
-            script.Globals["bad"] = UserData.Create(new Dummy());
+            script.Globals["bad"] = UserData.Create(
+                new Dummy(),
+                new OpaqueUserDataDescriptor("dummy", typeof(Dummy))
+            );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 script.DoString("return dynamic.eval(bad)")
@@ -100,15 +100,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             )!;
 
             await Assert.That(exception).IsNotNull().ConfigureAwait(false);
-        }
-
-        private static UserDataRegistrationScope RegisterDummyType()
-        {
-            UserDataRegistrationScope scope = UserDataRegistrationScope.Track<Dummy>(
-                ensureUnregistered: true
-            );
-            scope.RegisterType<Dummy>();
-            return scope;
         }
 
         private sealed class Dummy { }

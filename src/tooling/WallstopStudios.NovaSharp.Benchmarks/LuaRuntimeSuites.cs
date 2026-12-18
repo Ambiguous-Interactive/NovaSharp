@@ -12,7 +12,6 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         NumericLoops = 1,
         TableMutation = 2,
         CoroutinePipeline = 3,
-        UserDataInterop = 4,
     }
 
     /// <summary>
@@ -23,7 +22,6 @@ namespace WallstopStudios.NovaSharp.Benchmarks
         public const int LoopIterations = 2_000;
         public const int TableEntryCount = 128;
         public const int CoroutineSteps = 64;
-        public const int UserDataIterations = 256;
 
         /// <summary>
         /// Returns the Lua script associated with the requested <paramref name="scenario"/>.
@@ -36,7 +34,6 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                 RuntimeScenario.NumericLoops => NumericLoopScript,
                 RuntimeScenario.TableMutation => TableMutationScript,
                 RuntimeScenario.CoroutinePipeline => CoroutinePipelineScript,
-                RuntimeScenario.UserDataInterop => UserDataInteropScript,
                 _ => NumericLoopScript,
             };
 
@@ -86,17 +83,6 @@ return function (steps)
         last = result
     end
     return last
-end";
-
-        private const string UserDataInteropScript =
-            $@"
-return function (host, iterations)
-    local value = 0
-    for i = 1, iterations do
-        value = value + host:Accumulate(i, i * 2)
-    end
-    host:Store(value)
-    return value
 end";
     }
 }

@@ -28,10 +28,7 @@ namespace WallstopStudios.NovaSharp.Cli
 
             Script.DefaultOptions.ScriptLoader = new ReplInterpreterScriptLoader();
 
-            Script script = new(CoreModulePresets.Complete)
-            {
-                Globals = { ["makestatic"] = (Func<string, LuaValue>)(MakeStatic) },
-            };
+            Script script = new(CoreModulePresets.Complete);
             script.UseStandardStreamDebugInput();
 
             if (CheckArgs(args, new ShellContext(script)))
@@ -51,21 +48,6 @@ namespace WallstopStudios.NovaSharp.Cli
             {
                 InterpreterLoop(interpreter, new ShellContext(script));
             }
-        }
-
-        private static LuaValue MakeStatic(string type)
-        {
-            Type tt = Type.GetType(type);
-            if (tt == null)
-            {
-                Console.WriteLine(CliMessages.ProgramTypeNotFound(type));
-            }
-            else
-            {
-                return UserData.TryCreateStatic(tt, out LuaValue value) ? value : LuaValue.Nil;
-            }
-
-            return LuaValue.Nil;
         }
 
         private static void InterpreterLoop(ReplInterpreter interpreter, ShellContext shellContext)

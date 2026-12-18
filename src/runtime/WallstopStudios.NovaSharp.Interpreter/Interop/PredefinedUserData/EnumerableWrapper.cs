@@ -11,7 +11,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
     /// <summary>
     /// Wrappers for enumerables as return types
     /// </summary>
-    internal class EnumerableWrapper : IUserDataTypeTryAccess
+    internal class EnumerableWrapper : IUserDataType
     {
         /// <summary>
         /// The descriptor of every enumerable wrapper, which describes itself without reflection.

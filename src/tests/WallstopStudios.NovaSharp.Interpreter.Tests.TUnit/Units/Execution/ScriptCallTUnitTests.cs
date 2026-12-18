@@ -2921,36 +2921,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(sevenArgResult.Tuple[5].Number).IsEqualTo(5d).ConfigureAwait(false);
             await Assert.That(sevenArgResult.Tuple[6].Number).IsEqualTo(6d).ConfigureAwait(false);
             await Assert.That(sevenArgResult.Tuple[7].Number).IsEqualTo(7d).ConfigureAwait(false);
-
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                {
-                    registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) =>
-                            LuaValue.NewString(FormattableString.Invariant($"custom-int:{value}"))
-                    );
-                    registry.SetClrToScriptCustomConversion<string>(
-                        (_, value) => LuaValue.NewString("custom-string:" + value)
-                    );
-                }
-            );
-
-            LuaValue bareInteger = script.Call(capture, 42);
-            LuaValue bareString = script.Call(capture, "value");
-            LuaValue exactInteger = script.Call(capture, LuaValue.FromInteger(42));
-
-            await Assert.That(bareInteger.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert
-                .That(bareInteger.Tuple[1].String)
-                .IsEqualTo("custom-int:42")
-                .ConfigureAwait(false);
-            await Assert.That(bareString.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert
-                .That(bareString.Tuple[1].String)
-                .IsEqualTo("custom-string:value")
-                .ConfigureAwait(false);
-            await Assert.That(exactInteger.Tuple[0].Number).IsEqualTo(1d).ConfigureAwait(false);
-            await Assert.That(exactInteger.Tuple[1].Number).IsEqualTo(42d).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -3269,8 +3239,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         public async Task CallObjectOverloadInvokesDelegateCallback(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
-            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback = (ctx, args) =>
-                LuaValue.NewNumber(args[0].Number * 2d);
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback =
+                CallObjectDelegateDouble;
 
             LuaValue result = script.Call(callback, 21);
 
@@ -3689,8 +3659,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         )
         {
             Script script = new(version, CoreModulePresets.Complete);
-            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback = (ctx, _) =>
-                LuaValue.NewNumber(99d);
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback =
+                CreateCoroutineDelegateNinetyNine;
 
             LuaValue coroutineValue = script.CreateCoroutine(callback);
             coroutineValue.Coroutine.OwnerScript = script;
@@ -4409,6 +4379,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                     ? ModuleResolutionResult.Success(resolved, Array.Empty<string>())
                     : ModuleResolutionResult.NotFound(Array.Empty<string>());
             }
+        }
+
+        public static LuaValue CallObjectDelegateDouble(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            return LuaValue.NewNumber(args[0].Number * 2d);
+        }
+
+        public static LuaValue CreateCoroutineDelegateNinetyNine(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            return LuaValue.NewNumber(99d);
         }
     }
 }

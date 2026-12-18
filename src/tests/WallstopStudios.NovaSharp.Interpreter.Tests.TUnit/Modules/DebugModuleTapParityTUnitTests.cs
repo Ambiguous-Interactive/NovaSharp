@@ -10,13 +10,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Tests;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptGlobalOptionsIsolation]
-    [UserDataIsolation]
     internal sealed class DebugModuleTapParityTUnitTests
     {
         private static Script CreateScript(LuaCompatibilityVersion version)
@@ -177,10 +176,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         public async Task SetUserValueRoundTrips(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<TrackedHandle>(ensureUnregistered: true);
-            registrationScope.RegisterType<TrackedHandle>();
-            script.Globals["handle"] = UserData.Create(new TrackedHandle());
+            script.Globals["handle"] = UserData.Create(
+                new TrackedHandle(),
+                new OpaqueUserDataDescriptor("trackedHandle", typeof(TrackedHandle))
+            );
 
             LuaValue result = script.DoString(
                 @"
@@ -198,10 +197,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         public async Task SetUserValueReturnsOriginalHandle(LuaCompatibilityVersion version)
         {
             Script script = CreateScript(version);
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<TrackedHandle>(ensureUnregistered: true);
-            registrationScope.RegisterType<TrackedHandle>();
-            script.Globals["handle"] = UserData.Create(new TrackedHandle());
+            script.Globals["handle"] = UserData.Create(
+                new TrackedHandle(),
+                new OpaqueUserDataDescriptor("trackedHandle", typeof(TrackedHandle))
+            );
 
             LuaValue result = script.DoString(
                 @"
@@ -223,10 +222,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         )
         {
             Script script = CreateScript(version);
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<TrackedHandle>(ensureUnregistered: true);
-            registrationScope.RegisterType<TrackedHandle>();
-            script.Globals["handle"] = UserData.Create(new TrackedHandle());
+            script.Globals["handle"] = UserData.Create(
+                new TrackedHandle(),
+                new OpaqueUserDataDescriptor("trackedHandle", typeof(TrackedHandle))
+            );
 
             LuaValue result = script.DoString(
                 @"

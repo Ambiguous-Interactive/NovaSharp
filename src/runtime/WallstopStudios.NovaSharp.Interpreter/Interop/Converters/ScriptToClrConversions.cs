@@ -9,33 +9,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
     using WallstopStudios.NovaSharp.Interpreter.Execution;
 
     /// <summary>
-    /// Converts NovaSharp values back into CLR types, including overload scoring helpers.
+    /// Converts NovaSharp values back into CLR types.
     /// </summary>
     internal static class ScriptToClrConversions
     {
-        internal const int WeightMaxValue = 100;
-        internal const int WeightCustomConverterMatch = 100;
-        internal const int WeightExactMatch = 100;
-        internal const int WeightStringToStringBuilder = 99;
-        internal const int WeightStringToChar = 98;
-        internal const int WeightNilToNullable = 100;
-        internal const int WeightNilToRefType = 100;
-        internal const int WeightVoidWithDefault = 50;
-        internal const int WeightVoidWithoutDefault = 25;
-        internal const int WeightNilWithDefault = 25;
-        internal const int WeightBoolToString = 5;
-        internal const int WeightNumberToString = 50;
-        internal const int WeightNumberToEnum = 90;
-        internal const int WeightUserDataToString = 5;
-        internal const int WeightTableConversion = 90;
-        internal const int WeightNumberDowncast = 99;
-        internal const int WeightNoMatch = 0;
-        internal const int WeightNoExtraParamsBonus = 100;
-        internal const int WeightExtraParamsMalus = 2;
-        internal const int WeightByRefBonusMalus = -10;
-        internal const int WeightVarArgsMalus = 1;
-        internal const int WeightVarArgsEmpty = 40;
-
         /// <summary>
         /// Converts a LuaValue to a CLR object using its default representation.
         /// </summary>
@@ -45,20 +22,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
         /// </param>
         internal static object DynValueToObject(LuaValue value, bool allowThread = false)
         {
-            Func<LuaValue, object> converter =
-                Script.GlobalOptions.CustomConverters.GetScriptToClrCustomConversion(
-                    value.Type,
-                    typeof(Object)
-                );
-            if (converter != null)
-            {
-                object v = converter(value);
-                if (v != null)
-                {
-                    return v;
-                }
-            }
-
             switch (value.Type)
             {
                 case DataType.Void:
@@ -118,20 +81,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
             if (desiredType.IsByRef)
             {
                 desiredType = desiredType.GetElementType();
-            }
-
-            Func<LuaValue, object> converter =
-                Script.GlobalOptions.CustomConverters.GetScriptToClrCustomConversion(
-                    value.Type,
-                    desiredType
-                );
-            if (converter != null)
-            {
-                object v = converter(value);
-                if (v != null)
-                {
-                    return v;
-                }
             }
 
             if (desiredType == typeof(LuaValue))
@@ -338,207 +287,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
         internal static T DynValueToObjectOfType<T>(LuaValue value)
         {
             return DynValueToObjectOfType(value, default(T), false);
-        }
-
-        /// <summary>
-        /// Gets a relative weight of how much the conversion is matching the given types.
-        /// Implementation must follow that of DynValueToObjectOfType.. it's not very DRY in that sense.
-        /// However here we are in perf-sensitive path.. TODO : double-check the gain and see if a DRY impl is better.
-        /// </summary>
-        internal static int DynValueToObjectOfTypeWeight(
-            LuaValue value,
-            Type desiredType,
-            bool isOptional
-        )
-        {
-            if (desiredType.IsByRef)
-            {
-                desiredType = desiredType.GetElementType();
-            }
-
-            Func<LuaValue, object> customConverter =
-                Script.GlobalOptions.CustomConverters.GetScriptToClrCustomConversion(
-                    value.Type,
-                    desiredType
-                );
-            if (customConverter != null)
-            {
-                return WeightCustomConverterMatch;
-            }
-
-            if (desiredType == typeof(LuaValue))
-            {
-                return WeightExactMatch;
-            }
-
-            if (desiredType == typeof(object))
-            {
-                return WeightExactMatch;
-            }
-
-            StringConversions.StringSubtype stringSubType = StringConversions.GetStringSubtype(
-                desiredType
-            );
-
-            Type nt = Nullable.GetUnderlyingType(desiredType);
-            Type nullableType = null;
-
-            if (nt != null)
-            {
-                nullableType = desiredType;
-                desiredType = nt;
-            }
-
-            switch (value.Type)
-            {
-                case DataType.Void:
-                    if (isOptional)
-                    {
-                        return WeightVoidWithDefault;
-                    }
-                    else if ((!Framework.Do.IsValueType(desiredType)) || (nullableType != null))
-                    {
-                        return WeightVoidWithoutDefault;
-                    }
-
-                    break;
-                case DataType.Nil:
-                    if (Framework.Do.IsValueType(desiredType))
-                    {
-                        if (nullableType != null)
-                        {
-                            return WeightNilToNullable;
-                        }
-
-                        if (isOptional)
-                        {
-                            return WeightNilWithDefault;
-                        }
-                    }
-                    else
-                    {
-                        return WeightNilToRefType;
-                    }
-                    break;
-                case DataType.Boolean:
-                    if (desiredType == typeof(bool))
-                    {
-                        return WeightExactMatch;
-                    }
-
-                    if (stringSubType != default)
-                    {
-                        return WeightBoolToString;
-                    }
-
-                    break;
-                case DataType.Number:
-                    if (Framework.Do.IsEnum(desiredType))
-                    { // number to enum conv
-                        return WeightNumberToEnum;
-                    }
-                    if (NumericConversions.NumericTypes.Contains(desiredType))
-                    {
-                        return GetNumericTypeWeight(desiredType);
-                    }
-
-                    if (stringSubType != default)
-                    {
-                        return WeightNumberToString;
-                    }
-
-                    break;
-                case DataType.String:
-                    if (stringSubType == StringConversions.StringSubtype.String)
-                    {
-                        return WeightExactMatch;
-                    }
-                    else if (stringSubType == StringConversions.StringSubtype.StringBuilder)
-                    {
-                        return WeightStringToStringBuilder;
-                    }
-                    else if (stringSubType == StringConversions.StringSubtype.Char)
-                    {
-                        return WeightStringToChar;
-                    }
-
-                    break;
-                case DataType.Function:
-                    if (desiredType == typeof(Closure))
-                    {
-                        return WeightExactMatch;
-                    }
-                    else if (desiredType == typeof(ScriptFunctionCallback))
-                    {
-                        return WeightExactMatch;
-                    }
-
-                    break;
-                case DataType.ClrFunction:
-                    if (desiredType == typeof(CallbackFunction))
-                    {
-                        return WeightExactMatch;
-                    }
-                    else if (
-                        desiredType
-                        == typeof(Func<ScriptExecutionContext, CallbackArguments, LuaValue>)
-                    )
-                    {
-                        return WeightExactMatch;
-                    }
-
-                    break;
-                case DataType.UserData:
-                    if (value.UserData.Object != null)
-                    {
-                        object udObj = value.UserData.Object;
-                        IUserDataDescriptor udDesc = value.UserData.Descriptor;
-
-                        if (udDesc.IsTypeCompatible(desiredType, udObj))
-                        {
-                            return WeightExactMatch;
-                        }
-
-                        if (stringSubType != default)
-                        {
-                            return WeightUserDataToString;
-                        }
-                    }
-                    break;
-                case DataType.Table:
-                    if (
-                        desiredType == typeof(Table)
-                        || Framework.Do.IsAssignableFrom(desiredType, typeof(Table))
-                    )
-                    {
-                        return WeightExactMatch;
-                    }
-                    else if (TableConversions.CanConvertTableToType(value.Table, desiredType))
-                    {
-                        return WeightTableConversion;
-                    }
-
-                    break;
-                case DataType.Tuple:
-                    break;
-            }
-
-            return WeightNoMatch;
-        }
-
-        [System.Runtime.CompilerServices.MethodImpl(
-            System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining
-        )]
-        private static int GetNumericTypeWeight(Type desiredType)
-        {
-            if (desiredType == typeof(double) || desiredType == typeof(decimal))
-            {
-                return WeightExactMatch;
-            }
-            else
-            {
-                return WeightNumberDowncast;
-            }
         }
 
         /// <summary>

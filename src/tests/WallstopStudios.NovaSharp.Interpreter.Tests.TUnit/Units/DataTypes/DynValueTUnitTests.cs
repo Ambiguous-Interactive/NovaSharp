@@ -10,11 +10,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
+    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Tests;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    [UserDataIsolation]
     internal sealed class DynValueTUnitTests
     {
         [global::TUnit.Core.Test]
@@ -478,9 +477,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Test]
         public async Task CheckUserDataTypeReturnsManagedInstance()
         {
-            using UserDataRegistrationScope registrationScope = RegisterSampleUserData();
-            bool created = UserData.TryCreate(new SampleUserData("ud"), out LuaValue userData);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue userData = UserData.Create(
+                new SampleUserData("ud"),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
 
             SampleUserData result = userData.CheckUserDataType<SampleUserData>("func");
 
@@ -490,9 +490,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Test]
         public async Task CheckUserDataTypeThrowsWhenTypeMismatch()
         {
-            using UserDataRegistrationScope registrationScope = RegisterSampleUserData();
-            bool created = UserData.TryCreate(new SampleUserData("ud"), out LuaValue userData);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue userData = UserData.Create(
+                new SampleUserData("ud"),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
                 userData.CheckUserDataType<string>("func")
@@ -597,9 +598,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             LuaValue coroutine = script.CreateCoroutineValue(chunk);
             LuaValue tableValue = LuaValue.NewTable(new Table(script));
             LuaValue tuple = LuaValue.NewTuple(LuaValue.NewNumber(1), LuaValue.NewString("two"));
-            using UserDataRegistrationScope registrationScope = RegisterSampleUserData();
-            bool created = UserData.TryCreate(new SampleUserData("ignored"), out LuaValue userData);
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
+            LuaValue userData = UserData.Create(
+                new SampleUserData("ignored"),
+                new OpaqueUserDataDescriptor("sample", typeof(SampleUserData))
+            );
             LuaValue yield = LuaValue.NewYieldReq(Array.Empty<LuaValue>());
 
             await Assert.That(LuaValue.Void.ToRawString()).IsEqualTo("void").ConfigureAwait(false);
@@ -677,12 +679,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Test]
         public async Task ToPrintStringReflectsUserDataDescriptor()
         {
-            using UserDataRegistrationScope registrationScope = RegisterSampleUserData();
-            bool created = UserData.TryCreate(
+            LuaValue userData = UserData.Create(
                 new SampleUserData("Printable"),
-                out LuaValue userData
+                new AutoDescribingUserDataDescriptor(typeof(SampleUserData), "sample")
             );
-            await Assert.That(created).IsTrue().ConfigureAwait(false);
 
             await Assert
                 .That(userData.ToPrintString())
@@ -829,15 +829,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         [global::TUnit.Core.Test]
         public async Task EqualsHandlesNonDynValuesTuplesUserDataAndYieldRequests()
         {
-            using UserDataRegistrationScope registrationScope = RegisterSampleUserData();
+            OpaqueUserDataDescriptor descriptor = new("sample", typeof(SampleUserData));
             LuaValue tuple = LuaValue.NewTuple(LuaValue.NewNumber(1), LuaValue.NewNumber(2));
             LuaValue alias = LuaValue.NewTuple(tuple.Tuple);
             LuaValue tupleCopy = LuaValue.NewTuple(LuaValue.NewNumber(1), LuaValue.NewNumber(2));
             LuaValue nullUserData = LuaValue.NewUserData(null);
-            bool createdUserData = UserData.TryCreate(
-                new SampleUserData("value"),
-                out LuaValue userData
-            );
+            LuaValue userData = UserData.Create(new SampleUserData("value"), descriptor);
             LuaValue forcedYield = LuaValue.NewForcedYieldReq();
             LuaValue separateForcedYield = LuaValue.NewForcedYieldReq();
             LuaValue nan = LuaValue.NewFloat(double.NaN);
@@ -846,18 +843,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             LuaValue tableAlias = LuaValue.NewTable(table);
             LuaValue separateTable = LuaValue.NewTable(new Table(null));
             SampleUserData managed = new("shared");
-            bool createdFirstWrapper = UserData.TryCreate(
-                managed,
-                out LuaValue firstManagedWrapper
-            );
-            bool createdSecondWrapper = UserData.TryCreate(
-                managed,
-                out LuaValue secondManagedWrapper
-            );
-
-            await Assert.That(createdUserData).IsTrue().ConfigureAwait(false);
-            await Assert.That(createdFirstWrapper).IsTrue().ConfigureAwait(false);
-            await Assert.That(createdSecondWrapper).IsTrue().ConfigureAwait(false);
+            LuaValue firstManagedWrapper = UserData.Create(managed, descriptor);
+            LuaValue secondManagedWrapper = UserData.Create(managed, descriptor);
 
             await Assert.That(tuple.Equals("value")).IsFalse().ConfigureAwait(false);
 
@@ -979,15 +966,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .That(tableValue.ScriptPrivateResource)
                 .IsSameReferenceAs(table)
                 .ConfigureAwait(false);
-        }
-
-        private static UserDataRegistrationScope RegisterSampleUserData()
-        {
-            UserDataRegistrationScope scope = UserDataRegistrationScope.Track<SampleUserData>(
-                ensureUnregistered: true
-            );
-            scope.RegisterType<SampleUserData>();
-            return scope;
         }
 
         private sealed class SampleUserData

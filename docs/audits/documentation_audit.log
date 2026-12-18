@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 243 undocumented public/internal type declarations.
+Found 230 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -12,7 +12,7 @@ Found 243 undocumented public/internal type declarations.
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CompiledScript.cs
-  - line 621: missing XML docs for `ExecuteValues()`
+  - line 574: missing XML docs for `ExecuteValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/DebugModule.cs
   - line 1660: missing XML docs for `Value`
   - line 1665: missing XML docs for `Function`
@@ -57,8 +57,8 @@ Found 243 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
   - line 15: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
-  - line 45: missing XML docs for `Sentinel`
-  - line 47: missing XML docs for `Depth`
+  - line 44: missing XML docs for `Sentinel`
+  - line 46: missing XML docs for `Depth`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableIteratorsModule.cs
   - line 75: missing XML docs for `NextArray`
   - line 77: missing XML docs for `Next`
@@ -136,8 +136,8 @@ Found 243 undocumented public/internal type declarations.
   - line 281: missing XML docs for `GetStatistics()`
   - line 286: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/CallbackFunction.cs
-  - line 25: missing XML docs for `class SharedState`
-  - line 27: missing XML docs for `AdditionalData`
+  - line 22: missing XML docs for `class SharedState`
+  - line 24: missing XML docs for `AdditionalData`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Closure.cs
   - line 459: missing XML docs for `CallValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Coroutine.cs
@@ -145,14 +145,12 @@ Found 243 undocumented public/internal type declarations.
   - line 459: missing XML docs for `ResumeValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/UserData.cs
-  - line 651: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
   - line 126: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
-  - line 79: missing XML docs for `SetErrorValue()`
+  - line 78: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 44: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 48: missing XML docs for `IsHiddenFromDebugger`
@@ -191,26 +189,11 @@ Found 243 undocumented public/internal type declarations.
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
   - line 3250: missing XML docs for `Count`
   - line 5425: missing XML docs for `TryCompareBuiltInLessThan()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/BasicDescriptors/DispatchingUserDataDescriptor.cs
-  - line 314: missing XML docs for `TryIndex()`
-  - line 818: missing XML docs for `TryMetaIndex()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/CustomConverterRegistry.cs
-  - line 56: missing XML docs for `Converter`
-  - line 58: missing XML docs for `TryConverter`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`
   - line 52: missing XML docs for `TryIndex()`
   - line 71: missing XML docs for `TryMetaIndex()`
-- src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataRegistries/ExtensionMethodsRegistry.cs
-  - line 40: missing XML docs for `SyncRoot`
-  - line 42: missing XML docs for `Registry`
-  - line 44: missing XML docs for `UnresolvedGenerics`
-  - line 46: missing XML docs for `ChangeVersion`
-  - line 59: missing XML docs for `State`
-  - line 61: missing XML docs for `Dispose()`
-  - line 96: missing XML docs for `Clone()`
-  - line 313: missing XML docs for `EnterIsolationScope()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Platforms/AppendFileStream.cs
   - line 19: missing XML docs for `CanRead`
   - line 21: missing XML docs for `CanSeek`

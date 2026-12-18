@@ -326,14 +326,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new(version);
             TryGetSpanResult captured = default;
 
-            script.Globals["capture"] =
-                (Func<CallbackArguments, LuaValue>)(
-                    args =>
-                    {
-                        captured = ExecuteTryGetSpan(args);
-                        return LuaValue.Nil;
-                    }
-                );
+            script.Globals["capture"] = LuaValue.NewCallback(
+                (_, args) =>
+                {
+                    captured = ExecuteTryGetSpan(args);
+                    return LuaValue.Nil;
+                }
+            );
 
             script.DoString(chunk);
             return captured;
@@ -1558,20 +1557,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new(version);
             double[] capturedNumbers = null;
 
-            script.Globals["capture"] =
-                (Func<CallbackArguments, LuaValue>)(
-                    args =>
+            script.Globals["capture"] = LuaValue.NewCallback(
+                (_, args) =>
+                {
+                    LuaValue[] buffer = new LuaValue[10];
+                    int count = args.CopyTo(buffer.AsSpan());
+                    capturedNumbers = new double[count];
+                    for (int i = 0; i < count; i++)
                     {
-                        LuaValue[] buffer = new LuaValue[10];
-                        int count = args.CopyTo(buffer.AsSpan());
-                        capturedNumbers = new double[count];
-                        for (int i = 0; i < count; i++)
-                        {
-                            capturedNumbers[i] = buffer[i].Number;
-                        }
-                        return LuaValue.Nil;
+                        capturedNumbers[i] = buffer[i].Number;
                     }
-                );
+                    return LuaValue.Nil;
+                }
+            );
 
             script.DoString("capture(1, 2, 3)");
 

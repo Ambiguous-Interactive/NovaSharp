@@ -337,32 +337,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(threeDynValues.Number).IsEqualTo(17d).ConfigureAwait(false);
             await Assert.That(fourDynValues.Number).IsEqualTo(18d).ConfigureAwait(false);
             await Assert.That(fiveDynValues.Number).IsEqualTo(22d).ConfigureAwait(false);
-
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                {
-                    registry.SetClrToScriptCustomConversion<int>(
-                        (_, value) =>
-                            LuaValue.NewString(FormattableString.Invariant($"custom-int:{value}"))
-                    );
-                    registry.SetClrToScriptCustomConversion<string>(
-                        (_, value) => LuaValue.NewString("custom-string:" + value)
-                    );
-                }
-            );
-            Closure capture = script.DoString("return function(value) return value end").Function;
-
-            LuaValue convertedInteger = capture.Call(42);
-            LuaValue convertedString = capture.Call("value");
-
-            await Assert
-                .That(convertedInteger.String)
-                .IsEqualTo("custom-int:42")
-                .ConfigureAwait(false);
-            await Assert
-                .That(convertedString.String)
-                .IsEqualTo("custom-string:value")
-                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

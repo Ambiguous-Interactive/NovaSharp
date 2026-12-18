@@ -9,13 +9,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.RegistrationPolicies;
     using WallstopStudios.NovaSharp.Interpreter.Loaders;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    [UserDataIsolation]
     internal sealed class SimpleTUnitTests
     {
         [global::TUnit.Core.Test]
@@ -1806,29 +1804,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task SimpleDelegateInterop1(LuaCompatibilityVersion version)
-        {
-            int a = 3;
-            Script script = new(version) { Globals = { ["action"] = new Action(() => a = 5) } };
-            script.DoString("action()");
-            await Assert.That(a).IsEqualTo(5).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [AllLuaVersions]
-        public async Task SimpleDelegateInterop2(LuaCompatibilityVersion version)
-        {
-            using UserDataRegistrationPolicyScope policyScope =
-                UserDataRegistrationPolicyScope.Override(InteropRegistrationPolicy.Automatic);
-
-            int a = 3;
-            Script script = new(version) { Globals = { ["action"] = new Action(() => a = 5) } };
-            script.DoString("action()");
-            await Assert.That(a).IsEqualTo(5).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [AllLuaVersions]
         public void MissingArgsDefaultToNil(LuaCompatibilityVersion version)
         {
             Script s = new(version, default(CoreModules));
@@ -1896,19 +1871,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
         [AllLuaVersions]
         public async Task NumericConversionFailsIfOutOfBounds(LuaCompatibilityVersion version)
         {
-            Script s = new(version)
-            {
-                Globals = { ["my_function_takes_byte"] = (Action<byte>)(p => { }) },
-            };
+            Script s = new(version);
+            LuaValue huge = s.DoString("return 2010191");
 
-            await Assert
-                .That(() =>
-                    s.DoString(
-                        "my_function_takes_byte(2010191) -- a huge number that is definitely not a byte"
-                    )
-                )
-                .Throws<ScriptRuntimeException>()
-                .ConfigureAwait(false);
+            bool converted = huge.TryRead<byte>(out byte result);
+
+            await Assert.That(converted).IsFalse().ConfigureAwait(false);
+            await Assert.That(result).IsEqualTo((byte)0).ConfigureAwait(false);
         }
     }
 }

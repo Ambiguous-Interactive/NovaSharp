@@ -7,9 +7,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Tap
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Tests;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
 
-    [UserDataIsolation]
     internal sealed class TestMoreTUnitTests
     {
         private static readonly SemaphoreSlim TapSuiteGate = new(1, 1);
@@ -24,7 +22,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Tap
                 .ConfigureAwait(false);
 
             using (gateLease)
-            using (UserDataIsolationScope scope = UserDataIsolationScope.Begin())
             {
                 TapRunnerTUnit.Run(relativePath, compatibilityVersion);
             }

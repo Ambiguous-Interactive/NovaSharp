@@ -874,7 +874,6 @@ namespace NovaSharp
 
         /// <summary>
         /// Creates a value initialized to the specified CLR callback.
-        /// See also CallbackFunction.FromDelegate and CallbackFunction.FromMethodInfo factory methods.
         /// </summary>
         internal static LuaValue NewCallback(CallbackFunction function)
         {
