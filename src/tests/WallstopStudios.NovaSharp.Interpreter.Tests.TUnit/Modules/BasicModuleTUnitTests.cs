@@ -314,6 +314,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task WarnTranslatesEmbeddedNewlinesLikeTextStream(
+            LuaCompatibilityVersion version
+        )
+        {
+            using MemoryStream stderr = new();
+            ScriptOptions options = new(Script.DefaultOptions)
+            {
+                CompatibilityVersion = version,
+                Stderr = stderr,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+
+            script.DoString("warn('@on'); warn('first\\nsecond')");
+
+            string observed = Encoding.UTF8.GetString(stderr.ToArray());
+            await Assert
+                .That(observed)
+                .IsEqualTo(
+                    "Lua warning: first" + Environment.NewLine + "second" + Environment.NewLine
+                )
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, true)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54, false)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55, true)]

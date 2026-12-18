@@ -76,17 +76,17 @@ dependency changed.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,489 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,500 passed, 0 failed, 0 skipped.
 - Lua fixture comparison with `scripts/tests/compare-lua-outputs.py --enforce`:
   - 5.1: 1,135 match / 236 both-error, 0 mismatches.
   - 5.2: 933 match / 178 both-error, 0 mismatches.
   - 5.3: 1,124 match / 292 both-error, 0 mismatches.
-  - 5.4: 1,252 match / 302 both-error, only the two known devcontainer
+  - 5.4: 1,253 match / 303 both-error, only the two known devcontainer
     reference artifacts (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
     and `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`).
-  - 5.5: 1,305 match / 314 both-error, 0 mismatches.
-- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,242
-  snippets, 537 NovaSharp-only, 1,705 comparable;
+  - 5.5: 1,306 match / 315 both-error, 0 mismatches.
+- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,244
+  snippets, 537 NovaSharp-only, 1,707 comparable;
   `python3 tools/test_lua_fixture_metadata.py` — 6/6 passed.
 - `bash scripts/packaging/build-unity-package.sh` — netstandard2.1 UPM package
   builds with the unchanged runtime DLL payload and verified analyzer metadata.
@@ -132,7 +132,24 @@ dependency changed.
 - Diagnostic writes, debug prompts, and exit/error flushes contain arbitrary
   host stream exceptions so a failing stderr stream cannot break a valid script;
   added `WarnIgnoresNonRecoverableStderrWriteFailure` for both the `io.stderr`
-  path and the direct standard-error path.
+  path and the direct standard-error path. Standard-error acquisition failures
+  and debug-input stream failures also degrade gracefully.
+- Embedded diagnostic newlines are translated like a text-mode stream on
+  Windows without double-translating the appended line terminator; added
+  `WarnTranslatesEmbeddedNewlinesLikeTextStream`.
+- CLI error reporting sets exit code 1 before writing and contains writer
+  write/flush failures; nested `__tostring` errors use the nested exception's
+  call stack traceback; Lua 5.1/5.2 `error(nil)` and Lua 5.2 `__tostring`
+  returning nil suppress the diagnostic, while Lua 5.2 non-string metamethod
+  results report `(error object is not a string)`. Added
+  `CliSuppressesNilErrorReports`, `CliReportsNestedTostringErrorTraceback`,
+  `ScriptErrorReporterContainsWriterFailures`, and expanded the CLI error matrix.
+- CLI script, inline, REPL, and `run` scripts install the standard-stream
+  `debug.debug` prompt/input callback; added
+  `CliWiresDebugDebugToStandardStreams`.
+- Open-file dead-reference pruning is scheduled at growing thresholds instead
+  of scanning the live list on every registration, keeping explicit
+  unregistration constant-time.
 - Diagnostic writes bypass the text-mode newline translation that already
   receives `Environment.NewLine` text, avoiding doubled line endings on Windows.
 - Marked the GC-sensitive `HostCallbackReleasesDeferredValueStackSlots` test

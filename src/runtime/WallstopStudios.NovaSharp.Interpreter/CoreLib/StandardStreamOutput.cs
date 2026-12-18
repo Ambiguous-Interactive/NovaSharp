@@ -85,7 +85,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         StandardFileType.StdErr
                     );
                 }
-                catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+#pragma warning disable CA1031 // Diagnostics must degrade when stderr cannot be obtained.
+                catch (Exception)
+#pragma warning restore CA1031
                 {
                     error = null;
                 }

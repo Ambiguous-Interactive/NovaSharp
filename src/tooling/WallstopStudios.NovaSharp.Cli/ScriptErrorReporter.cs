@@ -34,24 +34,58 @@ namespace WallstopStudios.NovaSharp.Cli
             InterpreterException exception
         )
         {
-            string message = FormatMessage(script, exception, out bool includeTraceback);
+            string message = FormatMessage(
+                script,
+                exception,
+                out bool includeTraceback,
+                out InterpreterException tracebackException
+            );
             if (script != null)
             {
                 IoModule.FlushErrorFile(script);
             }
 
+            if (message == null)
+            {
+                return;
+            }
+
+            try
+            {
+                WriteReport(writer, script, message, includeTraceback, tracebackException);
+            }
+#pragma warning disable CA1031 // CLI error reporting must not throw when stderr is unavailable.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // The exit code was already set; there is nowhere else to report the failure.
+            }
+        }
+
+        private static void WriteReport(
+            TextWriter writer,
+            Script script,
+            string message,
+            bool includeTraceback,
+            InterpreterException tracebackException
+        )
+        {
             writer.Write(ProgramName);
             writer.Write(": ");
             writer.WriteLine(message);
 
-            if (!includeTraceback || exception.CallStack == null || exception.CallStack.Count == 0)
+            if (
+                !includeTraceback
+                || tracebackException.CallStack == null
+                || tracebackException.CallStack.Count == 0
+            )
             {
                 writer.Flush();
                 return;
             }
 
             writer.WriteLine("stack traceback:");
-            foreach (WatchItem item in exception.CallStack)
+            foreach (WatchItem item in tracebackException.CallStack)
             {
                 if (item == null)
                 {
@@ -81,10 +115,12 @@ namespace WallstopStudios.NovaSharp.Cli
         private static string FormatMessage(
             Script script,
             InterpreterException exception,
-            out bool includeTraceback
+            out bool includeTraceback,
+            out InterpreterException tracebackException
         )
         {
             includeTraceback = true;
+            tracebackException = exception;
             if (exception is ScriptRuntimeException runtime && runtime.HasErrorValue)
             {
                 LuaValue errorValue = runtime.GetErrorObject();
@@ -98,24 +134,38 @@ namespace WallstopStudios.NovaSharp.Cli
                     return errorValue.ToPrintString(script.CompatibilityVersion);
                 }
 
-                if (
-                    script != null
-                    && TryFormatErrorObjectWithMetamethod(
-                        script,
-                        errorValue,
-                        out string formatted,
-                        out includeTraceback
-                    )
-                )
-                {
-                    return formatted;
-                }
-
                 if (script != null)
                 {
                     LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                         script.CompatibilityVersion
                     );
+                    if (
+                        errorValue.Type == DataType.Nil
+                        && (
+                            version == LuaCompatibilityVersion.Lua51
+                            || version == LuaCompatibilityVersion.Lua52
+                        )
+                    )
+                    {
+                        includeTraceback = false;
+                        return null;
+                    }
+
+                    if (
+                        TryFormatErrorObjectWithMetamethod(
+                            script,
+                            version,
+                            errorValue,
+                            out string formatted,
+                            out includeTraceback,
+                            out InterpreterException nestedException
+                        )
+                    )
+                    {
+                        tracebackException = nestedException ?? tracebackException;
+                        return formatted;
+                    }
+
                     if (version == LuaCompatibilityVersion.Lua51)
                     {
                         includeTraceback = false;
@@ -137,16 +187,16 @@ namespace WallstopStudios.NovaSharp.Cli
 
         private static bool TryFormatErrorObjectWithMetamethod(
             Script script,
+            LuaCompatibilityVersion version,
             LuaValue errorValue,
             out string formatted,
-            out bool includeTraceback
+            out bool includeTraceback,
+            out InterpreterException nestedException
         )
         {
             formatted = null;
             includeTraceback = true;
-            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                script.CompatibilityVersion
-            );
+            nestedException = null;
             if (
                 version == LuaCompatibilityVersion.Lua51
                 || !script.TryGetMetamethod(
@@ -176,10 +226,19 @@ namespace WallstopStudios.NovaSharp.Cli
                     includeTraceback = false;
                     return true;
                 }
+
+                if (version == LuaCompatibilityVersion.Lua52)
+                {
+                    includeTraceback = false;
+                    formatted =
+                        result.Type == DataType.Nil ? null : "(error object is not a string)";
+                    return true;
+                }
             }
             catch (InterpreterException ex)
             {
                 formatted = ex.LuaDecoratedMessage ?? ex.Message;
+                nestedException = ex;
                 return true;
             }
 

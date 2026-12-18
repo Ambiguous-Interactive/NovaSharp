@@ -212,14 +212,14 @@ Found 228 undocumented public/internal type declarations.
   - line 96: missing XML docs for `Clone()`
   - line 313: missing XML docs for `EnterIsolationScope()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
-  - line 623: missing XML docs for `IsRenewingSandboxInstructionBudget`
-  - line 642: missing XML docs for `BeginDefaultOptionsScope()`
-  - line 772: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2873: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2876: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5456: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5464: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5591: missing XML docs for `Dispose()`
+  - line 625: missing XML docs for `IsRenewingSandboxInstructionBudget`
+  - line 644: missing XML docs for `BeginDefaultOptionsScope()`
+  - line 774: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
+  - line 2899: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2902: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5482: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5490: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5617: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

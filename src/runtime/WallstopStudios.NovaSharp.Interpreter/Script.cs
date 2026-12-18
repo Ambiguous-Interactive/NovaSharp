@@ -72,7 +72,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private readonly Sandboxing.AllocationTracker _allocationTracker;
         private readonly Execution.ScriptCompilationCache _compilationCache;
         private int _facadeLifetimeInvalidated;
+        private const int OpenFilePruneInterval = 16;
         private List<WeakReference> _openFiles;
+        private int _nextOpenFilePruneCount = OpenFilePruneInterval;
         private bool _bit32CompatibilityWarningEmitted;
         private bool _warningOutputEnabled;
         private static ScriptGlobalOptions GlobalOptionsSnapshot;
@@ -814,11 +816,22 @@ namespace WallstopStudios.NovaSharp.Interpreter
             if (_openFiles == null)
             {
                 _openFiles = new List<WeakReference>(4);
+                _nextOpenFilePruneCount = OpenFilePruneInterval;
             }
-            else if (_openFiles.Count >= 16)
+            else if (_openFiles.Count >= _nextOpenFilePruneCount)
             {
                 PruneDeadOpenFiles();
-                _openFiles ??= new List<WeakReference>(4);
+                if (_openFiles == null)
+                {
+                    _openFiles = new List<WeakReference>(4);
+                    _nextOpenFilePruneCount = OpenFilePruneInterval;
+                }
+                else
+                {
+                    int currentCount = Math.Max(_openFiles.Count, OpenFilePruneInterval);
+                    _nextOpenFilePruneCount =
+                        currentCount > int.MaxValue / 2 ? int.MaxValue : currentCount * 2;
+                }
             }
 
             file.OpenFileIndex = _openFiles.Count;
@@ -853,6 +866,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             if (openFiles.Count == 0)
             {
                 _openFiles = null;
+                _nextOpenFilePruneCount = OpenFilePruneInterval;
             }
         }
 
@@ -946,6 +960,19 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
+        /// Routes <c>debug.debug</c> prompts to the script's active standard error handle and
+        /// reads commands from its standard input handle.
+        /// </summary>
+        internal void UseStandardStreamDebugInput()
+        {
+            Options.DebugInput = prompt =>
+            {
+                StandardStreamOutput.WritePrompt(this, prompt);
+                return ReadDebugInputLine();
+            };
+        }
+
+        /// <summary>
         /// Reads one line for <c>debug.debug</c> from the script's standard input handle.
         /// </summary>
         /// <returns>The next line without its terminator, or <c>null</c> at end of input.</returns>
@@ -964,7 +991,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 {
                     stdin = GlobalOptions.Platform.GetStandardStream(StandardFileType.StdIn);
                 }
-                catch (NotImplementedException)
+#pragma warning disable CA1031 // Debug input must degrade to EOF when the host stream cannot be opened.
+                catch (Exception)
+#pragma warning restore CA1031
                 {
                     stdin = null;
                 }
@@ -988,12 +1017,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 {
                     value = stream.ReadByte();
                 }
-                catch (Exception ex)
-                    when (ex is IOException
-                        || ex is ObjectDisposedException
-                        || ex is NotSupportedException
-                        || ex is UnauthorizedAccessException
-                    )
+#pragma warning disable CA1031 // Debug input must degrade to EOF when the host stream fails.
+                catch (Exception)
+#pragma warning restore CA1031
                 {
                     return null;
                 }

@@ -32,6 +32,7 @@ namespace WallstopStudios.NovaSharp.Cli
             {
                 Globals = { ["makestatic"] = (Func<string, LuaValue>)(MakeStatic) },
             };
+            script.UseStandardStreamDebugInput();
 
             if (CheckArgs(args, new ShellContext(script)))
             {
@@ -183,6 +184,7 @@ namespace WallstopStudios.NovaSharp.Cli
             }
 
             Script script = new(CoreModulePresets.Complete, options);
+            script.UseStandardStreamDebugInput();
             Console.WriteLine(
                 CliMessages.ProgramRunningScript(
                     resolvedScriptPath,
@@ -216,6 +218,7 @@ namespace WallstopStudios.NovaSharp.Cli
                 UseLuaErrorLocations = true,
             };
             Script script = new(CoreModulePresets.Complete, options);
+            script.UseStandardStreamDebugInput();
 
             try
             {
@@ -244,8 +247,8 @@ namespace WallstopStudios.NovaSharp.Cli
 
         private static void ReportScriptError(Script script, InterpreterException exception)
         {
-            ScriptErrorReporter.Report(Console.Error, script, exception);
             Environment.ExitCode = 1;
+            ScriptErrorReporter.Report(Console.Error, script, exception);
         }
 
         /// <summary>

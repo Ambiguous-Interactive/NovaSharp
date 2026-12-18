@@ -1,9 +1,11 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 {
     using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
     using System.IO;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using global::TUnit.Assertions;
@@ -13,6 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.REPL;
     using WallstopStudios.NovaSharp.Interpreter.Tests;
@@ -28,6 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
     internal sealed class CliIntegrationTUnitTests
     {
         private static readonly string[] ExecuteHelpCommandArgs = { "-X", "help" };
+        private static readonly string[] DebugDebugCliArgs = { "-v", "5.4", "-e", "debug.debug()" };
 
         static CliIntegrationTUnitTests()
         {
@@ -122,6 +126,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
             "custom",
             false
         )]
+        [global::TUnit.Core.Arguments(
+            "5.2",
+            "error(setmetatable({}, {__tostring = function() return false end}))",
+            "(error object is not a string)",
+            false
+        )]
+        [global::TUnit.Core.Arguments("5.3", "error(nil)", "(error object is a nil value)", true)]
         [global::TUnit.Core.Arguments(
             "5.4",
             "error(setmetatable({}, {__tostring = function() error('inner') end}))",
@@ -304,6 +315,103 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                 .That(normalizedError)
                 .DoesNotContain("stack traceback:")
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        [global::TUnit.Core.Arguments("5.1", "error(nil)")]
+        [global::TUnit.Core.Arguments("5.2", "error(nil)")]
+        [global::TUnit.Core.Arguments(
+            "5.2",
+            "error(setmetatable({}, {__tostring = function() return nil end}))"
+        )]
+        public async Task CliSuppressesNilErrorReports(string luaVersion, string scriptSource)
+        {
+            using TempFileScope scriptScope = TempFileScope.Create(
+                namePrefix: "cli-suppressed-error-",
+                extension: ".lua"
+            );
+            string scriptPath = scriptScope.FilePath;
+            await File.WriteAllTextAsync(scriptPath, scriptSource).ConfigureAwait(false);
+
+            CliProcessResult result = await RunCliProcessAsync(
+                    new[] { "-v", luaVersion, scriptPath }
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.ExitCode).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(result.StandardError.Replace("\r\n", "\n", StringComparison.Ordinal))
+                .IsEqualTo(string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        public async Task CliReportsNestedTostringErrorTraceback()
+        {
+            using TempFileScope scriptScope = TempFileScope.Create(
+                namePrefix: "cli-nested-error-",
+                extension: ".lua"
+            );
+            string scriptPath = scriptScope.FilePath;
+            await File.WriteAllTextAsync(
+                    scriptPath,
+                    "error(setmetatable({}, {__tostring = function()\n"
+                        + "  error('inner')\n"
+                        + "end}))\n"
+                )
+                .ConfigureAwait(false);
+
+            CliProcessResult result = await RunCliProcessAsync(new[] { "-v", "5.4", scriptPath })
+                .ConfigureAwait(false);
+            string error = result.StandardError.Replace("\r\n", "\n", StringComparison.Ordinal);
+
+            await Assert.That(result.ExitCode).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(error)
+                .Contains(ScriptErrorReporter.ProgramName + ": " + scriptPath + ":2: inner")
+                .ConfigureAwait(false);
+            await Assert.That(error).Contains("stack traceback:").ConfigureAwait(false);
+            await Assert.That(error).Contains("in function '<").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        public async Task CliWiresDebugDebugToStandardStreams()
+        {
+            CliProcessResult result = await RunCliProcessAsync(
+                    DebugDebugCliArgs,
+                    "print('debug-cli-ok')\nreturn\n"
+                )
+                .ConfigureAwait(false);
+
+            await Assert.That(result.ExitCode).IsZero().ConfigureAwait(false);
+            await Assert.That(result.StandardOutput).Contains("debug-cli-ok").ConfigureAwait(false);
+            await Assert.That(result.StandardError).Contains("lua_debug> ").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(true, false)]
+        [global::TUnit.Core.Arguments(false, true)]
+        public async Task ScriptErrorReporterContainsWriterFailures(
+            bool throwOnWrite,
+            bool throwOnFlush
+        )
+        {
+            Script script = new(CoreModulePresets.Complete);
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.DoString("error('boom')")
+            );
+            using ThrowingTextWriter writer = new(throwOnWrite, throwOnFlush);
+
+            ScriptErrorReporter.Report(writer, script, exception);
+
+            await Assert.That(writer.AttemptedWrite).IsTrue().ConfigureAwait(false);
+            if (throwOnFlush)
+            {
+                await Assert.That(writer.AttemptedFlush).IsTrue().ConfigureAwait(false);
+            }
         }
 
         [global::TUnit.Core.Test]
@@ -553,6 +661,119 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         private static ShellContext CreateShellContext()
         {
             return new ShellContext(new Script(CoreModulePresets.Complete));
+        }
+
+        private static async Task<CliProcessResult> RunCliProcessAsync(
+            IReadOnlyList<string> arguments,
+            string standardInput = null
+        )
+        {
+            string cliPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "WallstopStudios.NovaSharp.Cli.dll"
+            );
+            string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+            if (string.IsNullOrEmpty(dotnet))
+            {
+                dotnet = "dotnet";
+            }
+
+            ProcessStartInfo startInfo = new(dotnet)
+            {
+                RedirectStandardInput = standardInput != null,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            startInfo.ArgumentList.Add(cliPath);
+            foreach (string argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+
+            using Process process = Process.Start(startInfo);
+            Task<string> output = process.StandardOutput.ReadToEndAsync();
+            Task<string> error = process.StandardError.ReadToEndAsync();
+            if (standardInput != null)
+            {
+                await process.StandardInput.WriteAsync(standardInput).ConfigureAwait(false);
+                await process.StandardInput.FlushAsync().ConfigureAwait(false);
+                process.StandardInput.Close();
+            }
+
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            return new CliProcessResult(
+                process.ExitCode,
+                await output.ConfigureAwait(false),
+                await error.ConfigureAwait(false)
+            );
+        }
+
+        private sealed class CliProcessResult
+        {
+            internal CliProcessResult(int exitCode, string standardOutput, string standardError)
+            {
+                ExitCode = exitCode;
+                StandardOutput = standardOutput;
+                StandardError = standardError;
+            }
+
+            internal int ExitCode { get; }
+
+            internal string StandardOutput { get; }
+
+            internal string StandardError { get; }
+        }
+
+        private sealed class ThrowingTextWriter : TextWriter
+        {
+            private readonly bool _throwOnWrite;
+            private readonly bool _throwOnFlush;
+
+            internal ThrowingTextWriter(bool throwOnWrite, bool throwOnFlush)
+            {
+                _throwOnWrite = throwOnWrite;
+                _throwOnFlush = throwOnFlush;
+            }
+
+            public override Encoding Encoding => Encoding.UTF8;
+
+            internal bool AttemptedWrite { get; private set; }
+
+            internal bool AttemptedFlush { get; private set; }
+
+            public override void Write(char value)
+            {
+                AttemptedWrite = true;
+                if (_throwOnWrite)
+                {
+                    throw new IOException("closed pipe");
+                }
+
+                base.Write(value);
+            }
+
+            public override void Write(string value)
+            {
+                AttemptedWrite = true;
+                if (_throwOnWrite)
+                {
+                    throw new IOException("closed pipe");
+                }
+
+                base.Write(value);
+            }
+
+            public override void Flush()
+            {
+                AttemptedFlush = true;
+                if (_throwOnFlush)
+                {
+                    throw new IOException("closed pipe");
+                }
+
+                base.Flush();
+            }
         }
 
         private static Task WithConsoleAsync(
