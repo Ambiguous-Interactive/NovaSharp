@@ -24,7 +24,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="text">Text to write.</param>
         internal static void Write(Script script, string text)
         {
-            WriteCore(script, text, flushPrompt: false);
+            WriteCore(script, text, flushPrompt: false, flushAfter: false);
         }
 
         /// <summary>
@@ -35,7 +35,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="prompt">Prompt text to write.</param>
         internal static void WritePrompt(Script script, string prompt)
         {
-            WriteCore(script, prompt, flushPrompt: true);
+            WriteCore(script, prompt, flushPrompt: true, flushAfter: false);
         }
 
         /// <summary>
@@ -45,10 +45,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="line">Line text without its terminator.</param>
         internal static void WriteLine(Script script, string line)
         {
-            Write(script, (line ?? string.Empty) + Environment.NewLine);
+            WriteCore(script, (line ?? string.Empty) + "\n", flushPrompt: false, flushAfter: false);
         }
 
-        private static void WriteCore(Script script, string text, bool flushPrompt)
+        /// <summary>
+        /// Writes one warning line and flushes the shared standard-error buffer, as reference
+        /// Lua's warning output paths do.
+        /// </summary>
+        /// <param name="script">Script whose standard error stream receives the warning.</param>
+        /// <param name="line">Warning line text without its terminator.</param>
+        internal static void WriteWarningLine(Script script, string line)
+        {
+            WriteCore(script, (line ?? string.Empty) + "\n", flushPrompt: false, flushAfter: true);
+        }
+
+        private static void WriteCore(Script script, string text, bool flushPrompt, bool flushAfter)
         {
             if (script == null)
             {
@@ -72,6 +83,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 else
                 {
                     stderrFile.WriteDiagnosticText(text);
+                }
+
+                if (flushAfter)
+                {
+                    stderrFile.FlushBufferedOutput();
                 }
 
                 return;
@@ -105,6 +121,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         leaveOpen: true
                     );
                     writer.Write(text);
+                    if (flushAfter)
+                    {
+                        writer.Flush();
+                    }
                 }
 #pragma warning disable CA1031 // Diagnostics must not fail the script when a host stream throws.
                 catch (Exception)
@@ -119,6 +139,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             try
             {
                 Console.Error.Write(text);
+                if (flushAfter)
+                {
+                    Console.Error.Flush();
+                }
             }
 #pragma warning disable CA1031 // Diagnostics must not fail the script when the error stream throws.
             catch (Exception)
@@ -139,9 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return value;
             }
 
-            return value
-                .Replace("\r\n", "\n", StringComparison.Ordinal)
-                .Replace("\n", Environment.NewLine, StringComparison.Ordinal);
+            return value.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
         }
     }
 }

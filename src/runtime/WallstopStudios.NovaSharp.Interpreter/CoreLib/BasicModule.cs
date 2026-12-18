@@ -1455,7 +1455,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
             else
             {
-                StandardStreamOutput.WriteLine(script, "Lua warning: " + payload);
+                StandardStreamOutput.WriteWarningLine(script, "Lua warning: " + payload);
             }
 
             return LuaValue.Nil;

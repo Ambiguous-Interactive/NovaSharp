@@ -258,7 +258,7 @@ return first .. ';' .. tostring(ok) .. ':' .. second
         public async Task ReadLineForDebugTreatsNonRecoverableReadFailureAsEof()
         {
             using PlatformDetectorOverrideScope scope = InitializeTest();
-            TestStreamFileUserData file = new("seed\n") { ThrowInvalidOperationOnRead = true };
+            TestStreamFileUserData file = new("seed\n") { ThrowFormatExceptionOnRead = true };
 
             string line = file.ReadLineForDebug();
 
@@ -1686,7 +1686,7 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             internal bool ThrowOnWrite { get; set; }
 
-            internal bool ThrowInvalidOperationOnRead { get; set; }
+            internal bool ThrowFormatExceptionOnRead { get; set; }
 
             /// <summary>
             /// The number of writes that succeed before every later write throws an
@@ -1775,9 +1775,9 @@ return first .. ';' .. tostring(ok) .. ':' .. second
 
             protected override string ReadBuffer(int p)
             {
-                if (ThrowInvalidOperationOnRead)
+                if (ThrowFormatExceptionOnRead)
                 {
-                    throw new InvalidOperationException("non-recoverable read failure");
+                    throw new FormatException("non-recoverable read failure");
                 }
 
                 if (ReadBufferCallsBeforeFailure == 0)

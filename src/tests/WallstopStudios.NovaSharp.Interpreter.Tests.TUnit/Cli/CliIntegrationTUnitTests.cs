@@ -134,6 +134,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         )]
         [global::TUnit.Core.Arguments("5.3", "error(nil)", "(error object is a nil value)", true)]
         [global::TUnit.Core.Arguments(
+            "5.1",
+            "error(setmetatable({}, {__tostring = function() error(setmetatable({}, {__tostring = function() return 'nested' end})) end}))",
+            "(error object is not a string)",
+            false
+        )]
+        [global::TUnit.Core.Arguments(
+            "5.2",
+            "error(setmetatable({}, {__tostring = function() error(setmetatable({}, {__tostring = function() return 'nested' end})) end}))",
+            "nested",
+            false
+        )]
+        [global::TUnit.Core.Arguments(
+            "5.4",
+            "error(setmetatable({}, {__tostring = function() error(setmetatable({}, {__tostring = function() return 'nested' end})) end}))",
+            "nested",
+            false
+        )]
+        [global::TUnit.Core.Arguments(
             "5.4",
             "error(setmetatable({}, {__tostring = function() error('inner') end}))",
             "{path}:1: inner",

@@ -21,6 +21,7 @@ namespace WallstopStudios.NovaSharp.Cli
         /// with the interpreter's argv[0].
         /// </summary>
         internal const string ProgramName = "NovaSharp";
+        private const int MaxNestedErrorDepth = 16;
 
         /// <summary>
         /// Writes an uncaught script error and its Lua-style traceback to the supplied writer.
@@ -119,6 +120,23 @@ namespace WallstopStudios.NovaSharp.Cli
             out InterpreterException tracebackException
         )
         {
+            return FormatMessage(
+                script,
+                exception,
+                0,
+                out includeTraceback,
+                out tracebackException
+            );
+        }
+
+        private static string FormatMessage(
+            Script script,
+            InterpreterException exception,
+            int depth,
+            out bool includeTraceback,
+            out InterpreterException tracebackException
+        )
+        {
             includeTraceback = true;
             tracebackException = exception;
             if (exception is ScriptRuntimeException runtime && runtime.HasErrorValue)
@@ -156,6 +174,7 @@ namespace WallstopStudios.NovaSharp.Cli
                             script,
                             version,
                             errorValue,
+                            depth,
                             out string formatted,
                             out includeTraceback,
                             out InterpreterException nestedException
@@ -189,6 +208,7 @@ namespace WallstopStudios.NovaSharp.Cli
             Script script,
             LuaCompatibilityVersion version,
             LuaValue errorValue,
+            int depth,
             out string formatted,
             out bool includeTraceback,
             out InterpreterException nestedException
@@ -237,6 +257,20 @@ namespace WallstopStudios.NovaSharp.Cli
             }
             catch (InterpreterException ex)
             {
+                if (depth < MaxNestedErrorDepth)
+                {
+                    formatted = FormatMessage(
+                        script,
+                        ex,
+                        depth + 1,
+                        out bool nestedIncludeTraceback,
+                        out InterpreterException nestedTracebackException
+                    );
+                    includeTraceback = nestedIncludeTraceback;
+                    nestedException = nestedTracebackException ?? ex;
+                    return true;
+                }
+
                 formatted = ex.LuaDecoratedMessage ?? ex.Message;
                 nestedException = ex;
                 return true;

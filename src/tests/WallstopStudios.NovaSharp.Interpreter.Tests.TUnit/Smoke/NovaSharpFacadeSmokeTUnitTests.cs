@@ -625,6 +625,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             using (LuaEngine lua = LuaEngine.Create(options))
             {
                 fixtureResult = RunCallbackFixture(lua);
+
+                // Warnings flush the shared stderr buffer so hosts observe them before disposal.
+                await Assert
+                    .That(ReadNormalizedText(error))
+                    .IsEqualTo("beforeLua warning: after\n")
+                    .ConfigureAwait(false);
             }
 
             await Assert.That(fixtureResult.AsBoolean()).IsTrue().ConfigureAwait(false);

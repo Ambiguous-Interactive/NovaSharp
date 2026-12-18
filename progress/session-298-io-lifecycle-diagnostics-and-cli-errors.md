@@ -76,7 +76,7 @@ dependency changed.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 17,503 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 17,506 passed, 0 failed, 0 skipped.
 - Lua fixture comparison with `scripts/tests/compare-lua-outputs.py --enforce`:
   - 5.1: 1,135 match / 236 both-error, 0 mismatches.
   - 5.2: 933 match / 178 both-error, 0 mismatches.
@@ -145,12 +145,21 @@ dependency changed.
   both-error signatures to `docs/testing/lua-error-ratchet.json`
   (1,327 entries; ratchet check passes).
 - CLI error reporting sets exit code 1 before writing and contains writer
-  write/flush failures; nested `__tostring` errors use the nested exception's
-  call stack traceback; Lua 5.1/5.2 `error(nil)` and Lua 5.2 `__tostring`
+  write/flush failures; nested `__tostring` errors recursively format nested
+  Lua error objects with a bounded depth and use the nested exception's call
+  stack traceback; Lua 5.1/5.2 `error(nil)` and Lua 5.2 `__tostring`
   returning nil suppress the diagnostic, while Lua 5.2 non-string metamethod
   results report `(error object is not a string)`. Added
   `CliSuppressesNilErrorReports`, `CliReportsNestedTostringErrorTraceback`,
-  `ScriptErrorReporterContainsWriterFailures`, and expanded the CLI error matrix.
+  `ScriptErrorReporterContainsWriterFailures`, and expanded the CLI error matrix
+  (including nested non-string error objects).
+- Warnings flush the shared `io.stderr` buffer after writing, matching
+  reference Lua's warning flush; `WarnSharesBufferedStandardErrorOrder` asserts
+  the output is visible before engine disposal.
+- Diagnostic newline translation now expands each LF to the platform newline
+  without collapsing existing CRLF payloads, and `WriteLine` appends `"\n"`
+  before translation; `ReadLineForDebugTreatsNonRecoverableReadFailureAsEof`
+  uses `FormatException` outside the recoverable I/O predicate.
 - CLI script, inline, REPL, and `run` scripts install the standard-stream
   `debug.debug` prompt/input callback; added
   `CliWiresDebugDebugToStandardStreams`.
