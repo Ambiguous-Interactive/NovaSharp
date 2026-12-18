@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2064,
+  "total_snippets": 2065,
   "novasharp_only": 437,
-  "comparable": 1627,
+  "comparable": 1628,
   "by_version": {
-    "5.1": 1032,
-    "5.2": 775,
-    "5.3": 1030,
-    "5.4": 1149,
-    "5.5": 1198
+    "5.1": 1033,
+    "5.2": 776,
+    "5.3": 1031,
+    "5.4": 1150,
+    "5.5": 1199
   },
   "snippets": [
     {
@@ -23292,6 +23292,20 @@
       "test": "UserDataTUnitTests.RuntimeUserDataUsesRuntimeDescriptors",
       "lua_versions": [],
       "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireAllowsDeepLoadedLookupChain.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:375",
+      "test": "LoadModuleTUnitTests.RequireAllowsDeepLoadedLookupChain",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     }
   ]

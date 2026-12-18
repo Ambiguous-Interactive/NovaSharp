@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using System;
     using System.Globalization;
     using System.IO;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -284,6 +285,108 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             LuaValue function = script.LoadFunction("function() return require('1') end");
             LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.String).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireBoundsChainBeyondSharedSynchronousEntryCeiling(
+            LuaCompatibilityVersion version
+        )
+        {
+            int tooManyModules = Processor.MaxSynchronousEntryDepth;
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new RecordingScriptLoader
+            {
+                ModuleBody =
+                    "local name = ...; local n = tonumber(name); if n < "
+                    + tooManyModules.ToString(CultureInfo.InvariantCulture)
+                    + " then return require(tostring(n + 1)) end; return 'ok'",
+            };
+
+            LuaValue function = script.LoadFunction("function() return require('1') end");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+
+            await Assert.That(exception.Message).Contains("C stack overflow").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        [System.Diagnostics.CodeAnalysis.SuppressMessage(
+            "Design",
+            "CA1031:Do not catch general exception types",
+            Justification = "Worker thread exceptions must be marshaled back to the test thread."
+        )]
+        public async Task RequireChainFitsOneMiBBoundedThreadStack(LuaCompatibilityVersion version)
+        {
+            const int oneMiBStackSize = 1024 * 1024;
+            int lastModule = Processor.MaxSynchronousEntryDepth - 1;
+            string result = null;
+            Exception failure = null;
+            Thread thread = new(
+                () =>
+                {
+                    try
+                    {
+                        Script script = CreateScriptWithVersion(version);
+                        script.Options.ScriptLoader = new RecordingScriptLoader
+                        {
+                            ModuleBody =
+                                "local name = ...; local n = tonumber(name); if n < "
+                                + lastModule.ToString(CultureInfo.InvariantCulture)
+                                + " then return require(tostring(n + 1)) end; return 'ok'",
+                        };
+                        LuaValue function = script.LoadFunction(
+                            "function() return require('1') end"
+                        );
+                        result = script.Call(function).ToScalar().String;
+                    }
+                    catch (Exception exception)
+                    {
+                        failure = exception;
+                    }
+                },
+                oneMiBStackSize
+            )
+            {
+                IsBackground = true,
+            };
+            thread.Start();
+
+            bool exited = thread.Join(TimeSpan.FromSeconds(30));
+
+            await Assert.That(exited).IsTrue().ConfigureAwait(false);
+            await Assert.That(failure).IsNull().ConfigureAwait(false);
+            await Assert.That(result).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequireAllowsDeepLoadedLookupChain(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScriptWithVersion(version);
+
+            LuaValue result = script.DoString(
+                @"
+local loaded = debug.getregistry()._LOADED
+local remaining = 30
+setmetatable(loaded, {
+    __index = function(_, key)
+        if remaining > 0 then
+            remaining = remaining - 1
+            return require('chain' .. remaining)
+        end
+        return 'ok'
+    end,
+})
+local result = require('chain30')
+assert(result == 'ok', 'deep require chain failed: ' .. tostring(result))
+return result
+"
+            );
 
             await Assert.That(result.String).IsEqualTo("ok").ConfigureAwait(false);
         }

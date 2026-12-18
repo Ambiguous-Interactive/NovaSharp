@@ -103,8 +103,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal bool DisableExecutionCompactionForTests { get; set; }
 
         /// <summary>
-        /// Forces flat compaction to fail for a test so appends exercise the segmented paged
-        /// tail and execution stays on the paged fallback.
+        /// Forces post-execution segmented-tail recompaction to fail for a test so appends
+        /// exercise the segmented paged tail and execution stays on the paged fallback.
         /// </summary>
         internal bool FailFlatGrowthForTests { get; set; }
 
@@ -272,9 +272,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         /// <summary>
         /// Appends an instruction initialized with the supplied source reference and returns a
-        /// reference to its storage for immediate initialization. The reference remains valid for
-        /// the chunk lifetime while the store is paged; after execution compaction, callers must
-        /// consume it before the next append.
+        /// reference to its storage for immediate initialization. Callers must consume the
+        /// reference before the next append or execution compaction, which can move or replace the
+        /// backing storage.
         /// </summary>
         internal ref Instruction Append(SourceRef sourceRef)
         {

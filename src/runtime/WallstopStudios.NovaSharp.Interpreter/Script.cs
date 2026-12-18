@@ -2839,37 +2839,48 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 this.CheckScriptOwnership(third.Value);
             }
 
+            LuaValue closure;
+            LuaValue callFirst;
+            LuaValue callSecond;
+            LuaValue? callThird;
+            LuaValue? callFourth;
             if (function.Type == DataType.Function)
             {
-                return InvokeLibraryClosure(function, first, second, third);
+                closure = function;
+                callFirst = first;
+                callSecond = second;
+                callThird = third;
+                callFourth = null;
+            }
+            else
+            {
+                closure = LuaValue.NewClosure(
+                    LibraryCallbackDispatchers.GetValue(this, static script =>
+                        script.CreateMetamethodDispatcher("library callback", resultCount: 1)
+                    )
+                );
+                callFirst = function;
+                callSecond = first;
+                callThird = second;
+                callFourth = third;
             }
 
-            LuaValue dispatcher = LuaValue.NewClosure(
-                LibraryCallbackDispatchers.GetValue(this, static script =>
-                    script.CreateMetamethodDispatcher("library callback", resultCount: 1)
-                )
-            );
-            return InvokeLibraryClosure(dispatcher, function, first, second, third);
+            try
+            {
+                return _mainProcessor.CallLibraryFunction(
+                    closure,
+                    callFirst,
+                    callSecond,
+                    callThird,
+                    callFourth
+                );
+            }
+            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
+            {
+                ex.AppendCompatibilityContext(this);
+                throw;
+            }
         }
-
-        private LuaValue InvokeLibraryClosure(
-            LuaValue closure,
-            LuaValue first,
-            LuaValue second,
-            LuaValue? third,
-            LuaValue? fourth = null
-        ) =>
-            ExecuteWithCompatibilityGuard(
-                (_mainProcessor, closure, first, second, third, fourth),
-                static state =>
-                    state._mainProcessor.CallLibraryFunction(
-                        state.closure,
-                        state.first,
-                        state.second,
-                        state.third,
-                        state.fourth
-                    )
-            );
 
         private Closure CreateMetamethodDispatcher(string name, int resultCount)
         {
