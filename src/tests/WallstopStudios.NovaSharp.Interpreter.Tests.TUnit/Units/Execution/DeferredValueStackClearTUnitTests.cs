@@ -197,11 +197,12 @@ return boom(6)"
                 .ForCallingTest<DeferredValueStackClearTUnitTests>()
                 .RunFixture(script);
 
-            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+            string observedOutput = string.Join("\n", output);
             await Assert
-                .That(string.Join("\n", output))
+                .That(observedOutput)
                 .IsEqualTo("true\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue")
                 .ConfigureAwait(false);
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
         }
 
         private sealed class CheckOnIndexDescriptor : IUserDataDescriptor

@@ -186,6 +186,9 @@ dependency changed.
   tracebacks do not yet preserve Lua 5.4/5.5 call-site kinds (`global`,
   `local`, `field`, `upvalue`, `method`) because compiler call metadata and
   stack-frame snapshots do not carry them yet.
+- [#451](https://github.com/Ambiguous-Interactive/NovaSharp/issues/451): CLI
+  error-object formatting runs after `<close>` unwinding instead of as a Lua
+  error handler before close handlers run.
 - [#343](https://github.com/Ambiguous-Interactive/NovaSharp/issues/343) tracked
   output-capable handles; the implementation closes all script-owned handles,
   matching reference state close, while leaving host standard streams open.
