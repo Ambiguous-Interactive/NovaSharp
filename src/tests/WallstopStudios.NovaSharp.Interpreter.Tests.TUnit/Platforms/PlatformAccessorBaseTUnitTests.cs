@@ -124,18 +124,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
         }
 
         [global::TUnit.Core.Test]
-        public async Task DefaultInputWithPromptCallsObsoleteOverload()
-        {
-            using TestPlatformAccessor accessor = new("input");
-            accessor.DefaultInputResult = "line";
-
-            string result = accessor.DefaultInput("prompt> ");
-
-            await Assert.That(accessor.ObsoleteDefaultInputInvocations).IsEqualTo(1);
-            await Assert.That(result).IsEqualTo("line");
-        }
-
-        [global::TUnit.Core.Test]
         public async Task DefaultInputReturnsNullForBaseImplementation()
         {
             using BaseDefaultInputAccessor accessor = new("base");
@@ -173,10 +161,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
                 _prefix = prefix;
             }
 
-            public string DefaultInputResult { get; set; }
-
-            public int ObsoleteDefaultInputInvocations { get; private set; }
-
             public override string GetPlatformNamePrefix()
             {
                 return _prefix;
@@ -185,13 +169,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Platforms
             public override void DefaultPrint(string content)
             {
                 // No-op for tests.
-            }
-
-            [Obsolete]
-            public override string DefaultInput()
-            {
-                ObsoleteDefaultInputInvocations++;
-                return DefaultInputResult;
             }
 
             public override Stream OpenFile(
