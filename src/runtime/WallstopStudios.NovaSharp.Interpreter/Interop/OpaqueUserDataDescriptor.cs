@@ -9,7 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
     /// <c>dynamic</c> expression or JSON null: like a Lua userdata without a metatable, it has
     /// no fields, no metamethods, and <c>tostring</c> prints its address.
     /// </summary>
-    internal sealed class OpaqueUserDataDescriptor : IUserDataDescriptorTryAccess
+    internal sealed class OpaqueUserDataDescriptor : IUserDataDescriptor
     {
         /// <summary>
         /// Initializes a descriptor for values of <paramref name="type"/>.

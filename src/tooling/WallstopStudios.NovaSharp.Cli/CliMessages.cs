@@ -96,26 +96,6 @@ namespace WallstopStudios.NovaSharp.Cli
             $"Command '{command}' not found.";
 
         /// <summary>
-        /// Short help information for the register command.
-        /// </summary>
-        internal static string RegisterCommandShortHelp =>
-            "register [type] - register a CLR type or prints a list of registered types";
-
-        /// <summary>
-        /// Detailed register command description displayed in help.
-        /// </summary>
-        internal static string RegisterCommandLongHelp =>
-            "register [type] - register a CLR type or prints a list of registered types. Use makestatic('type') to make a static instance.";
-
-        /// <summary>
-        /// Error shown when the requested CLR type cannot be located during registration.
-        /// </summary>
-        /// <param name="typeName">Fully qualified type name provided by the user.</param>
-        /// <returns>Error message indicating the missing type.</returns>
-        internal static string RegisterCommandTypeNotFound(string typeName) =>
-            $"Type {typeName} not found.";
-
-        /// <summary>
         /// Short help entry for the debugger command.
         /// </summary>
         internal static string DebugCommandShortHelp => "debug - Starts the interactive debugger";

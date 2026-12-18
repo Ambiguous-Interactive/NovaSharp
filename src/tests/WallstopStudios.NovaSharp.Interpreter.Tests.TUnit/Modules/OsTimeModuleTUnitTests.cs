@@ -12,7 +12,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
 
-    [UserDataIsolation]
     internal sealed class OsTimeModuleTUnitTests
     {
         [global::TUnit.Core.Test]

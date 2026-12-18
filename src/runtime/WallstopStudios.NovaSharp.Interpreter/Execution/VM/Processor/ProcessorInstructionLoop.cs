@@ -5366,7 +5366,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 else
                 {
-                    // Reflection descriptors also compare CLR operands of other Lua types.
+                    // Userdata descriptors also compare CLR operands of other Lua types.
                     int ip = InternalInvokeBinaryMetaMethod(l, r, Metamethods.Eq, instructionPtr);
                     if (ip != -1)
                     {

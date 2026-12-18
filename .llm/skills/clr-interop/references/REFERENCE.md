@@ -27,7 +27,13 @@ string message = result.AsString();  // "Hello, World"
 ### Pass callbacks
 
 ```csharp
-script.Globals["log"] = (Action<string>)(msg => Console.WriteLine(msg));
+script.Globals["log"] = LuaValue.NewCallback(
+    (_, args) =>
+    {
+        Console.WriteLine(args[0].String);
+        return LuaValue.Nil;
+    }
+);
 script.DoString("log('Hello from Lua!')");
 ```
 
@@ -97,22 +103,13 @@ ______________________________________________________________________
 
 ## Best Practices
 
-### 1. Register types early
+### 1. Use generated [LuaObject] bindings
 
-```csharp
-// Do this once at startup
-UserData.RegisterType<Player>();
-UserData.RegisterType<Enemy>();
-UserData.RegisterType<GameConfig>();
-```
+Bind host types with the `[LuaObject]` source generator instead of runtime
+reflection registration. The generated dispatch is reflection-free and works
+on IL2CPP/AOT.
 
-### 2. Use LazyOptimized for performance
-
-```csharp
-UserData.RegisterType<FrequentlyUsedClass>(InteropAccessMode.LazyOptimized);
-```
-
-### 3. Prefer methods over properties for complex operations
+### 2. Prefer methods over properties for complex operations
 
 ```csharp
 // Good: Method for expensive operation
@@ -122,7 +119,7 @@ public List<Item> GetInventory() { ... }
 public List<Item> Inventory => /* expensive */ 
 ```
 
-### 4. Handle errors gracefully
+### 3. Handle errors gracefully
 
 ```csharp
 try
@@ -146,16 +143,15 @@ ______________________________________________________________________
 ```csharp
 [Test]
 [AllLuaVersions]
-[UserDataIsolation]  // Important: isolate UserData registry
 public async Task InteropTest(LuaCompatibilityVersion version)
 {
-    UserData.RegisterType<MyClass>();
-    
     Script script = CreateScript(version);
-    script.Globals["MyClass"] = typeof(MyClass);
-    
-    LuaValue result = script.DoString("return MyClass().SomeMethod()");
-    await Assert.That(result.AsNumber()).IsEqualTo(42).ConfigureAwait(false);
+    script.Globals["echo"] = LuaValue.NewCallback(
+        (_, args) => args[0]
+    );
+
+    LuaValue result = script.DoString("return echo(42)");
+    await Assert.That(result.Number).IsEqualTo(42d).ConfigureAwait(false);
 }
 ```
 
@@ -163,10 +159,10 @@ ______________________________________________________________________
 
 ## Key Files
 
-| File                           | Purpose              |
-| ------------------------------ | -------------------- |
-| `Interop/UserData.cs`          | Type registration    |
-| `Interop/StandardDescriptors/` | Type descriptors     |
-| `Interop/Converters/`          | Type conversion      |
-| `Api/LuaValue.cs`              | Universal value type |
-| `DataTypes/Table.cs`           | Lua table            |
+| File                          | Purpose                       |
+| ----------------------------- | ----------------------------- |
+| `Api/LuaInteropAttributes.cs` | `[LuaObject]` binding surface |
+| `Api/LuaObjectType.cs`        | Generated binding base type   |
+| `Interop/Converters/`         | Runtime type conversion       |
+| `Api/LuaValue.cs`             | Universal value type          |
+| `DataTypes/Table.cs`          | Lua table                     |

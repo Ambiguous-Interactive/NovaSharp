@@ -88,8 +88,6 @@ SAFE_PATTERNS = [
     r"string\.rep|StringModule.*rep",
     # TableIterators ipairs index (always sequential integers)
     r"ipairs|Ipairs",
-    # Enum descriptor (bounded by enum range)
-    r"EnumUserDataDescriptor",
 ]
 
 # Patterns that indicate potentially problematic code
@@ -167,7 +165,6 @@ def is_safe_pattern(line: str, file_path: str = "") -> bool:
         r"LuaPort",         # Low-level interop
         r"StringRange\.cs", # Documented Lua 5.1/5.2 truncation behavior
         r"TableIteratorsModule\.cs",  # ipairs uses sequential integer indices
-        r"StandardEnumUserDataDescriptor\.cs",  # Enum values are bounded
         r"StringModule\.cs",  # String operations audited - Rep uses count for iteration
     ]
     for pattern in file_safe_patterns:

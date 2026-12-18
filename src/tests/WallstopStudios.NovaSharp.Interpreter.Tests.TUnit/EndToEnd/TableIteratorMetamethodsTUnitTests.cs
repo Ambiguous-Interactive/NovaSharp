@@ -1,11 +1,11 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 {
+    using System;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class TableIteratorMetamethodsTUnitTests
@@ -271,17 +271,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        [UserDataIsolation]
         public void UserDataIpairsCannotPassAnIteratorClosingValue(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
-            using UserDataRegistrationScope registry =
-                UserDataRegistrationScope.Track<UserDataIterator>(ensureUnregistered: true);
-            registry.RegisterType<UserDataIterator>();
             LuaValue yieldingIterator = script.Globals.Get("coroutine").Table.Get("yield");
+            UserDataIterator iterator = new(yieldingIterator);
             script.Globals.Set(
                 "iteratorUserData",
-                UserData.Create(new UserDataIterator(yieldingIterator)).Value
+                UserData.Create(script, iterator, new UserDataIteratorDescriptor(iterator))
             );
             script.DoString(
                 @"
@@ -310,10 +307,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 _yieldingIterator = yieldingIterator;
             }
 
-            [NovaSharpUserDataMetamethod("__ipairs")]
             public LuaValue YieldIterator()
             {
                 return LuaValue.NewTailCallReq(_yieldingIterator, LuaValue.NewString("paused"));
+            }
+        }
+
+        private sealed class UserDataIteratorDescriptor : IUserDataDescriptor
+        {
+            private readonly UserDataIterator _iterator;
+
+            public UserDataIteratorDescriptor(UserDataIterator iterator)
+            {
+                _iterator = iterator;
+            }
+
+            public string Name => "UserDataIterator";
+
+            public Type Type => typeof(UserDataIterator);
+
+            public bool TryIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                bool isDirectIndexing,
+                out LuaValue value
+            )
+            {
+                value = LuaValue.Nil;
+                return true;
+            }
+
+            public bool SetIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                LuaValue value,
+                bool isDirectIndexing
+            )
+            {
+                return false;
+            }
+
+            public string AsString(object obj)
+            {
+                return obj?.ToString();
+            }
+
+            public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
+            {
+                if (metaname == "__ipairs")
+                {
+                    value = LuaValue.NewCallback(script, (_, _) => _iterator.YieldIterator());
+                    return true;
+                }
+
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            public bool IsTypeCompatible(Type type, object obj)
+            {
+                return type != null && type.IsInstanceOfType(obj);
             }
         }
     }

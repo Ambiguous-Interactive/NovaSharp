@@ -52,7 +52,6 @@ ______________________________________________________________________
 Use these to prevent test interference:
 
 ```csharp
-[UserDataIsolation]           // Isolates UserData registry
 [ScriptGlobalOptionsIsolation] // Isolates global Script options
 [PlatformDetectorIsolation]   // Isolates platform detection
 ```

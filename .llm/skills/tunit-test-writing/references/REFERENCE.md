@@ -66,7 +66,6 @@ ______________________________________________________________________
 ```bash
 python scripts/lint/check-platform-testhooks.py
 python scripts/lint/check-console-capture-semaphore.py
-python scripts/lint/check-userdata-scope-usage.py
 python scripts/lint/check-test-finally.py
 python scripts/lint/check-temp-path-usage.py
 ```

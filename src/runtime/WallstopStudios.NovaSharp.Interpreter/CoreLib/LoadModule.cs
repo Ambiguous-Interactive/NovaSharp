@@ -13,7 +13,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
-    using WallstopStudios.NovaSharp.Interpreter.Interop.StandardDescriptors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
 
@@ -32,7 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private const int MaxRequireDepth = 24;
 
         private static readonly IUserDataDescriptor RequireSentinelDescriptor =
-            new AutoDescribingUserDataDescriptor(typeof(object), "require sentinel");
+            new OpaqueUserDataDescriptor("require sentinel", typeof(object));
         private static readonly ConditionalWeakTable<Script, RequireState> RequireStates = new();
 
         private sealed class RequireState

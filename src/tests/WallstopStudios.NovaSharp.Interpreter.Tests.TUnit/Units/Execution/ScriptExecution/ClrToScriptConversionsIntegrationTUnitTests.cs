@@ -61,23 +61,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         }
 
         [global::TUnit.Core.Test]
-        public async Task TryObjectToSimpleDynValueUsesCustomConverters()
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                    registry.SetClrToScriptCustomConversion<CustomValue>(
-                        (script, value) => LuaValue.NewString(value.Name)
-                    )
-            );
-
-            Script script = new();
-            LuaValue result = ClrToScriptConversions
-                .TryObjectToSimpleDynValue(script, new CustomValue("converted"))
-                .Value;
-            await Assert.That(result.String).IsEqualTo("converted");
-        }
-
-        [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task TryObjectToSimpleDynValueHandlesClosuresCallbacksAndDelegates(
             LuaCompatibilityVersion version
@@ -99,38 +82,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         }
 
         [global::TUnit.Core.Test]
-        public async Task ObjectToDynValueHandlesUserDataTypesEnumsAndDelegates()
+        public async Task ObjectToDynValueConvertsEnumsAndCallbackDelegates()
         {
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<SampleUserData>(ensureUnregistered: true);
-            registrationScope.RegisterType<SampleUserData>();
             Script script = new();
-            SampleUserData instance = new();
-
-            LuaValue userData = ClrToScriptConversions.ObjectToDynValue(script, instance);
-            await Assert.That(userData.Type).IsEqualTo(DataType.UserData);
-
-            LuaValue staticUserData = ClrToScriptConversions.ObjectToDynValue(
-                script,
-                typeof(SampleUserData)
-            );
-            await Assert.That(staticUserData.Type).IsEqualTo(DataType.UserData);
 
             LuaValue enumValue = ClrToScriptConversions.ObjectToDynValue(script, DayOfWeek.Friday);
             await Assert.That(enumValue.Number).IsEqualTo((double)DayOfWeek.Friday);
 
-            Func<int> simpleDelegate = () => 5;
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> simpleDelegate =
+                StaticClrCallback;
             LuaValue delegateValue = ClrToScriptConversions.ObjectToDynValue(
                 script,
                 simpleDelegate
             );
             await Assert.That(delegateValue.Type).IsEqualTo(DataType.ClrFunction);
-
-            LuaValue methodValue = ClrToScriptConversions.ObjectToDynValue(
-                script,
-                StaticClrCallbackMethodInfo
-            );
-            await Assert.That(methodValue.Type).IsEqualTo(DataType.ClrFunction);
         }
 
         [global::TUnit.Core.Test]
@@ -171,24 +136,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 .IsTrue();
         }
 
-        public static LuaValue StaticClrCallback(ScriptExecutionContext ctx, CallbackArguments args)
-        {
-            return LuaValue.NewNumber(42);
-        }
-
-        private static readonly MethodInfo StaticClrCallbackMethodInfo = (
-            (Func<ScriptExecutionContext, CallbackArguments, LuaValue>)StaticClrCallback
-        ).Method;
-
         private static IEnumerable<string> YieldStrings()
         {
             yield return "a";
             yield return "b";
         }
-
-        private sealed class SampleUserData { }
-
-        private sealed record CustomValue(string Name);
 
         private static TException ExpectException<TException>(Func<object> factory)
             where TException : Exception
@@ -205,6 +157,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             throw new InvalidOperationException(
                 $"Expected exception of type {typeof(TException).Name}."
             );
+        }
+
+        public static LuaValue StaticClrCallback(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            return LuaValue.NewNumber(5);
         }
     }
 }

@@ -3,7 +3,6 @@ namespace WallstopStudios.NovaSharp.Interpreter
     using Platforms;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
-    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Options;
 
     /// <summary>
@@ -18,18 +17,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
             ZStringEnumFormatters.Initialize();
 
             Platform = PlatformAutoDetector.GetDefaultPlatform();
-            CustomConverters = new CustomConverterRegistry();
-            FuzzySymbolMatching =
-                FuzzySymbolMatchingBehavior.Camelify
-                | FuzzySymbolMatchingBehavior.UpperFirstLetter
-                | FuzzySymbolMatchingBehavior.PascalCase;
             CompatibilityVersion = LuaCompatibilityVersion.Latest;
         }
-
-        /// <summary>
-        /// Gets or sets the custom converters.
-        /// </summary>
-        public CustomConverterRegistry CustomConverters { get; set; }
 
         /// <summary>
         /// Gets or sets the platform abstraction to use.
@@ -46,13 +35,6 @@ namespace WallstopStudios.NovaSharp.Interpreter
         public bool RethrowExceptionNested { get; set; }
 
         /// <summary>
-        /// Gets or sets an enum that controls behaviour when a symbol (method, property, userdata) is not found in a userdata's descriptor. For instance,
-        /// when this value is <see cref="FuzzySymbolMatchingBehavior.UpperFirstLetter"/> and Lua code calls the non-existent method <c>someuserdata.someMethod()</c>,
-        /// <c>someuserdata.SomeMethod()</c> will also be tried.
-        /// </summary>
-        public FuzzySymbolMatchingBehavior FuzzySymbolMatching { get; set; }
-
-        /// <summary>
         /// Gets or sets the interpreter-wide compatibility target. Defaults to the latest supported version.
         /// </summary>
         public LuaCompatibilityVersion CompatibilityVersion { get; set; }
@@ -66,9 +48,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             ScriptGlobalOptions clone = new()
             {
                 Platform = Platform,
-                CustomConverters = CustomConverters?.Clone() ?? new CustomConverterRegistry(),
                 RethrowExceptionNested = RethrowExceptionNested,
-                FuzzySymbolMatching = FuzzySymbolMatching,
                 CompatibilityVersion = CompatibilityVersion,
             };
 

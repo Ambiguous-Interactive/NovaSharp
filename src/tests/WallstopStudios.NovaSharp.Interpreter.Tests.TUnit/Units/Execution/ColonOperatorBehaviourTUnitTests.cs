@@ -1,5 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 {
+    using System;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -9,10 +10,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Options;
-    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
-    [UserDataIsolation]
     internal sealed class ColonOperatorBehaviourTUnitTests
     {
         [global::TUnit.Core.Test]
@@ -135,10 +134,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             LuaCompatibilityVersion version
         )
         {
-            using UserDataRegistrationScope registrationScope =
-                UserDataRegistrationScope.Track<Probe>(ensureUnregistered: true);
-            registrationScope.RegisterType<Probe>();
-
             Script script = new(version);
             script.Options.ColonOperatorClrCallbackBehaviour =
                 ColonOperatorBehaviour.TreatAsDotOnUserData;
@@ -161,7 +156,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(tableCallFlag).IsFalse().ConfigureAwait(false);
 
             Probe probe = new();
-            script.Globals["userTarget"] = UserData.Create(probe);
+            script.Globals["userTarget"] = UserData.Create(
+                script,
+                probe,
+                new ProbeDescriptor(probe)
+            );
 
             script.DoString("return userTarget:Invoke(456)");
 
@@ -170,6 +169,67 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(probe.LastFirstArgumentType)
                 .IsEqualTo(DataType.Number)
                 .ConfigureAwait(false);
+        }
+
+        private sealed class ProbeDescriptor : IUserDataDescriptor
+        {
+            private readonly Probe _probe;
+
+            public ProbeDescriptor(Probe probe)
+            {
+                _probe = probe;
+            }
+
+            public string Name => "Probe";
+
+            public Type Type => typeof(Probe);
+
+            public bool TryIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                bool isDirectIndexing,
+                out LuaValue value
+            )
+            {
+                if (index.Type == DataType.String && index.String == "Invoke")
+                {
+                    value = LuaValue.NewCallback(script, (context, args) =>
+                        _probe.Invoke(context, args.SkipMethodCall())
+                    );
+                    return true;
+                }
+
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            public bool SetIndex(
+                Script script,
+                object obj,
+                LuaValue index,
+                LuaValue value,
+                bool isDirectIndexing
+            )
+            {
+                return false;
+            }
+
+            public string AsString(object obj)
+            {
+                return obj?.ToString();
+            }
+
+            public bool TryMetaIndex(Script script, object obj, string metaname, out LuaValue value)
+            {
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            public bool IsTypeCompatible(Type type, object obj)
+            {
+                return type != null && type.IsInstanceOfType(obj);
+            }
         }
 
         private sealed class Probe

@@ -169,7 +169,7 @@
       "name": "ci-workflow",
       "description": "Run and troubleshoot NovaSharp pre-commit and CI closure gates. Use before completing code changes or when modifying GitHub Actions, formatting, validation, build, test, coverage, or benchmark workflows.",
       "file_path": ".llm/skills/ci-workflow/SKILL.md",
-      "line_count": 114,
+      "line_count": 113,
       "category": "workflow",
       "related": [
         "tunit-test-writing",
@@ -183,9 +183,9 @@
     },
     {
       "name": "clr-interop",
-      "description": "Implement and verify NovaSharp C# and Lua interoperability through UserData, descriptors, registration, conversions, and calls. Use when exposing C# to Lua or calling Lua from C#.",
+      "description": "Implement and verify NovaSharp C# and Lua interoperability through source-generated [LuaObject] bindings, LuaEngine callbacks, LuaValue conversions, and calls. Use when exposing C# to Lua or calling Lua from C#.",
       "file_path": ".llm/skills/clr-interop/SKILL.md",
-      "line_count": 120,
+      "line_count": 92,
       "category": "lua",
       "related": [
         "lua-fixture-creation",
@@ -500,7 +500,7 @@
       "name": "test-failure-investigation",
       "description": "Investigate every NovaSharp test failure to root cause under the zero-flaky policy. Use for failing, intermittent, unrelated-looking, platform-specific, or CI-only tests.",
       "file_path": ".llm/skills/test-failure-investigation/SKILL.md",
-      "line_count": 117,
+      "line_count": 115,
       "category": "testing",
       "related": [
         "codebase-navigation",
@@ -518,7 +518,7 @@
       "name": "tunit-test-writing",
       "description": "Write or update NovaSharp TUnit tests with multi-Lua-version coverage, isolation, fixtures, and repository conventions. Use for TUnit, AllLuaVersions, test cases, or interpreter test changes.",
       "file_path": ".llm/skills/tunit-test-writing/SKILL.md",
-      "line_count": 127,
+      "line_count": 126,
       "category": "testing",
       "related": [
         "exhaustive-test-coverage",
@@ -551,9 +551,9 @@
     },
     {
       "name": "use-extension-methods",
-      "description": "Reuse NovaSharp extension methods and helpers before adding duplicate utility code. Use for spans, path normalization, LuaValue conversions, table serialization, enum flags, reflection visibility, or DataType conversions.",
+      "description": "Reuse NovaSharp extension methods and helpers before adding duplicate utility code. Use for spans, path normalization, LuaValue conversions, table serialization, enum flags, or DataType conversions.",
       "file_path": ".llm/skills/use-extension-methods/SKILL.md",
-      "line_count": 110,
+      "line_count": 108,
       "category": "meta",
       "related": [
         "high-performance-csharp",

@@ -173,8 +173,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         public async Task CallObjectOverloadInvokesDelegateCallback(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
-            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback = (ctx, args) =>
-                LuaValue.NewNumber(args[0].Number * 2);
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback =
+                CallObjectDelegateDouble;
 
             LuaValue result = script.Call(callback, 21);
             await Assert.That(result.Number).IsEqualTo(42d);
@@ -625,8 +625,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         )
         {
             Script script = new(version, CoreModulePresets.Complete);
-            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback = (ctx, _) =>
-                LuaValue.NewNumber(99);
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback =
+                CreateCoroutineDelegateNinetyNine;
 
             LuaValue coroutineValue = script.CreateCoroutine(callback);
             coroutineValue.Coroutine.OwnerScript = script;
@@ -731,6 +731,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                     ? ModuleResolutionResult.Success(resolved, Array.Empty<string>())
                     : ModuleResolutionResult.NotFound(Array.Empty<string>());
             }
+        }
+
+        public static LuaValue CallObjectDelegateDouble(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            return LuaValue.NewNumber(args[0].Number * 2d);
+        }
+
+        public static LuaValue CreateCoroutineDelegateNinetyNine(
+            ScriptExecutionContext context,
+            CallbackArguments args
+        )
+        {
+            return LuaValue.NewNumber(99d);
         }
     }
 }

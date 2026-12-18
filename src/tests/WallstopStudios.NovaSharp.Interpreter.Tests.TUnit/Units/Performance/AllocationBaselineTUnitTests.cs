@@ -109,8 +109,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
                 funcFriendlyName: "allocation_coroutine_body"
             );
 
-            Func<double, double, double> hostAdd = (left, right) => left + right;
-            script.Globals["hostAdd"] = hostAdd;
+            script.Globals["hostAdd"] = LuaValue.NewCallbackView(
+                (CallbackArgumentsView args) => LuaValue.FromNumber(args[0].Number + args[1].Number)
+            );
             LuaValue interopFunction = script.LoadFunction(
                 "function(x) return hostAdd(x, 1) end",
                 funcFriendlyName: "allocation_interop_callback"

@@ -25,10 +25,8 @@ This document catalogs known semantic differences between NovaSharp and referenc
 
 These fixtures exercise CLR interop, userdata binding, and NovaSharp extensions that have no Lua equivalent:
 
-- **CLR type registration** (`UserData.RegisterType<T>()`)
-- **C# object indexing** (accessing .NET properties/fields)
-- **Event subscription** (`obj.Event:add()` / `:remove()`)
-- **Extension methods** (registered via `ExtensionMethodsRegistry`)
+- **Source-generated CLR bindings** (`[LuaObject]` / `[LuaMember]` / `[LuaMetamethod]`)
+- **Runtime-owned userdata** (file handles, debug upvalue identifiers, dynamic expressions, JSON null, enumerable wrappers)
 - **NovaSharp `!=` operator** (non-standard syntax extension)
 
 **CI treatment**: Marked `@novasharp-only: true` in fixture headers; skipped by comparison runner.

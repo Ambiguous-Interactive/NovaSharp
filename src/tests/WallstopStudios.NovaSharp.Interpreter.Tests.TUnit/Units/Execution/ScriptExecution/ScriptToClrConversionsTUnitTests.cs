@@ -23,21 +23,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     internal sealed class ScriptToClrConversionsTUnitTests
     {
         [global::TUnit.Core.Test]
-        public async Task DynValueToObjectUsesCustomConversionResult()
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                    registry.SetScriptToClrCustomConversion(DataType.String, typeof(object), dv =>
-                        $"converted:{dv.String}"
-                    )
-            );
-
-            object result = ScriptToClrConversions.DynValueToObject(LuaValue.NewString("lua"));
-
-            await Assert.That(result).IsEqualTo("converted:lua");
-        }
-
-        [global::TUnit.Core.Test]
         public async Task DynValueToObjectPreservesIntegerSubtype()
         {
             // When LuaValue is an integer subtype, ToObject should return long (not double)
@@ -424,25 +409,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         }
 
         [global::TUnit.Core.Test]
-        [AllLuaVersions]
-        public async Task DynValueToObjectOfTypeWeightReturnsTableToDictionaryWeight(
-            LuaCompatibilityVersion version
-        )
-        {
-            Table table = new(new Script(version));
-            table.SetValue(LuaValue.NewString("key"), LuaValue.NewNumber(42));
-            LuaValue tableValue = LuaValue.NewTable(table);
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                tableValue,
-                typeof(Dictionary<string, double>),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightTableConversion);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task DynValueToObjectOfTypeThrowsForTupleConversions()
         {
             LuaValue tupleValue = LuaValue.NewTuple(LuaValue.NewNumber(1), LuaValue.NewNumber(2));
@@ -479,23 +445,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
         }
 
         [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeHonorsCustomConverters()
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                    registry.SetScriptToClrCustomConversion(DataType.Number, typeof(int), dv => 999)
-            );
-
-            int result = ScriptToClrConversions.DynValueToObjectOfType<int>(
-                LuaValue.NewNumber(1.23),
-                defaultValue: 0,
-                isOptional: false
-            );
-
-            await Assert.That(result).IsEqualTo(999);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task DynValueToObjectOfTypeThrowsWhenNoConversionExists()
         {
             ScriptRuntimeException exception = ExpectException<ScriptRuntimeException>(() =>
@@ -507,171 +456,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             );
 
             await Assert.That(exception.Message.Length > 0).IsTrue();
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsNilToNullableWeight()
-        {
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                LuaValue.Nil,
-                typeof(int?),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightNilToNullable);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsNumberDowncastWeight()
-        {
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                LuaValue.NewNumber(3.14),
-                typeof(int),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightNumberDowncast);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsStringToCharWeight()
-        {
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                LuaValue.NewString("nova"),
-                typeof(char),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightStringToChar);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsTableConversionWeight()
-        {
-            Table table = new(null);
-            table.Append(LuaValue.NewNumber(1));
-            LuaValue tableValue = LuaValue.NewTable(table);
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                tableValue,
-                typeof(List<int>),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightTableConversion);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsCustomConverterMatch()
-        {
-            using ScriptCustomConvertersScope converterScope = ScriptCustomConvertersScope.Clear(
-                registry =>
-                    registry.SetScriptToClrCustomConversion(DataType.Boolean, typeof(string), dv =>
-                        dv.Boolean ? "yes" : "no"
-                    )
-            );
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                LuaValue.NewBoolean(true),
-                typeof(string),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightCustomConverterMatch);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsExactMatchForDynValueRequests()
-        {
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                LuaValue.NewNumber(0),
-                typeof(LuaValue),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightExactMatch);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsExactMatchForClosureConversions()
-        {
-            LuaValue functionValue = CreateConstantClosure("return 1");
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                functionValue,
-                typeof(Closure),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightExactMatch);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsExactMatchForScriptFunctionCallbacks()
-        {
-            LuaValue functionValue = CreateConstantClosure("return 2");
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                functionValue,
-                typeof(ScriptFunctionCallback),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightExactMatch);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsExactMatchForCallbackFunctions()
-        {
-            LuaValue callbackValue = LuaValue.NewCallback((ctx, args) => LuaValue.NewNumber(3));
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                callbackValue,
-                typeof(CallbackFunction),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightExactMatch);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsExactMatchForCallbackDelegates()
-        {
-            LuaValue callbackValue = LuaValue.NewCallback((ctx, args) => LuaValue.NewNumber(4));
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                callbackValue,
-                typeof(Func<ScriptExecutionContext, CallbackArguments, LuaValue>),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightExactMatch);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsNilWithDefaultWeight()
-        {
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                LuaValue.Nil,
-                typeof(int),
-                isOptional: true
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightNilWithDefault);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task DynValueToObjectOfTypeWeightReturnsExactMatchForTableType()
-        {
-            LuaValue table = LuaValue.NewTable(new Table(null));
-
-            int weight = ScriptToClrConversions.DynValueToObjectOfTypeWeight(
-                table,
-                typeof(Table),
-                isOptional: false
-            );
-
-            await Assert.That(weight).IsEqualTo(ScriptToClrConversions.WeightExactMatch);
         }
 
         [global::TUnit.Core.Test]

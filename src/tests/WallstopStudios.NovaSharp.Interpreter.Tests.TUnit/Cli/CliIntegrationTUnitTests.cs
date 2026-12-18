@@ -27,7 +27,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
 
     [PlatformDetectorIsolation]
     [ScriptDefaultOptionsIsolation]
-    [UserDataIsolation]
     internal sealed class CliIntegrationTUnitTests
     {
         private static readonly string[] ExecuteHelpCommandArgs = { "-X", "help" };
@@ -500,57 +499,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
         }
 
         [global::TUnit.Core.Test]
-        public async Task InterpreterLoopRegisterUnknownTypeReportsError()
-        {
-            Script script = new(CoreModulePresets.Complete);
-            ReplInterpreter interpreter = new(script);
-            const string missingType = "NovaSharp.DoesNotExist.Sample";
-
-            await WithConsoleAsync(
-                    async console =>
-                    {
-                        Program.RunInterpreterLoopForTests(interpreter, new ShellContext(script));
-
-                        await Assert
-                            .That(console.Writer.ToString())
-                            .Contains(CliMessages.RegisterCommandTypeNotFound(missingType))
-                            .ConfigureAwait(false);
-                    },
-                    $"!register {missingType}{Environment.NewLine}"
-                )
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task InterpreterLoopRegisterKnownTypeRegistersUserData()
-        {
-            Script script = new(CoreModulePresets.Complete);
-            ReplInterpreter interpreter = new(script);
-            TestRegistrationType instance = new();
-            Type targetType = instance.GetType();
-            string command = $"!register {targetType.AssemblyQualifiedName}";
-
-            using UserDataRegistrationScope registrationScope = UserDataRegistrationScope.Track(
-                targetType,
-                ensureUnregistered: true
-            );
-
-            await WithConsoleAsync(
-                    async console =>
-                    {
-                        Program.RunInterpreterLoopForTests(interpreter, new ShellContext(script));
-
-                        await Assert
-                            .That(UserData.IsTypeRegistered(targetType))
-                            .IsTrue()
-                            .ConfigureAwait(false);
-                    },
-                    command + Environment.NewLine
-                )
-                .ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         public async Task InterpreterLoopCompileCommandProducesChunk()
         {
             using PlatformDetectorOverrideScope platformScope =
@@ -837,7 +785,5 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Cli
                 LastUrl = url;
             }
         }
-
-        private sealed class TestRegistrationType { }
     }
 }
