@@ -23,11 +23,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–297 closed integer, dispatch, flat-fetch, debugger, helper,
+   Sessions 283–299 closed integer, dispatch, flat-fetch, debugger, helper,
    table, registration, call-path, startup-normalization, deferred value-stack
-   release, and callback re-entry safety work (evidence in `progress/`). Next:
+   release, callback re-entry safety, io open modes, bounded flat growth, and
+   reflection interop cleanup work (evidence in `progress/`). Next:
    `ExecForLoop`/switch-table probes ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438)),
-   flat growth ([#434](https://github.com/Ambiguous-Interactive/NovaSharp/issues/434)),
+   copy-free flat-growth tail ([#453](https://github.com/Ambiguous-Interactive/NovaSharp/issues/453)),
    and re-entry frame reduction ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445)).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
@@ -45,7 +46,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    [yieldable close handlers](https://github.com/Ambiguous-Interactive/NovaSharp/issues/169),
    then close the remaining
    [coroutine-close audit cases](https://github.com/Ambiguous-Interactive/NovaSharp/issues/229).
-1. Fix the session 267 parity bugs, worst first: [`io.open` append and update modes](https://github.com/Ambiguous-Interactive/NovaSharp/issues/362),
+1. Fix the session 267 parity bugs, worst first:
    [closing to-be-closed locals on backward `goto`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/322);
    then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367), [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373), [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377)–[#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381), [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446)), [`string.format('%p')`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391), [numeral strings as number arguments](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395), the [5.1 pattern depth limit](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376), [`debug.debug` return-value echo](https://github.com/Ambiguous-Interactive/NovaSharp/issues/448), [call-kind traceback wording](https://github.com/Ambiguous-Interactive/NovaSharp/issues/450), and [formatting error objects before close unwinding](https://github.com/Ambiguous-Interactive/NovaSharp/issues/451).
 1. A1d: measure remaining `LuaValue` copy sites and `in`/`ref` call-site changes;
@@ -72,9 +73,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    `generated=42` and stdio-only `io` spot-check fields
    ([#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294));
    resolve the generator scope question in
-   [#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344); and
-   [delete the reflection machinery](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339).
-   The UPM runtime payload is 4 DLLs / 4.2 MB, gated by the dependency test;
+   [#344](https://github.com/Ambiguous-Interactive/NovaSharp/issues/344).
+   The UPM runtime payload is 4 DLLs, gated by the dependency test;
    limited platforms expose stdio-only `io` when host standard streams are supplied.
 
 ## Later or gated

@@ -5,36 +5,41 @@
 ### Execute code
 
 ```csharp
-Script script = new Script();
-LuaValue result = script.DoString("return 1 + 2");
+using LuaEngine engine = LuaEngine.Create();
+LuaValue result = engine.Run("return 1 + 2");
 int value = checked((int)result.AsNumber());  // 3
 ```
 
 ### Call Lua functions
 
 ```csharp
-script.DoString(@"
+using LuaEngine engine = LuaEngine.Create();
+engine.Run(@"
     function greet(name)
         return 'Hello, ' .. name
     end
 ");
 
-LuaValue greetFunc = script.Globals.Get("greet");
-LuaValue result = script.Call(greetFunc, "World");
+LuaFunction greetFunc = engine.Globals.Get("greet").AsFunction();
+LuaValue result = engine.Call(greetFunc, LuaValue.FromString("World"));
 string message = result.AsString();  // "Hello, World"
 ```
 
 ### Pass callbacks
 
 ```csharp
-script.Globals["log"] = LuaValue.NewCallback(
-    (_, args) =>
-    {
-        Console.WriteLine(args[0].String);
-        return LuaValue.Nil;
-    }
+using LuaEngine engine = LuaEngine.Create();
+engine.Globals.Set(
+    "log",
+    engine.CreateCallback(
+        (_, args) =>
+        {
+            Console.WriteLine(args[0].AsString());
+            return LuaValue.Nil;
+        }
+    )
 );
-script.DoString("log('Hello from Lua!')");
+engine.Run("log('Hello from Lua!')");
 ```
 
 ______________________________________________________________________
@@ -44,20 +49,22 @@ ______________________________________________________________________
 ### Create table in C\#
 
 ```csharp
-Table table = new Table(script);
-table["name"] = "Item";
-table["value"] = 42;
-table[1] = "first";
-table[2] = "second";
+using LuaEngine engine = LuaEngine.Create();
+LuaTable table = engine.CreateTable();
+table.Set("name", LuaValue.FromString("Item"));
+table.Set("value", LuaValue.FromInteger(42));
+table.Set(1, LuaValue.FromString("first"));
+table.Set(2, LuaValue.FromString("second"));
 
-script.Globals["myTable"] = table;
+engine.Globals.Set("myTable", table.ToValue());
 ```
 
 ### Read table from Lua
 
 ```csharp
-script.DoString("result = { a = 1, b = 2, 'x', 'y' }");
-LuaTable result = script.Globals.Get("result").AsTable();
+using LuaEngine engine = LuaEngine.Create();
+engine.Run("result = { a = 1, b = 2, 'x', 'y' }");
+LuaTable result = engine.Globals.Get("result").AsTable();
 
 int a = (int)result.Get("a").AsNumber();  // 1
 string first = result.Get(1).AsString();   // "x"
@@ -124,15 +131,11 @@ public List<Item> Inventory => /* expensive */
 ```csharp
 try
 {
-    script.DoString(luaCode);
+    engine.Run(luaCode);
 }
-catch (ScriptRuntimeException ex)
+catch (LuaException ex)
 {
-    Console.WriteLine($"Lua error: {ex.DecoratedMessage}");
-}
-catch (SyntaxErrorException ex)
-{
-    Console.WriteLine($"Syntax error: {ex.DecoratedMessage}");
+    Console.WriteLine($"Lua error: {ex.Message}");
 }
 ```
 

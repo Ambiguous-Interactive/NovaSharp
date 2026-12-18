@@ -1234,12 +1234,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public static bool CheckCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
-            return CheckLegacyCallbackSignature(mi, requirePublicVisibility)
-                || CheckArgumentViewCallbackSignature(mi, requirePublicVisibility)
-                || CheckArgumentViewNoContextCallbackSignature(mi, requirePublicVisibility);
+            return CheckLegacyCallbackSignature(mi, allowNonPublicVisibility)
+                || CheckArgumentViewCallbackSignature(mi, allowNonPublicVisibility)
+                || CheckArgumentViewNoContextCallbackSignature(mi, allowNonPublicVisibility);
         }
 
         /// <summary>
@@ -1247,12 +1247,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static bool CheckLegacyCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
             return CheckCallbackSignatureCore(
                 mi,
-                requirePublicVisibility,
+                allowNonPublicVisibility,
                 typeof(CallbackArguments)
             );
         }
@@ -1262,12 +1262,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static bool CheckArgumentViewCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
             return CheckCallbackSignatureCore(
                 mi,
-                requirePublicVisibility,
+                allowNonPublicVisibility,
                 typeof(CallbackArgumentsView)
             );
         }
@@ -1277,7 +1277,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static bool CheckArgumentViewNoContextCallbackSignature(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility
+            bool allowNonPublicVisibility
         )
         {
             if (mi == null)
@@ -1290,12 +1290,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return pi.Length == 1
                 && pi[0].ParameterType == typeof(CallbackArgumentsView)
                 && mi.ReturnType == typeof(LuaValue)
-                && (requirePublicVisibility || mi.IsPublic);
+                && (allowNonPublicVisibility || mi.IsPublic);
         }
 
         private static bool CheckCallbackSignatureCore(
             System.Reflection.MethodInfo mi,
-            bool requirePublicVisibility,
+            bool allowNonPublicVisibility,
             Type argumentsType
         )
         {
@@ -1311,7 +1311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && pi[0].ParameterType == typeof(ScriptExecutionContext)
                 && pi[1].ParameterType == argumentsType
                 && mi.ReturnType == typeof(LuaValue)
-                && (requirePublicVisibility || mi.IsPublic)
+                && (allowNonPublicVisibility || mi.IsPublic)
             );
         }
     }

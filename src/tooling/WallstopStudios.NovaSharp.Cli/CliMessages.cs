@@ -130,14 +130,6 @@ namespace WallstopStudios.NovaSharp.Cli
             $"Invalid command '{command}'.";
 
         /// <summary>
-        /// Formats the error message shown when a requested CLR type is missing.
-        /// </summary>
-        /// <param name="typeName">Name of the CLR type that could not be found.</param>
-        /// <returns>Error describing the missing type.</returns>
-        internal static string ProgramTypeNotFound(string typeName) =>
-            $"Type '{typeName}' not found.";
-
-        /// <summary>
         /// Generic syntax error shown when CLI arguments are invalid.
         /// </summary>
         internal static string ProgramWrongSyntax => "Wrong syntax.";

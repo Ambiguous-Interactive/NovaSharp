@@ -279,6 +279,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
         }
 
         [global::TUnit.Core.Test]
+        public async Task ObjectToDynValueConvertsNonPublicLambdaDelegate()
+        {
+            Script script = new();
+            Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback = (_, args) =>
+                LuaValue.NewNumber(args[0].Number * 2d);
+
+            LuaValue value = ClrToScriptConversions.ObjectToDynValue(script, callback);
+            LuaValue result = script.Call(callback, 21);
+
+            await Assert.That(value.Type).IsEqualTo(DataType.ClrFunction).ConfigureAwait(false);
+            await Assert.That(result.Number).IsEqualTo(42d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ObjectToDynValueConvertsCollectionsAndEnumerables()
         {
             Script script = new();

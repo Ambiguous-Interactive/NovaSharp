@@ -94,7 +94,7 @@ PathSpanExtensions.CopyReplacingDirectorySeparators(source, destination, '/');
 - `LinqHelpers.*` — yield-based, allocates iterator
 - `SerializationExtensions.Serialize()` — builds string via `ZStringBuilder`
 - `PathSpanExtensions.NormalizeDirectorySeparators()` — allocates only when normalization needed
-- `DescriptorHelpers.GetConversionMethodName()` — builds string
+- `InteropNaming.NormalizeUppercaseRuns()` — builds string when normalization is needed
 - `AsyncExtensions.*` — wraps in `Task` via thread pool
 
 ## What's Missing
