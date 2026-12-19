@@ -28,9 +28,13 @@ dependency changed.
   path so the interpreter does not reference `System.Runtime.CompilerServices.Unsafe`.
 - **Lean call and library-callback boundaries.** `Script.CallValues(span)` routes
   directly to `_mainProcessor.Call` instead of re-dispatching through 0–7 fixed
-  overloads. Slow callable/non-function and legacy-callback helpers are
-  `NoInlining`, keeping their large argument structs out of `Script.CallValues`
-  frames. `Processor.CallLibraryFunction` takes non-nullable values plus an
+  overloads. Slow callable/non-function helpers are `NoInlining`, keeping their
+  large argument structs out of `Script.CallValues` frames. Fixed-arity callback
+  dispatchers remain inline: a non-inlined wrapper returning a `LuaValue` struct
+  can retain a previous callback result in its return-buffer slot during GC on
+  arm64 (caught by `HostCallbackReleasesDeferredValueStackSlots`), so only the
+  pre-existing one-argument argument-view overload keeps `NoInlining`.
+  `Processor.CallLibraryFunction` takes non-nullable values plus an
   explicit count and builds one argument struct; its only caller already
   resolves every callback to a Lua function, removing a redundant metamethod
   chain scan and duplicate struct copies. Redundant compatibility catches in
@@ -58,7 +62,7 @@ probe callback frames cancel between levels. Baseline is `acb12149`.
 
 | Recursive path | Baseline B/level | Candidate B/level | Delta |
 | --- | ---: | ---: | ---: |
-| `string.format('%s', self)` via `__tostring` | 6,016 | 4,032 | **−33.0%** |
+| `string.format('%s', self)` via `__tostring` | 6,016 | 4,192 | **−30.3%** |
 | `string.gsub` replacement callback | 6,384 | 3,936 | **−38.3%** |
 | `table.sort` comparator callback | 7,072 | 5,504 | **−22.2%** |
 
@@ -78,10 +82,10 @@ digests, base `acb12149`):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 9,752,479 | 9,748,812 | −0.038% | −0.029% | −0.158% | equal | **PASS** |
-| `OneResultCall` | 14,529,684 | 13,913,153 | **−4.243%** | −4.183% | −0.681% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 14,188,351 | 13,616,823 | **−4.028%** | −3.861% | +0.448% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 29,591,424 | 29,521,709 | −0.236% | −0.237% | −0.092% | equal | **PASS** |
+| `ExecIncr` | 9,751,527 | 9,749,824 | −0.017% | +0.006% | +0.271% | equal | **PASS** |
+| `OneResultCall` | 14,528,197 | 14,031,071 | **−3.422%** | −3.343% | +0.031% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 14,188,134 | 13,616,498 | **−4.029%** | −3.903% | −0.467% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 29,591,532 | 29,559,961 | −0.107% | −0.110% | −0.053% | equal | **PASS** |
 
 All quiet, total, native, and digest gates passed.
 

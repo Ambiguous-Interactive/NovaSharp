@@ -321,7 +321,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with no arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             bool isMethodCall = false
@@ -337,7 +336,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with no arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(Script script, bool isMethodCall = false)
         {
             if (_argumentViewNoContextCallback == null)
@@ -355,7 +353,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with one fixed argument.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg,
@@ -395,7 +392,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with two fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -413,7 +409,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with two fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg1,
@@ -440,7 +435,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with three fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -459,7 +453,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with three fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg1,
@@ -488,7 +481,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with four fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -508,7 +500,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with four fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg1,
@@ -539,7 +530,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with five fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -560,7 +550,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with five fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg1,
@@ -593,7 +582,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with six fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -615,7 +603,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with six fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg1,
@@ -650,7 +637,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with seven fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -673,7 +659,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with seven fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeArgumentViewFixed(
             Script script,
             LuaValue arg1,
@@ -850,7 +835,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback that receives materialized <see cref="CallbackArguments"/>.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacy(
             ScriptExecutionContext executionContext,
             IList<LuaValue> args,
@@ -882,7 +866,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with no fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             bool isMethodCall = false
@@ -895,7 +878,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with one fixed argument.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg,
@@ -909,7 +891,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with two fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -924,7 +905,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with three fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -943,7 +923,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with four fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -963,7 +942,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with five fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -984,7 +962,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with six fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -1006,7 +983,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with seven fixed arguments.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
