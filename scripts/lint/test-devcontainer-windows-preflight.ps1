@@ -5,10 +5,10 @@ $config = Get-Content -LiteralPath (Join-Path $repo '.devcontainer/devcontainer.
 $fixture = [IO.Directory]::CreateTempSubdirectory('NovaSharp preflight ')
 $workspace = $fixture.CreateSubdirectory('checkout with spaces')
 $helpers = $workspace.CreateSubdirectory('.devcontainer')
+$opencode = $workspace.CreateSubdirectory('.opencode')
 $sourceFile = Join-Path $workspace '.env.local'
 $envFile = Join-Path $helpers '.mcp.env'
-$keyFile = Join-Path $helpers '.mcp.env.deepseek'
-$modelFile = Join-Path $helpers '.mcp.env.deepseek-model'
+$opencodeConfig = Join-Path $opencode 'opencode.json'
 $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
 function Assert-PrivateAcl($path) {
@@ -21,6 +21,26 @@ function Assert-PrivateAcl($path) {
     if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $currentSid -or
         $rules[0].AccessControlType -ne 'Allow' -or $rules[0].FileSystemRights -ne 'FullControl') {
         throw "Expected a single access rule granting the current user full control of $path"
+    }
+}
+
+function Assert-OpenCodeOverride($expectedModel, $expectedApiKey) {
+    $override = Get-Content -LiteralPath $opencodeConfig -Raw | ConvertFrom-Json
+    if ($null -ne $expectedModel) {
+        if ($override.model -cne $expectedModel) { throw "OpenCode override has the wrong model" }
+    } elseif ($null -ne $override.model) {
+        throw "OpenCode override unexpectedly set a default model"
+    }
+    $settings = $null
+    if ($override.providers -and $override.providers.'deepseek-coding-plan') {
+        $settings = $override.providers.'deepseek-coding-plan'.settings
+    }
+    if ($null -ne $expectedApiKey) {
+        if (-not $settings -or $settings.apiKey -cne $expectedApiKey) {
+            throw 'OpenCode override has the wrong DeepSeek key'
+        }
+    } elseif ($settings -and $null -ne $settings.apiKey) {
+        throw 'OpenCode override unexpectedly kept a DeepSeek key'
     }
 }
 
@@ -44,9 +64,10 @@ try {
     Push-Location -LiteralPath $workspace.FullName
     try {
         Invoke-Preflight
-        foreach ($credentialFile in @($envFile, $keyFile, $modelFile)) {
-            if ((Get-Item -LiteralPath $credentialFile).Length -ne 0) { throw "Expected an empty runtime credential file: $credentialFile" }
-        }
+        if ((Get-Item -LiteralPath $envFile).Length -ne 0) { throw 'Expected an empty runtime credential file' }
+        Assert-OpenCodeOverride $null $null
+        Assert-PrivateAcl $envFile
+        Assert-PrivateAcl $opencodeConfig
 
         $expected = @('GITHUB_PERSONAL_ACCESS_TOKEN=synthetic-github', 'ZAI_API_KEY=synthetic-zai')
         [IO.File]::WriteAllLines($sourceFile, $expected + @('DEEPSEEK_CODING_PLAN_API_KEY=synthetic-deepseek', 'OTHER=synthetic-unrelated'))
@@ -57,39 +78,27 @@ try {
         Invoke-Preflight
         Assert-PrivateAcl $sourceFile
         Assert-PrivateAcl $envFile
-        Assert-PrivateAcl $keyFile
-        Assert-PrivateAcl $modelFile
+        Assert-PrivateAcl $opencodeConfig
         if ((Get-Content -LiteralPath $envFile) -join "`n" -cne ($expected -join "`n")) {
             throw 'Docker env file contains the wrong assignments'
         }
-        if ([IO.File]::ReadAllText($keyFile) -cne 'synthetic-deepseek') {
-            throw 'DeepSeek key file has the wrong contents'
-        }
-        if ([IO.File]::ReadAllText($modelFile) -cne 'deepseek-coding-plan/deepseek-flash') {
-            throw 'DeepSeek default-model file has the wrong contents'
-        }
+        Assert-OpenCodeOverride 'deepseek-coding-plan/deepseek-flash' 'synthetic-deepseek'
 
         [IO.File]::AppendAllText($sourceFile, "ZAI_API_KEY=duplicate`n")
         Invoke-Preflight -ShouldFail
         if ((Get-Content -LiteralPath $envFile) -join "`n" -cne ($expected -join "`n")) {
             throw 'Invalid input changed the last published file'
         }
-        if ([IO.File]::ReadAllText($keyFile) -cne 'synthetic-deepseek') {
-            throw 'Invalid input changed the last published DeepSeek key'
-        }
-        if ([IO.File]::ReadAllText($modelFile) -cne 'deepseek-coding-plan/deepseek-flash') {
-            throw 'Invalid input changed the last published DeepSeek model'
-        }
+        Assert-OpenCodeOverride 'deepseek-coding-plan/deepseek-flash' 'synthetic-deepseek'
         Remove-Item -LiteralPath $sourceFile
         Invoke-Preflight
-        foreach ($credentialFile in @($envFile, $keyFile, $modelFile)) {
-            if ((Get-Item -LiteralPath $credentialFile).Length -ne 0) { throw 'Removed credentials survived' }
-        }
+        if ((Get-Item -LiteralPath $envFile).Length -ne 0) { throw 'Removed credentials survived' }
+        Assert-OpenCodeOverride $null $null
 
         $outsideFile = Join-Path $fixture 'outside'
         [IO.File]::WriteAllText($outsideFile, 'sentinel')
         $originalAcl = (Get-Acl -LiteralPath $outsideFile).Sddl
-        foreach ($linkedPath in @($sourceFile, $envFile, $keyFile, $modelFile)) {
+        foreach ($linkedPath in @($sourceFile, $envFile, $opencodeConfig)) {
             if ([IO.File]::Exists($linkedPath)) { [IO.File]::Delete($linkedPath) }
             New-Item -ItemType HardLink -Path $linkedPath -Target $outsideFile | Out-Null
             Invoke-Preflight -ShouldFail
@@ -108,6 +117,15 @@ try {
             if ([IO.File]::ReadAllText($envFile) -cne 'sentinel') { throw 'Preflight followed a junction' }
         } finally {
             [IO.Directory]::Delete($helpers.FullName)
+        }
+        Move-Item -LiteralPath $opencode.FullName -Destination $target
+        New-Item -ItemType Junction -Path $opencode.FullName -Target $target | Out-Null
+        try {
+            [IO.File]::WriteAllText($opencodeConfig, 'sentinel')
+            Invoke-Preflight -ShouldFail
+            if ([IO.File]::ReadAllText($opencodeConfig) -cne 'sentinel') { throw 'Preflight followed an .opencode junction' }
+        } finally {
+            [IO.Directory]::Delete($opencode.FullName)
         }
     } finally {
         Pop-Location

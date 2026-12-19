@@ -223,12 +223,18 @@ ambiguity.
 The repository's OpenCode configuration defines the Z.ai provider and the
 DeepSeek Coding Plan provider in `opencode.json`. The Z.ai provider sets a
 five-minute per-attempt request timeout and a 45-second streamed-chunk timeout.
-The DeepSeek provider reads its API key from the generated
-`.devcontainer/.mcp.env.deepseek` file and selects
-`deepseek-coding-plan/deepseek-flash` through
-`.devcontainer/.mcp.env.deepseek-model` only when `DEEPSEEK_CODING_PLAN_API_KEY`
-is configured; otherwise that model file is empty and OpenCode keeps its normal
-default. The DeepSeek key is never written to the container-wide environment.
+The DeepSeek provider's tracked definition names the third-party
+`https://api.deepseekv4pro.com/v1` gateway but carries no credential. The host
+preflight publishes the gateway key, the endpoint settings, and the conditional
+`deepseek-coding-plan/deepseek-flash` default model together in the ignored
+private overlay `.opencode/opencode.json` only when
+`DEEPSEEK_CODING_PLAN_API_KEY` is configured; otherwise that overlay is `{}`,
+so OpenCode keeps its normal default model. Setting
+`DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in: it must be the key
+delivered by that independent gateway (deepseekv4pro.com), not an official
+DeepSeek API key, and official DeepSeek API credentials are never read or
+forwarded by this repository. The key is never written to the container-wide
+environment.
 `.opencode/plugins/bounded-network-retries.js` stops network retries after the
 third failed attempt or two minutes after the first retry begins, whichever
 happens first. These are containment, not a substitute for fixing the host: they
@@ -284,11 +290,14 @@ repository root still discovers every server.
 
 No credential is committed or stored in an image layer. Before container
 creation, the host preflight reads only the three allowlisted values from the
-ignored `.env.local`. It atomically publishes the ignored Docker env file for
-the GitHub and Z.ai credentials, plus separate private ignored files for the
-OpenCode DeepSeek API key and conditional default model. The preflight restricts
-all generated files and the source file with an owner-only Windows ACL on
-Windows drives and mode `0600` on POSIX filesystems. Each credential is optional.
+ignored `.env.local`. It publishes the ignored Docker env file for the GitHub
+and Z.ai credentials, plus the ignored private OpenCode overlay carrying the
+DeepSeek gateway key and conditional default model, as one transactional
+snapshot: concurrent preflights serialize on an OS-backed lock, and a failed or
+terminated publication restores the previous snapshot instead of leaving a
+model selected without its key. The preflight restricts all generated files and
+the source file with an owner-only Windows ACL on Windows drives and mode
+`0600` on POSIX filesystems. Each credential is optional.
 A failed preflight stops the launch and preserves the last published contents.
 Docker captures the environment at creation. After adding, changing, or removing
 a credential, recreate the container with **Dev Containers: Rebuild Container**
@@ -306,9 +315,9 @@ Use a least-privilege GitHub token. Every project definition sends
 GitHub write tools. Remove that header only when intentional GitHub mutations
 are required; the token's permissions then define the available writes. The
 GitHub and Z.ai keys enter the trusted container process environment, while the
-OpenCode DeepSeek key is read from its generated private file instead of the
-environment; all remain readable from the mounted workspace, so do not run
-untrusted repository code or agents.
+DeepSeek gateway key is read from the generated `.opencode/opencode.json`
+overlay instead of the environment; all remain readable from the mounted
+workspace, so do not run untrusted repository code or agents.
 The isolated `claude-zai` launcher pre-approves only the five audited names;
 native Claude Code still asks before trusting project MCP definitions. Codex
 loads them only after the repository itself is trusted. The project entry
@@ -320,8 +329,9 @@ Sources: [Z.ai Coding Plan MCP overview](https://docs.z.ai/devpack/overview),
 [Codex MCP configuration](https://developers.openai.com/codex/mcp/),
 [Claude Code native SSE failure](https://github.com/anthropics/claude-code/issues/58759),
 [`mcp-remote`](https://github.com/geelen/mcp-remote),
-[GitHub MCP server](https://github.com/github/github-mcp-server), and
-[Dev Container environment files](https://code.visualstudio.com/remote/advancedcontainers/environment-variables).
+[GitHub MCP server](https://github.com/github/github-mcp-server),
+[the independent DeepSeek V4 Hub gateway and its Coding Plan key setup](https://deepseekv4pro.com/deepseek-token-plan),
+and [Dev Container environment files](https://code.visualstudio.com/remote/advancedcontainers/environment-variables).
 
 ## NuGet cache volume ownership
 

@@ -39,3 +39,7 @@ docs/coverage/latest/
 Thumbs.db
 .DS_Store
 Desktop.ini
+
+# Host-generated runtime credentials must never enter the image build context.
+.opencode/opencode.json
+.opencode/opencode.json.*

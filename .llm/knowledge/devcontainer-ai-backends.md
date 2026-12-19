@@ -56,15 +56,24 @@
 - **Fact:** A host preflight allowlists `GITHUB_PERSONAL_ACCESS_TOKEN`,
   `ZAI_API_KEY`, and `DEEPSEEK_CODING_PLAN_API_KEY` from ignored `.env.local`.
   It publishes the GitHub and Z.ai credentials to the ignored Docker env file
-  and the DeepSeek key plus conditional default model to separate ignored
-  OpenCode files. OpenCode reads those files with `{file:...}` substitution, so
-  the DeepSeek key never enters the container-wide process environment.
+  and the DeepSeek gateway key, endpoint settings, and conditional default model
+  to the ignored OpenCode overlay `.opencode/opencode.json`, which OpenCode
+  merges over the tracked provider definition in `opencode.json`. A missing
+  source publishes
+  `{}`, so no project default model overrides the user's global model. Setting
+  `DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in to the independent
+  DeepSeek V4 Hub managed gateway (`https://api.deepseekv4pro.com/v1`,
+  deepseekv4pro.com); it is not an official DeepSeek API key, and official
+  DeepSeek credentials are never read or forwarded. The key never enters the
+  container-wide process environment.
   The workspace-relative host hook uses native Windows ACLs on Windows drives
-  and mode `0600` on POSIX storage. It serializes concurrent preflights with a
-  workspace lock and atomically replaces the files after validation so a
-  launch can open the previous snapshot. A failed preflight stops that launch.
-  A missing source publishes empty files, allowing credential-free
-  devcontainer startup without selecting the DeepSeek model.
+  and mode `0600` on POSIX storage. POSIX preflights serialize on an OS-backed
+  `flock` (with Python or Perl fallback) and Windows preflights on a named
+  mutex, and both publish the Docker env file and OpenCode overlay as one
+  transactional snapshot that restores the previous files when any replacement
+  fails or the preflight is terminated. A failed preflight stops that launch.
+  Legacy `.devcontainer/.mcp.env.deepseek*` files are removed after a
+  successful publish.
 - **Fact:** The GitHub server sends `X-MCP-Readonly: true` in every frontend.
   The Vision wrapper maps only the required Z.ai alias and scrubs the canonical
   Z.ai key, GitHub token, and ambient DeepSeek Coding Plan key before executing

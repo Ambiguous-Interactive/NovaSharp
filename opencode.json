@@ -1,6 +1,5 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "{file:.devcontainer/.mcp.env.deepseek-model}",
   "compaction": {
     "auto": true,
     "keep": { "tokens": 15000 },
@@ -11,11 +10,10 @@
       "settings": { "timeout": 300000, "chunkTimeout": 45000 }
     },
     "deepseek-coding-plan": {
-      "name": "DeepSeek Coding Plan",
+      "name": "DeepSeek Coding Plan (deepseekv4pro.com gateway)",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "https://api.deepseekv4pro.com/v1",
-        "apiKey": "{file:.devcontainer/.mcp.env.deepseek}",
         "headerTimeout": 600000
       },
       "compatibility": {

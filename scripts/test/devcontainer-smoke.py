@@ -227,13 +227,12 @@ assert_refuses zai-mcp-remote web-search
 """
         source_env = workspace / ".env.local"
         filtered = config_file.parent / ".mcp.env"
-        deepseek_key = config_file.parent / ".mcp.env.deepseek"
-        deepseek_model = config_file.parent / ".mcp.env.deepseek-model"
+        opencode_override = workspace / ".opencode" / "opencode.json"
         require(not source_env.exists(), "Fresh checkout unexpectedly includes .env.local.")
         fresh, _ = up("Starting with a fresh cache and no credentials")
         require(filtered.read_bytes() == b"", "Expected an empty filtered environment.")
-        require(deepseek_key.read_bytes() == b"", "Expected an empty DeepSeek key file.")
-        require(deepseek_model.read_bytes() == b"", "Expected an empty DeepSeek model file.")
+        require(json.loads(opencode_override.read_text(encoding="utf-8")) == {},
+                "Expected a credential-free OpenCode override.")
         exec_script(fresh, "bash", "-e", script=no_keys)
         # A real Claude Code run must keep .claude.json inside the volume. /tmp has
         # no project .mcp.json, and `mcp list` needs no login or network.
@@ -251,9 +250,11 @@ assert_refuses zai-mcp-remote web-search
             'test "$(cat "$CLAUDE_CONFIG_DIR/.smoke-persistence")" = persisted; test -s "$CLAUDE_CONFIG_DIR/.claude.json"')
         expected = {f"{key}={secrets[key]}" for key in (GITHUB, ZAI)}
         require(set(filtered.read_text().splitlines()) == expected, "Wrong Docker env-file contents.")
-        require(deepseek_key.read_text() == secrets[DEEPSEEK], "Wrong DeepSeek key file contents.")
-        require(deepseek_model.read_text() == "deepseek-coding-plan/deepseek-flash",
-                "Wrong DeepSeek default-model file contents.")
+        override = json.loads(opencode_override.read_text(encoding="utf-8"))
+        require(override.get("model") == "deepseek-coding-plan/deepseek-flash",
+                "Wrong DeepSeek default model in the OpenCode override.")
+        require(override["providers"]["deepseek-coding-plan"]["settings"]["apiKey"] == secrets[DEEPSEEK],
+                "Wrong DeepSeek key in the OpenCode override.")
         exec_script(repaired, "python3", "-", sha(secrets[GITHUB]), sha(secrets[ZAI]), script=MCP_PROBE)
 
         # Docker itself applies .dockerignore. Inspect the result of COPY over
@@ -286,8 +287,8 @@ assert_refuses zai-mcp-remote web-search
         source_env.unlink()
         cleared, _ = up("Recreating after removing credentials")
         require(filtered.read_bytes() == b"", "Stale credentials survived removal.")
-        require(deepseek_key.read_bytes() == b"", "Stale DeepSeek key survived removal.")
-        require(deepseek_model.read_bytes() == b"", "Stale DeepSeek default model survived removal.")
+        require(json.loads(opencode_override.read_text(encoding="utf-8")) == {},
+                "Stale DeepSeek credential survived removal in the OpenCode override.")
         exec_script(cleared, "bash", "-e", script=no_keys)
     print("Devcontainer startup smoke test passed.")
 

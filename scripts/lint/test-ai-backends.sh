@@ -346,16 +346,22 @@ for name, url in urls.items():
     token = "GITHUB_PERSONAL_ACCESS_TOKEN" if name == "github-mcp-server" else "ZAI_API_KEY"
     assert server["headers"]["Authorization"] == f"Bearer {{env:{token}}}"
 assert opencode["mcp"]["github-mcp-server"]["headers"]["X-MCP-Readonly"] == "true"
-assert opencode["model"] == "{file:.devcontainer/.mcp.env.deepseek-model}"
+assert "model" not in opencode
 zai_provider = opencode["providers"]["zai-coding-plan"]
 assert zai_provider["settings"] == {"timeout": 300000, "chunkTimeout": 45000}
 deepseek_provider = opencode["providers"]["deepseek-coding-plan"]
 assert "env" not in deepseek_provider
 assert deepseek_provider["package"] == "@opencode/ai/providers/openai-compatible"
-assert deepseek_provider["settings"]["baseURL"] == "https://api.deepseekv4pro.com/v1"
-assert deepseek_provider["settings"]["apiKey"] == "{file:.devcontainer/.mcp.env.deepseek}"
+assert deepseek_provider["name"] == "DeepSeek Coding Plan (deepseekv4pro.com gateway)"
+assert deepseek_provider["settings"] == {
+    "baseURL": "https://api.deepseekv4pro.com/v1",
+    "headerTimeout": 600000,
+}
 assert "deepseek-flash" in deepseek_provider["models"]
-assert "DEEPSEEK_CODING_PLAN_API_KEY=" in (root / ".env.local.example").read_text().splitlines()
+env_example = (root / ".env.local.example").read_text().splitlines()
+assert "DEEPSEEK_CODING_PLAN_API_KEY=" in env_example
+assert any("api.deepseekv4pro.com/v1" in line for line in env_example)
+assert any("not an official DeepSeek API key" in line for line in env_example)
 
 with (root / ".codex/config.toml").open("rb") as stream:
     codex_config = tomllib.load(stream)
@@ -422,6 +428,8 @@ for dockerignore in "${repo_root}/.dockerignore" "${repo_root}/.devcontainer/.do
 done
 [ "${dockerignore_has_mcp_env}" = "1" ] \
     || fail "filtered MCP credentials can enter the Docker build context"
+grep -Fq '.opencode/opencode.json' "${repo_root}/.dockerignore" \
+    || fail "the generated OpenCode credential override can enter the Docker build context"
 if grep -Eq '"context"[[:space:]]*:[[:space:]]*"\.\."' \
     "${repo_root}/.devcontainer/devcontainer.json"; then
     grep -Eq '^\.env\.(local\*|\*)$' "${repo_root}/.dockerignore" \
@@ -441,15 +449,21 @@ git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env \
     || fail "generated MCP environment is not ignored by Git"
 git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.interrupted \
     || fail "temporary MCP environment files are not ignored by Git"
-git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.deepseek \
-    || fail "generated DeepSeek key file is not ignored by Git"
-git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.deepseek-model \
-    || fail "generated DeepSeek model file is not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.interrupted \
+    || fail "temporary MCP environment files are not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.lock \
+    || fail "the MCP publish lock is not ignored by Git"
 git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.tmp.ignored \
-    || fail "temporary DeepSeek credential files are not ignored by Git"
+    || fail "temporary MCP credential files are not ignored by Git"
+git -C "${repo_root}" check-ignore -q .opencode/opencode.json \
+    || fail "the generated OpenCode credential override is not ignored by Git"
+git -C "${repo_root}" check-ignore -q .opencode/opencode.json.tmp.ignored \
+    || fail "temporary OpenCode override files are not ignored by Git"
+git -C "${repo_root}" check-ignore -q .opencode/opencode.json.backup.ignored \
+    || fail "OpenCode override backup files are not ignored by Git"
 
 preflight_workspace="${test_root}/preflight workspace"
-mkdir -p "${preflight_workspace}/.devcontainer"
+mkdir -p "${preflight_workspace}/.devcontainer" "${preflight_workspace}/.opencode"
 cp "${mcp_env_check}" "${preflight_workspace}/.devcontainer/"
 python3 - "${repo_root}" "${preflight_workspace}" <<'PY'
 import json
@@ -463,8 +477,7 @@ config = json.loads("\n".join(line for line in config.splitlines() if not line.l
 argv = [arg.replace("${localWorkspaceFolder}", r"X:\checkout with spaces") for arg in config["initializeCommand"]]
 subprocess.run(argv, cwd=workspace, check=True)
 assert (workspace / ".devcontainer/.mcp.env").read_bytes() == b""
-assert (workspace / ".devcontainer/.mcp.env.deepseek").read_bytes() == b""
-assert (workspace / ".devcontainer/.mcp.env.deepseek-model").read_bytes() == b""
+assert json.loads((workspace / ".opencode/opencode.json").read_text(encoding="utf-8")) == {}
 PY
 parent_symlink_workspace="${test_root}/parent-symlink-workspace"
 parent_symlink_target="${test_root}/outside-devcontainer"
@@ -478,6 +491,18 @@ fi
 grep -Fxq sentinel "${parent_symlink_target}/.mcp.env" \
     || fail "MCP credential preflight cleanup escaped through a symlinked parent directory"
 printf 'ZAI_API_KEY=stale-test-key\n' >"${preflight_workspace}/.devcontainer/.mcp.env"
+cat >"${preflight_workspace}/.opencode/opencode.json" <<'JSON'
+{
+  "model": "deepseek-coding-plan/deepseek-flash",
+  "providers": {
+    "deepseek-coding-plan": {
+      "settings": {
+        "apiKey": "stale-deepseek-key"
+      }
+    }
+  }
+}
+JSON
 printf 'stale-deepseek-key' >"${preflight_workspace}/.devcontainer/.mcp.env.deepseek"
 printf 'stale-deepseek-model' >"${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model"
 bash "${mcp_env_check}" "${preflight_workspace}" \
@@ -485,51 +510,119 @@ bash "${mcp_env_check}" "${preflight_workspace}" \
 [ -f "${preflight_workspace}/.devcontainer/.mcp.env" ] \
     && [ ! -s "${preflight_workspace}/.devcontainer/.mcp.env" ] \
     || fail "A missing .env.local must replace stale credentials with an empty env file"
-[ -f "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
-    && [ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
-    || fail "A missing .env.local must clear the stale DeepSeek key file"
-[ -f "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
-    && [ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
-    || fail "A missing .env.local must clear the DeepSeek default model"
+python3 - "${preflight_workspace}" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+workspace = Path(sys.argv[1])
+config = json.loads((workspace / ".opencode/opencode.json").read_text(encoding="utf-8"))
+assert config == {}, f"A missing .env.local must clear the stale OpenCode override: {config}"
+PY
+[ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
+    || fail "A missing .env.local must remove the stale legacy DeepSeek key file"
+[ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
+    || fail "A missing .env.local must remove the stale legacy DeepSeek model file"
 [ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
     || fail "Empty MCP environment permissions are not 600"
-[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek")" = "600" ] \
-    || fail "Empty DeepSeek key permissions are not 600"
-[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = "600" ] \
-    || fail "Empty DeepSeek model permissions are not 600"
-bash -c 'exit 0' &
-dead_lock_pid=$!
-wait "${dead_lock_pid}"
-mkdir "${preflight_workspace}/.devcontainer/.mcp.env.lock"
-printf '%s\n' "${dead_lock_pid}" >"${preflight_workspace}/.devcontainer/.mcp.env.lock/owner.pid"
+[ "$(stat -c '%a' "${preflight_workspace}/.opencode/opencode.json")" = "600" ] \
+    || fail "Empty OpenCode override permissions are not 600"
+
+# With no DeepSeek credential the generated overlay must not set a project
+# default model, so a user-configured global model stays authoritative.
+if command -v opencode >/dev/null 2>&1; then
+    global_home="${test_root}/opencode-global-home"
+    mkdir -p "${global_home}/.config/opencode"
+    cat >"${global_home}/.config/opencode/opencode.jsonc" <<'JSON'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "zai-coding-plan/glm-5.3"
+}
+JSON
+    (cd "${preflight_workspace}" && HOME="${global_home}" \
+        XDG_CONFIG_HOME="${global_home}/.config" \
+        XDG_DATA_HOME="${global_home}/.local/share" \
+        XDG_STATE_HOME="${global_home}/.local/state" \
+        XDG_CACHE_HOME="${global_home}/.cache" \
+        opencode debug config --standalone) \
+        >"${test_root}/opencode-config-sources.json" \
+        || fail "OpenCode could not resolve the credential-free project configuration"
+    python3 - "${test_root}/opencode-config-sources.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+sources = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+global_sources = [
+    source for source in sources
+    if source.get("path", "").endswith(".config/opencode/opencode.jsonc")
+]
+assert global_sources, sources
+assert global_sources[0]["info"].get("model") == {
+    "providerID": "zai-coding-plan",
+    "model": "glm-5.3",
+}, global_sources[0]
+for source in sources:
+    if source.get("type") == "document" and source.get("path", "").endswith("opencode.json"):
+        assert "model" not in source["info"], f"project config overrode the global model: {source['path']}"
+PY
+fi
+
+lock_file="${preflight_workspace}/.devcontainer/.mcp.env.lock"
+[ -f "${lock_file}" ] && [ ! -L "${lock_file}" ] \
+    || fail "MCP credential preflight did not keep a regular-file publish lock"
 bash "${mcp_env_check}" "${preflight_workspace}" \
-    || fail "MCP credential preflight did not recover from a stale lock"
-[ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.lock" ] \
-    || fail "MCP credential preflight did not remove its publish lock"
-sleep 0.3 &
+    || fail "MCP credential preflight did not run after the previous holder exited"
+lock_marker="${test_root}/lock-holder-ready"
+rm -f -- "${lock_marker}"
+if command -v flock >/dev/null 2>&1; then
+    flock "${lock_file}" bash -c 'printf ready > "$1"; sleep 0.5' holder "${lock_marker}" &
+else
+    python3 - "${lock_file}" "${lock_marker}" <<'PY' &
+import fcntl
+import os
+import sys
+import time
+
+descriptor = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+fcntl.flock(descriptor, fcntl.LOCK_EX)
+with open(sys.argv[2], "w", encoding="utf-8") as marker:
+    marker.write("ready")
+time.sleep(0.5)
+PY
+fi
 lock_holder=$!
-mkdir "${preflight_workspace}/.devcontainer/.mcp.env.lock"
-printf '%s\n' "${lock_holder}" >"${preflight_workspace}/.devcontainer/.mcp.env.lock/owner.pid"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -e "${lock_marker}" ] && break
+    sleep 0.1
+done
+[ -e "${lock_marker}" ] || fail "the publish-lock holder did not acquire its lock"
 bash "${mcp_env_check}" "${preflight_workspace}" \
     || fail "MCP credential preflight failed while waiting for a live lock"
 wait "${lock_holder}"
-[ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.lock" ] \
-    || fail "MCP credential preflight left a live publish lock behind"
-ln -s "${preflight_workspace}/.env.local" "${preflight_workspace}/.devcontainer/.mcp.env.lock"
+[ -f "${lock_file}" ] && [ ! -L "${lock_file}" ] \
+    || fail "MCP credential preflight replaced its publish lock"
+rm -f -- "${lock_file}"
+ln -s "${preflight_workspace}/.env.local" "${lock_file}"
 if bash "${mcp_env_check}" "${preflight_workspace}" \
     >"${test_root}/preflight-lock-symlink.log" 2>&1; then
     fail "MCP credential preflight accepted a symlinked publish lock"
 fi
-rm -- "${preflight_workspace}/.devcontainer/.mcp.env.lock"
+rm -f -- "${lock_file}"
 printf 'ZAI_API_KEY=zai-test\n' >"${preflight_workspace}/.env.local"
 bash "${mcp_env_check}" "${preflight_workspace}"
 [ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env")" = 'ZAI_API_KEY=zai-test' ] \
     || fail "Configuring Z.ai alone must not require or inject a GitHub token"
-[ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
-    || fail "Configuring Z.ai alone must not inject a DeepSeek key"
-[ ! -s "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
-    || fail "Configuring Z.ai alone must not select the DeepSeek model"
-rm -- "${preflight_workspace}/.env.local"
+python3 - "${preflight_workspace}" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+workspace = Path(sys.argv[1])
+config = json.loads((workspace / ".opencode/opencode.json").read_text(encoding="utf-8"))
+assert config == {}, f"Configuring Z.ai alone must not select the DeepSeek model: {config}"
+PY
+rm -f -- "${preflight_workspace}/.env.local"
 source_symlink_target="${test_root}/source-credentials"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
     >"${source_symlink_target}"
@@ -565,16 +658,11 @@ if grep -Eq 'github-test|zai-test|deepseek-test|must-not-propagate' "${test_root
     fail "MCP credential preflight leaked a secret to shell tracing"
 fi
 cp "${preflight_workspace}/.devcontainer/.mcp.env" "${test_root}/previous-mcp.env"
-cp "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" "${test_root}/previous-deepseek-key"
-cp "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" "${test_root}/previous-deepseek-model"
+cp "${preflight_workspace}/.opencode/opencode.json" "${test_root}/previous-opencode.json"
 [ "$(stat -c '%a' "${preflight_workspace}/.env.local")" = "600" ] \
     || fail "MCP credential preflight did not restrict .env.local permissions"
 [ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
     || fail "generated MCP environment permissions are not 600"
-[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek")" = "600" ] \
-    || fail "generated DeepSeek key permissions are not 600"
-[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = "600" ] \
-    || fail "generated DeepSeek model permissions are not 600"
 [ "$(wc -l <"${preflight_workspace}/.devcontainer/.mcp.env")" = "2" ] \
     || fail "generated MCP environment contains unexpected assignments"
 grep -Fxq 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test' \
@@ -588,17 +676,27 @@ fi
 if grep -Fq 'must-not-propagate' "${preflight_workspace}/.devcontainer/.mcp.env"; then
     fail "generated MCP environment propagated an unrelated secret"
 fi
-[ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env.deepseek")" = 'deepseek-test' ] \
-    || fail "generated OpenCode DeepSeek key file has the wrong value"
-[ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = 'deepseek-coding-plan/deepseek-flash' ] \
-    || fail "generated OpenCode DeepSeek default model is wrong"
-for generated_secret in \
-    "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
-    "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model"; do
-    if grep -Fq 'must-not-propagate' "${generated_secret}"; then
-        fail "generated OpenCode DeepSeek files propagated an unrelated secret"
-    fi
-done
+cat >"${test_root}/expected-opencode.json" <<'JSON'
+{
+  "model": "deepseek-coding-plan/deepseek-flash",
+  "providers": {
+    "deepseek-coding-plan": {
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1",
+        "headerTimeout": 600000,
+        "apiKey": "deepseek-test"
+      }
+    }
+  }
+}
+JSON
+cmp -s "${test_root}/expected-opencode.json" "${preflight_workspace}/.opencode/opencode.json" \
+    || fail "generated OpenCode credential override has the wrong contents"
+[ "$(stat -c '%a' "${preflight_workspace}/.opencode/opencode.json")" = "600" ] \
+    || fail "generated OpenCode override permissions are not 600"
+if grep -Fq 'must-not-propagate' "${preflight_workspace}/.opencode/opencode.json"; then
+    fail "generated OpenCode override propagated an unrelated secret"
+fi
 printf 'ZAI_API_KEY=\n' >>"${preflight_workspace}/.env.local"
 if bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-duplicate.log" 2>&1; then
     fail "MCP credential preflight accepted a duplicate key"
@@ -610,14 +708,29 @@ if grep -Fq 'zai-test' "${test_root}/preflight-duplicate.log"; then
 fi
 cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
     || fail "invalid source changed the last published MCP environment"
-cmp -s "${test_root}/previous-deepseek-key" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
-    || fail "invalid source changed the last published DeepSeek key"
-cmp -s "${test_root}/previous-deepseek-model" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" \
-    || fail "invalid source changed the last published DeepSeek model"
+cmp -s "${test_root}/expected-opencode.json" "${preflight_workspace}/.opencode/opencode.json" \
+    || fail "invalid source changed the last published OpenCode credential override"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\nDEEPSEEK_CODING_PLAN_API_KEY=deepseek-test\n' \
     >"${preflight_workspace}/.env.local"
 preflight_bin="${test_root}/preflight-bin"
 mkdir -p "${preflight_bin}"
+assert_snapshot_preserved() {
+    local label="$1"
+    cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
+        || fail "${label} changed the last published MCP environment"
+    cmp -s "${test_root}/previous-opencode.json" "${preflight_workspace}/.opencode/opencode.json" \
+        || fail "${label} changed the last published OpenCode credential override"
+}
+assert_no_staged_files() {
+    local label="$1"
+    if find "${preflight_workspace}/.devcontainer" "${preflight_workspace}/.opencode" \
+        -maxdepth 1 \( -name '.mcp.env.tmp.*' -o -name '.mcp.env.backup.*' \
+            -o -name '.opencode.json.tmp.*' -o -name '.opencode.json.backup.*' \) \
+        -print -quit | grep -q .; then
+        fail "${label} left a secret-bearing staged file"
+    fi
+}
+
 cat >"${preflight_bin}/mv" <<'STUB'
 #!/usr/bin/env bash
 exit 73
@@ -627,16 +740,26 @@ if PATH="${preflight_bin}:${PATH}" \
     bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-move.log" 2>&1; then
     fail "MCP credential preflight ignored an atomic replacement failure"
 fi
-if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.tmp.*' -print -quit \
-    | grep -q .; then
-    fail "MCP credential preflight left a secret-bearing temporary file"
+assert_snapshot_preserved "atomic replacement failure"
+assert_no_staged_files "atomic replacement failure"
+
+# A later replacement failing after an earlier one succeeds must restore the
+# previous generation instead of publishing mixed credentials.
+cat >"${preflight_bin}/mv" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+case "${2##*/}" in
+    .opencode.json.tmp.*) exit 73 ;;
+esac
+/bin/mv "$@"
+STUB
+chmod 755 "${preflight_bin}/mv"
+if PATH="${preflight_bin}:${PATH}" \
+    bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-partial-move.log" 2>&1; then
+    fail "MCP credential preflight ignored a partial snapshot failure"
 fi
-cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
-    || fail "atomic replacement failure changed the last published MCP environment"
-cmp -s "${test_root}/previous-deepseek-key" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
-    || fail "atomic replacement failure changed the last published DeepSeek key"
-cmp -s "${test_root}/previous-deepseek-model" "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" \
-    || fail "atomic replacement failure changed the last published DeepSeek model"
+assert_snapshot_preserved "partial snapshot failure"
+assert_no_staged_files "partial snapshot failure"
 
 cat >"${preflight_bin}/mv" <<'STUB'
 #!/usr/bin/env bash
@@ -650,12 +773,8 @@ if PATH="${preflight_bin}:${PATH}" \
     bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-post-move-signal.log" 2>&1; then
     fail "MCP credential preflight reported success after post-rename termination"
 fi
-if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.tmp.*' -print -quit \
-    | grep -q .; then
-    fail "post-rename termination left a secret-bearing temporary file"
-fi
-cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
-    || fail "post-rename termination removed the atomically published MCP environment"
+assert_snapshot_preserved "post-rename termination"
+assert_no_staged_files "post-rename termination"
 
 cat >"${preflight_bin}/mv" <<'STUB'
 #!/usr/bin/env bash
@@ -667,12 +786,8 @@ if PATH="${preflight_bin}:${PATH}" \
     bash "${mcp_env_check}" "${preflight_workspace}" >"${test_root}/preflight-signal.log" 2>&1; then
     fail "MCP credential preflight reported success after a termination signal"
 fi
-cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mcp.env" \
-    || fail "terminated preflight changed the last published MCP environment"
-if find "${preflight_workspace}/.devcontainer" -maxdepth 1 -name '.mcp.env.tmp.*' -print -quit \
-    | grep -q .; then
-    fail "terminated preflight left a secret-bearing temporary file"
-fi
+assert_snapshot_preserved "terminated preflight"
+assert_no_staged_files "terminated preflight"
 
 symlink_target="${test_root}/must-not-overwrite"
 printf 'sentinel\n' >"${symlink_target}"
@@ -686,19 +801,30 @@ fi
 grep -Fxq sentinel "${symlink_target}" \
     || fail "MCP credential preflight overwrote a symlink target"
 rm -f -- "${preflight_workspace}/.devcontainer/.mcp.env"
-for generated_name in .mcp.env.deepseek .mcp.env.deepseek-model; do
-    rm -- "${preflight_workspace}/.devcontainer/${generated_name}"
-    ln -s "${symlink_target}" "${preflight_workspace}/.devcontainer/${generated_name}"
-    if bash "${mcp_env_check}" "${preflight_workspace}" \
-        >"${test_root}/preflight-${generated_name}-symlink.log" 2>&1; then
-        fail "MCP credential preflight accepted a symlinked ${generated_name}"
-    fi
-    [ -L "${preflight_workspace}/.devcontainer/${generated_name}" ] \
-        || fail "MCP credential preflight replaced the ${generated_name} symlink"
-    grep -Fxq sentinel "${symlink_target}" \
-        || fail "MCP credential preflight overwrote the ${generated_name} symlink target"
-    rm -f -- "${preflight_workspace}/.devcontainer/${generated_name}"
-done
+rm -f -- "${preflight_workspace}/.opencode/opencode.json"
+ln -s "${symlink_target}" "${preflight_workspace}/.opencode/opencode.json"
+if bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-opencode-symlink.log" 2>&1; then
+    fail "MCP credential preflight accepted a symlinked OpenCode credential override"
+fi
+[ -L "${preflight_workspace}/.opencode/opencode.json" ] \
+    || fail "MCP credential preflight replaced the OpenCode credential override symlink"
+grep -Fxq sentinel "${symlink_target}" \
+    || fail "MCP credential preflight overwrote the OpenCode override symlink target"
+rm -f -- "${preflight_workspace}/.opencode/opencode.json"
+opencode_real="${preflight_workspace}/.opencode"
+opencode_redirect="${test_root}/outside-opencode"
+mkdir -p "${opencode_redirect}"
+mv "${opencode_real}" "${opencode_redirect}/.opencode"
+ln -s "${opencode_redirect}/.opencode" "${opencode_real}"
+if bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-opencode-dir-symlink.log" 2>&1; then
+    fail "MCP credential preflight accepted a symlinked .opencode directory"
+fi
+grep -Fxq sentinel "${symlink_target}" \
+    || fail "MCP credential preflight modified files through a symlinked .opencode directory"
+rm -f -- "${opencode_real}"
+mv "${opencode_redirect}/.opencode" "${opencode_real}"
 
 cat >"${test_bin}/zai-mcp-server" <<'STUB'
 #!/usr/bin/env bash

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Filter and validate host-side credentials before Docker consumes .mcp.env.
+# Filter and validate host-side credentials before Docker and OpenCode consume them.
 
 set +x
 set -euo pipefail
@@ -7,13 +7,19 @@ set -euo pipefail
 workspace_dir="${1:-$(pwd -P)}"
 env_file="${workspace_dir}/.env.local"
 devcontainer_dir="${workspace_dir}/.devcontainer"
+opencode_dir="${workspace_dir}/.opencode"
 generated_env_file="${devcontainer_dir}/.mcp.env"
-generated_key_file="${devcontainer_dir}/.mcp.env.deepseek"
-generated_model_file="${devcontainer_dir}/.mcp.env.deepseek-model"
+generated_opencode_file="${opencode_dir}/opencode.json"
+lock_file="${devcontainer_dir}/.mcp.env.lock"
 temporary_env_file=""
-temporary_key_file=""
-temporary_model_file=""
-lock_directory="${devcontainer_dir}/.mcp.env.lock"
+temporary_opencode_file=""
+backup_env_file=""
+backup_opencode_file=""
+commit_active=0
+env_published=0
+opencode_published=0
+had_env_file=0
+had_opencode_file=0
 lock_held=0
 readonly deepseek_model="deepseek-coding-plan/deepseek-flash"
 
@@ -22,56 +28,55 @@ fail() {
     exit 1
 }
 
-release_publish_lock() {
-    if [ "${lock_held}" = "1" ]; then
-        rm -f -- "${lock_directory}/owner.pid"
-        rmdir -- "${lock_directory}" 2>/dev/null || true
-        lock_held=0
+# A failed or interrupted commit restores the previous snapshot instead of
+# publishing a model that selects DeepSeek without its credential (or vice
+# versa). Backups live in the destination directories so restoration is also an
+# atomic rename on the same filesystem.
+restore_publication() {
+    if [ "${commit_active}" != "1" ]; then
+        return 0
+    fi
+    commit_active=0
+    if [ "${opencode_published}" = "1" ]; then
+        if [ "${had_opencode_file}" = "1" ] && [ -e "${backup_opencode_file}" ]; then
+            mv -f "${backup_opencode_file}" "${generated_opencode_file}" 2>/dev/null \
+                || printf '[devcontainer:mcp] ERROR: Could not restore the previous OpenCode credential override.\n' >&2
+        else
+            rm -f -- "${generated_opencode_file}" 2>/dev/null \
+                || printf '[devcontainer:mcp] ERROR: Could not remove the partially published OpenCode credential override.\n' >&2
+        fi
+        opencode_published=0
+    fi
+    if [ "${env_published}" = "1" ]; then
+        if [ "${had_env_file}" = "1" ] && [ -e "${backup_env_file}" ]; then
+            mv -f "${backup_env_file}" "${generated_env_file}" 2>/dev/null \
+                || printf '[devcontainer:mcp] ERROR: Could not restore the previous MCP environment snapshot.\n' >&2
+        else
+            rm -f -- "${generated_env_file}" 2>/dev/null \
+                || printf '[devcontainer:mcp] ERROR: Could not remove the partially published MCP environment.\n' >&2
+        fi
+        env_published=0
     fi
 }
 
-cleanup_temporary_file() {
+finish() {
+    local status=$?
     local path
-    for path in "${temporary_env_file}" "${temporary_key_file}" "${temporary_model_file}"; do
+    trap '' INT TERM HUP
+    restore_publication
+    for path in "${temporary_env_file}" "${temporary_opencode_file}" \
+        "${backup_env_file}" "${backup_opencode_file}"; do
         if [ -n "${path}" ] && [ -f "${path}" ]; then
             rm -f -- "${path}"
         fi
     done
-    release_publish_lock
+    lock_held=0
+    exit "${status}"
 }
-
-acquire_publish_lock() {
-    local attempts=0 owner
-    while true; do
-        if [ -L "${lock_directory}" ]; then
-            fail "Refusing to use a symlinked .devcontainer/.mcp.env.lock."
-        fi
-        if [ -e "${lock_directory}" ] && [ ! -d "${lock_directory}" ]; then
-            fail ".devcontainer/.mcp.env.lock must be a directory."
-        fi
-        if mkdir -- "${lock_directory}" 2>/dev/null; then
-            lock_held=1
-            printf '%s\n' "$$" >"${lock_directory}/owner.pid"
-            return
-        fi
-        if [ -d "${lock_directory}" ] && [ ! -L "${lock_directory}" ]; then
-            owner=""
-            if [ -f "${lock_directory}/owner.pid" ] && [ ! -L "${lock_directory}/owner.pid" ]; then
-                read -r owner <"${lock_directory}/owner.pid" || true
-            fi
-            if [ -n "${owner}" ] && ! kill -0 "${owner}" 2>/dev/null; then
-                rm -f -- "${lock_directory}/owner.pid"
-                rmdir -- "${lock_directory}" 2>/dev/null || true
-                continue
-            fi
-        fi
-        attempts=$((attempts + 1))
-        if [ "${attempts}" -ge 300 ]; then
-            fail "Timed out waiting for another MCP credential preflight to finish."
-        fi
-        sleep 0.1
-    done
-}
+trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'exit 129' HUP
 
 protect_posix_file() {
     local path="$1" stat_option mode_format link_format
@@ -87,24 +92,120 @@ protect_posix_file() {
         || fail "Credential filesystem did not enforce mode 0600."
 }
 
+# POSIX hosts serialize preflights with an OS-backed advisory lock that the
+# kernel releases when its holder exits. There is no PID-file recovery step, so
+# two preflights can never tear down each other's live lock.
+acquire_publish_lock() {
+    [ ! -L "${lock_file}" ] || fail "Refusing to use a symlinked .devcontainer/.mcp.env.lock."
+    if [ -e "${lock_file}" ] && [ ! -f "${lock_file}" ]; then
+        fail ".devcontainer/.mcp.env.lock must be a regular file."
+    fi
+    if [ -n "${NOVASHARP_MCP_LOCK_FD:-}" ]; then
+        # A lock helper already acquired the kernel lock and re-executed this
+        # script with the locked descriptor inherited.
+        lock_held=1
+        return
+    fi
+    if command -v flock >/dev/null 2>&1; then
+        exec 9>>"${lock_file}" || fail "Could not open the MCP credential publish lock."
+        chmod 600 "${lock_file}" 2>/dev/null || true
+        if ! flock -w 30 9; then
+            exec 9>&- 2>/dev/null || true
+            fail "Timed out waiting for another MCP credential preflight to finish."
+        fi
+        lock_held=1
+        return
+    fi
+    if command -v python3 >/dev/null 2>&1; then
+        exec python3 -c '
+import errno
+import fcntl
+import os
+import stat
+import sys
+import time
+
+lock_path, script_path = sys.argv[1], sys.argv[2]
+arguments = sys.argv[3:]
+deadline = time.monotonic() + 30.0
+try:
+    descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+except OSError as error:
+    sys.stderr.write(
+        f"[devcontainer:mcp] ERROR: Could not open the MCP credential publish lock: {error}\n"
+    )
+    raise SystemExit(1)
+try:
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        sys.stderr.write("[devcontainer:mcp] ERROR: .devcontainer/.mcp.env.lock must be a regular file.\n")
+        raise SystemExit(1)
+    os.fchmod(descriptor, 0o600)
+    while True:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            if time.monotonic() >= deadline:
+                sys.stderr.write(
+                    "[devcontainer:mcp] ERROR: Timed out waiting for another MCP credential preflight to finish.\n"
+                )
+                raise SystemExit(1)
+            time.sleep(0.1)
+    os.set_inheritable(descriptor, True)
+    os.environ["NOVASHARP_MCP_LOCK_FD"] = str(descriptor)
+    os.execvp("bash", ["bash", os.path.abspath(script_path), *arguments])
+finally:
+    os.close(descriptor)
+' "${lock_file}" "${BASH_SOURCE[0]}" "$@"
+    fi
+    if command -v perl >/dev/null 2>&1; then
+        exec perl -e '
+use strict;
+use warnings;
+use Fcntl qw(:DEFAULT :flock F_SETFD);
+
+my ($lock_path, $script_path, @arguments) = @ARGV;
+my $deadline = time() + 30;
+my $open_flags = O_RDWR | O_CREAT | (defined &O_NOFOLLOW ? O_NOFOLLOW : 0);
+sysopen(my $handle, $lock_path, $open_flags, 0600)
+    or die "[devcontainer:mcp] ERROR: Could not open the MCP credential publish lock: $!\n";
+-f $handle
+    or die "[devcontainer:mcp] ERROR: .devcontainer/.mcp.env.lock must be a regular file.\n";
+chmod 0600, $handle;
+while (1) {
+    last if flock($handle, LOCK_EX | LOCK_NB);
+    die "[devcontainer:mcp] ERROR: Timed out waiting for another MCP credential preflight to finish.\n"
+        if time() >= $deadline;
+    select(undef, undef, undef, 0.1);
+}
+fcntl($handle, F_SETFD, 0)
+    or die "[devcontainer:mcp] ERROR: Could not inherit the MCP credential publish lock: $!\n";
+$ENV{NOVASHARP_MCP_LOCK_FD} = fileno($handle);
+exec {"bash"} "bash", $script_path, @arguments
+    or die "[devcontainer:mcp] ERROR: Could not resume the MCP credential preflight: $!\n";
+' "${lock_file}" "${BASH_SOURCE[0]}" "$@"
+    fi
+    fail "Publishing MCP credentials needs flock, python3, or perl for the workspace lock."
+}
+
 [ -d "${workspace_dir}" ] || fail "Workspace directory does not exist."
 [ -d "${devcontainer_dir}" ] && [ ! -L "${devcontainer_dir}" ] \
     || fail ".devcontainer must be a real directory inside the workspace."
-trap cleanup_temporary_file EXIT
-for generated_path in "${generated_env_file}" "${generated_key_file}" "${generated_model_file}"; do
-    generated_name="$(basename "${generated_path}")"
+[ -d "${opencode_dir}" ] && [ ! -L "${opencode_dir}" ] \
+    || fail ".opencode must be a real directory inside the workspace."
+for generated_path in "${generated_env_file}" "${generated_opencode_file}"; do
     [ ! -L "${generated_path}" ] \
-        || fail "Refusing to replace a symlinked .devcontainer/${generated_name}."
+        || fail "Refusing to replace a symlinked $(printf '%s' "${generated_path#"${workspace_dir}/"}")."
     if [ -e "${generated_path}" ] && [ ! -f "${generated_path}" ]; then
-        fail ".devcontainer/${generated_name} must be a regular file."
+        fail "$(printf '%s' "${generated_path#"${workspace_dir}/"}") must be a regular file."
     fi
 done
-unset generated_name generated_path
 # Keep the previous files available to other launches until replacements are
 # ready. A failed preflight stops the current launch without changing them.
 [ ! -L "${env_file}" ] \
     || fail "Refusing to read a symlinked .env.local."
-acquire_publish_lock
 
 # A WSL distro can have both Windows and Linux filesystems. Select the
 # permission mechanism by the workspace mount, not simply by the host OS.
@@ -127,6 +228,8 @@ if [ -n "${windows_path_tool}" ]; then
         -File "$("${windows_path_tool}" -aw "${acl_script}")" -Workspace "$("${windows_path_tool}" -aw "${workspace_dir}")")
     MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action Protect \
         || fail "Could not protect Windows MCP credential paths."
+else
+    acquire_publish_lock
 fi
 
 unset github_token zai_token deepseek_token value
@@ -149,8 +252,8 @@ if [ -e "${env_file}" ]; then
         value="$(sed -n "s/^${key}=//p" "${env_file}")"
         value="${value%$'\r'}"
         case "${value}" in
-            *[[:space:]\"\']*)
-                fail "${key} must use Docker env-file syntax without quotes or whitespace."
+            *[[:space:][:cntrl:]\"\'\\]*)
+                fail "${key} must use Docker env-file syntax without quotes, backslashes, or whitespace."
                 ;;
         esac
         case "${key}" in
@@ -162,8 +265,7 @@ if [ -e "${env_file}" ]; then
 fi
 
 # Docker injects .mcp.env into every container process, so only credentials
-# that process-wide consumers require belong there. OpenCode reads the DeepSeek
-# key and conditional default model from separate private files instead.
+# that process-wide consumers require belong there.
 write_filtered_env() {
     if [ -n "${github_token}" ]; then
         printf 'GITHUB_PERSONAL_ACCESS_TOKEN=%s\n' "${github_token}"
@@ -173,53 +275,90 @@ write_filtered_env() {
     fi
 }
 
-write_deepseek_key() {
+# OpenCode replaces a provider's `settings` object when an overlay defines it,
+# so the private overlay repeats the tracked endpoint settings next to the key.
+# Publishing the key and the conditional default model as one snapshot means
+# OpenCode can never select the DeepSeek model without its credential, and an
+# empty overlay leaves the user's global default model untouched.
+write_opencode_config() {
     if [ -n "${deepseek_token}" ]; then
-        printf '%s' "${deepseek_token}"
-    fi
-}
-
-write_deepseek_model() {
-    if [ -n "${deepseek_token}" ]; then
-        printf '%s' "${deepseek_model}"
+        printf '{\n'
+        printf '  "model": "%s",\n' "${deepseek_model}"
+        printf '  "providers": {\n'
+        printf '    "deepseek-coding-plan": {\n'
+        printf '      "settings": {\n'
+        printf '        "baseURL": "https://api.deepseekv4pro.com/v1",\n'
+        printf '        "headerTimeout": 600000,\n'
+        printf '        "apiKey": "%s"\n' "${deepseek_token}"
+        printf '      }\n'
+        printf '    }\n'
+        printf '  }\n'
+        printf '}\n'
+    else
+        printf '{}\n'
     fi
 }
 
 if [ -n "${windows_path_tool}" ]; then
-    # An EOF alone can mean the producer was interrupted partway through.
-    { write_filtered_env && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' \
-        "${windows_helper[@]}" -Action Publish -Target .mcp.env \
-        || fail "Could not publish the private Windows MCP environment file."
-    { write_deepseek_key && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' \
-        "${windows_helper[@]}" -Action Publish -Target .mcp.env.deepseek \
-        || fail "Could not publish the private Windows DeepSeek key file."
-    { write_deepseek_model && printf '\0'; } | MSYS2_ARG_CONV_EXCL='*' \
-        "${windows_helper[@]}" -Action Publish -Target .mcp.env.deepseek-model \
-        || fail "Could not publish the Windows DeepSeek default-model file."
+    # The Windows helper publishes both files as one snapshot under an OS named
+    # mutex and restores the previous snapshot if any replacement fails.
+    { write_filtered_env && printf '\0'; write_opencode_config && printf '\0'; } \
+        | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action PublishSnapshot \
+        || fail "Could not publish the private MCP credential snapshot."
 else
     umask 077
     temporary_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
         || fail "Could not create the filtered MCP environment file."
-    temporary_key_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
-        || fail "Could not create the OpenCode DeepSeek key file."
-    temporary_model_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
-        || fail "Could not create the OpenCode DeepSeek model file."
+    temporary_opencode_file="$(mktemp "${opencode_dir}/.opencode.json.tmp.XXXXXX")" \
+        || fail "Could not create the OpenCode credential override."
     protect_posix_file "${temporary_env_file}"
-    protect_posix_file "${temporary_key_file}"
-    protect_posix_file "${temporary_model_file}"
+    protect_posix_file "${temporary_opencode_file}"
     write_filtered_env >"${temporary_env_file}"
-    write_deepseek_key >"${temporary_key_file}"
-    write_deepseek_model >"${temporary_model_file}"
-    mv -f "${temporary_env_file}" "${generated_env_file}"
-    mv -f "${temporary_key_file}" "${generated_key_file}"
-    mv -f "${temporary_model_file}" "${generated_model_file}"
+    write_opencode_config >"${temporary_opencode_file}"
+    if [ -e "${generated_env_file}" ]; then
+        had_env_file=1
+        backup_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.backup.XXXXXX")" \
+            || fail "Could not stage the previous MCP environment snapshot."
+        protect_posix_file "${backup_env_file}"
+        cp "${generated_env_file}" "${backup_env_file}" \
+            || fail "Could not stage the previous MCP environment snapshot."
+        chmod 600 "${backup_env_file}"
+    fi
+    if [ -e "${generated_opencode_file}" ]; then
+        had_opencode_file=1
+        backup_opencode_file="$(mktemp "${opencode_dir}/.opencode.json.backup.XXXXXX")" \
+            || fail "Could not stage the previous OpenCode credential override."
+        protect_posix_file "${backup_opencode_file}"
+        cp "${generated_opencode_file}" "${backup_opencode_file}" \
+            || fail "Could not stage the previous OpenCode credential override."
+        chmod 600 "${backup_opencode_file}"
+    fi
+    commit_active=1
+    mv -f "${temporary_env_file}" "${generated_env_file}" \
+        || fail "Could not publish the filtered MCP environment file."
+    env_published=1
+    mv -f "${temporary_opencode_file}" "${generated_opencode_file}" \
+        || fail "Could not publish the OpenCode credential override."
+    opencode_published=1
     [ ! -e "${temporary_env_file}" ] && [ -f "${generated_env_file}" ] \
         || fail "Atomic replacement did not create the filtered MCP environment file."
-    [ ! -e "${temporary_key_file}" ] && [ -f "${generated_key_file}" ] \
-        || fail "Atomic replacement did not create the OpenCode DeepSeek key file."
-    [ ! -e "${temporary_model_file}" ] && [ -f "${generated_model_file}" ] \
-        || fail "Atomic replacement did not create the OpenCode DeepSeek model file."
+    [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
+        || fail "Atomic replacement did not create the OpenCode credential override."
+    commit_active=0
+    rm -f -- "${backup_env_file:-}" "${backup_opencode_file:-}" 2>/dev/null || true
+    temporary_env_file=""
+    temporary_opencode_file=""
+    backup_env_file=""
+    backup_opencode_file=""
 fi
-release_publish_lock
-trap - EXIT
+
+# Older checkouts generated the DeepSeek key and model as separate files; the
+# combined snapshot above supersedes them and stale copies must not linger.
+for legacy_path in "${devcontainer_dir}/.mcp.env.deepseek" \
+    "${devcontainer_dir}/.mcp.env.deepseek-model"; do
+    if [ -d "${legacy_path}" ] && [ ! -L "${legacy_path}" ]; then
+        fail "$(basename "${legacy_path}") must not be a directory."
+    fi
+    rm -f -- "${legacy_path}" 2>/dev/null || true
+done
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'

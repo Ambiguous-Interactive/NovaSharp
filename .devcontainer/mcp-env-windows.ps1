@@ -1,10 +1,9 @@
 # Windows PowerShell 5.1 host helper. Bash supplies only the validated Docker
-# env-file bytes and a NUL completion marker on stdin. NTFS security is applied
-# before any bytes are written.
+# env-file bytes and the OpenCode overlay bytes, each NUL-terminated, on stdin.
+# NTFS security is applied before any bytes are written.
 param(
     [Parameter(Mandatory)][string] $Workspace,
-    [Parameter(Mandatory)][ValidateSet('Protect', 'Publish')][string] $Action,
-    [ValidateSet('.mcp.env', '.mcp.env.deepseek', '.mcp.env.deepseek-model')][string] $Target = '.mcp.env'
+    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot')][string] $Action
 )
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -39,7 +38,8 @@ function Assert-PrivateAcl([Security.AccessControl.FileSecurity] $Acl) {
     if ($Acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $userSid -or
         -not $Acl.AreAccessRulesProtected -or $rules.Count -ne 1 -or
         $rules[0].IdentityReference -ne $userSid -or
-        $rules[0].AccessControlType -ne 'Allow' -or $rules[0].FileSystemRights -ne 'FullControl') {
+        $rules[0].AccessControlType -ne 'Allow' -or
+        $rules[0].FileSystemRights -ne 'FullControl') {
         throw 'NTFS did not enforce a private, current-user-only credential ACL.'
     }
 }
@@ -55,8 +55,10 @@ function Protect-ExistingFile([string] $Path) {
     }
 }
 
-# Windows link/ACL queries can briefly deny rename sharing. Keep these queries
-# and the rename mutually exclusive for simultaneous preflights of this checkout.
+# Windows link/ACL queries and the publish commit are mutually exclusive for
+# simultaneous preflights of this checkout. The named mutex is OS-backed and is
+# released by the kernel when this process exits, so a killed preflight can
+# never leave a stale lock behind.
 function Invoke-WithCredentialLock([scriptblock] $Operation) {
     $hasher = [Security.Cryptography.SHA256]::Create()
     try {
@@ -76,51 +78,153 @@ function Invoke-WithCredentialLock([scriptblock] $Operation) {
     }
 }
 
+Add-Type -Namespace NovaSharp -Name NativeFile -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+public static extern bool MoveFileEx(string existing, string replacement, uint flags);
+'@
+
 $directory = [IO.Path]::Combine($Workspace, '.devcontainer')
-if (-not (Test-RegularPath $Workspace $true) -or -not (Test-RegularPath $directory $true)) {
-    throw 'Workspace and .devcontainer must be real directories.'
+$opencodeDirectory = [IO.Path]::Combine($Workspace, '.opencode')
+if (-not (Test-RegularPath $Workspace $true) -or
+    -not (Test-RegularPath $directory $true) -or
+    -not (Test-RegularPath $opencodeDirectory $true)) {
+    throw 'Workspace, .devcontainer, and .opencode must be real directories.'
 }
-$destination = [IO.Path]::Combine($directory, $Target)
+$envDestination = [IO.Path]::Combine($directory, '.mcp.env')
+$opencodeDestination = [IO.Path]::Combine($opencodeDirectory, 'opencode.json')
+
+function New-PrivatePayloadFile([byte[]] $Bytes, [string] $Directory, [string] $Prefix) {
+    $path = [IO.Path]::Combine($Directory, "$Prefix.$([Guid]::NewGuid().ToString('N'))")
+    $stream = [IO.FileStream]::new($path, [IO.FileMode]::CreateNew,
+        [Security.AccessControl.FileSystemRights]::FullControl, [IO.FileShare]::None,
+        4096, [IO.FileOptions]::None, (New-PrivateAcl $true))
+    try {
+        Assert-PrivateAcl ($stream.GetAccessControl())
+        $stream.Write($Bytes, 0, $Bytes.Length)
+        $stream.Flush()
+    } finally {
+        $stream.Dispose()
+    }
+    Assert-PrivateAcl ([IO.File]::GetAccessControl($path))
+    return $path
+}
+
+function Move-PrivateFile([string] $Existing, [string] $Destination) {
+    if (-not [NovaSharp.NativeFile]::MoveFileEx($Existing, $Destination, 1)) {
+        throw [ComponentModel.Win32Exception]::new([Runtime.InteropServices.Marshal]::GetLastWin32Error())
+    }
+    if (-not (Test-RegularPath $Destination $false)) { throw "The published credential file is missing: $Destination" }
+    Assert-PrivateAcl ([IO.File]::GetAccessControl($Destination))
+}
+
 if ($Action -eq 'Protect') {
     Invoke-WithCredentialLock {
-        foreach ($name in @('.mcp.env', '.mcp.env.deepseek', '.mcp.env.deepseek-model')) {
-            Protect-ExistingFile ([IO.Path]::Combine($directory, $name))
-        }
+        Protect-ExistingFile $envDestination
+        Protect-ExistingFile $opencodeDestination
         Protect-ExistingFile ([IO.Path]::Combine($Workspace, '.env.local'))
     }
     return
 }
 
-# File.Replace inherits the old destination ACL. A same-volume Windows rename
-# preserves the verified ACL of the new file and works for both first publish
-# and concurrent replacement.
-Add-Type -Namespace NovaSharp -Name NativeFile -MemberDefinition @'
-[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
-public static extern bool MoveFileEx(string existing, string replacement, uint flags);
-'@
-$temporary = "$destination.$([Guid]::NewGuid().ToString('N'))"
-$stream = [IO.FileStream]::new($temporary, [IO.FileMode]::CreateNew,
-    [Security.AccessControl.FileSystemRights]::FullControl, [IO.FileShare]::None,
-    4096, [IO.FileOptions]::None, (New-PrivateAcl $true))
-try {
-    try {
-        Assert-PrivateAcl ($stream.GetAccessControl())
-        [Console]::OpenStandardInput().CopyTo($stream)
-        if ($stream.Length -eq 0) { throw 'Incomplete credential input.' }
-        $stream.Position = $stream.Length - 1
-        if ($stream.ReadByte() -ne 0) { throw 'Incomplete credential input.' }
-        $stream.SetLength($stream.Length - 1)
-    } finally {
-        $stream.Dispose()
-    }
-    Invoke-WithCredentialLock {
-        $null = Test-RegularPath $destination $false
-        if (-not [NovaSharp.NativeFile]::MoveFileEx($temporary, $destination, 1)) {
-            throw [ComponentModel.Win32Exception]::new([Runtime.InteropServices.Marshal]::GetLastWin32Error())
+# A same-volume Windows rename preserves the verified ACL of the new file and
+# works for both first publish and concurrent replacement. File.Replace would
+# instead inherit the old destination ACL.
+$inputStream = [Console]::OpenStandardInput()
+$memory = [IO.MemoryStream]::new()
+try { $inputStream.CopyTo($memory) } finally { $memory.Dispose() }
+$bytes = $memory.ToArray()
+if ($bytes.Length -lt 2 -or $bytes[-1] -ne 0) { throw 'Incomplete credential input.' }
+$envEnd = [Array]::IndexOf($bytes, [byte]0)
+if ($envEnd -lt 0 -or $envEnd -ge ($bytes.Length - 1)) { throw 'Incomplete credential snapshot input.' }
+for ($i = $envEnd + 1; $i -lt ($bytes.Length - 1); $i++) {
+    if ($bytes[$i] -eq 0) { throw 'Unexpected embedded NUL in the credential snapshot.' }
+}
+if ($envEnd -gt 0) {
+    $envPayload = $bytes[0..($envEnd - 1)]
+} else {
+    $envPayload = [byte[]]@()
+}
+$opencodeStart = $envEnd + 1
+$opencodeEnd = $bytes.Length - 2
+if ($opencodeEnd -ge $opencodeStart) {
+    $opencodePayload = $bytes[$opencodeStart..$opencodeEnd]
+} else {
+    $opencodePayload = [byte[]]@()
+}
+
+Invoke-WithCredentialLock {
+    $legacyPaths = @(
+        [IO.Path]::Combine($directory, '.mcp.env.deepseek'),
+        [IO.Path]::Combine($directory, '.mcp.env.deepseek-model')
+    )
+    $targets = @(
+        @{
+            Destination = $envDestination
+            Payload = $envPayload
+            Directory = $directory
+            TempPrefix = '.mcp.env.tmp'
+            BackupPrefix = '.mcp.env.backup'
+            Temporary = $null
+            Backup = $null
+            HadExisting = $false
+            Published = $false
+        },
+        @{
+            Destination = $opencodeDestination
+            Payload = $opencodePayload
+            Directory = $opencodeDirectory
+            TempPrefix = 'opencode.json.tmp'
+            BackupPrefix = 'opencode.json.backup'
+            Temporary = $null
+            Backup = $null
+            HadExisting = $false
+            Published = $false
         }
-        if (-not (Test-RegularPath $destination $false)) { throw 'The published credential file is missing.' }
-        Assert-PrivateAcl ([IO.File]::GetAccessControl($destination))
+    )
+    try {
+        foreach ($target in $targets) {
+            $null = Test-RegularPath $target.Destination $false
+        }
+        foreach ($target in $targets) {
+            $target.Temporary = New-PrivatePayloadFile $target.Payload $target.Directory $target.TempPrefix
+            if (Test-RegularPath $target.Destination $false) {
+                $target.HadExisting = $true
+                $target.Backup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($target.Destination)) $target.Directory $target.BackupPrefix
+            }
+        }
+        for ($index = 0; $index -lt $targets.Count; $index++) {
+            $target = $targets[$index]
+            Move-PrivateFile $target.Temporary $target.Destination
+            $target.Published = $true
+        }
+        foreach ($legacyPath in $legacyPaths) {
+            if ([IO.Directory]::Exists($legacyPath)) {
+                throw "Unexpected directory at the legacy credential path: $legacyPath"
+            }
+            if ([IO.File]::Exists($legacyPath)) {
+                $null = Test-RegularPath $legacyPath $false
+                [IO.File]::Delete($legacyPath)
+            }
+        }
+    } catch {
+        # A failed publish must not leave one new file beside the previous
+        # snapshot; restore every replacement this helper already made.
+        foreach ($target in $targets) {
+            if (-not $target.Published) { continue }
+            if ($target.HadExisting -and $target.Backup -and [IO.File]::Exists($target.Backup)) {
+                Move-PrivateFile $target.Backup $target.Destination
+                $target.Backup = $null
+            } elseif ([IO.File]::Exists($target.Destination)) {
+                [IO.File]::Delete($target.Destination)
+            }
+            $target.Published = $false
+        }
+        throw
+    } finally {
+        foreach ($target in $targets) {
+            foreach ($path in @($target.Temporary, $target.Backup)) {
+                if ($path -and [IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+            }
+        }
     }
-} finally {
-    [IO.File]::Delete($temporary)
 }
