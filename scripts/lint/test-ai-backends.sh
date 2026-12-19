@@ -1025,6 +1025,54 @@ assert_snapshot_preserved "legacy-removal termination"
 assert_no_staged_files "legacy-removal termination"
 rm -f -- "${preflight_workspace}/.env.local"
 
+# A signal that arrives after the commit is irreversible must be deferred
+# while backups are finalized and then honored, leaving the coherent newly
+# published snapshot instead of a half-cleaned workspace.
+printf 'GITHUB_PERSONAL_ACCESS_TOKEN=deferred-github\nZAI_API_KEY=deferred-zai\nDEEPSEEK_CODING_PLAN_API_KEY=deferred-deepseek\n' \
+    >"${preflight_workspace}/.env.local"
+chmod 644 "${preflight_workspace}/.env.local"
+post_commit_signal_marker="${test_root}/post-commit-signal"
+: >"${post_commit_signal_marker}"
+cat >"${preflight_bin}/rm" <<'STUB'
+#!/usr/bin/env bash
+/bin/rm "$@"
+rm_status=$?
+for arg in "$@"; do
+    case "${arg}" in
+        *.mcp.env.backup.*)
+            if [ -e "${NOVA_TEST_POST_COMMIT_SIGNAL_FILE:-}" ]; then
+                rm -f -- "${NOVA_TEST_POST_COMMIT_SIGNAL_FILE}"
+                kill -TERM "${PPID}"
+            fi
+            ;;
+    esac
+done
+exit "${rm_status}"
+STUB
+chmod 755 "${preflight_bin}/rm"
+if PATH="${preflight_bin}:${PATH}" \
+    NOVA_TEST_POST_COMMIT_SIGNAL_FILE="${post_commit_signal_marker}" \
+    bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-post-commit-signal.log" 2>&1; then
+    fail "MCP credential preflight reported success after post-commit termination"
+fi
+[ ! -e "${post_commit_signal_marker}" ] \
+    || fail "the post-commit signal test did not fire"
+if grep -Fq 'Filtered MCP environment generated' \
+    "${test_root}/preflight-post-commit-signal.log"; then
+    fail "post-commit termination printed the success line"
+fi
+grep -Fxq 'GITHUB_PERSONAL_ACCESS_TOKEN=deferred-github' \
+    "${preflight_workspace}/.devcontainer/.mcp.env" \
+    || fail "post-commit termination lost the committed MCP environment"
+grep -Fxq 'ZAI_API_KEY=deferred-zai' \
+    "${preflight_workspace}/.devcontainer/.mcp.env" \
+    || fail "post-commit termination lost the committed Z.ai credential"
+grep -Fq 'deferred-deepseek' "${preflight_workspace}/.opencode/opencode.json" \
+    || fail "post-commit termination lost the committed DeepSeek credential"
+assert_no_staged_files "post-commit termination"
+rm -f -- "${preflight_workspace}/.env.local"
+
 symlink_target="${test_root}/must-not-overwrite"
 printf 'sentinel\n' >"${symlink_target}"
 rm -- "${preflight_workspace}/.devcontainer/.mcp.env"

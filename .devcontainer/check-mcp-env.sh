@@ -611,6 +611,11 @@ else
     # the workspace the caller selected.
     acquire_publish_lock "$@"
     umask 077
+    posix_signal_received=""
+    handle_posix_signal() {
+        [ -n "${posix_signal_received}" ] && return
+        posix_signal_received=$1
+    }
     posix_publish_attempts=0
     while :; do
         posix_publish_attempts=$((posix_publish_attempts + 1))
@@ -689,6 +694,13 @@ else
             continue
         fi
         commit_active=0
+        # The commit is irreversible: defer termination signals while backups
+        # are finalized so a canceled rebuild cannot interrupt cleanup. The
+        # deferred signal is honored afterwards against the coherent published
+        # snapshot, matching the Windows helper's documented semantics.
+        trap 'handle_posix_signal 143' TERM
+        trap 'handle_posix_signal 130' INT
+        trap 'handle_posix_signal 129' HUP
         for backup_var in backup_env_file backup_opencode_file \
             legacy_deepseek_backup legacy_model_backup; do
             backup="${!backup_var:-}"
@@ -701,6 +713,12 @@ else
         done
         temporary_env_file=""
         temporary_opencode_file=""
+        if [ -n "${posix_signal_received}" ]; then
+            trap 'exit 143' TERM
+            trap 'exit 130' INT
+            trap 'exit 129' HUP
+            exit "${posix_signal_received}"
+        fi
         break
     done
 fi
