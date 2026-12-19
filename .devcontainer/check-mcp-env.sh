@@ -417,10 +417,20 @@ read_env_local_credentials() {
             # Windows drives need the helper's private NTFS ACL before any
             # bytes land; SnapshotSource reads .env.local directly (do not pipe
             # the source into it, or a large file could SIGPIPE cat).
-            source_snapshot_file="$(MSYS2_ARG_CONV_EXCL='*' \
+            windows_snapshot_path="$(MSYS2_ARG_CONV_EXCL='*' \
                 "${windows_helper[@]}" -Action SnapshotSource </dev/null)" \
                 || fail "Could not stage the .env.local snapshot."
-            source_snapshot_file="${source_snapshot_file%$'\n'}"
+            # PowerShell writes CRLF line endings, so strip both before use.
+            windows_snapshot_path="${windows_snapshot_path%$'\n'}"
+            windows_snapshot_path="${windows_snapshot_path%$'\r'}"
+            # The helper prints a Windows pathname; convert it once with the
+            # selected path tool so every later read, parse, and cleanup uses
+            # a pathname this shell can open (cygpath under Git Bash,
+            # wslpath under WSL).
+            source_snapshot_file="$("${windows_path_tool}" -u "${windows_snapshot_path}")" \
+                || fail "Could not convert the .env.local snapshot path."
+            [ -n "${source_snapshot_file}" ] \
+                || fail "Could not convert the .env.local snapshot path."
         else
             source_snapshot_file="$(mktemp "${devcontainer_dir}/.mcp.env.src.XXXXXX")" \
                 || fail "Could not stage the .env.local snapshot."
