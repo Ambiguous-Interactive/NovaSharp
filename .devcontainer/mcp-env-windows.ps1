@@ -201,6 +201,13 @@ if ($Action -ne 'PublishSnapshot') {
             }
             return
         }
+        # Commit first: deleting the manifest makes this generation the
+        # published one. Backup cleanup afterwards is best-effort; a backup
+        # that cannot be deleted is a retained file, not a rollback trigger
+        # (an incomplete backup set must never be rolled back).
+        try { [IO.File]::Delete($ManifestFile) } catch {
+            $script:retainedSnapshots += "manifest $ManifestFile"
+        }
         foreach ($line in $lines[1..($lines.Count - 1)]) {
             $parts = $line -split '\|'
             if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
@@ -234,11 +241,6 @@ if ($Action -ne 'PublishSnapshot') {
                     # still roll this snapshot back.
                     $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
                 }
-            }
-        }
-        if ($script:retainedSnapshots.Count -eq 0) {
-            try { [IO.File]::Delete($ManifestFile) } catch {
-                $script:retainedSnapshots += "manifest $ManifestFile"
             }
         }
     }

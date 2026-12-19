@@ -450,8 +450,10 @@ read_env_local_credentials() {
         # existed together in the source, and validate that same copy. Windows
         # drives need the helper's private NTFS ACL before any bytes land.
         if [ -n "${windows_path_tool}" ]; then
-            source_snapshot_file="$({ cat "${env_file}" && printf '\0'; } \
-                | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action SnapshotSource)" \
+            # SnapshotSource reads .env.local directly and ignores stdin; do
+            # not pipe the source (a large file could SIGPIPE cat).
+            source_snapshot_file="$(MSYS2_ARG_CONV_EXCL='*' \
+                "${windows_helper[@]}" -Action SnapshotSource </dev/null)" \
                 || fail "Could not stage the .env.local snapshot."
             source_snapshot_file="${source_snapshot_file%$'\n'}"
         else
