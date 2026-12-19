@@ -676,6 +676,12 @@ build_path_without() {
 run_fallback_lock_case() {
     local label="$1" target_dir="$2"; shift 2
     build_path_without "${target_dir}" "$@"
+    local excluded
+    for excluded in "$@"; do
+        if (PATH="${target_dir}" command -v "${excluded}") >/dev/null 2>&1; then
+            fail "the ${label} fallback fixture still provides ${excluded}"
+        fi
+    done
     local fallback_workspace="${test_root}/fallback-${label} workspace"
     mkdir -p "${fallback_workspace}/.devcontainer" "${fallback_workspace}/.opencode"
     cp "${mcp_env_check}" "${fallback_workspace}/.devcontainer/"
@@ -683,7 +689,7 @@ run_fallback_lock_case() {
         >"${fallback_workspace}/.env.local"
     (
         cd "${test_root}" &&
-            PATH="${target_dir}:${PATH}" \
+            PATH="${target_dir}" \
                 bash "${fallback_workspace}/.devcontainer/check-mcp-env.sh" "${fallback_workspace}"
     ) || fail "the ${label} publish lock failed"
     grep -Fxq 'GITHUB_PERSONAL_ACCESS_TOKEN=fb-github' \
@@ -701,6 +707,15 @@ run_fallback_lock_case() {
 }
 run_fallback_lock_case python "${test_root}/fallback-bin-python" flock
 run_fallback_lock_case perl "${test_root}/fallback-bin-perl" flock python3
+
+# An ambient lock-descriptor variable must never stand in for the kernel lock.
+ambient_workspace="${test_root}/ambient-lock workspace"
+mkdir -p "${ambient_workspace}/.devcontainer" "${ambient_workspace}/.opencode"
+cp "${mcp_env_check}" "${ambient_workspace}/.devcontainer/"
+printf 'ZAI_API_KEY=ambient-lock-zai\n' >"${ambient_workspace}/.env.local"
+NOVASHARP_MCP_LOCK_FD=999 bash "${mcp_env_check}" "${ambient_workspace}"
+grep -Fxq 'ZAI_API_KEY=ambient-lock-zai' "${ambient_workspace}/.devcontainer/.mcp.env" \
+    || fail "an inherited lock-descriptor variable bypassed the publish lock"
 source_symlink_target="${test_root}/source-credentials"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
     >"${source_symlink_target}"

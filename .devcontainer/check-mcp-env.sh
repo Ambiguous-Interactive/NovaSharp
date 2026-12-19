@@ -4,6 +4,18 @@
 set +x
 set -euo pipefail
 
+# The Python and Perl lock fallbacks re-execute this script with a sentinel
+# argument identifying the locked descriptor. An ambient environment variable
+# must never be treated as proof of lock ownership.
+inherited_lock_fd=""
+case "${1:-}" in
+    --novasharp-lock-fd=*)
+        inherited_lock_fd="${1#--novasharp-lock-fd=}"
+        shift
+        ;;
+esac
+unset NOVASHARP_MCP_LOCK_FD
+
 workspace_dir="${1:-$(pwd -P)}"
 env_file="${workspace_dir}/.env.local"
 devcontainer_dir="${workspace_dir}/.devcontainer"
@@ -106,15 +118,15 @@ protect_posix_file() {
 
 # POSIX hosts serialize preflights with an OS-backed advisory lock that the
 # kernel releases when its holder exits. There is no PID-file recovery step, so
-# two preflights can never tear down each other's live lock.
+# two preflights can never tear down each other's live lock. When flock is
+# unavailable, a helper acquires the lock and re-executes this script with the
+# --novasharp-lock-fd sentinel argument; nothing else may claim the lock.
 acquire_publish_lock() {
     [ ! -L "${lock_file}" ] || fail "Refusing to use a symlinked .devcontainer/.mcp.env.lock."
     if [ -e "${lock_file}" ] && [ ! -f "${lock_file}" ]; then
         fail ".devcontainer/.mcp.env.lock must be a regular file."
     fi
-    if [ -n "${NOVASHARP_MCP_LOCK_FD:-}" ]; then
-        # A lock helper already acquired the kernel lock and re-executed this
-        # script with the locked descriptor inherited.
+    if [ -n "${inherited_lock_fd}" ]; then
         lock_held=1
         return
     fi
@@ -166,8 +178,12 @@ try:
                 raise SystemExit(1)
             time.sleep(0.1)
     os.set_inheritable(descriptor, True)
-    os.environ["NOVASHARP_MCP_LOCK_FD"] = str(descriptor)
-    os.execvp("bash", ["bash", os.path.abspath(script_path), *arguments])
+    os.execvp("bash", [
+        "bash",
+        os.path.abspath(script_path),
+        f"--novasharp-lock-fd={descriptor}",
+        *arguments,
+    ])
 finally:
     os.close(descriptor)
 ' "${lock_file}" "${BASH_SOURCE[0]}" "$@"
@@ -194,8 +210,7 @@ while (1) {
 }
 fcntl($handle, F_SETFD, 0)
     or die "[devcontainer:mcp] ERROR: Could not inherit the MCP credential publish lock: $!\n";
-$ENV{NOVASHARP_MCP_LOCK_FD} = fileno($handle);
-exec {"bash"} "bash", $script_path, @arguments
+exec {"bash"} "bash", $script_path, "--novasharp-lock-fd=" . fileno($handle), @arguments
     or die "[devcontainer:mcp] ERROR: Could not resume the MCP credential preflight: $!\n";
 ' "${lock_file}" "${BASH_SOURCE[0]}" "$@"
     fi
