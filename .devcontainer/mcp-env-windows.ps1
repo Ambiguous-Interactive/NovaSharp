@@ -109,10 +109,13 @@ function New-PrivatePayloadFile([byte[]] $Bytes, [string] $Directory, [string] $
     return $path
 }
 
-function Move-PrivateFile([string] $Existing, [string] $Destination) {
+function Rename-PrivateFile([string] $Existing, [string] $Destination) {
     if (-not [NovaSharp.NativeFile]::MoveFileEx($Existing, $Destination, 1)) {
         throw [ComponentModel.Win32Exception]::new([Runtime.InteropServices.Marshal]::GetLastWin32Error())
     }
+}
+
+function Assert-PublishedPrivateFile([string] $Destination) {
     if (-not (Test-RegularPath $Destination $false)) { throw "The published credential file is missing: $Destination" }
     Assert-PrivateAcl ([IO.File]::GetAccessControl($Destination))
 }
@@ -194,8 +197,11 @@ Invoke-WithCredentialLock {
         }
         for ($index = 0; $index -lt $targets.Count; $index++) {
             $target = $targets[$index]
-            Move-PrivateFile $target.Temporary $target.Destination
+            # Mark published immediately after the rename succeeds so a later
+            # verification failure still rolls the replacement back.
+            Rename-PrivateFile $target.Temporary $target.Destination
             $target.Published = $true
+            Assert-PublishedPrivateFile $target.Destination
         }
         foreach ($legacyPath in $legacyPaths) {
             if ([IO.Directory]::Exists($legacyPath)) {
@@ -212,7 +218,8 @@ Invoke-WithCredentialLock {
         foreach ($target in $targets) {
             if (-not $target.Published) { continue }
             if ($target.HadExisting -and $target.Backup -and [IO.File]::Exists($target.Backup)) {
-                Move-PrivateFile $target.Backup $target.Destination
+                Rename-PrivateFile $target.Backup $target.Destination
+                Assert-PublishedPrivateFile $target.Destination
                 $target.Backup = $null
             } elseif ([IO.File]::Exists($target.Destination)) {
                 [IO.File]::Delete($target.Destination)

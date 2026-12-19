@@ -725,7 +725,7 @@ assert_no_staged_files() {
     local label="$1"
     if find "${preflight_workspace}/.devcontainer" "${preflight_workspace}/.opencode" \
         -maxdepth 1 \( -name '.mcp.env.tmp.*' -o -name '.mcp.env.backup.*' \
-            -o -name '.opencode.json.tmp.*' -o -name '.opencode.json.backup.*' \) \
+            -o -name 'opencode.json.tmp.*' -o -name 'opencode.json.backup.*' \) \
         -print -quit | grep -q .; then
         fail "${label} left a secret-bearing staged file"
     fi
@@ -749,7 +749,7 @@ cat >"${preflight_bin}/mv" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 case "${2##*/}" in
-    .opencode.json.tmp.*) exit 73 ;;
+    opencode.json.tmp.*) exit 73 ;;
 esac
 /bin/mv "$@"
 STUB
@@ -776,6 +776,25 @@ fi
 assert_snapshot_preserved "post-rename termination"
 assert_no_staged_files "post-rename termination"
 
+# A signal after the second rename must roll the whole snapshot back too.
+cat >"${preflight_bin}/mv" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+/bin/mv "$@"
+case "${3##*/}" in
+    opencode.json) kill -TERM "${PPID}" ;;
+esac
+exit 0
+STUB
+chmod 755 "${preflight_bin}/mv"
+if PATH="${preflight_bin}:${PATH}" \
+    bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-second-move-signal.log" 2>&1; then
+    fail "MCP credential preflight reported success after second-rename termination"
+fi
+assert_snapshot_preserved "second-rename termination"
+assert_no_staged_files "second-rename termination"
+
 cat >"${preflight_bin}/mv" <<'STUB'
 #!/usr/bin/env bash
 kill -TERM "${PPID}"
@@ -788,6 +807,17 @@ if PATH="${preflight_bin}:${PATH}" \
 fi
 assert_snapshot_preserved "terminated preflight"
 assert_no_staged_files "terminated preflight"
+
+# Legacy destination validation must precede any credential replacement.
+mkdir "${preflight_workspace}/.devcontainer/.mcp.env.deepseek"
+if bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-legacy-directory.log" 2>&1; then
+    fail "MCP credential preflight accepted a directory at a legacy credential path"
+fi
+assert_snapshot_preserved "legacy directory validation"
+[ -d "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
+    || fail "legacy directory validation removed the blocking path"
+rmdir "${preflight_workspace}/.devcontainer/.mcp.env.deepseek"
 
 symlink_target="${test_root}/must-not-overwrite"
 printf 'sentinel\n' >"${symlink_target}"

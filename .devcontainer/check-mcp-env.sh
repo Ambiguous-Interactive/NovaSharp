@@ -195,7 +195,11 @@ exec {"bash"} "bash", $script_path, @arguments
     || fail ".devcontainer must be a real directory inside the workspace."
 [ -d "${opencode_dir}" ] && [ ! -L "${opencode_dir}" ] \
     || fail ".opencode must be a real directory inside the workspace."
-for generated_path in "${generated_env_file}" "${generated_opencode_file}"; do
+# Validate every destination, including superseded legacy paths, before any
+# credential bytes are staged or replaced.
+for generated_path in "${generated_env_file}" "${generated_opencode_file}" \
+    "${devcontainer_dir}/.mcp.env.deepseek" \
+    "${devcontainer_dir}/.mcp.env.deepseek-model"; do
     [ ! -L "${generated_path}" ] \
         || fail "Refusing to replace a symlinked $(printf '%s' "${generated_path#"${workspace_dir}/"}")."
     if [ -e "${generated_path}" ] && [ ! -f "${generated_path}" ]; then
@@ -309,7 +313,7 @@ else
     umask 077
     temporary_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
         || fail "Could not create the filtered MCP environment file."
-    temporary_opencode_file="$(mktemp "${opencode_dir}/.opencode.json.tmp.XXXXXX")" \
+    temporary_opencode_file="$(mktemp "${opencode_dir}/opencode.json.tmp.XXXXXX")" \
         || fail "Could not create the OpenCode credential override."
     protect_posix_file "${temporary_env_file}"
     protect_posix_file "${temporary_opencode_file}"
@@ -326,7 +330,7 @@ else
     fi
     if [ -e "${generated_opencode_file}" ]; then
         had_opencode_file=1
-        backup_opencode_file="$(mktemp "${opencode_dir}/.opencode.json.backup.XXXXXX")" \
+        backup_opencode_file="$(mktemp "${opencode_dir}/opencode.json.backup.XXXXXX")" \
             || fail "Could not stage the previous OpenCode credential override."
         protect_posix_file "${backup_opencode_file}"
         cp "${generated_opencode_file}" "${backup_opencode_file}" \
@@ -334,12 +338,16 @@ else
         chmod 600 "${backup_opencode_file}"
     fi
     commit_active=1
+    # Mark the target published before the rename. If the rename fails, the
+    # rollback restores the previous bytes (or removes a destination that never
+    # existed), and a signal between the two statements can no longer skip the
+    # rollback of a completed rename.
+    env_published=1
     mv -f "${temporary_env_file}" "${generated_env_file}" \
         || fail "Could not publish the filtered MCP environment file."
-    env_published=1
+    opencode_published=1
     mv -f "${temporary_opencode_file}" "${generated_opencode_file}" \
         || fail "Could not publish the OpenCode credential override."
-    opencode_published=1
     [ ! -e "${temporary_env_file}" ] && [ -f "${generated_env_file}" ] \
         || fail "Atomic replacement did not create the filtered MCP environment file."
     [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
@@ -354,11 +362,6 @@ fi
 
 # Older checkouts generated the DeepSeek key and model as separate files; the
 # combined snapshot above supersedes them and stale copies must not linger.
-for legacy_path in "${devcontainer_dir}/.mcp.env.deepseek" \
-    "${devcontainer_dir}/.mcp.env.deepseek-model"; do
-    if [ -d "${legacy_path}" ] && [ ! -L "${legacy_path}" ]; then
-        fail "$(basename "${legacy_path}") must not be a directory."
-    fi
-    rm -f -- "${legacy_path}" 2>/dev/null || true
-done
+rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
+    "${devcontainer_dir}/.mcp.env.deepseek-model" 2>/dev/null || true
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'
