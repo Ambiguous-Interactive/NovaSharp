@@ -201,14 +201,8 @@ Invoke-WithCredentialLock {
                 $target.Backup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($target.Destination)) $target.Directory $target.BackupPrefix
             }
         }
-        for ($index = 0; $index -lt $targets.Count; $index++) {
-            $target = $targets[$index]
-            # Mark published immediately after the rename succeeds so a later
-            # verification failure still rolls the replacement back.
-            Rename-PrivateFile $target.Temporary $target.Destination
-            $target.Published = $true
-            Assert-PublishedPrivateFile $target.Destination
-        }
+        # Superseded legacy files are removed before anything is committed, so a
+        # removal failure aborts with the previous snapshot untouched.
         foreach ($legacyPath in $legacyPaths) {
             if ([IO.Directory]::Exists($legacyPath)) {
                 throw "Unexpected directory at the legacy credential path: $legacyPath"
@@ -217,6 +211,14 @@ Invoke-WithCredentialLock {
                 $null = Test-RegularPath $legacyPath $false
                 [IO.File]::Delete($legacyPath)
             }
+        }
+        for ($index = 0; $index -lt $targets.Count; $index++) {
+            $target = $targets[$index]
+            # Mark published immediately after the rename succeeds so a later
+            # verification failure still rolls the replacement back.
+            Rename-PrivateFile $target.Temporary $target.Destination
+            $target.Published = $true
+            Assert-PublishedPrivateFile $target.Destination
         }
     } catch {
         # A failed publish must not leave one new file beside the previous

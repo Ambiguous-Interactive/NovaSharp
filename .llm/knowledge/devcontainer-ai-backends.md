@@ -61,9 +61,10 @@
   merges over the tracked provider definition in `opencode.json`. A missing
   source publishes
   `{}`, so no project default model overrides the user's global model. Only a
-  file the preflight generated (its `x-novasharp-preflight` marker, `{}`, or the
-  superseded DeepSeek-only shape) is replaced; user-authored overlays abort the
-  preflight with remediation. Setting
+  file carrying the `x-novasharp-preflight` marker (or the empty object this
+  preflight writes) is replaced; any other file, including overlays generated
+  before the marker existed, aborts the preflight with a move-or-remove
+  remediation. Setting
   `DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in to the independent
   DeepSeek V4 Hub managed gateway (`https://api.deepseekv4pro.com/v1`,
   deepseekv4pro.com); it is not an official DeepSeek API key, and official
