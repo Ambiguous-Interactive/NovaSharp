@@ -71,7 +71,10 @@
   `flock` (with Python or Perl fallback) and Windows preflights on a named
   mutex, and both publish the Docker env file and OpenCode overlay as one
   transactional snapshot that restores the previous files when any replacement
-  fails or the preflight is terminated. A failed preflight stops that launch.
+  fails or the preflight receives a caught signal (SIGKILL can leave one mixed
+  pair on disk; the next launch's preflight republishes both files from the
+  validated source before the container starts). A failed preflight stops that
+  launch.
   Legacy `.devcontainer/.mcp.env.deepseek*` files are removed after a
   successful publish.
 - **Fact:** The GitHub server sends `X-MCP-Readonly: true` in every frontend.

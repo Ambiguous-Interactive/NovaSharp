@@ -623,6 +623,55 @@ config = json.loads((workspace / ".opencode/opencode.json").read_text(encoding="
 assert config == {}, f"Configuring Z.ai alone must not select the DeepSeek model: {config}"
 PY
 rm -f -- "${preflight_workspace}/.env.local"
+
+# On hosts without flock the Python and Perl lock fallbacks must re-execute the
+# preflight against the workspace argument, not the current directory.
+build_path_without() {
+    local target_dir="$1"; shift
+    mkdir -p "${target_dir}"
+    local dir entry name skip excluded
+    for dir in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+        [ -d "${dir}" ] || continue
+        for entry in "${dir}"/*; do
+            [ -e "${entry}" ] || continue
+            name="$(basename "${entry}")"
+            skip=0
+            for excluded in "$@"; do
+                [ "${name}" = "${excluded}" ] && skip=1
+            done
+            [ "${skip}" = "0" ] || continue
+            [ -e "${target_dir}/${name}" ] || ln -s "${entry}" "${target_dir}/${name}"
+        done
+    done
+}
+run_fallback_lock_case() {
+    local label="$1" target_dir="$2"; shift 2
+    build_path_without "${target_dir}" "$@"
+    local fallback_workspace="${test_root}/fallback-${label} workspace"
+    mkdir -p "${fallback_workspace}/.devcontainer" "${fallback_workspace}/.opencode"
+    cp "${mcp_env_check}" "${fallback_workspace}/.devcontainer/"
+    printf 'GITHUB_PERSONAL_ACCESS_TOKEN=fb-github\nZAI_API_KEY=fb-zai\nDEEPSEEK_CODING_PLAN_API_KEY=fb-deepseek\n' \
+        >"${fallback_workspace}/.env.local"
+    (
+        cd "${test_root}" &&
+            PATH="${target_dir}:${PATH}" \
+                bash "${fallback_workspace}/.devcontainer/check-mcp-env.sh" "${fallback_workspace}"
+    ) || fail "the ${label} publish lock failed"
+    grep -Fxq 'GITHUB_PERSONAL_ACCESS_TOKEN=fb-github' \
+        "${fallback_workspace}/.devcontainer/.mcp.env" \
+        || fail "the ${label} publish lock published into the wrong workspace"
+    grep -Fxq 'ZAI_API_KEY=fb-zai' "${fallback_workspace}/.devcontainer/.mcp.env" \
+        || fail "the ${label} publish lock published into the wrong workspace"
+    if grep -Fq 'fb-deepseek' "${fallback_workspace}/.devcontainer/.mcp.env"; then
+        fail "the ${label} publish lock leaked the DeepSeek credential into the environment"
+    fi
+    grep -Fq 'fb-deepseek' "${fallback_workspace}/.opencode/opencode.json" \
+        || fail "the ${label} publish lock lost the OpenCode credential"
+    [ "$(stat -c '%a' "${fallback_workspace}/.devcontainer/.mcp.env.lock")" = "600" ] \
+        || fail "the ${label} publish lock is not private"
+}
+run_fallback_lock_case python "${test_root}/fallback-bin-python" flock
+run_fallback_lock_case perl "${test_root}/fallback-bin-perl" flock python3
 source_symlink_target="${test_root}/source-credentials"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
     >"${source_symlink_target}"
@@ -710,7 +759,9 @@ cmp -s "${test_root}/previous-mcp.env" "${preflight_workspace}/.devcontainer/.mc
     || fail "invalid source changed the last published MCP environment"
 cmp -s "${test_root}/expected-opencode.json" "${preflight_workspace}/.opencode/opencode.json" \
     || fail "invalid source changed the last published OpenCode credential override"
-printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\nDEEPSEEK_CODING_PLAN_API_KEY=deepseek-test\n' \
+# Rotate every credential before the injected publication failures so an
+# unrestored replacement leaves bytes that differ from the saved snapshot.
+printf 'GITHUB_PERSONAL_ACCESS_TOKEN=rotated-github\nZAI_API_KEY=rotated-zai\nDEEPSEEK_CODING_PLAN_API_KEY=rotated-deepseek\n' \
     >"${preflight_workspace}/.env.local"
 preflight_bin="${test_root}/preflight-bin"
 mkdir -p "${preflight_bin}"

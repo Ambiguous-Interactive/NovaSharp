@@ -56,6 +56,7 @@ function Invoke-Preflight([switch]$ShouldFail) {
     if (($result -ne 0) -ne $ShouldFail.IsPresent) {
         throw "Unexpected preflight exit $result. $output"
     }
+    return ($output -join "`n")
 }
 
 try {
@@ -108,24 +109,37 @@ try {
         }
 
         # A junction does not require Windows developer mode or symlink privileges.
-        $target = Join-Path $fixture 'redirected'
-        Move-Item -LiteralPath $helpers.FullName -Destination $target
-        New-Item -ItemType Junction -Path $helpers.FullName -Target $target | Out-Null
+        # Restore each real directory before the next case so the later guard is
+        # actually exercised against its own junction.
+        $devcontainerJunctionTarget = Join-Path $fixture 'redirected-devcontainer'
+        Move-Item -LiteralPath $helpers.FullName -Destination $devcontainerJunctionTarget
+        New-Item -ItemType Junction -Path $helpers.FullName -Target $devcontainerJunctionTarget | Out-Null
         try {
             [IO.File]::WriteAllText($envFile, 'sentinel')
-            Invoke-Preflight -ShouldFail
+            $preflightOutput = Invoke-Preflight -ShouldFail
+            if ($preflightOutput -notmatch '\.devcontainer must be a real directory') {
+                throw "The .devcontainer junction was not rejected by its own guard. $preflightOutput"
+            }
             if ([IO.File]::ReadAllText($envFile) -cne 'sentinel') { throw 'Preflight followed a junction' }
         } finally {
             [IO.Directory]::Delete($helpers.FullName)
+            Move-Item -LiteralPath $devcontainerJunctionTarget -Destination $helpers.FullName
         }
-        Move-Item -LiteralPath $opencode.FullName -Destination $target
-        New-Item -ItemType Junction -Path $opencode.FullName -Target $target | Out-Null
+        $opencodeJunctionTarget = Join-Path $fixture 'redirected-opencode'
+        Move-Item -LiteralPath $opencode.FullName -Destination $opencodeJunctionTarget
+        New-Item -ItemType Junction -Path $opencode.FullName -Target $opencodeJunctionTarget | Out-Null
         try {
             [IO.File]::WriteAllText($opencodeConfig, 'sentinel')
-            Invoke-Preflight -ShouldFail
-            if ([IO.File]::ReadAllText($opencodeConfig) -cne 'sentinel') { throw 'Preflight followed an .opencode junction' }
+            $preflightOutput = Invoke-Preflight -ShouldFail
+            if ($preflightOutput -notmatch '\.opencode must be a real directory') {
+                throw "The .opencode junction was not rejected by its own guard. $preflightOutput"
+            }
+            if ([IO.File]::ReadAllText($opencodeConfig) -cne 'sentinel') {
+                throw 'Preflight followed an .opencode junction'
+            }
         } finally {
             [IO.Directory]::Delete($opencode.FullName)
+            Move-Item -LiteralPath $opencodeJunctionTarget -Destination $opencode.FullName
         }
     } finally {
         Pop-Location

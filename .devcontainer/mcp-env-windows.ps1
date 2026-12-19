@@ -95,18 +95,24 @@ $opencodeDestination = [IO.Path]::Combine($opencodeDirectory, 'opencode.json')
 
 function New-PrivatePayloadFile([byte[]] $Bytes, [string] $Directory, [string] $Prefix) {
     $path = [IO.Path]::Combine($Directory, "$Prefix.$([Guid]::NewGuid().ToString('N'))")
-    $stream = [IO.FileStream]::new($path, [IO.FileMode]::CreateNew,
-        [Security.AccessControl.FileSystemRights]::FullControl, [IO.FileShare]::None,
-        4096, [IO.FileOptions]::None, (New-PrivateAcl $true))
+    $stream = $null
     try {
+        $stream = [IO.FileStream]::new($path, [IO.FileMode]::CreateNew,
+            [Security.AccessControl.FileSystemRights]::FullControl, [IO.FileShare]::None,
+            4096, [IO.FileOptions]::None, (New-PrivateAcl $true))
         Assert-PrivateAcl ($stream.GetAccessControl())
         $stream.Write($Bytes, 0, $Bytes.Length)
         $stream.Flush()
-    } finally {
         $stream.Dispose()
+        $stream = $null
+        Assert-PrivateAcl ([IO.File]::GetAccessControl($path))
+        return $path
+    } catch {
+        # Never leak a half-written private file that the caller never recorded.
+        if ($null -ne $stream) { try { $stream.Dispose() } catch [ObjectDisposedException] { } }
+        if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+        throw
     }
-    Assert-PrivateAcl ([IO.File]::GetAccessControl($path))
-    return $path
 }
 
 function Rename-PrivateFile([string] $Existing, [string] $Destination) {
@@ -214,17 +220,30 @@ Invoke-WithCredentialLock {
         }
     } catch {
         # A failed publish must not leave one new file beside the previous
-        # snapshot; restore every replacement this helper already made.
+        # snapshot; restore every replacement this helper already made. A
+        # restore that fails keeps its private backup on disk and is reported,
+        # so the operator can still recover the previous file.
+        $retainedBackups = @()
         foreach ($target in $targets) {
             if (-not $target.Published) { continue }
-            if ($target.HadExisting -and $target.Backup -and [IO.File]::Exists($target.Backup)) {
-                Rename-PrivateFile $target.Backup $target.Destination
-                Assert-PublishedPrivateFile $target.Destination
-                $target.Backup = $null
-            } elseif ([IO.File]::Exists($target.Destination)) {
-                [IO.File]::Delete($target.Destination)
+            try {
+                if ($target.HadExisting -and $target.Backup -and [IO.File]::Exists($target.Backup)) {
+                    Rename-PrivateFile $target.Backup $target.Destination
+                    Assert-PublishedPrivateFile $target.Destination
+                    $target.Backup = $null
+                } elseif ([IO.File]::Exists($target.Destination)) {
+                    [IO.File]::Delete($target.Destination)
+                }
+                $target.Published = $false
+            } catch [Exception] {
+                if ($target.Backup -and [IO.File]::Exists($target.Backup)) {
+                    $retainedBackups += $target.Backup
+                }
             }
-            $target.Published = $false
+        }
+        foreach ($retainedBackup in $retainedBackups) {
+            [Console]::Error.WriteLine(
+                "Could not restore the previous credential snapshot; it remains at $retainedBackup")
         }
         throw
     } finally {

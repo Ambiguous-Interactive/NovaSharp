@@ -89,7 +89,7 @@ setup_npm_fixture() {
         '  list)' \
         '    if [ "${NOVA_TEST_SCENARIO}" = "list-invalid" ]; then printf "not-json\n"; exit 1; fi' \
         '    version="$(<"${NOVA_TEST_FIXTURE}/installed-version")"' \
-        '    printf "{\"dependencies\":{\"@nanocollective/nanocoder\":{\"version\":\"%s\"},\"opencode-ai\":{\"version\":\"%s\"},\"@openai/codex\":{\"version\":\"%s\"},\"@anthropic-ai/claude-code\":{\"version\":\"%s\"},\"@github/copilot\":{\"version\":\"%s\"},\"mcp-remote\":{\"version\":\"%s\"},\"@z_ai/mcp-server\":{\"version\":\"%s\"}}}\n" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}"' \
+        '    printf "{\"dependencies\":{\"@nanocollective/nanocoder\":{\"version\":\"%s\"},\"@opencode/cli\":{\"version\":\"%s\"},\"@openai/codex\":{\"version\":\"%s\"},\"@anthropic-ai/claude-code\":{\"version\":\"%s\"},\"@github/copilot\":{\"version\":\"%s\"},\"mcp-remote\":{\"version\":\"%s\"},\"@z_ai/mcp-server\":{\"version\":\"%s\"}}}\n" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}"' \
         '    if [ "${NOVA_TEST_SCENARIO}" = "list-nonzero" ]; then exit 1; fi' \
         '    ;;' \
         '  view)' \

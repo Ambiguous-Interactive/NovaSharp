@@ -16,8 +16,6 @@ temporary_opencode_file=""
 backup_env_file=""
 backup_opencode_file=""
 commit_active=0
-env_published=0
-opencode_published=0
 had_env_file=0
 had_opencode_file=0
 lock_held=0
@@ -31,31 +29,43 @@ fail() {
 # A failed or interrupted commit restores the previous snapshot instead of
 # publishing a model that selects DeepSeek without its credential (or vice
 # versa). Backups live in the destination directories so restoration is also an
-# atomic rename on the same filesystem.
+# atomic rename on the same filesystem. A staged file that still exists was
+# never renamed, so only its removal is pending; a missing staged file means its
+# rename completed and the previous snapshot must come back. A backup whose
+# restore fails is kept on disk and reported so the operator can recover the
+# previous file.
 restore_publication() {
     if [ "${commit_active}" != "1" ]; then
         return 0
     fi
     commit_active=0
-    if [ "${opencode_published}" = "1" ]; then
-        if [ "${had_opencode_file}" = "1" ] && [ -e "${backup_opencode_file}" ]; then
-            mv -f "${backup_opencode_file}" "${generated_opencode_file}" 2>/dev/null \
-                || printf '[devcontainer:mcp] ERROR: Could not restore the previous OpenCode credential override.\n' >&2
+    if [ -e "${temporary_opencode_file}" ]; then
+        rm -f -- "${temporary_opencode_file}"
+    elif [ "${had_opencode_file}" = "1" ] && [ -e "${backup_opencode_file}" ]; then
+        if mv -f "${backup_opencode_file}" "${generated_opencode_file}" 2>/dev/null \
+            && [ -f "${generated_opencode_file}" ] && [ ! -e "${backup_opencode_file}" ]; then
+            backup_opencode_file=""
         else
-            rm -f -- "${generated_opencode_file}" 2>/dev/null \
-                || printf '[devcontainer:mcp] ERROR: Could not remove the partially published OpenCode credential override.\n' >&2
+            printf '[devcontainer:mcp] ERROR: Could not restore the previous OpenCode credential override; the previous snapshot remains at %s.\n' \
+                "${backup_opencode_file#"${workspace_dir}/"}" >&2
         fi
-        opencode_published=0
+    else
+        rm -f -- "${generated_opencode_file}" 2>/dev/null \
+            || printf '[devcontainer:mcp] ERROR: Could not remove the partially published OpenCode credential override.\n' >&2
     fi
-    if [ "${env_published}" = "1" ]; then
-        if [ "${had_env_file}" = "1" ] && [ -e "${backup_env_file}" ]; then
-            mv -f "${backup_env_file}" "${generated_env_file}" 2>/dev/null \
-                || printf '[devcontainer:mcp] ERROR: Could not restore the previous MCP environment snapshot.\n' >&2
+    if [ -e "${temporary_env_file}" ]; then
+        rm -f -- "${temporary_env_file}"
+    elif [ "${had_env_file}" = "1" ] && [ -e "${backup_env_file}" ]; then
+        if mv -f "${backup_env_file}" "${generated_env_file}" 2>/dev/null \
+            && [ -f "${generated_env_file}" ] && [ ! -e "${backup_env_file}" ]; then
+            backup_env_file=""
         else
-            rm -f -- "${generated_env_file}" 2>/dev/null \
-                || printf '[devcontainer:mcp] ERROR: Could not remove the partially published MCP environment.\n' >&2
+            printf '[devcontainer:mcp] ERROR: Could not restore the previous MCP environment snapshot; the previous snapshot remains at %s.\n' \
+                "${backup_env_file#"${workspace_dir}/"}" >&2
         fi
-        env_published=0
+    else
+        rm -f -- "${generated_env_file}" 2>/dev/null \
+            || printf '[devcontainer:mcp] ERROR: Could not remove the partially published MCP environment.\n' >&2
     fi
 }
 
@@ -110,7 +120,7 @@ acquire_publish_lock() {
         exec 9>>"${lock_file}" || fail "Could not open the MCP credential publish lock."
         chmod 600 "${lock_file}" 2>/dev/null || true
         if ! flock -w 30 9; then
-            exec 9>&- 2>/dev/null || true
+            { exec 9>&-; } 2>/dev/null || true
             fail "Timed out waiting for another MCP credential preflight to finish."
         fi
         lock_held=1
@@ -233,7 +243,9 @@ if [ -n "${windows_path_tool}" ]; then
     MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action Protect \
         || fail "Could not protect Windows MCP credential paths."
 else
-    acquire_publish_lock
+    # Forward the script arguments so the lock fallbacks can re-execute this
+    # preflight against the workspace the caller selected.
+    acquire_publish_lock "$@"
 fi
 
 unset github_token zai_token deepseek_token value
@@ -338,14 +350,8 @@ else
         chmod 600 "${backup_opencode_file}"
     fi
     commit_active=1
-    # Mark the target published before the rename. If the rename fails, the
-    # rollback restores the previous bytes (or removes a destination that never
-    # existed), and a signal between the two statements can no longer skip the
-    # rollback of a completed rename.
-    env_published=1
     mv -f "${temporary_env_file}" "${generated_env_file}" \
         || fail "Could not publish the filtered MCP environment file."
-    opencode_published=1
     mv -f "${temporary_opencode_file}" "${generated_opencode_file}" \
         || fail "Could not publish the OpenCode credential override."
     [ ! -e "${temporary_env_file}" ] && [ -f "${generated_env_file}" ] \
@@ -362,6 +368,9 @@ fi
 
 # Older checkouts generated the DeepSeek key and model as separate files; the
 # combined snapshot above supersedes them and stale copies must not linger.
-rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
-    "${devcontainer_dir}/.mcp.env.deepseek-model" 2>/dev/null || true
+for legacy_path in "${devcontainer_dir}/.mcp.env.deepseek" \
+    "${devcontainer_dir}/.mcp.env.deepseek-model"; do
+    rm -f -- "${legacy_path}" 2>/dev/null \
+        || fail "Could not remove the superseded $(printf '%s' "${legacy_path#"${workspace_dir}/"}")."
+done
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'

@@ -53,6 +53,8 @@ def sha(value):
 github, zai = sys.argv[1:3]
 assert sha(os.environ["GITHUB_PERSONAL_ACCESS_TOKEN"]) == github
 assert sha(os.environ["ZAI_API_KEY"]) == zai
+# Docker must not inject the DeepSeek key; the wrappers are then exercised with
+# an ambient synthetic key they must still scrub before exec.
 assert "DEEPSEEK_CODING_PLAN_API_KEY" not in os.environ
 assert "NOVASHARP_SMOKE_UNRELATED" not in os.environ
 request = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -83,6 +85,7 @@ with tempfile.TemporaryDirectory() as folder:
         path.chmod(0o700)
     env = dict(os.environ, PATH=folder + ":" + os.environ["PATH"], EXPECTED_DIGEST=zai)
     env.pop("CLAUDE_PROJECT_DIR", None)
+    env["DEEPSEEK_CODING_PLAN_API_KEY"] = "ambient-deepseek-synthetic"
     for claude in (False, True):
         if claude:
             env.pop("ZAI_API_KEY")

@@ -20,7 +20,7 @@ The devcontainer installs the current npm `latest` dist-tag for these coding
 tools:
 
 - `@nanocollective/nanocoder`
-- `opencode-ai`
+- `@opencode/cli`
 - `@openai/codex`
 - `@anthropic-ai/claude-code`
 - `@github/copilot`
@@ -294,8 +294,11 @@ ignored `.env.local`. It publishes the ignored Docker env file for the GitHub
 and Z.ai credentials, plus the ignored private OpenCode overlay carrying the
 DeepSeek gateway key and conditional default model, as one transactional
 snapshot: concurrent preflights serialize on an OS-backed lock, and a failed or
-terminated publication restores the previous snapshot instead of leaving a
-model selected without its key. The preflight restricts all generated files and
+signal-terminated publication restores the previous snapshot instead of leaving
+a model selected without its key (a forced `SIGKILL` can leave one mixed pair
+on disk, and the next launch's preflight republishes both files from the
+validated source before the container starts). The preflight restricts all
+generated files and
 the source file with an owner-only Windows ACL on Windows drives and mode
 `0600` on POSIX filesystems. Each credential is optional.
 A failed preflight stops the launch and preserves the last published contents.

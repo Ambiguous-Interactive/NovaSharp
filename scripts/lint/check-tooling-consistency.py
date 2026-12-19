@@ -48,7 +48,7 @@ GITHUB_MCP_TOKEN_ENV = "GITHUB_PERSONAL_ACCESS_TOKEN"
 
 LATEST_NPM_TOOLS = (
     "@nanocollective/nanocoder@latest",
-    "opencode-ai@latest",
+    "@opencode/cli@latest",
     "@openai/codex@latest",
     "@github/copilot@latest",
     "mcp-remote@latest",
