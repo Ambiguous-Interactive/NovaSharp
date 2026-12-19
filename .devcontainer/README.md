@@ -301,7 +301,10 @@ snapshot: concurrent preflights serialize on an OS-backed lock, and a failed or
 signal-terminated publication restores the previous snapshot instead of leaving
 a model selected without its key (a forced `SIGKILL` can leave one mixed pair
 on disk, and the next launch's preflight republishes both files from the
-validated source before the container starts). The preflight restricts all
+validated source before the container starts). Run one devcontainer launch per
+checkout at a time: concurrent launches with different `.env.local` contents
+have an inherent reader race, because Docker consumes the shared env file after
+its own preflight. The preflight restricts all
 generated files and
 the source file with an owner-only Windows ACL on Windows drives and mode
 `0600` on POSIX filesystems. Each credential is optional.

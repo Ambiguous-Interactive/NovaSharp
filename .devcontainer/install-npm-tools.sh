@@ -206,7 +206,8 @@ if [ "${#packages_to_install[@]}" -gt 0 ]; then
             # The working V1 CLI was removed before this attempt; put it back
             # so a failed refresh cannot leave the developer without opencode.
             echo "   Restoring opencode-ai@${superseded_opencode_version} after the failed refresh." >&2
-            npm install --global "opencode-ai@${superseded_opencode_version}" \
+            npm install --global --allow-scripts=opencode-ai \
+                "opencode-ai@${superseded_opencode_version}" \
                 || echo "❌ Could not restore opencode-ai@${superseded_opencode_version}; reinstall it manually." >&2
         fi
         if [ "${offline_ok}" != "1" ]; then

@@ -215,7 +215,7 @@ Invoke-WithCredentialLock {
                 $null = Test-RegularPath $legacyPath $false
                 $legacyBackup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($legacyPath)) $directory '.mcp.env.legacy'
                 [IO.File]::Delete($legacyPath)
-                $legacyTargets += @{ Original = $legacyPath; Backup = $legacyBackup }
+                $legacyTargets += @{ Original = $legacyPath; Backup = $legacyBackup; Retained = $false }
             }
         }
         foreach ($target in $targets) {
@@ -256,6 +256,8 @@ Invoke-WithCredentialLock {
             try {
                 Rename-PrivateFile $legacy.Backup $legacy.Original
             } catch {
+                # Keep the recovery copy; the finally block skips retained paths.
+                $legacy.Retained = $true
                 $retainedPaths += "legacy backup $([IO.Path]::GetFileName($legacy.Backup)) for $([IO.Path]::GetFileName($legacy.Original))"
             }
         }
@@ -288,7 +290,7 @@ Invoke-WithCredentialLock {
         throw $originalError
     } finally {
         foreach ($legacy in $legacyTargets) {
-            if (-not [IO.File]::Exists($legacy.Backup)) { continue }
+            if ($legacy.Retained -or -not [IO.File]::Exists($legacy.Backup)) { continue }
             try {
                 [IO.File]::Delete($legacy.Backup)
             } catch {

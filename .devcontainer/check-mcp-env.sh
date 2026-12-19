@@ -437,14 +437,6 @@ fi
 
 assert_opencode_config_is_managed
 
-# Superseded legacy files are removed before anything is staged or committed,
-# so a removal failure aborts with the previous credentials untouched.
-for legacy_path in "${devcontainer_dir}/.mcp.env.deepseek" \
-    "${devcontainer_dir}/.mcp.env.deepseek-model"; do
-    rm -f -- "${legacy_path}" 2>/dev/null \
-        || fail "Could not remove the superseded $(printf '%s' "${legacy_path#"${workspace_dir}/"}"); no credentials were changed."
-done
-
 # Docker injects .mcp.env into every container process, so only credentials
 # that process-wide consumers require belong there.
 write_filtered_env() {
@@ -483,11 +475,21 @@ write_opencode_config() {
 
 
 if [ -n "${windows_path_tool}" ]; then
-    # The Windows helper publishes both files as one snapshot under an OS named
-    # mutex and restores the previous snapshot if any replacement fails.
+    # The Windows helper commits both files as one snapshot under an OS named
+    # mutex. Ignore termination signals for the duration so the commit (or its
+    # rollback) always completes; a signal received meanwhile is honored
+    # immediately afterwards, when the snapshot on disk is consistent.
+    trap '' INT TERM HUP
+    windows_publish_status=0
     { write_filtered_env && printf '\0'; write_opencode_config && printf '\0'; } \
         | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action PublishSnapshot \
-        || fail "Could not publish the private MCP credential snapshot."
+        || windows_publish_status=$?
+    trap 'exit 143' TERM
+    trap 'exit 130' INT
+    trap 'exit 129' HUP
+    if [ "${windows_publish_status}" -ne 0 ]; then
+        fail "Could not publish the private MCP credential snapshot."
+    fi
 else
     umask 077
     temporary_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
