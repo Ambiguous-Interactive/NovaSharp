@@ -110,6 +110,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task PeekReferenceReadsAndWritesTopSlots()
+        {
+            FastStack<int> stack = new(4);
+
+            stack.Push(10);
+            stack.Push(20);
+            stack.Push(30);
+
+            (int before, int top, int middle, int bottom) = RewriteTopSlots(stack);
+
+            await Assert.That(before).IsEqualTo(40).ConfigureAwait(false);
+            await Assert.That(top).IsEqualTo(31).ConfigureAwait(false);
+            await Assert.That(middle).IsEqualTo(20).ConfigureAwait(false);
+            await Assert.That(bottom).IsEqualTo(11).ConfigureAwait(false);
+            await Assert.That(stack.Count).IsEqualTo(3).ConfigureAwait(false);
+        }
+
+        private static (int Before, int Top, int Middle, int Bottom) RewriteTopSlots(
+            FastStack<int> stack
+        )
+        {
+            ref int top = ref stack.PeekReference();
+            ref int bottom = ref stack.PeekReference(2);
+            int before = top + bottom;
+            top = 31;
+            bottom = 11;
+            return (before, stack.Peek(), stack.Peek(1), stack.Peek(2));
+        }
+
+        [global::TUnit.Core.Test]
         public async Task PushGrowsPastInitialCapacity()
         {
             FastStack<int> stack = new(1);

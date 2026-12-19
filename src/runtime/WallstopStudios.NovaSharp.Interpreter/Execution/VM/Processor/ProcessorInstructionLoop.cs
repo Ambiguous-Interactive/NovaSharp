@@ -2864,7 +2864,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
         private int ExecForLoop(in Instruction i, int instructionPtr)
         {
-            LuaValue control = _valueStack.Peek(2);
+            ref LuaValue limitSlot = ref _valueStack.PeekReference(2);
+            ref LuaValue stepSlot = ref _valueStack.PeekReference(1);
+            ref LuaValue indexSlot = ref _valueStack.PeekReference(0);
+            LuaValue control = limitSlot;
             LuaValue index;
 
             // ForPrep installs a plain integer remaining count in slot 2 for integer loops and
@@ -2872,8 +2875,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // instead of rebuilding LuaNumber wrappers on every back edge (the hottest
             // instruction of numeric loops). The float branch never touches those payloads.
             System.Diagnostics.Debug.Assert(
-                !control.IsInteger
-                    || (_valueStack.Peek(0).IsInteger && _valueStack.Peek(1).IsInteger),
+                !control.IsInteger || (indexSlot.IsInteger && stepSlot.IsInteger),
                 "ForPrep must install integer index/step payloads for integer numeric-for loops."
             );
 
@@ -2885,17 +2887,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return instructionPtr;
                 }
 
-                _valueStack.Set(2, LuaValue.NewInteger(remaining));
+                limitSlot = LuaValue.NewInteger(remaining);
                 index = LuaValue.NewInteger(
-                    unchecked(
-                        _valueStack.Peek(0).IntegerPayload + _valueStack.Peek(1).IntegerPayload
-                    )
+                    unchecked(indexSlot.IntegerPayload + stepSlot.IntegerPayload)
                 );
             }
             else
             {
-                double step = _valueStack.Peek(1).Number;
-                double next = _valueStack.Peek(0).Number + step;
+                double step = stepSlot.Number;
+                double next = indexSlot.Number + step;
                 double limit = control.Number;
                 if (!(step > 0.0 ? next <= limit : limit <= next))
                 {
@@ -2905,7 +2905,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 index = LuaValue.NewFloat(next);
             }
 
-            _valueStack.Set(0, index);
+            indexSlot = index;
 
             int loopTop = i.NumVal;
             int clearToInclusive = i.NumVal2;
@@ -4839,8 +4839,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecAdd(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Peek();
 
             if (UsesIntegerArithmetic(l, r))
             {
@@ -4856,12 +4856,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecAddSlow(l, r, instructionPtr);
+            _valueStack.Push(r);
+            return ExecAddSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecAddSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecAddSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4884,8 +4887,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecSub(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Peek();
 
             if (UsesIntegerArithmetic(l, r))
             {
@@ -4901,12 +4904,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecSubSlow(l, r, instructionPtr);
+            _valueStack.Push(r);
+            return ExecSubSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecSubSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecSubSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4929,8 +4935,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecMul(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Peek();
 
             if (UsesIntegerArithmetic(l, r))
             {
@@ -4946,12 +4952,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecMulSlow(l, r, instructionPtr);
+            _valueStack.Push(r);
+            return ExecMulSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecMulSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecMulSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -4974,8 +4983,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecMod(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Pop();
 
             // Integer modulo by zero throws while computing the result, so both operands must be
             // consumed before the call. ReplaceTop would retain the left operand until the result
@@ -4998,12 +5007,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecModSlow(l, r, instructionPtr);
+            _valueStack.Push(l);
+            _valueStack.Push(r);
+            return ExecModSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecModSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecModSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Pop().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -5028,8 +5041,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecDiv(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Peek();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
@@ -5038,12 +5051,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecDivSlow(l, r, instructionPtr);
+            _valueStack.Push(r);
+            return ExecDivSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecDivSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecDivSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -5067,8 +5083,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecFloorDiv(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Pop();
 
             // Integer floor division by zero throws while computing the result, so both operands
             // must be consumed before the call. ReplaceTop would retain the left operand until the
@@ -5092,12 +5108,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecFloorDivSlow(l, r, instructionPtr);
+            _valueStack.Push(l);
+            _valueStack.Push(r);
+            return ExecFloorDivSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecFloorDivSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecFloorDivSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Pop().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -5121,8 +5141,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecPower(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Peek().ToScalar();
+            LuaValue r = _valueStack.Pop();
+            LuaValue l = _valueStack.Peek();
 
             if (TryGetNumberOperands(l, r, out LuaNumber lnFast, out LuaNumber rnFast))
             {
@@ -5131,12 +5151,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecPowerSlow(l, r, instructionPtr);
+            _valueStack.Push(r);
+            return ExecPowerSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecPowerSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecPowerSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Peek().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
             LuaNumber? ln = CastToLuaNumberForArithmetic(l);
 
@@ -5328,7 +5351,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecNeg(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue r = _valueStack.Pop();
             if (r.Type == DataType.Number)
             {
                 LuaNumber result = NegateNumberForVersion(r.LuaNumber);
@@ -5337,12 +5360,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            return ExecNegSlow(r, instructionPtr);
+            _valueStack.Push(r);
+            return ExecNegSlow(instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecNegSlow(LuaValue r, int instructionPtr)
+        private int ExecNegSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
             LuaNumber? rn = CastToLuaNumberForArithmetic(r);
 
             if (rn.HasValue)
@@ -5930,6 +5955,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             // stack: vals.. - base - index
             LuaValue originalIdx = _valueStack.Peek();
+            LuaValue obj = _valueStack.Peek(1);
+            if (obj.Type == DataType.Table && originalIdx.IsInteger)
+            {
+                long integerKey = originalIdx.IntegerPayload;
+                if (integerKey >= 1 && integerKey <= int.MaxValue)
+                {
+                    LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 2), i.NumVal2);
+                    if (obj.Table.TrySetExistingIntegerValue((int)integerKey, value))
+                    {
+                        _valueStack.RemoveLast(2);
+                        return instructionPtr;
+                    }
+
+                    return ExecIndexSetBasicSlow(
+                        in i,
+                        instructionPtr,
+                        stringKeyHash: -1,
+                        skipTableLookup: true
+                    );
+                }
+            }
+
+            return ExecIndexSetBasicFallback(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetBasicFallback(in Instruction i, int instructionPtr)
+        {
+            // stack: vals.. - base - index
+            LuaValue originalIdx = _valueStack.Peek();
             LuaValue idx = originalIdx.ToScalar();
             LuaValue obj = _valueStack.Peek(1).ToScalar();
 
@@ -6192,6 +6247,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         private int ExecIndexBasic(in Instruction i, int instructionPtr)
+        {
+            // stack: base - index
+            LuaValue stackIdx = _valueStack.Peek();
+            LuaValue baseObj = _valueStack.Peek(1);
+            if (baseObj.Type == DataType.Table && stackIdx.IsInteger)
+            {
+                long integerKey = stackIdx.IntegerPayload;
+                if (integerKey >= 1 && integerKey <= int.MaxValue)
+                {
+                    baseObj.Table.TryRawGet((int)integerKey, out LuaValue v);
+                    if (!v.IsNil)
+                    {
+                        _valueStack.Set(1, v);
+                        _valueStack.RemoveLast(1);
+                        return instructionPtr;
+                    }
+
+                    return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
+                }
+            }
+
+            return ExecIndexBasicFallback(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexBasicFallback(in Instruction i, int instructionPtr)
         {
             // stack: base - index
             LuaValue stackIdx = _valueStack.Peek().ToScalar();

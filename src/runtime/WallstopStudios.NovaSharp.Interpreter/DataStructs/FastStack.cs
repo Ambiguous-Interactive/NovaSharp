@@ -132,6 +132,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Returns a reference to the element at the given offset from the top.
+        /// </summary>
+        /// <remarks>
+        /// The reference is only valid until the next operation that can resize the backing
+        /// storage. Hot VM handlers use it to read and write several top slots with one bounds
+        /// check per slot instead of repeating a lookup for every access.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public ref T PeekReference(int idxofs = 0)
+        {
+            return ref _storage[_headIdx - 1 - idxofs];
+        }
+
+        /// <summary>
         /// Tries to expose a contiguous read-only span over a range currently stored in the stack.
         /// </summary>
         public bool TryGetSpan(int from, int length, out ReadOnlySpan<T> span)
