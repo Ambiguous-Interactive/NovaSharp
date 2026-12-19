@@ -1,8 +1,95 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "provider": {
+  "compaction": {
+    "auto": true,
+    "keep": { "tokens": 15000 },
+    "buffer": "15%"
+  },
+  "providers": {
     "zai-coding-plan": {
-      "options": { "timeout": 300000, "chunkTimeout": 45000 }
+      "settings": { "timeout": 300000, "chunkTimeout": 45000 }
+    },
+    "deepseek-coding-plan": {
+      "name": "DeepSeek Coding Plan (deepseekv4pro.com gateway)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1",
+        "headerTimeout": 600000
+      },
+      "compatibility": {
+        "reasoningField": "reasoning_content",
+        "maxTokensField": "max_tokens"
+      },
+      "models": {
+        "deepseek-flash": {
+          "name": "DeepSeek V4.1 Flash",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": { "context": 1000000, "input": 1000000, "output": 384000 },
+          "variants": [
+            { "id": "none", "settings": { "reasoningEffort": "none" } }
+          ]
+        },
+        "deepseek-v4-flash": {
+          "name": "DeepSeek V4 Flash",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": { "context": 1000000, "input": 1000000, "output": 384000 },
+          "variants": [
+            { "id": "none", "settings": { "reasoningEffort": "none" } }
+          ]
+        },
+        "deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": { "context": 1000000, "input": 1000000, "output": 384000 },
+          "variants": [
+            { "id": "none", "settings": { "reasoningEffort": "none" } }
+          ]
+        },
+        "deepseek-v4-flash-vision-exp": {
+          "name": "DeepSeek V4 Flash Vision Exp",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": { "context": 1000000, "input": 1000000, "output": 384000 },
+          "variants": [
+            { "id": "none", "settings": { "reasoningEffort": "none" } }
+          ]
+        }
+      }
     }
   },
   "mcp": {

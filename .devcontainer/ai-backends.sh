@@ -124,7 +124,7 @@ stream_max_retries = 5
 stream_idle_timeout_ms = 300000
 
 [shell_environment_policy]
-filters = { ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude" }
+filters = { ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude", DEEPSEEK_CODING_PLAN_API_KEY = "exclude" }
 TOML
 
     chmod 600 "${catalog_tmp}" "${profile_tmp}"
@@ -172,6 +172,7 @@ launch_codex_zai() {
     export -n zai_key 2>/dev/null || true
     export ZAI_API_KEY="${zai_key}"
     zai_key=""
+    unset DEEPSEEK_CODING_PLAN_API_KEY
 
     codex_home="${CODEX_HOME:-${HOME}/.codex}"
     catalog_file="${codex_home}/${PROFILE_NAME}-models.json"
@@ -276,7 +277,7 @@ launch_claude_zai() {
         CLAUDE_CODE_USE_GATEWAY
     export ANTHROPIC_AUTH_TOKEN="${zai_key}"
     zai_key=""
-    unset ZAI_API_KEY Z_AI_API_KEY ZAI_MCP_API_KEY
+    unset ZAI_API_KEY Z_AI_API_KEY ZAI_MCP_API_KEY DEEPSEEK_CODING_PLAN_API_KEY
     export ANTHROPIC_BASE_URL="${ZAI_ANTHROPIC_URL}"
     export ANTHROPIC_DEFAULT_HAIKU_MODEL="${CLAUDE_ZAI_HAIKU_MODEL:-glm-5.3-flash[1m]}"
     export ANTHROPIC_DEFAULT_SONNET_MODEL="${CLAUDE_ZAI_SONNET_MODEL:-glm-5.3[1m]}"

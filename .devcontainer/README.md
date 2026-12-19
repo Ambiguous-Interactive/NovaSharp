@@ -20,7 +20,7 @@ The devcontainer installs the current npm `latest` dist-tag for these coding
 tools:
 
 - `@nanocollective/nanocoder`
-- `opencode-ai`
+- `@opencode/cli`
 - `@openai/codex`
 - `@anthropic-ai/claude-code`
 - `@github/copilot`
@@ -74,7 +74,7 @@ rebuilding. A checkout can start without `.env.local`:
 
 ```bash
 [ -e .env.local ] || cp .env.local.example .env.local
-# Add or update ZAI_API_KEY and GITHUB_PERSONAL_ACCESS_TOKEN.
+# Add or update ZAI_API_KEY, GITHUB_PERSONAL_ACCESS_TOKEN, or DEEPSEEK_CODING_PLAN_API_KEY.
 codex-zai
 claude-zai
 ```
@@ -95,9 +95,10 @@ unrelated MCP children do not inherit the model-server credential. The trusted
 Z.ai MCP servers receive only their required credential. For Claude, their
 wrappers use `CLAUDE_PROJECT_DIR` to select a private, workspace-specific copy
 of the Z.ai key in the container user's home directory. Codex explicitly
-forwards only `ZAI_API_KEY` through its stdio MCP allowlist.
-The wrappers scrub the canonical key and unrelated tokens before starting the
-MCP process.
+forwards only `ZAI_API_KEY` through its stdio MCP allowlist. The Z.ai wrappers
+and launchers scrub the canonical key, `DEEPSEEK_CODING_PLAN_API_KEY`, and
+unrelated model credentials before starting the MCP process, and the Codex
+profiles exclude them from tool subprocesses.
 After moving a managed checkout, recreate its devcontainer from the new
 workspace path. Creation stages the credential for that path and reinstalls
 the launchers. For a standalone POSIX checkout, reinstall the launchers from
@@ -219,8 +220,25 @@ the official dispatcher pattern under `/etc/NetworkManager/dispatcher.d`. Route
 metrics alone select a preferred default route but do not remove same-subnet ARP
 ambiguity.
 
-The repository's Z.ai OpenCode provider also sets a five-minute per-attempt
-request timeout and a 45-second streamed-chunk timeout in `opencode.json`.
+The repository's OpenCode configuration defines the Z.ai provider and the
+DeepSeek Coding Plan provider in `opencode.json`. The Z.ai provider sets a
+five-minute per-attempt request timeout and a 45-second streamed-chunk timeout.
+The DeepSeek provider's tracked definition names the third-party
+`https://api.deepseekv4pro.com/v1` gateway but carries no credential. The host
+preflight publishes the gateway key, the endpoint settings, and the conditional
+`deepseek-coding-plan/deepseek-flash` default model together in the ignored
+private overlay `.opencode/opencode.json` only when
+`DEEPSEEK_CODING_PLAN_API_KEY` is configured; otherwise that overlay is `{}`,
+so OpenCode keeps its normal default model. The preflight replaces that overlay
+only when it is byte-for-byte the snapshot this preflight generates (with any
+key value) or the empty object; any other file, including one that merely adds
+settings beside the marker, aborts the preflight with a move-or-remove
+remediation. Setting
+`DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in: it must be the key
+delivered by that independent gateway (deepseekv4pro.com), not an official
+DeepSeek API key, and official DeepSeek API credentials are never read or
+forwarded by this repository. The key is never written to the container-wide
+environment.
 `.opencode/plugins/bounded-network-retries.js` stops network retries after the
 third failed attempt or two minutes after the first retry begins, whichever
 happens first. These are containment, not a substitute for fixing the host: they
@@ -275,10 +293,26 @@ Nanocoder receives the catalog's absolute path, so launching it below the
 repository root still discovers every server.
 
 No credential is committed or stored in an image layer. Before container
-creation, the host preflight reads only the two allowlisted values from the
-ignored `.env.local` and atomically publishes an ignored Docker env file.
-The preflight restricts access to both files with an owner-only Windows ACL on
-Windows drives and mode `0600` on POSIX filesystems. Each credential is optional.
+creation, the host preflight reads only the three allowlisted values from the
+ignored `.env.local`. It publishes the ignored Docker env file for the GitHub
+and Z.ai credentials, plus the ignored private OpenCode overlay carrying the
+DeepSeek gateway key and conditional default model, as one transactional
+snapshot: concurrent preflights serialize on an OS-backed lock, and a failed or
+signal-terminated publication restores the previous snapshot instead of leaving
+a model selected without its key. A signal that arrives before the publication
+commits restores the previous snapshot; once the publication has committed, the
+signal is deferred while backups are finalized and then honored, so a canceled
+launch fails against the coherent published snapshot (the Windows helper's
+atomic publication behaves the same way; a forced `SIGKILL` or a concurrent
+launch with different `.env.local` contents can leave a coherent but not newest
+snapshot on disk; the next launch's preflight republishes both files from the
+validated source before the container starts). Run one
+devcontainer launch per checkout at a time: concurrent launches with different
+`.env.local` contents have an inherent reader race, because Docker consumes the
+shared env file after its own preflight. The preflight restricts all
+generated files and
+the source file with an owner-only Windows ACL on Windows drives and mode
+`0600` on POSIX filesystems. Each credential is optional.
 A failed preflight stops the launch and preserves the last published contents.
 Docker captures the environment at creation. After adding, changing, or removing
 a credential, recreate the container with **Dev Containers: Rebuild Container**
@@ -286,7 +320,7 @@ or `devcontainer up --workspace-folder . --remove-existing-container`.
 
 ```bash
 [ -e .env.local ] || cp .env.local.example .env.local
-# Add or update GITHUB_PERSONAL_ACCESS_TOKEN and ZAI_API_KEY, then:
+# Add or update GITHUB_PERSONAL_ACCESS_TOKEN, ZAI_API_KEY, or DEEPSEEK_CODING_PLAN_API_KEY, then:
 code .
 # Select “Dev Containers: Rebuild Container” if one already exists.
 ```
@@ -294,9 +328,11 @@ code .
 Use a least-privilege GitHub token. Every project definition sends
 `X-MCP-Readonly: true` by default, so unattended/YOLO sessions cannot invoke
 GitHub write tools. Remove that header only when intentional GitHub mutations
-are required; the token's permissions then define the available writes. The two
-keys enter the trusted container process environment and remain readable from
-the mounted workspace, so do not run untrusted repository code or agents.
+are required; the token's permissions then define the available writes. The
+GitHub and Z.ai keys enter the trusted container process environment, while the
+DeepSeek gateway key is read from the generated `.opencode/opencode.json`
+overlay instead of the environment; all remain readable from the mounted
+workspace, so do not run untrusted repository code or agents.
 The isolated `claude-zai` launcher pre-approves only the five audited names;
 native Claude Code still asks before trusting project MCP definitions. Codex
 loads them only after the repository itself is trusted. The project entry
@@ -308,8 +344,9 @@ Sources: [Z.ai Coding Plan MCP overview](https://docs.z.ai/devpack/overview),
 [Codex MCP configuration](https://developers.openai.com/codex/mcp/),
 [Claude Code native SSE failure](https://github.com/anthropics/claude-code/issues/58759),
 [`mcp-remote`](https://github.com/geelen/mcp-remote),
-[GitHub MCP server](https://github.com/github/github-mcp-server), and
-[Dev Container environment files](https://code.visualstudio.com/remote/advancedcontainers/environment-variables).
+[GitHub MCP server](https://github.com/github/github-mcp-server),
+[the independent DeepSeek V4 Hub gateway and its Coding Plan key setup](https://deepseekv4pro.com/deepseek-token-plan),
+and [Dev Container environment files](https://code.visualstudio.com/remote/advancedcontainers/environment-variables).
 
 ## NuGet cache volume ownership
 

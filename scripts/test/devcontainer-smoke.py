@@ -15,6 +15,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 GITHUB = "GITHUB_PERSONAL_ACCESS_TOKEN"
 ZAI = "ZAI_API_KEY"
+DEEPSEEK = "DEEPSEEK_CODING_PLAN_API_KEY"
 UNRELATED = "NOVASHARP_SMOKE_UNRELATED"
 
 
@@ -52,6 +53,9 @@ def sha(value):
 github, zai = sys.argv[1:3]
 assert sha(os.environ["GITHUB_PERSONAL_ACCESS_TOKEN"]) == github
 assert sha(os.environ["ZAI_API_KEY"]) == zai
+# Docker must not inject the DeepSeek key; the wrappers are then exercised with
+# an ambient synthetic key they must still scrub before exec.
+assert "DEEPSEEK_CODING_PLAN_API_KEY" not in os.environ
 assert "NOVASHARP_SMOKE_UNRELATED" not in os.environ
 request = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
     "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "smoke", "version": "1"}}}
@@ -59,7 +63,8 @@ server = r"""#!/usr/bin/env python3
 import hashlib, json, os, pathlib, sys
 request = json.loads(input())
 assert request['method'] == 'initialize'
-for key in ('GITHUB_PERSONAL_ACCESS_TOKEN', 'ZAI_API_KEY', 'NOVASHARP_SMOKE_UNRELATED'):
+for key in ('GITHUB_PERSONAL_ACCESS_TOKEN', 'ZAI_API_KEY',
+            'DEEPSEEK_CODING_PLAN_API_KEY', 'NOVASHARP_SMOKE_UNRELATED'):
     assert key not in os.environ
 if pathlib.Path(sys.argv[0]).name == 'zai-mcp-server':
     key = os.environ['Z_AI_API_KEY']
@@ -80,6 +85,7 @@ with tempfile.TemporaryDirectory() as folder:
         path.chmod(0o700)
     env = dict(os.environ, PATH=folder + ":" + os.environ["PATH"], EXPECTED_DIGEST=zai)
     env.pop("CLAUDE_PROJECT_DIR", None)
+    env["DEEPSEEK_CODING_PLAN_API_KEY"] = "ambient-deepseek-synthetic"
     for claude in (False, True):
         if claude:
             env.pop("ZAI_API_KEY")
@@ -94,7 +100,7 @@ with tempfile.TemporaryDirectory() as folder:
 
 def smoke(image, temp_parent):
     name = "novasharp-smoke-" + uuid.uuid4().hex
-    secrets = {key: uuid.uuid4().hex for key in (GITHUB, ZAI, UNRELATED)}
+    secrets = {key: uuid.uuid4().hex for key in (GITHUB, ZAI, DEEPSEEK, UNRELATED)}
     clean_env = {key: value for key, value in os.environ.items() if key not in secrets}
     cli = cli_command()
     label = "novasharp.smoke=" + name
@@ -200,7 +206,7 @@ def smoke(image, temp_parent):
                 info["containerId"], *command, input_text=script)
 
         no_keys = r"""
-test -z "${GITHUB_PERSONAL_ACCESS_TOKEN+x}${ZAI_API_KEY+x}${NOVASHARP_SMOKE_UNRELATED+x}"
+test -z "${GITHUB_PERSONAL_ACCESS_TOKEN+x}${ZAI_API_KEY+x}${DEEPSEEK_CODING_PLAN_API_KEY+x}${NOVASHARP_SMOKE_UNRELATED+x}"
 for runtime_credential in "$HOME"/.novasharp-mcp/*; do
     test -f "$runtime_credential" && test ! -s "$runtime_credential" || exit 1
 done
@@ -224,9 +230,12 @@ assert_refuses zai-mcp-remote web-search
 """
         source_env = workspace / ".env.local"
         filtered = config_file.parent / ".mcp.env"
+        opencode_override = workspace / ".opencode" / "opencode.json"
         require(not source_env.exists(), "Fresh checkout unexpectedly includes .env.local.")
         fresh, _ = up("Starting with a fresh cache and no credentials")
         require(filtered.read_bytes() == b"", "Expected an empty filtered environment.")
+        require(json.loads(opencode_override.read_text(encoding="utf-8")) == {},
+                "Expected a credential-free OpenCode override.")
         exec_script(fresh, "bash", "-e", script=no_keys)
         # A real Claude Code run must keep .claude.json inside the volume. /tmp has
         # no project .mcp.json, and `mcp list` needs no login or network.
@@ -244,6 +253,11 @@ assert_refuses zai-mcp-remote web-search
             'test "$(cat "$CLAUDE_CONFIG_DIR/.smoke-persistence")" = persisted; test -s "$CLAUDE_CONFIG_DIR/.claude.json"')
         expected = {f"{key}={secrets[key]}" for key in (GITHUB, ZAI)}
         require(set(filtered.read_text().splitlines()) == expected, "Wrong Docker env-file contents.")
+        override = json.loads(opencode_override.read_text(encoding="utf-8"))
+        require(override.get("model") == "deepseek-coding-plan/deepseek-flash",
+                "Wrong DeepSeek default model in the OpenCode override.")
+        require(override["providers"]["deepseek-coding-plan"]["settings"]["apiKey"] == secrets[DEEPSEEK],
+                "Wrong DeepSeek key in the OpenCode override.")
         exec_script(repaired, "python3", "-", sha(secrets[GITHUB]), sha(secrets[ZAI]), script=MCP_PROBE)
 
         # Docker itself applies .dockerignore. Inspect the result of COPY over
@@ -276,6 +290,8 @@ assert_refuses zai-mcp-remote web-search
         source_env.unlink()
         cleared, _ = up("Recreating after removing credentials")
         require(filtered.read_bytes() == b"", "Stale credentials survived removal.")
+        require(json.loads(opencode_override.read_text(encoding="utf-8")) == {},
+                "Stale DeepSeek credential survived removal in the OpenCode override.")
         exec_script(cleared, "bash", "-e", script=no_keys)
     print("Devcontainer startup smoke test passed.")
 

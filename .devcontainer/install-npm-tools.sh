@@ -26,7 +26,7 @@ fi
 
 readonly NPM_TOOL_PACKAGES=(
     "@nanocollective/nanocoder@latest"
-    "opencode-ai@latest"
+    "@opencode/cli@latest"
     "@openai/codex@latest"
     "@anthropic-ai/claude-code@latest"
     "@github/copilot@latest"
@@ -176,14 +176,47 @@ done
 
 # npm 11 blocks dependency lifecycle scripts unless explicitly trusted. OpenCode
 # and Claude Code use install scripts and are the only trusted global packages.
+# The superseded V1 package owns the same global `opencode` shim and cannot read
+# this repository's V2 provider configuration, so it is removed whenever it is
+# present — even when every package is already current, as on a checkout that
+# ended up with both OpenCode packages installed — and the V2 install is then
+# appended so the shim keeps working.
+superseded_opencode_version="$(
+    node -e '
+        const fs = require("node:fs");
+        const tree = JSON.parse(fs.readFileSync(0, "utf8"));
+        process.stdout.write(tree.dependencies?.["opencode-ai"]?.version ?? "");
+    ' <<<"${installed_tree}"
+)"
+if [ -n "${superseded_opencode_version}" ]; then
+    echo "   Removing the superseded opencode-ai@${superseded_opencode_version} package that owns the opencode shim."
+    if ! run_with_retries "${install_attempts}" npm uninstall --global opencode-ai; then
+        echo "❌ Unable to remove opencode-ai; npm reports the opencode shim as owned by that package." >&2
+        echo "   Remove it manually with 'npm uninstall --global opencode-ai' and rerun this installer." >&2
+        exit 1
+    fi
+    # Uninstalling the shim owner can leave the replacement missing from
+    # this run's package list; reinstall it so `opencode` keeps working.
+    if ! printf '%s\n' "${packages_to_install[@]}" | grep -Fxq '@opencode/cli@latest'; then
+        packages_to_install+=('@opencode/cli@latest')
+    fi
+fi
 if [ "${#packages_to_install[@]}" -gt 0 ]; then
     if run_with_retries "${install_attempts}" npm install --global \
-        --allow-scripts=opencode-ai,@anthropic-ai/claude-code \
+        --allow-scripts=@opencode/cli,@anthropic-ai/claude-code \
         "${packages_to_install[@]}"; then
         clean_tool_cache=1
     else
         install_exit_code=$?
         clean_tool_cache=1
+        if [ -n "${superseded_opencode_version:-}" ]; then
+            # The working V1 CLI was removed before this attempt; put it back
+            # so a failed refresh cannot leave the developer without opencode.
+            echo "   Restoring opencode-ai@${superseded_opencode_version} after the failed refresh." >&2
+            npm install --global --allow-scripts=opencode-ai \
+                "opencode-ai@${superseded_opencode_version}" \
+                || echo "❌ Could not restore opencode-ai@${superseded_opencode_version}; reinstall it manually." >&2
+        fi
         if [ "${offline_ok}" != "1" ]; then
             npm cache clean --force || true
             exit "${install_exit_code}"
@@ -206,6 +239,13 @@ if [ "${#packages_to_install[@]}" -gt 0 ]; then
                 exit "${install_exit_code}"
             fi
         done
+        if [ -n "${superseded_opencode_version:-}" ]; then
+            # V1 cannot read the repository's committed V2 provider
+            # configuration, so Z.ai/DeepSeek providers will not resolve until
+            # the V2 install succeeds. Keep the usable V1 shim for offline
+            # startup and say so loudly.
+            echo "⚠️  opencode-ai (V1) cannot read this repository's V2 provider configuration; rerun this installer once the registry is reachable." >&2
+        fi
         using_fallback=1
         echo "⚠️  npm update failed; validating the installed tool versions before continuing." >&2
     fi

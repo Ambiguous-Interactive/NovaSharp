@@ -53,15 +53,43 @@
   Web Reader, and Zread are projected into each frontend's native project format.
   Nanocoder requires `NANOCODER_MCPSERVERS_FILE` because it does not search parent
   directories for `.mcp.json`.
-- **Fact:** A host preflight allowlists `GITHUB_PERSONAL_ACCESS_TOKEN` and
-  `ZAI_API_KEY` from ignored `.env.local` into an ignored Docker env file.
+- **Fact:** A host preflight allowlists `GITHUB_PERSONAL_ACCESS_TOKEN`,
+  `ZAI_API_KEY`, and `DEEPSEEK_CODING_PLAN_API_KEY` from ignored `.env.local`.
+  It publishes the GitHub and Z.ai credentials to the ignored Docker env file
+  and the DeepSeek gateway key, endpoint settings, and conditional default model
+  to the ignored OpenCode overlay `.opencode/opencode.json`, which OpenCode
+  merges over the tracked provider definition in `opencode.json`. A missing
+  source publishes
+  `{}`, so no project default model overrides the user's global model. Only the
+  exact snapshot this preflight generates (with any key value) or the empty
+  object is replaced; any other file — user settings beside the marker, marker
+  mentions, or pre-marker overlays — aborts the preflight with a
+  move-or-remove remediation. Setting
+  `DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in to the independent
+  DeepSeek V4 Hub managed gateway (`https://api.deepseekv4pro.com/v1`,
+  deepseekv4pro.com); it is not an official DeepSeek API key, and official
+  DeepSeek credentials are never read or forwarded. The key never enters the
+  container-wide process environment.
   The workspace-relative host hook uses native Windows ACLs on Windows drives
-  and mode `0600` on POSIX storage. It atomically publishes after validation so a concurrent launch
-  can open the previous file. A failed preflight stops that launch. A missing
-  source publishes an empty file, allowing credential-free devcontainer startup.
+  and mode `0600` on POSIX storage. POSIX preflights serialize on an OS-backed
+  `flock` (with Python or Perl fallback) and Windows preflights on a named
+  mutex, and both publish the Docker env file and OpenCode overlay as one
+  transactional snapshot that restores the previous files when any replacement
+  fails or the preflight receives a caught signal (SIGKILL can leave one mixed
+  pair on disk; the next launch's preflight republishes both files from the
+  validated source before the container starts). A failed preflight stops that
+  launch.
+  Legacy `.devcontainer/.mcp.env.deepseek*` files are removed after a
+  successful publish.
 - **Fact:** The GitHub server sends `X-MCP-Readonly: true` in every frontend.
   The Vision wrapper maps only the required Z.ai alias and scrubs the canonical
-  Z.ai key and GitHub token before executing the package.
+  Z.ai key, GitHub token, and ambient DeepSeek Coding Plan key before executing
+  the package.
+- **Fact:** `.devcontainer/zai-mcp-remote.sh` scrubs the same credentials, and
+  `.devcontainer/ai-backends.sh` unsets the ambient DeepSeek key in both Z.ai
+  launchers and excludes it in generated Codex profiles. Because the normal
+  preflight no longer injects it into the container environment, these controls
+  are defense in depth for keys supplied by another process environment.
 - **Evidence:** Cross-repository hostile preflight tests, real frontend parsers,
   authenticated MCP initialization, cwd-shift probes, and a Claude tool-list
   oracle showing no GitHub write tools.

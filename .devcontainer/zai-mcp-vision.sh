@@ -31,7 +31,8 @@ unset ZAI_API_KEY \
     GITHUB_TOKEN \
     GH_TOKEN \
     OPENAI_API_KEY \
-    CODEX_API_KEY
+    CODEX_API_KEY \
+    DEEPSEEK_CODING_PLAN_API_KEY
 export Z_AI_API_KEY="${zai_api_key}"
 export Z_AI_MODE=ZAI
 unset zai_api_key

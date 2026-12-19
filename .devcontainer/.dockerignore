@@ -1,3 +1,5 @@
 # Host-generated runtime credentials must never enter the image build context.
 .mcp.env
 .mcp.env.*
+.opencode/opencode.json
+.opencode/opencode.json.*

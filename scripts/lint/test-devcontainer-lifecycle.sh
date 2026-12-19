@@ -71,12 +71,26 @@ setup_npm_fixture() {
         'if [ "${1:-}" = "--version" ]; then echo v24.0.0; exit 0; fi' \
         'if [ "${1:-}" = "-e" ]; then' \
         '  case "${2:-}" in *process.versions*) exit 0 ;; esac' \
+        '  if [[ "${2:-}" == *"opencode-ai"* ]]; then' \
+        '    if [ "${NOVA_TEST_SCENARIO}" = "v1-both-current" ] && [ ! -e "${NOVA_TEST_FIXTURE}/v1-removed" ]; then' \
+        '      printf "%s" "$(cat "${NOVA_TEST_FIXTURE}/installed-version")"' \
+        '    fi' \
+        '    exit 0' \
+        '  fi' \
         '  if [ "${3:-}" = "validate-json" ]; then' \
         '    if [ "${NOVA_TEST_SCENARIO}" = "list-invalid" ]; then exit 1; fi' \
         '    exit 0' \
         '  fi' \
-        '  printf "%s" "$(<"${NOVA_TEST_FIXTURE}/installed-version")"' \
-        '  exit 0' \
+        '  if [ -n "${3:-}" ]; then' \
+        '    if [ "${3}" = "opencode-ai" ]; then' \
+        '      if [ "${NOVA_TEST_SCENARIO}" = "v1-both-current" ] && [ ! -e "${NOVA_TEST_FIXTURE}/v1-removed" ]; then' \
+        '        printf "%s" "$(cat "${NOVA_TEST_FIXTURE}/installed-version")"' \
+        '      fi' \
+        '      exit 0' \
+        '    fi' \
+        '    printf "%s" "$(cat "${NOVA_TEST_FIXTURE}/installed-version")"' \
+        '    exit 0' \
+        '  fi' \
         'fi' \
         'exit 64'
 
@@ -89,12 +103,17 @@ setup_npm_fixture() {
         '  list)' \
         '    if [ "${NOVA_TEST_SCENARIO}" = "list-invalid" ]; then printf "not-json\n"; exit 1; fi' \
         '    version="$(<"${NOVA_TEST_FIXTURE}/installed-version")"' \
-        '    printf "{\"dependencies\":{\"@nanocollective/nanocoder\":{\"version\":\"%s\"},\"opencode-ai\":{\"version\":\"%s\"},\"@openai/codex\":{\"version\":\"%s\"},\"@anthropic-ai/claude-code\":{\"version\":\"%s\"},\"@github/copilot\":{\"version\":\"%s\"},\"mcp-remote\":{\"version\":\"%s\"},\"@z_ai/mcp-server\":{\"version\":\"%s\"}}}\n" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}"' \
+        '    v1_entry=""' \
+        '    if [ "${NOVA_TEST_SCENARIO}" = "v1-both-current" ] && [ ! -e "${NOVA_TEST_FIXTURE}/v1-removed" ]; then' \
+        '      v1_entry="\"opencode-ai\":{\"version\":\"${version}\"},"' \
+        '    fi' \
+        '    printf "{\"dependencies\":{%s\"@nanocollective/nanocoder\":{\"version\":\"%s\"},\"@opencode/cli\":{\"version\":\"%s\"},\"@openai/codex\":{\"version\":\"%s\"},\"@anthropic-ai/claude-code\":{\"version\":\"%s\"},\"@github/copilot\":{\"version\":\"%s\"},\"mcp-remote\":{\"version\":\"%s\"},\"@z_ai/mcp-server\":{\"version\":\"%s\"}}}\n" "${v1_entry}" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}" "${version}"' \
         '    if [ "${NOVA_TEST_SCENARIO}" = "list-nonzero" ]; then exit 1; fi' \
         '    ;;' \
+        '  uninstall) : >"${NOVA_TEST_FIXTURE}/v1-removed" ;;' \
         '  view)' \
         '    if [ "${NOVA_TEST_SCENARIO}" = "resolution-fail" ]; then echo "simulated registry failure" >&2; exit 69; fi' \
-        '    if [ "${NOVA_TEST_SCENARIO}" = "current" ] || [ "${NOVA_TEST_SCENARIO}" = "list-nonzero" ] || [ "${NOVA_TEST_SCENARIO}" = "root" ] || [ "${NOVA_TEST_SCENARIO}" = "permission" ]; then' \
+        '    if [ "${NOVA_TEST_SCENARIO}" = "current" ] || [ "${NOVA_TEST_SCENARIO}" = "v1-both-current" ] || [ "${NOVA_TEST_SCENARIO}" = "list-nonzero" ] || [ "${NOVA_TEST_SCENARIO}" = "root" ] || [ "${NOVA_TEST_SCENARIO}" = "permission" ]; then' \
         '      printf "%s\n" "$(<"${NOVA_TEST_FIXTURE}/installed-version")"' \
         '    else' \
         '      echo 2.0.0' \
@@ -158,6 +177,13 @@ run_installer() {
 result="$(run_installer current)"
 [ "${result%%$'\n'*}" = "0" ] || fail "current tools should pass"
 assert_contains "${result}" "All npm coding tools are current."
+
+# A tree can hold both OpenCode packages (for example after a partial
+# migration) with every version current. The V1 shim owner must still be
+# removed and V2 reinstalled, because V1 cannot read the V2 provider config.
+result="$(run_installer v1-both-current)"
+[ "${result%%$'\n'*}" = "0" ] || fail "a current tree holding the V1 shim owner should still migrate to V2"
+assert_contains "${result}" "Removing the superseded opencode-ai@1.0.0"
 
 result="$(run_installer list-nonzero)"
 [ "${result%%$'\n'*}" = "0" ] || fail "valid npm list JSON should survive npm's diagnostic exit"

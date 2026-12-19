@@ -51,6 +51,7 @@ unset ZAI_MCP_API_KEY \
     GITHUB_TOKEN \
     GH_TOKEN \
     OPENAI_API_KEY \
-    CODEX_API_KEY
+    CODEX_API_KEY \
+    DEEPSEEK_CODING_PLAN_API_KEY
 exec mcp-remote "${endpoint}" --header-file \
     <(printf 'Authorization: Bearer %s\n' "${zai_mcp_token}")
