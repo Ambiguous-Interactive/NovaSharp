@@ -943,6 +943,20 @@ assert_snapshot_preserved "legacy directory validation"
     || fail "legacy directory validation removed the blocking path"
 rmdir "${preflight_workspace}/.devcontainer/.mcp.env.deepseek"
 
+# Command substitution would silently strip a NUL byte from a credential; the
+# preflight must reject the source before any value reaches a variable.
+printf 'GITHUB_PERSONAL_ACCESS_TOKEN=rotated-github\nZAI_API_KEY=rotated-zai\0truncated\n' \
+    >"${preflight_workspace}/.env.local"
+chmod 644 "${preflight_workspace}/.env.local"
+if bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-nul.log" 2>&1; then
+    fail "MCP credential preflight accepted a NUL byte in .env.local"
+fi
+grep -Fq 'contains a NUL byte' "${test_root}/preflight-nul.log" \
+    || fail "NUL rejection did not explain the problem"
+assert_snapshot_preserved "NUL rejection"
+rm -f -- "${preflight_workspace}/.env.local"
+
 symlink_target="${test_root}/must-not-overwrite"
 printf 'sentinel\n' >"${symlink_target}"
 rm -- "${preflight_workspace}/.devcontainer/.mcp.env"

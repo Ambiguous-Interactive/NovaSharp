@@ -204,16 +204,18 @@ Invoke-WithCredentialLock {
         foreach ($target in $targets) {
             $null = Test-RegularPath $target.Destination $false
         }
-        # Superseded legacy files are removed before anything is staged or
-        # committed, so a removal failure aborts with the previous credentials
-        # untouched.
+        # Remove the superseded legacy files with staged copies, so a publish
+        # failure restores them and the documented after-success removal holds.
+        $legacyTargets = @()
         foreach ($legacyPath in $legacyPaths) {
             if ([IO.Directory]::Exists($legacyPath)) {
                 throw "Unexpected directory at the legacy credential path: $legacyPath"
             }
             if ([IO.File]::Exists($legacyPath)) {
                 $null = Test-RegularPath $legacyPath $false
+                $legacyBackup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($legacyPath)) $directory '.mcp.env.legacy'
                 [IO.File]::Delete($legacyPath)
+                $legacyTargets += @{ Original = $legacyPath; Backup = $legacyBackup }
             }
         }
         foreach ($target in $targets) {
@@ -231,6 +233,16 @@ Invoke-WithCredentialLock {
             $target.Published = $true
             Assert-PublishedPrivateFile $target.Destination
         }
+        foreach ($legacy in $legacyTargets) {
+            # The publish committed; only the staged copy of the removed legacy
+            # file remains to clean up.
+            try {
+                if ([IO.File]::Exists($legacy.Backup)) { [IO.File]::Delete($legacy.Backup) }
+            } catch {
+                [Console]::Error.WriteLine(
+                    "Could not remove the staged legacy copy at $($legacy.Backup)")
+            }
+        }
     } catch {
         # A failed publish must not leave one new file beside the previous
         # snapshot; restore every replacement this helper already made. A
@@ -239,6 +251,14 @@ Invoke-WithCredentialLock {
         # operator can still recover.
         $originalError = $_
         $retainedPaths = @()
+        foreach ($legacy in $legacyTargets) {
+            if (-not [IO.File]::Exists($legacy.Backup)) { continue }
+            try {
+                Rename-PrivateFile $legacy.Backup $legacy.Original
+            } catch {
+                $retainedPaths += "legacy backup $([IO.Path]::GetFileName($legacy.Backup)) for $([IO.Path]::GetFileName($legacy.Original))"
+            }
+        }
         foreach ($target in $targets) {
             if (-not $target.Published) { continue }
             try {
@@ -267,6 +287,15 @@ Invoke-WithCredentialLock {
         }
         throw $originalError
     } finally {
+        foreach ($legacy in $legacyTargets) {
+            if (-not [IO.File]::Exists($legacy.Backup)) { continue }
+            try {
+                [IO.File]::Delete($legacy.Backup)
+            } catch {
+                [Console]::Error.WriteLine(
+                    "Could not remove the staged legacy copy at $($legacy.Backup)")
+            }
+        }
         foreach ($target in $targets) {
             foreach ($path in @($target.Temporary, $target.Backup)) {
                 if (-not $path -or -not [IO.File]::Exists($path)) { continue }

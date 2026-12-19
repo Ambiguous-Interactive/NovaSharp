@@ -35,6 +35,8 @@ temporary_env_file=""
 temporary_opencode_file=""
 backup_env_file=""
 backup_opencode_file=""
+legacy_deepseek_backup=""
+legacy_model_backup=""
 commit_active=0
 had_env_file=0
 had_opencode_file=0
@@ -53,12 +55,47 @@ fail() {
 # never renamed, so only its removal is pending; a missing staged file means its
 # rename completed and the previous snapshot must come back. A backup whose
 # restore fails is kept on disk and reported so the operator can recover the
-# previous file.
+# previous file. Superseded legacy files are removed only after staging a copy,
+# and a failed publish puts the copies back.
+stage_legacy_copy() {
+    local legacy_path="$1" backup_var="$2" backup
+    if [ ! -e "${legacy_path}" ]; then
+        return 0
+    fi
+    backup="$(mktemp "${devcontainer_dir}/.mcp.env.legacy.XXXXXX")" \
+        || fail "Could not stage the superseded $(basename "${legacy_path}")."
+    protect_posix_file "${backup}"
+    cp "${legacy_path}" "${backup}" \
+        || fail "Could not stage the superseded $(basename "${legacy_path}")."
+    chmod 600 "${backup}"
+    printf -v "${backup_var}" '%s' "${backup}"
+}
+
+restore_legacy_files() {
+    local legacy_path backup_var backup
+    for backup_var in legacy_deepseek_backup legacy_model_backup; do
+        backup="${!backup_var:-}"
+        [ -n "${backup}" ] && [ -e "${backup}" ] || continue
+        case "${backup_var}" in
+            legacy_deepseek_backup) legacy_path="${devcontainer_dir}/.mcp.env.deepseek" ;;
+            legacy_model_backup) legacy_path="${devcontainer_dir}/.mcp.env.deepseek-model" ;;
+        esac
+        if mv -f "${backup}" "${legacy_path}" 2>/dev/null; then
+            printf -v "${backup_var}" '%s' ""
+        else
+            printf '[devcontainer:mcp] ERROR: Could not restore the superseded legacy file; the previous copy remains at %s.\n' \
+                "${backup#"${workspace_dir}/"}" >&2
+            printf -v "${backup_var}" '%s' ""
+        fi
+    done
+}
+
 restore_publication() {
     if [ "${commit_active}" != "1" ]; then
         return 0
     fi
     commit_active=0
+    restore_legacy_files
     if [ -e "${temporary_opencode_file}" ]; then
         rm -f -- "${temporary_opencode_file}" \
             || printf '[devcontainer:mcp] ERROR: Could not remove the staged OpenCode override at %s.\n' \
@@ -101,7 +138,8 @@ finish() {
     trap '' INT TERM HUP
     restore_publication
     for path in "${temporary_env_file}" "${temporary_opencode_file}" \
-        "${backup_env_file}" "${backup_opencode_file}"; do
+        "${backup_env_file}" "${backup_opencode_file}" \
+        "${legacy_deepseek_backup}" "${legacy_model_backup}"; do
         if [ -n "${path}" ] && [ -f "${path}" ]; then
             rm -f -- "${path}" \
                 || printf '[devcontainer:mcp] ERROR: Could not remove the staged credential file at %s.\n' \
@@ -369,6 +407,12 @@ if [ -e "${env_file}" ]; then
         protect_posix_file "${env_file}"
     fi
 
+    # Command substitution strips NUL bytes, so reject them before any value is
+    # read; otherwise a key like "abc\0def" would publish as "abcdef".
+    if [ "$(tr -d '\0' <"${env_file}" | wc -c)" -ne "$(wc -c <"${env_file}")" ]; then
+        fail ".env.local contains a NUL byte; Docker env-file syntax cannot represent it."
+    fi
+
     for key in GITHUB_PERSONAL_ACCESS_TOKEN ZAI_API_KEY DEEPSEEK_CODING_PLAN_API_KEY; do
         definition_count="$({ grep -Ec "^${key}=" "${env_file}" || [ "$?" = "1" ]; })"
         case "${definition_count}" in
@@ -472,6 +516,15 @@ else
             || fail "Could not stage the previous OpenCode credential override."
         chmod 600 "${backup_opencode_file}"
     fi
+    # Remove the superseded legacy files with staged copies, so a publish
+    # failure restores them and the documented after-success removal holds.
+    stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek" legacy_deepseek_backup
+    stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek-model" legacy_model_backup
+    if ! rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
+        "${devcontainer_dir}/.mcp.env.deepseek-model"; then
+        restore_legacy_files
+        fail "Could not remove the superseded legacy DeepSeek files; no credentials were changed."
+    fi
     commit_active=1
     mv -f "${temporary_env_file}" "${generated_env_file}" \
         || fail "Could not publish the filtered MCP environment file."
@@ -482,12 +535,15 @@ else
     [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
         || fail "Atomic replacement did not create the OpenCode credential override."
     commit_active=0
-    rm -f -- "${backup_env_file:-}" "${backup_opencode_file:-}" 2>/dev/null \
+    rm -f -- "${backup_env_file:-}" "${backup_opencode_file:-}" \
+        "${legacy_deepseek_backup:-}" "${legacy_model_backup:-}" 2>/dev/null \
         || printf '[devcontainer:mcp] ERROR: Could not remove the staged credential backups.\n' >&2
     temporary_env_file=""
     temporary_opencode_file=""
     backup_env_file=""
     backup_opencode_file=""
+    legacy_deepseek_backup=""
+    legacy_model_backup=""
 fi
 
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'

@@ -202,6 +202,13 @@ if [ "${#packages_to_install[@]}" -gt 0 ]; then
     else
         install_exit_code=$?
         clean_tool_cache=1
+        if [ -n "${superseded_opencode_version:-}" ]; then
+            # The working V1 CLI was removed before this attempt; put it back
+            # so a failed refresh cannot leave the developer without opencode.
+            echo "   Restoring opencode-ai@${superseded_opencode_version} after the failed refresh." >&2
+            npm install --global "opencode-ai@${superseded_opencode_version}" \
+                || echo "❌ Could not restore opencode-ai@${superseded_opencode_version}; reinstall it manually." >&2
+        fi
         if [ "${offline_ok}" != "1" ]; then
             npm cache clean --force || true
             exit "${install_exit_code}"
