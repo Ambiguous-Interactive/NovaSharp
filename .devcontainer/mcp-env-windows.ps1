@@ -180,6 +180,28 @@ if ($Action -ne 'PublishSnapshot') {
             throw "Unexpected snapshot manifest: $ChainManifestFile"
         }
         $manifestGeneration = $lines[0].Substring('generation|'.Length)
+        $currentGeneration = ''
+        if ([IO.File]::Exists($generationFile)) {
+            $currentGeneration = [IO.File]::ReadAllText($generationFile).Trim()
+        }
+        if ($currentGeneration -ne $manifestGeneration) {
+            # A newer publication owns the destinations; this superseded
+            # manifest must never overwrite them. Drop its staged backups and
+            # report the manifest as retained.
+            foreach ($line in $lines[1..($lines.Count - 1)]) {
+                $parts = $line -split '\|'
+                if (($parts[0] -eq 'backup' -or $parts[0] -eq 'legacy') -and
+                    $parts.Count -eq 3 -and $parts[1] -and [IO.File]::Exists($parts[1])) {
+                    try { [IO.File]::Delete($parts[1]) } catch {
+                        $script:retainedSnapshots += "stale backup $([IO.Path]::GetFileName($parts[1]))"
+                    }
+                }
+            }
+            try { [IO.File]::Delete($ChainManifestFile) } catch {
+                $script:retainedSnapshots += "stale manifest $ChainManifestFile"
+            }
+            return ''
+        }
         $previousGeneration = ''
         $previousManifestFile = ''
         $entries = @()
@@ -480,7 +502,26 @@ Invoke-WithCredentialLock {
         $previousManifest = ''
         $staleManifest = Get-ChildItem -LiteralPath $directory -Filter '.mcp.env.publish-manifest.*' -Force |
             Select-Object -First 1
-        if ($null -ne $staleManifest) { $previousManifest = $staleManifest.FullName }
+        if ($null -ne $staleManifest) {
+            # Only a manifest whose generation matches the current marker can
+            # belong to the actual previous generation; anything else is stale.
+            $staleGeneration = ''
+            $staleLines = [IO.File]::ReadAllLines($staleManifest.FullName)
+            if ($staleLines.Count -gt 0 -and $staleLines[0].StartsWith('generation|')) {
+                $staleGeneration = $staleLines[0].Substring('generation|'.Length).Trim()
+            }
+            $currentMarker = ''
+            if ([IO.File]::Exists($generationFile)) {
+                $currentMarker = [IO.File]::ReadAllText($generationFile).Trim()
+            }
+            if ($staleGeneration -and $staleGeneration -eq $currentMarker) {
+                $previousManifest = $staleManifest.FullName
+            } else {
+                try { [IO.File]::Delete($staleManifest.FullName) } catch {
+                    $script:retainedSnapshots += "stale manifest $($staleManifest.FullName)"
+                }
+            }
+        }
         $generationBackup = New-PrivatePayloadFile `
             ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
         Rename-PrivateFile $generationBackup $generationFile
