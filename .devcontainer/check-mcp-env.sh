@@ -522,7 +522,8 @@ if [ -n "${windows_path_tool}" ]; then
             fail "Could not publish the private MCP credential snapshot."
         fi
         read_env_local_credentials
-        if [ "${windows_previous_tokens}" != "${github_token}|${zai_token}|${deepseek_token}" ]; then
+        if [ "${windows_previous_tokens}" != "${github_token}|${zai_token}|${deepseek_token}" ] \
+            && [ -n "${windows_manifest_file}" ]; then
             MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
                 -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
                 || printf '[devcontainer:mcp] ERROR: Could not roll back the superseded MCP credential snapshot.\n' >&2
@@ -535,16 +536,20 @@ if [ -n "${windows_path_tool}" ]; then
         break
     done
     if [ -n "${windows_signal_received}" ]; then
-        MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-            -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
-            || printf '[devcontainer:mcp] ERROR: Could not roll back the canceled MCP credential snapshot.\n' >&2
-        windows_manifest_file=""
+        if [ -n "${windows_manifest_file}" ]; then
+            MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
+                -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
+                || printf '[devcontainer:mcp] ERROR: Could not roll back the canceled MCP credential snapshot.\n' >&2
+            windows_manifest_file=""
+        fi
         exit "${windows_signal_received}"
     fi
-    MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-        -Action CompleteSnapshot -ManifestFile "${windows_manifest_file}" \
-        || fail "Could not commit the published MCP credential snapshot."
-    windows_manifest_file=""
+    if [ -n "${windows_manifest_file}" ]; then
+        MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
+            -Action CompleteSnapshot -ManifestFile "${windows_manifest_file}" \
+            || fail "Could not commit the published MCP credential snapshot."
+        windows_manifest_file=""
+    fi
 else
     # Forward the script arguments so the lock fallbacks can re-execute this
     # preflight against the workspace the caller selected.
