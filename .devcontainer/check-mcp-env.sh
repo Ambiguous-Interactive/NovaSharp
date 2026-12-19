@@ -502,6 +502,10 @@ if [ -n "${windows_path_tool}" ]; then
     while :; do
         windows_publish_attempts=$((windows_publish_attempts + 1))
         read_env_local_credentials
+        # Reject a user-authored overlay before the helper touches any
+        # destination; the helper publishes under the mutex but does not
+        # evaluate ownership itself.
+        assert_opencode_config_is_managed
         windows_previous_tokens="${github_token}|${zai_token}|${deepseek_token}"
         windows_signal_received=""
         handle_windows_signal() {
@@ -522,8 +526,15 @@ if [ -n "${windows_path_tool}" ]; then
             fail "Could not publish the private MCP credential snapshot."
         fi
         read_env_local_credentials
-        if [ "${windows_previous_tokens}" != "${github_token}|${zai_token}|${deepseek_token}" ] \
-            && [ -n "${windows_manifest_file}" ]; then
+        if [ -n "${windows_signal_received}" ]; then
+            # Honor cancellation before any retry decision.
+            MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
+                -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
+                || printf '[devcontainer:mcp] ERROR: Could not roll back the canceled MCP credential snapshot.\n' >&2
+            windows_manifest_file=""
+            exit "${windows_signal_received}"
+        fi
+        if [ "${windows_previous_tokens}" != "${github_token}|${zai_token}|${deepseek_token}" ]; then
             MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
                 -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
                 || printf '[devcontainer:mcp] ERROR: Could not roll back the superseded MCP credential snapshot.\n' >&2
@@ -535,21 +546,10 @@ if [ -n "${windows_path_tool}" ]; then
         fi
         break
     done
-    if [ -n "${windows_signal_received}" ]; then
-        if [ -n "${windows_manifest_file}" ]; then
-            MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-                -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
-                || printf '[devcontainer:mcp] ERROR: Could not roll back the canceled MCP credential snapshot.\n' >&2
-            windows_manifest_file=""
-        fi
-        exit "${windows_signal_received}"
-    fi
-    if [ -n "${windows_manifest_file}" ]; then
-        MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-            -Action CompleteSnapshot -ManifestFile "${windows_manifest_file}" \
-            || fail "Could not commit the published MCP credential snapshot."
-        windows_manifest_file=""
-    fi
+    MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
+        -Action CompleteSnapshot -ManifestFile "${windows_manifest_file}" \
+        || fail "Could not commit the published MCP credential snapshot."
+    windows_manifest_file=""
 else
     # Forward the script arguments so the lock fallbacks can re-execute this
     # preflight against the workspace the caller selected.

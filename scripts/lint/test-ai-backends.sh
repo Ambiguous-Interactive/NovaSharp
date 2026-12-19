@@ -455,6 +455,10 @@ git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.lock \
     || fail "the MCP publish lock is not ignored by Git"
 git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.tmp.ignored \
     || fail "temporary MCP credential files are not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.publish-manifest.ignored \
+    || fail "the Windows publish manifest is not ignored by Git"
+git -C "${repo_root}" check-ignore -q .devcontainer/.mcp.env.publish-generation.ignored \
+    || fail "the Windows publish generation marker is not ignored by Git"
 git -C "${repo_root}" check-ignore -q .opencode/opencode.json \
     || fail "the generated OpenCode credential override is not ignored by Git"
 git -C "${repo_root}" check-ignore -q .opencode/opencode.json.tmp.ignored \

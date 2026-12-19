@@ -93,6 +93,7 @@ if (-not (Test-RegularPath $Workspace $true) -or
 }
 $envDestination = [IO.Path]::Combine($directory, '.mcp.env')
 $opencodeDestination = [IO.Path]::Combine($opencodeDirectory, 'opencode.json')
+$generationFile = [IO.Path]::Combine($directory, '.mcp.env.publish-generation')
 
 function New-PrivatePayloadFile([byte[]] $Bytes, [string] $Directory, [string] $Prefix) {
     $path = [IO.Path]::Combine($Directory, "$Prefix.$([Guid]::NewGuid().ToString('N'))")
@@ -148,21 +149,60 @@ if ($Action -eq 'Protect') {
 
 if ($Action -ne 'PublishSnapshot') {
     # Two-phase completion: Bash either commits the staged backups (normal
-    # path) or rolls them back (canceled launch or a newer source won the
-    # read-verify race). The named mutex serializes both against other
-    # preflights, and a failed cleanup keeps the file and is reported.
+    # path) or rolls them back (canceled launch, a newer source won the
+    # read-verify race, or an interrupted preflight left the manifest). The
+    # named mutex serializes both against other preflights, and the recorded
+    # generation keeps a stale rollback from undoing a newer publication.
     if (-not $ManifestFile) { throw 'ManifestFile is required for snapshot completion.' }
     $rollback = $Action -eq 'RollbackSnapshot'
     $script:retainedSnapshots = @()
     Invoke-WithCredentialLock {
         if (-not (Test-RegularPath $ManifestFile $false)) { throw "Snapshot manifest is missing: $ManifestFile" }
-        foreach ($line in [IO.File]::ReadAllLines($ManifestFile)) {
+        $lines = [IO.File]::ReadAllLines($ManifestFile)
+        if ($lines.Count -lt 1 -or -not $lines[0].StartsWith('generation|')) {
+            throw "Unexpected snapshot manifest: $ManifestFile"
+        }
+        $manifestGeneration = $lines[0].Substring('generation|'.Length)
+        $currentGeneration = ''
+        if ([IO.File]::Exists($generationFile)) {
+            $currentGeneration = [IO.File]::ReadAllText($generationFile).Trim()
+        }
+        if ($currentGeneration -ne $manifestGeneration) {
+            # A newer preflight owns the destinations now; only this stale
+            # generation's staged copies are obsolete.
+            foreach ($line in $lines) {
+                if ($line.StartsWith('backup|')) {
+                    $staleBackup = ($line -split '\|')[1]
+                    if ($staleBackup -and [IO.File]::Exists($staleBackup)) {
+                        try { [IO.File]::Delete($staleBackup) } catch {
+                            $script:retainedSnapshots += "stale backup $([IO.Path]::GetFileName($staleBackup))"
+                        }
+                    }
+                }
+            }
+            try { [IO.File]::Delete($ManifestFile) } catch {
+                $script:retainedSnapshots += "stale manifest $ManifestFile"
+            }
+            return
+        }
+        foreach ($line in $lines[1..($lines.Count - 1)]) {
             $parts = $line -split '\|'
             if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
+            $kind = $parts[0]
             $backupPath = $parts[1]
             $destination = $parts[2]
-            if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
             if ($rollback) {
+                if ($kind -eq 'absent') {
+                    # The canceled generation created this file; remove it so
+                    # rollback restores file absence too.
+                    if ([IO.File]::Exists($destination)) {
+                        try { [IO.File]::Delete($destination) } catch {
+                            $script:retainedSnapshots += "published $([IO.Path]::GetFileName($destination))"
+                        }
+                    }
+                    continue
+                }
+                if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
                 try {
                     Rename-PrivateFile $backupPath $destination
                     Assert-PublishedPrivateFile $destination
@@ -170,6 +210,7 @@ if ($Action -ne 'PublishSnapshot') {
                     $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
                 }
             } else {
+                if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
                 try {
                     [IO.File]::Delete($backupPath)
                 } catch {
@@ -177,9 +218,7 @@ if ($Action -ne 'PublishSnapshot') {
                 }
             }
         }
-        try {
-            [IO.File]::Delete($ManifestFile)
-        } catch {
+        try { [IO.File]::Delete($ManifestFile) } catch {
             $script:retainedSnapshots += "manifest $ManifestFile"
         }
     }
@@ -251,6 +290,13 @@ Invoke-WithCredentialLock {
         foreach ($target in $targets) {
             $null = Test-RegularPath $target.Destination $false
         }
+        # Record this publication's generation before touching any destination
+        # so Complete/Rollback can detect a newer preflight under the mutex.
+        $generationId = [Guid]::NewGuid().ToString('N')
+        $generationBackup = New-PrivatePayloadFile `
+            ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
+        Rename-PrivateFile $generationBackup $generationFile
+
         # Remove the superseded legacy files with staged copies, so a publish
         # failure restores them and the documented after-success removal holds.
         $legacyTargets = @()
@@ -288,26 +334,28 @@ Invoke-WithCredentialLock {
             $target.Published = $true
             Assert-PublishedPrivateFile $target.Destination
         }
-        # Two-phase commit: hand the staged backups to Bash through a private
-        # manifest. The finally block no longer owns them; CompleteSnapshot
-        # deletes them and RollbackSnapshot restores them under the same mutex.
-        $manifestLines = @()
+        # Two-phase commit: hand every destination to Bash through a private
+        # manifest. Backups stay registered until the manifest is written and
+        # verified so a failure here still rolls the renames back.
+        $manifestLines = @("generation|$generationId")
         foreach ($target in $targets) {
             if ($target.Backup) {
                 $manifestLines += "backup|$($target.Backup)|$($target.Destination)"
-                $target.Backup = $null
+            } else {
+                $manifestLines += "absent||$($target.Destination)"
             }
         }
         foreach ($legacy in $legacyTargets) {
-            if ($legacy.Backup) {
-                $manifestLines += "legacy|$($legacy.Backup)|$($legacy.Original)"
-                $legacy.Backup = $null
-            }
+            $manifestLines += "legacy|$($legacy.Backup)|$($legacy.Original)"
         }
-        if ($manifestLines.Count -gt 0) {
-            $manifestBytes = [Text.Encoding]::UTF8.GetBytes(($manifestLines -join "`n"))
-            $script:manifestPath = New-PrivatePayloadFile $manifestBytes $directory '.mcp.env.publish-manifest'
-        }
+        $manifestBytes = [Text.Encoding]::UTF8.GetBytes(($manifestLines -join "`n"))
+        $manifestPath = New-PrivatePayloadFile $manifestBytes $directory '.mcp.env.publish-manifest'
+        # Ownership transfers to the manifest; the finally block no longer owns
+        # these files. CompleteSnapshot deletes them and RollbackSnapshot
+        # restores them under the same mutex.
+        foreach ($target in $targets) { $target.Backup = $null }
+        foreach ($legacy in $legacyTargets) { $legacy.Backup = $null }
+        $script:manifestPath = $manifestPath
     } catch {
         # A failed publish must not leave one new file beside the previous
         # snapshot; restore every replacement this helper already made. A
@@ -357,7 +405,8 @@ Invoke-WithCredentialLock {
         throw $originalError
     } finally {
         foreach ($legacy in $legacyTargets) {
-            if ($legacy.Retained -or -not [IO.File]::Exists($legacy.Backup)) { continue }
+            if ($legacy.Retained -or $null -eq $legacy.Backup -or
+                -not [IO.File]::Exists($legacy.Backup)) { continue }
             try {
                 [IO.File]::Delete($legacy.Backup)
             } catch {
@@ -367,7 +416,7 @@ Invoke-WithCredentialLock {
         }
         foreach ($target in $targets) {
             foreach ($path in @($target.Temporary, $target.Backup)) {
-                if (-not $path -or -not [IO.File]::Exists($path)) { continue }
+                if ($null -eq $path -or -not [IO.File]::Exists($path)) { continue }
                 try {
                     [IO.File]::Delete($path)
                 } catch {

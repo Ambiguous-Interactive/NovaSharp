@@ -67,7 +67,7 @@ try {
         Invoke-Preflight
         if ((Get-Item -LiteralPath $envFile).Length -ne 0) { throw 'Expected an empty runtime credential file' }
         Assert-OpenCodeOverride $null $null
-        if (Test-Path -LiteralPath (Join-Path $helpers '.mcp.env.publish-manifest')) {
+        if (Get-ChildItem -LiteralPath $helpers.FullName -Filter '.mcp.env.publish-manifest.*' -Force) {
             throw 'A snapshot manifest survived a completed preflight'
         }
         Assert-PrivateAcl $envFile
@@ -87,6 +87,9 @@ try {
             throw 'Docker env file contains the wrong assignments'
         }
         Assert-OpenCodeOverride 'deepseek-coding-plan/deepseek-flash' 'synthetic-deepseek'
+        if (Get-ChildItem -LiteralPath $helpers.FullName -Filter '.mcp.env.publish-manifest.*' -Force) {
+            throw 'A snapshot manifest survived the credential publish'
+        }
 
         [IO.File]::AppendAllText($sourceFile, "ZAI_API_KEY=duplicate`n")
         Invoke-Preflight -ShouldFail
@@ -101,13 +104,43 @@ try {
 
         $outsideFile = Join-Path $fixture 'outside'
         [IO.File]::WriteAllText($outsideFile, 'sentinel')
+        $managedOverlayFile = Join-Path $fixture 'managed-overlay'
+        $managedOverlay = @'
+{
+  "x-novasharp-preflight": true,
+  "model": "deepseek-coding-plan/deepseek-flash",
+  "providers": {
+    "deepseek-coding-plan": {
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1",
+        "headerTimeout": 600000,
+        "apiKey": "synthetic-deepseek"
+      }
+    }
+  }
+}
+'@
+        [IO.File]::WriteAllText($managedOverlayFile, $managedOverlay)
         $originalAcl = (Get-Acl -LiteralPath $outsideFile).Sddl
         foreach ($linkedPath in @($sourceFile, $envFile, $opencodeConfig)) {
+            if ($linkedPath -eq $opencodeConfig) {
+                # The overlay must look managed so the preflight reaches the
+                # publisher's multiply-linked guard instead of the ownership
+                # rejection; the link target is that managed overlay.
+                $targetFile = $managedOverlayFile
+                $targetContent = $managedOverlay
+            } else {
+                $targetFile = $outsideFile
+                $targetContent = 'sentinel'
+            }
             if ([IO.File]::Exists($linkedPath)) { [IO.File]::Delete($linkedPath) }
-            New-Item -ItemType HardLink -Path $linkedPath -Target $outsideFile | Out-Null
+            New-Item -ItemType HardLink -Path $linkedPath -Target $targetFile | Out-Null
+            $targetOriginalSddl = (Get-Acl -LiteralPath $targetFile).Sddl
             Invoke-Preflight -ShouldFail
-            if ((Get-Acl -LiteralPath $outsideFile).Sddl -ne $originalAcl -or
-                [IO.File]::ReadAllText($outsideFile) -cne 'sentinel') { throw 'Preflight modified a hardlink' }
+            if ((Get-Acl -LiteralPath $targetFile).Sddl -ne $targetOriginalSddl -or
+                [IO.File]::ReadAllText($targetFile) -cne $targetContent) {
+                throw "Preflight modified a hardlink target: $targetFile"
+            }
             [IO.File]::Delete($linkedPath)
         }
 
