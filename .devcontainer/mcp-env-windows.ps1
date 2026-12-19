@@ -174,6 +174,32 @@ if ($Action -ne 'PublishSnapshot') {
     $rollback = $Action -eq 'RollbackSnapshot'
     $script:retainedSnapshots = @()
 
+    # A committed publication makes every deferred ancestor manifest obsolete.
+    # Follow the recorded chain recursively (bounded) and drop each ancestor's
+    # backups and manifest; anything undeletable is reported as retained.
+    function Prune-AncestorManifest([string] $AncestorManifestFile, [int] $Depth) {
+        if ($Depth -gt 10 -or -not [IO.File]::Exists($AncestorManifestFile)) { return }
+        try {
+            $lines = [IO.File]::ReadAllLines($AncestorManifestFile)
+            foreach ($line in $lines[1..($lines.Count - 1)]) {
+                $parts = $line -split '\|'
+                if ($parts[0] -eq 'previousManifest' -and $parts.Count -eq 2 -and $parts[1]) {
+                    Prune-AncestorManifest $parts[1] ($Depth + 1)
+                } elseif (($parts[0] -eq 'backup' -or $parts[0] -eq 'legacy') -and
+                    $parts.Count -eq 3 -and $parts[1] -and [IO.File]::Exists($parts[1])) {
+                    try {
+                        [IO.File]::Delete($parts[1])
+                    } catch {
+                        $script:retainedSnapshots += "$($parts[0]) backup $([IO.Path]::GetFileName($parts[1]))"
+                    }
+                }
+            }
+            [IO.File]::Delete($AncestorManifestFile)
+        } catch {
+            $script:retainedSnapshots += "ancestor manifest $AncestorManifestFile"
+        }
+    }
+
     function Invoke-ManifestRollback([string] $ChainManifestFile) {
         $lines = [IO.File]::ReadAllLines($ChainManifestFile)
         if ($lines.Count -lt 3 -or -not $lines[0].StartsWith('generation|')) {
@@ -302,25 +328,9 @@ if ($Action -ne 'PublishSnapshot') {
                 }
                 if ($parts[0] -eq 'previousManifest' -and $parts.Count -eq 2 -and $parts[1]) {
                     # A committed publication makes every deferred ancestor
-                    # manifest obsolete; drop its backups and the manifest.
-                    try {
-                        $ancestorLines = [IO.File]::ReadAllLines($parts[1])
-                        foreach ($ancestorLine in $ancestorLines[1..($ancestorLines.Count - 1)]) {
-                            $ancestorParts = $ancestorLine -split '\|'
-                            if (($ancestorParts[0] -eq 'backup' -or $ancestorParts[0] -eq 'legacy') -and
-                                $ancestorParts.Count -eq 3 -and $ancestorParts[1] -and
-                                [IO.File]::Exists($ancestorParts[1])) {
-                                try {
-                                    [IO.File]::Delete($ancestorParts[1])
-                                } catch {
-                                    $script:retainedSnapshots += "$($ancestorParts[0]) backup $([IO.Path]::GetFileName($ancestorParts[1]))"
-                                }
-                            }
-                        }
-                        [IO.File]::Delete($parts[1])
-                    } catch {
-                        $script:retainedSnapshots += "ancestor manifest $($parts[1])"
-                    }
+                    # manifest obsolete; follow the chain recursively and drop
+                    # each ancestor's backups and manifest.
+                    Prune-AncestorManifest $parts[1]
                 }
             }
             return
