@@ -176,31 +176,32 @@ done
 
 # npm 11 blocks dependency lifecycle scripts unless explicitly trusted. OpenCode
 # and Claude Code use install scripts and are the only trusted global packages.
-if [ "${#packages_to_install[@]}" -gt 0 ]; then
-    # The superseded V1 package owns the same global `opencode` shim, and npm
-    # refuses to replace a command link owned by another package. Remove it
-    # before the V2 install so existing devcontainers can refresh.
-    superseded_opencode_version="$(
-        node -e '
-            const fs = require("node:fs");
-            const tree = JSON.parse(fs.readFileSync(0, "utf8"));
-            process.stdout.write(tree.dependencies?.["opencode-ai"]?.version ?? "");
-        ' <<<"${installed_tree}"
-    )"
-    if [ -n "${superseded_opencode_version}" ]; then
-        echo "   Removing the superseded opencode-ai@${superseded_opencode_version} package that owns the opencode shim."
-        if ! run_with_retries "${install_attempts}" npm uninstall --global opencode-ai; then
-            echo "❌ Unable to remove opencode-ai; npm reports the opencode shim as owned by that package." >&2
-            echo "   Remove it manually with 'npm uninstall --global opencode-ai' and rerun this installer." >&2
-            exit 1
-        fi
-        # Uninstalling the shim owner can leave the replacement missing from
-        # this run's package list (for example when an unrelated tool update
-        # triggered the removal); reinstall it so `opencode` keeps working.
-        if ! printf '%s\n' "${packages_to_install[@]}" | grep -Fxq '@opencode/cli@latest'; then
-            packages_to_install+=('@opencode/cli@latest')
-        fi
+# The superseded V1 package owns the same global `opencode` shim and cannot read
+# this repository's V2 provider configuration, so it is removed whenever it is
+# present — even when every package is already current, as on a checkout that
+# ended up with both OpenCode packages installed — and the V2 install is then
+# appended so the shim keeps working.
+superseded_opencode_version="$(
+    node -e '
+        const fs = require("node:fs");
+        const tree = JSON.parse(fs.readFileSync(0, "utf8"));
+        process.stdout.write(tree.dependencies?.["opencode-ai"]?.version ?? "");
+    ' <<<"${installed_tree}"
+)"
+if [ -n "${superseded_opencode_version}" ]; then
+    echo "   Removing the superseded opencode-ai@${superseded_opencode_version} package that owns the opencode shim."
+    if ! run_with_retries "${install_attempts}" npm uninstall --global opencode-ai; then
+        echo "❌ Unable to remove opencode-ai; npm reports the opencode shim as owned by that package." >&2
+        echo "   Remove it manually with 'npm uninstall --global opencode-ai' and rerun this installer." >&2
+        exit 1
     fi
+    # Uninstalling the shim owner can leave the replacement missing from
+    # this run's package list; reinstall it so `opencode` keeps working.
+    if ! printf '%s\n' "${packages_to_install[@]}" | grep -Fxq '@opencode/cli@latest'; then
+        packages_to_install+=('@opencode/cli@latest')
+    fi
+fi
+if [ "${#packages_to_install[@]}" -gt 0 ]; then
     if run_with_retries "${install_attempts}" npm install --global \
         --allow-scripts=@opencode/cli,@anthropic-ai/claude-code \
         "${packages_to_install[@]}"; then

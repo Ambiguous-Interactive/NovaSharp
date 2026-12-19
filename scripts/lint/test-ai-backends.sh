@@ -536,8 +536,11 @@ PY
     || fail "Empty OpenCode override permissions are not 600"
 
 # With no DeepSeek credential the generated overlay must not set a project
-# default model, so a user-configured global model stays authoritative.
-if command -v opencode >/dev/null 2>&1; then
+# default model, so a user-configured global model stays authoritative. The
+# live checks need the V2 CLI's --standalone mode; a host that still exposes
+# the superseded V1 shim skips them instead of failing spuriously.
+if command -v opencode >/dev/null 2>&1 \
+    && opencode debug config --help 2>/dev/null | grep -q -- '--standalone'; then
     global_home="${test_root}/opencode-global-home"
     mkdir -p "${global_home}/.config/opencode"
     cat >"${global_home}/.config/opencode/opencode.jsonc" <<'JSON'
