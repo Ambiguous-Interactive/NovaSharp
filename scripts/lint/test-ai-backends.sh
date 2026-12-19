@@ -497,6 +497,30 @@ bash "${mcp_env_check}" "${preflight_workspace}" \
     || fail "Empty DeepSeek key permissions are not 600"
 [ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model")" = "600" ] \
     || fail "Empty DeepSeek model permissions are not 600"
+bash -c 'exit 0' &
+dead_lock_pid=$!
+wait "${dead_lock_pid}"
+mkdir "${preflight_workspace}/.devcontainer/.mcp.env.lock"
+printf '%s\n' "${dead_lock_pid}" >"${preflight_workspace}/.devcontainer/.mcp.env.lock/owner.pid"
+bash "${mcp_env_check}" "${preflight_workspace}" \
+    || fail "MCP credential preflight did not recover from a stale lock"
+[ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.lock" ] \
+    || fail "MCP credential preflight did not remove its publish lock"
+sleep 0.3 &
+lock_holder=$!
+mkdir "${preflight_workspace}/.devcontainer/.mcp.env.lock"
+printf '%s\n' "${lock_holder}" >"${preflight_workspace}/.devcontainer/.mcp.env.lock/owner.pid"
+bash "${mcp_env_check}" "${preflight_workspace}" \
+    || fail "MCP credential preflight failed while waiting for a live lock"
+wait "${lock_holder}"
+[ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.lock" ] \
+    || fail "MCP credential preflight left a live publish lock behind"
+ln -s "${preflight_workspace}/.env.local" "${preflight_workspace}/.devcontainer/.mcp.env.lock"
+if bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-lock-symlink.log" 2>&1; then
+    fail "MCP credential preflight accepted a symlinked publish lock"
+fi
+rm -- "${preflight_workspace}/.devcontainer/.mcp.env.lock"
 printf 'ZAI_API_KEY=zai-test\n' >"${preflight_workspace}/.env.local"
 bash "${mcp_env_check}" "${preflight_workspace}"
 [ "$(cat "${preflight_workspace}/.devcontainer/.mcp.env")" = 'ZAI_API_KEY=zai-test' ] \

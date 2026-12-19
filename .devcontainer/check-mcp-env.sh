@@ -13,11 +13,21 @@ generated_model_file="${devcontainer_dir}/.mcp.env.deepseek-model"
 temporary_env_file=""
 temporary_key_file=""
 temporary_model_file=""
+lock_directory="${devcontainer_dir}/.mcp.env.lock"
+lock_held=0
 readonly deepseek_model="deepseek-coding-plan/deepseek-flash"
 
 fail() {
     printf '[devcontainer:mcp] ERROR: %s\n' "$*" >&2
     exit 1
+}
+
+release_publish_lock() {
+    if [ "${lock_held}" = "1" ]; then
+        rm -f -- "${lock_directory}/owner.pid"
+        rmdir -- "${lock_directory}" 2>/dev/null || true
+        lock_held=0
+    fi
 }
 
 cleanup_temporary_file() {
@@ -26,6 +36,40 @@ cleanup_temporary_file() {
         if [ -n "${path}" ] && [ -f "${path}" ]; then
             rm -f -- "${path}"
         fi
+    done
+    release_publish_lock
+}
+
+acquire_publish_lock() {
+    local attempts=0 owner
+    while true; do
+        if [ -L "${lock_directory}" ]; then
+            fail "Refusing to use a symlinked .devcontainer/.mcp.env.lock."
+        fi
+        if [ -e "${lock_directory}" ] && [ ! -d "${lock_directory}" ]; then
+            fail ".devcontainer/.mcp.env.lock must be a directory."
+        fi
+        if mkdir -- "${lock_directory}" 2>/dev/null; then
+            lock_held=1
+            printf '%s\n' "$$" >"${lock_directory}/owner.pid"
+            return
+        fi
+        if [ -d "${lock_directory}" ] && [ ! -L "${lock_directory}" ]; then
+            owner=""
+            if [ -f "${lock_directory}/owner.pid" ] && [ ! -L "${lock_directory}/owner.pid" ]; then
+                read -r owner <"${lock_directory}/owner.pid" || true
+            fi
+            if [ -n "${owner}" ] && ! kill -0 "${owner}" 2>/dev/null; then
+                rm -f -- "${lock_directory}/owner.pid"
+                rmdir -- "${lock_directory}" 2>/dev/null || true
+                continue
+            fi
+        fi
+        attempts=$((attempts + 1))
+        if [ "${attempts}" -ge 300 ]; then
+            fail "Timed out waiting for another MCP credential preflight to finish."
+        fi
+        sleep 0.1
     done
 }
 
@@ -60,6 +104,7 @@ unset generated_name generated_path
 # ready. A failed preflight stops the current launch without changing them.
 [ ! -L "${env_file}" ] \
     || fail "Refusing to read a symlinked .env.local."
+acquire_publish_lock
 
 # A WSL distro can have both Windows and Linux filesystems. Select the
 # permission mechanism by the workspace mount, not simply by the host OS.
@@ -175,5 +220,6 @@ else
     [ ! -e "${temporary_model_file}" ] && [ -f "${generated_model_file}" ] \
         || fail "Atomic replacement did not create the OpenCode DeepSeek model file."
 fi
+release_publish_lock
 trap - EXIT
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'

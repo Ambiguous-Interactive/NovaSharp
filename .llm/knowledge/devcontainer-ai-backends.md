@@ -60,10 +60,11 @@
   OpenCode files. OpenCode reads those files with `{file:...}` substitution, so
   the DeepSeek key never enters the container-wide process environment.
   The workspace-relative host hook uses native Windows ACLs on Windows drives
-  and mode `0600` on POSIX storage. It atomically publishes after validation so a concurrent launch
-  can open the previous files. A failed preflight stops that launch. A missing
-  source publishes empty files, allowing credential-free devcontainer startup
-  without selecting the DeepSeek model.
+  and mode `0600` on POSIX storage. It serializes concurrent preflights with a
+  workspace lock and atomically replaces the files after validation so a
+  launch can open the previous snapshot. A failed preflight stops that launch.
+  A missing source publishes empty files, allowing credential-free
+  devcontainer startup without selecting the DeepSeek model.
 - **Fact:** The GitHub server sends `X-MCP-Readonly: true` in every frontend.
   The Vision wrapper maps only the required Z.ai alias and scrubs the canonical
   Z.ai key, GitHub token, and ambient DeepSeek Coding Plan key before executing
