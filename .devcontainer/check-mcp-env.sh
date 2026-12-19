@@ -38,6 +38,12 @@ backup_opencode_file=""
 legacy_deepseek_backup=""
 legacy_model_backup=""
 source_snapshot_file=""
+# An exported previous_* variable in the invoking environment would keep its
+# export attribute through assignment and leak the assigned credential to
+# child utilities such as mktemp and chmod, so drop any inherited copies
+# before either platform's flow assigns tokens to them.
+unset previous_github previous_zai previous_deepseek \
+    windows_previous_github windows_previous_zai windows_previous_deepseek
 commit_active=0
 had_env_file=0
 had_opencode_file=0
