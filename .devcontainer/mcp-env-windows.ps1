@@ -108,10 +108,19 @@ function New-PrivatePayloadFile([byte[]] $Bytes, [string] $Directory, [string] $
         Assert-PrivateAcl ([IO.File]::GetAccessControl($path))
         return $path
     } catch {
-        # Never leak a half-written private file that the caller never recorded.
-        if ($null -ne $stream) { try { $stream.Dispose() } catch [ObjectDisposedException] { } }
-        if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
-        throw
+        # Never leak a half-written private file that the caller never recorded,
+        # and never mask the original failure with a cleanup error.
+        $originalError = $_
+        if ($null -ne $stream) {
+            try { $stream.Dispose() } catch { }
+            $stream = $null
+        }
+        try {
+            if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+        } catch {
+            [Console]::Error.WriteLine("Could not remove the incomplete private file at $path")
+        }
+        throw $originalError
     }
 }
 
@@ -195,15 +204,9 @@ Invoke-WithCredentialLock {
         foreach ($target in $targets) {
             $null = Test-RegularPath $target.Destination $false
         }
-        foreach ($target in $targets) {
-            $target.Temporary = New-PrivatePayloadFile $target.Payload $target.Directory $target.TempPrefix
-            if (Test-RegularPath $target.Destination $false) {
-                $target.HadExisting = $true
-                $target.Backup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($target.Destination)) $target.Directory $target.BackupPrefix
-            }
-        }
-        # Superseded legacy files are removed before anything is committed, so a
-        # removal failure aborts with the previous snapshot untouched.
+        # Superseded legacy files are removed before anything is staged or
+        # committed, so a removal failure aborts with the previous credentials
+        # untouched.
         foreach ($legacyPath in $legacyPaths) {
             if ([IO.Directory]::Exists($legacyPath)) {
                 throw "Unexpected directory at the legacy credential path: $legacyPath"
@@ -211,6 +214,13 @@ Invoke-WithCredentialLock {
             if ([IO.File]::Exists($legacyPath)) {
                 $null = Test-RegularPath $legacyPath $false
                 [IO.File]::Delete($legacyPath)
+            }
+        }
+        foreach ($target in $targets) {
+            $target.Temporary = New-PrivatePayloadFile $target.Payload $target.Directory $target.TempPrefix
+            if (Test-RegularPath $target.Destination $false) {
+                $target.HadExisting = $true
+                $target.Backup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($target.Destination)) $target.Directory $target.BackupPrefix
             }
         }
         for ($index = 0; $index -lt $targets.Count; $index++) {
@@ -224,9 +234,11 @@ Invoke-WithCredentialLock {
     } catch {
         # A failed publish must not leave one new file beside the previous
         # snapshot; restore every replacement this helper already made. A
-        # restore that fails keeps its private backup on disk and is reported,
-        # so the operator can still recover the previous file.
-        $retainedBackups = @()
+        # restore that fails keeps its private backup on disk (or, without a
+        # backup, leaves the destination in place) and is reported, so the
+        # operator can still recover.
+        $originalError = $_
+        $retainedPaths = @()
         foreach ($target in $targets) {
             if (-not $target.Published) { continue }
             try {
@@ -238,24 +250,32 @@ Invoke-WithCredentialLock {
                     [IO.File]::Delete($target.Destination)
                 }
                 $target.Published = $false
-            } catch [Exception] {
+            } catch {
                 if ($target.Backup -and [IO.File]::Exists($target.Backup)) {
-                    $retainedBackups += $target.Backup
                     # Keep the recovery copy on disk; the finally block only
                     # removes backups that this loop did not retain.
                     $target.Backup = $null
+                    $retainedPaths += "backup $([IO.Path]::GetFileName($target.Backup)) for $([IO.Path]::GetFileName($target.Destination))"
+                } else {
+                    $retainedPaths += "published $([IO.Path]::GetFileName($target.Destination))"
                 }
             }
         }
-        foreach ($retainedBackup in $retainedBackups) {
+        foreach ($retainedPath in $retainedPaths) {
             [Console]::Error.WriteLine(
-                "Could not restore the previous credential snapshot; it remains at $retainedBackup")
+                "Could not roll back the previous credential snapshot; it remains as $retainedPath")
         }
-        throw
+        throw $originalError
     } finally {
         foreach ($target in $targets) {
             foreach ($path in @($target.Temporary, $target.Backup)) {
-                if ($path -and [IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+                if (-not $path -or -not [IO.File]::Exists($path)) { continue }
+                try {
+                    [IO.File]::Delete($path)
+                } catch {
+                    [Console]::Error.WriteLine(
+                        "Could not remove the staged credential file at $path")
+                }
             }
         }
     }

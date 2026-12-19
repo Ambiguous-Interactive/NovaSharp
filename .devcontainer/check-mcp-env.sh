@@ -60,7 +60,9 @@ restore_publication() {
     fi
     commit_active=0
     if [ -e "${temporary_opencode_file}" ]; then
-        rm -f -- "${temporary_opencode_file}"
+        rm -f -- "${temporary_opencode_file}" \
+            || printf '[devcontainer:mcp] ERROR: Could not remove the staged OpenCode override at %s.\n' \
+                "${temporary_opencode_file#"${workspace_dir}/"}" >&2
     elif [ "${had_opencode_file}" = "1" ] && [ -e "${backup_opencode_file}" ]; then
         if mv -f "${backup_opencode_file}" "${generated_opencode_file}" 2>/dev/null \
             && [ -f "${generated_opencode_file}" ] && [ ! -e "${backup_opencode_file}" ]; then
@@ -75,7 +77,9 @@ restore_publication() {
             || printf '[devcontainer:mcp] ERROR: Could not remove the partially published OpenCode credential override.\n' >&2
     fi
     if [ -e "${temporary_env_file}" ]; then
-        rm -f -- "${temporary_env_file}"
+        rm -f -- "${temporary_env_file}" \
+            || printf '[devcontainer:mcp] ERROR: Could not remove the staged MCP environment at %s.\n' \
+                "${temporary_env_file#"${workspace_dir}/"}" >&2
     elif [ "${had_env_file}" = "1" ] && [ -e "${backup_env_file}" ]; then
         if mv -f "${backup_env_file}" "${generated_env_file}" 2>/dev/null \
             && [ -f "${generated_env_file}" ] && [ ! -e "${backup_env_file}" ]; then
@@ -99,7 +103,9 @@ finish() {
     for path in "${temporary_env_file}" "${temporary_opencode_file}" \
         "${backup_env_file}" "${backup_opencode_file}"; do
         if [ -n "${path}" ] && [ -f "${path}" ]; then
-            rm -f -- "${path}"
+            rm -f -- "${path}" \
+                || printf '[devcontainer:mcp] ERROR: Could not remove the staged credential file at %s.\n' \
+                    "${path#"${workspace_dir}/"}" >&2
         fi
     done
     lock_held=0
@@ -128,7 +134,17 @@ protect_posix_file() {
 # kernel releases when its holder exits. There is no PID-file recovery step, so
 # two preflights can never tear down each other's live lock. When flock is
 # unavailable, a helper acquires the lock and re-executes this script with the
-# --novasharp-lock-fd sentinel argument; nothing else may claim the lock.
+# --novasharp-lock-fd sentinel arguments; nothing else may claim the lock.
+assert_single_linked_lock() {
+    local path="$1" stat_option link_format
+    case "${OSTYPE}" in
+        darwin*|*bsd*) stat_option=-f; link_format=%l ;;
+        *) stat_option=-c; link_format=%h ;;
+    esac
+    [ "$(stat "${stat_option}" "${link_format}" "${path}")" = 1 ] \
+        || fail "Refusing to use a multiply-linked .devcontainer/.mcp.env.lock."
+}
+
 acquire_publish_lock() {
     [ ! -L "${lock_file}" ] || fail "Refusing to use a symlinked .devcontainer/.mcp.env.lock."
     if [ -e "${lock_file}" ] && [ ! -f "${lock_file}" ]; then
@@ -151,6 +167,8 @@ descriptor_stat = os.fstat(descriptor)
 lock_stat = os.stat(lock_path)
 if (descriptor_stat.st_dev, descriptor_stat.st_ino) != (lock_stat.st_dev, lock_stat.st_ino):
     raise SystemExit("descriptor does not reference the publish lock")
+if lock_stat.st_nlink != 1 or descriptor_stat.st_nlink != 1:
+    raise SystemExit("publish lock is multiply linked")
 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
 PY
                 ;;
@@ -180,6 +198,7 @@ flock($handle, LOCK_EX | LOCK_NB) or exit 1;
     fi
     if command -v flock >/dev/null 2>&1; then
         exec 9>>"${lock_file}" || fail "Could not open the MCP credential publish lock."
+        assert_single_linked_lock "${lock_file}"
         chmod 600 "${lock_file}" 2>/dev/null || true
         if ! flock -w 30 9; then
             { exec 9>&-; } 2>/dev/null || true
@@ -208,8 +227,12 @@ except OSError as error:
     )
     raise SystemExit(1)
 try:
-    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+    descriptor_stat = os.fstat(descriptor)
+    if not stat.S_ISREG(descriptor_stat.st_mode):
         sys.stderr.write("[devcontainer:mcp] ERROR: .devcontainer/.mcp.env.lock must be a regular file.\n")
+        raise SystemExit(1)
+    if descriptor_stat.st_nlink != 1:
+        sys.stderr.write("[devcontainer:mcp] ERROR: Refusing to use a multiply-linked .devcontainer/.mcp.env.lock.\n")
         raise SystemExit(1)
     os.fchmod(descriptor, 0o600)
     while True:
@@ -248,8 +271,11 @@ my $deadline = time() + 30;
 my $open_flags = O_RDWR | O_CREAT | (defined &O_NOFOLLOW ? O_NOFOLLOW : 0);
 sysopen(my $handle, $lock_path, $open_flags, 0600)
     or die "[devcontainer:mcp] ERROR: Could not open the MCP credential publish lock: $!\n";
+my ($descriptor_stat_dev, $descriptor_stat_ino, $descriptor_stat_nlink) = (stat $handle)[0, 1, 3];
 -f $handle
     or die "[devcontainer:mcp] ERROR: .devcontainer/.mcp.env.lock must be a regular file.\n";
+$descriptor_stat_nlink == 1
+    or die "[devcontainer:mcp] ERROR: Refusing to use a multiply-linked .devcontainer/.mcp.env.lock.\n";
 chmod 0600, $handle;
 while (1) {
     last if flock($handle, LOCK_EX | LOCK_NB);
@@ -266,14 +292,20 @@ exec {"bash"} "bash", $script_path, "--novasharp-lock-fd=" . fileno($handle), "-
     fail "Publishing MCP credentials needs flock, python3, or perl for the workspace lock."
 }
 
-# Only this preflight may replace the overlay: it must carry the
-# `x-novasharp-preflight` marker or be the empty object this preflight writes.
-# Overlays generated before the marker existed must be moved or removed by hand
-# once; the error below explains that migration step.
+# Only this preflight may replace the overlay: it must be the empty object this
+# preflight writes, or start with exactly the two generated lines that carry
+# the `x-novasharp-preflight` marker as the first top-level property. Any other
+# file (including a user file that merely mentions the marker, or overlays
+# generated before the marker existed) aborts the preflight with a
+# move-or-remove remediation.
 assert_opencode_config_is_managed() {
     [ -e "${generated_opencode_file}" ] || return 0
-    if grep -Fq '"x-novasharp-preflight"' "${generated_opencode_file}" \
-        || [ "$(sed -e 's/[[:space:]]//g' "${generated_opencode_file}")" = "{}" ]; then
+    local normalized_prefix
+    normalized_prefix="$(sed -n '1,2p' "${generated_opencode_file}" | sed -e 's/[[:space:]]//g' | tr -d '\n')"
+    if [ "${normalized_prefix}" = "{}" ]; then
+        return 0
+    fi
+    if [ "${normalized_prefix}" = '{"x-novasharp-preflight":true,' ]; then
         return 0
     fi
     fail "Existing .opencode/opencode.json is not generated by this preflight; move or remove it (older preflights generated it without the marker) so the credential overlay can be published."
@@ -361,6 +393,14 @@ fi
 
 assert_opencode_config_is_managed
 
+# Superseded legacy files are removed before anything is staged or committed,
+# so a removal failure aborts with the previous credentials untouched.
+for legacy_path in "${devcontainer_dir}/.mcp.env.deepseek" \
+    "${devcontainer_dir}/.mcp.env.deepseek-model"; do
+    rm -f -- "${legacy_path}" 2>/dev/null \
+        || fail "Could not remove the superseded $(printf '%s' "${legacy_path#"${workspace_dir}/"}"); no credentials were changed."
+done
+
 # Docker injects .mcp.env into every container process, so only credentials
 # that process-wide consumers require belong there.
 write_filtered_env() {
@@ -432,13 +472,6 @@ else
             || fail "Could not stage the previous OpenCode credential override."
         chmod 600 "${backup_opencode_file}"
     fi
-    # Superseded legacy files are removed before anything is committed, so a
-    # removal failure aborts with the previous snapshot untouched.
-    for legacy_path in "${devcontainer_dir}/.mcp.env.deepseek" \
-        "${devcontainer_dir}/.mcp.env.deepseek-model"; do
-        rm -f -- "${legacy_path}" 2>/dev/null \
-            || fail "Could not remove the superseded $(printf '%s' "${legacy_path#"${workspace_dir}/"}"); no credentials were changed."
-    done
     commit_active=1
     mv -f "${temporary_env_file}" "${generated_env_file}" \
         || fail "Could not publish the filtered MCP environment file."
@@ -449,7 +482,8 @@ else
     [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
         || fail "Atomic replacement did not create the OpenCode credential override."
     commit_active=0
-    rm -f -- "${backup_env_file:-}" "${backup_opencode_file:-}" 2>/dev/null || true
+    rm -f -- "${backup_env_file:-}" "${backup_opencode_file:-}" 2>/dev/null \
+        || printf '[devcontainer:mcp] ERROR: Could not remove the staged credential backups.\n' >&2
     temporary_env_file=""
     temporary_opencode_file=""
     backup_env_file=""

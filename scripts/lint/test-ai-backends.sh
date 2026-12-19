@@ -523,7 +523,8 @@ PY
 [ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" ] \
     || fail "A missing .env.local must remove the stale legacy DeepSeek key file"
 [ ! -e "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" ] \
-    || fail "A missing .env.local must remove the stale legacy DeepSeek model file"[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
+    || fail "A missing .env.local must remove the stale legacy DeepSeek model file"
+[ "$(stat -c '%a' "${preflight_workspace}/.devcontainer/.mcp.env")" = "600" ] \
     || fail "Empty MCP environment permissions are not 600"
 [ "$(stat -c '%a' "${preflight_workspace}/.opencode/opencode.json")" = "600" ] \
     || fail "Empty OpenCode override permissions are not 600"
@@ -627,7 +628,9 @@ rm -f -- "${preflight_workspace}/.env.local"
 # including one that merely mentions the DeepSeek provider without the marker.
 for user_overlay in \
     '{"providers": {"zai-coding-plan": {"settings": {"timeout": 1}}}}' \
-    '{"providers": {"deepseek-coding-plan": {"settings": {"baseURL": "https://example.invalid/v1"}}}, "instructions": ["AGENTS.md"]}'; do
+    '{"providers": {"deepseek-coding-plan": {"settings": {"baseURL": "https://example.invalid/v1"}}}, "instructions": ["AGENTS.md"]}' \
+    '{"instructions": ["x-novasharp-preflight"]}' \
+    '{"providers": {"x-novasharp-preflight": true}}'; do
     printf '%s\n' "${user_overlay}" >"${preflight_workspace}/.opencode/opencode.json"
     printf '%s\n' "${user_overlay}" >"${test_root}/user-opencode.json"
     printf 'ZAI_API_KEY=zai-test\n' >"${preflight_workspace}/.env.local"
