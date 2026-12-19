@@ -4,13 +4,21 @@
 set +x
 set -euo pipefail
 
-# The Python and Perl lock fallbacks re-execute this script with a sentinel
-# argument identifying the locked descriptor. An ambient environment variable
-# must never be treated as proof of lock ownership.
+# The Python and Perl lock fallbacks re-execute this script with sentinel
+# arguments identifying the locked descriptor and the tool that verified it.
+# An ambient environment variable must never be treated as proof of lock
+# ownership, and the descriptor itself is re-verified against the lock file.
 inherited_lock_fd=""
+inherited_lock_via=""
 case "${1:-}" in
     --novasharp-lock-fd=*)
         inherited_lock_fd="${1#--novasharp-lock-fd=}"
+        shift
+        ;;
+esac
+case "${1:-}" in
+    --novasharp-lock-via=*)
+        inherited_lock_via="${1#--novasharp-lock-via=}"
         shift
         ;;
 esac
@@ -127,6 +135,46 @@ acquire_publish_lock() {
         fail ".devcontainer/.mcp.env.lock must be a regular file."
     fi
     if [ -n "${inherited_lock_fd}" ]; then
+        case "${inherited_lock_via}:${OSTYPE}" in
+            python3:*)
+                python3 - "${inherited_lock_fd}" "${lock_file}" <<'PY' \
+    || fail "The inherited MCP publish lock descriptor does not hold the workspace lock."
+import errno
+import fcntl
+import os
+import stat
+import sys
+
+descriptor = int(sys.argv[1])
+lock_path = sys.argv[2]
+descriptor_stat = os.fstat(descriptor)
+lock_stat = os.stat(lock_path)
+if (descriptor_stat.st_dev, descriptor_stat.st_ino) != (lock_stat.st_dev, lock_stat.st_ino):
+    raise SystemExit("descriptor does not reference the publish lock")
+fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+PY
+                ;;
+            perl:*)
+                perl -e '
+use strict;
+use warnings;
+use Fcntl qw(:flock);
+my ($descriptor, $lock_path) = @ARGV;
+open(my $handle, "<&=", $descriptor)
+    or exit 1;
+my @descriptor_stat = stat $handle;
+my @lock_stat = stat $lock_path;
+exit 1 unless @descriptor_stat && @lock_stat
+    && $descriptor_stat[0] == $lock_stat[0]
+    && $descriptor_stat[1] == $lock_stat[1];
+flock($handle, LOCK_EX | LOCK_NB) or exit 1;
+' "${inherited_lock_fd}" "${lock_file}" \
+    || fail "The inherited MCP publish lock descriptor does not hold the workspace lock."
+                ;;
+            *)
+                fail "The MCP publish lock descriptor is missing its verification tool."
+                ;;
+        esac
         lock_held=1
         return
     fi
@@ -182,6 +230,7 @@ try:
         "bash",
         os.path.abspath(script_path),
         f"--novasharp-lock-fd={descriptor}",
+        "--novasharp-lock-via=python3",
         *arguments,
     ])
 finally:
@@ -210,7 +259,7 @@ while (1) {
 }
 fcntl($handle, F_SETFD, 0)
     or die "[devcontainer:mcp] ERROR: Could not inherit the MCP credential publish lock: $!\n";
-exec {"bash"} "bash", $script_path, "--novasharp-lock-fd=" . fileno($handle), @arguments
+exec {"bash"} "bash", $script_path, "--novasharp-lock-fd=" . fileno($handle), "--novasharp-lock-via=perl", @arguments
     or die "[devcontainer:mcp] ERROR: Could not resume the MCP credential preflight: $!\n";
 ' "${lock_file}" "${BASH_SOURCE[0]}" "$@"
     fi

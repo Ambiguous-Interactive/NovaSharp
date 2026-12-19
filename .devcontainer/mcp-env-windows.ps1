@@ -127,9 +127,10 @@ function Assert-PublishedPrivateFile([string] $Destination) {
 }
 
 if ($Action -eq 'Protect') {
+    # The OpenCode overlay may be a user-authored file this preflight will
+    # reject; never change its ACL before the ownership check in Bash decides.
     Invoke-WithCredentialLock {
         Protect-ExistingFile $envDestination
-        Protect-ExistingFile $opencodeDestination
         Protect-ExistingFile ([IO.Path]::Combine($Workspace, '.env.local'))
     }
     return

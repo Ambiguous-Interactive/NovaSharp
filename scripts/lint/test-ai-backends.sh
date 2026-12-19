@@ -718,6 +718,29 @@ printf 'ZAI_API_KEY=ambient-lock-zai\n' >"${ambient_workspace}/.env.local"
 NOVASHARP_MCP_LOCK_FD=999 bash "${mcp_env_check}" "${ambient_workspace}"
 grep -Fxq 'ZAI_API_KEY=ambient-lock-zai' "${ambient_workspace}/.devcontainer/.mcp.env" \
     || fail "an inherited lock-descriptor variable bypassed the publish lock"
+
+# A forged sentinel must not stand in for the kernel lock either.
+sentinel_workspace="${test_root}/sentinel-lock workspace"
+mkdir -p "${sentinel_workspace}/.devcontainer" "${sentinel_workspace}/.opencode"
+cp "${mcp_env_check}" "${sentinel_workspace}/.devcontainer/"
+printf 'ZAI_API_KEY=sentinel-lock-zai\n' >"${sentinel_workspace}/.env.local"
+if bash "${mcp_env_check}" --novasharp-lock-fd=999 --novasharp-lock-via=python3 \
+    "${sentinel_workspace}" >"${test_root}/preflight-sentinel-fd.log" 2>&1; then
+    fail "a closed sentinel lock descriptor unlocked the preflight"
+fi
+grep -Fq 'does not hold the workspace lock' "${test_root}/preflight-sentinel-fd.log" \
+    || fail "a closed sentinel lock descriptor lacked an actionable diagnostic"
+if { exec 9>"${sentinel_workspace}/.env.local"; } 2>/dev/null; then
+    if bash "${mcp_env_check}" --novasharp-lock-fd=9 --novasharp-lock-via=python3 \
+        "${sentinel_workspace}" >"${test_root}/preflight-sentinel-mismatch.log" 2>&1; then
+        fail "a sentinel descriptor for a different file unlocked the preflight"
+    fi
+    grep -Fq 'does not hold the workspace lock' "${test_root}/preflight-sentinel-mismatch.log" \
+        || fail "a mismatched sentinel descriptor lacked an actionable diagnostic"
+    exec 9>&- 2>/dev/null || true
+else
+    fail "the sentinel test could not open a mismatched descriptor"
+fi
 source_symlink_target="${test_root}/source-credentials"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
     >"${source_symlink_target}"
