@@ -299,12 +299,15 @@ and Z.ai credentials, plus the ignored private OpenCode overlay carrying the
 DeepSeek gateway key and conditional default model, as one transactional
 snapshot: concurrent preflights serialize on an OS-backed lock, and a failed or
 signal-terminated publication restores the previous snapshot instead of leaving
-a model selected without its key (a forced `SIGKILL` can leave one mixed pair
-on disk, and the next launch's preflight republishes both files from the
-validated source before the container starts). Run one devcontainer launch per
-checkout at a time: concurrent launches with different `.env.local` contents
-have an inherent reader race, because Docker consumes the shared env file after
-its own preflight. The preflight restricts all
+a model selected without its key. On Windows, a signal that arrives during the
+helper's atomic publication is honored after it finishes, so the launch fails
+against whichever coherent snapshot the helper produced (a forced `SIGKILL` or
+a concurrent launch with different `.env.local` contents can leave a coherent
+but not newest snapshot on disk; the next launch's preflight republishes both
+files from the validated source before the container starts). Run one
+devcontainer launch per checkout at a time: concurrent launches with different
+`.env.local` contents have an inherent reader race, because Docker consumes the
+shared env file after its own preflight. The preflight restricts all
 generated files and
 the source file with an owner-only Windows ACL on Windows drives and mode
 `0600` on POSIX filesystems. Each credential is optional.
