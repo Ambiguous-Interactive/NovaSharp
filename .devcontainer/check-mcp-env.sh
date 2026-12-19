@@ -457,6 +457,42 @@ read_env_local_credentials() {
     fi
 }
 
+# Docker injects .mcp.env into every container process, so only credentials
+# that process-wide consumers require belong there.
+write_filtered_env() {
+    if [ -n "${github_token}" ]; then
+        printf 'GITHUB_PERSONAL_ACCESS_TOKEN=%s\n' "${github_token}"
+    fi
+    if [ -n "${zai_token}" ]; then
+        printf 'ZAI_API_KEY=%s\n' "${zai_token}"
+    fi
+}
+
+# OpenCode replaces a provider's `settings` object when an overlay defines it,
+# so the private overlay repeats the tracked endpoint settings next to the key.
+# Publishing the key and the conditional default model as one snapshot means
+# OpenCode can never select the DeepSeek model without its credential, and an
+# empty overlay leaves the user's global default model untouched.
+write_opencode_config() {
+    if [ -n "${deepseek_token}" ]; then
+        printf '{\n'
+        printf '  "x-novasharp-preflight": true,\n'
+        printf '  "model": "%s",\n' "${deepseek_model}"
+        printf '  "providers": {\n'
+        printf '    "deepseek-coding-plan": {\n'
+        printf '      "settings": {\n'
+        printf '        "baseURL": "https://api.deepseekv4pro.com/v1",\n'
+        printf '        "headerTimeout": 600000,\n'
+        printf '        "apiKey": "%s"\n' "${deepseek_token}"
+        printf '      }\n'
+        printf '    }\n'
+        printf '  }\n'
+        printf '}\n'
+    else
+        printf '{}\n'
+    fi
+}
+
 if [ -n "${windows_path_tool}" ]; then
     # The named mutex only covers publication, so re-read the source around the
     # publish: a snapshot is accepted only when the source tokens are unchanged
@@ -517,43 +553,6 @@ else
 fi
 
 assert_opencode_config_is_managed
-
-# Docker injects .mcp.env into every container process, so only credentials
-# that process-wide consumers require belong there.
-write_filtered_env() {
-    if [ -n "${github_token}" ]; then
-        printf 'GITHUB_PERSONAL_ACCESS_TOKEN=%s\n' "${github_token}"
-    fi
-    if [ -n "${zai_token}" ]; then
-        printf 'ZAI_API_KEY=%s\n' "${zai_token}"
-    fi
-}
-
-# OpenCode replaces a provider's `settings` object when an overlay defines it,
-# so the private overlay repeats the tracked endpoint settings next to the key.
-# Publishing the key and the conditional default model as one snapshot means
-# OpenCode can never select the DeepSeek model without its credential, and an
-# empty overlay leaves the user's global default model untouched.
-write_opencode_config() {
-    if [ -n "${deepseek_token}" ]; then
-        printf '{\n'
-        printf '  "x-novasharp-preflight": true,\n'
-        printf '  "model": "%s",\n' "${deepseek_model}"
-        printf '  "providers": {\n'
-        printf '    "deepseek-coding-plan": {\n'
-        printf '      "settings": {\n'
-        printf '        "baseURL": "https://api.deepseekv4pro.com/v1",\n'
-        printf '        "headerTimeout": 600000,\n'
-        printf '        "apiKey": "%s"\n' "${deepseek_token}"
-        printf '      }\n'
-        printf '    }\n'
-        printf '  }\n'
-        printf '}\n'
-    else
-        printf '{}\n'
-    fi
-}
-
 
 if [ -z "${windows_path_tool}" ]; then
     # POSIX publication. The Windows flow above already committed or rolled
