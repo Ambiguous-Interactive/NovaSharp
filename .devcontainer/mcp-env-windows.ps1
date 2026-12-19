@@ -213,9 +213,17 @@ Invoke-WithCredentialLock {
             }
             if ([IO.File]::Exists($legacyPath)) {
                 $null = Test-RegularPath $legacyPath $false
-                $legacyBackup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($legacyPath)) $directory '.mcp.env.legacy'
+                $legacyEntry = @{
+                    Original = $legacyPath
+                    Backup = New-PrivatePayloadFile ([IO.File]::ReadAllBytes($legacyPath)) $directory '.mcp.env.legacy'
+                    Retained = $false
+                    Removed = $false
+                }
+                $legacyTargets += $legacyEntry
+                # Register the backup before deleting the original so an
+                # interrupted removal cannot leak the private copy.
                 [IO.File]::Delete($legacyPath)
-                $legacyTargets += @{ Original = $legacyPath; Backup = $legacyBackup; Retained = $false }
+                $legacyEntry.Removed = $true
             }
         }
         foreach ($target in $targets) {
@@ -252,6 +260,7 @@ Invoke-WithCredentialLock {
         $originalError = $_
         $retainedPaths = @()
         foreach ($legacy in $legacyTargets) {
+            if ($legacy.Retained -or -not $legacy.Removed) { continue }
             if (-not [IO.File]::Exists($legacy.Backup)) { continue }
             try {
                 Rename-PrivateFile $legacy.Backup $legacy.Original
@@ -275,9 +284,10 @@ Invoke-WithCredentialLock {
             } catch {
                 if ($target.Backup -and [IO.File]::Exists($target.Backup)) {
                     # Keep the recovery copy on disk; the finally block only
-                    # removes backups that this loop did not retain.
-                    $target.Backup = $null
+                    # removes backups that this loop did not retain. Name the
+                    # file before the cleanup field is cleared.
                     $retainedPaths += "backup $([IO.Path]::GetFileName($target.Backup)) for $([IO.Path]::GetFileName($target.Destination))"
+                    $target.Backup = $null
                 } else {
                     $retainedPaths += "published $([IO.Path]::GetFileName($target.Destination))"
                 }

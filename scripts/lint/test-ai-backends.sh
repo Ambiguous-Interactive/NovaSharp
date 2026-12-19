@@ -733,17 +733,13 @@ if bash "${mcp_env_check}" --novasharp-lock-fd=999 --novasharp-lock-via=python3 
 fi
 grep -Fq 'does not hold the workspace lock' "${test_root}/preflight-sentinel-fd.log" \
     || fail "a closed sentinel lock descriptor lacked an actionable diagnostic"
-if { exec 9>"${sentinel_workspace}/.env.local"; } 2>/dev/null; then
-    if bash "${mcp_env_check}" --novasharp-lock-fd=9 --novasharp-lock-via=python3 \
-        "${sentinel_workspace}" >"${test_root}/preflight-sentinel-mismatch.log" 2>&1; then
-        fail "a sentinel descriptor for a different file unlocked the preflight"
-    fi
-    grep -Fq 'does not hold the workspace lock' "${test_root}/preflight-sentinel-mismatch.log" \
-        || fail "a mismatched sentinel descriptor lacked an actionable diagnostic"
-    exec 9>&- 2>/dev/null || true
-else
-    fail "the sentinel test could not open a mismatched descriptor"
+if bash -c 'exec 9>"$1"; exec bash "$2" --novasharp-lock-fd=9 --novasharp-lock-via=python3 "$3"' \
+    inner "${sentinel_workspace}/.env.local" "${mcp_env_check}" "${sentinel_workspace}" \
+    >"${test_root}/preflight-sentinel-mismatch.log" 2>&1; then
+    fail "a sentinel descriptor for a different file unlocked the preflight"
 fi
+grep -Fq 'does not hold the workspace lock' "${test_root}/preflight-sentinel-mismatch.log" \
+    || fail "a mismatched sentinel descriptor lacked an actionable diagnostic"
 source_symlink_target="${test_root}/source-credentials"
 printf 'GITHUB_PERSONAL_ACCESS_TOKEN=github-test\nZAI_API_KEY=zai-test\n' \
     >"${source_symlink_target}"
@@ -955,6 +951,57 @@ fi
 grep -Fq 'contains a NUL byte' "${test_root}/preflight-nul.log" \
     || fail "NUL rejection did not explain the problem"
 assert_snapshot_preserved "NUL rejection"
+rm -f -- "${preflight_workspace}/.env.local"
+
+# An interrupt during legacy removal must put the staged copies back via the
+# armed rollback even though no new output was published yet.
+printf 'legacy-deepseek-again' >"${preflight_workspace}/.devcontainer/.mcp.env.deepseek"
+printf 'legacy-model-again' >"${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model"
+printf 'GITHUB_PERSONAL_ACCESS_TOKEN=rotated-github\nZAI_API_KEY=rotated-zai\nDEEPSEEK_CODING_PLAN_API_KEY=rotated-deepseek\n' \
+    >"${preflight_workspace}/.env.local"
+chmod 644 "${preflight_workspace}/.env.local"
+legacy_signal_marker="${test_root}/legacy-rm-signal"
+: >"${legacy_signal_marker}"
+# Forward mv normally so the rollback can actually put the staged copies back;
+# the injected fault is the signal during legacy removal, not a broken rename.
+cat >"${preflight_bin}/mv" <<'STUB'
+#!/usr/bin/env bash
+/bin/mv "$@"
+STUB
+chmod 755 "${preflight_bin}/mv"
+cat >"${preflight_bin}/rm" <<'STUB'
+#!/usr/bin/env bash
+/bin/rm "$@"
+rm_status=$?
+for arg in "$@"; do
+    case "${arg}" in
+        */.mcp.env.deepseek-model)
+            if [ -e "${NOVA_TEST_LEGACY_SIGNAL_FILE:-}" ]; then
+                rm -f -- "${NOVA_TEST_LEGACY_SIGNAL_FILE}"
+                kill -TERM "${PPID}"
+            fi
+            ;;
+    esac
+done
+exit "${rm_status}"
+STUB
+chmod 755 "${preflight_bin}/rm"
+if PATH="${preflight_bin}:${PATH}" \
+    NOVA_TEST_LEGACY_SIGNAL_FILE="${legacy_signal_marker}" \
+    bash "${mcp_env_check}" "${preflight_workspace}" \
+    >"${test_root}/preflight-legacy-signal.log" 2>&1; then
+    fail "MCP credential preflight reported success after legacy-removal termination"
+fi
+[ ! -e "${legacy_signal_marker}" ] \
+    || fail "the legacy-removal signal test did not fire"
+grep -Fxq 'legacy-deepseek-again' \
+    "${preflight_workspace}/.devcontainer/.mcp.env.deepseek" \
+    || fail "legacy-removal termination lost the staged DeepSeek copy"
+grep -Fxq 'legacy-model-again' \
+    "${preflight_workspace}/.devcontainer/.mcp.env.deepseek-model" \
+    || fail "legacy-removal termination lost the staged model copy"
+assert_snapshot_preserved "legacy-removal termination"
+assert_no_staged_files "legacy-removal termination"
 rm -f -- "${preflight_workspace}/.env.local"
 
 symlink_target="${test_root}/must-not-overwrite"

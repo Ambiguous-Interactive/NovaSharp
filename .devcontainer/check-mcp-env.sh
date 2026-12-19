@@ -64,11 +64,13 @@ stage_legacy_copy() {
     fi
     backup="$(mktemp "${devcontainer_dir}/.mcp.env.legacy.XXXXXX")" \
         || fail "Could not stage the superseded $(basename "${legacy_path}")."
+    # Register the path before any credential bytes are copied so an
+    # interrupted cp cannot leave an untracked private copy behind.
+    printf -v "${backup_var}" '%s' "${backup}"
     protect_posix_file "${backup}"
     cp "${legacy_path}" "${backup}" \
         || fail "Could not stage the superseded $(basename "${legacy_path}")."
     chmod 600 "${backup}"
-    printf -v "${backup_var}" '%s' "${backup}"
 }
 
 restore_legacy_files() {
@@ -80,7 +82,8 @@ restore_legacy_files() {
             legacy_deepseek_backup) legacy_path="${devcontainer_dir}/.mcp.env.deepseek" ;;
             legacy_model_backup) legacy_path="${devcontainer_dir}/.mcp.env.deepseek-model" ;;
         esac
-        if mv -f "${backup}" "${legacy_path}" 2>/dev/null; then
+        if mv -f "${backup}" "${legacy_path}" 2>/dev/null \
+            && [ -f "${legacy_path}" ] && [ ! -e "${backup}" ]; then
             printf -v "${backup_var}" '%s' ""
         else
             printf '[devcontainer:mcp] ERROR: Could not restore the superseded legacy file; the previous copy remains at %s.\n' \
@@ -476,10 +479,18 @@ write_opencode_config() {
 
 if [ -n "${windows_path_tool}" ]; then
     # The Windows helper commits both files as one snapshot under an OS named
-    # mutex. Ignore termination signals for the duration so the commit (or its
-    # rollback) always completes; a signal received meanwhile is honored
-    # immediately afterwards, when the snapshot on disk is consistent.
-    trap '' INT TERM HUP
+    # mutex. Defer termination signals for the duration so the commit (or its
+    # rollback) always completes, then honor the first signal afterwards: the
+    # snapshot on disk is consistent whether the helper committed or rolled
+    # back, and a canceled launch is retried by the next start.
+    windows_signal_received=""
+    handle_windows_signal() {
+        [ -n "${windows_signal_received}" ] && return
+        windows_signal_received=$1
+    }
+    trap 'handle_windows_signal 143' TERM
+    trap 'handle_windows_signal 130' INT
+    trap 'handle_windows_signal 129' HUP
     windows_publish_status=0
     { write_filtered_env && printf '\0'; write_opencode_config && printf '\0'; } \
         | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action PublishSnapshot \
@@ -489,6 +500,9 @@ if [ -n "${windows_path_tool}" ]; then
     trap 'exit 129' HUP
     if [ "${windows_publish_status}" -ne 0 ]; then
         fail "Could not publish the private MCP credential snapshot."
+    fi
+    if [ -n "${windows_signal_received}" ]; then
+        exit "${windows_signal_received}"
     fi
 else
     umask 077
@@ -518,16 +532,20 @@ else
             || fail "Could not stage the previous OpenCode credential override."
         chmod 600 "${backup_opencode_file}"
     fi
-    # Remove the superseded legacy files with staged copies, so a publish
-    # failure restores them and the documented after-success removal holds.
+    # Remove the superseded legacy files only after rollback is armed, so an
+    # interrupt or removal failure puts the staged copies back via the exit
+    # trap. Failure restores are safe even when a file was never removed.
     stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek" legacy_deepseek_backup
     stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek-model" legacy_model_backup
-    if ! rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
-        "${devcontainer_dir}/.mcp.env.deepseek-model"; then
-        restore_legacy_files
+    commit_active=1
+    # Keep this a simple command: a signal received during the removal must be
+    # able to run the exit trap before anything else is renamed.
+    legacy_rm_status=0
+    rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
+        "${devcontainer_dir}/.mcp.env.deepseek-model" || legacy_rm_status=$?
+    if [ "${legacy_rm_status}" -ne 0 ]; then
         fail "Could not remove the superseded legacy DeepSeek files; no credentials were changed."
     fi
-    commit_active=1
     mv -f "${temporary_env_file}" "${generated_env_file}" \
         || fail "Could not publish the filtered MCP environment file."
     mv -f "${temporary_opencode_file}" "${generated_opencode_file}" \
@@ -537,15 +555,18 @@ else
     [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
         || fail "Atomic replacement did not create the OpenCode credential override."
     commit_active=0
-    rm -f -- "${backup_env_file:-}" "${backup_opencode_file:-}" \
-        "${legacy_deepseek_backup:-}" "${legacy_model_backup:-}" 2>/dev/null \
-        || printf '[devcontainer:mcp] ERROR: Could not remove the staged credential backups.\n' >&2
+    for backup_var in backup_env_file backup_opencode_file \
+        legacy_deepseek_backup legacy_model_backup; do
+        backup="${!backup_var:-}"
+        [ -n "${backup}" ] && [ -f "${backup}" ] || continue
+        if rm -f -- "${backup}" 2>/dev/null; then
+            printf -v "${backup_var}" '%s' ""
+        fi
+        # A backup that cannot be deleted stays registered; the exit trap
+        # retries it and reports the workspace-relative path on failure.
+    done
     temporary_env_file=""
     temporary_opencode_file=""
-    backup_env_file=""
-    backup_opencode_file=""
-    legacy_deepseek_backup=""
-    legacy_model_backup=""
 fi
 
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'
