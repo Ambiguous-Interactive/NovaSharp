@@ -16,12 +16,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     internal static class TableIteratorsModule
     {
         private static readonly LuaValue PairsFunction = LuaValue.NewCallbackView(
-            static (executionContext, args) => Pairs(executionContext, args),
+            static (ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
+                Pairs(executionContext, args),
             "pairs"
         );
 
         private static readonly LuaValue IpairsFunction = LuaValue.NewCallbackView(
-            static (executionContext, args) => Ipairs(executionContext, args),
+            static (ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
+                Ipairs(executionContext, args),
             "ipairs"
         );
 
@@ -29,14 +31,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             new();
 
         private static readonly LuaValue NormalizeTriple = LuaValue.NewCallback(
-            CallbackFunction.FromArgumentView(static args =>
-                AdjustIteratorResults(args, includeClosingValue: false)
+            CallbackFunction.FromArgumentView(
+                static (in CallbackArgumentsView args) =>
+                    AdjustIteratorResults(args, includeClosingValue: false)
             )
         );
 
         private static readonly LuaValue NormalizeQuadruple = LuaValue.NewCallback(
-            CallbackFunction.FromArgumentView(static args =>
-                AdjustIteratorResults(args, includeClosingValue: true)
+            CallbackFunction.FromArgumentView(
+                static (in CallbackArgumentsView args) =>
+                    AdjustIteratorResults(args, includeClosingValue: true)
             )
         );
 
@@ -107,7 +111,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue Ipairs(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue table = args[0];
@@ -177,7 +181,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue Pairs(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue table = args[0];
@@ -246,7 +250,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue AdjustIteratorResults(
-            CallbackArgumentsView results,
+            in CallbackArgumentsView results,
             bool includeClosingValue
         )
         {
@@ -258,7 +262,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 : LuaValue.NewTuple(iterator, state, control);
         }
 
-        private static LuaValue GetIteratorResult(CallbackArgumentsView results, int index)
+        private static LuaValue GetIteratorResult(in CallbackArgumentsView results, int index)
         {
             return results.TryRawGet(index, translateVoids: true, out LuaValue value)
                 ? value
@@ -299,7 +303,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "next")]
         private static LuaValue Next(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return Next(executionContext, args, allowBorrowedTuple: true);
@@ -307,7 +311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue Next(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             bool allowBorrowedTuple
         )
         {
@@ -359,7 +363,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue NextArray(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue table = args.AsType(0, "!!next_i!!", DataType.Table);

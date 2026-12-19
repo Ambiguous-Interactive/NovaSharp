@@ -71,7 +71,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
         /// <summary>
         /// Callback that exposes the enumerator as a Lua iterator triple.
         /// </summary>
-        private LuaValue LuaIteratorCallback(CallbackArgumentsView args)
+        private LuaValue LuaIteratorCallback(in CallbackArgumentsView args)
         {
             _prev = GetNext(_prev);
             return _prev;
@@ -80,7 +80,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
         /// <summary>
         /// Advances the wrapped enumerator for the exposed MoveNext callback.
         /// </summary>
-        private LuaValue MoveNextCallback(CallbackArgumentsView args)
+        private LuaValue MoveNextCallback(in CallbackArgumentsView args)
         {
             return LuaValue.NewBoolean(_enumerator.MoveNext());
         }
@@ -88,7 +88,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.PredefinedUserData
         /// <summary>
         /// Resets the wrapped enumerator for the exposed Reset callback.
         /// </summary>
-        private LuaValue ResetCallback(CallbackArgumentsView args)
+        private LuaValue ResetCallback(in CallbackArgumentsView args)
         {
             Reset();
             return LuaValue.Nil;

@@ -153,7 +153,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private static uint Reduce(
             LuaCompatibilityVersion version,
             string funcName,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             uint identity,
             Func<uint, uint, uint> accumFunc
         )
@@ -178,7 +178,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("extract")]
         private static LuaValue Extract(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -221,7 +221,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("replace")]
         private static LuaValue Replace(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -315,7 +315,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("arshift")]
         private static LuaValue ArithmeticShift(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -355,7 +355,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("rshift")]
         private static LuaValue RightShift(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -383,7 +383,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("lshift")]
         private static LuaValue LeftShift(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -411,7 +411,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("band")]
         private static LuaValue Band(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -439,7 +439,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("btest")]
         private static LuaValue BitTest(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -467,7 +467,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("bor")]
         private static LuaValue Bor(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -488,7 +488,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("bnot")]
         private static LuaValue Bnot(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -510,7 +510,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("bxor")]
         private static LuaValue Bxor(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -531,7 +531,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("lrotate")]
         private static LuaValue LeftRotate(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -559,7 +559,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("rrotate")]
         private static LuaValue RightRotate(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(

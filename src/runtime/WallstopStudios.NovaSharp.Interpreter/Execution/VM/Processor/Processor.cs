@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System.Collections.Generic;
     using System.Globalization;
     using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
     using System.Threading;
     using global::NovaSharp;
     using Debugging;
@@ -36,11 +37,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static bool ErrorHandlerSlotInUse;
 
         // Reference Lua caps nested C calls at LUAI_MAXCCALLS (200). Managed frames and
-        // exception dispatch per synchronous CLR-to-Lua entry are larger, so 32 is the measured
-        // ceiling (33 while an error message handler reserves one callback slot) that leaves
-        // headroom on a 1 MiB thread stack (Unity's main thread) and macOS default worker stacks
-        // across string.format, table.sort, gsub, and xpcall re-entry. Shared with LoadModule so
-        // its require-chain limit matches the global boundary instead of being shadowed by it.
+        // exception dispatch per synchronous CLR-to-Lua entry are larger (about 4-5.5 KiB per
+        // recursion level across string.format, table.sort, and gsub re-entry), so 32 is the
+        // measured ceiling (33 while an error message handler reserves one callback slot) that
+        // leaves headroom on a 1 MiB thread stack (Unity's main thread) and macOS default worker
+        // stacks. Shared with LoadModule so its require-chain limit matches the global boundary
+        // instead of being shadowed by it.
         internal const int MaxSynchronousEntryDepth = 32;
         private const int ErrorHandlerCallbackReserve = 1;
         private const int MaxRetainedCallFrames = 32;
@@ -86,6 +88,135 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private bool _libraryEntryPending;
         private bool _vmCloseEntryPending;
         private int _errorHandlerBeforeUnwindScanBoundaryDepth = -1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CallArguments2
+        {
+            internal LuaValue _arg0;
+            internal LuaValue _arg1;
+
+            internal CallArguments2(LuaValue arg0, LuaValue arg1)
+            {
+                _arg0 = arg0;
+                _arg1 = arg1;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CallArguments3
+        {
+            internal LuaValue _arg0;
+            internal LuaValue _arg1;
+            internal LuaValue _arg2;
+
+            internal CallArguments3(LuaValue arg0, LuaValue arg1, LuaValue arg2)
+            {
+                _arg0 = arg0;
+                _arg1 = arg1;
+                _arg2 = arg2;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CallArguments4
+        {
+            internal LuaValue _arg0;
+            internal LuaValue _arg1;
+            internal LuaValue _arg2;
+            internal LuaValue _arg3;
+
+            internal CallArguments4(LuaValue arg0, LuaValue arg1, LuaValue arg2, LuaValue arg3)
+            {
+                _arg0 = arg0;
+                _arg1 = arg1;
+                _arg2 = arg2;
+                _arg3 = arg3;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CallArguments5
+        {
+            internal LuaValue _arg0;
+            internal LuaValue _arg1;
+            internal LuaValue _arg2;
+            internal LuaValue _arg3;
+            internal LuaValue _arg4;
+
+            internal CallArguments5(
+                LuaValue arg0,
+                LuaValue arg1,
+                LuaValue arg2,
+                LuaValue arg3,
+                LuaValue arg4
+            )
+            {
+                _arg0 = arg0;
+                _arg1 = arg1;
+                _arg2 = arg2;
+                _arg3 = arg3;
+                _arg4 = arg4;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CallArguments6
+        {
+            internal LuaValue _arg0;
+            internal LuaValue _arg1;
+            internal LuaValue _arg2;
+            internal LuaValue _arg3;
+            internal LuaValue _arg4;
+            internal LuaValue _arg5;
+
+            internal CallArguments6(
+                LuaValue arg0,
+                LuaValue arg1,
+                LuaValue arg2,
+                LuaValue arg3,
+                LuaValue arg4,
+                LuaValue arg5
+            )
+            {
+                _arg0 = arg0;
+                _arg1 = arg1;
+                _arg2 = arg2;
+                _arg3 = arg3;
+                _arg4 = arg4;
+                _arg5 = arg5;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CallArguments7
+        {
+            internal LuaValue _arg0;
+            internal LuaValue _arg1;
+            internal LuaValue _arg2;
+            internal LuaValue _arg3;
+            internal LuaValue _arg4;
+            internal LuaValue _arg5;
+            internal LuaValue _arg6;
+
+            internal CallArguments7(
+                LuaValue arg0,
+                LuaValue arg1,
+                LuaValue arg2,
+                LuaValue arg3,
+                LuaValue arg4,
+                LuaValue arg5,
+                LuaValue arg6
+            )
+            {
+                _arg0 = arg0;
+                _arg1 = arg1;
+                _arg2 = arg2;
+                _arg3 = arg3;
+                _arg4 = arg4;
+                _arg5 = arg5;
+                _arg6 = arg6;
+            }
+        }
 
         private readonly ref struct ClrCallArguments
         {
@@ -490,7 +621,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>The return tuple.</returns>
         public LuaValue Call(LuaValue function, LuaValue[] args)
         {
-            return Call(function, new ClrCallArguments(args));
+            return CallCore(
+                function,
+                args == null ? ReadOnlySpan<LuaValue>.Empty : new ReadOnlySpan<LuaValue>(args)
+            );
         }
 
         /// <summary>
@@ -633,7 +767,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>The return tuple.</returns>
         public LuaValue Call(LuaValue function, ReadOnlySpan<LuaValue> args)
         {
-            return Call(function, new ClrCallArguments(args));
+            return CallCore(function, args);
         }
 
         /// <summary>
@@ -641,7 +775,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue Call(LuaValue function, LuaValue arg)
         {
-            return Call(function, new ClrCallArguments(arg));
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref arg, 1));
         }
 
         /// <summary>
@@ -649,7 +783,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue Call(LuaValue function, LuaValue arg1, LuaValue arg2)
         {
-            return Call(function, new ClrCallArguments(arg1, arg2));
+            CallArguments2 args = new(arg1, arg2);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2));
         }
 
         /// <summary>
@@ -657,7 +792,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue Call(LuaValue function, LuaValue arg1, LuaValue arg2, LuaValue arg3)
         {
-            return Call(function, new ClrCallArguments(arg1, arg2, arg3));
+            CallArguments3 args = new(arg1, arg2, arg3);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3));
         }
 
         /// <summary>
@@ -671,7 +807,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg4
         )
         {
-            return Call(function, new ClrCallArguments(arg1, arg2, arg3, arg4));
+            CallArguments4 args = new(arg1, arg2, arg3, arg4);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4));
         }
 
         /// <summary>
@@ -686,7 +823,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg5
         )
         {
-            return Call(function, new ClrCallArguments(arg1, arg2, arg3, arg4, arg5));
+            CallArguments5 args = new(arg1, arg2, arg3, arg4, arg5);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 5));
         }
 
         /// <summary>
@@ -702,7 +840,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg6
         )
         {
-            return Call(function, new ClrCallArguments(arg1, arg2, arg3, arg4, arg5, arg6));
+            CallArguments6 args = new(arg1, arg2, arg3, arg4, arg5, arg6);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 6));
         }
 
         /// <summary>
@@ -719,30 +858,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg7
         )
         {
-            return Call(function, new ClrCallArguments(arg1, arg2, arg3, arg4, arg5, arg6, arg7));
+            CallArguments7 args = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 7));
         }
 
         internal LuaValue CallLibraryFunction(
             LuaValue function,
             LuaValue first,
             LuaValue second,
-            LuaValue? third,
-            LuaValue? fourth
+            LuaValue third,
+            LuaValue fourth,
+            int count
         )
         {
-            ClrCallArguments args =
-                fourth.HasValue
-                    ? new ClrCallArguments(first, second, third.GetValueOrDefault(), fourth.Value)
-                : third.HasValue ? new ClrCallArguments(first, second, third.Value)
-                : new ClrCallArguments(first, second);
-            if (!_script.CallableResolvesToLuaFunction(function))
-            {
-                return Call(function, args, reuseInstructionBudget: true);
-            }
-
+            CallArguments4 args = new(first, second, third, fourth);
+            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, count);
             using (ActiveProcessor.EnterLibraryCallBoundary())
             {
-                return Call(function, args, reuseInstructionBudget: true);
+                return CallCore(function, span, reuseInstructionBudget: true);
             }
         }
 
@@ -797,9 +930,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private LuaValue Call(
+        private LuaValue CallCore(
             LuaValue function,
-            in ClrCallArguments args,
+            ReadOnlySpan<LuaValue> args,
             SourceRef callingSource = null,
             bool reuseInstructionBudget = false
         )
@@ -807,7 +940,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Processor active = ActiveProcessor;
             if (active != this)
             {
-                return active.Call(function, args, callingSource, reuseInstructionBudget);
+                return active.CallCore(function, args, callingSource, reuseInstructionBudget);
             }
 
             bool isOutermostEntry = SynchronousEntryDepth == 0;
@@ -904,7 +1037,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int PushClrToScriptStackFrame(
             CallStackItemFlags Flags,
             LuaValue function,
-            in ClrCallArguments args
+            ReadOnlySpan<LuaValue> args
         )
         {
             return PushClrToScriptStackFrameCore(Flags, hasFunction: true, function, args);
@@ -913,7 +1046,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Pushes a CLR-to-script frame when the function is already at the top of the value stack.
         /// </summary>
-        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, in ClrCallArguments args)
+        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, ReadOnlySpan<LuaValue> args)
         {
             return PushClrToScriptStackFrameCore(Flags, hasFunction: false, LuaValue.Nil, args);
         }
@@ -922,7 +1055,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallStackItemFlags Flags,
             bool hasFunction,
             LuaValue function,
-            in ClrCallArguments args
+            ReadOnlySpan<LuaValue> args
         )
         {
             // This entry setup runs outside the instruction loop's unwind, so a stack overflow thrown here
@@ -1000,9 +1133,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, in ClrCallArguments args)
+        {
+            int valueStackBaseline = _valueStack.Count;
+            try
+            {
+                LuaValue function = _valueStack.Peek();
+                int argCount = PushAdjustedArguments(args);
+
+                CallStackItem frame = RentCallFrame();
+                frame.BasePointer = _valueStack.Count - argCount - 1;
+                frame.ArgumentCount = argCount;
+                frame.DebugEntryPoint = function.Function.EntryPointByteCodeLocation;
+                frame.ReturnAddress = -1;
+                frame.ClosureScope = function.Function.ClosureContext;
+                frame.Function = function;
+                frame.CallingSourceRef = SourceRef.GetClrLocation();
+                frame.Flags = Flags | ConsumeCallEntryOrigin();
+                _executionStack.Push(frame);
+
+                return function.Function.EntryPointByteCodeLocation;
+            }
+            catch (ScriptRuntimeException)
+            {
+                _valueStack.CropAtCount(valueStackBaseline);
+                _valueStack.ClearDeadRange();
+                throw;
+            }
+        }
+
         private int PushAdjustedArguments(in ClrCallArguments args)
         {
             int count = args.Count;
+            if (count == 0)
+            {
+                return 0;
+            }
+
+            for (int i = 0; i < count - 1; i++)
+            {
+                _valueStack.Push(args[i].ToScalar());
+            }
+
+            return PushAdjustedTrailingValue(args[count - 1], count - 1);
+        }
+
+        private int PushAdjustedArguments(ReadOnlySpan<LuaValue> args)
+        {
+            int count = args.Length;
             if (count == 0)
             {
                 return 0;

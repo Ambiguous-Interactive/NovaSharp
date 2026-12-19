@@ -2842,15 +2842,23 @@ namespace WallstopStudios.NovaSharp.Interpreter
             LuaValue closure;
             LuaValue callFirst;
             LuaValue callSecond;
-            LuaValue? callThird;
-            LuaValue? callFourth;
+            LuaValue callThird = default;
+            LuaValue callFourth = default;
+            int argumentCount;
             if (function.Type == DataType.Function)
             {
                 closure = function;
                 callFirst = first;
                 callSecond = second;
-                callThird = third;
-                callFourth = null;
+                if (third.HasValue)
+                {
+                    callThird = third.Value;
+                    argumentCount = 3;
+                }
+                else
+                {
+                    argumentCount = 2;
+                }
             }
             else
             {
@@ -2862,24 +2870,25 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 callFirst = function;
                 callSecond = first;
                 callThird = second;
-                callFourth = third;
+                if (third.HasValue)
+                {
+                    callFourth = third.Value;
+                    argumentCount = 4;
+                }
+                else
+                {
+                    argumentCount = 3;
+                }
             }
 
-            try
-            {
-                return _mainProcessor.CallLibraryFunction(
-                    closure,
-                    callFirst,
-                    callSecond,
-                    callThird,
-                    callFourth
-                );
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.CallLibraryFunction(
+                closure,
+                callFirst,
+                callSecond,
+                callThird,
+                callFourth,
+                argumentCount
+            );
         }
 
         private Closure CreateMetamethodDispatcher(string name, int resultCount)
@@ -3635,44 +3644,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return function.Callback.InvokeLegacySpan(context, args);
             }
 
-            switch (args.Length)
-            {
-                case 0:
-                    return CallValues(function);
-                case 1:
-                    return CallValues(function, args[0]);
-                case 2:
-                    return CallValues(function, args[0], args[1]);
-                case 3:
-                    return CallValues(function, args[0], args[1], args[2]);
-                case 4:
-                    return CallValues(function, args[0], args[1], args[2], args[3]);
-                case 5:
-                    return CallValues(function, args[0], args[1], args[2], args[3], args[4]);
-                case 6:
-                    return CallValues(
-                        function,
-                        args[0],
-                        args[1],
-                        args[2],
-                        args[3],
-                        args[4],
-                        args[5]
-                    );
-                case 7:
-                    return CallValues(
-                        function,
-                        args[0],
-                        args[1],
-                        args[2],
-                        args[3],
-                        args[4],
-                        args[5],
-                        args[6]
-                    );
-            }
-
-            return ExecuteSpanCallWithCompatibilityGuard(function, args);
+            return _mainProcessor.Call(function, args);
         }
 
         /// <summary>
@@ -4009,6 +3981,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             }
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(LuaValue function)
         {
             LuaValue metafunction = GetCallableMetamethodOrThrow(function);
@@ -4021,6 +3994,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(metafunction, function);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(LuaValue function, LuaValue arg)
         {
             LuaValue metafunction = GetCallableMetamethodOrThrow(function);
@@ -4033,6 +4007,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(metafunction, function, arg);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(LuaValue function, LuaValue arg1, LuaValue arg2)
         {
             LuaValue metafunction = GetCallableMetamethodOrThrow(function);
@@ -4045,6 +4020,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(metafunction, function, arg1, arg2);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(
             LuaValue function,
             LuaValue arg1,
@@ -4062,6 +4038,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(metafunction, function, arg1, arg2, arg3);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(
             LuaValue function,
             LuaValue arg1,
@@ -4080,6 +4057,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(metafunction, function, arg1, arg2, arg3, arg4);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(
             LuaValue function,
             LuaValue arg1,
@@ -4099,6 +4077,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallDirectTarget(metafunction, function, arg1, arg2, arg3, arg4, arg5);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(
             LuaValue function,
             LuaValue arg1,
@@ -4119,6 +4098,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallDirectTarget(metafunction, function, arg1, arg2, arg3, arg4, arg5, arg6);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallNonFunction(
             LuaValue function,
             LuaValue arg1,
@@ -4148,6 +4128,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(metafunction, arguments.AsSpan(0, 8));
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallChainedNonFunction(LuaValue function, FixedChainedCallArguments args)
         {
             int maxloops = 9;
@@ -4173,6 +4154,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallFixed(function, args);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallOverflowChainedNonFunction(
             LuaValue function,
             LuaValue metafunction,
@@ -4210,6 +4192,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return CallValues(function, arguments.AsSpan(0, count));
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallFixed(LuaValue function, FixedChainedCallArguments args)
         {
             return args.Count switch

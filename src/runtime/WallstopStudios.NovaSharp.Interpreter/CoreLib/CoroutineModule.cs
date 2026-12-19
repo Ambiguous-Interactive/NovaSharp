@@ -42,7 +42,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "create")]
         private static LuaValue Create(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args[0].Type != DataType.Function && args[0].Type != DataType.ClrFunction)
@@ -74,7 +74,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "wrap")]
         private static LuaValue Wrap(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args[0].Type != DataType.Function && args[0].Type != DataType.ClrFunction)
@@ -83,14 +83,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             LuaValue handle = Create(executionContext, args);
-            return LuaValue.NewCallbackView(executionContext.Script, callArgs =>
-                ResumeWrappedCoroutine(handle.Coroutine, callArgs)
+            return LuaValue.NewCallbackView(
+                executionContext.Script,
+                (in CallbackArgumentsView callArgs) =>
+                    ResumeWrappedCoroutine(handle.Coroutine, callArgs)
             );
         }
 
         private static LuaValue ResumeWrappedCoroutine(
             Coroutine coroutine,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             try
@@ -169,7 +171,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "resume")]
         private static LuaValue Resume(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return ResumeCore(executionContext, args, allowBorrowedResult: true);
@@ -177,7 +179,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue ResumeCore(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             bool allowBorrowedResult
         )
         {
@@ -367,7 +369,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue ResumeCoroutineWithArguments(
             Coroutine coroutine,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int skip
         )
         {
@@ -432,7 +434,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "close")]
         private static LuaValue Close(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue handle;
@@ -478,7 +480,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "yield")]
         private static LuaValue Yield(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -494,7 +496,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return YieldWithArguments(args);
         }
 
-        private static LuaValue YieldWithArguments(CallbackArgumentsView args)
+        private static LuaValue YieldWithArguments(in CallbackArgumentsView args)
         {
             switch (args.Count)
             {
@@ -544,7 +546,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "running")]
         private static LuaValue Running(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             Coroutine c = executionContext.CallingCoroutine;
@@ -590,7 +592,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "status")]
         private static LuaValue Status(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue handle = args.AsType(0, "status", DataType.Thread);
@@ -644,7 +646,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "isyieldable")]
         private static LuaValue IsYieldable(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             // Lua 5.4+ supports an optional coroutine argument

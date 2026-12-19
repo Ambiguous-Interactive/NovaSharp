@@ -60,9 +60,9 @@ Found 232 undocumented public/internal type declarations.
   - line 46: missing XML docs for `Sentinel`
   - line 48: missing XML docs for `Depth`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableIteratorsModule.cs
-  - line 75: missing XML docs for `NextArray`
-  - line 77: missing XML docs for `Next`
-  - line 79: missing XML docs for `GetMetamethodDispatcher()`
+  - line 79: missing XML docs for `NextArray`
+  - line 81: missing XML docs for `Next`
+  - line 83: missing XML docs for `GetMetamethodDispatcher()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableModule.cs
   - line 39: missing XML docs for `Compare()`
   - line 778: missing XML docs for `Get()`
@@ -165,8 +165,8 @@ Found 232 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 725: missing XML docs for `CallLibraryFunction()`
-  - line 772: missing XML docs for `IsOutermostSynchronousEntry`
+  - line 865: missing XML docs for `CallLibraryFunction()`
+  - line 905: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 228: missing XML docs for `EnterProtectedClrCall()`
   - line 233: missing XML docs for `LeaveProtectedClrCall()`
@@ -187,8 +187,8 @@ Found 232 undocumented public/internal type declarations.
   - line 125: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 134: missing XML docs for `Dispose()`
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3238: missing XML docs for `Count`
-  - line 5541: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3250: missing XML docs for `Count`
+  - line 5553: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`
@@ -217,11 +217,11 @@ Found 232 undocumented public/internal type declarations.
   - line 625: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 644: missing XML docs for `BeginDefaultOptionsScope()`
   - line 774: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2910: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2913: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5493: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5501: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5628: missing XML docs for `Dispose()`
+  - line 2919: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2922: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5476: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5484: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5611: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

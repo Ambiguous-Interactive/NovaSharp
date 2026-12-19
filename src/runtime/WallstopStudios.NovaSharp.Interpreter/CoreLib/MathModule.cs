@@ -76,7 +76,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static long RequireIntegerArgument(
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int index,
             string funcName
         )
@@ -100,7 +100,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue Exec1(
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string funcName,
             Func<double, double> func
         )
@@ -110,7 +110,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue Exec2(
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string funcName,
             Func<double, double, double> func
         )
@@ -125,7 +125,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Used for operations like exponentiation that always produce floats per Lua spec.
         /// </summary>
         private static LuaValue Exec2Float(
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string funcName,
             Func<double, double, double> func
         )
@@ -136,7 +136,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue Exec2N(
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string funcName,
             double defVal,
             Func<double, double, double> func
@@ -160,7 +160,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue ExecOrderedExtrema(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string funcName,
             bool selectMaximum
         )
@@ -190,7 +190,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue Execaccum(
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string funcName,
             Func<double, double, double> func
         )
@@ -247,7 +247,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         [NovaSharpModuleMethod(Name = "type")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        private static LuaValue Type(CallbackArgumentsView args)
+        private static LuaValue Type(in CallbackArgumentsView args)
         {
             // Per Lua spec, math.type returns nil for non-numbers (doesn't throw)
             LuaValue value = args[0];
@@ -284,7 +284,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         [NovaSharpModuleMethod(Name = "tointeger")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        private static LuaValue ToInteger(CallbackArgumentsView args)
+        private static LuaValue ToInteger(in CallbackArgumentsView args)
         {
             if (args.Count == 0)
             {
@@ -328,7 +328,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         [NovaSharpModuleMethod(Name = "ult")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        private static LuaValue Ult(CallbackArgumentsView args)
+        private static LuaValue Ult(in CallbackArgumentsView args)
         {
             long left = RequireIntegerArgument(args, 0, "ult");
             long right = RequireIntegerArgument(args, 1, "ult");
@@ -362,7 +362,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "abs")]
-        private static LuaValue Abs(CallbackArgumentsView args)
+        private static LuaValue Abs(in CallbackArgumentsView args)
         {
             LuaValue arg = args.AsType(0, "abs", DataType.Number, false);
 
@@ -402,7 +402,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "acos")]
-        private static LuaValue Acos(CallbackArgumentsView args)
+        private static LuaValue Acos(in CallbackArgumentsView args)
         {
             return Exec1(args, "acos", d => Math.Acos(d));
         }
@@ -425,7 +425,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "asin")]
-        private static LuaValue Asin(CallbackArgumentsView args)
+        private static LuaValue Asin(in CallbackArgumentsView args)
         {
             return Exec1(args, "asin", d => Math.Asin(d));
         }
@@ -448,7 +448,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "atan")]
-        private static LuaValue Atan(CallbackArgumentsView args)
+        private static LuaValue Atan(in CallbackArgumentsView args)
         {
             return Exec1(args, "atan", d => Math.Atan(d));
         }
@@ -474,7 +474,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "atan2")]
-        private static LuaValue Atan2(CallbackArgumentsView args)
+        private static LuaValue Atan2(in CallbackArgumentsView args)
         {
             return Exec2(args, "atan2", Atan2Op);
         }
@@ -504,7 +504,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "ceil")]
         private static LuaValue Ceil(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -563,7 +563,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "cos")]
-        private static LuaValue Cos(CallbackArgumentsView args)
+        private static LuaValue Cos(in CallbackArgumentsView args)
         {
             return Exec1(args, "cos", d => Math.Cos(d));
         }
@@ -586,7 +586,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "cosh")]
-        private static LuaValue Cosh(CallbackArgumentsView args)
+        private static LuaValue Cosh(in CallbackArgumentsView args)
         {
             return Exec1(args, "cosh", d => Math.Cosh(d));
         }
@@ -609,7 +609,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "deg")]
-        private static LuaValue Deg(CallbackArgumentsView args)
+        private static LuaValue Deg(in CallbackArgumentsView args)
         {
             return Exec1(args, "deg", d => d * 180.0 / Math.PI);
         }
@@ -632,7 +632,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "exp")]
-        private static LuaValue Exp(CallbackArgumentsView args)
+        private static LuaValue Exp(in CallbackArgumentsView args)
         {
             return Exec1(args, "exp", d => Math.Exp(d));
         }
@@ -665,7 +665,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "floor")]
         private static LuaValue Floor(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -730,7 +730,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "fmod")]
         private static LuaValue Fmod(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -779,7 +779,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
         [NovaSharpModuleMethod(Name = "mod")]
-        private static LuaValue Mod(CallbackArgumentsView args)
+        private static LuaValue Mod(in CallbackArgumentsView args)
         {
             // Lua 5.1 only - no zero divisor check
             return Exec2(args, "mod", FmodOp);
@@ -807,7 +807,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "frexp")]
-        private static LuaValue Frexp(CallbackArgumentsView args)
+        private static LuaValue Frexp(in CallbackArgumentsView args)
         {
             // http://stackoverflow.com/questions/389993/extracting-mantissa-and-exponent-from-double-in-c-sharp
 
@@ -890,7 +890,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "ldexp")]
-        private static LuaValue Ldexp(CallbackArgumentsView args)
+        private static LuaValue Ldexp(in CallbackArgumentsView args)
         {
             return Exec2(args, "ldexp", LdexpOp);
         }
@@ -920,7 +920,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "log")]
         private static LuaValue Log(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -976,7 +976,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
         [NovaSharpModuleMethod(Name = "log10")]
-        private static LuaValue Log10(CallbackArgumentsView args)
+        private static LuaValue Log10(in CallbackArgumentsView args)
         {
             return Exec1(args, "log10", d => Math.Log10(d));
         }
@@ -1001,7 +1001,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "max")]
         private static LuaValue Max(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return UseOrderedExtrema(executionContext)
@@ -1029,7 +1029,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "min")]
         private static LuaValue Min(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return UseOrderedExtrema(executionContext)
@@ -1062,7 +1062,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "modf")]
         private static LuaValue Modf(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -1151,7 +1151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
         [NovaSharpModuleMethod(Name = "pow")]
-        private static LuaValue Pow(CallbackArgumentsView args)
+        private static LuaValue Pow(in CallbackArgumentsView args)
         {
             // Exponentiation always returns float per Lua spec (§3.4.1)
             return Exec2Float(args, "pow", PowOp);
@@ -1175,7 +1175,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "rad")]
-        private static LuaValue Rad(CallbackArgumentsView args)
+        private static LuaValue Rad(in CallbackArgumentsView args)
         {
             return Exec1(args, "rad", d => d * Math.PI / 180.0);
         }
@@ -1227,7 +1227,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )]
         private static LuaValue Random(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -1450,7 +1450,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )]
         private static LuaValue RandomSeed(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -1557,7 +1557,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "sin")]
-        private static LuaValue Sin(CallbackArgumentsView args)
+        private static LuaValue Sin(in CallbackArgumentsView args)
         {
             return Exec1(args, "sin", d => Math.Sin(d));
         }
@@ -1580,7 +1580,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "sinh")]
-        private static LuaValue Sinh(CallbackArgumentsView args)
+        private static LuaValue Sinh(in CallbackArgumentsView args)
         {
             return Exec1(args, "sinh", d => Math.Sinh(d));
         }
@@ -1603,7 +1603,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "sqrt")]
-        private static LuaValue Sqrt(CallbackArgumentsView args)
+        private static LuaValue Sqrt(in CallbackArgumentsView args)
         {
             return Exec1(args, "sqrt", d => Math.Sqrt(d));
         }
@@ -1626,7 +1626,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "tan")]
-        private static LuaValue Tan(CallbackArgumentsView args)
+        private static LuaValue Tan(in CallbackArgumentsView args)
         {
             return Exec1(args, "tan", d => Math.Tan(d));
         }
@@ -1649,7 +1649,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [NovaSharpModuleMethod(Name = "tanh")]
-        private static LuaValue Tanh(CallbackArgumentsView args)
+        private static LuaValue Tanh(in CallbackArgumentsView args)
         {
             return Exec1(args, "tanh", d => Math.Tanh(d));
         }

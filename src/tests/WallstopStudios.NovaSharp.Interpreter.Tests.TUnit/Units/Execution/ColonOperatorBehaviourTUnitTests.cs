@@ -79,7 +79,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             DataType? firstArgumentType = null;
 
             LuaValue callback = LuaValue.NewCallbackView(
-                (_, args) =>
+                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     observed = args.IsMethodCall;
                     firstArgumentType = args.Count > 0 ? args[0].Type : null;
@@ -109,7 +109,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             DataType? firstArgumentType = null;
 
             LuaValue callback = LuaValue.NewCallbackView(
-                (_, args) =>
+                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     observed = args.IsMethodCall;
                     firstArgumentType = args.Count > 0 ? args[0].Type : null;

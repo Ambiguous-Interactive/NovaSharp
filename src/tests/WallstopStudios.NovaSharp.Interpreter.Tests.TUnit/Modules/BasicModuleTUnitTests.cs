@@ -2241,7 +2241,7 @@ return reader()
                     typeof(BasicModule),
                     pair.Value,
                     typeof(ScriptExecutionContext),
-                    typeof(CallbackArgumentsView)
+                    typeof(CallbackArgumentsView).MakeByRefType()
                 );
 
                 await Assert

@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
@@ -279,18 +280,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             Script script = new Script(version, CoreModulePresets.Complete);
             script.Globals.Set(
                 "nativeCloser",
-                LuaValue.NewCallbackView(script, static (context, args) =>
-                {
-                    context.Script.Globals.Set(
-                        "closeThread",
-                        LuaValue.NewCoroutine(context.CallingCoroutine)
-                    );
-                    context.Script.Globals.Set(
-                        "closeArgumentCount",
-                        LuaValue.FromNumber(args.Count)
-                    );
-                    return LuaValue.Void;
-                })
+                LuaValue.NewCallbackView(
+                    script,
+                    static (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    {
+                        context.Script.Globals.Set(
+                            "closeThread",
+                            LuaValue.NewCoroutine(context.CallingCoroutine)
+                        );
+                        context.Script.Globals.Set(
+                            "closeArgumentCount",
+                            LuaValue.FromNumber(args.Count)
+                        );
+                        return LuaValue.Void;
+                    }
+                )
             );
             script.DoString(
                 @"
@@ -365,21 +369,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 return 17
                 """
             );
-            script.Globals.Set("tailCloser", LuaValue.NewCallbackView(script, (context, args) =>
-                {
-                    bool chained = context.Script.Globals.Get("chainedCloser").Boolean;
-                    LuaValue request = chained
-                        ? LuaValue.NewTailCallReq(target, args[0], args[1], args[2])
-                        : LuaValue.NewTailCallReq(target, LuaValue.Nil, args[0], args[1]);
-                    request.TailCallData.Continuation = CallbackFunction.FromArgumentView(
-                        static (context, results) =>
-                        {
-                            context.Script.Globals.Set("tailContinuation", results[0]);
-                            return LuaValue.Void;
-                        }
-                    );
-                    return request;
-                }));
+            script.Globals.Set(
+                "tailCloser",
+                LuaValue.NewCallbackView(
+                    script,
+                    (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    {
+                        bool chained = context.Script.Globals.Get("chainedCloser").Boolean;
+                        LuaValue request = chained
+                            ? LuaValue.NewTailCallReq(target, args[0], args[1], args[2])
+                            : LuaValue.NewTailCallReq(target, LuaValue.Nil, args[0], args[1]);
+                        request.TailCallData.Continuation = CallbackFunction.FromArgumentView(
+                            static (
+                                ScriptExecutionContext context,
+                                in CallbackArgumentsView results
+                            ) =>
+                            {
+                                context.Script.Globals.Set("tailContinuation", results[0]);
+                                return LuaValue.Void;
+                            }
+                        );
+                        return request;
+                    }
+                )
+            );
             script.DoString(
                 @"
                 for _, chained in ipairs({false, true}) do

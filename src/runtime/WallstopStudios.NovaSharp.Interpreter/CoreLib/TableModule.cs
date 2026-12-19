@@ -48,7 +48,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("unpack")]
         private static LuaValue Unpack(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -116,7 +116,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua52)]
         [Preserve]
         [NovaSharpModuleMethod("maxn")]
-        private static LuaValue MaxN(CallbackArgumentsView args)
+        private static LuaValue MaxN(in CallbackArgumentsView args)
         {
             LuaValue vTable = args.AsType(0, "maxn", DataType.Table, false);
             Table table = vTable.Table;
@@ -141,7 +141,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
         [Preserve]
         [NovaSharpModuleMethod("getn")]
-        private static LuaValue GetN(CallbackArgumentsView args)
+        private static LuaValue GetN(in CallbackArgumentsView args)
         {
             Table table = args.AsType(0, "getn", DataType.Table).Table;
             return LuaValue.NewNumber(table.Length);
@@ -150,7 +150,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
         [Preserve]
         [NovaSharpModuleMethod("setn")]
-        private static LuaValue SetN(CallbackArgumentsView args)
+        private static LuaValue SetN(in CallbackArgumentsView args)
         {
             args.AsType(0, "setn", DataType.Table);
             // Stock Lua 5.1 leaves LUA_COMPAT_GETN disabled.
@@ -162,7 +162,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("foreach")]
         private static LuaValue ForEach(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             Table table = args.AsType(0, "foreach", DataType.Table).Table;
@@ -206,7 +206,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("foreachi")]
         private static LuaValue ForEachI(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             Table table = args.AsType(0, "foreachi", DataType.Table).Table;
@@ -235,7 +235,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return LuaValue.Void;
         }
 
-        private static LuaValue GetIterationCallback(CallbackArgumentsView args, string function)
+        private static LuaValue GetIterationCallback(in CallbackArgumentsView args, string function)
         {
             LuaValue action = args[1];
             return action.Type == DataType.ClrFunction
@@ -248,7 +248,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("create")]
         private static LuaValue Create(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             const LuaCompatibilityVersion version = LuaCompatibilityVersion.Lua55;
@@ -284,7 +284,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("pack")]
         private static LuaValue Pack(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -312,7 +312,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("sort")]
         private static LuaValue Sort(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -539,7 +539,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("insert")]
         private static LuaValue Insert(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -700,7 +700,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue CheckTableSequence(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int position,
             string function,
             LuaCompatibilityVersion version,
@@ -1018,7 +1018,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("remove")]
         private static LuaValue Remove(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -1097,7 +1097,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("concat")]
         private static LuaValue Concat(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -1187,7 +1187,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod("move")]
         private static LuaValue Move(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -1310,7 +1310,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             [NovaSharpModuleMethod("unpack")]
             private static LuaValue Unpack(
                 ScriptExecutionContext executionContext,
-                CallbackArgumentsView args
+                in CallbackArgumentsView args
             )
             {
                 return TableModule.Unpack(executionContext, args);

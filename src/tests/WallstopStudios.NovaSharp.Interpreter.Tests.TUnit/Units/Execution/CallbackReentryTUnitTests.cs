@@ -168,6 +168,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
         [Test]
         [AllLuaVersions]
+        public async Task BoundedMixedCallbackReentryCompletes(LuaCompatibilityVersion version)
+        {
+            List<string> output = RunFixtureScript(
+                version,
+                LuaFixtureHelper.ForCallingTest<CallbackReentryTUnitTests>()
+            );
+
+            await Assert.That(string.Join("\n", output)).IsEqualTo("true|ok").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task DiscardedPcallDispatchFailuresDoNotLeakValueStack(
             LuaCompatibilityVersion version
         )
@@ -238,6 +250,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                             nameof(XpcallHandlerCallbackReserve),
                             nameof(NestedXpcallHandlerRespectsCStackCeiling),
                             nameof(BoundedGsubReentryCompletes),
+                            nameof(BoundedMixedCallbackReentryCompletes),
                         };
                         foreach (string fixtureName in fixtures)
                         {
@@ -258,6 +271,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                                     "false|H:attempt to call a number value",
                                 nameof(XpcallHandlerCallbackReserve) => "false|x",
                                 nameof(BoundedGsubReentryCompletes) => "true|ok",
+                                nameof(BoundedMixedCallbackReentryCompletes) => "true|ok",
                                 _ => "false|false",
                             };
                             if (output != expected)

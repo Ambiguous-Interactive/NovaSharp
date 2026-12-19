@@ -51,7 +51,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "type")]
         private static LuaValue Type(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args.Count < 1)
@@ -90,7 +90,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "assert")]
         private static LuaValue Assert(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue v = args[0];
@@ -225,7 +225,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "collectgarbage")]
         private static LuaValue CollectGarbage(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue opt = args[0];
@@ -272,7 +272,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "error")]
         private static LuaValue Error(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue message = args[0];
@@ -337,7 +337,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "tostring")]
         private static LuaValue ToString(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args.Count < 1)
@@ -398,7 +398,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>The validated string result.</returns>
         internal static LuaValue ToStringContinuation(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (!executionContext.HasProcessor)
@@ -470,7 +470,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "select")]
         private static LuaValue Select(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             // Handle "#" case first - doesn't need executionContext
@@ -579,7 +579,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "tonumber")]
         private static LuaValue ToNumber(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args.Count < 1)
@@ -913,7 +913,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "print")]
         private static LuaValue Print(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             Script script = executionContext.Script;
@@ -1060,7 +1060,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "getfenv")]
         private static LuaValue GetFenv(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue arg = args.Count > 0 ? args[0] : LuaValue.Nil;
@@ -1172,7 +1172,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "setfenv")]
         private static LuaValue SetFenv(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args.Count < 2)
@@ -1412,7 +1412,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "warn")]
         private static LuaValue Warn(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             Script script = executionContext.Script;

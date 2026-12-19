@@ -194,7 +194,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// closed file fails before any other argument is checked, and a method call on another
         /// value reports a bad self, as <c>luaL_argerror</c> does.
         /// </summary>
-        private static FileUserDataBase GetSelf(CallbackArgumentsView args, string name)
+        private static FileUserDataBase GetSelf(in CallbackArgumentsView args, string name)
         {
             LuaValue self = args[0];
             if (
@@ -244,7 +244,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue Close(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             // Lua 5.1 and 5.2 use io.close as the close method. With no argument, 5.2 closes the
@@ -268,7 +268,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             return GetSelf(args, "close").Close();
         }
 
-        private static LuaValue CloseOnExit(CallbackArgumentsView args)
+        private static LuaValue CloseOnExit(in CallbackArgumentsView args)
         {
             FileUserDataBase file = args[0]
                 .CheckUserDataType<FileUserDataBase>(Metamethods.Close, 0);
@@ -282,7 +282,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue Flush(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return LuaValue.NewBoolean(GetSelf(args, "flush").Flush());
@@ -290,7 +290,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue Lines(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return FileLineIterator.Create(
@@ -304,7 +304,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue Read(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return GetSelf(args, "read").Read(executionContext, args, 1);
@@ -312,7 +312,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue Seek(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             FileUserDataBase file = GetSelf(args, "seek");
@@ -358,7 +358,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         private static long GetOptionalInteger(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int index,
             string name,
             string legacyMessage
@@ -404,7 +404,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue SetBuffer(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             FileUserDataBase file = GetSelf(args, "setvbuf");
@@ -435,7 +435,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private static LuaValue Write(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return GetSelf(args, "write").Write(executionContext, args, 1, args[0]);

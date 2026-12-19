@@ -134,7 +134,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             bool? capturedIsMethodCall = null;
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (_, args) =>
+                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     capturedIsMethodCall = args.IsMethodCall;
                     return LuaValue.Nil;
@@ -179,7 +179,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             bool? capturedIsMethodCall = null;
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (CallbackArgumentsView args) =>
+                (in CallbackArgumentsView args) =>
                 {
                     capturedIsMethodCall = args.IsMethodCall;
                     return LuaValue.Nil;
@@ -222,7 +222,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             DataType? capturedType = null;
             bool? capturedIsMethodCall = null;
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (_, args) =>
+                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     capturedType = args[0].Type;
                     capturedIsMethodCall = args.IsMethodCall;
@@ -250,7 +250,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new();
             ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (_, _) => throw new InvalidOperationException("Callback should not run.")
+                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                    throw new InvalidOperationException("Callback should not run.")
             );
             List<LuaValue> args = new() { LuaValue.NewNumber(1), LuaValue.NewNumber(2) };
 
@@ -419,11 +420,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         {
             Script script = new(version, CoreModulePresets.Complete);
             List<int> receivedCounts = new();
-            script.Globals["countArgs"] = LuaValue.NewCallbackView(script, args =>
-            {
-                receivedCounts.Add(args.Count);
-                return LuaValue.FromNumber(args.Count);
-            });
+            script.Globals["countArgs"] = LuaValue.NewCallbackView(
+                script,
+                (in CallbackArgumentsView args) =>
+                {
+                    receivedCounts.Add(args.Count);
+                    return LuaValue.FromNumber(args.Count);
+                }
+            );
 
             // values(0) returns zero results; its expansion previously leaked a trailing void
             // sentinel into registered argument views, inflating every forwarded count by one.
@@ -486,13 +490,13 @@ return countArgs(values(5)), countArgs(nothing()), countArgs(7, 8, 9)
 
             public static LuaValue ValidArgumentViewCallback(
                 ScriptExecutionContext context,
-                CallbackArgumentsView args
+                in CallbackArgumentsView args
             )
             {
                 return LuaValue.NewNumber(args[0].Number + 1);
             }
 
-            public static LuaValue ValidArgumentViewNoContextCallback(CallbackArgumentsView args)
+            public static LuaValue ValidArgumentViewNoContextCallback(in CallbackArgumentsView args)
             {
                 return LuaValue.NewNumber(args[0].Number + 1);
             }

@@ -46,7 +46,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         internal static LuaValue Create(
             Script script,
             FileUserDataBase file,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int first,
             bool closeAtEnd
         )
@@ -82,7 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </summary>
         private static void CheckFormatCount(
             LuaCompatibilityVersion version,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int first
         )
         {
@@ -106,7 +106,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             );
         }
 
-        private LuaValue Next(ScriptExecutionContext executionContext, CallbackArgumentsView args)
+        private LuaValue Next(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             if (!_file.IsOpen())
             {

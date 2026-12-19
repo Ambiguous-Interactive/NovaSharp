@@ -856,7 +856,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         private static int OptionalInteger(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argNum,
             string functionName,
             int defaultValue
@@ -875,7 +875,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         private static LuaValue FindAux(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             string functionName,
             bool find
         )
@@ -991,7 +991,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         public static LuaValue StringFind(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return FindAux(executionContext, args, "find", true);
@@ -999,7 +999,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         public static LuaValue StringMatch(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return FindAux(executionContext, args, "match", false);
@@ -1078,7 +1078,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         private static LuaValue GMatchAuxCallback(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return GMatchAux(executionContext, (GMatchAuxData)executionContext.AdditionalData);
@@ -1086,7 +1086,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         public static LuaValue StringGMatch(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             string subject = args.AsType(
@@ -1317,7 +1317,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         public static LuaValue StringGSub(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             string subject = args.AsType(

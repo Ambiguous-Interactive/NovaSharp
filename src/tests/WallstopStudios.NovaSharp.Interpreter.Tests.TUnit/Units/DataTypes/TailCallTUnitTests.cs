@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
@@ -689,7 +690,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             double spanValue = 0d;
 
             CallbackFunction continuation = CallbackFunction.FromArgumentView(
-                (_, args) =>
+                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     spanAvailable = args.TryGetSpan(out ReadOnlySpan<LuaValue> span);
                     spanLength = span.Length;

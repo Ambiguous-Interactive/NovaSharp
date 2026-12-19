@@ -174,11 +174,11 @@ return boom(6)"
             );
             script.Globals["host_view_check"] = LuaValue.NewCallbackView(
                 script,
-                (ScriptExecutionContext _, CallbackArgumentsView _) => CheckCollected(weakValue)
+                (ScriptExecutionContext _, in CallbackArgumentsView _) => CheckCollected(weakValue)
             );
             script.Globals["host_nocontext_check"] = LuaValue.NewCallbackView(
                 script,
-                (CallbackArgumentsView _) => CheckCollected(weakValue)
+                (in CallbackArgumentsView _) => CheckCollected(weakValue)
             );
             script.Globals["host_call_lua"] = LuaValue.NewCallback(
                 (ScriptExecutionContext context, CallbackArguments args) =>

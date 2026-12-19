@@ -25,7 +25,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// allocation-free for yields carrying up to four values. Requests created through the
         /// public <c>LuaValue</c> factories stay independent for direct host calls.
         /// </remarks>
-        internal LuaValue CreateYieldRequest(CallbackArgumentsView args)
+        internal LuaValue CreateYieldRequest(in CallbackArgumentsView args)
         {
             _yieldRequest ??= new YieldRequest();
             return _yieldRequest.Load(args);
