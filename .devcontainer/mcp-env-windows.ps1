@@ -209,8 +209,13 @@ if ($Action -ne 'PublishSnapshot') {
         try { [IO.File]::Delete($ManifestFile) } catch {
             $script:retainedSnapshots += "manifest $ManifestFile"
         }
+        $previousGeneration = ''
         foreach ($line in $lines[1..($lines.Count - 1)]) {
             $parts = $line -split '\|'
+            if ($parts[0] -eq 'previous') {
+                $previousGeneration = $parts[1]
+                continue
+            }
             if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
             $kind = $parts[0]
             $backupPath = $parts[1]
@@ -242,6 +247,17 @@ if ($Action -ne 'PublishSnapshot') {
                     # still roll this snapshot back.
                     $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
                 }
+            }
+        }
+        if ($rollback) {
+            # The destinations are back to the previous generation; restore its
+            # marker so an even older canceled publication stays coherent.
+            if ($previousGeneration) {
+                $generationRestore = New-PrivatePayloadFile `
+                    ([Text.Encoding]::UTF8.GetBytes($previousGeneration)) $directory '.mcp.env.publish-generation'
+                Rename-PrivateFile $generationRestore $generationFile
+            } elseif ([IO.File]::Exists($generationFile)) {
+                [IO.File]::Delete($generationFile)
             }
         }
     }
@@ -280,11 +296,13 @@ if ($opencodeEnd -ge $opencodeStart) {
 }
 
 $script:manifestPath = ''
-$script:previousGeneration = ''
-if ([IO.File]::Exists($generationFile)) {
-    $script:previousGeneration = [IO.File]::ReadAllText($generationFile).Trim()
-}
 Invoke-WithCredentialLock {
+    # Read the previous generation under the mutex so a concurrent publish
+    # cannot make this preflight restore a marker that belongs to someone else.
+    $script:previousGeneration = ''
+    if ([IO.File]::Exists($generationFile)) {
+        $script:previousGeneration = [IO.File]::ReadAllText($generationFile).Trim()
+    }
     # Re-check overlay ownership under the mutex: a user file created while
     # this preflight waited must be rejected before anything is replaced. The
     # existing overlay is owned when it is the empty object or when it equals
@@ -419,7 +437,10 @@ Invoke-WithCredentialLock {
         # Two-phase commit: hand every destination to Bash through a private
         # manifest. Backups stay registered until the manifest is written and
         # verified so a failure here still rolls the renames back.
-        $manifestLines = @("generation|$generationId")
+        $manifestLines = @(
+            "generation|$generationId",
+            "previous|$script:previousGeneration"
+        )
         foreach ($target in $targets) {
             if ($target.Backup) {
                 $manifestLines += "backup|$($target.Backup)|$($target.Destination)"
@@ -481,15 +502,22 @@ Invoke-WithCredentialLock {
             }
         }
         # The destinations are back to the previous generation's files
-        # (or empty on first publication); restore the marker so an older
-        # preflight's rollback is not treated as stale.
+        # (or empty on first publication). Restore the marker only if this
+        # publication still owns it — a newer preflight may have taken over —
+        # so an older preflight's rollback is not treated as stale.
         try {
-            if ($script:previousGeneration) {
-                $generationRestore = New-PrivatePayloadFile `
-                    ([Text.Encoding]::UTF8.GetBytes($script:previousGeneration)) $directory '.mcp.env.publish-generation'
-                Rename-PrivateFile $generationRestore $generationFile
-            } elseif ([IO.File]::Exists($generationFile)) {
-                [IO.File]::Delete($generationFile)
+            $currentGeneration = ''
+            if ([IO.File]::Exists($generationFile)) {
+                $currentGeneration = [IO.File]::ReadAllText($generationFile).Trim()
+            }
+            if ($currentGeneration -eq $generationId) {
+                if ($script:previousGeneration) {
+                    $generationRestore = New-PrivatePayloadFile `
+                        ([Text.Encoding]::UTF8.GetBytes($script:previousGeneration)) $directory '.mcp.env.publish-generation'
+                    Rename-PrivateFile $generationRestore $generationFile
+                } elseif ([IO.File]::Exists($generationFile)) {
+                    [IO.File]::Delete($generationFile)
+                }
             }
         } catch {
             [Console]::Error.WriteLine(
