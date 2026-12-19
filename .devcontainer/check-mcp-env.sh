@@ -608,69 +608,96 @@ assert_opencode_config_is_managed
 
 if [ -z "${windows_path_tool}" ]; then
     # POSIX publication. The Windows flow above already committed or rolled
-    # back the two-phase snapshot before reaching this point.
+    # back the two-phase snapshot before reaching this point. Like the Windows
+    # flow, the source is re-read around the commit so an editor that replaces
+    # .env.local mid-publication cannot publish stale tokens; the bounded retry
+    # rolls each attempt back before reading fresh values.
     umask 077
-    temporary_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
-        || fail "Could not create the filtered MCP environment file."
-    temporary_opencode_file="$(mktemp "${opencode_dir}/opencode.json.tmp.XXXXXX")" \
-        || fail "Could not create the OpenCode credential override."
-    protect_posix_file "${temporary_env_file}"
-    protect_posix_file "${temporary_opencode_file}"
-    write_filtered_env >"${temporary_env_file}"
-    write_opencode_config >"${temporary_opencode_file}"
-    if [ -e "${generated_env_file}" ]; then
-        had_env_file=1
-        backup_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.backup.XXXXXX")" \
-            || fail "Could not stage the previous MCP environment snapshot."
-        protect_posix_file "${backup_env_file}"
-        cp "${generated_env_file}" "${backup_env_file}" \
-            || fail "Could not stage the previous MCP environment snapshot."
-        chmod 600 "${backup_env_file}"
-    fi
-    if [ -e "${generated_opencode_file}" ]; then
-        had_opencode_file=1
-        backup_opencode_file="$(mktemp "${opencode_dir}/opencode.json.backup.XXXXXX")" \
-            || fail "Could not stage the previous OpenCode credential override."
-        protect_posix_file "${backup_opencode_file}"
-        cp "${generated_opencode_file}" "${backup_opencode_file}" \
-            || fail "Could not stage the previous OpenCode credential override."
-        chmod 600 "${backup_opencode_file}"
-    fi
-    # Remove the superseded legacy files only after rollback is armed, so an
-    # interrupt or removal failure puts the staged copies back via the exit
-    # trap. Failure restores are safe even when a file was never removed.
-    stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek" legacy_deepseek_backup
-    stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek-model" legacy_model_backup
-    commit_active=1
-    # Keep this a simple command: a signal received during the removal must be
-    # able to run the exit trap before anything else is renamed.
-    legacy_rm_status=0
-    rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
-        "${devcontainer_dir}/.mcp.env.deepseek-model" || legacy_rm_status=$?
-    if [ "${legacy_rm_status}" -ne 0 ]; then
-        fail "Could not remove the superseded legacy DeepSeek files; no credentials were changed."
-    fi
-    mv -f "${temporary_env_file}" "${generated_env_file}" \
-        || fail "Could not publish the filtered MCP environment file."
-    mv -f "${temporary_opencode_file}" "${generated_opencode_file}" \
-        || fail "Could not publish the OpenCode credential override."
-    [ ! -e "${temporary_env_file}" ] && [ -f "${generated_env_file}" ] \
-        || fail "Atomic replacement did not create the filtered MCP environment file."
-    [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
-        || fail "Atomic replacement did not create the OpenCode credential override."
-    commit_active=0
-    for backup_var in backup_env_file backup_opencode_file \
-        legacy_deepseek_backup legacy_model_backup; do
-        backup="${!backup_var:-}"
-        [ -n "${backup}" ] && [ -f "${backup}" ] || continue
-        if rm -f -- "${backup}" 2>/dev/null; then
-            printf -v "${backup_var}" '%s' ""
+    posix_publish_attempts=0
+    while :; do
+        posix_publish_attempts=$((posix_publish_attempts + 1))
+        read_env_local_credentials
+        previous_github="${github_token}"
+        previous_zai="${zai_token}"
+        previous_deepseek="${deepseek_token}"
+        temporary_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.tmp.XXXXXX")" \
+            || fail "Could not create the filtered MCP environment file."
+        temporary_opencode_file="$(mktemp "${opencode_dir}/opencode.json.tmp.XXXXXX")" \
+            || fail "Could not create the OpenCode credential override."
+        protect_posix_file "${temporary_env_file}"
+        protect_posix_file "${temporary_opencode_file}"
+        write_filtered_env >"${temporary_env_file}"
+        write_opencode_config >"${temporary_opencode_file}"
+        if [ -e "${generated_env_file}" ]; then
+            had_env_file=1
+            backup_env_file="$(mktemp "${devcontainer_dir}/.mcp.env.backup.XXXXXX")" \
+                || fail "Could not stage the previous MCP environment snapshot."
+            protect_posix_file "${backup_env_file}"
+            cp "${generated_env_file}" "${backup_env_file}" \
+                || fail "Could not stage the previous MCP environment snapshot."
+            chmod 600 "${backup_env_file}"
         fi
-        # A backup that cannot be deleted stays registered; the exit trap
-        # retries it and reports the workspace-relative path on failure.
+        if [ -e "${generated_opencode_file}" ]; then
+            had_opencode_file=1
+            backup_opencode_file="$(mktemp "${opencode_dir}/opencode.json.backup.XXXXXX")" \
+                || fail "Could not stage the previous OpenCode credential override."
+            protect_posix_file "${backup_opencode_file}"
+            cp "${generated_opencode_file}" "${backup_opencode_file}" \
+                || fail "Could not stage the previous OpenCode credential override."
+            chmod 600 "${backup_opencode_file}"
+        fi
+        # Remove the superseded legacy files only after rollback is armed, so an
+        # interrupt or removal failure puts the staged copies back via the exit
+        # trap. Failure restores are safe even when a file was never removed.
+        stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek" legacy_deepseek_backup
+        stage_legacy_copy "${devcontainer_dir}/.mcp.env.deepseek-model" legacy_model_backup
+        commit_active=1
+        # Keep this a simple command: a signal received during the removal must be
+        # able to run the exit trap before anything else is renamed.
+        legacy_rm_status=0
+        rm -f -- "${devcontainer_dir}/.mcp.env.deepseek" \
+            "${devcontainer_dir}/.mcp.env.deepseek-model" || legacy_rm_status=$?
+        if [ "${legacy_rm_status}" -ne 0 ]; then
+            fail "Could not remove the superseded legacy DeepSeek files; no credentials were changed."
+        fi
+        mv -f "${temporary_env_file}" "${generated_env_file}" \
+            || fail "Could not publish the filtered MCP environment file."
+        mv -f "${temporary_opencode_file}" "${generated_opencode_file}" \
+            || fail "Could not publish the OpenCode credential override."
+        [ ! -e "${temporary_env_file}" ] && [ -f "${generated_env_file}" ] \
+            || fail "Atomic replacement did not create the filtered MCP environment file."
+        [ ! -e "${temporary_opencode_file}" ] && [ -f "${generated_opencode_file}" ] \
+            || fail "Atomic replacement did not create the OpenCode credential override."
+
+        # Re-read the source around the commit; on a mismatch roll this attempt
+        # back and retry with fresh values so an editor that replaces
+        # .env.local mid-publication cannot publish stale tokens.
+        read_env_local_credentials
+        if [ "${previous_github}" != "${github_token}" ] \
+            || [ "${previous_zai}" != "${zai_token}" ] \
+            || [ "${previous_deepseek}" != "${deepseek_token}" ]; then
+            restore_publication
+            restore_legacy_files
+            if [ "${posix_publish_attempts}" -ge 5 ]; then
+                fail ".env.local kept changing during publication; rebuild once the checkout is quiet."
+            fi
+            continue
+        fi
+        commit_active=0
+        for backup_var in backup_env_file backup_opencode_file \
+            legacy_deepseek_backup legacy_model_backup; do
+            backup="${!backup_var:-}"
+            [ -n "${backup}" ] && [ -f "${backup}" ] || continue
+            if rm -f -- "${backup}" 2>/dev/null; then
+                printf -v "${backup_var}" '%s' ""
+            fi
+            # A backup that cannot be deleted stays registered; the exit trap
+            # retries it and reports the workspace-relative path on failure.
+        done
+        temporary_env_file=""
+        temporary_opencode_file=""
+        break
     done
-    temporary_env_file=""
-    temporary_opencode_file=""
 fi
 
 printf '[devcontainer:mcp] Filtered MCP environment generated.\n'
