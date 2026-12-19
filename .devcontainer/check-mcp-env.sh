@@ -351,15 +351,31 @@ exec {"bash"} "bash", $script_path, "--novasharp-lock-fd=" . fileno($handle), "-
 assert_opencode_config_is_managed() {
     [ -e "${generated_opencode_file}" ] || return 0
     local normalized expected
-    normalized="$(sed -e 's/[[:space:]]//g' "${generated_opencode_file}" | tr -d '\n')"
+    # The key value is the only part of the generated snapshot that varies, and
+    # the rest is compared byte-for-byte (including whitespace), so a user edit
+    # anywhere else — even one that only changes spacing inside a value — is a
+    # user file this preflight must not own.
+    normalized="$(sed -E -e 's/^([[:space:]]*"apiKey": ")[^"]*("\r?)$/\1@KEY@\2/' \
+        "${generated_opencode_file}")"
+    # Drop the trailing newline that `sed` preserves from the file.
+    normalized="${normalized%$'\n'}"
+    normalized="${normalized%$'\r'}"
     if [ "${normalized}" = "{}" ]; then
         return 0
     fi
-    # The key value is the only part of the generated snapshot that varies;
-    # normalize it before comparing the rest of the structure exactly.
-    normalized="$(printf '%s' "${normalized}" \
-        | sed -e 's/"apiKey":"[^"]*"/"apiKey":"@KEY@"/')"
-    expected='{"x-novasharp-preflight":true,"model":"'"${deepseek_model}"'","providers":{"deepseek-coding-plan":{"settings":{"baseURL":"https://api.deepseekv4pro.com/v1","headerTimeout":600000,"apiKey":"@KEY@"}}}}'
+    expected='{
+  "x-novasharp-preflight": true,
+  "model": "'"${deepseek_model}"'",
+  "providers": {
+    "deepseek-coding-plan": {
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1",
+        "headerTimeout": 600000,
+        "apiKey": "@KEY@"
+      }
+    }
+  }
+}'
     if [ "${normalized}" = "${expected}" ]; then
         return 0
     fi
@@ -418,7 +434,7 @@ fi
 # Validation failures exit with remediation; callers may re-invoke this to
 # detect a source that changed between reads.
 read_env_local_credentials() {
-    unset github_token zai_token deepseek_token value
+    unset github_token zai_token deepseek_token value env_snapshot
     github_token=""
     zai_token=""
     deepseek_token=""
@@ -428,20 +444,26 @@ read_env_local_credentials() {
             protect_posix_file "${env_file}"
         fi
 
-        # Command substitution strips NUL bytes, so reject them before any value is
-        # read; otherwise a key like "abc\0def" would publish as "abcdef".
+        # Read one snapshot so an editor that atomically replaces the file
+        # between key reads cannot publish a key combination that never
+        # existed together in the source.
+        env_snapshot="$(cat "${env_file}")" || fail ".env.local could not be read."
+
+        # Command substitution strips NUL bytes, so reject them in the file
+        # itself before any value is read; otherwise a key like "abc\0def"
+        # would publish as "abcdef".
         if [ "$(tr -d '\0' <"${env_file}" | wc -c)" -ne "$(wc -c <"${env_file}")" ]; then
             fail ".env.local contains a NUL byte; Docker env-file syntax cannot represent it."
         fi
 
         for key in GITHUB_PERSONAL_ACCESS_TOKEN ZAI_API_KEY DEEPSEEK_CODING_PLAN_API_KEY; do
-            definition_count="$({ grep -Ec "^${key}=" "${env_file}" || [ "$?" = "1" ]; })"
+            definition_count="$(printf '%s\n' "${env_snapshot}" | { grep -Ec "^${key}=" || [ "$?" = "1" ]; })"
             case "${definition_count}" in
                 0) continue ;;
                 1) ;;
                 *) fail "${key} must appear at most once in .env.local." ;;
             esac
-            value="$(sed -n "s/^${key}=//p" "${env_file}")"
+            value="$(printf '%s\n' "${env_snapshot}" | sed -n "s/^${key}=//p" | head -n 1)"
             value="${value%$'\r'}"
             case "${value}" in
                 *[[:space:][:cntrl:]\"\'\\]*)
@@ -455,6 +477,7 @@ read_env_local_credentials() {
             esac
         done
     fi
+    unset env_snapshot
 }
 
 # Docker injects .mcp.env into every container process, so only credentials
@@ -506,7 +529,9 @@ if [ -n "${windows_path_tool}" ]; then
         # destination; the helper publishes under the mutex but does not
         # evaluate ownership itself.
         assert_opencode_config_is_managed
-        windows_previous_tokens="${github_token}|${zai_token}|${deepseek_token}"
+        windows_previous_github="${github_token}"
+        windows_previous_zai="${zai_token}"
+        windows_previous_deepseek="${deepseek_token}"
         windows_signal_received=""
         handle_windows_signal() {
             [ -n "${windows_signal_received}" ] && return
@@ -534,7 +559,9 @@ if [ -n "${windows_path_tool}" ]; then
             windows_manifest_file=""
             exit "${windows_signal_received}"
         fi
-        if [ "${windows_previous_tokens}" != "${github_token}|${zai_token}|${deepseek_token}" ]; then
+        if [ "${windows_previous_github}" != "${github_token}" ] \
+            || [ "${windows_previous_zai}" != "${zai_token}" ] \
+            || [ "${windows_previous_deepseek}" != "${deepseek_token}" ]; then
             MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
                 -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
                 || printf '[devcontainer:mcp] ERROR: Could not roll back the superseded MCP credential snapshot.\n' >&2

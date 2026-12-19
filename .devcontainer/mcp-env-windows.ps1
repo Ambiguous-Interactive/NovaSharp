@@ -171,7 +171,7 @@ if ($Action -ne 'PublishSnapshot') {
             # A newer preflight owns the destinations now; only this stale
             # generation's staged copies are obsolete.
             foreach ($line in $lines) {
-                if ($line.StartsWith('backup|')) {
+                if ($line.StartsWith('backup|') -or $line.StartsWith('legacy|')) {
                     $staleBackup = ($line -split '\|')[1]
                     if ($staleBackup -and [IO.File]::Exists($staleBackup)) {
                         try { [IO.File]::Delete($staleBackup) } catch {
@@ -290,13 +290,6 @@ Invoke-WithCredentialLock {
         foreach ($target in $targets) {
             $null = Test-RegularPath $target.Destination $false
         }
-        # Record this publication's generation before touching any destination
-        # so Complete/Rollback can detect a newer preflight under the mutex.
-        $generationId = [Guid]::NewGuid().ToString('N')
-        $generationBackup = New-PrivatePayloadFile `
-            ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
-        Rename-PrivateFile $generationBackup $generationFile
-
         # Remove the superseded legacy files with staged copies, so a publish
         # failure restores them and the documented after-success removal holds.
         $legacyTargets = @()
@@ -334,6 +327,14 @@ Invoke-WithCredentialLock {
             $target.Published = $true
             Assert-PublishedPrivateFile $target.Destination
         }
+        # Record this publication's generation only after both renames and
+        # their verification succeeded, so a failed staging by another
+        # preflight cannot invalidate an older publication's rollback.
+        $generationId = [Guid]::NewGuid().ToString('N')
+        $generationBackup = New-PrivatePayloadFile `
+            ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
+        Rename-PrivateFile $generationBackup $generationFile
+
         # Two-phase commit: hand every destination to Bash through a private
         # manifest. Backups stay registered until the manifest is written and
         # verified so a failure here still rolls the renames back.
