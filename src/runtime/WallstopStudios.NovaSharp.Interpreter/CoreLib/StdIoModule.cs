@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "close")]
         private static LuaValue Close(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -42,7 +42,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "flush")]
         private static LuaValue Flush(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -56,7 +56,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "input")]
         private static LuaValue Input(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -71,7 +71,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "output")]
         private static LuaValue Output(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -86,7 +86,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "lines")]
         private static LuaValue Lines(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -101,7 +101,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "type")]
         private static LuaValue Type(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -115,7 +115,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "read")]
         private static LuaValue Read(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -129,7 +129,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "write")]
         private static LuaValue Write(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(

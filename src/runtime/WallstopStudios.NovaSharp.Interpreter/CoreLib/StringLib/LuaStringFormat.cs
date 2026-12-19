@@ -70,7 +70,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// </summary>
         internal static LuaValue Format(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             string format = args.AsType(executionContext, 0, FunctionName, DataType.String).String;
@@ -133,7 +133,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         private static int AppendConversion(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex,
             string format,
             int start,
@@ -493,7 +493,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double CheckNumber(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex
         )
         {
@@ -503,7 +503,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static long CheckInteger(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex
         )
         {
@@ -520,7 +520,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static long CheckSignedInteger(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex,
             LuaCompatibilityVersion version
         )
@@ -551,7 +551,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ulong CheckUnsignedInteger(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex,
             LuaCompatibilityVersion version
         )
@@ -1141,7 +1141,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         private static void AppendStringConversion(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex,
             string format,
             int start,
@@ -1212,7 +1212,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         private static string ToFormatString(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex,
             in FormatSpec spec,
             LuaCompatibilityVersion version
@@ -1279,7 +1279,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendLiteral(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int argIndex,
             LuaCompatibilityVersion version,
             ref Utf16ValueStringBuilder output

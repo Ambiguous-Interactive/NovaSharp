@@ -457,7 +457,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             Script script = new(version);
             bool sawExpectedSpan = false;
             LuaValue callback = LuaValue.NewCallbackView(
-                (_, args) =>
+                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     bool hasSpan = args.TryGetSpan(out ReadOnlySpan<LuaValue> span);
                     sawExpectedSpan =

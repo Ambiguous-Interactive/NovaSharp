@@ -211,7 +211,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                 nameof(MathModule.Sin),
                 BindingFlags.NonPublic | BindingFlags.Static,
                 binder: null,
-                new[] { typeof(CallbackArgumentsView) },
+                new[] { typeof(CallbackArgumentsView).MakeByRefType() },
                 modifiers: null
             );
             await Assert.That(sin.HasArgumentViewNoContextCallback).IsTrue();
@@ -568,7 +568,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         private static class ArgumentViewModule
         {
             [NovaSharpModuleMethod(Name = "count")]
-            public static LuaValue Count(ScriptExecutionContext context, CallbackArgumentsView args)
+            public static LuaValue Count(
+                ScriptExecutionContext context,
+                in CallbackArgumentsView args
+            )
             {
                 return LuaValue.NewNumber(args.Count);
             }
@@ -578,7 +581,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         private static class ArgumentViewNoContextModule
         {
             [NovaSharpModuleMethod(Name = "count")]
-            public static LuaValue Count(CallbackArgumentsView args)
+            public static LuaValue Count(in CallbackArgumentsView args)
             {
                 return LuaValue.NewNumber(args.Count);
             }
@@ -593,13 +596,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             }
 
             [NovaSharpModuleMethod(Name = "probe")]
-            public static LuaValue Probe(ScriptExecutionContext context, CallbackArgumentsView args)
+            public static LuaValue Probe(
+                ScriptExecutionContext context,
+                in CallbackArgumentsView args
+            )
             {
                 return LuaValue.Nil;
             }
 
             [NovaSharpModuleMethod(Name = "probe")]
-            public static LuaValue Probe(CallbackArgumentsView args)
+            public static LuaValue Probe(in CallbackArgumentsView args)
             {
                 return LuaValue.Nil;
             }

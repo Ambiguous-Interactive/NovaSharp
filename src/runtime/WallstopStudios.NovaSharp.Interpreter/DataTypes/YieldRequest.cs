@@ -47,7 +47,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         /// <param name="args">Arguments passed to <c>coroutine.yield</c>.</param>
         /// <returns>The request wrapped as a Lua value.</returns>
-        internal LuaValue Load(CallbackArgumentsView args)
+        internal LuaValue Load(in CallbackArgumentsView args)
         {
             _returnValues = null;
             Forced = false;

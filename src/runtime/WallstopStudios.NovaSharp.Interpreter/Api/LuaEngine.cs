@@ -361,7 +361,7 @@ namespace NovaSharp
 
             CallbackFunction function = CallbackFunction.FromArgumentView(
                 _script,
-                args => InvokeCallback(callback, args),
+                (in CallbackArgumentsView args) => InvokeCallback(callback, args),
                 name
             );
             return Wrap(LuaValue.FromCallback(function));
@@ -594,7 +594,7 @@ namespace NovaSharp
                 : new ScriptRuntimeException(exception);
         }
 
-        private LuaValue InvokeCallback(LuaCallback callback, CallbackArgumentsView args)
+        private LuaValue InvokeCallback(LuaCallback callback, in CallbackArgumentsView args)
         {
             try
             {

@@ -930,14 +930,14 @@ return first, second
                 typeof(CoroutineModule),
                 nameof(CoroutineModule.Resume),
                 typeof(ScriptExecutionContext),
-                typeof(CallbackArgumentsView)
+                typeof(CallbackArgumentsView).MakeByRefType()
             );
             MethodInfo resumeCore = RequireMethod(
                 typeof(CoroutineModule),
                 "ResumeCore",
                 BindingFlags.NonPublic | BindingFlags.Static,
                 typeof(ScriptExecutionContext),
-                typeof(CallbackArgumentsView),
+                typeof(CallbackArgumentsView).MakeByRefType(),
                 typeof(bool)
             );
             MethodInfo helper = RequireMethod(
@@ -945,7 +945,7 @@ return first, second
                 "ResumeCoroutineWithArguments",
                 BindingFlags.NonPublic | BindingFlags.Static,
                 typeof(Coroutine),
-                typeof(CallbackArgumentsView),
+                typeof(CallbackArgumentsView).MakeByRefType(),
                 typeof(int)
             );
             MethodInfo wrappedHelper = RequireMethod(
@@ -953,7 +953,7 @@ return first, second
                 "ResumeWrappedCoroutine",
                 BindingFlags.NonPublic | BindingFlags.Static,
                 typeof(Coroutine),
-                typeof(CallbackArgumentsView)
+                typeof(CallbackArgumentsView).MakeByRefType()
             );
             MethodInfo resumeOne = RequireMethod(
                 typeof(Coroutine),

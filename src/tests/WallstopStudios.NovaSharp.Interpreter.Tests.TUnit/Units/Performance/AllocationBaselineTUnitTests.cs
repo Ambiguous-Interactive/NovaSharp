@@ -110,7 +110,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Performance
             );
 
             script.Globals["hostAdd"] = LuaValue.NewCallbackView(
-                (CallbackArgumentsView args) => LuaValue.FromNumber(args[0].Number + args[1].Number)
+                (in CallbackArgumentsView args) =>
+                    LuaValue.FromNumber(args[0].Number + args[1].Number)
             );
             LuaValue interopFunction = script.LoadFunction(
                 "function(x) return hostAdd(x, 1) end",

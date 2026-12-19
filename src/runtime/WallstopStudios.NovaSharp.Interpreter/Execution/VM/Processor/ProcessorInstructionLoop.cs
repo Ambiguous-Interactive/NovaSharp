@@ -41,8 +41,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             | CallStackItemFlags.VmCloseCallEntryBit
             | CallStackItemFlags.CannotYield;
 
-        private static readonly LuaValue ReplayCloseResult = LuaValue.NewCallbackView(static args =>
-            args[0]
+        private static readonly LuaValue ReplayCloseResult = LuaValue.NewCallbackView(
+            static (in CallbackArgumentsView args) => args[0]
         );
         private SandboxInstructionBudget _sandboxInstructionBudget;
 
@@ -1830,12 +1830,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (metamethod.Type == DataType.Function)
             {
-                ClrCallArguments arguments = passError
-                    ? new ClrCallArguments(scalar, error)
-                    : new ClrCallArguments(scalar);
+                CallArguments2 arguments = passError
+                    ? new CallArguments2(scalar, error)
+                    : new CallArguments2(scalar, default);
+                int count = passError ? 2 : 1;
                 using (EnterVmCloseCallBoundary())
                 {
-                    Call(metamethod, arguments, GetCurrentSourceRef(instructionPtr - 1));
+                    CallCore(
+                        metamethod,
+                        System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(
+                            ref arguments._arg0,
+                            count
+                        ),
+                        GetCurrentSourceRef(instructionPtr - 1)
+                    );
                 }
                 return;
             }
@@ -1887,9 +1895,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (result.Type is DataType.TailCallRequest or DataType.YieldRequest)
                 {
-                    Call(
+                    CallArguments2 replayArguments = new(ReplayCloseResult, result);
+                    CallCore(
                         _script.GetCloseMetamethodDispatcher(),
-                        new ClrCallArguments(ReplayCloseResult, result),
+                        System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(
+                            ref replayArguments._arg0,
+                            2
+                        ),
                         GetCurrentSourceRef(instructionPtr - 1)
                     );
                 }
@@ -1983,9 +1995,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 arguments[argumentCount - 1] = error;
             }
 
-            Call(
+            CallCore(
                 _script.GetCloseMetamethodDispatcher(),
-                new ClrCallArguments(arguments.AsSpan(0, argumentCount)),
+                arguments.AsSpan(0, argumentCount),
                 callingSource
             );
         }

@@ -207,7 +207,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
                 .ConfigureAwait(false);
 
             int? callbackViewCount = null;
-            ScriptFunctionCallbackView callbackView = (_, args) =>
+            ScriptFunctionCallbackView callbackView = (
+                ScriptExecutionContext _,
+                in CallbackArgumentsView args
+            ) =>
             {
                 callbackViewCount = args.Count;
                 return LuaValue.NewNumber(args.Count);
@@ -229,7 +232,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
             await Assert.That(callbackViewCount).IsEqualTo(2).ConfigureAwait(false);
 
             int? noContextCallbackViewCount = null;
-            ScriptFunctionCallbackViewNoContext noContextCallbackView = args =>
+            ScriptFunctionCallbackViewNoContext noContextCallbackView = (
+                in CallbackArgumentsView args
+            ) =>
             {
                 noContextCallbackViewCount = args.Count;
                 return LuaValue.NewNumber(args.Count);

@@ -88,7 +88,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue __index_callback(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
@@ -414,7 +414,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "close")]
         internal static LuaValue Close(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             // Only a missing argument means the default output; nil is a bad argument.
@@ -459,7 +459,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "flush")]
         internal static LuaValue Flush(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             // Reference io.flush ignores its arguments.
@@ -495,7 +495,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "input")]
         internal static LuaValue Input(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return HandleDefaultStreamSetter(executionContext, args, StandardFileType.StdIn);
@@ -526,7 +526,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "output")]
         internal static LuaValue Output(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             return HandleDefaultStreamSetter(executionContext, args, StandardFileType.StdOut);
@@ -537,7 +537,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// host-supplied standard streams are reachable. Strings and numbers select a path in the
         /// full module, so they raise the platform restriction instead of reaching the file system.
         /// </summary>
-        internal static void RejectFilePathArgument(CallbackArgumentsView args, string functionName)
+        internal static void RejectFilePathArgument(
+            in CallbackArgumentsView args,
+            string functionName
+        )
         {
             if (args.Count == 0)
             {
@@ -556,7 +559,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue HandleDefaultStreamSetter(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             StandardFileType defaultFiles
         )
         {
@@ -646,7 +649,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "lines")]
         internal static LuaValue Lines(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue name = args[0];
@@ -750,7 +753,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "open")]
         private static LuaValue Open(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             string filename = args.AsType(
@@ -910,7 +913,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "type")]
         internal static LuaValue Type(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             if (args[0].Type != DataType.UserData)
@@ -954,7 +957,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "read")]
         internal static LuaValue Read(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             FileUserDataBase file = (FileUserDataBase)
@@ -987,7 +990,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "write")]
         internal static LuaValue Write(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             LuaValue handle = GetIoFileValue(executionContext, StandardFileType.StdOut);
@@ -1023,7 +1026,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "tmpfile")]
         private static LuaValue TmpFile(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             string tmpfilename = Script.GlobalOptions.Platform.GetTempFileName();
@@ -1068,7 +1071,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "popen")]
         private static LuaValue Popen(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args
+            in CallbackArgumentsView args
         )
         {
             throw new ScriptRuntimeException("io.popen is not supported on this platform.");

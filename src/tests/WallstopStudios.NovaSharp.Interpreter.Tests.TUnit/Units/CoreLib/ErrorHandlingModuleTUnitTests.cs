@@ -406,7 +406,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["clr"] = LuaValue.NewCallbackView(
-                (context, args) =>
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
                     LuaValue.NewTuple(LuaValue.NewString("hello"), LuaValue.NewNumber(args.Count)),
                 "clr-view"
             );
@@ -463,7 +463,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["clr"] = LuaValue.NewCallbackView(
-                (context, args) => throw new ScriptRuntimeException("fail"),
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    throw new ScriptRuntimeException("fail"),
                 "clr-view-fail"
             );
 
@@ -527,10 +528,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["tailing"] = LuaValue.NewCallbackView(
-                (context, args) =>
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
                     LuaValue.NewTailCallReq(
                         LuaValue.NewCallbackView(
-                            (ctx, innerArgs) => LuaValue.NewNumber(88),
+                            (ScriptExecutionContext ctx, in CallbackArgumentsView innerArgs) =>
+                                LuaValue.NewNumber(88),
                             "inner-view"
                         )
                     ),
@@ -608,12 +610,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["tailing"] = LuaValue.NewCallbackView(
-                (context, args) =>
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     TailCallData tailCall = new()
                     {
                         Function = LuaValue.NewCallbackView(
-                            (ctx, innerArgs) => LuaValue.NewString("inner"),
+                            (ScriptExecutionContext ctx, in CallbackArgumentsView innerArgs) =>
+                                LuaValue.NewString("inner"),
                             "inner-view"
                         ),
                         Args = System.Array.Empty<LuaValue>(),
@@ -1336,7 +1339,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["yielding"] = LuaValue.NewCallbackView(
-                (context, args) => LuaValue.NewYieldReq(System.Array.Empty<LuaValue>()),
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    LuaValue.NewYieldReq(System.Array.Empty<LuaValue>()),
                 "yielding-view"
             );
 
@@ -1384,7 +1388,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             Script script = CreateScriptWithVersion(version);
             script.Globals["clr"] = LuaValue.NewCallbackView(
-                (context, args) => throw new ScriptRuntimeException("failure"),
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    throw new ScriptRuntimeException("failure"),
                 "clr-view-fail"
             );
 

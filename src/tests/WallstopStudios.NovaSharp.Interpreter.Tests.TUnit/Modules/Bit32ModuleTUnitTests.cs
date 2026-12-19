@@ -80,7 +80,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                     .ConfigureAwait(false);
                 await Assert
                     .That(parameters[1].ParameterType)
-                    .IsEqualTo(typeof(CallbackArgumentsView))
+                    .IsEqualTo(typeof(CallbackArgumentsView).MakeByRefType())
                     .ConfigureAwait(false);
             }
 

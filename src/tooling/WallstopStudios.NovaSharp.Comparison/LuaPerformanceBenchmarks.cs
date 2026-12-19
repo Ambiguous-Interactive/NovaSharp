@@ -645,7 +645,7 @@ public class LuaInteropBenchmarks : IDisposable
         return total;
     }
 
-    private static NovaLuaValue AddForNovaSharp(CallbackArgumentsView args)
+    private static NovaLuaValue AddForNovaSharp(in CallbackArgumentsView args)
     {
         return NovaLuaValue.FromNumber(args[0].Number + args[1].Number);
     }

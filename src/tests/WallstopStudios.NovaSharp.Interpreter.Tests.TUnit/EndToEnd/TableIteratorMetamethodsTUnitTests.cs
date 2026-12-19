@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -173,8 +174,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
             Script script = new(version, CoreModulePresets.Complete);
             script.Globals.Set(
                 "runChunk",
-                LuaValue.NewCallbackView(script, static (context, _) =>
-                    context.Script.DoString("return 1")
+                LuaValue.NewCallbackView(
+                    script,
+                    static (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                        context.Script.DoString("return 1")
                 )
             );
             script.DoString(

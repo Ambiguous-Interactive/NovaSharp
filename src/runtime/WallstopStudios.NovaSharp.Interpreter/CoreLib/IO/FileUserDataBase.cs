@@ -188,7 +188,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <returns>One value per format read, or one line when there are no formats.</returns>
         internal LuaValue Read(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int first
         )
         {
@@ -221,7 +221,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </returns>
         internal LuaValue ReadFormats(
             Script script,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int first,
             int argumentShift,
             string functionName
@@ -245,7 +245,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
 
         private LuaValue ReadFormatsCore(
             Script script,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int first,
             int argumentShift,
             string functionName
@@ -605,7 +605,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// Converts an index into a callback's arguments to the 0-based argument number Lua
         /// reports. Like <c>luaL_argerror</c>, a method call does not count its receiver.
         /// </summary>
-        internal static int GetArgumentIndex(CallbackArgumentsView args, int first, int index)
+        internal static int GetArgumentIndex(in CallbackArgumentsView args, int first, int index)
         {
             return first > 0 && args.IsMethodCall ? index - 1 : index;
         }
@@ -632,7 +632,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </returns>
         internal LuaValue Write(
             ScriptExecutionContext executionContext,
-            CallbackArgumentsView args,
+            in CallbackArgumentsView args,
             int first,
             LuaValue handle
         )
