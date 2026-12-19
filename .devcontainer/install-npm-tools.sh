@@ -238,6 +238,13 @@ if [ "${#packages_to_install[@]}" -gt 0 ]; then
                 exit "${install_exit_code}"
             fi
         done
+        if [ -n "${superseded_opencode_version:-}" ]; then
+            # V1 cannot read the repository's committed V2 provider
+            # configuration, so Z.ai/DeepSeek providers will not resolve until
+            # the V2 install succeeds. Keep the usable V1 shim for offline
+            # startup and say so loudly.
+            echo "⚠️  opencode-ai (V1) cannot read this repository's V2 provider configuration; rerun this installer once the registry is reachable." >&2
+        fi
         using_fallback=1
         echo "⚠️  npm update failed; validating the installed tool versions before continuing." >&2
     fi

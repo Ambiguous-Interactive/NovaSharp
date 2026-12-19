@@ -400,6 +400,8 @@ done
 # reads from publishing a combination that never existed together. Validation
 # failures exit with remediation; callers may re-invoke this to detect a source
 # that changed between reads.
+# Set NOVA_MCP_SOFT_READ=1 to return 1 instead of exiting when the source is
+# missing or invalid (used by the post-publish re-verification).
 read_env_local_credentials() {
     unset github_token zai_token deepseek_token value
     github_token=""
@@ -433,6 +435,11 @@ read_env_local_credentials() {
         if [ "$(tr -d '\0' <"${source_snapshot_file}" | wc -c)" -ne "$(wc -c <"${source_snapshot_file}")" ]; then
             rm -f -- "${source_snapshot_file}" 2>/dev/null || true
             source_snapshot_file=""
+            if [ "${NOVA_MCP_SOFT_READ:-0}" = "1" ]; then
+                rm -f -- "${source_snapshot_file}" 2>/dev/null || true
+                source_snapshot_file=""
+                return 1
+            fi
             fail ".env.local contains a NUL byte; Docker env-file syntax cannot represent it."
         fi
 
@@ -441,12 +448,23 @@ read_env_local_credentials() {
             case "${definition_count}" in
                 0) continue ;;
                 1) ;;
-                *) fail "${key} must appear at most once in .env.local." ;;
+                *)
+                    if [ "${NOVA_MCP_SOFT_READ:-0}" = "1" ]; then
+                        rm -f -- "${source_snapshot_file}" 2>/dev/null || true
+                        source_snapshot_file=""
+                        return 1
+                    fi
+                    fail "${key} must appear at most once in .env.local." ;;
             esac
             value="$(sed -n "s/^${key}=//p" "${source_snapshot_file}" | head -n 1)"
             value="${value%$'\r'}"
             case "${value}" in
                 *[[:space:][:cntrl:]\"\'\\]*)
+                    if [ "${NOVA_MCP_SOFT_READ:-0}" = "1" ]; then
+                        rm -f -- "${source_snapshot_file}" 2>/dev/null || true
+                        source_snapshot_file=""
+                        return 1
+                    fi
                     fail "${key} must use Docker env-file syntax without quotes, backslashes, or whitespace."
                     ;;
             esac
@@ -531,6 +549,7 @@ if [ -n "${windows_path_tool}" ]; then
     windows_publish_attempts=0
     while :; do
         windows_publish_attempts=$((windows_publish_attempts + 1))
+        windows_recheck_failed=0
         read_env_local_credentials
         # Reject a user-authored overlay before the helper touches any
         # destination; the helper publishes under the mutex but does not
@@ -553,18 +572,26 @@ if [ -n "${windows_path_tool}" ]; then
         if [ "${windows_publish_status}" -ne 0 ]; then
             fail "Could not publish the private MCP credential snapshot."
         fi
-        read_env_local_credentials
+        NOVA_MCP_SOFT_READ=1 read_env_local_credentials \
+            || windows_recheck_failed=1
+        unset NOVA_MCP_SOFT_READ
         if [ -n "${windows_signal_received}" ]; then
             exit "${windows_signal_received}"
         fi
-        if [ "${windows_previous_github}" != "${github_token}" ] \
+        if [ "${windows_recheck_failed:-0}" = "1" ] \
+            || [ "${windows_previous_github}" != "${github_token}" ] \
             || [ "${windows_previous_zai}" != "${zai_token}" ] \
             || [ "${windows_previous_deepseek}" != "${deepseek_token}" ]; then
+            # The published snapshot was verified against the tokens read
+            # before publication; a later source change is repaired by
+            # republishing with fresh values (bounded so a continuously edited
+            # checkout fails cleanly). The snapshot on disk stays coherent.
             if [ "${windows_publish_attempts}" -ge 5 ]; then
                 fail ".env.local kept changing during publication; rebuild once the checkout is quiet."
             fi
             continue
         fi
+        windows_recheck_failed=0
         break
     done
 else
@@ -577,6 +604,7 @@ else
     posix_publish_attempts=0
     while :; do
         posix_publish_attempts=$((posix_publish_attempts + 1))
+        posix_recheck_failed=0
         read_env_local_credentials
         # Reject a user-authored overlay before anything is staged.
         assert_opencode_config_is_managed
@@ -635,8 +663,12 @@ else
         # Re-read the source around the commit; on a mismatch roll this attempt
         # back and retry with fresh values so an editor that replaces
         # .env.local mid-publication cannot publish stale tokens.
-        read_env_local_credentials
-        if [ "${previous_github}" != "${github_token}" ] \
+        if ! NOVA_MCP_SOFT_READ=1 read_env_local_credentials; then
+            posix_recheck_failed=1
+        fi
+        unset NOVA_MCP_SOFT_READ
+        if [ "${posix_recheck_failed:-0}" = "1" ] \
+            || [ "${previous_github}" != "${github_token}" ] \
             || [ "${previous_zai}" != "${zai_token}" ] \
             || [ "${previous_deepseek}" != "${deepseek_token}" ]; then
             restore_publication
