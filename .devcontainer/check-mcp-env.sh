@@ -37,6 +37,7 @@ backup_env_file=""
 backup_opencode_file=""
 legacy_deepseek_backup=""
 legacy_model_backup=""
+source_snapshot_file=""
 commit_active=0
 had_env_file=0
 had_opencode_file=0
@@ -143,7 +144,7 @@ finish() {
     restore_publication
     for path in "${temporary_env_file}" "${temporary_opencode_file}" \
         "${backup_env_file}" "${backup_opencode_file}" \
-        "${legacy_deepseek_backup}" "${legacy_model_backup}"; do
+        "${legacy_deepseek_backup}" "${legacy_model_backup}" "${source_snapshot_file}"; do
         if [ -n "${path}" ] && [ -f "${path}" ]; then
             rm -f -- "${path}" \
                 || printf '[devcontainer:mcp] ERROR: Could not remove the staged credential file at %s.\n' \
@@ -444,26 +445,32 @@ read_env_local_credentials() {
             protect_posix_file "${env_file}"
         fi
 
-        # Read one snapshot so an editor that atomically replaces the file
-        # between key reads cannot publish a key combination that never
-        # existed together in the source.
-        env_snapshot="$(cat "${env_file}")" || fail ".env.local could not be read."
+        # Copy one snapshot so an editor that atomically replaces the file
+        # between the NUL check and key reads cannot publish a key that never
+        # existed together in the source, and validate that same copy.
+        source_snapshot_file="$(mktemp "${devcontainer_dir}/.mcp.env.src.XXXXXX")" \
+            || fail "Could not stage the .env.local snapshot."
+        chmod 600 "${source_snapshot_file}" 2>/dev/null || true
+        cat "${env_file}" >"${source_snapshot_file}" \
+            || fail ".env.local could not be read."
 
-        # Command substitution strips NUL bytes, so reject them in the file
-        # itself before any value is read; otherwise a key like "abc\0def"
+        # Command substitution strips NUL bytes, so reject them in the staged
+        # copy before any value is read; otherwise a key like "abc\0def"
         # would publish as "abcdef".
-        if [ "$(tr -d '\0' <"${env_file}" | wc -c)" -ne "$(wc -c <"${env_file}")" ]; then
+        if [ "$(tr -d '\0' <"${source_snapshot_file}" | wc -c)" -ne "$(wc -c <"${source_snapshot_file}")" ]; then
+            rm -f -- "${source_snapshot_file}"
+            source_snapshot_file=""
             fail ".env.local contains a NUL byte; Docker env-file syntax cannot represent it."
         fi
 
         for key in GITHUB_PERSONAL_ACCESS_TOKEN ZAI_API_KEY DEEPSEEK_CODING_PLAN_API_KEY; do
-            definition_count="$(printf '%s\n' "${env_snapshot}" | { grep -Ec "^${key}=" || [ "$?" = "1" ]; })"
+            definition_count="$({ grep -Ec "^${key}=" "${source_snapshot_file}" || [ "$?" = "1" ]; })"
             case "${definition_count}" in
                 0) continue ;;
                 1) ;;
                 *) fail "${key} must appear at most once in .env.local." ;;
             esac
-            value="$(printf '%s\n' "${env_snapshot}" | sed -n "s/^${key}=//p" | head -n 1)"
+            value="$(sed -n "s/^${key}=//p" "${source_snapshot_file}" | head -n 1)"
             value="${value%$'\r'}"
             case "${value}" in
                 *[[:space:][:cntrl:]\"\'\\]*)
@@ -477,7 +484,10 @@ read_env_local_credentials() {
             esac
         done
     fi
-    unset env_snapshot
+    if [ -n "${source_snapshot_file}" ]; then
+        rm -f -- "${source_snapshot_file}"
+        source_snapshot_file=""
+    fi
 }
 
 # Docker injects .mcp.env into every container process, so only credentials
