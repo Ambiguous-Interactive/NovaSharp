@@ -42,7 +42,6 @@ commit_active=0
 had_env_file=0
 had_opencode_file=0
 lock_held=0
-windows_manifest_file=""
 readonly deepseek_model="deepseek-coding-plan/deepseek-flash"
 
 fail() {
@@ -151,14 +150,6 @@ finish() {
                     "${path#"${workspace_dir}/"}" >&2
         fi
     done
-    if [ -n "${windows_manifest_file}" ] && [ -f "${windows_manifest_file}" ] \
-        && [ "${#windows_helper[@]}" -gt 0 ]; then
-        MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-            -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" >/dev/null 2>&1 \
-            || printf '[devcontainer:mcp] ERROR: Could not roll back the interrupted Windows snapshot; the manifest remains at %s.\n' \
-                "${windows_manifest_file}" >&2
-        windows_manifest_file=""
-    fi
     lock_held=0
     exit "${status}"
 }
@@ -404,38 +395,13 @@ done
 [ ! -L "${env_file}" ] \
     || fail "Refusing to read a symlinked .env.local."
 
-# A WSL distro can have both Windows and Linux filesystems. Select the
-# permission mechanism by the workspace mount, not simply by the host OS.
-windows_path_tool=""
-case "${OSTYPE}" in
-    msys*|cygwin*) windows_path_tool=cygpath ;;
-    linux*)
-        if command -v wslpath >/dev/null; then
-            workspace_fs="$(findmnt -n -o FSTYPE --target "${workspace_dir}")" \
-                || fail "Could not identify the WSL workspace filesystem."
-            case "${workspace_fs}" in
-                drvfs|9p) windows_path_tool=wslpath ;;
-            esac
-        fi
-        ;;
-esac
-if [ -n "${windows_path_tool}" ]; then
-    acl_script="$(dirname "${BASH_SOURCE[0]}")/mcp-env-windows.ps1"
-    windows_helper=(powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
-        -File "$("${windows_path_tool}" -aw "${acl_script}")" -Workspace "$("${windows_path_tool}" -aw "${workspace_dir}")")
-    MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action Protect \
-        || fail "Could not protect Windows MCP credential paths."
-else
-    # Forward the script arguments so the lock fallbacks can re-execute this
-    # preflight against the workspace the caller selected.
-    acquire_publish_lock "$@"
-fi
-
-# Parse the allowlisted credentials from .env.local into the token globals.
-# Validation failures exit with remediation; callers may re-invoke this to
-# detect a source that changed between reads.
+# Parse the allowlisted credentials from one private snapshot of .env.local.
+# The snapshot prevents an editor that atomically replaces the file between key
+# reads from publishing a combination that never existed together. Validation
+# failures exit with remediation; callers may re-invoke this to detect a source
+# that changed between reads.
 read_env_local_credentials() {
-    unset github_token zai_token deepseek_token value env_snapshot
+    unset github_token zai_token deepseek_token value
     github_token=""
     zai_token=""
     deepseek_token=""
@@ -445,13 +411,10 @@ read_env_local_credentials() {
             protect_posix_file "${env_file}"
         fi
 
-        # Copy one snapshot so an editor that atomically replaces the file
-        # between the NUL check and key reads cannot publish a key that never
-        # existed together in the source, and validate that same copy. Windows
-        # drives need the helper's private NTFS ACL before any bytes land.
         if [ -n "${windows_path_tool}" ]; then
-            # SnapshotSource reads .env.local directly and ignores stdin; do
-            # not pipe the source (a large file could SIGPIPE cat).
+            # Windows drives need the helper's private NTFS ACL before any
+            # bytes land; SnapshotSource reads .env.local directly (do not pipe
+            # the source into it, or a large file could SIGPIPE cat).
             source_snapshot_file="$(MSYS2_ARG_CONV_EXCL='*' \
                 "${windows_helper[@]}" -Action SnapshotSource </dev/null)" \
                 || fail "Could not stage the .env.local snapshot."
@@ -468,7 +431,7 @@ read_env_local_credentials() {
         # copy before any value is read; otherwise a key like "abc\0def"
         # would publish as "abcdef".
         if [ "$(tr -d '\0' <"${source_snapshot_file}" | wc -c)" -ne "$(wc -c <"${source_snapshot_file}")" ]; then
-            rm -f -- "${source_snapshot_file}"
+            rm -f -- "${source_snapshot_file}" 2>/dev/null || true
             source_snapshot_file=""
             fail ".env.local contains a NUL byte; Docker env-file syntax cannot represent it."
         fi
@@ -493,9 +456,7 @@ read_env_local_credentials() {
                 DEEPSEEK_CODING_PLAN_API_KEY) deepseek_token="${value}" ;;
             esac
         done
-    fi
-    if [ -n "${source_snapshot_file}" ]; then
-        rm -f -- "${source_snapshot_file}"
+        rm -f -- "${source_snapshot_file}" 2>/dev/null || true
         source_snapshot_file=""
     fi
 }
@@ -536,11 +497,32 @@ write_opencode_config() {
     fi
 }
 
+# A WSL distro can have both Windows and Linux filesystems. Select the
+# permission mechanism by the workspace mount, not simply by the host OS.
+windows_path_tool=""
+case "${OSTYPE}" in
+    msys*|cygwin*) windows_path_tool=cygpath ;;
+    linux*)
+        if command -v wslpath >/dev/null; then
+            workspace_fs="$(findmnt -n -o FSTYPE --target "${workspace_dir}")" \
+                || fail "Could not identify the WSL workspace filesystem."
+            case "${workspace_fs}" in
+                drvfs|9p) windows_path_tool=wslpath ;;
+            esac
+        fi
+        ;;
+esac
 if [ -n "${windows_path_tool}" ]; then
-    # The named mutex only covers publication, so re-read the source around the
-    # publish: a snapshot is accepted only when the source tokens are unchanged
-    # across the helper's commit, which stops an interrupted older read from
-    # resurrecting removed credentials over a newer preflight.
+    # Publication and commit share one helper invocation under the OS named
+    # mutex, so concurrent preflights can never interleave. Defer termination
+    # signals for the duration; the helper either commits or rolls back
+    # internally, and a signal received meanwhile is honored afterwards against
+    # the consistent snapshot on disk.
+    windows_signal_received=""
+    handle_windows_signal() {
+        [ -n "${windows_signal_received}" ] && return
+        windows_signal_received=$1
+    }
     windows_publish_attempts=0
     while :; do
         windows_publish_attempts=$((windows_publish_attempts + 1))
@@ -553,16 +535,12 @@ if [ -n "${windows_path_tool}" ]; then
         windows_previous_zai="${zai_token}"
         windows_previous_deepseek="${deepseek_token}"
         windows_signal_received=""
-        handle_windows_signal() {
-            [ -n "${windows_signal_received}" ] && return
-            windows_signal_received=$1
-        }
         trap 'handle_windows_signal 143' TERM
         trap 'handle_windows_signal 130' INT
         trap 'handle_windows_signal 129' HUP
         windows_publish_status=0
-        windows_manifest_file="$({ write_filtered_env && printf '\0'; write_opencode_config && printf '\0'; } \
-            | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action PublishSnapshot)" \
+        { write_filtered_env && printf '\0'; write_opencode_config && printf '\0'; } \
+            | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action PublishSnapshot \
             || windows_publish_status=$?
         trap 'exit 143' TERM
         trap 'exit 130' INT
@@ -572,20 +550,11 @@ if [ -n "${windows_path_tool}" ]; then
         fi
         read_env_local_credentials
         if [ -n "${windows_signal_received}" ]; then
-            # Honor cancellation before any retry decision.
-            MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-                -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
-                || printf '[devcontainer:mcp] ERROR: Could not roll back the canceled MCP credential snapshot.\n' >&2
-            windows_manifest_file=""
             exit "${windows_signal_received}"
         fi
         if [ "${windows_previous_github}" != "${github_token}" ] \
             || [ "${windows_previous_zai}" != "${zai_token}" ] \
             || [ "${windows_previous_deepseek}" != "${deepseek_token}" ]; then
-            MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-                -Action RollbackSnapshot -ManifestFile "${windows_manifest_file}" \
-                || printf '[devcontainer:mcp] ERROR: Could not roll back the superseded MCP credential snapshot.\n' >&2
-            windows_manifest_file=""
             if [ "${windows_publish_attempts}" -ge 5 ]; then
                 fail ".env.local kept changing during publication; rebuild once the checkout is quiet."
             fi
@@ -593,30 +562,19 @@ if [ -n "${windows_path_tool}" ]; then
         fi
         break
     done
-    MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" \
-        -Action CompleteSnapshot -ManifestFile "${windows_manifest_file}" \
-        || fail "Could not commit the published MCP credential snapshot."
-    windows_manifest_file=""
 else
-    # Forward the script arguments so the lock fallbacks can re-execute this
-    # preflight against the workspace the caller selected.
-    acquire_publish_lock "$@"
-    read_env_local_credentials
-fi
-
-assert_opencode_config_is_managed
-
-if [ -z "${windows_path_tool}" ]; then
     # POSIX publication. The Windows flow above already committed or rolled
-    # back the two-phase snapshot before reaching this point. Like the Windows
-    # flow, the source is re-read around the commit so an editor that replaces
-    # .env.local mid-publication cannot publish stale tokens; the bounded retry
-    # rolls each attempt back before reading fresh values.
+    # back the snapshot before reaching this point. Forward the script
+    # arguments so the lock fallbacks can re-execute this preflight against
+    # the workspace the caller selected.
+    acquire_publish_lock "$@"
     umask 077
     posix_publish_attempts=0
     while :; do
         posix_publish_attempts=$((posix_publish_attempts + 1))
         read_env_local_credentials
+        # Reject a user-authored overlay before anything is staged.
+        assert_opencode_config_is_managed
         previous_github="${github_token}"
         previous_zai="${zai_token}"
         previous_deepseek="${deepseek_token}"

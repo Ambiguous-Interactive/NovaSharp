@@ -3,8 +3,7 @@
 # NTFS security is applied before any bytes are written.
 param(
     [Parameter(Mandatory)][string] $Workspace,
-    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot', 'CompleteSnapshot', 'RollbackSnapshot', 'SnapshotSource')][string] $Action,
-    [string] $ManifestFile
+    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot', 'SnapshotSource')][string] $Action
 )
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -59,7 +58,8 @@ function Protect-ExistingFile([string] $Path) {
 # Windows link/ACL queries and the publish commit are mutually exclusive for
 # simultaneous preflights of this checkout. The named mutex is OS-backed and is
 # released by the kernel when this process exits, so a killed preflight can
-# never leave a stale lock behind.
+# never leave a stale lock behind. Publication and commit share this single
+# mutex acquisition, so concurrent preflights can never interleave.
 function Invoke-WithCredentialLock([scriptblock] $Operation) {
     $hasher = [Security.Cryptography.SHA256]::Create()
     try {
@@ -163,213 +163,6 @@ if ($Action -eq 'SnapshotSource') {
     return
 }
 
-if ($Action -ne 'PublishSnapshot') {
-    # Two-phase completion: Bash either commits the staged backups (normal
-    # path) or rolls them back (canceled launch, a newer source won the
-    # read-verify race, or an interrupted preflight left the manifest). The
-    # named mutex serializes both against other preflights, and the generation
-    # chain keeps a stale rollback from undoing a newer publication while
-    # still cascading when every newer publication also rolled back.
-    if (-not $ManifestFile) { throw 'ManifestFile is required for snapshot completion.' }
-    $rollback = $Action -eq 'RollbackSnapshot'
-    $script:retainedSnapshots = @()
-
-    # A committed publication makes every deferred ancestor manifest obsolete.
-    # Follow the recorded chain recursively (bounded) and drop each ancestor's
-    # backups and manifest; anything undeletable is reported as retained.
-    function Prune-AncestorManifest([string] $AncestorManifestFile, [int] $Depth) {
-        if ($Depth -gt 10 -or -not [IO.File]::Exists($AncestorManifestFile)) { return }
-        try {
-            $lines = [IO.File]::ReadAllLines($AncestorManifestFile)
-            foreach ($line in $lines[1..($lines.Count - 1)]) {
-                $parts = $line -split '\|'
-                if ($parts[0] -eq 'previousManifest' -and $parts.Count -eq 2 -and $parts[1]) {
-                    Prune-AncestorManifest $parts[1] ($Depth + 1)
-                } elseif (($parts[0] -eq 'backup' -or $parts[0] -eq 'legacy') -and
-                    $parts.Count -eq 3 -and $parts[1] -and [IO.File]::Exists($parts[1])) {
-                    try {
-                        [IO.File]::Delete($parts[1])
-                    } catch {
-                        $script:retainedSnapshots += "$($parts[0]) backup $([IO.Path]::GetFileName($parts[1]))"
-                    }
-                }
-            }
-            [IO.File]::Delete($AncestorManifestFile)
-        } catch {
-            $script:retainedSnapshots += "ancestor manifest $AncestorManifestFile"
-        }
-    }
-
-    function Invoke-ManifestRollback([string] $ChainManifestFile) {
-        $lines = [IO.File]::ReadAllLines($ChainManifestFile)
-        if ($lines.Count -lt 3 -or -not $lines[0].StartsWith('generation|')) {
-            throw "Unexpected snapshot manifest: $ChainManifestFile"
-        }
-        $manifestGeneration = $lines[0].Substring('generation|'.Length)
-        $currentGeneration = ''
-        if ([IO.File]::Exists($generationFile)) {
-            $currentGeneration = [IO.File]::ReadAllText($generationFile).Trim()
-        }
-        if ($currentGeneration -ne $manifestGeneration) {
-            # A newer publication owns the destinations; this superseded
-            # manifest must never overwrite them. Drop its staged backups and
-            # report the manifest as retained.
-            foreach ($line in $lines[1..($lines.Count - 1)]) {
-                $parts = $line -split '\|'
-                if (($parts[0] -eq 'backup' -or $parts[0] -eq 'legacy') -and
-                    $parts.Count -eq 3 -and $parts[1] -and [IO.File]::Exists($parts[1])) {
-                    try { [IO.File]::Delete($parts[1]) } catch {
-                        $script:retainedSnapshots += "stale backup $([IO.Path]::GetFileName($parts[1]))"
-                    }
-                }
-            }
-            try { [IO.File]::Delete($ChainManifestFile) } catch {
-                $script:retainedSnapshots += "stale manifest $ChainManifestFile"
-            }
-            return ''
-        }
-        $previousGeneration = ''
-        $previousManifestFile = ''
-        $entries = @()
-        foreach ($line in $lines[1..($lines.Count - 1)]) {
-            $parts = $line -split '\|'
-            switch ($parts[0]) {
-                'previous' {
-                    if ($parts.Count -ne 2) { throw "Unexpected snapshot manifest line: $line" }
-                    $previousGeneration = $parts[1]
-                }
-                'previousManifest' {
-                    if ($parts.Count -ne 2) { throw "Unexpected snapshot manifest line: $line" }
-                    $previousManifestFile = $parts[1]
-                }
-                'backup' {
-                    if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
-                    $entries += @{ Kind = 'backup'; Backup = $parts[1]; Destination = $parts[2] }
-                }
-                'absent' {
-                    if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
-                    $entries += @{ Kind = 'absent'; Backup = ''; Destination = $parts[2] }
-                }
-                'legacy' {
-                    if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
-                    $entries += @{ Kind = 'legacy'; Backup = $parts[1]; Destination = $parts[2] }
-                }
-                default { throw "Unexpected snapshot manifest line: $line" }
-            }
-        }
-        foreach ($entry in $entries) {
-            if ($entry.Kind -eq 'absent') {
-                # The canceled generation created this file; remove it so
-                # rollback restores file absence too.
-                if ([IO.File]::Exists($entry.Destination)) {
-                    try { [IO.File]::Delete($entry.Destination) } catch {
-                        $script:retainedSnapshots += "published $([IO.Path]::GetFileName($entry.Destination))"
-                    }
-                }
-                continue
-            }
-            if (-not $entry.Backup -or -not [IO.File]::Exists($entry.Backup)) { continue }
-            try {
-                Rename-PrivateFile $entry.Backup $entry.Destination
-                Assert-PublishedPrivateFile $entry.Destination
-            } catch {
-                $script:retainedSnapshots += "$($entry.Kind) backup $([IO.Path]::GetFileName($entry.Backup)) for $([IO.Path]::GetFileName($entry.Destination))"
-            }
-        }
-        if ($previousGeneration) {
-            $generationRestore = New-PrivatePayloadFile `
-                ([Text.Encoding]::UTF8.GetBytes($previousGeneration)) $directory '.mcp.env.publish-generation'
-            Rename-PrivateFile $generationRestore $generationFile
-        } elseif ([IO.File]::Exists($generationFile)) {
-            [IO.File]::Delete($generationFile)
-        }
-        try { [IO.File]::Delete($ChainManifestFile) } catch {
-            $script:retainedSnapshots += "manifest $ChainManifestFile"
-        }
-        return $previousManifestFile
-    }
-
-    Invoke-WithCredentialLock {
-        if (-not (Test-RegularPath $ManifestFile $false)) { throw "Snapshot manifest is missing: $ManifestFile" }
-        $lines = [IO.File]::ReadAllLines($ManifestFile)
-        if ($lines.Count -lt 2 -or -not $lines[0].StartsWith('generation|')) {
-            throw "Unexpected snapshot manifest: $ManifestFile"
-        }
-        $manifestGeneration = $lines[0].Substring('generation|'.Length)
-        $currentGeneration = ''
-        if ([IO.File]::Exists($generationFile)) {
-            $currentGeneration = [IO.File]::ReadAllText($generationFile).Trim()
-        }
-        if ($rollback -and $currentGeneration -ne $manifestGeneration) {
-            # A newer publication owns the destinations. Its rollback will
-            # cascade through this generation's chain, so keep this manifest
-            # and its backups and report the deferral.
-            $script:retainedSnapshots += "superseded generation $manifestGeneration manifest $ManifestFile"
-            return
-        }
-        if (-not $rollback) {
-            # Commit: deleting the manifest makes this generation the
-            # published one and makes rollback impossible from here on. Backup
-            # cleanup afterwards is best-effort; a backup that cannot be
-            # deleted is reported as a retained file, never as a failure of
-            # the committed publication.
-            try { [IO.File]::Delete($ManifestFile) } catch {
-                $script:retainedSnapshots += "manifest $ManifestFile"
-            }
-            foreach ($line in $lines[1..($lines.Count - 1)]) {
-                $parts = $line -split '\|'
-                if (($parts[0] -eq 'backup' -or $parts[0] -eq 'legacy') -and $parts.Count -eq 3) {
-                    if (-not $parts[1] -or -not [IO.File]::Exists($parts[1])) { continue }
-                    try {
-                        [IO.File]::Delete($parts[1])
-                    } catch {
-                        $script:retainedSnapshots += "$($parts[0]) backup $([IO.Path]::GetFileName($parts[1]))"
-                    }
-                }
-                if ($parts[0] -eq 'previousManifest' -and $parts.Count -eq 2 -and $parts[1]) {
-                    # A committed publication makes every deferred ancestor
-                    # manifest obsolete; follow the chain recursively and drop
-                    # each ancestor's backups and manifest.
-                    Prune-AncestorManifest $parts[1]
-                }
-            }
-            return
-        }
-        # Rollback this generation, then cascade only through the recorded
-        # previous-manifest chain while each restored generation matches the
-        # recorded chain — a leftover manifest from an unrelated generation
-        # must never overwrite a committed snapshot.
-        $chainFile = $ManifestFile
-        $chainDepth = 0
-        while ($chainFile -and $chainDepth -lt 10) {
-            $chainDepth++
-            $markerBefore = ''
-            if ([IO.File]::Exists($generationFile)) {
-                $markerBefore = [IO.File]::ReadAllText($generationFile).Trim()
-            }
-            $nextChainFile = Invoke-ManifestRollback $chainFile
-            $markerAfter = ''
-            if ([IO.File]::Exists($generationFile)) {
-                $markerAfter = [IO.File]::ReadAllText($generationFile).Trim()
-            }
-            if ($markerAfter -ne $markerBefore) {
-                # The chain's restored generation is now current; only follow
-                # the recorded previous manifest.
-                $chainFile = if ($nextChainFile -and (Test-RegularPath $nextChainFile $false)) { $nextChainFile } else { '' }
-            } else {
-                # Rolling back changed nothing (already restored); stop.
-                $chainFile = ''
-            }
-        }
-    }
-    foreach ($retained in $script:retainedSnapshots) {
-        [Console]::Error.WriteLine(
-            "Could not finish the MCP credential snapshot; it remains as $retained")
-    }
-    if ($script:retainedSnapshots.Count -gt 0 -and $rollback) { exit 1 }
-    return
-}
-
 # A same-volume Windows rename preserves the verified ACL of the new file and
 # works for both first publish and concurrent replacement. File.Replace would
 # instead inherit the old destination ACL.
@@ -396,14 +189,7 @@ if ($opencodeEnd -ge $opencodeStart) {
     $opencodePayload = [byte[]]@()
 }
 
-$script:manifestPath = ''
 Invoke-WithCredentialLock {
-    # Read the previous generation under the mutex so a concurrent publish
-    # cannot make this preflight restore a marker that belongs to someone else.
-    $script:previousGeneration = ''
-    if ([IO.File]::Exists($generationFile)) {
-        $script:previousGeneration = [IO.File]::ReadAllText($generationFile).Trim()
-    }
     # Re-check overlay ownership under the mutex: a user file created while
     # this preflight waited must be rejected before anything is replaced. The
     # existing overlay is owned when it is the empty object or when it equals
@@ -414,44 +200,22 @@ Invoke-WithCredentialLock {
             $existingKey = [regex]::Match(
                 $existingOverlay,
                 '(?m)^[ \t]*"apiKey": "([^"]*)"\r?$').Groups[1].Value
-            # Compare line sequences so a CRLF checkout of this helper and the
-            # LF overlay bytes compare equal; only the key value may vary.
-            $existingLines = @($existingOverlay.Replace("`r", '') -split "`n")
-            if ($existingLines.Count -gt 0 -and $existingLines[-1] -eq '') {
-                $existingLines = $existingLines[0..($existingLines.Count - 2)]
-            }
-            $expectedLines = @(
-                '{',
-                '  "x-novasharp-preflight": true,',
-                '  "model": "deepseek-coding-plan/deepseek-flash",',
-                '  "providers": {',
-                '    "deepseek-coding-plan": {',
-                '      "settings": {',
-                '        "baseURL": "https://api.deepseekv4pro.com/v1",',
-                '        "headerTimeout": 600000,',
-                '        "apiKey": @KEY@',
-                '      }',
-                '    }',
-                '  }',
-                '}'
-            )
-            $isOwned = $existingLines.Count -eq $expectedLines.Count
-            if ($isOwned) {
-                for ($lineIndex = 0; $lineIndex -lt $expectedLines.Count; $lineIndex++) {
-                    $expectedLine = $expectedLines[$lineIndex]
-                    $actualLine = $existingLines[$lineIndex]
-                    if ($expectedLine -eq '        "apiKey": @KEY@') {
-                        if ($actualLine -notmatch '^        "apiKey": "[^"]*"$') {
-                            $isOwned = $false
-                            break
-                        }
-                    } elseif ($actualLine -cne $expectedLine) {
-                        $isOwned = $false
-                        break
-                    }
-                }
-            }
-            if (-not $isOwned) {
+            $ownedTemplate = @"
+{
+  "x-novasharp-preflight": true,
+  "model": "deepseek-coding-plan/deepseek-flash",
+  "providers": {
+    "deepseek-coding-plan": {
+      "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1",
+        "headerTimeout": 600000,
+        "apiKey": "$existingKey"
+      }
+    }
+  }
+}
+"@.Replace("`r`n", "`n")
+            if ($existingOverlay.Replace("`r`n", "`n") -cne $ownedTemplate) {
                 throw "Existing .opencode/opencode.json is not generated by this preflight; move or remove it so the credential overlay can be published."
             }
         }
@@ -487,6 +251,15 @@ Invoke-WithCredentialLock {
     try {
         foreach ($target in $targets) {
             $null = Test-RegularPath $target.Destination $false
+        }
+        # Record this publication's generation only after both renames and
+        # their verification succeeded, so a failed staging by another
+        # preflight cannot invalidate an older publication's rollback. The
+        # previous generation is remembered so a failure here can restore the
+        # marker that belongs to the files this failure hands back.
+        $script:previousGeneration = ''
+        if ([IO.File]::Exists($generationFile)) {
+            $script:previousGeneration = [IO.File]::ReadAllText($generationFile).Trim()
         }
         # Remove the superseded legacy files with staged copies, so a publish
         # failure restores them and the documented after-success removal holds.
@@ -525,61 +298,20 @@ Invoke-WithCredentialLock {
             $target.Published = $true
             Assert-PublishedPrivateFile $target.Destination
         }
-        # Record this publication's generation only after both renames and
-        # their verification succeeded, so a failed staging by another
-        # preflight cannot invalidate an older publication's rollback. The
-        # previous generation is remembered so a failure here can restore the
-        # marker that belongs to the files this failure hands back.
         $generationId = [Guid]::NewGuid().ToString('N')
-        $previousManifest = ''
-        $currentMarker = ''
-        if ([IO.File]::Exists($generationFile)) {
-            $currentMarker = [IO.File]::ReadAllText($generationFile).Trim()
-        }
-        # With overlapping preflights, several manifests can be pending; only
-        # the one whose generation matches the current marker belongs to the
-        # actual previous generation. Link that manifest and leave the others
-        # untouched for their owning preflights (or the operator) to resolve.
-        foreach ($pendingManifest in @(Get-ChildItem -LiteralPath $directory `
-                -Filter '.mcp.env.publish-manifest.*' -Force)) {
-            $pendingLines = [IO.File]::ReadAllLines($pendingManifest.FullName)
-            if ($pendingLines.Count -lt 1 -or -not $pendingLines[0].StartsWith('generation|')) { continue }
-            $pendingGeneration = $pendingLines[0].Substring('generation|'.Length).Trim()
-            if ($pendingGeneration -eq $currentMarker) {
-                $previousManifest = $pendingManifest.FullName
-                break
-            }
-        }
         $generationBackup = New-PrivatePayloadFile `
             ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
         Rename-PrivateFile $generationBackup $generationFile
-
-        # Two-phase commit: hand every destination to Bash through a private
-        # manifest. Backups stay registered until the manifest is written and
-        # verified so a failure here still rolls the renames back.
-        $manifestLines = @(
-            "generation|$generationId",
-            "previous|$script:previousGeneration",
-            "previousManifest|$previousManifest"
-        )
-        foreach ($target in $targets) {
-            if ($target.Backup) {
-                $manifestLines += "backup|$($target.Backup)|$($target.Destination)"
-            } else {
-                $manifestLines += "absent||$($target.Destination)"
+        foreach ($legacy in $legacyTargets) {
+            # The publish committed; only the staged copy of the removed legacy
+            # file remains to clean up.
+            try {
+                if ([IO.File]::Exists($legacy.Backup)) { [IO.File]::Delete($legacy.Backup) }
+            } catch {
+                [Console]::Error.WriteLine(
+                    "Could not remove the staged legacy copy at $($legacy.Backup)")
             }
         }
-        foreach ($legacy in $legacyTargets) {
-            $manifestLines += "legacy|$($legacy.Backup)|$($legacy.Original)"
-        }
-        $manifestBytes = [Text.Encoding]::UTF8.GetBytes(($manifestLines -join "`n"))
-        $manifestPath = New-PrivatePayloadFile $manifestBytes $directory '.mcp.env.publish-manifest'
-        # Ownership transfers to the manifest; the finally block no longer owns
-        # these files. CompleteSnapshot deletes them and RollbackSnapshot
-        # restores them under the same mutex.
-        foreach ($target in $targets) { $target.Backup = $null }
-        foreach ($legacy in $legacyTargets) { $legacy.Backup = $null }
-        $script:manifestPath = $manifestPath
     } catch {
         # A failed publish must not leave one new file beside the previous
         # snapshot; restore every replacement this helper already made. A
@@ -672,7 +404,4 @@ Invoke-WithCredentialLock {
             }
         }
     }
-}
-if ($script:manifestPath) {
-    [Console]::Out.WriteLine($script:manifestPath)
 }
