@@ -548,11 +548,11 @@ Invoke-WithCredentialLock {
             }
             if ($staleGeneration -and $staleGeneration -eq $currentMarker) {
                 $previousManifest = $staleManifest.FullName
-            } else {
-                try { [IO.File]::Delete($staleManifest.FullName) } catch {
-                    $script:retainedSnapshots += "stale manifest $($staleManifest.FullName)"
-                }
             }
+            # A manifest whose generation no longer matches the marker may
+            # belong to another pending preflight's rollback chain; leave it in
+            # place for that preflight (or the operator) to resolve instead of
+            # deleting a possible predecessor.
         }
         $generationBackup = New-PrivatePayloadFile `
             ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
