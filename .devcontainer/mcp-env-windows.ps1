@@ -154,12 +154,12 @@ if ($Action -eq 'SnapshotSource') {
     if (-not (Test-RegularPath $sourceFile $false)) {
         throw "The credential source is missing or not a regular file: $sourceFile"
     }
-    $snapshotPath = ''
+    $script:snapshotPath = ''
     Invoke-WithCredentialLock {
-        $snapshotPath = New-PrivatePayloadFile `
+        $script:snapshotPath = New-PrivatePayloadFile `
             ([IO.File]::ReadAllBytes($sourceFile)) $directory '.mcp.env.src'
     }
-    [Console]::Out.WriteLine($snapshotPath)
+    [Console]::Out.WriteLine($script:snapshotPath)
     return
 }
 
