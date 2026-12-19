@@ -3,7 +3,7 @@
 # NTFS security is applied before any bytes are written.
 param(
     [Parameter(Mandatory)][string] $Workspace,
-    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot', 'CompleteSnapshot', 'RollbackSnapshot')][string] $Action,
+    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot', 'CompleteSnapshot', 'RollbackSnapshot', 'SnapshotSource')][string] $Action,
     [string] $ManifestFile
 )
 $ErrorActionPreference = 'Stop'
@@ -147,6 +147,22 @@ if ($Action -eq 'Protect') {
     return
 }
 
+if ($Action -eq 'SnapshotSource') {
+    # Stage a private-ACL copy of .env.local so Bash can parse one consistent
+    # snapshot without exposing secrets through an inherited directory ACL.
+    $sourceFile = [IO.Path]::Combine($Workspace, '.env.local')
+    if (-not (Test-RegularPath $sourceFile $false)) {
+        throw "The credential source is missing or not a regular file: $sourceFile"
+    }
+    $snapshotPath = ''
+    Invoke-WithCredentialLock {
+        $snapshotPath = New-PrivatePayloadFile `
+            ([IO.File]::ReadAllBytes($sourceFile)) $directory '.mcp.env.src'
+    }
+    [Console]::Out.WriteLine($snapshotPath)
+    return
+}
+
 if ($Action -ne 'PublishSnapshot') {
     # Two-phase completion: Bash either commits the staged backups (normal
     # path) or rolls them back (canceled launch, a newer source won the
@@ -214,12 +230,16 @@ if ($Action -ne 'PublishSnapshot') {
                 try {
                     [IO.File]::Delete($backupPath)
                 } catch {
+                    # Keep the manifest and every undeleted backup so Bash can
+                    # still roll this snapshot back.
                     $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
                 }
             }
         }
-        try { [IO.File]::Delete($ManifestFile) } catch {
-            $script:retainedSnapshots += "manifest $ManifestFile"
+        if ($script:retainedSnapshots.Count -eq 0) {
+            try { [IO.File]::Delete($ManifestFile) } catch {
+                $script:retainedSnapshots += "manifest $ManifestFile"
+            }
         }
     }
     foreach ($retained in $script:retainedSnapshots) {

@@ -447,12 +447,20 @@ read_env_local_credentials() {
 
         # Copy one snapshot so an editor that atomically replaces the file
         # between the NUL check and key reads cannot publish a key that never
-        # existed together in the source, and validate that same copy.
-        source_snapshot_file="$(mktemp "${devcontainer_dir}/.mcp.env.src.XXXXXX")" \
-            || fail "Could not stage the .env.local snapshot."
-        chmod 600 "${source_snapshot_file}" 2>/dev/null || true
-        cat "${env_file}" >"${source_snapshot_file}" \
-            || fail ".env.local could not be read."
+        # existed together in the source, and validate that same copy. Windows
+        # drives need the helper's private NTFS ACL before any bytes land.
+        if [ -n "${windows_path_tool}" ]; then
+            source_snapshot_file="$({ cat "${env_file}" && printf '\0'; } \
+                | MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action SnapshotSource)" \
+                || fail "Could not stage the .env.local snapshot."
+            source_snapshot_file="${source_snapshot_file%$'\n'}"
+        else
+            source_snapshot_file="$(mktemp "${devcontainer_dir}/.mcp.env.src.XXXXXX")" \
+                || fail "Could not stage the .env.local snapshot."
+            protect_posix_file "${source_snapshot_file}"
+            cat "${env_file}" >"${source_snapshot_file}" \
+                || fail ".env.local could not be read."
+        fi
 
         # Command substitution strips NUL bytes, so reject them in the staged
         # copy before any value is read; otherwise a key like "abc\0def"
