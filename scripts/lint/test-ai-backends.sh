@@ -498,6 +498,8 @@ cat >"${preflight_workspace}/.opencode/opencode.json" <<'JSON'
   "providers": {
     "deepseek-coding-plan": {
       "settings": {
+        "baseURL": "https://api.deepseekv4pro.com/v1",
+        "headerTimeout": 600000,
         "apiKey": "stale-deepseek-key"
       }
     }
@@ -540,6 +542,8 @@ if command -v opencode >/dev/null 2>&1; then
   "model": "zai-coding-plan/glm-5.3"
 }
 JSON
+    # Merge against the tracked provider definitions, not an empty fixture.
+    cp "${repo_root}/opencode.json" "${preflight_workspace}/opencode.json"
     (cd "${preflight_workspace}" && HOME="${global_home}" \
         XDG_CONFIG_HOME="${global_home}/.config" \
         XDG_DATA_HOME="${global_home}/.local/share" \
@@ -567,6 +571,19 @@ for source in sources:
     if source.get("type") == "document" and source.get("path", "").endswith("opencode.json"):
         assert "model" not in source["info"], f"project config overrode the global model: {source['path']}"
 PY
+    # The effective default model is what a real run selects; a merge bug that
+    # dropped the global model would surface here as DeepSeek or an empty pick.
+    effective_run="$(cd "${preflight_workspace}" && env HOME="${global_home}" \
+        XDG_CONFIG_HOME="${global_home}/.config" \
+        XDG_DATA_HOME="${global_home}/.local/share" \
+        XDG_STATE_HOME="${global_home}/.local/state" \
+        XDG_CACHE_HOME="${global_home}/.cache" \
+        timeout 45 opencode run --standalone "Reply with exactly: pong" 2>&1 || true)"
+    grep -Fq 'build · glm-5.3' <<<"${effective_run}" \
+        || fail "the global default model was not effective: $(printf '%s' "${effective_run}" | head -c 200)"
+    if grep -Fq 'deepseek' <<<"${effective_run}"; then
+        fail "the credential-free checkout selected the DeepSeek model"
+    fi
 fi
 
 lock_file="${preflight_workspace}/.devcontainer/.mcp.env.lock"

@@ -3,7 +3,8 @@
 # NTFS security is applied before any bytes are written.
 param(
     [Parameter(Mandatory)][string] $Workspace,
-    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot')][string] $Action
+    [Parameter(Mandatory)][ValidateSet('Protect', 'PublishSnapshot', 'CompleteSnapshot', 'RollbackSnapshot')][string] $Action,
+    [string] $ManifestFile
 )
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -145,6 +146,51 @@ if ($Action -eq 'Protect') {
     return
 }
 
+if ($Action -ne 'PublishSnapshot') {
+    # Two-phase completion: Bash either commits the staged backups (normal
+    # path) or rolls them back (canceled launch or a newer source won the
+    # read-verify race). The named mutex serializes both against other
+    # preflights, and a failed cleanup keeps the file and is reported.
+    if (-not $ManifestFile) { throw 'ManifestFile is required for snapshot completion.' }
+    $rollback = $Action -eq 'RollbackSnapshot'
+    $script:retainedSnapshots = @()
+    Invoke-WithCredentialLock {
+        if (-not (Test-RegularPath $ManifestFile $false)) { throw "Snapshot manifest is missing: $ManifestFile" }
+        foreach ($line in [IO.File]::ReadAllLines($ManifestFile)) {
+            $parts = $line -split '\|'
+            if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
+            $backupPath = $parts[1]
+            $destination = $parts[2]
+            if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
+            if ($rollback) {
+                try {
+                    Rename-PrivateFile $backupPath $destination
+                    Assert-PublishedPrivateFile $destination
+                } catch {
+                    $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
+                }
+            } else {
+                try {
+                    [IO.File]::Delete($backupPath)
+                } catch {
+                    $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
+                }
+            }
+        }
+        try {
+            [IO.File]::Delete($ManifestFile)
+        } catch {
+            $script:retainedSnapshots += "manifest $ManifestFile"
+        }
+    }
+    foreach ($retained in $script:retainedSnapshots) {
+        [Console]::Error.WriteLine(
+            "Could not finish the MCP credential snapshot; it remains as $retained")
+    }
+    if ($script:retainedSnapshots.Count -gt 0) { exit 1 }
+    return
+}
+
 # A same-volume Windows rename preserves the verified ACL of the new file and
 # works for both first publish and concurrent replacement. File.Replace would
 # instead inherit the old destination ACL.
@@ -171,6 +217,7 @@ if ($opencodeEnd -ge $opencodeStart) {
     $opencodePayload = [byte[]]@()
 }
 
+$script:manifestPath = ''
 Invoke-WithCredentialLock {
     $legacyPaths = @(
         [IO.Path]::Combine($directory, '.mcp.env.deepseek'),
@@ -241,15 +288,25 @@ Invoke-WithCredentialLock {
             $target.Published = $true
             Assert-PublishedPrivateFile $target.Destination
         }
-        foreach ($legacy in $legacyTargets) {
-            # The publish committed; only the staged copy of the removed legacy
-            # file remains to clean up.
-            try {
-                if ([IO.File]::Exists($legacy.Backup)) { [IO.File]::Delete($legacy.Backup) }
-            } catch {
-                [Console]::Error.WriteLine(
-                    "Could not remove the staged legacy copy at $($legacy.Backup)")
+        # Two-phase commit: hand the staged backups to Bash through a private
+        # manifest. The finally block no longer owns them; CompleteSnapshot
+        # deletes them and RollbackSnapshot restores them under the same mutex.
+        $manifestLines = @()
+        foreach ($target in $targets) {
+            if ($target.Backup) {
+                $manifestLines += "backup|$($target.Backup)|$($target.Destination)"
+                $target.Backup = $null
             }
+        }
+        foreach ($legacy in $legacyTargets) {
+            if ($legacy.Backup) {
+                $manifestLines += "legacy|$($legacy.Backup)|$($legacy.Original)"
+                $legacy.Backup = $null
+            }
+        }
+        if ($manifestLines.Count -gt 0) {
+            $manifestBytes = [Text.Encoding]::UTF8.GetBytes(($manifestLines -join "`n"))
+            $script:manifestPath = New-PrivatePayloadFile $manifestBytes $directory '.mcp.env.publish-manifest'
         }
     } catch {
         # A failed publish must not leave one new file beside the previous
@@ -320,4 +377,7 @@ Invoke-WithCredentialLock {
             }
         }
     }
+}
+if ($script:manifestPath) {
+    [Console]::Out.WriteLine($script:manifestPath)
 }

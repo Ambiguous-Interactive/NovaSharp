@@ -67,6 +67,9 @@ try {
         Invoke-Preflight
         if ((Get-Item -LiteralPath $envFile).Length -ne 0) { throw 'Expected an empty runtime credential file' }
         Assert-OpenCodeOverride $null $null
+        if (Test-Path -LiteralPath (Join-Path $helpers '.mcp.env.publish-manifest')) {
+            throw 'A snapshot manifest survived a completed preflight'
+        }
         Assert-PrivateAcl $envFile
         Assert-PrivateAcl $opencodeConfig
 

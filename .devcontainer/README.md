@@ -230,10 +230,10 @@ preflight publishes the gateway key, the endpoint settings, and the conditional
 private overlay `.opencode/opencode.json` only when
 `DEEPSEEK_CODING_PLAN_API_KEY` is configured; otherwise that overlay is `{}`,
 so OpenCode keeps its normal default model. The preflight replaces that overlay
-only when it carries the `x-novasharp-preflight` marker or is the empty object
-this preflight writes; any other file (including overlays generated before the
-marker existed) aborts the preflight with a move-or-remove remediation.
-Setting
+only when it is byte-for-byte the snapshot this preflight generates (with any
+key value) or the empty object; any other file, including one that merely adds
+settings beside the marker, aborts the preflight with a move-or-remove
+remediation. Setting
 `DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in: it must be the key
 delivered by that independent gateway (deepseekv4pro.com), not an official
 DeepSeek API key, and official DeepSeek API credentials are never read or
