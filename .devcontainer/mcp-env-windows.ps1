@@ -238,6 +238,9 @@ Invoke-WithCredentialLock {
             } catch [Exception] {
                 if ($target.Backup -and [IO.File]::Exists($target.Backup)) {
                     $retainedBackups += $target.Backup
+                    # Keep the recovery copy on disk; the finally block only
+                    # removes backups that this loop did not retain.
+                    $target.Backup = $null
                 }
             }
         }

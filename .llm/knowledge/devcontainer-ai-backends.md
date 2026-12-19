@@ -60,7 +60,10 @@
   to the ignored OpenCode overlay `.opencode/opencode.json`, which OpenCode
   merges over the tracked provider definition in `opencode.json`. A missing
   source publishes
-  `{}`, so no project default model overrides the user's global model. Setting
+  `{}`, so no project default model overrides the user's global model. Only a
+  file the preflight generated (its `x-novasharp-preflight` marker, `{}`, or the
+  superseded DeepSeek-only shape) is replaced; user-authored overlays abort the
+  preflight with remediation. Setting
   `DEEPSEEK_CODING_PLAN_API_KEY` is the explicit opt-in to the independent
   DeepSeek V4 Hub managed gateway (`https://api.deepseekv4pro.com/v1`,
   deepseekv4pro.com); it is not an official DeepSeek API key, and official
