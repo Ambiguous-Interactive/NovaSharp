@@ -194,6 +194,12 @@ if [ "${#packages_to_install[@]}" -gt 0 ]; then
             echo "   Remove it manually with 'npm uninstall --global opencode-ai' and rerun this installer." >&2
             exit 1
         fi
+        # Uninstalling the shim owner can leave the replacement missing from
+        # this run's package list (for example when an unrelated tool update
+        # triggered the removal); reinstall it so `opencode` keeps working.
+        if ! printf '%s\n' "${packages_to_install[@]}" | grep -Fxq '@opencode/cli@latest'; then
+            packages_to_install+=('@opencode/cli@latest')
+        fi
     fi
     if run_with_retries "${install_attempts}" npm install --global \
         --allow-scripts=@opencode/cli,@anthropic-ai/claude-code \

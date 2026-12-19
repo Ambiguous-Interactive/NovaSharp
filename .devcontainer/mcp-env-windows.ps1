@@ -532,27 +532,23 @@ Invoke-WithCredentialLock {
         # marker that belongs to the files this failure hands back.
         $generationId = [Guid]::NewGuid().ToString('N')
         $previousManifest = ''
-        $staleManifest = Get-ChildItem -LiteralPath $directory -Filter '.mcp.env.publish-manifest.*' -Force |
-            Select-Object -First 1
-        if ($null -ne $staleManifest) {
-            # Only a manifest whose generation matches the current marker can
-            # belong to the actual previous generation; anything else is stale.
-            $staleGeneration = ''
-            $staleLines = [IO.File]::ReadAllLines($staleManifest.FullName)
-            if ($staleLines.Count -gt 0 -and $staleLines[0].StartsWith('generation|')) {
-                $staleGeneration = $staleLines[0].Substring('generation|'.Length).Trim()
+        $currentMarker = ''
+        if ([IO.File]::Exists($generationFile)) {
+            $currentMarker = [IO.File]::ReadAllText($generationFile).Trim()
+        }
+        # With overlapping preflights, several manifests can be pending; only
+        # the one whose generation matches the current marker belongs to the
+        # actual previous generation. Link that manifest and leave the others
+        # untouched for their owning preflights (or the operator) to resolve.
+        foreach ($pendingManifest in @(Get-ChildItem -LiteralPath $directory `
+                -Filter '.mcp.env.publish-manifest.*' -Force)) {
+            $pendingLines = [IO.File]::ReadAllLines($pendingManifest.FullName)
+            if ($pendingLines.Count -lt 1 -or -not $pendingLines[0].StartsWith('generation|')) { continue }
+            $pendingGeneration = $pendingLines[0].Substring('generation|'.Length).Trim()
+            if ($pendingGeneration -eq $currentMarker) {
+                $previousManifest = $pendingManifest.FullName
+                break
             }
-            $currentMarker = ''
-            if ([IO.File]::Exists($generationFile)) {
-                $currentMarker = [IO.File]::ReadAllText($generationFile).Trim()
-            }
-            if ($staleGeneration -and $staleGeneration -eq $currentMarker) {
-                $previousManifest = $staleManifest.FullName
-            }
-            # A manifest whose generation no longer matches the marker may
-            # belong to another pending preflight's rollback chain; leave it in
-            # place for that preflight (or the operator) to resolve instead of
-            # deleting a possible predecessor.
         }
         $generationBackup = New-PrivatePayloadFile `
             ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
