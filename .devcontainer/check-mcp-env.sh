@@ -513,6 +513,11 @@ case "${OSTYPE}" in
         ;;
 esac
 if [ -n "${windows_path_tool}" ]; then
+    acl_script="$(dirname "${BASH_SOURCE[0]}")/mcp-env-windows.ps1"
+    windows_helper=(powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+        -File "$("${windows_path_tool}" -aw "${acl_script}")" -Workspace "$("${windows_path_tool}" -aw "${workspace_dir}")")
+    MSYS2_ARG_CONV_EXCL='*' "${windows_helper[@]}" -Action Protect \
+        || fail "Could not protect Windows MCP credential paths."
     # Publication and commit share one helper invocation under the OS named
     # mutex, so concurrent preflights can never interleave. Defer termination
     # signals for the duration; the helper either commits or rolls back
