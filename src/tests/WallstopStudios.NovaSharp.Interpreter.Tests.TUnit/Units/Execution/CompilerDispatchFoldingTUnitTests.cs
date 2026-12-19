@@ -306,6 +306,59 @@ return b"
                 .ConfigureAwait(false);
         }
 
+        private const string HotPathSlowPathsExpected =
+            "7|4|42|true|1|true|true|true|0.5|true|5|-2.5|13|sub|mul|div|mod|pow|unm|add,sub,mul,div,mod,pow,unm|false|false|true|true|true|true|true|true|10:11,20:22,30:33,40:44,50:55|100,200,300|5,3,1|true|0|3,13|hit|hit|hit|hit|THREE|four|big|7";
+
+        [Test]
+        [AllLuaVersions]
+        public async Task HotPathSlowPathsMatchAcrossDispatchModes(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert
+                .That(plainResult.String)
+                .IsEqualTo(HotPathSlowPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(HotPathSlowPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(instrumentedResult.String)
+                .IsEqualTo(HotPathSlowPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(HotPathSlowPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(debuggerResult.String)
+                .IsEqualTo(HotPathSlowPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(HotPathSlowPathsExpected)
+                .ConfigureAwait(false);
+        }
+
         [Test]
         [AllLuaVersions]
         public async Task DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop(
