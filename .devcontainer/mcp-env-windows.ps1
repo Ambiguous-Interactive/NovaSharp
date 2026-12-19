@@ -202,9 +202,10 @@ if ($Action -ne 'PublishSnapshot') {
             return
         }
         # Commit first: deleting the manifest makes this generation the
-        # published one. Backup cleanup afterwards is best-effort; a backup
-        # that cannot be deleted is a retained file, not a rollback trigger
-        # (an incomplete backup set must never be rolled back).
+        # published one and makes rollback impossible from here on. Backup
+        # cleanup afterwards is best-effort; a backup that cannot be deleted
+        # is reported as a retained file, never as a failure of the committed
+        # publication.
         try { [IO.File]::Delete($ManifestFile) } catch {
             $script:retainedSnapshots += "manifest $ManifestFile"
         }
@@ -248,7 +249,7 @@ if ($Action -ne 'PublishSnapshot') {
         [Console]::Error.WriteLine(
             "Could not finish the MCP credential snapshot; it remains as $retained")
     }
-    if ($script:retainedSnapshots.Count -gt 0) { exit 1 }
+    if ($script:retainedSnapshots.Count -gt 0 -and $rollback) { exit 1 }
     return
 }
 
@@ -279,6 +280,10 @@ if ($opencodeEnd -ge $opencodeStart) {
 }
 
 $script:manifestPath = ''
+$script:previousGeneration = ''
+if ([IO.File]::Exists($generationFile)) {
+    $script:previousGeneration = [IO.File]::ReadAllText($generationFile).Trim()
+}
 Invoke-WithCredentialLock {
     # Re-check overlay ownership under the mutex: a user file created while
     # this preflight waited must be rejected before anything is replaced. The
@@ -403,7 +408,9 @@ Invoke-WithCredentialLock {
         }
         # Record this publication's generation only after both renames and
         # their verification succeeded, so a failed staging by another
-        # preflight cannot invalidate an older publication's rollback.
+        # preflight cannot invalidate an older publication's rollback. The
+        # previous generation is remembered so a failure here can restore the
+        # marker that belongs to the files this failure hands back.
         $generationId = [Guid]::NewGuid().ToString('N')
         $generationBackup = New-PrivatePayloadFile `
             ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
@@ -472,6 +479,21 @@ Invoke-WithCredentialLock {
                     $retainedPaths += "published $([IO.Path]::GetFileName($target.Destination))"
                 }
             }
+        }
+        # The destinations are back to the previous generation's files
+        # (or empty on first publication); restore the marker so an older
+        # preflight's rollback is not treated as stale.
+        try {
+            if ($script:previousGeneration) {
+                $generationRestore = New-PrivatePayloadFile `
+                    ([Text.Encoding]::UTF8.GetBytes($script:previousGeneration)) $directory '.mcp.env.publish-generation'
+                Rename-PrivateFile $generationRestore $generationFile
+            } elseif ([IO.File]::Exists($generationFile)) {
+                [IO.File]::Delete($generationFile)
+            }
+        } catch {
+            [Console]::Error.WriteLine(
+                "Could not restore the previous publish generation marker at $generationFile")
         }
         foreach ($retainedPath in $retainedPaths) {
             [Console]::Error.WriteLine(
