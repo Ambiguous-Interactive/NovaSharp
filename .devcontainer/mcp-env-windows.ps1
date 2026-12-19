@@ -300,6 +300,28 @@ if ($Action -ne 'PublishSnapshot') {
                         $script:retainedSnapshots += "$($parts[0]) backup $([IO.Path]::GetFileName($parts[1]))"
                     }
                 }
+                if ($parts[0] -eq 'previousManifest' -and $parts.Count -eq 2 -and $parts[1]) {
+                    # A committed publication makes every deferred ancestor
+                    # manifest obsolete; drop its backups and the manifest.
+                    try {
+                        $ancestorLines = [IO.File]::ReadAllLines($parts[1])
+                        foreach ($ancestorLine in $ancestorLines[1..($ancestorLines.Count - 1)]) {
+                            $ancestorParts = $ancestorLine -split '\|'
+                            if (($ancestorParts[0] -eq 'backup' -or $ancestorParts[0] -eq 'legacy') -and
+                                $ancestorParts.Count -eq 3 -and $ancestorParts[1] -and
+                                [IO.File]::Exists($ancestorParts[1])) {
+                                try {
+                                    [IO.File]::Delete($ancestorParts[1])
+                                } catch {
+                                    $script:retainedSnapshots += "$($ancestorParts[0]) backup $([IO.Path]::GetFileName($ancestorParts[1]))"
+                                }
+                            }
+                        }
+                        [IO.File]::Delete($parts[1])
+                    } catch {
+                        $script:retainedSnapshots += "ancestor manifest $($parts[1])"
+                    }
+                }
             }
             return
         }
