@@ -167,15 +167,73 @@ if ($Action -ne 'PublishSnapshot') {
     # Two-phase completion: Bash either commits the staged backups (normal
     # path) or rolls them back (canceled launch, a newer source won the
     # read-verify race, or an interrupted preflight left the manifest). The
-    # named mutex serializes both against other preflights, and the recorded
-    # generation keeps a stale rollback from undoing a newer publication.
+    # named mutex serializes both against other preflights, and the generation
+    # chain keeps a stale rollback from undoing a newer publication while
+    # still cascading when every newer publication also rolled back.
     if (-not $ManifestFile) { throw 'ManifestFile is required for snapshot completion.' }
     $rollback = $Action -eq 'RollbackSnapshot'
     $script:retainedSnapshots = @()
+
+    function Invoke-ManifestRollback([string] $ChainManifestFile) {
+        $lines = [IO.File]::ReadAllLines($ChainManifestFile)
+        if ($lines.Count -lt 2 -or -not $lines[0].StartsWith('generation|')) {
+            throw "Unexpected snapshot manifest: $ChainManifestFile"
+        }
+        $manifestGeneration = $lines[0].Substring('generation|'.Length)
+        $previousGeneration = ''
+        $previousManifestFile = ''
+        $nextManifests = @()
+        foreach ($line in $lines[1..($lines.Count - 1)]) {
+            $parts = $line -split '\|', 2
+            if ($parts.Count -ne 2) { throw "Unexpected snapshot manifest line: $line" }
+            switch ($parts[0]) {
+                'previous' { $previousGeneration = $parts[1]; continue }
+                'previousManifest' { $previousManifestFile = $parts[1]; continue }
+                'backup' { $nextManifests += "backup|$($parts[1])|$($parts[2])"; continue }
+                'absent' { $nextManifests += "absent||$($parts[2])"; continue }
+                'legacy' { $nextManifests += "legacy|$($parts[1])|$($parts[2])"; continue }
+                default { throw "Unexpected snapshot manifest line: $line" }
+            }
+        }
+        foreach ($entry in $nextManifests) {
+            $parts = $entry -split '\|'
+            $kind = $parts[0]
+            $backupPath = $parts[1]
+            $destination = $parts[2]
+            if ($kind -eq 'absent') {
+                # The canceled generation created this file; remove it so
+                # rollback restores file absence too.
+                if ([IO.File]::Exists($destination)) {
+                    try { [IO.File]::Delete($destination) } catch {
+                        $script:retainedSnapshots += "published $([IO.Path]::GetFileName($destination))"
+                    }
+                }
+                continue
+            }
+            if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
+            try {
+                Rename-PrivateFile $backupPath $destination
+                Assert-PublishedPrivateFile $destination
+            } catch {
+                $script:retainedSnapshots += "$kind backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
+            }
+        }
+        if ($previousGeneration) {
+            $generationRestore = New-PrivatePayloadFile `
+                ([Text.Encoding]::UTF8.GetBytes($previousGeneration)) $directory '.mcp.env.publish-generation'
+            Rename-PrivateFile $generationRestore $generationFile
+        } elseif ([IO.File]::Exists($generationFile)) {
+            [IO.File]::Delete($generationFile)
+        }
+        try { [IO.File]::Delete($ChainManifestFile) } catch {
+            $script:retainedSnapshots += "manifest $ChainManifestFile"
+        }
+    }
+
     Invoke-WithCredentialLock {
         if (-not (Test-RegularPath $ManifestFile $false)) { throw "Snapshot manifest is missing: $ManifestFile" }
         $lines = [IO.File]::ReadAllLines($ManifestFile)
-        if ($lines.Count -lt 1 -or -not $lines[0].StartsWith('generation|')) {
+        if ($lines.Count -lt 2 -or -not $lines[0].StartsWith('generation|')) {
             throw "Unexpected snapshot manifest: $ManifestFile"
         }
         $manifestGeneration = $lines[0].Substring('generation|'.Length)
@@ -183,82 +241,56 @@ if ($Action -ne 'PublishSnapshot') {
         if ([IO.File]::Exists($generationFile)) {
             $currentGeneration = [IO.File]::ReadAllText($generationFile).Trim()
         }
-        if ($currentGeneration -ne $manifestGeneration) {
-            # A newer preflight owns the destinations now; only this stale
-            # generation's staged copies are obsolete.
-            foreach ($line in $lines) {
-                if ($line.StartsWith('backup|') -or $line.StartsWith('legacy|')) {
-                    $staleBackup = ($line -split '\|')[1]
-                    if ($staleBackup -and [IO.File]::Exists($staleBackup)) {
-                        try { [IO.File]::Delete($staleBackup) } catch {
-                            $script:retainedSnapshots += "stale backup $([IO.Path]::GetFileName($staleBackup))"
-                        }
-                    }
-                }
-            }
-            try { [IO.File]::Delete($ManifestFile) } catch {
-                $script:retainedSnapshots += "stale manifest $ManifestFile"
-            }
+        if ($rollback -and $currentGeneration -ne $manifestGeneration) {
+            # A newer publication owns the destinations. Its rollback will
+            # cascade through this generation's chain, so keep this manifest
+            # and its backups and report the deferral.
+            $script:retainedSnapshots += "superseded generation $manifestGeneration manifest $ManifestFile"
             return
         }
-        # Commit first: deleting the manifest makes this generation the
-        # published one and makes rollback impossible from here on. Backup
-        # cleanup afterwards is best-effort; a backup that cannot be deleted
-        # is reported as a retained file, never as a failure of the committed
-        # publication.
-        try { [IO.File]::Delete($ManifestFile) } catch {
-            $script:retainedSnapshots += "manifest $ManifestFile"
-        }
-        $previousGeneration = ''
-        foreach ($line in $lines[1..($lines.Count - 1)]) {
-            $parts = $line -split '\|'
-            if ($parts[0] -eq 'previous') {
-                $previousGeneration = $parts[1]
-                continue
+        if (-not $rollback) {
+            # Commit: deleting the manifest makes this generation the
+            # published one and makes rollback impossible from here on. Backup
+            # cleanup afterwards is best-effort; a backup that cannot be
+            # deleted is reported as a retained file, never as a failure of
+            # the committed publication.
+            try { [IO.File]::Delete($ManifestFile) } catch {
+                $script:retainedSnapshots += "manifest $ManifestFile"
             }
-            if ($parts.Count -ne 3) { throw "Unexpected snapshot manifest line: $line" }
-            $kind = $parts[0]
-            $backupPath = $parts[1]
-            $destination = $parts[2]
-            if ($rollback) {
-                if ($kind -eq 'absent') {
-                    # The canceled generation created this file; remove it so
-                    # rollback restores file absence too.
-                    if ([IO.File]::Exists($destination)) {
-                        try { [IO.File]::Delete($destination) } catch {
-                            $script:retainedSnapshots += "published $([IO.Path]::GetFileName($destination))"
-                        }
-                    }
-                    continue
-                }
-                if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
-                try {
-                    Rename-PrivateFile $backupPath $destination
-                    Assert-PublishedPrivateFile $destination
-                } catch {
-                    $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
-                }
-            } else {
+            foreach ($line in $lines[1..($lines.Count - 1)]) {
+                $parts = $line -split '\|', 2
+                if ($parts[0] -ne 'backup') { continue }
+                $backupPath = ($parts[1] -split '\|')[0]
                 if (-not $backupPath -or -not [IO.File]::Exists($backupPath)) { continue }
                 try {
                     [IO.File]::Delete($backupPath)
                 } catch {
-                    # Keep the manifest and every undeleted backup so Bash can
-                    # still roll this snapshot back.
-                    $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath)) for $([IO.Path]::GetFileName($destination))"
+                    $script:retainedSnapshots += "backup $([IO.Path]::GetFileName($backupPath))"
                 }
             }
+            return
         }
-        if ($rollback) {
-            # The destinations are back to the previous generation; restore its
-            # marker so an even older canceled publication stays coherent.
-            if ($previousGeneration) {
-                $generationRestore = New-PrivatePayloadFile `
-                    ([Text.Encoding]::UTF8.GetBytes($previousGeneration)) $directory '.mcp.env.publish-generation'
-                Rename-PrivateFile $generationRestore $generationFile
-            } elseif ([IO.File]::Exists($generationFile)) {
-                [IO.File]::Delete($generationFile)
+        # Rollback this generation, then cascade through every older
+        # generation whose manifest is still chained behind it: preflights
+        # that were superseded but not completed must also roll back.
+        $chainFile = $ManifestFile
+        $chainDepth = 0
+        while ($chainFile -and $chainDepth -lt 10) {
+            $chainDepth++
+            $markerBefore = ''
+            if ([IO.File]::Exists($generationFile)) {
+                $markerBefore = [IO.File]::ReadAllText($generationFile).Trim()
             }
+            Invoke-ManifestRollback $chainFile
+            $markerAfter = ''
+            if ([IO.File]::Exists($generationFile)) {
+                $markerAfter = [IO.File]::ReadAllText($generationFile).Trim()
+            }
+            if ($markerAfter -eq $markerBefore) { break }
+            $chainFile = ''
+            $staleManifest = Get-ChildItem -LiteralPath $directory -Filter '.mcp.env.publish-manifest.*' -Force |
+                Select-Object -First 1
+            if ($null -ne $staleManifest) { $chainFile = $staleManifest.FullName }
         }
     }
     foreach ($retained in $script:retainedSnapshots) {
@@ -430,6 +462,10 @@ Invoke-WithCredentialLock {
         # previous generation is remembered so a failure here can restore the
         # marker that belongs to the files this failure hands back.
         $generationId = [Guid]::NewGuid().ToString('N')
+        $previousManifest = ''
+        $staleManifest = Get-ChildItem -LiteralPath $directory -Filter '.mcp.env.publish-manifest.*' -Force |
+            Select-Object -First 1
+        if ($null -ne $staleManifest) { $previousManifest = $staleManifest.FullName }
         $generationBackup = New-PrivatePayloadFile `
             ([Text.Encoding]::UTF8.GetBytes($generationId)) $directory '.mcp.env.publish-generation'
         Rename-PrivateFile $generationBackup $generationFile
@@ -439,7 +475,8 @@ Invoke-WithCredentialLock {
         # verified so a failure here still rolls the renames back.
         $manifestLines = @(
             "generation|$generationId",
-            "previous|$script:previousGeneration"
+            "previous|$script:previousGeneration",
+            "previousManifest|$previousManifest"
         )
         foreach ($target in $targets) {
             if ($target.Backup) {
