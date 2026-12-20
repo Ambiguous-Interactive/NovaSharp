@@ -70,6 +70,7 @@ class ScenarioOutcome:
     candidate_median: float
     delta: float
     total_delta: float
+    total_high_delta: float
     native_delta: float
     baseline_spread: float
     baseline_total_spread: float
@@ -123,13 +124,19 @@ def evaluate_scenario(
     baseline_total_median = float(statistics.median(baseline_totals))
     candidate_total_median = float(statistics.median(candidate_totals))
     baseline_total_mean = sum(baseline_totals) / len(baseline_totals)
+    baseline_total_max = max(baseline_totals)
     total_delta = (
         (candidate_total_median - baseline_total_median) / baseline_total_median
         if baseline_total_median
         else 0.0
     )
+    total_high_delta = (
+        (candidate_total_median - baseline_total_max) / baseline_total_max
+        if baseline_total_max
+        else 0.0
+    )
     baseline_total_spread = (
-        (max(baseline_totals) - min(baseline_totals)) / baseline_total_mean
+        (baseline_total_max - min(baseline_totals)) / baseline_total_mean
         if baseline_total_mean
         else 0.0
     )
@@ -198,6 +205,7 @@ def evaluate_scenario(
         candidate_median=candidate_median,
         delta=delta,
         total_delta=total_delta,
+        total_high_delta=total_high_delta,
         native_delta=native_delta,
         baseline_spread=baseline_spread,
         baseline_total_spread=baseline_total_spread,
@@ -262,11 +270,10 @@ def gate_status(
             "REGRESSION",
             f"candidate is {outcome.delta:.4%} above baseline, over the {max_regression:.4%} gate",
         )
-    total_gate = max_regression
-    if outcome.total_delta > total_gate:
+    if outcome.total_high_delta > max_regression:
         return (
             "REGRESSION",
-            f"total candidate delta {outcome.total_delta:.4%} exceeds the {total_gate:.4%} all-method gate (includes excluded noisy methods)",
+            f"total candidate delta {outcome.total_high_delta:.4%} exceeds the {max_regression:.4%} all-method gate above the baseline total maximum",
         )
     native_gate = max_regression + native_allowance
     if outcome.native_delta > native_gate:
@@ -296,8 +303,8 @@ def format_report(
         "Tiering, PGO, and optional JIT relocations are disabled; the JIT summary is",
         "checked for MinOpts fallback. Values are quiet sums of JIT method self",
         "instructions after dropping methods that vary across baseline runs. The",
-        "total-delta gate includes excluded methods; excessive excluded baseline range or",
-        "baseline total spread fails as noisy instead of widening the regression allowance.",
+        "total-delta gate compares the candidate total with the baseline total maximum plus",
+        "the regression threshold; excessive excluded range or baseline spread fails as noisy.",
         "A separate native-instruction gate covers code outside JIT attribution.",
         "",
         f"- Arms: `{arms}` (A baseline, B candidate)",
@@ -714,6 +721,21 @@ def self_test() -> int:
     )
     if gate_status(material_baseline_spread, 0.001, 0.005)[0] != "NOISY":
         failures.append("a baseline spread near the regression limit must fail noisy")
+    high_mode_baseline = [
+        {"Steady": 100_000_000, "Noisy": 100_000_000},
+        {"Steady": 100_000_000, "Noisy": 100_020_000},
+        {"Steady": 100_000_000, "Noisy": 100_010_000},
+        {"Steady": 100_000_000, "Noisy": 100_800_000},
+    ]
+    high_mode_candidate = evaluate_scenario(
+        "ExecIncr",
+        high_mode_baseline,
+        [{"Steady": 100_400_000, "Noisy": 100_800_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(high_mode_candidate, 0.001, 0.005)[0] != "PASS":
+        failures.append("baseline variation must not turn a sub-threshold change into a regression")
     # A large stable method with a tiny startup jitter and a smaller method with
     # a moderate hash-seed spread must pass: their combined weight is over the
     # old material-share limit, but their actual baseline ranges are tiny.

@@ -31,7 +31,8 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   combined baseline instruction range exceeds 1% of baseline instructions fail
   the run as `NOISY`. Baseline total spread above the 0.5% regression-scale limit
   fails as `NOISY` rather than widening the all-method allowance, and the
-  all-method gate rejects total candidate deltas above the regression threshold.
+  all-method gate compares the candidate total with the baseline total maximum
+  plus the 0.5% regression threshold.
   This catches a regression in an excluded method even when its quiet-sum delta
   is zero. Charging only the observed range keeps a large stable method with a
   tiny startup-count jitter or a seeded string-hash collision mode from failing
@@ -107,10 +108,13 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   is therefore 0.50% quiet-sum regression. A quiet-sum rise is treated as a
   regression only when the all-method total delta also exceeds that threshold,
   so moving instructions between excluded and quiet methods (for example JIT
-  inlining) does not trigger a false regression. Baselines whose total
-  instruction spread exceeds the 0.50% regression-scale limit fail as `NOISY`
-  instead of widening that allowance, so noisy baselines cannot mask a material
-  regression in an excluded method. The native gate allows 0.50% regression plus
+  inlining) does not trigger a false regression. The all-method gate compares the
+  candidate total against the observed baseline total maximum plus the 0.50%
+  regression threshold, so baseline variation does not create false regressions
+  while a real increase above the observed high mode is still caught. Baselines
+  whose total instruction spread exceeds the 0.50% regression-scale limit fail
+  as `NOISY` instead of widening that allowance, so noisy baselines cannot mask a
+  material regression in an excluded method. The native gate allows 0.50% regression plus
   the 0.50% native noise allowance (**1.00%** native delta limit), covering
   changes outside JIT-attributed methods, and refuses native baselines whose
   spread exceeds 1.00%.

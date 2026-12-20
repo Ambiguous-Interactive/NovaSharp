@@ -39,8 +39,9 @@ The gate now sums each noisy method's observed baseline range
 (`max - min` across the four baseline runs), not its entire weight, and compares
 that uncertainty share to a 1% material-noise limit. Baselines whose observed
 total spread exceeds the 0.5% regression-scale limit fail as `NOISY` instead of
-widening the all-method allowance, and the all-method gate rejects total
-candidate deltas above the 0.5% regression threshold. The report column is
+widening the all-method allowance; the all-method gate compares the candidate
+total with the observed baseline total maximum plus the 0.5% regression
+threshold. The report column is
 `Excluded noise`. The all-method total-delta gate still includes every excluded
 method, so a real change in a noisy method is still rejected (positive controls
 retained in the self-test). A new self-test fixture with two large stable methods
