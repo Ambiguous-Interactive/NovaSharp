@@ -8,7 +8,7 @@ threshold used by `scripts/benchmarks/instruction-deltas.py` and the
 
 ## Protocol
 
-Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
+Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate update in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
 10.0.404, runtime rolled forward to .NET 10, Valgrind 3.19.0) against the
 `WallstopStudios.NovaSharp.PerfScenarios` Release build.
 
@@ -27,11 +27,14 @@ Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
   sum; the per-method counts still attribute the four hot paths to
   `RunPlainDispatchLoop`, `ExecAdd`, `ExecForLoop`, and the coroutine or table
   helpers they call.
-- Excluded noisy methods are not silently ignored: excluded methods holding more
-  than 5% of baseline instructions fail the run as `NOISY`, and a second
-  all-method gate rejects total candidate deltas above the regression threshold
-  plus the observed baseline total spread. This catches a regression in an
-  excluded method even when its quiet-sum delta is zero.
+- Excluded noisy methods are not silently ignored: excluded methods whose
+  combined baseline instruction range exceeds 5% of baseline instructions fail
+  the run as `NOISY`, and a second all-method gate rejects total candidate
+  deltas above the regression threshold plus the observed baseline total spread.
+  This catches a regression in an excluded method even when its quiet-sum delta
+  is zero. Charging only the observed range keeps a large stable method with a
+  tiny startup-count jitter or a seeded string-hash collision mode from failing
+  the gate by virtue of its total weight alone.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
   separately above the regression threshold plus a 0.50% native noise allowance
   (measured native baseline spread was at most 0.4711%); a native baseline whose
@@ -56,23 +59,23 @@ python3 scripts/benchmarks/instruction-deltas.py \
 
 The four-run quiet sum was identical across baseline runs for all four scenarios.
 The leave-one-out null-arm spread, which re-selects quiet methods without the
-held-out run, was at most 0.0111% everywhere.
+held-out run, was at most 0.0036% everywhere.
 
-| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded share | Outputs |
+| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs |
 | ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |
-| `ExecIncr`        |      12,763,918 |         12,763,918 | +0.000% |     +0.011% |      +0.235% |         0.0000% |         0.0000% |         0.194% | equal   |
-| `OneResultCall`   |      21,356,992 |         21,357,207 | +0.001% |     +0.015% |      +0.100% |         0.0000% |         0.0005% |         1.173% | equal   |
-| `CoroutineResume` |      17,406,099 |         17,406,099 | +0.000% |     −0.145% |      −0.001% |         0.0000% |         0.0111% |         2.847% | equal   |
-| `TableGetSet`     |      42,538,556 |         42,538,556 | +0.000% |     −0.005% |      −0.208% |         0.0000% |         0.0003% |         0.060% | equal   |
+| `ExecIncr`        |       8,485,186 |          8,485,186 | +0.000% |     −0.018% |      −0.001% |         0.0000% |         0.0036% |         0.050% | equal   |
+| `OneResultCall`   |      13,526,860 |         13,526,860 | +0.000% |     +0.013% |      +0.246% |         0.0000% |         0.0001% |         0.037% | equal   |
+| `CoroutineResume` |      13,915,597 |         13,915,597 | +0.000% |     +0.172% |      −0.237% |         0.0000% |         0.0001% |         0.410% | equal   |
+| `TableGetSet`     |      26,373,692 |         26,373,692 | +0.000% |     +0.005% |      +0.249% |         0.0000% |         0.0005% |         0.013% | equal   |
 
-The `OneResultCall` null-arm difference is 215 instructions in a
-`System.Collections.Concurrent` startup cache, not a hot-path effect. The
-largest null-arm spread (`CoroutineResume`, 0.0111%) is the same cache-startup
-class of variation surfaced by the leave-one-out quiet-method selection. The
-largest excluded share is 2.847% (`CoroutineResume`'s startup
-`TableStorage.FindStringHashed` mode), below the 5% material-share refusal
-threshold; its all-method total delta is negative and well inside the 0.3273%
-baseline total spread. The largest baseline native spread was 0.4711%.
+The largest null-arm spread (`ExecIncr`, 0.0036%) is a
+`System.Collections.Concurrent` startup cache value, not a hot-path effect. The
+excluded noise range is dominated by `CoroutineResume`'s startup
+`TableStorage.FindStringHashed` hash-seed mode, and stays below the 5%
+material-noise refusal threshold; its all-method total delta is well inside the
+0.3910% baseline total spread. The largest baseline total spread was 0.3910%
+(`CoroutineResume`) and the largest baseline native spread was 0.4956%
+(`OneResultCall`).
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`
@@ -93,10 +96,10 @@ query/fetch errors fail closed, and manual dispatch can build a specific
 `baseline_ref` or run a marked null arm without advancing the accepted
 baseline.
 
-With a worst observed spread of 0.0111%, the deterministic lane gates at:
+With a worst observed quiet spread of 0.0036%, the deterministic lane gates at:
 
 - **Noise gate:** baseline or null-arm spread must stay at or below **0.10%**
-  (`--max-noise 0.001`), about nine times the worst observed null-arm spread.
+  (`--max-noise 0.001`), well above the worst observed null-arm spread.
 - **Regression gate:** candidate quiet-sum delta must stay at or below **0.50%**
   (`--max-regression 0.005`); the minimum detectable effect for adoption review
   is therefore 0.50% quiet-sum regression. A quiet-sum rise is treated as a

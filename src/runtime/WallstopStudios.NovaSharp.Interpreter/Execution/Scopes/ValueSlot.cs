@@ -29,7 +29,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// Initializes an active slot holding the specified value.
         /// </summary>
         /// <param name="value">The initial value.</param>
-        internal ValueSlot(LuaValue value)
+        internal ValueSlot(in LuaValue value)
         {
             _inlineValue = value;
             _capturedCell = null;
@@ -57,8 +57,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// <summary>
         /// Activates the local and assigns its value.
         /// </summary>
+        /// <remarks>
+        /// Passes the value by readonly reference: this method inlines into the dispatch loop,
+        /// and a by-value parameter copy of a table or closure could stay live in the inlined
+        /// frame across a later host callback that forces GC.
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void Assign(LuaValue value)
+        internal void Assign(in LuaValue value)
         {
             _isActive = true;
             if (_capturedCell == null)
@@ -67,7 +72,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
             }
             else
             {
-                _capturedCell.Value = value;
+                _capturedCell.SetValue(in value);
             }
         }
 
@@ -95,14 +100,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
     /// </summary>
     internal sealed class UpvalueCell
     {
-        internal UpvalueCell(LuaValue value)
+        private LuaValue _value;
+
+        internal UpvalueCell(in LuaValue value)
         {
-            Value = value;
+            _value = value;
         }
 
         /// <summary>
         /// Gets or sets the value shared by every closure over this cell.
         /// </summary>
-        internal LuaValue Value { get; set; }
+        internal LuaValue Value
+        {
+            get { return _value; }
+            set { _value = value; }
+        }
+
+        /// <summary>
+        /// Writes the cell without a by-value parameter copy on hot store paths.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void SetValue(in LuaValue value)
+        {
+            _value = value;
+        }
     }
 }

@@ -207,6 +207,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Moves the top entry down to <paramref name="p"/> and trims every slot above it.
+        /// </summary>
+        /// <remarks>
+        /// A function return keeps its result while discarding the returning frame's slots. Moving
+        /// the array element directly avoids materializing the result in a caller local, which
+        /// tiered PGO can inline into the dispatch loop and keep live across later host callbacks.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void CropAtCountKeepingTop(int p)
+        {
+            System.Diagnostics.Debug.Assert(p >= 0 && p < _headIdx);
+
+            int oldHead = _headIdx;
+            _storage[p] = _storage[oldHead - 1];
+            if ((uint)(p + 1) < (uint)oldHead)
+            {
+                if (oldHead > _deferredClearTop)
+                {
+                    _deferredClearTop = oldHead;
+                }
+
+                _headIdx = p + 1;
+            }
+        }
+
+        /// <summary>
         /// Clears the slots that crops left dead above the current head.
         /// </summary>
         /// <remarks>

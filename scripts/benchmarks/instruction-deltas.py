@@ -54,7 +54,7 @@ INSTRUCTIONS = load_module("novasharp_count_instructions", COUNT_INSTRUCTIONS)
 AB = load_module("novasharp_ab_arms", AB_ARMS)
 
 
-DEFAULT_MAX_EXCLUDED_SHARE = 0.05
+DEFAULT_MAX_EXCLUDED_NOISE = 0.05
 DEFAULT_MAX_TOTAL_SPREAD = 0.05
 DEFAULT_MAX_NATIVE_SPREAD = 0.05
 DEFAULT_NATIVE_NOISE = 0.005
@@ -75,7 +75,7 @@ class ScenarioOutcome:
     baseline_total_spread: float
     native_baseline_spread: float
     null_spread: float
-    excluded_share: float
+    excluded_noise: float
     noisy_methods: int
     total_methods: int
     outputs_equal: bool
@@ -149,11 +149,15 @@ def evaluate_scenario(
         if baseline_native_mean
         else 0.0
     )
-    excluded_shares = [
-        (total - quiet) / total if total else 0.0
-        for total, quiet in zip(baseline_totals, baseline_sums, strict=True)
-    ]
-    excluded_share = sum(excluded_shares) / len(excluded_shares)
+    # Only the part of an excluded method that moves between baseline runs is
+    # measurement noise. Charging its whole instruction weight made a large,
+    # stable method with a tiny stub-count jitter trip the refusal gate.
+    noisy_ranges = 0
+    for name in noisy:
+        counts = [run[name] for run in baseline_counters]
+        noisy_ranges += max(counts) - min(counts)
+    baseline_total_mean = sum(baseline_totals) / len(baseline_totals)
+    excluded_noise = noisy_ranges / baseline_total_mean if baseline_total_mean else 0.0
 
     every_name: set[str] = set().union(*baseline_counters, *candidate_counters)
     mean_counts = {
@@ -197,7 +201,7 @@ def evaluate_scenario(
         baseline_total_spread=baseline_total_spread,
         native_baseline_spread=native_baseline_spread,
         null_spread=null_spread,
-        excluded_share=excluded_share,
+        excluded_noise=excluded_noise,
         noisy_methods=len(noisy),
         total_methods=len(set().union(*baseline_counters)),
         outputs_equal=outputs_equal,
@@ -211,7 +215,7 @@ def gate_status(
     outcome: ScenarioOutcome,
     max_noise: float,
     max_regression: float,
-    max_excluded_share: float = DEFAULT_MAX_EXCLUDED_SHARE,
+    max_excluded_noise: float = DEFAULT_MAX_EXCLUDED_NOISE,
     max_total_spread: float = DEFAULT_MAX_TOTAL_SPREAD,
     max_native_spread: float = DEFAULT_MAX_NATIVE_SPREAD,
     native_noise: float = DEFAULT_NATIVE_NOISE,
@@ -219,10 +223,10 @@ def gate_status(
 ) -> tuple[str, str | None]:
     if not outcome.outputs_equal:
         return "DIGEST-MISMATCH", "output digests differ between runs or arms"
-    if outcome.excluded_share > max_excluded_share:
+    if outcome.excluded_noise > max_excluded_noise:
         return (
             "NOISY",
-            f"excluded methods hold {outcome.excluded_share:.3%} of instructions, over the {max_excluded_share:.3%} material-share limit",
+            f"excluded noisy methods vary by {outcome.excluded_noise:.3%} of baseline instructions, over the {max_excluded_noise:.3%} material-noise limit",
         )
     if outcome.baseline_total_spread > max_total_spread:
         return (
@@ -291,7 +295,7 @@ def format_report(
         "checked for MinOpts fallback. Values are quiet sums of JIT method self",
         "instructions after dropping methods that vary across baseline runs. The",
         "total-delta gate includes excluded methods and allows their observed",
-        "baseline spread; excluded methods above the material-share limit fail as noisy.",
+        "baseline spread; excluded baseline range above the material-noise limit fails as noisy.",
         "A separate native-instruction gate covers code outside JIT attribution.",
         "",
         f"- Arms: `{arms}` (A baseline, B candidate)",
@@ -305,7 +309,7 @@ def format_report(
     lines.extend(
         [
             "",
-            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded share | Outputs | Gate |",
+            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
         ]
     )
@@ -321,7 +325,7 @@ def format_report(
             f"{outcome.candidate_median:,.0f} | {outcome.delta:+.3%} | "
             f"{outcome.total_delta:+.3%} | {outcome.native_delta:+.3%} | "
             f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | "
-            f"{outcome.excluded_share:.3%} | {outputs} | **{status}** |"
+            f"{outcome.excluded_noise:.3%} | {outputs} | **{status}** |"
         )
     for outcome, _ in statuses:
         if outcome.top_changes:
@@ -646,9 +650,9 @@ def self_test() -> int:
         failures.append("a 19% candidate increase must be a regression")
     noisy_baseline = [
         {"Hot": 100_000, "Steady": 5_000_000},
-        {"Hot": 110_000, "Steady": 5_000_000},
-        {"Hot": 105_000, "Steady": 5_000_000},
-        {"Hot": 100_000, "Steady": 5_000_000},
+        {"Hot": 160_000, "Steady": 5_000_000},
+        {"Hot": 100_300, "Steady": 5_000_000},
+        {"Hot": 100_100, "Steady": 5_000_000},
     ]
     noisy_outcome = evaluate_scenario(
         "ExecIncr",
@@ -670,15 +674,41 @@ def self_test() -> int:
         failures.append("a doubled excluded hot method must still be a regression")
     if noisy_regression.delta != 0.0:
         failures.append("the noisy-method regression must be caught outside the quiet sum")
-    material_share = evaluate_scenario(
+    material_noise = evaluate_scenario(
         "ExecIncr",
         noisy_baseline,
         [{"Hot": 100_000, "Steady": 5_000_000}],
         ["abc"],
         ["abc"],
     )
-    if gate_status(material_share, 0.001, 0.005, max_excluded_share=0.01)[0] != "NOISY":
-        failures.append("excluded methods above the material-share limit must fail noisy")
+    if gate_status(material_noise, 0.001, 0.005, max_excluded_noise=0.01)[0] != "NOISY":
+        failures.append("excluded methods above the material-noise limit must fail noisy")
+    # A large stable method with a tiny startup jitter and a smaller method with
+    # a moderate hash-seed spread must pass: their combined weight is over the
+    # old material-share limit, but their actual baseline ranges are tiny.
+    stable_jitter_baseline = [
+        {"Steady": 6_000_000, "StartupStub": 4_000_000, "FindStringHashed": 300_000},
+        {"Steady": 6_000_000, "StartupStub": 4_002_000, "FindStringHashed": 330_000},
+        {"Steady": 6_000_000, "StartupStub": 4_001_000, "FindStringHashed": 310_000},
+        {"Steady": 6_000_000, "StartupStub": 4_003_000, "FindStringHashed": 320_000},
+    ]
+    stable_jitter = evaluate_scenario(
+        "ExecIncr",
+        stable_jitter_baseline,
+        [
+            {
+                "Steady": 6_000_000,
+                "StartupStub": 4_001_000,
+                "FindStringHashed": 315_000,
+            }
+        ],
+        ["abc"],
+        ["abc"],
+    )
+    if stable_jitter.excluded_noise > 0.05:
+        failures.append("stable jitter fixture should keep excluded noise under the gate")
+    if gate_status(stable_jitter, 0.001, 0.005)[0] != "PASS":
+        failures.append("tiny baseline jitter in large stable methods must not fail noisy")
     report = format_report(
         [noisy_regression],
         pathlib.Path("arms"),
@@ -688,8 +718,8 @@ def self_test() -> int:
         0.005,
         ["ExecIncr: noisy regression"],
     )
-    if "Excluded share" not in report or "Total delta" not in report or "Native delta" not in report:
-        failures.append("report must show the excluded share, total delta, and native delta")
+    if "Excluded noise" not in report or "Total delta" not in report or "Native delta" not in report:
+        failures.append("report must show the excluded noise, total delta, and native delta")
     if gate_status(noisy_outcome, 0.001, 0.005, check_regression=False)[0] != "PASS":
         failures.append("a stable marked null arm must pass")
     if gate_status(noisy_regression, 0.001, 0.005, check_regression=False)[0] != "NOISY":
