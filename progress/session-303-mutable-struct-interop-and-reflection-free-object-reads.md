@@ -2,8 +2,11 @@
 
 Closes [#353](https://github.com/Ambiguous-Interactive/NovaSharp/issues/353),
 [#355](https://github.com/Ambiguous-Interactive/NovaSharp/issues/355), and
-[#357](https://github.com/Ambiguous-Interactive/NovaSharp/issues/357). No
-Lua-visible semantics, bytecode format, or Unity payload dependency changed.
+[#357](https://github.com/Ambiguous-Interactive/NovaSharp/issues/357). Lua
+library, parser, and VM semantics are unchanged, and the bytecode format and
+Unity payload dependencies are unchanged. Generated interop now rejects a
+matching object wrapped by another descriptor as a receiver or bound-type
+argument with a bad-argument error.
 
 ## Backlog and CI review
 
