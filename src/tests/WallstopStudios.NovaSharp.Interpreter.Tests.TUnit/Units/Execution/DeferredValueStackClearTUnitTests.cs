@@ -201,7 +201,6 @@ return boom(6)"
                 script,
                 (in CallbackArgumentsView _) => LuaValue.Nil
             );
-            script.DoString("for i = 1, 64 do warm_legacy(); warm_view() end");
 
             LuaValue result = LuaFixtureHelper
                 .ForCallingTest<DeferredValueStackClearTUnitTests>()

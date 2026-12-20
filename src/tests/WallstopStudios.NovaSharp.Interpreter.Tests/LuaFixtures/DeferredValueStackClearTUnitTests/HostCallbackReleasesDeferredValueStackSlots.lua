@@ -3,6 +3,14 @@
 -- @expects-error: false
 -- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/DeferredValueStackClearTUnitTests.cs:154
 -- @test: DeferredValueStackClearTUnitTests.HostCallbackReleasesDeferredValueStackSlots
+
+-- Warm the callback dispatch paths before probing: a stale return buffer in
+-- optimized code previously only surfaced after other tests warmed the helpers.
+for _ = 1, 64 do
+  warm_legacy()
+  warm_view()
+end
+
 local function consume(value)
     return value ~= nil
 end
