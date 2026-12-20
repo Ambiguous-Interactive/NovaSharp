@@ -5584,6 +5584,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             LuaValue r = _valueStack.Pop().ToScalar();
             LuaValue l = _valueStack.Pop().ToScalar();
+            if (r.HasSameReferenceIdentity(l))
+            {
+                return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
+            }
+
             if (l.Type == DataType.UserData || r.Type == DataType.UserData)
             {
                 if (IsLuaObjectValue(l) || IsLuaObjectValue(r))

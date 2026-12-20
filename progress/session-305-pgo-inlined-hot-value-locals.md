@@ -40,6 +40,12 @@ itself was correct; the stale reference lived in an inlined local.
   type mismatches, `__eq` metamethods, and repeated table/nil comparisons in a
   loop across plain, sandbox-instrumented, and stepping-debugger dispatch
   modes.
+- **Review follow-up:** CodeRabbit and the OpenAI review found that routing
+  tuple/void operands directly to `ExecEqSlow` skipped the raw-identity check
+  after scalarization (for example `pair() == sameTable` could invoke `__eq`).
+  `ExecEqSlow` now checks `HasSameReferenceIdentity` immediately after
+  scalarizing, and the fixture pins that identical tables return `true`
+  without invoking `__eq`.
 
 ## Deterministic instruction counts
 
@@ -64,11 +70,12 @@ All quiet, total, native, and digest gates passed.
   `false false true false false true false`; `DOTNET_TieredPGO=0` and
   `DOTNET_TieredCompilation=0` both passed the full suite.
 - After fix: `DOTNET_TieredPGO=1 taskset -c 0-3` full suite passed twice
-  before adding the new fixture/test, and passed with 16,141 tests after.
+  before adding the new fixture/test, passed with 16,141 tests after, and
+  passed again after the tuple-identity review follow-up.
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
 - `./scripts/test/quick.sh --full` — 16,141 passed, 0 failed, 0 skipped.
 - Reference `lua5.1`–`lua5.5` all produce the new fixture's expected output
-  `true|false|true|true|true|false|false|true|false|true|false|true|false|false|true|false|false|true|false|2|65`.
+  `true|false|true|true|true|false|false|true|false|true|false|true|false|false|true|false|false|true|false|2|true|0|65`.
 - Full Lua fixture comparison after adding the fixture:
   - Lua 5.1 — 1,128 match / 0 mismatch / 168 both-error, enforce passed.
   - Lua 5.2 — 927 match / 0 mismatch / 130 both-error, enforce passed.

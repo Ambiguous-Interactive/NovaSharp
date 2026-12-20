@@ -415,7 +415,7 @@ return b"
         }
 
         private const string EqualityFastPathsExpected =
-            "true|false|true|true|true|false|false|true|false|true|false|true|false|false|true|false|false|true|false|2|65";
+            "true|false|true|true|true|false|false|true|false|true|false|true|false|false|true|false|false|true|false|2|true|0|65";
 
         [Test]
         [AllLuaVersions]

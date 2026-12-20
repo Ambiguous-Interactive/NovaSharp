@@ -51,6 +51,19 @@ rec(left == right)
 rec(left == different)
 rec(eqCalls)
 
+local identityEqCalls = 0
+local identityTarget = setmetatable({}, {
+    __eq = function()
+        identityEqCalls = identityEqCalls + 1
+        return false
+    end,
+})
+local function identityPair()
+    return identityTarget, 0
+end
+rec(identityPair() == identityTarget)
+rec(identityEqCalls)
+
 local total = 0
 for index = 1, 10 do
     local temporary = {}
