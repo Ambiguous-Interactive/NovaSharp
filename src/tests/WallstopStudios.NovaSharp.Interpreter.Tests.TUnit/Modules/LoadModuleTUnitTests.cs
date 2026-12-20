@@ -753,6 +753,36 @@ return result
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RequireUsesCustomEnvironmentPackagePreloadWhenPrimaryAlsoRegistersLoadMethods(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            LuaValue primaryPreload = script.LoadFunction(
+                "function() package.preload['custom.env'] = function() return 'primary' end end"
+            );
+            script.Call(primaryPreload);
+            Table customEnvironment = new(script);
+            customEnvironment.RegisterCoreModules(CoreModules.LoadMethods);
+
+            LuaValue function = script.LoadFunction(
+                @"
+                function()
+                    package.preload['custom.env'] = function(name)
+                        return 'custom:' .. name
+                    end
+                    return require('custom.env')
+                end
+                ",
+                customEnvironment
+            );
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.String).IsEqualTo("custom:custom.env");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RequireReadsRegistryLoadedThroughIndexHook(
             LuaCompatibilityVersion version
         )

@@ -1029,6 +1029,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue moduleName
         )
         {
+            Table environment = executionContext.CurrentGlobalEnv;
+            if (environment != null && !ReferenceEquals(environment, script.Globals))
+            {
+                LuaValue environmentPackage = environment.Get("package");
+                if (environmentPackage.Type == DataType.Table)
+                {
+                    LuaValue environmentPreload = environmentPackage.Table.Get("preload");
+                    if (environmentPreload.Type == DataType.Table)
+                    {
+                        return TableIndexAccess.GetStrict(
+                            executionContext,
+                            processor,
+                            environmentPreload,
+                            moduleName
+                        );
+                    }
+                }
+            }
+
             LuaValue preloadTable;
             if (version >= LuaCompatibilityVersion.Lua52)
             {
@@ -1055,18 +1074,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Table packageTable = script.InitialPackageTable;
                 if (packageTable == null)
                 {
-                    LuaValue package = LuaValue.Nil;
-                    Table environment = executionContext.CurrentGlobalEnv;
-                    if (environment != null && !ReferenceEquals(environment, script.Globals))
-                    {
-                        package = environment.Get("package");
-                    }
-
-                    if (package.Type != DataType.Table)
-                    {
-                        package = script.Globals.Get("package");
-                    }
-
+                    LuaValue package = script.Globals.Get("package");
                     if (package.Type == DataType.Table)
                     {
                         packageTable = package.Table;
