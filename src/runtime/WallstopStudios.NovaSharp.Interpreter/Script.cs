@@ -1160,6 +1160,12 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
+        /// Gets or sets the primary package table captured during module initialization.
+        /// Lua 5.1's preload searcher reads this table even after the global is replaced.
+        /// </summary>
+        internal Table InitialPackageTable { get; set; }
+
+        /// <summary>
         /// Gets the core <c>tostring</c> callback captured before user code can replace the
         /// global, or nil when the Basic module is not registered. Library helpers use this
         /// identity to distinguish the built-in from a user override.
@@ -5204,7 +5210,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
         internal LuaValue RequireModuleWithData(
             string modname,
             Table globalContext,
-            out string resolvedFilename
+            out string resolvedFilename,
+            string preloadSearcherMessage = null
         )
         {
             this.CheckScriptOwnership(globalContext);
@@ -5235,7 +5242,12 @@ namespace WallstopStudios.NovaSharp.Interpreter
             if (filename == null)
             {
                 throw new ScriptRuntimeException(
-                    FormatModuleNotFoundError(modname, searchedPaths, Options.LuaCompatibleErrors)
+                    FormatModuleNotFoundError(
+                        modname,
+                        searchedPaths,
+                        Options.LuaCompatibleErrors,
+                        preloadSearcherMessage
+                    )
                 );
             }
 
@@ -5255,7 +5267,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private static string FormatModuleNotFoundError(
             string modname,
             IReadOnlyList<string> searchedPaths,
-            bool luaCompatibleErrors
+            bool luaCompatibleErrors,
+            string preloadSearcherMessage
         )
         {
             // When LuaCompatibleErrors is disabled, return a simple message for backward compatibility
@@ -5264,29 +5277,30 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return ZString.Concat("module '", modname, "' not found");
             }
 
-            if (searchedPaths == null || searchedPaths.Count == 0)
-            {
-                using Utf16ValueStringBuilder sb0 = ZString.CreateStringBuilder();
-                sb0.Append("module '");
-                sb0.Append(modname);
-                sb0.Append("' not found:\n\tno field package.preload['");
-                sb0.Append(modname);
-                sb0.Append("']");
-                return sb0.ToString();
-            }
-
             using Utf16ValueStringBuilder sb = ZString.CreateStringBuilder();
             sb.Append("module '");
             sb.Append(modname);
-            sb.Append("' not found:\n\tno field package.preload['");
-            sb.Append(modname);
-            sb.Append("']");
+            sb.Append("' not found:");
 
-            foreach (string path in searchedPaths)
+            if (preloadSearcherMessage == null)
             {
-                sb.Append("\n\tno file '");
-                sb.Append(path);
-                sb.Append('\'');
+                sb.Append("\n\tno field package.preload['");
+                sb.Append(modname);
+                sb.Append("']");
+            }
+            else
+            {
+                sb.Append(preloadSearcherMessage);
+            }
+
+            if (searchedPaths != null)
+            {
+                foreach (string path in searchedPaths)
+                {
+                    sb.Append("\n\tno file '");
+                    sb.Append(path);
+                    sb.Append('\'');
+                }
             }
 
             return sb.ToString();

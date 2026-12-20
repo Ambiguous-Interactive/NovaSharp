@@ -57,8 +57,8 @@ Found 232 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/StreamFileUserDataBase.cs
   - line 15: missing XML docs for `class StreamFileUserDataBase`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/LoadModule.cs
-  - line 46: missing XML docs for `Sentinel`
-  - line 48: missing XML docs for `Depth`
+  - line 48: missing XML docs for `Sentinel`
+  - line 50: missing XML docs for `Depth`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableIteratorsModule.cs
   - line 79: missing XML docs for `NextArray`
   - line 81: missing XML docs for `Next`
@@ -217,11 +217,11 @@ Found 232 undocumented public/internal type declarations.
   - line 625: missing XML docs for `IsRenewingSandboxInstructionBudget`
   - line 644: missing XML docs for `BeginDefaultOptionsScope()`
   - line 774: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2919: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2922: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5476: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5484: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5611: missing XML docs for `Dispose()`
+  - line 2925: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2928: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5490: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5498: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5625: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`
