@@ -38,7 +38,7 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   the gate by virtue of its total weight alone.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
   separately above the regression threshold plus a 0.50% native noise allowance
-  (measured native baseline spread was at most 0.4956%); a native baseline whose
+  (measured native baseline spread was at most 0.8002%); a native baseline whose
   spread exceeds 1% fails as `NOISY` instead of widening that allowance. Null-arm
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
@@ -60,24 +60,24 @@ python3 scripts/benchmarks/instruction-deltas.py \
 
 The four-run quiet sum was identical across baseline runs for all four scenarios.
 The leave-one-out null-arm spread, which re-selects quiet methods without the
-held-out run, was at most 0.0036% everywhere.
+held-out run, was at most 0.0014% everywhere.
 
 | Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs |
 | ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |
-| `ExecIncr`        |       8,485,186 |          8,485,186 | +0.000% |     −0.018% |      −0.001% |         0.0000% |         0.0036% |         0.050% | equal   |
-| `OneResultCall`   |      13,526,860 |         13,526,860 | +0.000% |     +0.013% |      +0.246% |         0.0000% |         0.0001% |         0.037% | equal   |
-| `CoroutineResume` |      13,915,597 |         13,915,597 | +0.000% |     +0.172% |      −0.237% |         0.0000% |         0.0001% |         0.410% | equal   |
-| `TableGetSet`     |      26,373,692 |         26,373,692 | +0.000% |     +0.005% |      +0.249% |         0.0000% |         0.0005% |         0.013% | equal   |
+| `ExecIncr`        |       8,468,295 |          8,468,295 | +0.000% |     −0.003% |      −0.226% |         0.0000% |         0.0013% |         0.051% | equal   |
+| `OneResultCall`   |      13,539,033 |         13,539,205 | +0.001% |     −0.001% |      −0.000% |         0.0000% |         0.0014% |         0.020% | equal   |
+| `CoroutineResume` |      13,812,444 |         13,812,444 | +0.000% |     +0.006% |      +0.402% |         0.0000% |         0.0000% |         0.421% | equal   |
+| `TableGetSet`     |      26,305,595 |         26,305,595 | +0.000% |     +0.006% |      +0.072% |         0.0000% |         0.0000% |         0.024% | equal   |
 
-The largest null-arm spread (`ExecIncr`, 0.0036%) is a
+The largest null-arm spread (`OneResultCall`, 0.0014%) is a
 `System.Collections.Concurrent` startup cache value, not a hot-path effect. The
 excluded noise range is dominated by `CoroutineResume`'s startup
 `TableStorage.FindStringHashed` hash-seed mode, and stays below the 1%
 material-noise refusal threshold; its all-method total delta is well inside
-the 0.3910% baseline total spread, which is itself below the 0.5%
-regression-scale spread limit. The largest baseline total spread was 0.3910%
-(`CoroutineResume`) and the largest baseline native spread was 0.4956%
-(`OneResultCall`, below the 1% native spread limit).
+the 0.3815% baseline total spread, which is itself below the 0.5%
+regression-scale spread limit. The largest baseline total spread was 0.3815%
+(`CoroutineResume`) and the largest baseline native spread was 0.8002%
+(`CoroutineResume`, below the 1% native spread limit).
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`
@@ -98,7 +98,7 @@ query/fetch errors fail closed, and manual dispatch can build a specific
 `baseline_ref` or run a marked null arm without advancing the accepted
 baseline.
 
-With a worst observed quiet spread of 0.0036%, the deterministic lane gates at:
+With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 
 - **Noise gate:** baseline or null-arm spread must stay at or below **0.10%**
   (`--max-noise 0.001`), well above the worst observed null-arm spread.

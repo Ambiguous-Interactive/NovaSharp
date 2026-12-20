@@ -60,9 +60,14 @@ remaining hot dispatch handlers and local-store paths:
   `ExecShortCircuitingOperator`, `ExecLess`, `ExecLessEq`, `ExecLen`,
   `ExecConcat`, `ExecBitNot`, `ExecBitwiseBinary`) use stack references for
   built-in fast paths and delegate tuple/metamethod/parsing work to
-  `NoInlining` slow methods. `TryCompareBuiltInLessThan`,
+  `NoInlining` slow methods; those slow paths re-check scalarized strings for
+  `#` and retry the integer operation for bitwise operators before metamethod
+  dispatch. `TryCompareBuiltInLessThan`,
   `TryCompareBuiltInLessThanOrEqual`, `UsesIntegerArithmetic`, and
-  `GetBitwiseNumber` take `in LuaValue` parameters.
+  `GetBitwiseNumber` take `in LuaValue` parameters. `LuaValue.CastToBool(in
+  LuaValue)` avoids by-value truthiness copies in arm64-inlined handlers, and
+  `ExecLoadUpvalue` keeps the captured-value struct temporary out of the
+  dispatch loop frame.
 - **Return path**: `TryFastReturn` keeps the result in the stack slot instead of
   materializing a caller local, using the new
   `FastStack<T>.CropAtCountKeepingTop(int)` (with a focused unit test).
@@ -79,11 +84,13 @@ remaining hot dispatch handlers and local-store paths:
 - **Fixture coverage**: extended
   `HostCallbackReleasesDeferredValueStackSlots.lua` to force GC through host
   callbacks after `not`, direct fast return, `#`, concatenation, ordering
-  metamethods, short-circuiting, swap, local store, upvalue store, table index,
-  table constructor, generic-for, and 5.3+ bitwise handlers; all 20 checks
-  assert the tracked table was collected across Lua 5.1–5.5. The test passes
-  with default tiering, `DOTNET_TieredCompilation=0`, and four-core
-  `DOTNET_TieredPGO=1`.
+  metamethods, short-circuiting, swap, local store, upvalue load/store, table
+  index, table constructor, generic-for, and 5.3+ bitwise handlers; all 20
+  checks assert the tracked table was collected across Lua 5.1–5.5. Added
+  reference-backed multi-return scalarization cases (`#pairString()`,
+  `~pair()`, `pair() & 3`, `3 & pair()`) to the all-version dispatch fixtures.
+  The test passes with default tiering, `DOTNET_TieredCompilation=0`, and
+  four-core `DOTNET_TieredPGO=1`.
 
 ## Deterministic instruction counts
 
@@ -94,10 +101,10 @@ digests, base `51c9dde0`):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 8,655,206 | 8,486,673 | **−1.947%** | −1.936% | −0.566% | 0.0000% | 0.0011% | 0.038% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 13,792,921 | 13,526,643 | **−1.931%** | −1.876% | −0.057% | 0.0000% | 0.0151% | 0.032% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 14,044,109 | 13,917,084 | **−0.904%** | −0.512% | −0.765% | 0.0000% | 0.0000% | 0.382% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 26,697,297 | 26,373,692 | **−1.212%** | −1.214% | −0.359% | 0.0000% | 0.0001% | 0.013% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 8,653,936 | 8,468,512 | **−2.143%** | −2.139% | −0.407% | 0.0000% | 0.0230% | 0.070% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 13,792,195 | 13,538,215 | **−1.841%** | −1.806% | −0.354% | 0.0000% | 0.0031% | 0.060% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 14,041,887 | 13,812,444 | **−1.634%** | −1.592% | −0.061% | 0.0000% | 0.0000% | 0.417% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 26,696,779 | 26,305,595 | **−1.465%** | −1.464% | −0.164% | 0.0000% | 0.0008% | 0.025% | equal | **IMPROVEMENT** |
 
 All quiet, total, native, and digest gates passed.
 
@@ -106,10 +113,10 @@ Null-arm stability run on the same saved binary
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 8,485,186 | 8,485,186 | +0.000% | −0.018% | −0.001% | 0.0000% | 0.0036% | 0.050% | equal | **PASS** |
-| `OneResultCall` | 13,526,860 | 13,526,860 | +0.000% | +0.013% | +0.246% | 0.0000% | 0.0001% | 0.037% | equal | **PASS** |
-| `CoroutineResume` | 13,915,597 | 13,915,597 | +0.000% | +0.172% | −0.237% | 0.0000% | 0.0001% | 0.410% | equal | **PASS** |
-| `TableGetSet` | 26,373,692 | 26,373,692 | +0.000% | +0.005% | +0.249% | 0.0000% | 0.0005% | 0.013% | equal | **PASS** |
+| `ExecIncr` | 8,468,295 | 8,468,295 | +0.000% | −0.003% | −0.226% | 0.0000% | 0.0013% | 0.051% | equal | **PASS** |
+| `OneResultCall` | 13,539,033 | 13,539,205 | +0.001% | −0.001% | −0.000% | 0.0000% | 0.0014% | 0.020% | equal | **PASS** |
+| `CoroutineResume` | 13,812,444 | 13,812,444 | +0.000% | +0.006% | +0.402% | 0.0000% | 0.0000% | 0.421% | equal | **PASS** |
+| `TableGetSet` | 26,305,595 | 26,305,595 | +0.000% | +0.006% | +0.072% | 0.0000% | 0.0000% | 0.024% | equal | **PASS** |
 
 ## Validation
 

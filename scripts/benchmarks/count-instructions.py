@@ -211,7 +211,7 @@ def noisy_methods(baseline: Sequence[collections.Counter[str]]) -> set[str]:
     names: set[str] = set().union(*baseline)
     noisy = set()
     for name in names:
-        counts = [run[name] for run in baseline]
+        counts = [run.get(name, 0) for run in baseline]
         if max(counts) - min(counts) > QUIET_SPREAD * max(counts):
             noisy.add(name)
     return noisy

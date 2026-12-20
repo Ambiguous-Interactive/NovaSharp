@@ -154,18 +154,20 @@ def evaluate_scenario(
     # stable method with a tiny stub-count jitter trip the refusal gate.
     noisy_ranges = 0
     for name in noisy:
-        counts = [run[name] for run in baseline_counters]
+        counts = [run.get(name, 0) for run in baseline_counters]
         noisy_ranges += max(counts) - min(counts)
     baseline_total_mean = sum(baseline_totals) / len(baseline_totals)
     excluded_noise = noisy_ranges / baseline_total_mean if baseline_total_mean else 0.0
 
     every_name: set[str] = set().union(*baseline_counters, *candidate_counters)
     mean_counts = {
-        name: sum(counts[name] for counts in baseline_counters) / len(baseline_counters)
+        name: sum(counts.get(name, 0) for counts in baseline_counters)
+        / len(baseline_counters)
         for name in every_name
     }
     candidate_mean = {
-        name: sum(counts[name] for counts in candidate_counters) / len(candidate_counters)
+        name: sum(counts.get(name, 0) for counts in candidate_counters)
+        / len(candidate_counters)
         for name in every_name
     }
     changes: list[tuple[int, str]] = []
@@ -294,8 +296,8 @@ def format_report(
         "Tiering, PGO, and optional JIT relocations are disabled; the JIT summary is",
         "checked for MinOpts fallback. Values are quiet sums of JIT method self",
         "instructions after dropping methods that vary across baseline runs. The",
-        "total-delta gate includes excluded methods and allows their observed",
-        "baseline spread; excluded baseline range above the material-noise limit fails as noisy.",
+        "total-delta gate includes excluded methods; excessive excluded baseline range or",
+        "baseline total spread fails as noisy instead of widening the regression allowance.",
         "A separate native-instruction gate covers code outside JIT attribution.",
         "",
         f"- Arms: `{arms}` (A baseline, B candidate)",
@@ -663,6 +665,21 @@ def self_test() -> int:
     )
     if gate_status(noisy_outcome, 0.001, 0.005)[0] != "PASS":
         failures.append("natural noisy-method variation inside the envelope must pass")
+    sparse_baseline = [
+        {"Hot": 100_000, "Steady": 5_000_000},
+        {"Hot": 100_100, "Steady": 5_000_000},
+        {"Hot": 100_200, "Steady": 5_000_000, "Rare": 50},
+        {"Hot": 100_300, "Steady": 5_000_000},
+    ]
+    sparse_outcome = evaluate_scenario(
+        "ExecIncr",
+        sparse_baseline,
+        [{"Hot": 100_250, "Steady": 5_000_050}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(sparse_outcome, 0.001, 0.005)[0] != "PASS":
+        failures.append("methods missing from a baseline run must count as zero")
     noisy_regression = evaluate_scenario(
         "ExecIncr",
         noisy_baseline,
