@@ -101,6 +101,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         }
 
         /// <summary>
+        /// Creates the Lua 5.3+ integer modulo-by-zero error.
+        /// </summary>
+        internal static Errors.ScriptRuntimeException ModuloByZero()
+        {
+            return new Errors.ScriptRuntimeException("attempt to perform 'n%0'");
+        }
+
+        /// <summary>
+        /// Creates the Lua 5.3+ integer floor-division-by-zero error.
+        /// </summary>
+        internal static Errors.ScriptRuntimeException FloorDivideByZero()
+        {
+            return new Errors.ScriptRuntimeException("attempt to divide by zero");
+        }
+
+        /// <summary>
         /// Computes Lua's integer modulo, including the sign adjustment toward the divisor and
         /// the <c>mininteger % -1</c> special case. The VM fast paths and
         /// <see cref="LuaNumber.Modulo(LuaNumber, LuaNumber, Compatibility.LuaCompatibilityVersion)"/>
@@ -114,7 +130,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         {
             if (divisor == 0)
             {
-                throw new Errors.ScriptRuntimeException("attempt to perform 'n%0'");
+                throw ModuloByZero();
             }
 
             if (divisor == -1)
@@ -144,7 +160,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         {
             if (divisor == 0)
             {
-                throw new Errors.ScriptRuntimeException("attempt to divide by zero");
+                throw FloorDivideByZero();
             }
 
             if (dividend == long.MinValue && divisor == -1)

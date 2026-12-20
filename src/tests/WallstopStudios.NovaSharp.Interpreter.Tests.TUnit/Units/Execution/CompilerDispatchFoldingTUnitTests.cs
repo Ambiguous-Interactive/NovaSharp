@@ -359,6 +359,61 @@ return b"
                 .ConfigureAwait(false);
         }
 
+        private const string ArithmeticStackShapesExpected =
+            "3|-3|42|true|1|true|-5|7|-2.5|true|true|true|true|true|true|true|true|true|true|true|false|30|10|8|3|true|1|3:12|add|sub|mul|div|mod|pow|unm|add,sub,mul,div,mod,pow,unm|false|2|100|15";
+
+        [Test]
+        [AllLuaVersions]
+        public async Task ArithmeticStackShapesMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert
+                .That(plainResult.String)
+                .IsEqualTo(ArithmeticStackShapesExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(ArithmeticStackShapesExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(instrumentedResult.String)
+                .IsEqualTo(ArithmeticStackShapesExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(ArithmeticStackShapesExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(debuggerResult.String)
+                .IsEqualTo(ArithmeticStackShapesExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(ArithmeticStackShapesExpected)
+                .ConfigureAwait(false);
+        }
+
         [Test]
         [AllLuaVersions]
         public async Task DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop(

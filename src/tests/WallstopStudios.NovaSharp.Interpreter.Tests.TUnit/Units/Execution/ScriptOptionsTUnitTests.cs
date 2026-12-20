@@ -95,6 +95,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task ChangingCompatibilityVersionUpdatesArithmeticProfile()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua51, CoreModulePresets.Complete);
+            LuaFunction add = script
+                .LoadString("return function(a, b) return a + b end")
+                .Function.Call()
+                .AsFunction();
+            LuaValue before = add.Call(LuaValue.FromInteger(1), LuaValue.FromInteger(2));
+            script.Options.CompatibilityVersion = LuaCompatibilityVersion.Lua54;
+            LuaValue after = add.Call(LuaValue.FromInteger(1), LuaValue.FromInteger(2));
+
+            await Assert.That(before.Kind).IsEqualTo(LuaKind.Float).ConfigureAwait(false);
+            await Assert.That(before.AsNumber()).IsEqualTo(3.0).ConfigureAwait(false);
+            await Assert.That(after.Kind).IsEqualTo(LuaKind.Integer).ConfigureAwait(false);
+            await Assert.That(after.AsInteger()).IsEqualTo(3).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
