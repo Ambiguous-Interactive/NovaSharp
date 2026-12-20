@@ -272,10 +272,13 @@ the four scenarios in alternating saved arms, verifies result digests match with
 timing keys stripped, computes the quiet instruction sum and leave-one-out null
 spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
 `--enforce` fails above the regression gate, the baseline/null noise gate, or
-when excluded noisy methods exceed the 5% material-share limit; an all-method
-gate also rejects total deltas above the threshold plus observed baseline total
-spread, and a separate native-instruction gate covers coreclr/JIT/libc code
-while refusing native baselines with more than 5% spread. Null-arm runs keep
+when excluded noisy methods' baseline instruction range exceeds the 1% material-noise limit; baselines whose observed total spread
+exceeds the 0.5% regression-scale limit fail as `NOISY` rather than widening the
+all-method allowance; the all-method gate compares the candidate total with
+the baseline total maximum plus the regression threshold, and fails NOISY
+when the median delta crosses the threshold but baseline variation prevents a
+confident regression decision. A separate native-instruction gate covers
+coreclr/JIT/libc code while refusing native baselines with more than 1% spread. Null-arm runs keep
 stability gates and reject unstable candidates. Scenario names are validated
 before any profile path is touched. Raw callgrind files are pruned after
 extracting method caches unless `--keep-profiles` is passed.

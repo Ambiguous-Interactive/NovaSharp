@@ -209,7 +209,9 @@ return boom(6)"
             string observedOutput = string.Join("\n", output);
             await Assert
                 .That(observedOutput)
-                .IsEqualTo("true\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue")
+                .IsEqualTo(
+                    "true\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue\ttrue"
+                )
                 .ConfigureAwait(false);
             await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
         }

@@ -43,5 +43,211 @@ local nested = host_call_lua(nestedTarget)
 consume(host_create())
 local descriptor = probe.value
 
-print(direct, metamethod, handled, view, nocontext, nested, descriptor)
-return direct and metamethod and handled and view and nocontext and nested and descriptor
+local function discard()
+    return nil
+end
+
+local function probeNot()
+    local value = host_create()
+    return not value
+end
+
+local function probeReturn()
+    return host_create()
+end
+
+local function probeLen()
+    local value = host_create()
+    return #value
+end
+
+local function probeConcat()
+    local value = setmetatable(host_create(), {
+        __concat = function()
+            return "concat"
+        end,
+    })
+    return value .. "!"
+end
+
+local function probeOrdering()
+    local meta = {
+        __lt = function()
+            return true
+        end,
+        __le = function()
+            return false
+        end,
+    }
+    local value = setmetatable(host_create(), meta)
+    return (value < value) and not (value <= value)
+end
+
+local function probeShortCircuit()
+    local function pair()
+        return host_create(), 7
+    end
+    local chosen = pair() or "fallback"
+    return chosen ~= nil
+end
+
+local function probeSwap()
+    local first, second = host_create(), host_create()
+    first, second = second, first
+    return first ~= nil and second ~= nil
+end
+
+local function probeStore()
+    local value = host_create()
+    return value ~= nil
+end
+
+discard(probeNot())
+local notCheck = host_check()
+
+discard(probeReturn())
+local returnCheck = host_check()
+
+discard(probeLen())
+local lenCheck = host_check()
+
+discard(probeConcat())
+local concatCheck = host_check()
+
+discard(probeOrdering())
+local orderingCheck = host_check()
+
+discard(probeShortCircuit())
+local shortCheck = host_check()
+
+discard(probeSwap())
+local swapCheck = host_check()
+
+discard(probeStore())
+local storeCheck = host_check()
+
+local trackedUpvalue
+local function probeUpvalue()
+    trackedUpvalue = host_create()
+    return trackedUpvalue ~= nil
+end
+
+discard(probeUpvalue())
+trackedUpvalue = nil
+local upvalueCheck = host_check()
+
+local function probeTableIndex()
+    local value = host_create()
+    value[1] = 7
+    value.field = "indexed"
+    return value[1] == 7 and value.field == "indexed"
+end
+
+discard(probeTableIndex())
+local indexCheck = host_check()
+
+local function probeTableConstructor()
+    local value = { host_create(), field = host_create() }
+    return type(value) == "table"
+end
+
+discard(probeTableConstructor())
+local constructorCheck = host_check()
+
+local function probeGenericFor()
+    local value = host_create()
+    local saw = false
+    for _, item in pairs({ [1] = value }) do
+        saw = item == value
+    end
+    return saw
+end
+
+discard(probeGenericFor())
+local iteratorCheck = host_check()
+
+local bitwiseLoader = loadstring or load
+local bitwiseChunk, bitwiseError = bitwiseLoader([[
+    local function discard()
+        return nil
+    end
+
+    local function probeBand()
+        local meta = {
+            __band = function(value)
+                return value
+            end,
+        }
+        local value = setmetatable(host_create(), meta)
+        return value & 1
+    end
+
+    local function probeBnot()
+        local meta = {
+            __bnot = function(value)
+                return value
+            end,
+        }
+        local value = setmetatable(host_create(), meta)
+        return ~value
+    end
+
+    discard(probeBand())
+    local bandCheck = host_check()
+
+    discard(probeBnot())
+    local bnotCheck = host_check()
+
+    return bandCheck and bnotCheck
+]])
+local bitwiseCheck
+if bitwiseChunk ~= nil then
+    bitwiseCheck = bitwiseChunk()
+elseif _VERSION == "Lua 5.1" or _VERSION == "Lua 5.2" then
+    bitwiseCheck = true
+else
+    error("bitwise probe chunk failed to compile: " .. tostring(bitwiseError), 0)
+end
+
+print(
+    direct,
+    metamethod,
+    handled,
+    view,
+    nocontext,
+    nested,
+    descriptor,
+    notCheck,
+    returnCheck,
+    lenCheck,
+    concatCheck,
+    orderingCheck,
+    shortCheck,
+    swapCheck,
+    storeCheck,
+    upvalueCheck,
+    indexCheck,
+    constructorCheck,
+    iteratorCheck,
+    bitwiseCheck
+)
+return direct
+    and metamethod
+    and handled
+    and view
+    and nocontext
+    and nested
+    and descriptor
+    and notCheck
+    and returnCheck
+    and lenCheck
+    and concatCheck
+    and orderingCheck
+    and shortCheck
+    and swapCheck
+    and storeCheck
+    and upvalueCheck
+    and indexCheck
+    and constructorCheck
+    and iteratorCheck
+    and bitwiseCheck

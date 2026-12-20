@@ -8,7 +8,7 @@ threshold used by `scripts/benchmarks/instruction-deltas.py` and the
 
 ## Protocol
 
-Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
+Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate update in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
 10.0.404, runtime rolled forward to .NET 10, Valgrind 3.19.0) against the
 `WallstopStudios.NovaSharp.PerfScenarios` Release build.
 
@@ -27,15 +27,23 @@ Measured on 2026-12-14 in the Linux x64 devcontainer (16 logical CPUs, .NET SDK
   sum; the per-method counts still attribute the four hot paths to
   `RunPlainDispatchLoop`, `ExecAdd`, `ExecForLoop`, and the coroutine or table
   helpers they call.
-- Excluded noisy methods are not silently ignored: excluded methods holding more
-  than 5% of baseline instructions fail the run as `NOISY`, and a second
-  all-method gate rejects total candidate deltas above the regression threshold
-  plus the observed baseline total spread. This catches a regression in an
-  excluded method even when its quiet-sum delta is zero.
+- Excluded noisy methods are not silently ignored: excluded methods whose
+  combined baseline instruction range exceeds 1% of baseline instructions fail
+  the run as `NOISY`. Baseline total spread above the 0.5% regression-scale limit
+  fails as `NOISY` rather than widening the all-method allowance, and the
+  all-method gate compares the candidate total with the baseline total maximum
+  plus the 0.5% regression threshold; when the median delta crosses the
+  threshold but baseline variation prevents a confident regression decision, the
+  run fails as `NOISY` instead of passing.
+  This catches a regression in an excluded method even when its quiet-sum delta
+  is zero. Charging only the observed range keeps a large stable method with a
+  tiny startup-count jitter or a seeded string-hash collision mode from failing
+  the gate by virtue of its total weight alone.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
-  separately above the regression threshold plus a 0.50% native noise allowance
-  (measured native baseline spread was at most 0.4711%); a native baseline whose
-  spread exceeds 5% fails as `NOISY` instead of widening that allowance. Null-arm
+  separately above the regression threshold plus the native noise allowance,
+  which is `max(0.50%, native baseline spread)` (measured native baseline spread
+  was at most 0.8002%); a native baseline whose spread exceeds 1% fails as
+  `NOISY` instead of widening that allowance. Null-arm
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
@@ -56,23 +64,24 @@ python3 scripts/benchmarks/instruction-deltas.py \
 
 The four-run quiet sum was identical across baseline runs for all four scenarios.
 The leave-one-out null-arm spread, which re-selects quiet methods without the
-held-out run, was at most 0.0111% everywhere.
+held-out run, was at most 0.0014% everywhere.
 
-| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded share | Outputs |
+| Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs |
 | ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |
-| `ExecIncr`        |      12,763,918 |         12,763,918 | +0.000% |     +0.011% |      +0.235% |         0.0000% |         0.0000% |         0.194% | equal   |
-| `OneResultCall`   |      21,356,992 |         21,357,207 | +0.001% |     +0.015% |      +0.100% |         0.0000% |         0.0005% |         1.173% | equal   |
-| `CoroutineResume` |      17,406,099 |         17,406,099 | +0.000% |     −0.145% |      −0.001% |         0.0000% |         0.0111% |         2.847% | equal   |
-| `TableGetSet`     |      42,538,556 |         42,538,556 | +0.000% |     −0.005% |      −0.208% |         0.0000% |         0.0003% |         0.060% | equal   |
+| `ExecIncr`        |       8,468,295 |          8,468,295 | +0.000% |     −0.003% |      −0.226% |         0.0000% |         0.0013% |         0.051% | equal   |
+| `OneResultCall`   |      13,539,033 |         13,539,205 | +0.001% |     −0.001% |      −0.000% |         0.0000% |         0.0014% |         0.020% | equal   |
+| `CoroutineResume` |      13,812,444 |         13,812,444 | +0.000% |     +0.006% |      +0.402% |         0.0000% |         0.0000% |         0.421% | equal   |
+| `TableGetSet`     |      26,305,595 |         26,305,595 | +0.000% |     +0.006% |      +0.072% |         0.0000% |         0.0000% |         0.024% | equal   |
 
-The `OneResultCall` null-arm difference is 215 instructions in a
-`System.Collections.Concurrent` startup cache, not a hot-path effect. The
-largest null-arm spread (`CoroutineResume`, 0.0111%) is the same cache-startup
-class of variation surfaced by the leave-one-out quiet-method selection. The
-largest excluded share is 2.847% (`CoroutineResume`'s startup
-`TableStorage.FindStringHashed` mode), below the 5% material-share refusal
-threshold; its all-method total delta is negative and well inside the 0.3273%
-baseline total spread. The largest baseline native spread was 0.4711%.
+The largest null-arm spread (`OneResultCall`, 0.0014%) is a
+`System.Collections.Concurrent` startup cache value, not a hot-path effect. The
+excluded noise range is dominated by `CoroutineResume`'s startup
+`TableStorage.FindStringHashed` hash-seed mode, and stays below the 1%
+material-noise refusal threshold; its all-method total delta is well inside
+the 0.3815% baseline total spread, which is itself below the 0.5%
+regression-scale spread limit. The largest baseline total spread was 0.3815%
+(`CoroutineResume`) and the largest baseline native spread was 0.8002%
+(`CoroutineResume`, below the 1% native spread limit).
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`
@@ -93,20 +102,28 @@ query/fetch errors fail closed, and manual dispatch can build a specific
 `baseline_ref` or run a marked null arm without advancing the accepted
 baseline.
 
-With a worst observed spread of 0.0111%, the deterministic lane gates at:
+With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 
 - **Noise gate:** baseline or null-arm spread must stay at or below **0.10%**
-  (`--max-noise 0.001`), about nine times the worst observed null-arm spread.
+  (`--max-noise 0.001`), well above the worst observed null-arm spread.
 - **Regression gate:** candidate quiet-sum delta must stay at or below **0.50%**
   (`--max-regression 0.005`); the minimum detectable effect for adoption review
   is therefore 0.50% quiet-sum regression. A quiet-sum rise is treated as a
   regression only when the all-method total delta also exceeds that threshold,
   so moving instructions between excluded and quiet methods (for example JIT
-  inlining) does not trigger a false regression. The all-method gate adds the
-  scenario's observed baseline total spread to that limit so a regression in an
-  excluded method cannot be hidden (and `--enforce` still fails it). The native
-  gate allows 0.50% regression plus the 0.50% native noise allowance (**1.00%**
-  native delta limit), covering changes outside JIT-attributed methods.
+  inlining) does not trigger a false regression. The all-method gate compares the
+  candidate total against the observed baseline total maximum plus the 0.50%
+  regression threshold, so baseline variation does not create false regressions
+  while a real increase above the observed high mode is still caught; an
+  unresolved median delta that exceeds the threshold but stays inside the
+  baseline maximum band fails as `NOISY` rather than passing. Baselines
+  whose total instruction spread exceeds the 0.50% regression-scale limit fail
+  as `NOISY` instead of widening that allowance, so noisy baselines cannot mask a
+  material regression in an excluded method. The native gate allows 0.50%
+  regression plus the native noise allowance, which is `max(0.50%, native baseline spread)` (a 1.00% native delta limit only when the spread is 0.50%
+  or less; 1.3002% at the documented 0.8002% spread), covering changes outside
+  JIT-attributed methods, and refuses native baselines whose spread exceeds
+  1.00%.
 
 ## Positive control: deliberate regression
 

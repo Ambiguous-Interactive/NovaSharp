@@ -1877,6 +1877,37 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Evaluates truthiness without copying a scalar operand into a by-value local.
+        /// </summary>
+        /// <remarks>
+        /// Hot opcode handlers call this through a stack reference; on inlined arm64 frames a
+        /// by-value copy of a table or closure can otherwise stay live across a later host
+        /// callback that forces GC.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool CastToBool(in LuaValue value)
+        {
+            DataType type = value._type;
+            if (type == DataType.Boolean)
+            {
+                return value._numberBits != 0;
+            }
+
+            if (type == DataType.Void)
+            {
+                return false;
+            }
+
+            if (type != DataType.Tuple)
+            {
+                return type != DataType.Nil;
+            }
+
+            LuaValue scalar = value.ToScalar();
+            return CastToBool(in scalar);
+        }
+
+        /// <summary>
         /// Returns this LuaValue as an instance of <see cref="IScriptPrivateResource"/>, if possible,
         /// null otherwise.
         /// </summary>
