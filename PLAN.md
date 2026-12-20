@@ -23,10 +23,11 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–302 closed dispatch, fetch, helper, table, call-path, re-entry,
-   io, and interop cleanup work (evidence in `progress/`). Next: remaining
-   flat-fetch/opcode-switch probes ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438))
-   and Unity Mono/IL2CPP re-entry stack measurements
+   Sessions 283–304 closed dispatch, fetch, helper, arithmetic, table, call-path,
+   re-entry, io, and interop cleanup work (evidence in `progress/`). Next:
+   remaining comparison/bitwise slow-path and flat-fetch/opcode-switch probes
+   ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438)) and
+   Unity Mono/IL2CPP re-entry stack measurements
    ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445)).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in

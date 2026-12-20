@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
     using System.IO;
     using Loaders;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure;
     using WallstopStudios.NovaSharp.Interpreter.Options;
@@ -123,10 +124,27 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// </summary>
         public bool CheckThreadAccess { get; set; }
 
+        private LuaCompatibilityVersion _compatibilityVersion;
+
         /// <summary>
         /// Gets or sets the compatibility version applied to this script. Defaults to <see cref="ScriptGlobalOptions.CompatibilityVersion"/>.
         /// </summary>
-        public LuaCompatibilityVersion CompatibilityVersion { get; set; }
+        public LuaCompatibilityVersion CompatibilityVersion
+        {
+            get { return _compatibilityVersion; }
+            set
+            {
+                _compatibilityVersion = value;
+                IsFloatOnlyArithmetic = LuaNumber.UsesFloatOnlyProfile(
+                    LuaVersionDefaults.Resolve(value)
+                );
+            }
+        }
+
+        /// <summary>
+        /// Gets whether the selected compatibility profile represents numbers as floats only.
+        /// </summary>
+        internal bool IsFloatOnlyArithmetic { get; private set; }
 
         /// <summary>
         /// Gets or sets the high-resolution clock used by performance statistics (defaults to <see cref="SystemHighResolutionClock.Instance"/>).
