@@ -1038,20 +1038,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     LuaValue.NewTable(script.Registry),
                     LuaValue.NewString(RegistryPreloadTableKey)
                 );
+                // Reference Lua opens the package library on the primary state, so _PRELOAD always
+                // exists. When only a custom environment registered LoadMethods, fall back to its
+                // package.preload and treat an absent table as having no preload searcher.
+                if (preloadTable.IsNil && script.InitialPackageTable == null)
+                {
+                    preloadTable = GetEnvironmentPreloadTable(executionContext);
+                    if (preloadTable.IsNil)
+                    {
+                        return LuaValue.Nil;
+                    }
+                }
             }
             else
             {
                 Table packageTable = script.InitialPackageTable;
                 if (packageTable == null)
                 {
-                    LuaValue package = script.Globals.Get("package");
+                    LuaValue package = LuaValue.Nil;
+                    Table environment = executionContext.CurrentGlobalEnv;
+                    if (environment != null && !ReferenceEquals(environment, script.Globals))
+                    {
+                        package = environment.Get("package");
+                    }
+
                     if (package.Type != DataType.Table)
                     {
-                        Table environment = executionContext.CurrentGlobalEnv;
-                        if (environment != null)
-                        {
-                            package = environment.Get("package");
-                        }
+                        package = script.Globals.Get("package");
                     }
 
                     if (package.Type == DataType.Table)
@@ -1083,6 +1096,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 preloadTable,
                 moduleName
             );
+        }
+
+        private static LuaValue GetEnvironmentPreloadTable(ScriptExecutionContext executionContext)
+        {
+            Table environment = executionContext.CurrentGlobalEnv;
+            if (environment == null)
+            {
+                return LuaValue.Nil;
+            }
+
+            LuaValue package = environment.Get("package");
+            if (package.Type != DataType.Table)
+            {
+                return LuaValue.Nil;
+            }
+
+            LuaValue preload = package.Table.Get("preload");
+            return preload.Type == DataType.Table ? preload : LuaValue.Nil;
         }
 
         private static string GetPreloadSearcherMessage(

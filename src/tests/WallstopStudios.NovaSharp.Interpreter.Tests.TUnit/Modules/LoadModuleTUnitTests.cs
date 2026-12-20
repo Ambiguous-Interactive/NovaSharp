@@ -153,7 +153,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         )
         {
             Script script = CreateScriptWithVersion(version);
-            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody = "local name = ...; return 'file:' .. tostring(name)",
+            };
+            script.Options.ScriptLoader = loader;
 
             LuaValue result = script.DoString(
                 @"
@@ -186,6 +190,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                         + expectedData
                         + "|preload.priority|true"
                 );
+            await Assert.That(loader.LoadCount).IsEqualTo(0);
+            await Assert.That(loader.ResolveCount).IsEqualTo(0);
         }
 
         [global::TUnit.Core.Test]
@@ -285,6 +291,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RequirePackageReplacementMatchesReferenceSemantics(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+
+            LuaValue result = script.DoString(
+                @"
+                local originalPreload = package.preload
+                originalPreload['preload.original'] = function() return 'original' end
+                package.preload = { ['preload.replacement'] = function() return 'replacement' end }
+                local replacementOk = pcall(require, 'preload.replacement')
+                local originalOk, originalValue = pcall(require, 'preload.original')
+                package.preload = originalPreload
+                local originalPackage = package
+                package = { preload = { ['preload.global'] = function() return 'replaced-global' end } }
+                originalPreload['preload.global'] = function() return 'bound-global' end
+                local globalOk, globalValue = pcall(require, 'preload.global')
+                package = originalPackage
+                local summary = tostring(replacementOk) .. '|' .. tostring(originalOk) .. '|' .. tostring(originalOk and originalValue or 'failed') .. '|' .. tostring(globalOk) .. '|' .. tostring(globalOk and globalValue or 'failed')
+                print(summary)
+                return summary
+                "
+            );
+
+            string expected =
+                version == LuaCompatibilityVersion.Lua51
+                    ? "true|false|failed|true|bound-global"
+                    : "false|true|original|true|bound-global";
+            await Assert.That(result.String).IsEqualTo(expected);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         public async Task RequireRejectsNonTablePackagePreloadInLua51(
             LuaCompatibilityVersion version
@@ -293,16 +334,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             Script script = CreateScriptWithVersion(version);
             script.Options.ScriptLoader = new NullResolvingScriptLoader();
 
-            LuaValue function = script.LoadFunction(
-                @"
-                function()
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.DoString(
+                    @"
                     package.preload = 'not-a-table'
                     return require('preload.invalid')
-                end
-                "
-            );
-            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                script.Call(function)
+                    "
+                )
             );
 
             await Assert.That(exception.Message).Contains("'package.preload' must be a table");
@@ -318,16 +356,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             script.Options.LuaCompatibleErrors = true;
             script.Options.ScriptLoader = new NullResolvingScriptLoader();
 
-            LuaValue function = script.LoadFunction(
-                @"
-                function()
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.DoString(
+                    @"
                     package.preload['preload.invalid'] = 'notafunction'
                     return require('preload.invalid')
-                end
-                "
-            );
-            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                script.Call(function)
+                    "
+                )
             );
 
             string suffix =
@@ -335,6 +370,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert
                 .That(exception.Message)
                 .IsEqualTo("module 'preload.invalid' not found:" + suffix);
+
+            string tableError = CapturePreloadRequireError(
+                script,
+                "package.preload['preload.table'] = {}; return require('preload.table')"
+            );
+            await Assert.That(tableError).IsEqualTo("module 'preload.table' not found:");
+
+            string booleanError = CapturePreloadRequireError(
+                script,
+                "package.preload['preload.boolean'] = true; return require('preload.boolean')"
+            );
+            await Assert.That(booleanError).IsEqualTo("module 'preload.boolean' not found:");
+
+            string numberSuffix = version >= LuaCompatibilityVersion.Lua54 ? "\n\t123" : "123";
+            string numberError = CapturePreloadRequireError(
+                script,
+                "package.preload['preload.number'] = 123; return require('preload.number')"
+            );
+            await Assert
+                .That(numberError)
+                .IsEqualTo("module 'preload.number' not found:" + numberSuffix);
+
+            string emptySuffix = version >= LuaCompatibilityVersion.Lua54 ? "\n\t" : string.Empty;
+            string emptyError = CapturePreloadRequireError(
+                script,
+                "package.preload['preload.empty'] = ''; return require('preload.empty')"
+            );
+            await Assert
+                .That(emptyError)
+                .IsEqualTo("module 'preload.empty' not found:" + emptySuffix);
         }
 
         [global::TUnit.Core.Test]
@@ -650,6 +715,44 @@ return result
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RequireWorksInCustomEnvironmentWhenPrimaryGlobalsLackLoadMethods(
+            LuaCompatibilityVersion version
+        )
+        {
+            CoreModules modules = CoreModulePresets.Complete & ~CoreModules.LoadMethods;
+            Script script = new Script(version, modules);
+            RecordingScriptLoader loader = new()
+            {
+                ModuleBody = "local name = ...; return 'file:' .. name",
+            };
+            script.Options.ScriptLoader = loader;
+            Table customEnvironment = new(script);
+            customEnvironment.RegisterCoreModules(CoreModules.LoadMethods);
+
+            LuaValue preloadFunction = script.LoadFunction(
+                @"
+                function()
+                    package.preload['custom.preload'] = function(name)
+                        return 'preload:' .. name
+                    end
+                    return require('custom.preload')
+                end
+                ",
+                customEnvironment
+            );
+            LuaValue preloadResult = script.Call(preloadFunction).ToScalar();
+            LuaValue fileFunction = script.LoadFunction(
+                "function() return require('custom.file') end",
+                customEnvironment
+            );
+            LuaValue fileResult = script.Call(fileFunction).ToScalar();
+
+            await Assert.That(preloadResult.String).IsEqualTo("preload:custom.preload");
+            await Assert.That(fileResult.String).IsEqualTo("file:custom.file");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RequireReadsRegistryLoadedThroughIndexHook(
             LuaCompatibilityVersion version
         )
@@ -902,7 +1005,18 @@ return result
             script.Options.ScriptLoader = new NullResolvingScriptLoader();
             LuaValue registryLoaded = script.Registry.RawGet("_LOADED");
             registryLoaded.Table.Set("reload.module", LuaValue.NewString("cached"));
-            script.Globals.Get("package").Table.Set("loaded", LuaValue.NewTable(script));
+            LuaValue package = script.Globals.Get("package");
+            package.Table.Set("loaded", LuaValue.NewTable(script));
+
+            LuaValue definePreload = script.LoadFunction(
+                "function() package.preload['reload.preload'] = function() return 'preload-cached' end end"
+            );
+            script.Call(definePreload);
+            LuaValue packagePreload = package.Table.Get("preload");
+            if (version >= LuaCompatibilityVersion.Lua52)
+            {
+                package.Table.Set("preload", LuaValue.NewTable(script));
+            }
 
             script.Globals.RegisterCoreModules(CoreModules.LoadMethods);
 
@@ -910,11 +1024,19 @@ return result
                 "function() return require('reload.module') end"
             );
             LuaValue result = script.Call(function);
+            LuaValue preloadFunction = script.LoadFunction(
+                "function() return require('reload.preload') end"
+            );
+            LuaValue preloadResult = script.Call(preloadFunction).ToScalar();
 
             await Assert.That(result.String).IsEqualTo("cached");
+            await Assert.That(preloadResult.String).IsEqualTo("preload-cached");
             await Assert
                 .That(script.Globals.Get("package").Table.Get("loaded").Table)
                 .IsSameReferenceAs(registryLoaded.Table);
+            await Assert
+                .That(script.Globals.Get("package").Table.Get("preload").Table)
+                .IsSameReferenceAs(packagePreload.Table);
         }
 
         [global::TUnit.Core.Test]
@@ -1603,6 +1725,8 @@ return result
 
             public int LoadCount { get; private set; }
 
+            public int ResolveCount { get; private set; }
+
             public object LoadFile(string file, Table globalContext)
             {
                 LoadCount++;
@@ -1616,6 +1740,7 @@ return result
 
             public string ResolveModuleName(string modname, Table globalContext)
             {
+                ResolveCount++;
                 return modname;
             }
         }
@@ -1702,6 +1827,15 @@ return result
                 // All files are reported as non-existent to trigger the error
                 return false;
             }
+        }
+
+        private static string CapturePreloadRequireError(Script script, string statements)
+        {
+            LuaValue function = script.LoadFunction("function() " + statements + " end");
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(function)
+            );
+            return exception.Message;
         }
 
         private static Script CreateScriptWithVersion(LuaCompatibilityVersion version)

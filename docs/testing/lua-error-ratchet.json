@@ -11879,6 +11879,72 @@
       "nova_error_sha256": "182238984204cffbce7e690300d78c18854c63b8570c08a18d8b719a0545336b",
       "lua_error_excerpt": "lua: ...rmatFiniteTUnitTests/FormatRejectsCharacterPrecision.lua:<line>: invalid conversion specification: '%.1c' | stack traceback: | \t[C]: in field 'format' | \t...rmatFiniteTU...",
       "nova_error_excerpt": "LuaFixtures/StringFormatFiniteTUnitTests/FormatRejectsCharacterPrecision.lua:(7,0-32): invalid conversion specification: '%.1c' [compatibility: Lua 5.5]"
+    },
+    {
+      "file": "LoadModuleTUnitTests/RequireRejectsNonTablePackagePreloadInLua51.lua",
+      "lua_version": "5.1",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "49b5f310a6afce386cac8109a92bb663438e4f55b9b376ab1c217c9c1295aacc",
+      "nova_error_sha256": "3d001dcdc9c47e83bf81836eb499038629f8a71da4abfe231165206d8a43add7",
+      "lua_error_excerpt": "lua: 'package.preload' must be a table | stack traceback: | \t[C]: ? | \t[C]: in function 'require' | \t...ests/RequireRejectsNonTablePackagePreloadInLua51.lua:<line>: in main chun...",
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireRejectsNonTablePackagePreloadInLua51.lua:(7,20-53): 'package.preload' must be a table [compatibility: Lua 5.1]"
+    },
+    {
+      "file": "LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua",
+      "lua_version": "5.1",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "4e45babdef89b84f01783397c6d2790416e138d84b45dddba589592af3e65f5e",
+      "nova_error_sha256": "2c6c95071e57af51c01137896b1983375107226dfac4841a5ee1e0f121b2a343",
+      "lua_error_excerpt": "lua: ...RequireReportsInvalidPreloadValueAsSearcherError.lua:<line>: module 'preload.invalid' not found:notafunction | \tno file '<search>/preload/invalid.lua' | \tno file '<searc...",
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua:(7,20-53): module 'preload.invalid' not found [compatibility: Lua 5.1]"
+    },
+    {
+      "file": "LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua",
+      "lua_version": "5.2",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "af7acd85dbd006257f16257a7da615d0e56542dca218cac9223c8103727e6f29",
+      "nova_error_sha256": "14d47efcfaf422c95aae8c672c3b630a0c46409adad1885a4229115e917536ee",
+      "lua_error_excerpt": "lua: ...sts/RequireReportsInvalidPreloadValueAsSearcherError.lua:<line>: module 'preload.invalid' not found:notafunction | \tno file '<search>/preload/invalid.lua' | \tno file '<s...",
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua:(7,20-53): module 'preload.invalid' not found [compatibility: Lua 5.2]"
+    },
+    {
+      "file": "LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua",
+      "lua_version": "5.3",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "af7acd85dbd006257f16257a7da615d0e56542dca218cac9223c8103727e6f29",
+      "nova_error_sha256": "e1c7b2c54335da55fd89aa71ec0287be9010073caefc14d2fc04162b717c63e1",
+      "lua_error_excerpt": "lua: ...sts/RequireReportsInvalidPreloadValueAsSearcherError.lua:<line>: module 'preload.invalid' not found:notafunction | \tno file '<search>/preload/invalid.lua' | \tno file '<s...",
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua:(7,20-53): module 'preload.invalid' not found [compatibility: Lua 5.3]"
+    },
+    {
+      "file": "LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua",
+      "lua_version": "5.4",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "49e5c8f251eb3d4eda911e24a796c5394e0cff0106e1cb98790b59fe5ddee370",
+      "nova_error_sha256": "e9b5cbfcd31dd7da1101a728e8f6b1b09d125fc64210498c948a0f923b97bc69",
+      "lua_error_excerpt": "lua: ...sts/RequireReportsInvalidPreloadValueAsSearcherError.lua:<line>: module 'preload.invalid' not found: | \tnotafunction | \tno file '<search>/preload/invalid.lua' | \tno file...",
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua:(7,20-53): module 'preload.invalid' not found [compatibility: Lua 5.4]"
+    },
+    {
+      "file": "LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua",
+      "lua_version": "5.5",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "9fb32cebe2f34e8c5765f0a62806e47cfea923e19c2223893ea6f51d678f2a9c",
+      "nova_error_sha256": "1ad6f15ead582a046e8d6632aef0e596497baf86a14aa9318e508a69dda79320",
+      "lua_error_excerpt": "lua: ...sts/RequireReportsInvalidPreloadValueAsSearcherError.lua:<line>: module 'preload.invalid' not found: | \tnotafunction | \tno file '<search>/preload/invalid.lua' | \tno file...",
+      "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua:(7,20-53): module 'preload.invalid' not found [compatibility: Lua 5.5]"
     }
   ]
 }
