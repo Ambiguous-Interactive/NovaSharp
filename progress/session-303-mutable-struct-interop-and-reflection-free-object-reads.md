@@ -37,6 +37,15 @@ argument with a bad-argument error.
   checks now require the `ILuaObjectTypeDescriptor` marker, so a userdata
   wrapper using another descriptor is rejected as a generated method receiver
   and bound-type argument while derived generated values still pass.
+- **GC-safe callback return paths.** Tier-1 JIT compilation exposed a stale
+  `LuaValue` return-buffer slot in the VM callback dispatch path: legacy
+  callbacks returned through a non-inlined wrapper, and the userdata index path
+  left its out value uninitialized, so a host callback forcing GC could observe
+  a discarded table from an earlier callback. Callback dispatch now writes into
+  an initialized `ref LuaValue`, legacy fixed-arity helpers inline into the
+  caller, and index locals are default-initialized. The existing
+  `HostCallbackReleasesDeferredValueStackSlots` test now warms the callback
+  paths so the regression is deterministic without unrelated tests.
 - Added NovaSharp-only fixtures for mutable struct copies, host callback reads,
   and descriptor rejection, plus generator/analyzer C# coverage across Lua
   5.1–5.5. Corpus extraction remains 2,065 snippets with curated metadata

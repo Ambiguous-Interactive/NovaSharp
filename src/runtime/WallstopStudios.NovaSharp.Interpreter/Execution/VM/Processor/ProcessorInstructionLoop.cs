@@ -3608,11 +3608,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-                        ret = InvokeLegacyCallbackFromStack(
+                        InvokeLegacyCallbackFromStack(
                             callback,
                             context,
                             argsCount,
-                            isMethodCall: false
+                            isMethodCall: false,
+                            ref ret
                         );
                     }
                 }
@@ -3699,11 +3700,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-                        ret = InvokeLegacyCallbackFromStack(
+                        InvokeLegacyCallbackFromStack(
                             callback,
                             context,
                             argsCount,
-                            isMethodCall: thisCall
+                            isMethodCall: thisCall,
+                            ref ret
                         );
                     }
                 }
@@ -3854,11 +3856,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         }
                         else
                         {
-                            ret = InvokeLegacyCallbackFromStack(
+                            InvokeLegacyCallbackFromStack(
                                 callback,
                                 context,
                                 argsCount,
-                                isMethodCall: thisCall
+                                isMethodCall: thisCall,
+                                ref ret
                             );
                         }
                     }
@@ -4109,42 +4112,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return false;
         }
 
-        private LuaValue InvokeLegacyCallbackFromStack(
+        private void InvokeLegacyCallbackFromStack(
             CallbackFunction callback,
             ScriptExecutionContext context,
             int argsCount,
-            bool isMethodCall
+            bool isMethodCall,
+            ref LuaValue result
         )
         {
             if (argsCount > 0 && _valueStack.Peek(0).Type == DataType.Tuple)
             {
                 IList<LuaValue> tupleExpandedArgs = CreateArgsListForFunctionCall(argsCount, 0);
-                return callback.InvokeLegacy(context, tupleExpandedArgs, isMethodCall);
+                result = callback.InvokeLegacy(context, tupleExpandedArgs, isMethodCall);
+                return;
             }
 
             switch (argsCount)
             {
                 case 0:
-                    return callback.InvokeLegacyFixed(context, isMethodCall);
+                    result = callback.InvokeLegacyFixed(context, isMethodCall);
+                    return;
                 case 1:
-                    return callback.InvokeLegacyFixed(context, _valueStack.Peek(0), isMethodCall);
+                    result = callback.InvokeLegacyFixed(context, _valueStack.Peek(0), isMethodCall);
+                    return;
                 case 2:
-                    return callback.InvokeLegacyFixed(
+                    result = callback.InvokeLegacyFixed(
                         context,
                         _valueStack.Peek(1),
                         _valueStack.Peek(0),
                         isMethodCall
                     );
+                    return;
                 case 3:
-                    return callback.InvokeLegacyFixed(
+                    result = callback.InvokeLegacyFixed(
                         context,
                         _valueStack.Peek(2),
                         _valueStack.Peek(1),
                         _valueStack.Peek(0),
                         isMethodCall
                     );
+                    return;
                 case 4:
-                    return callback.InvokeLegacyFixed(
+                    result = callback.InvokeLegacyFixed(
                         context,
                         _valueStack.Peek(3),
                         _valueStack.Peek(2),
@@ -4152,8 +4161,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Peek(0),
                         isMethodCall
                     );
+                    return;
                 case 5:
-                    return callback.InvokeLegacyFixed(
+                    result = callback.InvokeLegacyFixed(
                         context,
                         _valueStack.Peek(4),
                         _valueStack.Peek(3),
@@ -4162,8 +4172,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Peek(0),
                         isMethodCall
                     );
+                    return;
                 case 6:
-                    return callback.InvokeLegacyFixed(
+                    result = callback.InvokeLegacyFixed(
                         context,
                         _valueStack.Peek(5),
                         _valueStack.Peek(4),
@@ -4173,8 +4184,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Peek(0),
                         isMethodCall
                     );
+                    return;
                 case 7:
-                    return callback.InvokeLegacyFixed(
+                    result = callback.InvokeLegacyFixed(
                         context,
                         _valueStack.Peek(6),
                         _valueStack.Peek(5),
@@ -4185,9 +4197,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Peek(0),
                         isMethodCall
                     );
+                    return;
                 default:
                     IList<LuaValue> args = CreateArgsListForFunctionCall(argsCount, 0);
-                    return callback.InvokeLegacy(context, args, isMethodCall);
+                    result = callback.InvokeLegacy(context, args, isMethodCall);
+                    return;
             }
         }
 
@@ -6279,7 +6293,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue baseObj = _valueStack.Peek(1).ToScalar();
             if (baseObj.Type == DataType.Table)
             {
-                LuaValue v;
+                LuaValue v = default;
                 if (stackIdx.IsInteger)
                 {
                     long integerKey = stackIdx.IntegerPayload;
@@ -6318,7 +6332,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (obj.Type == DataType.Table)
             {
                 LuaValue idx = _code.GetValueAt(i.ValueIndex).ToScalar();
-                LuaValue v;
+                LuaValue v = default;
                 int stringKeyHash = i.NumVal2;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
@@ -6377,7 +6391,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (!isMultiIndex && obj.Type == DataType.Table)
             {
-                LuaValue v;
+                LuaValue v = default;
                 if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
                     if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
@@ -6433,7 +6447,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (obj.Type == DataType.Table)
             {
-                LuaValue v;
+                LuaValue v = default;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
                     if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
@@ -6506,7 +6520,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else if (!isMultiIndex)
                     {
-                        LuaValue v;
+                        LuaValue v = default;
                         if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
                         {
                             if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
@@ -6545,6 +6559,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     UserData ud = obj.UserData;
 
+                    LuaValue v = default;
                     if (
                         !UserDataAccess.TryIndex(
                             ud.Descriptor,
@@ -6552,7 +6567,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ud.Object,
                             originalIdx,
                             isNameIndex,
-                            out LuaValue v
+                            out v
                         )
                     )
                     {
