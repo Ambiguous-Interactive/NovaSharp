@@ -316,11 +316,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
 
                         if (
                             fromMetadata
-                            && !LuaInteropSourceGenerator.CanBindMember(
-                                member,
-                                luaName,
-                                type.TypeKind == TypeKind.Class
-                            )
+                            && !LuaInteropSourceGenerator.CanBindMember(member, luaName)
                         )
                         {
                             context.ReportDiagnostic(
@@ -1172,14 +1168,9 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static bool HasLuaUsableAccessor(IPropertySymbol property)
         {
             // Mirrors the generator: an accessor with a narrower modifier is hidden, and an
-            // instance setter on a value type would write a copy.
-            if (LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: false))
-            {
-                return true;
-            }
-
-            return LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: true)
-                && (property.IsStatic || !property.ContainingType.IsValueType);
+            // init accessor is never bound.
+            return LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: false)
+                || LuaInteropSourceGenerator.HasLuaVisibleAccessor(property, setter: true);
         }
 
         private static void AnalyzePropertySignature(
@@ -1331,23 +1322,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                         method.RefKind == RefKind.RefReadOnly
                             ? "a ref readonly return"
                             : "a ref return"
-                    )
-                );
-            }
-
-            if (
-                !method.IsStatic
-                && method.ContainingType != null
-                && method.ContainingType.TypeKind == TypeKind.Struct
-                && !method.IsReadOnly
-            )
-            {
-                context.ReportDiagnostic(
-                    Diagnostic.Create(
-                        LuaInteropDiagnostics.UnsupportedSignatureShape,
-                        GetLocation(method),
-                        bindingName,
-                        "a mutable value-type receiver"
                     )
                 );
             }

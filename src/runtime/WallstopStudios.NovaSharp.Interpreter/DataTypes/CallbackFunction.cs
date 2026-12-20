@@ -695,6 +695,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with a subrange of stack-backed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeArgumentViewStack(
             ScriptExecutionContext executionContext,
             IList<LuaValue> args,
@@ -744,6 +745,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes an argument-view callback with a subrange of stack-backed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeArgumentViewStack(
             Script script,
             IList<LuaValue> args,
@@ -866,6 +868,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with no fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             bool isMethodCall = false
@@ -878,6 +881,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with one fixed argument.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg,
@@ -891,6 +895,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with two fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -905,6 +910,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with three fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -923,6 +929,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with four fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -942,6 +949,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with five fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -962,6 +970,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with six fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -983,6 +992,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Invokes a legacy callback with seven fixed arguments.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue InvokeLegacyFixed(
             ScriptExecutionContext executionContext,
             LuaValue arg1,
@@ -1090,6 +1100,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return Interlocked.CompareExchange(ref _clrCallback, adapter, null) ?? adapter;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue InvokeArgumentViewCallback(
             ScriptExecutionContext executionContext,
             CallbackArguments args
@@ -1098,6 +1109,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return InvokeArgumentViewCallback(executionContext, new CallbackArgumentsView(args));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue InvokeArgumentViewCallback(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args

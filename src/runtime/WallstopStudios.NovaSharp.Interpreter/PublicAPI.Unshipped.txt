@@ -24,3 +24,4 @@ static NovaSharp.LuaObjectType<T>.GetInstance(object self) -> T
 static NovaSharp.LuaObjectType<T>.GetInstanceReference(object self) -> T
 static NovaSharp.LuaObjectType<T>.GetObjectArgument<TObject>(NovaSharp.LuaValue value, int position, string name, string typeName) -> TObject
 static NovaSharp.LuaObjectType<T>.CreateObjectValue<TObject>(NovaSharp.LuaContext context, TObject value) -> NovaSharp.LuaValue
+NovaSharp.LuaValue.TryGetObject<T>(out T instance) -> bool

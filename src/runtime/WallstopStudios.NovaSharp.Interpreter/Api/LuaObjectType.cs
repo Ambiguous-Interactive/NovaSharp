@@ -428,12 +428,31 @@ namespace NovaSharp
             return obj is ValueBox ? type.IsAssignableFrom(typeof(T)) : type.IsInstanceOfType(obj);
         }
 
+        /// <summary>
+        /// Reads a bound instance of <typeparamref name="T"/> from a generated userdata value.
+        /// </summary>
+        internal static bool TryGetBoundObject(LuaValue value, out T instance)
+        {
+            if (TryGetStorage(value, out object storage))
+            {
+                instance = GetInstance(storage);
+                return true;
+            }
+
+            instance = default(T);
+            return false;
+        }
+
         private static bool TryGetStorage(LuaValue value, out object storage)
         {
             if (value.Type == DataType.UserData)
             {
-                object obj = value.UserData.Object;
-                if (IsValueType ? obj is ValueBox : obj is T)
+                UserData userData = value.UserData;
+                object obj = userData.Object;
+                if (
+                    userData.Descriptor is ILuaObjectTypeDescriptor
+                    && (IsValueType ? obj is ValueBox : obj is T)
+                )
                 {
                     storage = obj;
                     return true;

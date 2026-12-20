@@ -698,11 +698,8 @@ using NovaSharp;
     [LuaObject]
     internal partial class PlayerApi
     {
-        [LuaMember(""score"")]
-        public int Score { get; private set; }
-
-        [LuaMember(""name"")]
-        public string Name { private get; set; }
+        [LuaMember(""secret"")]
+        public int Secret { private get; init; }
     }
 
     [LuaObject]
@@ -714,8 +711,8 @@ using NovaSharp;
         [LuaMember(""y"")]
         public int Y { set { } }
 
-        [LuaMember(""count"")]
-        public static int Count { private get; set; }
+        [LuaMember(""hidden"")]
+        public int Hidden { private get; init; }
     }
 }
 "
@@ -724,8 +721,8 @@ using NovaSharp;
 
             await AssertDiagnosticCountAsync(diagnostics, "NS0003", 2).ConfigureAwait(false);
             string messages = CombineMessages(diagnostics);
-            await Assert.That(messages).Contains("'x'").ConfigureAwait(false);
-            await Assert.That(messages).Contains("'y'").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'secret'").ConfigureAwait(false);
+            await Assert.That(messages).Contains("'hidden'").ConfigureAwait(false);
         }
 
         [Test]
@@ -1297,7 +1294,7 @@ using NovaSharp;
         }
 
         [Test]
-        public async Task AnalyzerReportsMutableStructMethodsUntilRefSafeAdapterExists()
+        public async Task AnalyzerAcceptsMutableStructMembers()
         {
             Diagnostic[] diagnostics = await AnalyzeAsync(
                     @"
@@ -1309,6 +1306,22 @@ using NovaSharp;
     internal partial struct CounterApi
     {
         private int _count;
+
+        [LuaMember(""count"")]
+        public int Count
+        {
+            get { return _count; }
+            set { _count = value; }
+        }
+
+        [LuaMember(""value"")]
+        public int Value
+        {
+            set { _count = value; }
+        }
+
+        [LuaMember(""bonus"")]
+        public int bonus;
 
         [LuaMember(""increment"")]
         public int Increment()
@@ -1322,11 +1335,7 @@ using NovaSharp;
                 )
                 .ConfigureAwait(false);
 
-            await AssertSingleDiagnosticAsync(diagnostics, "NS0003").ConfigureAwait(false);
-            await Assert
-                .That(diagnostics[0].GetMessage(CultureInfo.InvariantCulture))
-                .Contains("mutable value-type receiver")
-                .ConfigureAwait(false);
+            await Assert.That(diagnostics.Length).IsEqualTo(0).ConfigureAwait(false);
         }
 
         [Test]

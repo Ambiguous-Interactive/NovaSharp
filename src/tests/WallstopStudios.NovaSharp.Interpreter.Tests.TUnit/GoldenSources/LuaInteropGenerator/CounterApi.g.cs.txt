@@ -40,7 +40,11 @@ namespace Fixtures
                 switch (name)
                 {
                     case @"Count":
-                        throw new global::NovaSharp.LuaRuntimeException(@"Lua member 'Count' is read-only.");
+                    {
+                        ref CounterApi instance = ref GetInstanceReference(self);
+                        instance.Count = checked((int)value.AsInteger());
+                        return true;
+                    }
                 }
 
                 return false;

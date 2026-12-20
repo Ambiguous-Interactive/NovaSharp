@@ -7,7 +7,7 @@ Found 232 undocumented public/internal type declarations.
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
 - src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs
-  - line 1164: missing XML docs for `IsBindableObjectType()`
+  - line 1131: missing XML docs for `IsBindableObjectType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`
@@ -188,7 +188,7 @@ Found 232 undocumented public/internal type declarations.
   - line 134: missing XML docs for `Dispose()`
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
   - line 3250: missing XML docs for `Count`
-  - line 5578: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 5592: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`

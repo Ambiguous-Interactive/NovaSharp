@@ -193,6 +193,15 @@ return boom(6)"
                 new CheckOnIndexDescriptor(() => CheckCollected(weakValue))
             );
 
+            // Warm the callback dispatch paths before probing: a stale return buffer in
+            // optimized code previously only surfaced after other tests warmed the shared
+            // callback helpers.
+            script.Globals["warm_legacy"] = LuaValue.NewCallback((_, _) => LuaValue.Nil);
+            script.Globals["warm_view"] = LuaValue.NewCallbackView(
+                script,
+                (in CallbackArgumentsView _) => LuaValue.Nil
+            );
+
             LuaValue result = LuaFixtureHelper
                 .ForCallingTest<DeferredValueStackClearTUnitTests>()
                 .RunFixture(script);
