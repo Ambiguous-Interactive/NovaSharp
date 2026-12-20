@@ -10,6 +10,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop
     using global::NovaSharp;
     using global::TUnit.Core;
     using global::WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using global::WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using global::WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
     using Microsoft.CodeAnalysis;
@@ -946,13 +947,219 @@ using NovaSharp;
             LuaValue result = await engine.RunAsync("return counter:count()").ConfigureAwait(false);
 
             // Reading the value back returns a copy of the bound struct, not its storage.
-            object read = typeof(LuaValue)
-                .GetMethod(nameof(LuaValue.Read))
-                .MakeGenericMethod(counterApiType)
-                .Invoke(counter, null);
+            bool read = TryGetBoundObject(counter, counterApiType, out object readObject);
 
             await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
-            await Assert.That(read).IsEqualTo(counterApi).ConfigureAwait(false);
+            await Assert.That(read).IsTrue().ConfigureAwait(false);
+            await Assert.That(readObject).IsEqualTo(counterApi).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedMutableStructMembersChangeOnlyTheBoundCopy(
+            LuaCompatibilityVersion version
+        )
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(MutableStructApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type counterApiType = assembly.GetType(
+                "Fixtures.MutableCounterApi",
+                throwOnError: true
+            );
+            object counterApi = Activator.CreateInstance(counterApiType, new object[] { 0 });
+            object otherApi = Activator.CreateInstance(counterApiType, new object[] { 10 });
+            PropertyInfo countProperty = counterApiType.GetProperty("Count");
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("counter", engine.CreateObject((ILuaObject)counterApi));
+            engine.Globals.Set("other", engine.CreateObject((ILuaObject)otherApi));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedMutableStructMembersChangeOnlyTheBoundCopy)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
+            await Assert
+                .That((int)countProperty.GetValue(counterApi))
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+            await Assert
+                .That((int)countProperty.GetValue(otherApi))
+                .IsEqualTo(10)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedHostCallbacksReadBoundObjects(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(PlayerApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type playerApiType = assembly.GetType("Fixtures.PlayerApi", throwOnError: true);
+            ILuaObject player = (ILuaObject)Activator.CreateInstance(playerApiType);
+            PropertyInfo healthProperty = playerApiType.GetProperty("Health");
+            healthProperty.SetValue(player, 42);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("player", engine.CreateObject(player));
+            engine.Globals.Set(
+                "readHealth",
+                engine.CreateCallback(
+                    (context, args) =>
+                    {
+                        if (
+                            args.Length == 0
+                            || !TryGetBoundObject(args[0], playerApiType, out object bound)
+                        )
+                        {
+                            throw new LuaRuntimeException("expected a bound player");
+                        }
+
+                        return LuaValue.FromInteger((int)healthProperty.GetValue(bound));
+                    },
+                    "readHealth"
+                )
+            );
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedHostCallbacksReadBoundObjects)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(77).ConfigureAwait(false);
+            await Assert
+                .That((int)healthProperty.GetValue(player))
+                .IsEqualTo(77)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedObjectReadsRecoverBoundInstances(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(HierarchyApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type unitApiType = assembly.GetType("Fixtures.UnitApi", throwOnError: true);
+            Type bossApiType = assembly.GetType("Fixtures.BossApi", throwOnError: true);
+            ILuaObject boss = (ILuaObject)Activator.CreateInstance(bossApiType);
+            ILuaObject unit = (ILuaObject)Activator.CreateInstance(unitApiType);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            LuaValue bossValue = engine.CreateObject(boss);
+            LuaValue unitValue = engine.CreateObject(unit);
+            LuaValue reflected = UserData.Create(boss, new CustomHostDescriptor());
+
+            bool readBase = TryGetBoundObject(bossValue, unitApiType, out object baseInstance);
+            bool readWrong = TryGetBoundObject(unitValue, bossApiType, out object wrongInstance);
+            bool readScalar = TryGetBoundObject(
+                LuaValue.FromInteger(1),
+                unitApiType,
+                out object scalarInstance
+            );
+            bool readReflected = TryGetBoundObject(
+                reflected,
+                bossApiType,
+                out object reflectedInstance
+            );
+
+            await Assert.That(readBase).IsTrue().ConfigureAwait(false);
+            await Assert.That(ReferenceEquals(baseInstance, boss)).IsTrue().ConfigureAwait(false);
+            await Assert.That(readWrong).IsFalse().ConfigureAwait(false);
+            await Assert.That(wrongInstance).IsNull().ConfigureAwait(false);
+            await Assert.That(readScalar).IsFalse().ConfigureAwait(false);
+            await Assert.That(scalarInstance).IsNull().ConfigureAwait(false);
+            await Assert.That(readReflected).IsFalse().ConfigureAwait(false);
+            await Assert.That(reflectedInstance).IsNull().ConfigureAwait(false);
+
+            using LuaEngine foreign = LuaEngine.Create();
+            await Assert
+                .That(() => foreign.Globals.Set("foreign", bossValue))
+                .Throws<InvalidOperationException>()
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedValueTypeObjectReadsReturnCopies(LuaCompatibilityVersion version)
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(MutableStructApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type counterApiType = assembly.GetType(
+                "Fixtures.MutableCounterApi",
+                throwOnError: true
+            );
+            object counterApi = Activator.CreateInstance(counterApiType, new object[] { 0 });
+            PropertyInfo countProperty = counterApiType.GetProperty("Count");
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            LuaValue counter = engine.CreateObject((ILuaObject)counterApi);
+            engine.Globals.Set("counter", counter);
+            await engine.RunAsync("counter:increment(); counter:increment()").ConfigureAwait(false);
+
+            bool firstRead = TryGetBoundObject(counter, counterApiType, out object first);
+            await engine.RunAsync("counter.count = 9").ConfigureAwait(false);
+            bool secondRead = TryGetBoundObject(counter, counterApiType, out object second);
+
+            await Assert.That(firstRead).IsTrue().ConfigureAwait(false);
+            await Assert.That(secondRead).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That((int)countProperty.GetValue(first))
+                .IsEqualTo(2)
+                .ConfigureAwait(false);
+            await Assert
+                .That((int)countProperty.GetValue(second))
+                .IsEqualTo(9)
+                .ConfigureAwait(false);
+            await Assert
+                .That((int)countProperty.GetValue(counterApi))
+                .IsEqualTo(0)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task GeneratedBindingsRejectUserDataFromOtherDescriptors(
+            LuaCompatibilityVersion version
+        )
+        {
+            GeneratorOutput output = RunGeneratorWithCompilation(HierarchyApiSource);
+            Assembly assembly = EmitAssembly(output.Compilation);
+            Type unitApiType = assembly.GetType("Fixtures.UnitApi", throwOnError: true);
+            Type bossApiType = assembly.GetType("Fixtures.BossApi", throwOnError: true);
+            ILuaObject boss = (ILuaObject)Activator.CreateInstance(bossApiType);
+            ILuaObject unit = (ILuaObject)Activator.CreateInstance(unitApiType);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions { Version = LuaVersionData.ToFacadeVersion(version) }
+            );
+            engine.Globals.Set("boss", engine.CreateObject(boss));
+            engine.Globals.Set("unit", engine.CreateObject(unit));
+            engine.Globals.Set("reflected", UserData.Create(boss, new CustomHostDescriptor()));
+            LuaFixtureHelper fixture = new LuaFixtureHelper(
+                nameof(LuaInteropGeneratorTUnitTests),
+                nameof(GeneratedBindingsRejectUserDataFromOtherDescriptors)
+            );
+
+            LuaValue result = await engine
+                .RunAsync(fixture.LoadFixtureContent())
+                .ConfigureAwait(false);
+
+            await Assert.That(result.AsBoolean()).IsTrue().ConfigureAwait(false);
         }
 
         [Test]
@@ -1008,6 +1215,21 @@ using NovaSharp;
                 _engine.Globals.Set("memberName", name);
                 return _engine.Run("return bound[memberName]");
             }
+        }
+
+        private static bool TryGetBoundObject(LuaValue value, Type boundType, out object instance)
+        {
+            MethodInfo method = typeof(LuaValue).GetMethod("TryGetObject");
+            if (method == null)
+            {
+                instance = null;
+                return false;
+            }
+
+            object[] arguments = { null };
+            bool found = (bool)method.MakeGenericMethod(boundType).Invoke(value, arguments);
+            instance = arguments[0];
+            return found;
         }
 
         private static async Task AssertGeneratedSourceMatchesGolden(
@@ -1241,6 +1463,12 @@ using NovaSharp;
         public int Rally(int a)
         {
             return a + 1;
+        }
+
+        [LuaMember(""echo"")]
+        public UnitApi Echo(UnitApi other)
+        {
+            return other;
         }
     }
 
@@ -1817,6 +2045,49 @@ using NovaSharp;
         public LuaCoroutine EchoCoroutine(LuaCoroutine coroutine)
         {
             return coroutine;
+        }
+    }
+}
+";
+
+        private const string MutableStructApiSource =
+            @"
+using NovaSharp;
+
+/*fixture*/ namespace Fixtures
+{
+    [LuaObject(""counter"")]
+    internal partial struct MutableCounterApi
+    {
+        private int _count;
+
+        public MutableCounterApi(int count)
+        {
+            _count = count;
+            bonus = 0;
+        }
+
+        [LuaMember(""count"")]
+        public int Count
+        {
+            get { return _count; }
+            set { _count = value; }
+        }
+
+        [LuaMember(""value"")]
+        public int Value
+        {
+            set { _count = value; }
+        }
+
+        [LuaMember(""bonus"")]
+        public int bonus;
+
+        [LuaMember(""increment"")]
+        public int Increment()
+        {
+            _count++;
+            return _count;
         }
     }
 }

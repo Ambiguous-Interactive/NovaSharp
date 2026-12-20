@@ -7,7 +7,7 @@ Found 232 undocumented public/internal type declarations.
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
 - src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs
-  - line 1164: missing XML docs for `IsBindableObjectType()`
+  - line 1131: missing XML docs for `IsBindableObjectType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`

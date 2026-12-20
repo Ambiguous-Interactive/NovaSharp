@@ -410,6 +410,10 @@ namespace NovaSharp
         /// <summary>
         /// Reads the value as a CLR type through the existing converter pipeline.
         /// </summary>
+        /// <remarks>
+        /// Generated <c>[LuaObject]</c> userdata reads are reflection-free through
+        /// <see cref="TryGetObject{T}(out T)"/>.
+        /// </remarks>
         public T Read<T>()
         {
             try
@@ -443,6 +447,26 @@ namespace NovaSharp
                 value = default(T);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Attempts to read a bound <see cref="ILuaObject"/> instance from generated userdata
+        /// without reflection.
+        /// </summary>
+        /// <typeparam name="T">The bound type, or a base bound type.</typeparam>
+        /// <param name="instance">
+        /// The bound instance, or a copy of a bound value type; <c>default(T)</c> when the value
+        /// is not generated userdata for <typeparamref name="T"/> or a derived bound type.
+        /// </param>
+        /// <returns>
+        /// <c>true</c> when the value is userdata from a generated binding of
+        /// <typeparamref name="T"/> or a derived bound type; otherwise <c>false</c>.
+        /// </returns>
+        public bool TryGetObject<T>(out T instance)
+            where T : ILuaObject
+        {
+            this.GetOwnerScript()?.ThrowIfDisposed();
+            return LuaObjectType<T>.TryGetBoundObject(this, out instance);
         }
 
         /// <summary>

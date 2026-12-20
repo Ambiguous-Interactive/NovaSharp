@@ -57,12 +57,31 @@ return player:damage(player.health // 4)"
 
             Facade.LuaValue described = lua.Run("return tostring(player)");
 
+            // A host callback receives the bound object and reads it back without reflection.
+            lua.Globals.Set(
+                "readHealth",
+                lua.CreateCallback(
+                    (context, args) =>
+                    {
+                        if (args.Length == 0 || !args[0].TryGetObject(out GeneratedPlayer received))
+                        {
+                            throw new Facade.LuaRuntimeException("expected a bound player");
+                        }
+
+                        return Facade.LuaValue.FromInteger(received.Health);
+                    },
+                    "readHealth"
+                )
+            );
+            Facade.LuaValue callbackHealth = lua.Run("return readHealth(player)");
+
             return new GeneratedInteropResult(
                 player.Name,
                 remaining.AsInteger(),
                 healed.AsInteger(),
                 player.Health,
-                described.AsString()
+                described.AsString(),
+                callbackHealth.AsInteger()
             );
         }
     }
@@ -74,7 +93,8 @@ return player:damage(player.health // 4)"
             long remaining,
             long healed,
             int health,
-            string described
+            string described,
+            long callbackHealth
         )
         {
             Name = name;
@@ -82,6 +102,7 @@ return player:damage(player.health // 4)"
             Healed = healed;
             Health = health;
             Described = described;
+            CallbackHealth = callbackHealth;
         }
 
         public string Name { get; }
@@ -93,5 +114,7 @@ return player:damage(player.health // 4)"
         public int Health { get; }
 
         public string Described { get; }
+
+        public long CallbackHealth { get; }
     }
 }

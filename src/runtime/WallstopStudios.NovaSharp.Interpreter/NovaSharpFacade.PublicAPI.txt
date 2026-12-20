@@ -287,6 +287,7 @@ NovaSharp.LuaValue.Kind -> NovaSharp.LuaKind
 NovaSharp.LuaValue.Nil -> NovaSharp.LuaValue
 NovaSharp.LuaValue.Read<T>() -> T
 NovaSharp.LuaValue.ToString() -> System.String
+NovaSharp.LuaValue.TryGetObject<T>(out T instance) -> System.Boolean
 NovaSharp.LuaValue.TryRead<T>(out T value) -> System.Boolean
 NovaSharp.LuaValue.op_Equality(NovaSharp.LuaValue left, NovaSharp.LuaValue right) -> System.Boolean
 NovaSharp.LuaValue.op_Implicit(System.Boolean value) -> NovaSharp.LuaValue

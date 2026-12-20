@@ -74,7 +74,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             SortedDictionary<string, EnumModel> enums = new SortedDictionary<string, EnumModel>(
                 StringComparer.Ordinal
             );
-            bool isReferenceType = type.TypeKind == TypeKind.Class;
             Dictionary<string, List<ISymbol>> owners = new Dictionary<string, List<ISymbol>>(
                 StringComparer.Ordinal
             );
@@ -82,7 +81,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             foreach (ISymbol member in type.GetMembers())
             {
                 AddIgnored(ignored, member);
-                AddLuaMember(members, enums, member, isReferenceType, null, owners);
+                AddLuaMember(members, enums, member, null, owners);
             }
 
             // Members a base type binds are bound too. The most derived type that declares a
@@ -115,7 +114,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 foreach (ISymbol member in baseType.GetMembers())
                 {
                     AddIgnored(ignored, member);
-                    AddLuaMember(levelMembers, enums, member, isReferenceType, scope, levelOwners);
+                    AddLuaMember(levelMembers, enums, member, scope, levelOwners);
                 }
 
                 foreach (KeyValuePair<string, MemberModel> pair in levelMembers)
@@ -161,7 +160,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             SortedDictionary<string, MemberModel> members,
             SortedDictionary<string, EnumModel> enums,
             ISymbol member,
-            bool isReferenceType,
             InheritedScope inherited,
             Dictionary<string, List<ISymbol>> bound
         )
@@ -217,12 +215,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 }
 
                 exposed = true;
-                MemberModel candidate = CreateMemberModel(
-                    member,
-                    luaName,
-                    isReferenceType,
-                    receiver
-                );
+                MemberModel candidate = CreateMemberModel(member, luaName, receiver);
                 candidate.IsStatic = member.IsStatic;
                 candidate.IsMetamethod = IsAttribute(attribute, AttributeNames.LuaMetamethod);
                 AddOwner(bound, luaName, member);
@@ -649,7 +642,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         /// uses it for inherited members declared in referenced assemblies, whose own
         /// declarations it never analyzes.
         /// </summary>
-        internal static bool CanBindMember(ISymbol member, string luaName, bool isReferenceType)
+        internal static bool CanBindMember(ISymbol member, string luaName)
         {
             // Metadata does not mark async methods, so an `async void` one is recognized by
             // its state machine; Lua would get nil before it finished and never see its errors.
@@ -659,7 +652,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 return false;
             }
 
-            return CreateMemberModel(member, luaName, isReferenceType, "instance").BindingKind
+            return CreateMemberModel(member, luaName, "instance").BindingKind
                 != MemberBindingKind.Unsupported;
         }
 
@@ -699,26 +692,25 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static MemberModel CreateMemberModel(
             ISymbol member,
             string luaName,
-            bool isReferenceType,
             string receiver
         )
         {
             IMethodSymbol method = member as IMethodSymbol;
             if (method != null)
             {
-                return CreateMethodMemberModel(method, luaName, isReferenceType, receiver);
+                return CreateMethodMemberModel(method, luaName, receiver);
             }
 
             IPropertySymbol property = member as IPropertySymbol;
             if (property != null)
             {
-                return CreatePropertyMemberModel(property, luaName, isReferenceType, receiver);
+                return CreatePropertyMemberModel(property, luaName, receiver);
             }
 
             IFieldSymbol field = member as IFieldSymbol;
             if (field != null)
             {
-                return CreateFieldMemberModel(field, luaName, isReferenceType, receiver);
+                return CreateFieldMemberModel(field, luaName, receiver);
             }
 
             return MemberModel.Unsupported(luaName);
@@ -727,11 +719,10 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static MemberModel CreateMethodMemberModel(
             IMethodSymbol method,
             string luaName,
-            bool isReferenceType,
             string receiver
         )
         {
-            if (!CanEmitMethod(method, isReferenceType))
+            if (!CanEmitMethod(method))
             {
                 return MemberModel.Unsupported(luaName);
             }
@@ -779,7 +770,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static MemberModel CreatePropertyMemberModel(
             IPropertySymbol property,
             string luaName,
-            bool isReferenceType,
             string receiver
         )
         {
@@ -799,10 +789,8 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             bool canRead = HasLuaVisibleAccessor(property, setter: false);
-            // A static member has no copied receiver, so value types can write it too.
-            bool canWrite =
-                (isReferenceType || property.IsStatic)
-                && HasLuaVisibleAccessor(property, setter: true);
+            // Bound value types live in a box, so instance setters change the bound copy.
+            bool canWrite = HasLuaVisibleAccessor(property, setter: true);
             if (!canRead && !canWrite)
             {
                 return MemberModel.Unsupported(luaName);
@@ -825,7 +813,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
         private static MemberModel CreateFieldMemberModel(
             IFieldSymbol field,
             string luaName,
-            bool isReferenceType,
             string receiver
         )
         {
@@ -844,9 +831,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 returnsVoid: false,
                 fieldType,
                 canRead: true,
-                canWrite: (isReferenceType || field.IsStatic)
-                    && !field.IsReadOnly
-                    && !field.IsConst,
+                canWrite: !field.IsReadOnly && !field.IsConst,
                 receiver
             );
         }
@@ -995,7 +980,7 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 && accessor.DeclaredAccessibility == property.DeclaredAccessibility;
         }
 
-        private static bool CanEmitMethod(IMethodSymbol method, bool isReferenceType)
+        private static bool CanEmitMethod(IMethodSymbol method)
         {
             if (method.MethodKind != MethodKind.Ordinary || method.IsGenericMethod)
             {
@@ -1003,11 +988,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
             }
 
             if (method.RefKind != RefKind.None)
-            {
-                return false;
-            }
-
-            if (!isReferenceType && !method.IsStatic && !method.IsReadOnly)
             {
                 return false;
             }
@@ -1023,19 +1003,6 @@ namespace WallstopStudios.NovaSharp.Interop.Generator
                 {
                     return false;
                 }
-            }
-
-            // Struct instances are captured by value, so non-readonly methods would mutate
-            // a copy and changes would not persist across calls. Only dispatch readonly methods.
-            INamedTypeSymbol containingType = method.ContainingType;
-            if (
-                !method.IsStatic
-                && containingType != null
-                && containingType.TypeKind == TypeKind.Struct
-                && !method.IsReadOnly
-            )
-            {
-                return false;
             }
 
             return true;
