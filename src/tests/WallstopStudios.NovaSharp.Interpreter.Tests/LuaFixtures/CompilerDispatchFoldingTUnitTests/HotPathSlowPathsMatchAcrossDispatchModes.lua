@@ -147,6 +147,11 @@ rec(rawget(fallback, 4.5))
 rec(rawget(fallback, 4294967297))
 rec(#metaCalls)
 
+local function pairString()
+    return "abc", 9
+end
+rec(#pairString())
+
 local summary = table.concat(out, "|")
 print(summary)
 return summary

@@ -37,11 +37,16 @@ regression.
 
 The gate now sums each noisy method's observed baseline range
 (`max - min` across the four baseline runs), not its entire weight, and compares
-that uncertainty share to the same 5% material-noise limit. The report column is
+that uncertainty share to a 1% material-noise limit. Baselines whose observed
+total spread exceeds the 0.5% regression-scale limit fail as `NOISY` instead of
+widening the all-method allowance, and the all-method gate rejects total
+candidate deltas above the 0.5% regression threshold. The report column is
 `Excluded noise`. The all-method total-delta gate still includes every excluded
-method, so a real change in a noisy method is still rejected (positive control
+method, so a real change in a noisy method is still rejected (positive controls
 retained in the self-test). A new self-test fixture with two large stable methods
-having tiny jitter now passes; a noisy baseline with material range still fails.
+having tiny jitter now passes; a noisy baseline with material range still fails,
+as does the 100M/104M alternating-method example whose total spread would mask a
+106M candidate.
 
 ## Change: PGO-safe hot-handler stack paths (#468)
 
@@ -116,16 +121,14 @@ Null-arm stability run on the same saved binary
   — 23 passed.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - Lua fixture comparison (`run-lua-fixtures-fast.sh` + `compare-lua-outputs.py
-  --enforce`):
-  - Lua 5.1 — 1,128 match / 0 mismatch / 168 both-error, enforce passed.
-  - Lua 5.2 — 927 match / 0 mismatch / 130 both-error, enforce passed.
-  - Lua 5.3 — 1,118 match / 0 mismatch / 244 both-error, enforce passed.
-  - Lua 5.4 — 1,247 match / 254 both-error, reproducing only the two known
-    devcontainer reference artifacts (local Lua 5.4.4 vs CI 5.4.7):
-    `TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
-    and
-    `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`.
-  - Lua 5.5 — 1,300 match / 0 mismatch / 266 both-error, enforce passed.
+  --enforce`): reference matches passed enforce for Lua 5.1 (1,128 match / 0
+  mismatch / 168 both-error), 5.2 (927 match / 130 both-error), 5.3 (1,118
+  match / 244 both-error), and 5.5 (1,300 match / 266 both-error). For Lua 5.4,
+  1,247 fixtures matched and 254 both-errored, reproducing only the two known
+  devcontainer reference artifacts (local Lua 5.4.4 vs CI 5.4.7):
+  `TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength`
+  and
+  `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder`.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,065
   snippets with curated metadata preserved; `python3 tools/test_lua_fixture_metadata.py`
   — 3 passed.

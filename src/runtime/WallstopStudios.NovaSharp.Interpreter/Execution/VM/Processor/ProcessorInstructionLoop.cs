@@ -738,7 +738,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                             else
                             {
-                                truthy = jfValue.CastToBool();
+                                truthy = LuaValue.CastToBool(in jfValue);
                                 _valueStack.RemoveLast(1);
                             }
 
@@ -793,7 +793,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             else
                             {
                                 _valueStack.ReplaceTop(
-                                    LuaValue.FromBoolean(toBoolValue.CastToBool())
+                                    LuaValue.FromBoolean(LuaValue.CastToBool(in toBoolValue))
                                 );
                             }
                         }
@@ -860,7 +860,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Push(scope[index].Value);
                         break;
                     case OpCode.UpValue:
-                        _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
+                        ExecLoadUpvalue(i);
                         break;
                     case OpCode.StoreUpv:
                         ExecStoreUpv(i);
@@ -1296,7 +1296,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                             else
                             {
-                                truthy = jfValue.CastToBool();
+                                truthy = LuaValue.CastToBool(in jfValue);
                                 _valueStack.RemoveLast(1);
                             }
 
@@ -1351,7 +1351,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             else
                             {
                                 _valueStack.ReplaceTop(
-                                    LuaValue.FromBoolean(toBoolValue.CastToBool())
+                                    LuaValue.FromBoolean(LuaValue.CastToBool(in toBoolValue))
                                 );
                             }
                         }
@@ -1418,7 +1418,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Push(scope[index].Value);
                         break;
                     case OpCode.UpValue:
-                        _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
+                        ExecLoadUpvalue(i);
                         break;
                     case OpCode.StoreUpv:
                         ExecStoreUpv(i);
@@ -3028,7 +3028,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue not = ref _valueStack.PeekReference(1);
             if (not.Type == DataType.Boolean && value.Type is not (DataType.Tuple or DataType.Void))
             {
-                bool result = not.CastToBool() ? !value.CastToBool() : value.CastToBool();
+                bool result = LuaValue.CastToBool(in not)
+                    ? !LuaValue.CastToBool(in value)
+                    : LuaValue.CastToBool(in value);
                 _valueStack.Set(1, LuaValue.FromBoolean(result));
                 _valueStack.RemoveLast(1);
                 return;
@@ -3049,7 +3051,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             _valueStack.Push(
-                LuaValue.FromBoolean(not.CastToBool() ? !value.CastToBool() : value.CastToBool())
+                LuaValue.FromBoolean(
+                    LuaValue.CastToBool(in not)
+                        ? !LuaValue.CastToBool(in value)
+                        : LuaValue.CastToBool(in value)
+                )
             );
         }
 
@@ -3059,7 +3065,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue value = ref _valueStack.PeekReference(0);
             if (value.Type is not (DataType.Tuple or DataType.Void))
             {
-                _valueStack.ReplaceTop(LuaValue.FromBoolean(!value.CastToBool()));
+                _valueStack.ReplaceTop(LuaValue.FromBoolean(!LuaValue.CastToBool(in value)));
                 return;
             }
 
@@ -3070,7 +3076,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private void ExecNotSlow()
         {
             LuaValue value = _valueStack.Pop().ToScalar();
-            _valueStack.Push(LuaValue.FromBoolean(!value.CastToBool()));
+            _valueStack.Push(LuaValue.FromBoolean(!LuaValue.CastToBool(in value)));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -3084,7 +3090,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private bool PopScalarTruthy()
         {
             LuaValue value = _valueStack.Pop().ToScalar();
-            return value.CastToBool();
+            return LuaValue.CastToBool(in value);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -3098,7 +3104,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private void ExecuteToBoolSlow()
         {
             LuaValue value = _valueStack.Pop().ToScalar();
-            _valueStack.Push(LuaValue.FromBoolean(value.CastToBool()));
+            _valueStack.Push(LuaValue.FromBoolean(LuaValue.CastToBool(in value)));
         }
 
         /// <summary>
@@ -4983,7 +4989,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
             }
 
-            if (peeked.CastToBool() == expectedValToShortCircuit)
+            if (LuaValue.CastToBool(in peeked) == expectedValToShortCircuit)
             {
                 return i.NumVal;
             }
@@ -5005,7 +5011,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // A multi-value left operand is the result and must be adjusted to one value
             // (Lua 5.4 §3.4.12). Compiling it unadjusted replaces the Scalar dispatch this
             // store performs; scalar operands already sit in the slot, so they skip it.
-            if (op.CastToBool() == expectedValToShortCircuit)
+            if (LuaValue.CastToBool(in op) == expectedValToShortCircuit)
             {
                 _valueStack.Push(op);
                 return i.NumVal;
@@ -5508,6 +5514,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             LuaValue value = _valueStack.Pop().ToScalar();
             LuaNumber? number = GetBitwiseNumber(in value);
+            if (number.HasValue && LuaIntegerHelper.TryGetInteger(number.Value, out long operand))
+            {
+                _valueStack.Push(LuaValue.NewInteger(~operand));
+                return instructionPtr;
+            }
+
             int ip = InternalInvokeUnaryMetaMethod(value, value, Metamethods.Bnot, instructionPtr);
             if (ip != -1)
             {
@@ -5545,16 +5557,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-            return ExecBitwiseBinarySlow(metamethodName, instructionPtr);
+            return ExecBitwiseBinarySlow(metamethodName, operation, instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecBitwiseBinarySlow(string metamethodName, int instructionPtr)
+        private int ExecBitwiseBinarySlow(
+            string metamethodName,
+            Func<long, long, long> operation,
+            int instructionPtr
+        )
         {
             LuaValue right = _valueStack.Pop().ToScalar();
             LuaValue left = _valueStack.Pop().ToScalar();
             LuaNumber? leftNumber = GetBitwiseNumber(in left);
             LuaNumber? rightNumber = GetBitwiseNumber(in right);
+            if (
+                leftNumber.HasValue
+                && rightNumber.HasValue
+                && LuaIntegerHelper.TryGetInteger(leftNumber.Value, out long leftOperand)
+                && LuaIntegerHelper.TryGetInteger(rightNumber.Value, out long rightOperand)
+            )
+            {
+                _valueStack.Push(LuaValue.NewInteger(operation(leftOperand, rightOperand)));
+                return instructionPtr;
+            }
 
             left = left.IsVoid() ? LuaValue.Nil : left;
             right = right.IsVoid() ? LuaValue.Nil : right;
@@ -6088,6 +6114,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecLenSlow(int instructionPtr)
         {
             LuaValue operand = _valueStack.Pop().ToScalar();
+            if (operand.Type == DataType.String)
+            {
+                _valueStack.Push(LuaValue.FromNumber(operand.String.Length));
+                return instructionPtr;
+            }
 
             bool isTable = operand.Type == DataType.Table;
             bool isLua51 = _script.Options.CompatibilityVersion == LuaCompatibilityVersion.Lua51;
@@ -6274,6 +6305,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref readonly LuaValue value = ref _valueStack.PeekReference(offset);
             return value.Type == DataType.String ? value.String : value.CastToString(version);
+        }
+
+        /// <summary>
+        /// Loads a captured upvalue without materializing its struct return in the dispatch loop
+        /// frame, where an inlined temporary could retain the captured value across later host
+        /// callbacks.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecLoadUpvalue(in Instruction i)
+        {
+            _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
         }
 
         /// <summary>

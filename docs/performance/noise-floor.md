@@ -28,17 +28,18 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   `RunPlainDispatchLoop`, `ExecAdd`, `ExecForLoop`, and the coroutine or table
   helpers they call.
 - Excluded noisy methods are not silently ignored: excluded methods whose
-  combined baseline instruction range exceeds 5% of baseline instructions fail
-  the run as `NOISY`, and a second all-method gate rejects total candidate
-  deltas above the regression threshold plus the observed baseline total spread.
+  combined baseline instruction range exceeds 1% of baseline instructions fail
+  the run as `NOISY`. Baseline total spread above the 0.5% regression-scale limit
+  fails as `NOISY` rather than widening the all-method allowance, and the
+  all-method gate rejects total candidate deltas above the regression threshold.
   This catches a regression in an excluded method even when its quiet-sum delta
   is zero. Charging only the observed range keeps a large stable method with a
   tiny startup-count jitter or a seeded string-hash collision mode from failing
   the gate by virtue of its total weight alone.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
   separately above the regression threshold plus a 0.50% native noise allowance
-  (measured native baseline spread was at most 0.4711%); a native baseline whose
-  spread exceeds 5% fails as `NOISY` instead of widening that allowance. Null-arm
+  (measured native baseline spread was at most 0.4956%); a native baseline whose
+  spread exceeds 1% fails as `NOISY` instead of widening that allowance. Null-arm
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
@@ -71,11 +72,12 @@ held-out run, was at most 0.0036% everywhere.
 The largest null-arm spread (`ExecIncr`, 0.0036%) is a
 `System.Collections.Concurrent` startup cache value, not a hot-path effect. The
 excluded noise range is dominated by `CoroutineResume`'s startup
-`TableStorage.FindStringHashed` hash-seed mode, and stays below the 5%
-material-noise refusal threshold; its all-method total delta is well inside the
-0.3910% baseline total spread. The largest baseline total spread was 0.3910%
+`TableStorage.FindStringHashed` hash-seed mode, and stays below the 1%
+material-noise refusal threshold; its all-method total delta is well inside
+the 0.3910% baseline total spread, which is itself below the 0.5%
+regression-scale spread limit. The largest baseline total spread was 0.3910%
 (`CoroutineResume`) and the largest baseline native spread was 0.4956%
-(`OneResultCall`).
+(`OneResultCall`, below the 1% native spread limit).
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`
@@ -105,11 +107,13 @@ With a worst observed quiet spread of 0.0036%, the deterministic lane gates at:
   is therefore 0.50% quiet-sum regression. A quiet-sum rise is treated as a
   regression only when the all-method total delta also exceeds that threshold,
   so moving instructions between excluded and quiet methods (for example JIT
-  inlining) does not trigger a false regression. The all-method gate adds the
-  scenario's observed baseline total spread to that limit so a regression in an
-  excluded method cannot be hidden (and `--enforce` still fails it). The native
-  gate allows 0.50% regression plus the 0.50% native noise allowance (**1.00%**
-  native delta limit), covering changes outside JIT-attributed methods.
+  inlining) does not trigger a false regression. Baselines whose total
+  instruction spread exceeds the 0.50% regression-scale limit fail as `NOISY`
+  instead of widening that allowance, so noisy baselines cannot mask a material
+  regression in an excluded method. The native gate allows 0.50% regression plus
+  the 0.50% native noise allowance (**1.00%** native delta limit), covering
+  changes outside JIT-attributed methods, and refuses native baselines whose
+  spread exceeds 1.00%.
 
 ## Positive control: deliberate regression
 

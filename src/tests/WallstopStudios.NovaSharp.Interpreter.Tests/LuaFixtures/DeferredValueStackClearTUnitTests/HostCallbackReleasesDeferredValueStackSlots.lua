@@ -43,7 +43,7 @@ local nested = host_call_lua(nestedTarget)
 consume(host_create())
 local descriptor = probe.value
 
-local function discard(value)
+local function discard()
     return nil
 end
 
@@ -99,7 +99,7 @@ end
 
 local function probeStore()
     local value = host_create()
-    return true
+    return value ~= nil
 end
 
 discard(probeNot())
@@ -129,7 +129,7 @@ local storeCheck = host_check()
 local trackedUpvalue
 local function probeUpvalue()
     trackedUpvalue = host_create()
-    return true
+    return trackedUpvalue ~= nil
 end
 
 discard(probeUpvalue())
@@ -167,8 +167,8 @@ discard(probeGenericFor())
 local iteratorCheck = host_check()
 
 local bitwiseLoader = loadstring or load
-local bitwiseChunk = bitwiseLoader([[
-    local function discard(value)
+local bitwiseChunk, bitwiseError = bitwiseLoader([[
+    local function discard()
         return nil
     end
 
@@ -200,9 +200,13 @@ local bitwiseChunk = bitwiseLoader([[
 
     return bandCheck and bnotCheck
 ]])
-local bitwiseCheck = true
+local bitwiseCheck
 if bitwiseChunk ~= nil then
     bitwiseCheck = bitwiseChunk()
+elseif _VERSION == "Lua 5.1" or _VERSION == "Lua 5.2" then
+    bitwiseCheck = true
+else
+    error("bitwise probe chunk failed to compile: " .. tostring(bitwiseError), 0)
 end
 
 print(

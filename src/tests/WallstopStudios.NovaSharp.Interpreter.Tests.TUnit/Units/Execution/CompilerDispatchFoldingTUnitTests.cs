@@ -255,7 +255,7 @@ return b"
             "7|true|true|1|true|true|sub|mul|div|mod|pow|unm|sub,mul,div,mod,pow,unm|false|false|false|false|false|false|false|true|true|true|false|true|true|true|true|true|false|false|1|1|2|2|3|3|5:7:9|21|22|true|31|32|3|10,20,30,40|10,40|3,2,1|true";
 
         private const string ArithmeticAndIndexHelpers53Suffix =
-            "|3:-4:1:7:6:-1:16:9223372036854775804|11:12:13:14:15:16:17";
+            "|3:-4:1:7:6:-1:16:9223372036854775804|11:12:13:14:15:16:17|-8:3:3";
 
         [Test]
         [AllLuaVersions]
@@ -307,7 +307,7 @@ return b"
         }
 
         private const string HotPathSlowPathsExpected =
-            "7|4|42|true|1|true|true|true|0.5|true|5|-2.5|13|sub|mul|div|mod|pow|unm|add,sub,mul,div,mod,pow,unm|false|false|true|true|true|true|true|true|10:11,20:22,30:33,40:44,50:55|100,200,300|5,3,1|true|0|3,13|hit|hit|hit|hit|THREE|four|big|7";
+            "7|4|42|true|1|true|true|true|0.5|true|5|-2.5|13|sub|mul|div|mod|pow|unm|add,sub,mul,div,mod,pow,unm|false|false|true|true|true|true|true|true|10:11,20:22,30:33,40:44,50:55|100,200,300|5,3,1|true|0|3,13|hit|hit|hit|hit|THREE|four|big|7|3";
 
         [Test]
         [AllLuaVersions]

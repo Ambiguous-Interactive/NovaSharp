@@ -54,9 +54,9 @@ INSTRUCTIONS = load_module("novasharp_count_instructions", COUNT_INSTRUCTIONS)
 AB = load_module("novasharp_ab_arms", AB_ARMS)
 
 
-DEFAULT_MAX_EXCLUDED_NOISE = 0.05
-DEFAULT_MAX_TOTAL_SPREAD = 0.05
-DEFAULT_MAX_NATIVE_SPREAD = 0.05
+DEFAULT_MAX_EXCLUDED_NOISE = 0.01
+DEFAULT_MAX_TOTAL_SPREAD = 0.005
+DEFAULT_MAX_NATIVE_SPREAD = 0.01
 DEFAULT_NATIVE_NOISE = 0.005
 
 
@@ -231,7 +231,7 @@ def gate_status(
     if outcome.baseline_total_spread > max_total_spread:
         return (
             "NOISY",
-            f"total instruction spread {outcome.baseline_total_spread:.4%} exceeds {max_total_spread:.4%}",
+            f"total instruction spread {outcome.baseline_total_spread:.4%} exceeds the {max_total_spread:.4%} regression-scale limit",
         )
     if outcome.native_baseline_spread > max_native_spread:
         return (
@@ -260,7 +260,7 @@ def gate_status(
             "REGRESSION",
             f"candidate is {outcome.delta:.4%} above baseline, over the {max_regression:.4%} gate",
         )
-    total_gate = max_regression + outcome.baseline_total_spread
+    total_gate = max_regression
     if outcome.total_delta > total_gate:
         return (
             "REGRESSION",
@@ -650,7 +650,7 @@ def self_test() -> int:
         failures.append("a 19% candidate increase must be a regression")
     noisy_baseline = [
         {"Hot": 100_000, "Steady": 5_000_000},
-        {"Hot": 160_000, "Steady": 5_000_000},
+        {"Hot": 111_000, "Steady": 5_000_000},
         {"Hot": 100_300, "Steady": 5_000_000},
         {"Hot": 100_100, "Steady": 5_000_000},
     ]
@@ -681,8 +681,22 @@ def self_test() -> int:
         ["abc"],
         ["abc"],
     )
-    if gate_status(material_noise, 0.001, 0.005, max_excluded_noise=0.01)[0] != "NOISY":
+    if gate_status(material_noise, 0.001, 0.005, max_excluded_noise=0.001)[0] != "NOISY":
         failures.append("excluded methods above the material-noise limit must fail noisy")
+    material_baseline_spread = evaluate_scenario(
+        "ExecIncr",
+        [
+            {"Steady": 100_000_000, "Noisy": 100_000_000},
+            {"Steady": 100_000_000, "Noisy": 104_000_000},
+            {"Steady": 100_000_000, "Noisy": 100_000_000},
+            {"Steady": 100_000_000, "Noisy": 104_000_000},
+        ],
+        [{"Steady": 100_000_000, "Noisy": 106_000_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(material_baseline_spread, 0.001, 0.005)[0] != "NOISY":
+        failures.append("a baseline spread near the regression limit must fail noisy")
     # A large stable method with a tiny startup jitter and a smaller method with
     # a moderate hash-seed spread must pass: their combined weight is over the
     # old material-share limit, but their actual baseline ranges are tiny.

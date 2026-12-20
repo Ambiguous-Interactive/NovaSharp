@@ -179,6 +179,9 @@ if _VERSION >= "Lua 5.3" then
             __shr = function() return 16 end,
             __idiv = function() return 17 end,
         }
+        local function pair()
+            return 7, 9
+        end
         local value = setmetatable({}, mt)
         return tostring(7 // 2) .. ":" .. tostring(-7 // 2) .. ":" ..
             tostring(5 & 3) .. ":" .. tostring(5 | 2) .. ":" .. tostring(5 ~ 3) .. ":" ..
@@ -186,7 +189,8 @@ if _VERSION >= "Lua 5.3" then
             tostring(value & 1) .. ":" .. tostring(value | 1) .. ":" ..
             tostring(value ~ 1) .. ":" .. tostring(~value) .. ":" ..
             tostring(value << 1) .. ":" .. tostring(value >> 1) .. ":" ..
-            tostring(value // 1)
+            tostring(value // 1) .. "|" .. tostring(~pair()) .. ":" ..
+            tostring(pair() & 3) .. ":" .. tostring(3 & pair())
     ]]))()
     rec(bitwiseChunk)
 end
