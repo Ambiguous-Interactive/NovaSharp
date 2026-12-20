@@ -40,9 +40,10 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   tiny startup-count jitter or a seeded string-hash collision mode from failing
   the gate by virtue of its total weight alone.
 - Native instructions (coreclr/JIT/libc and other non-JIT objects) are gated
-  separately above the regression threshold plus a 0.50% native noise allowance
-  (measured native baseline spread was at most 0.8002%); a native baseline whose
-  spread exceeds 1% fails as `NOISY` instead of widening that allowance. Null-arm
+  separately above the regression threshold plus the native noise allowance,
+  which is `max(0.50%, native baseline spread)` (measured native baseline spread
+  was at most 0.8002%); a native baseline whose spread exceeds 1% fails as
+  `NOISY` instead of widening that allowance. Null-arm
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
@@ -118,10 +119,11 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   baseline maximum band fails as `NOISY` rather than passing. Baselines
   whose total instruction spread exceeds the 0.50% regression-scale limit fail
   as `NOISY` instead of widening that allowance, so noisy baselines cannot mask a
-  material regression in an excluded method. The native gate allows 0.50% regression plus
-  the 0.50% native noise allowance (**1.00%** native delta limit), covering
-  changes outside JIT-attributed methods, and refuses native baselines whose
-  spread exceeds 1.00%.
+  material regression in an excluded method. The native gate allows 0.50%
+  regression plus the native noise allowance, which is `max(0.50%, native baseline spread)` (a 1.00% native delta limit only when the spread is 0.50%
+  or less; 1.3002% at the documented 0.8002% spread), covering changes outside
+  JIT-attributed methods, and refuses native baselines whose spread exceeds
+  1.00%.
 
 ## Positive control: deliberate regression
 

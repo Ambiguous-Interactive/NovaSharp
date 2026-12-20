@@ -716,15 +716,21 @@ def self_test() -> int:
         "ExecIncr",
         [
             {"Steady": 100_000_000, "Noisy": 100_000_000},
-            {"Steady": 100_000_000, "Noisy": 104_000_000},
             {"Steady": 100_000_000, "Noisy": 100_000_000},
-            {"Steady": 100_000_000, "Noisy": 104_000_000},
+            {"Steady": 100_000_000, "Noisy": 101_200_000},
+            {"Steady": 100_000_000, "Noisy": 101_200_000},
         ],
-        [{"Steady": 100_000_000, "Noisy": 106_000_000}],
+        [{"Steady": 100_000_000, "Noisy": 100_000_000}],
         ["abc"],
         ["abc"],
     )
-    if gate_status(material_baseline_spread, 0.001, 0.005)[0] != "NOISY":
+    material_spread_status, material_spread_reason = gate_status(
+        material_baseline_spread, 0.001, 0.005
+    )
+    if (
+        material_spread_status != "NOISY"
+        or "total instruction spread" not in material_spread_reason
+    ):
         failures.append("a baseline spread near the regression limit must fail noisy")
     high_mode_baseline = [
         {"Steady": 100_000_000, "Noisy": 100_000_000},

@@ -1893,7 +1893,12 @@ namespace NovaSharp
                 return value._numberBits != 0;
             }
 
-            if (type != DataType.Tuple && type != DataType.Void)
+            if (type == DataType.Void)
+            {
+                return false;
+            }
+
+            if (type != DataType.Tuple)
             {
                 return type != DataType.Nil;
             }
