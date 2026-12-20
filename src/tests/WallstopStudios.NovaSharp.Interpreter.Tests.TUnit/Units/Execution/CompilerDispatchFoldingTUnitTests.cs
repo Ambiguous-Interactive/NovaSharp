@@ -414,6 +414,59 @@ return b"
                 .ConfigureAwait(false);
         }
 
+        private const string EqualityFastPathsExpected =
+            "true|false|true|true|true|false|false|true|false|true|false|true|false|false|true|false|false|true|false|2|true|0|65";
+
+        [Test]
+        [AllLuaVersions]
+        public async Task EqualityFastPathsMatchAcrossDispatchModes(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert
+                .That(plainResult.String)
+                .IsEqualTo(EqualityFastPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(EqualityFastPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(instrumentedResult.String)
+                .IsEqualTo(EqualityFastPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(EqualityFastPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(debuggerResult.String)
+                .IsEqualTo(EqualityFastPathsExpected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(EqualityFastPathsExpected)
+                .ConfigureAwait(false);
+        }
+
         [Test]
         [AllLuaVersions]
         public async Task DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop(

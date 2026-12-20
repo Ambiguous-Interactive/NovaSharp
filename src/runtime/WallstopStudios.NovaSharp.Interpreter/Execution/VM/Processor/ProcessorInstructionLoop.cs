@@ -3329,7 +3329,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (numargs == 1 && fixedCount == 1)
                 {
-                    LuaValue singleArgument = _valueStack.Peek();
+                    ref readonly LuaValue singleArgument = ref _valueStack.PeekReference();
                     if (
                         singleArgument.Type != DataType.Tuple
                         && singleArgument.Type != DataType.Void
@@ -5520,18 +5520,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private int ExecEq(in Instruction i, int instructionPtr)
         {
-            LuaValue r = _valueStack.Pop().ToScalar();
-            LuaValue l = _valueStack.Pop().ToScalar();
+            ref LuaValue right = ref _valueStack.PeekReference(0);
+            ref LuaValue left = ref _valueStack.PeekReference(1);
+            DataType leftType = left.Type;
+            DataType rightType = right.Type;
+            if (
+                leftType is DataType.Tuple or DataType.Void
+                || rightType is DataType.Tuple or DataType.Void
+            )
+            {
+                return ExecEqSlow(instructionPtr);
+            }
 
             // Raw identity is conclusive before __eq. Compare the referenced Lua payload, never
             // the LuaValue wrapper: LuaValue is an inline value and has no wrapper identity.
-            if (r.HasSameReferenceIdentity(l))
+            if (right.HasSameReferenceIdentity(left))
             {
-                return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
+                return CompleteComparison(true, instructionPtr);
             }
 
-            DataType leftType = l.Type;
-            if (leftType == r.Type && leftType != DataType.Table)
+            if (leftType == rightType && leftType != DataType.Table)
             {
                 if (
                     leftType == DataType.Number
@@ -5541,20 +5549,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     || leftType == DataType.Void
                 )
                 {
-                    return PushComparisonResult(
-                        r.Equals(l, _script.CompatibilityVersion),
-                        instructionPtr,
-                        OpCode.ToBool
+                    return CompleteComparison(
+                        right.Equals(left, _script.CompatibilityVersion),
+                        instructionPtr
                     );
                 }
             }
 
-            return ExecEqSlow(l, r, instructionPtr);
+            if (
+                leftType != rightType
+                && leftType != DataType.UserData
+                && rightType != DataType.UserData
+            )
+            {
+                return CompleteComparison(
+                    (leftType == DataType.Nil && rightType == DataType.Void)
+                        || (leftType == DataType.Void && rightType == DataType.Nil),
+                    instructionPtr
+                );
+            }
+
+            return ExecEqSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int CompleteComparison(bool result, int instructionPtr)
+        {
+            _valueStack.RemoveLast(2);
+            return PushComparisonResult(result, instructionPtr, OpCode.ToBool);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecEqSlow(LuaValue l, LuaValue r, int instructionPtr)
+        private int ExecEqSlow(int instructionPtr)
         {
+            LuaValue r = _valueStack.Pop().ToScalar();
+            LuaValue l = _valueStack.Pop().ToScalar();
+            if (r.HasSameReferenceIdentity(l))
+            {
+                return PushComparisonResult(true, instructionPtr, OpCode.ToBool);
+            }
+
             if (l.Type == DataType.UserData || r.Type == DataType.UserData)
             {
                 if (IsLuaObjectValue(l) || IsLuaObjectValue(r))
