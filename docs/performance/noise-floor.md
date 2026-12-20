@@ -32,7 +32,9 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   the run as `NOISY`. Baseline total spread above the 0.5% regression-scale limit
   fails as `NOISY` rather than widening the all-method allowance, and the
   all-method gate compares the candidate total with the baseline total maximum
-  plus the 0.5% regression threshold.
+  plus the 0.5% regression threshold; when the median delta crosses the
+  threshold but baseline variation prevents a confident regression decision, the
+  run fails as `NOISY` instead of passing.
   This catches a regression in an excluded method even when its quiet-sum delta
   is zero. Charging only the observed range keeps a large stable method with a
   tiny startup-count jitter or a seeded string-hash collision mode from failing
@@ -111,7 +113,9 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   inlining) does not trigger a false regression. The all-method gate compares the
   candidate total against the observed baseline total maximum plus the 0.50%
   regression threshold, so baseline variation does not create false regressions
-  while a real increase above the observed high mode is still caught. Baselines
+  while a real increase above the observed high mode is still caught; an
+  unresolved median delta that exceeds the threshold but stays inside the
+  baseline maximum band fails as `NOISY` rather than passing. Baselines
   whose total instruction spread exceeds the 0.50% regression-scale limit fail
   as `NOISY` instead of widening that allowance, so noisy baselines cannot mask a
   material regression in an excluded method. The native gate allows 0.50% regression plus

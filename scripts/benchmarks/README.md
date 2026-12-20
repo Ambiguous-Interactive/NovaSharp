@@ -275,7 +275,9 @@ spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
 when excluded noisy methods' baseline instruction range exceeds the 1% material-noise limit; baselines whose observed total spread
 exceeds the 0.5% regression-scale limit fail as `NOISY` rather than widening the
 all-method allowance; the all-method gate compares the candidate total with
-the baseline total maximum plus the regression threshold. A separate native-instruction gate covers
+the baseline total maximum plus the regression threshold, and fails NOISY
+when the median delta crosses the threshold but baseline variation prevents a
+confident regression decision. A separate native-instruction gate covers
 coreclr/JIT/libc code while refusing native baselines with more than 1% spread. Null-arm runs keep
 stability gates and reject unstable candidates. Scenario names are validated
 before any profile path is touched. Raw callgrind files are pruned after

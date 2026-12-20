@@ -275,6 +275,11 @@ def gate_status(
             "REGRESSION",
             f"total candidate delta {outcome.total_high_delta:.4%} exceeds the {max_regression:.4%} all-method gate above the baseline total maximum",
         )
+    if outcome.total_delta > max_regression:
+        return (
+            "NOISY",
+            f"total candidate delta {outcome.total_delta:.4%} exceeds {max_regression:.4%} against the baseline median, but baseline variation prevents a confident regression decision",
+        )
     native_gate = max_regression + native_allowance
     if outcome.native_delta > native_gate:
         return (
@@ -304,7 +309,7 @@ def format_report(
         "checked for MinOpts fallback. Values are quiet sums of JIT method self",
         "instructions after dropping methods that vary across baseline runs. The",
         "total-delta gate compares the candidate total with the baseline total maximum plus",
-        "the regression threshold; excessive excluded range or baseline spread fails as noisy.",
+        "the regression threshold; unresolved median deltas or excessive baseline range fail as noisy.",
         "A separate native-instruction gate covers code outside JIT attribution.",
         "",
         f"- Arms: `{arms}` (A baseline, B candidate)",
@@ -730,12 +735,27 @@ def self_test() -> int:
     high_mode_candidate = evaluate_scenario(
         "ExecIncr",
         high_mode_baseline,
-        [{"Steady": 100_400_000, "Noisy": 100_800_000}],
+        [{"Steady": 100_100_000, "Noisy": 100_800_000}],
         ["abc"],
         ["abc"],
     )
     if gate_status(high_mode_candidate, 0.001, 0.005)[0] != "PASS":
         failures.append("baseline variation must not turn a sub-threshold change into a regression")
+    ambiguous_spread_baseline = [
+        {"Steady": 100_000_000, "Noisy": 0},
+        {"Steady": 100_000_000, "Noisy": 0},
+        {"Steady": 100_000_000, "Noisy": 490_000},
+        {"Steady": 100_000_000, "Noisy": 490_000},
+    ]
+    ambiguous_spread = evaluate_scenario(
+        "ExecIncr",
+        ambiguous_spread_baseline,
+        [{"Steady": 100_000_000, "Noisy": 990_000}],
+        ["abc"],
+        ["abc"],
+    )
+    if gate_status(ambiguous_spread, 0.001, 0.005)[0] != "NOISY":
+        failures.append("a median delta above threshold with unresolved baseline spread must fail noisy")
     # A large stable method with a tiny startup jitter and a smaller method with
     # a moderate hash-seed spread must pass: their combined weight is over the
     # old material-share limit, but their actual baseline ranges are tiny.
