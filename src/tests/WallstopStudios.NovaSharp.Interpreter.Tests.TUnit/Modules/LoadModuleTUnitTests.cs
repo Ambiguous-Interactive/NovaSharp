@@ -783,6 +783,30 @@ return result
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RequireCustomEnvironmentPreloadIsIsolatedFromPrimary(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+            Table customEnvironment = new(script);
+            customEnvironment.RegisterCoreModules(CoreModules.LoadMethods);
+
+            LuaValue customPreload = customEnvironment.Get("package").Table.Get("preload");
+            LuaValue primaryPreload = script.Globals.Get("package").Table.Get("preload");
+            await Assert.That(customPreload.Table).IsNotSameReferenceAs(primaryPreload.Table);
+
+            LuaValue setCustomPreload = script.LoadFunction(
+                "function() package.preload['isolation.module'] = function() return 'custom' end end",
+                customEnvironment
+            );
+            script.Call(setCustomPreload);
+
+            await Assert.That(primaryPreload.Table.Get("isolation.module").IsNil).IsTrue();
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RequireUsesRegisteredRequireStateRatherThanCallerEnvironmentPreload(
             LuaCompatibilityVersion version
         )
