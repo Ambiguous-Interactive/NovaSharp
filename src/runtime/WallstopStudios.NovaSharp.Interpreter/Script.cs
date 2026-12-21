@@ -1160,12 +1160,6 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
-        /// Gets or sets the primary package table captured during module initialization.
-        /// Lua 5.1's preload searcher reads this table even after the global is replaced.
-        /// </summary>
-        internal Table InitialPackageTable { get; set; }
-
-        /// <summary>
         /// Gets the core <c>tostring</c> callback captured before user code can replace the
         /// global, or nil when the Basic module is not registered. Library helpers use this
         /// identity to distinguish the built-in from a user override.

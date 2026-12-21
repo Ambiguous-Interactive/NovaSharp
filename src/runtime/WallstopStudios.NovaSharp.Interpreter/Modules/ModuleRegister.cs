@@ -548,6 +548,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 RegisterScriptFieldAsConst(constant, null, table);
             }
 
+            if (t == typeof(LoadModule))
+            {
+                LoadModule.BindRequire(gtable);
+            }
+
             return gtable;
         }
 

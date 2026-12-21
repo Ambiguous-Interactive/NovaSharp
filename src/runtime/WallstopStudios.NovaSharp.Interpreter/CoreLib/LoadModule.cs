@@ -50,6 +50,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             internal int Depth { get; set; }
         }
 
+        private sealed class RequireBinding
+        {
+            internal RequireBinding(
+                Table packageTable,
+                bool isPrimaryGlobals,
+                bool hasRegistryPreload
+            )
+            {
+                PackageTable = packageTable;
+                IsPrimaryGlobals = isPrimaryGlobals;
+                HasRegistryPreload = hasRegistryPreload;
+            }
+
+            internal Table PackageTable { get; }
+
+            internal bool IsPrimaryGlobals { get; }
+
+            internal bool HasRegistryPreload { get; }
+
+            internal LuaValue Invoke(
+                ScriptExecutionContext executionContext,
+                in CallbackArgumentsView args
+            )
+            {
+                executionContext = ModuleArgumentValidation.RequireExecutionContext(
+                    executionContext,
+                    nameof(executionContext)
+                );
+                Script script = executionContext.Script;
+                LuaValue moduleName = args.AsType(
+                    executionContext,
+                    0,
+                    "require",
+                    DataType.String,
+                    false
+                );
+                RequireState requireState = GetRequireState(script);
+                if (requireState.Depth >= MaxRequireDepth)
+                {
+                    throw ScriptRuntimeException.CStackOverflow();
+                }
+
+                requireState.Depth++;
+                try
+                {
+                    return RequireCore(executionContext, script, moduleName, requireState, this);
+                }
+                finally
+                {
+                    requireState.Depth--;
+                }
+            }
+        }
+
         /// <summary>
         /// Initializes the `package` table with platform-specific defaults (`package.config`) plus the
         /// registry-backed `loaded` and `preload` tables so the Lua loader pipeline matches reference Lua.
@@ -130,11 +184,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             package.Table.Set("preload", preload);
+        }
 
-            if (isPrimaryGlobals && ownerScript != null)
-            {
-                ownerScript.InitialPackageTable = package.Table;
-            }
+        /// <summary>
+        /// Binds the <c>require</c> callback registered for <paramref name="globalTable"/> to that
+        /// table's package state, preserving per-registration bindings when load methods are re-registered.
+        /// </summary>
+        /// <param name="globalTable">Global table whose load methods were just registered.</param>
+        internal static void BindRequire(Table globalTable)
+        {
+            globalTable = ModuleArgumentValidation.RequireTable(globalTable, nameof(globalTable));
+            Script ownerScript = globalTable.OwnerScript;
+            LuaValue package = globalTable.Get("package");
+            Table packageTable = package.Type == DataType.Table ? package.Table : null;
+            Table primaryGlobals = ownerScript != null ? ownerScript.Globals : null;
+            bool isPrimaryGlobals =
+                ownerScript != null
+                && (primaryGlobals == null || ReferenceEquals(globalTable, primaryGlobals));
+            bool hasRegistryPreload =
+                isPrimaryGlobals
+                && ownerScript != null
+                && LuaVersionDefaults.Resolve(ownerScript.CompatibilityVersion)
+                    >= LuaCompatibilityVersion.Lua52
+                && ownerScript.Registry.RawGet(RegistryPreloadTableKey).Type == DataType.Table;
+
+            RequireBinding binding = new RequireBinding(
+                packageTable,
+                isPrimaryGlobals,
+                hasRegistryPreload
+            );
+            CallbackFunction callback = CallbackFunction.FromArgumentView(
+                ownerScript,
+                binding.Invoke,
+                "require"
+            );
+            globalTable.Set("require", LuaValue.NewCallback(callback));
         }
 
         /// <summary>
@@ -810,57 +894,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 is the module name.</param>
         /// <returns>The cached or newly loaded module value.</returns>
-        [NovaSharpModuleMethod(Name = "require")]
-        public static LuaValue Require(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Require(executionContext, new CallbackArgumentsView(args));
-        }
-
-        [NovaSharpModuleMethod(Name = "require")]
-        private static LuaValue Require(
-            ScriptExecutionContext executionContext,
-            in CallbackArgumentsView args
-        )
-        {
-            Script script = executionContext.Script;
-            LuaValue moduleName = args.AsType(
-                executionContext,
-                0,
-                "require",
-                DataType.String,
-                false
-            );
-            RequireState requireState = GetRequireState(script);
-            if (requireState.Depth >= MaxRequireDepth)
-            {
-                throw ScriptRuntimeException.CStackOverflow();
-            }
-
-            requireState.Depth++;
-            try
-            {
-                return RequireCore(executionContext, script, moduleName, requireState);
-            }
-            finally
-            {
-                requireState.Depth--;
-            }
-        }
-
         private static LuaValue RequireCore(
             ScriptExecutionContext executionContext,
             Script script,
             LuaValue moduleName,
-            RequireState requireState
+            RequireState requireState,
+            RequireBinding binding
         )
         {
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
@@ -925,6 +964,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 script,
                 processor,
                 version,
+                binding,
                 moduleName
             );
             LuaValue loader;
@@ -1026,30 +1066,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Script script,
             Processor processor,
             LuaCompatibilityVersion version,
+            RequireBinding binding,
             LuaValue moduleName
         )
         {
-            Table environment = executionContext.CurrentGlobalEnv;
-            if (environment != null && !ReferenceEquals(environment, script.Globals))
-            {
-                LuaValue environmentPackage = environment.Get("package");
-                if (environmentPackage.Type == DataType.Table)
-                {
-                    LuaValue environmentPreload = environmentPackage.Table.Get("preload");
-                    if (environmentPreload.Type == DataType.Table)
-                    {
-                        return TableIndexAccess.GetStrict(
-                            executionContext,
-                            processor,
-                            environmentPreload,
-                            moduleName
-                        );
-                    }
-                }
-            }
-
             LuaValue preloadTable;
-            if (version >= LuaCompatibilityVersion.Lua52)
+            if (
+                version >= LuaCompatibilityVersion.Lua52
+                && binding != null
+                && binding.IsPrimaryGlobals
+                && binding.HasRegistryPreload
+            )
             {
                 preloadTable = TableIndexAccess.GetStrict(
                     executionContext,
@@ -1057,21 +1084,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     LuaValue.NewTable(script.Registry),
                     LuaValue.NewString(RegistryPreloadTableKey)
                 );
-                // Reference Lua opens the package library on the primary state, so _PRELOAD always
-                // exists. When only a custom environment registered LoadMethods, fall back to its
-                // package.preload and treat an absent table as having no preload searcher.
-                if (preloadTable.IsNil && script.InitialPackageTable == null)
-                {
-                    preloadTable = GetEnvironmentPreloadTable(executionContext);
-                    if (preloadTable.IsNil)
-                    {
-                        return LuaValue.Nil;
-                    }
-                }
             }
             else
             {
-                Table packageTable = script.InitialPackageTable;
+                Table packageTable = binding != null ? binding.PackageTable : null;
                 if (packageTable == null)
                 {
                     LuaValue package = script.Globals.Get("package");
@@ -1104,24 +1120,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 preloadTable,
                 moduleName
             );
-        }
-
-        private static LuaValue GetEnvironmentPreloadTable(ScriptExecutionContext executionContext)
-        {
-            Table environment = executionContext.CurrentGlobalEnv;
-            if (environment == null)
-            {
-                return LuaValue.Nil;
-            }
-
-            LuaValue package = environment.Get("package");
-            if (package.Type != DataType.Table)
-            {
-                return LuaValue.Nil;
-            }
-
-            LuaValue preload = package.Table.Get("preload");
-            return preload.Type == DataType.Table ? preload : LuaValue.Nil;
         }
 
         private static string GetPreloadSearcherMessage(

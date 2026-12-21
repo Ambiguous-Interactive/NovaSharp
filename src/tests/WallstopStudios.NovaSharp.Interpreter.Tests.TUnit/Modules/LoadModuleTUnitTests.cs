@@ -783,6 +783,75 @@ return result
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RequireUsesRegisteredRequireStateRatherThanCallerEnvironmentPreload(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            LuaValue primaryPreload = script.LoadFunction(
+                "function() package.preload['binding.env'] = function() return 'primary' end end"
+            );
+            script.Call(primaryPreload);
+
+            Table callerEnvironment = new(script);
+            callerEnvironment.Set("require", script.Globals.Get("require"));
+            LuaValue callerPackage = LuaValue.NewTable(script);
+            callerEnvironment.Set("package", callerPackage);
+            callerPackage.Table.Set("preload", LuaValue.NewTable(script));
+            LuaValue callerPreload = script.LoadFunction(
+                "function() package.preload['binding.env'] = function() return 'caller' end end",
+                callerEnvironment
+            );
+            script.Call(callerPreload);
+            LuaValue function = script.LoadFunction(
+                "function() return require('binding.env') end",
+                callerEnvironment
+            );
+            LuaValue result = script.Call(function).ToScalar();
+
+            await Assert.That(result.String).IsEqualTo("primary");
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        public async Task RequireSavedLua51RequireKeepsOriginalPackageBindingAfterReRegistration(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScriptWithVersion(version);
+            script.Options.ScriptLoader = new NullResolvingScriptLoader();
+            LuaValue savedRequire = script.Globals.Get("require");
+            LuaValue oldPreloadLoader = script.LoadFunction("function() return 'old' end");
+            script
+                .Globals.Get("package")
+                .Table.Get("preload")
+                .Table.Set("binding.old", oldPreloadLoader);
+
+            LuaValue newPackage = LuaValue.NewTable(script);
+            LuaValue newPreload = LuaValue.NewTable(script);
+            LuaValue newPreloadLoader = script.LoadFunction("function() return 'new' end");
+            newPreload.Table.Set("binding.new", newPreloadLoader);
+            newPackage.Table.Set("preload", newPreload);
+            script.Globals.Set("package", newPackage);
+
+            script.Globals.RegisterCoreModules(CoreModules.LoadMethods);
+
+            LuaValue newRequire = script.Globals.Get("require");
+            await Assert.That(newRequire.Callback).IsNotSameReferenceAs(savedRequire.Callback);
+            LuaValue invoke = script.LoadFunction("function(req, name) return req(name) end");
+            LuaValue oldResult = script
+                .Call(invoke, savedRequire, LuaValue.NewString("binding.old"))
+                .ToScalar();
+            LuaValue newResult = script
+                .Call(invoke, newRequire, LuaValue.NewString("binding.new"))
+                .ToScalar();
+
+            await Assert.That(oldResult.String).IsEqualTo("old");
+            await Assert.That(newResult.String).IsEqualTo("new");
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task RequireReadsRegistryLoadedThroughIndexHook(
             LuaCompatibilityVersion version
         )

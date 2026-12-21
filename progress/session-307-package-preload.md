@@ -30,13 +30,18 @@ public facade API, bytecode format, or Unity payload dependency changed.
   `'package.preload' must be a table`; non-function preload entries fall through
   to file loaders and contribute the version-appropriate searcher error text
   (including omitted preload lines for table/boolean entries).
-- Added ten new all-version test methods plus one Lua 5.1-only test across the
-  load-module and sandbox suites covering preload initialization and registry
-  identity, loader precedence, versioned loader arguments and return data,
-  cached results and nil-result substitution, nested preload chains, registry
-  and package/global replacement, re-registration preservation, custom
-  environments with or without primary load methods, sandbox module
-  restrictions, and table/boolean/number/empty-string invalid preload entries.
+- Each registered `require` callback is bound to the package state captured at
+  its registration, so saved Lua 5.1 callbacks keep the original package table,
+  custom environments use their own package/preload state, and callers cannot
+  substitute another environment's preload table.
+- Added eleven new all-version test methods plus two Lua 5.1-only tests across
+  the load-module and sandbox suites covering preload initialization and
+  registry identity, loader precedence, versioned loader arguments and return
+  data, cached results and nil-result substitution, nested preload chains,
+  registry and package/global replacement, re-registration preservation,
+  per-require package binding, custom environments with or without primary load
+  methods, sandbox module restrictions, and table/boolean/number/empty-string
+  invalid preload entries.
 - Added nine Lua fixtures in `LuaFixtures/LoadModuleTUnitTests/` and
   `LuaFixtures/SandboxAccessRestrictionTUnitTests/` (one NovaSharp-only sandbox
   fixture), updated the both-error ratchet baseline for the two reference error
@@ -45,7 +50,7 @@ public facade API, bytecode format, or Unity payload dependency changed.
 
 ## Validation
 
-- `./scripts/test/quick.sh --full` — 16,193 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 16,199 passed, 0 failed, 0 skipped.
 - `bash ./scripts/dev/pre-commit.sh` — passed.
 - Lua fixture comparison (`run-lua-fixtures-fast.sh` + `compare-lua-outputs.py`)
   against reference Lua:
