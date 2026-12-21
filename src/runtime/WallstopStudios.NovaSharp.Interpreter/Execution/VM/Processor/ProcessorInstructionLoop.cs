@@ -5020,6 +5020,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecAdd(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
@@ -6389,8 +6390,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexSetBasic(in Instruction i, int instructionPtr)
         {
             // stack: vals.. - base - index
-            LuaValue originalIdx = _valueStack.Peek();
-            LuaValue obj = _valueStack.Peek(1);
+            ref readonly LuaValue originalIdx = ref _valueStack.PeekReference();
+            ref readonly LuaValue obj = ref _valueStack.PeekReference(1);
             if (obj.Type == DataType.Table && originalIdx.IsInteger)
             {
                 long integerKey = originalIdx.IntegerPayload;
@@ -6684,8 +6685,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexBasic(in Instruction i, int instructionPtr)
         {
             // stack: base - index
-            LuaValue stackIdx = _valueStack.Peek();
-            LuaValue baseObj = _valueStack.Peek(1);
+            ref readonly LuaValue stackIdx = ref _valueStack.PeekReference();
+            ref readonly LuaValue baseObj = ref _valueStack.PeekReference(1);
             if (baseObj.Type == DataType.Table && stackIdx.IsInteger)
             {
                 long integerKey = stackIdx.IntegerPayload;
@@ -6749,6 +6750,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexBasicNamed(in Instruction i, int instructionPtr)
         {
             // stack: base
+            ref readonly LuaValue obj = ref _valueStack.PeekReference();
+            if (obj.Type == DataType.Table)
+            {
+                ref readonly LuaValue idx = ref _code.GetValueReferenceAt(i.ValueIndex);
+                int stringKeyHash = i.NumVal2;
+                if (stringKeyHash >= 0 && idx.Type == DataType.String)
+                {
+                    Table table = obj.Table;
+                    if (table.TryRawGetStringHashed(idx.String, stringKeyHash, out LuaValue v))
+                    {
+                        if (!v.IsNil)
+                        {
+                            _valueStack.ReplaceTop(v);
+                            return instructionPtr;
+                        }
+
+                        return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
+                    }
+
+                    v = table.GetValue(idx);
+                    if (!v.IsNil)
+                    {
+                        _valueStack.ReplaceTop(v);
+                        return instructionPtr;
+                    }
+
+                    return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
+                }
+            }
+
+            return ExecIndexBasicNamedFallback(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexBasicNamedFallback(in Instruction i, int instructionPtr)
+        {
             LuaValue obj = _valueStack.Peek().ToScalar();
             if (obj.Type == DataType.Table)
             {
@@ -6861,6 +6898,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexNamed(in Instruction i, int instructionPtr)
         {
             // stack: base
+            ref readonly LuaValue obj = ref _valueStack.PeekReference();
+            if (obj.Type == DataType.Table)
+            {
+                ref readonly LuaValue idx = ref _code.GetValueReferenceAt(i.ValueIndex);
+                int stringKeyHash = i.NumVal2;
+                if (stringKeyHash >= 0 && idx.Type == DataType.String)
+                {
+                    Table table = obj.Table;
+                    if (table.TryRawGetStringHashed(idx.String, stringKeyHash, out LuaValue v))
+                    {
+                        if (!v.IsNil)
+                        {
+                            _valueStack.ReplaceTop(v);
+                            return instructionPtr;
+                        }
+                    }
+                    else
+                    {
+                        v = table.GetValue(idx);
+                        if (!v.IsNil)
+                        {
+                            _valueStack.ReplaceTop(v);
+                            return instructionPtr;
+                        }
+                    }
+                }
+            }
+
+            return ExecIndexNamedFallback(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexNamedFallback(in Instruction i, int instructionPtr)
+        {
             LuaValue originalIdx = _code.GetValueAt(i.ValueIndex);
             LuaValue idx = originalIdx.ToScalar();
             LuaValue obj = _valueStack.Pop().ToScalar();
