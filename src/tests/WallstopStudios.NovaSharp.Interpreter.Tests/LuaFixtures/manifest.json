@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2065,
-  "novasharp_only": 437,
-  "comparable": 1628,
+  "total_snippets": 2074,
+  "novasharp_only": 438,
+  "comparable": 1636,
   "by_version": {
-    "5.1": 1033,
-    "5.2": 776,
-    "5.3": 1031,
-    "5.4": 1150,
-    "5.5": 1199
+    "5.1": 1041,
+    "5.2": 783,
+    "5.3": 1038,
+    "5.4": 1157,
+    "5.5": 1206
   },
   "snippets": [
     {
@@ -23306,6 +23306,122 @@
         "5.5"
       ],
       "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/PackagePreloadIsInitializedByVersion.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:134",
+      "test": "LoadModuleTUnitTests.PackagePreloadIsInitializedByVersion",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireCachesPreloadResultsAndNestedChains.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:197",
+      "test": "LoadModuleTUnitTests.RequireCachesPreloadResultsAndNestedChains",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequirePreloadReturnsVersionedLoaderData.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:236",
+      "test": "LoadModuleTUnitTests.RequirePreloadReturnsVersionedLoaderData",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequirePreloadUsesRegistryTableInLua52Plus.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:262",
+      "test": "LoadModuleTUnitTests.RequirePreloadUsesRegistryTableInLua52Plus",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireUsesPackagePreloadBeforeScriptLoader.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:157",
+      "test": "LoadModuleTUnitTests.RequireUsesPackagePreloadBeforeScriptLoader",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequirePackageReplacementMatchesReferenceSemantics.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:296",
+      "test": "LoadModuleTUnitTests.RequirePackageReplacementMatchesReferenceSemantics",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireRejectsNonTablePackagePreloadInLua51.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:332",
+      "test": "LoadModuleTUnitTests.RequireRejectsNonTablePackagePreloadInLua51",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
+    },
+    {
+      "path": "LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/LoadModuleTUnitTests.cs:354",
+      "test": "LoadModuleTUnitTests.RequireReportsInvalidPreloadValueAsSearcherError",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
+    },
+    {
+      "path": "SandboxAccessRestrictionTUnitTests/RestrictedModuleRequirePreloadThrowsSandboxViolationException.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Sandbox/SandboxAccessRestrictionTUnitTests.cs:103",
+      "test": "SandboxAccessRestrictionTUnitTests.RestrictedModuleRequirePreloadThrowsSandboxViolationException",
+      "lua_versions": [],
+      "novasharp_only": true,
       "expects_error": false
     }
   ]

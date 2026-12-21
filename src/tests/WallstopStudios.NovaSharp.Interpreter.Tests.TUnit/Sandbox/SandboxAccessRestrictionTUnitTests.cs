@@ -87,6 +87,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
         }
 
         [Test]
+        [AllLuaVersions]
+        public async Task RestrictedModuleRequirePreloadThrowsSandboxViolationException(
+            LuaCompatibilityVersion version
+        )
+        {
+            SandboxOptions sandbox = new SandboxOptions().RestrictModule("preload.restricted");
+            ScriptOptions options = new ScriptOptions { Sandbox = sandbox };
+            Script script = new Script(
+                new ScriptOptions(options) { CompatibilityVersion = version }
+            );
+
+            SandboxViolationException ex = await Assert
+                .That(() =>
+                    script.DoString(
+                        "package.preload['preload.restricted'] = function() return 1 end; return require('preload.restricted')"
+                    )
+                )
+                .Throws<SandboxViolationException>()
+                .ConfigureAwait(false);
+
+            await Assert
+                .That(ex.ViolationType)
+                .IsEqualTo(SandboxViolationType.ModuleAccessDenied)
+                .ConfigureAwait(false);
+            await Assert
+                .That(ex.DeniedAccessName)
+                .IsEqualTo("preload.restricted")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
         [LuaVersionsFrom(LuaCompatibilityVersion.Lua52)]
         public async Task UnrestrictedFunctionExecutesNormally(LuaCompatibilityVersion version)
         {
