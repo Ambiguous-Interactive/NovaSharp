@@ -129,6 +129,11 @@ sampled the old random seed, reflected in the excluded noise column.
   (**3.30x**), `TowerOfHanoi` 2.76 ms vs NLua 0.714 ms (**3.86x**), 160 B/op
   unchanged.
 - `bash ./scripts/dev/pre-commit.sh` — passed.
+- OpenAI review identified an unbounded `stackalloc` in the all-lowercase name
+  normalization fast path; fixed with the same 256-char stack/heap threshold as
+  the general path and added
+  `ModuleRegisterTUnitTests.NormalizeUppercaseRunsHandlesLongLowercaseNames`
+  (passed).
 
 ## Residual
 

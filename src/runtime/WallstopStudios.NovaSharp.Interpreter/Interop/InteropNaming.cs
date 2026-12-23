@@ -24,7 +24,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
 
             if (IsAllLowerAsciiLetters(name))
             {
-                Span<char> upper = stackalloc char[name.Length];
+                int lowerLength = name.Length;
+                Span<char> upper =
+                    lowerLength <= 256 ? stackalloc char[lowerLength] : new char[lowerLength];
                 upper[0] = (char)(name[0] - 0x20);
                 name.AsSpan(1).CopyTo(upper.Slice(1));
                 return new string(upper);

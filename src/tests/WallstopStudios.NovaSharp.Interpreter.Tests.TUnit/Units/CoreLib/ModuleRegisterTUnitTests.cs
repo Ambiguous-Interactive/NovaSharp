@@ -12,6 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
     using WallstopStudios.NovaSharp.Interpreter.CoreLib;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Interop.Attributes;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
@@ -49,6 +50,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             LuaValue tableNamespace = globals.RawGet("table");
             await Assert.That(tableNamespace.Type).IsEqualTo(DataType.Table);
             await Assert.That(tableNamespace.Table.RawGet("move").IsNil).IsTrue();
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task NormalizeUppercaseRunsHandlesLongLowercaseNames()
+        {
+            string input = new('a', 1024);
+
+            string normalized = InteropNaming.NormalizeUppercaseRuns(input);
+
+            await Assert.That(normalized.Length).IsEqualTo(input.Length).ConfigureAwait(false);
+            await Assert.That(normalized[0]).IsEqualTo('A').ConfigureAwait(false);
+            await Assert
+                .That(normalized.Substring(1))
+                .IsEqualTo(input.Substring(1))
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
