@@ -693,15 +693,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Invokes an argument-view callback with a subrange of stack-backed arguments.
+        /// Invokes an argument-view callback with a subrange of stack-backed arguments and writes
+        /// into a caller-initialized result slot.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal LuaValue InvokeArgumentViewStack(
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void InvokeArgumentViewStack(
             ScriptExecutionContext executionContext,
             IList<LuaValue> args,
             int offset,
             int count,
-            bool isMethodCall = false
+            bool isMethodCall,
+            ref LuaValue result
         )
         {
             if (!executionContext.HasProcessor)
@@ -712,70 +714,82 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 );
             }
 
-            if (args == null)
+            ValidateStackRange(args, offset, count);
+
+            this.CheckScriptOwnership(executionContext.Script);
+            if (isMethodCall)
             {
-                throw new ArgumentNullException(nameof(args));
+                isMethodCall = NormalizeMethodCall(
+                    executionContext.Script.Options.ColonOperatorClrCallbackBehaviour,
+                    count,
+                    count > 0 ? args[offset] : LuaValue.Nil,
+                    isMethodCall: true
+                );
             }
 
-            if (offset < 0 || offset > args.Count)
-            {
-                throw new ArgumentOutOfRangeException(nameof(offset));
-            }
-
-            if (count < 0 || count > args.Count - offset)
-            {
-                throw new ArgumentOutOfRangeException(nameof(count));
-            }
-
-            isMethodCall = NormalizeMethodCall(
-                executionContext,
-                count,
-                count > 0 ? args[offset] : LuaValue.Nil,
-                isMethodCall
-            );
             CallbackArgumentsView view = new CallbackArgumentsView(
                 args,
                 offset,
                 count,
-                isMethodCall
+                isMethodCall,
+                skipValidation: true
             );
-            return InvokeArgumentViewCallback(executionContext, in view);
+            result = InvokeArgumentViewCallback(executionContext, in view);
         }
 
         /// <summary>
-        /// Invokes an argument-view callback with a subrange of stack-backed arguments.
+        /// Invokes an argument-view callback with a subrange of stack-backed arguments and writes
+        /// into a caller-initialized result slot.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal LuaValue InvokeArgumentViewStack(
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void InvokeArgumentViewStack(
             Script script,
             IList<LuaValue> args,
             int offset,
             int count,
-            bool isMethodCall = false
+            bool isMethodCall,
+            ref LuaValue result
         )
         {
             if (_argumentViewNoContextCallback == null)
             {
-                return InvokeArgumentViewStack(
+                InvokeArgumentViewStack(
                     script.CreateDynamicExecutionContext(this),
                     args,
                     offset,
                     count,
-                    isMethodCall
+                    isMethodCall,
+                    ref result
                 );
+                return;
             }
 
             ValidateStackRange(args, offset, count);
 
-            isMethodCall = NormalizeMethodCall(
-                script,
+            if (script == null)
+            {
+                throw new ArgumentNullException(nameof(script));
+            }
+
+            this.CheckScriptOwnership(script);
+            if (isMethodCall)
+            {
+                isMethodCall = NormalizeMethodCall(
+                    script.Options.ColonOperatorClrCallbackBehaviour,
+                    count,
+                    count > 0 ? args[offset] : LuaValue.Nil,
+                    isMethodCall: true
+                );
+            }
+
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                args,
+                offset,
                 count,
-                count > 0 ? args[offset] : LuaValue.Nil,
-                isMethodCall
+                isMethodCall,
+                skipValidation: true
             );
-            return _argumentViewNoContextCallback(
-                new CallbackArgumentsView(args, offset, count, isMethodCall)
-            );
+            result = _argumentViewNoContextCallback(in view);
         }
 
         /// <summary>
@@ -1167,6 +1181,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             this.CheckScriptOwnership(script);
 
+            if (!isMethodCall)
+            {
+                return false;
+            }
+
             ColonOperatorBehaviour colon = script.Options.ColonOperatorClrCallbackBehaviour;
 
             return NormalizeMethodCall(colon, count, firstArgument, isMethodCall);
@@ -1197,6 +1216,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return isMethodCall;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ValidateStackRange(IList<LuaValue> args, int offset, int count)
         {
             if (args == null)
@@ -1204,12 +1224,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 throw new ArgumentNullException(nameof(args));
             }
 
-            if (offset < 0 || offset > args.Count)
+            int argumentCount = args.Count;
+            if (offset < 0 || offset > argumentCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(offset));
             }
 
-            if (count < 0 || count > args.Count - offset)
+            if (count < 0 || count > argumentCount - offset)
             {
                 throw new ArgumentOutOfRangeException(nameof(count));
             }

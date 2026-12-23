@@ -18,6 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
@@ -1161,6 +1162,21 @@ return first, second
             await Assert.That(result.Tuple[1].String).IsEqualTo("head").ConfigureAwait(false);
             await Assert.That(result.Tuple[2].String).IsEqualTo("expanded-a").ConfigureAwait(false);
             await Assert.That(result.Tuple[3].String).IsEqualTo("expanded-b").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task YieldPreservesZeroThroughFiveValues(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaFixtureHelper fixture = LuaFixtureHelper.ForCallingTest<CoroutineModuleTUnitTests>();
+
+            LuaValue result = fixture.RunFixture(script);
+            string expected =
+                "true|true,10|true,10,20|true,10,20,30|true,10,20,30,40|"
+                + "true,10,20,30,40,50|true,0:2;1:3;2:4;3:5;4:6;5:7";
+
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

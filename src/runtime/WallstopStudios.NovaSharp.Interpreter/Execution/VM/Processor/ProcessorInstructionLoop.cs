@@ -3732,12 +3732,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (callback.HasArgumentViewNoContextCallback)
                 {
-                    ret = callback.InvokeArgumentViewStack(
+                    callback.InvokeArgumentViewStack(
                         _script,
                         _valueStack,
                         _valueStack.Count - argsCount,
                         argsCount,
-                        isMethodCall: false
+                        isMethodCall: false,
+                        ref ret
                     );
                 }
                 else
@@ -3745,12 +3746,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     ScriptExecutionContext context = new(this, callback, callingSourceRef);
                     if (callback.HasArgumentViewCallback)
                     {
-                        ret = callback.InvokeArgumentViewStack(
+                        callback.InvokeArgumentViewStack(
                             context,
                             _valueStack,
                             _valueStack.Count - argsCount,
                             argsCount,
-                            isMethodCall: false
+                            isMethodCall: false,
+                            ref ret
                         );
                     }
                     else
@@ -3824,12 +3826,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (callback.HasArgumentViewNoContextCallback)
                 {
-                    ret = callback.InvokeArgumentViewStack(
+                    callback.InvokeArgumentViewStack(
                         _script,
                         _valueStack,
                         _valueStack.Count - argsCount,
                         argsCount,
-                        isMethodCall: thisCall
+                        isMethodCall: thisCall,
+                        ref ret
                     );
                 }
                 else
@@ -3837,12 +3840,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     ScriptExecutionContext context = new(this, callback, callingSourceRef);
                     if (callback.HasArgumentViewCallback)
                     {
-                        ret = callback.InvokeArgumentViewStack(
+                        callback.InvokeArgumentViewStack(
                             context,
                             _valueStack,
                             _valueStack.Count - argsCount,
                             argsCount,
-                            isMethodCall: thisCall
+                            isMethodCall: thisCall,
+                            ref ret
                         );
                     }
                     else
@@ -3980,12 +3984,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (callback.HasArgumentViewNoContextCallback)
                     {
-                        ret = callback.InvokeArgumentViewStack(
+                        callback.InvokeArgumentViewStack(
                             _script,
                             _valueStack,
                             _valueStack.Count - argsCount,
                             argsCount,
-                            isMethodCall: thisCall
+                            isMethodCall: thisCall,
+                            ref ret
                         );
                     }
                     else
@@ -3993,12 +3998,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ScriptExecutionContext context = new(this, callback, callingSourceRef);
                         if (callback.HasArgumentViewCallback)
                         {
-                            ret = callback.InvokeArgumentViewStack(
+                            callback.InvokeArgumentViewStack(
                                 context,
                                 _valueStack,
                                 _valueStack.Count - argsCount,
                                 argsCount,
-                                isMethodCall: thisCall
+                                isMethodCall: thisCall,
+                                ref ret
                             );
                         }
                         else
@@ -4947,9 +4953,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             context.ReleaseDeferredValueStackSlots();
             LuaValue[] values = args.GetArray();
-            return callback.HasArgumentViewCallback
-                ? callback.InvokeArgumentViewStack(context, values, 0, values.Length, false)
-                : callback.InvokeLegacy(context, values, false);
+            LuaValue result = default;
+            if (callback.HasArgumentViewCallback)
+            {
+                callback.InvokeArgumentViewStack(
+                    context,
+                    values,
+                    0,
+                    values.Length,
+                    false,
+                    ref result
+                );
+            }
+            else
+            {
+                result = callback.InvokeLegacy(context, values, false);
+            }
+
+            return result;
         }
 
         private static LuaValue InvokeContinuationValue(

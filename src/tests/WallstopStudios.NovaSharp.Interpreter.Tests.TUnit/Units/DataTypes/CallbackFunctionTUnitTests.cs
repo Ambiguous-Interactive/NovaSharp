@@ -255,11 +255,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             );
             List<LuaValue> args = new() { LuaValue.NewNumber(1), LuaValue.NewNumber(2) };
 
+            LuaValue result = default;
             ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
-                function.InvokeArgumentViewStack(context, args, offset, count)
+                function.InvokeArgumentViewStack(context, args, offset, count, false, ref result)
             );
 
             await Assert.That(exception.ParamName).IsEqualTo(paramName).ConfigureAwait(false);
+            await Assert.That(result.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(-1, 1, "offset")]
+        [global::TUnit.Core.Arguments(3, 0, "offset")]
+        [global::TUnit.Core.Arguments(0, -1, "count")]
+        [global::TUnit.Core.Arguments(1, 2, "count")]
+        public async Task InvokeNoContextArgumentViewStackRejectsInvalidRanges(
+            int offset,
+            int count,
+            string paramName
+        )
+        {
+            Script script = new();
+            CallbackFunction function = CallbackFunction.FromArgumentView(
+                (in CallbackArgumentsView _) =>
+                    throw new InvalidOperationException("Callback should not run.")
+            );
+            List<LuaValue> args = new() { LuaValue.NewNumber(1), LuaValue.NewNumber(2) };
+
+            LuaValue result = default;
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                function.InvokeArgumentViewStack(script, args, offset, count, false, ref result)
+            );
+
+            await Assert.That(exception.ParamName).IsEqualTo(paramName).ConfigureAwait(false);
+            await Assert.That(result.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
