@@ -128,6 +128,10 @@ Mono/IL2CPP evidence in #294; the bounded 1 MiB stack tests remain green.
   `ToFirstBlock` marking, `FastStack` validation order and null-input errors,
   zero-symbol `ExecArgs` range validation is preserved, and the
   `ToFirstBlock` `-1` sentinel is documented.
+- Post-work reflection recorded the verified out-of-line slow-helper frame
+  inflation lesson in `.llm/skills/aggressive-inlining/references/REFERENCE.md`
+  (the `PushSlow(LuaValue)` experiment grew dispatch frames by 80 bytes and
+  re-entry stack by 128 B/level until the growth branch stayed inline).
 
 ## Residual
 
