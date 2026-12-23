@@ -134,6 +134,11 @@ sampled the old random seed, reflected in the excluded noise column.
   the general path and added
   `ModuleRegisterTUnitTests.NormalizeUppercaseRunsHandlesLongLowercaseNames`
   (passed).
+- Adversarial review identified missing `FastStackDynamic.RemoveLastDeferred`
+  for the `USE_DYNAMIC_STACKS` profiling build; added the validating delegation
+  and updated `FastStackDynamicTUnitTests.RemoveAndCropPruneTailElements` to use
+  it. The dynamic build still has pre-existing missing `PeekReference`/
+  `ReplaceTop`/`CropAtCountKeepingTop` APIs outside this slice.
 
 ## Residual
 

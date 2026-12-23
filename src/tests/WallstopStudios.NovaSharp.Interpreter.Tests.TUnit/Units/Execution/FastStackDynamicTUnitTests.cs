@@ -72,7 +72,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             stack.Push(3);
             stack.Push(4);
 
-            stack.RemoveLast(2);
+            stack.RemoveLastDeferred(2);
             await Assert.That(stack.Count).IsEqualTo(2).ConfigureAwait(false);
             await Assert.That(stack.Peek()).IsEqualTo(2).ConfigureAwait(false);
 

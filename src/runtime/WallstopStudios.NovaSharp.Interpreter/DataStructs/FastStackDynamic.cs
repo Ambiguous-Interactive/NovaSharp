@@ -170,6 +170,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Removes top elements with the fixed-stack deferred-clear contract. The list-backed
+        /// implementation clears eager slots immediately, so this delegates after validation.
+        /// </summary>
+        public void RemoveLastDeferred(int cnt = 1)
+        {
+            if (cnt <= 0)
+            {
+                return;
+            }
+
+            if (cnt > Count)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(cnt));
+            }
+
+            RemoveLast(cnt);
+        }
+
+        /// <summary>
         /// Indicates whether a crop left dead slots that still hold references. The list-backed
         /// stack clears removed slots eagerly, so it never has a deferred range.
         /// </summary>
