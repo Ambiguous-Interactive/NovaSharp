@@ -63,7 +63,9 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            git fetch origin "$BASE_REF" --depth=1
+            # Fetch full base ancestry so a base branch that advanced past the PR
+            # branch still shares a merge base; a shallow fetch severs that link.
+            git fetch origin "$BASE_REF"
             merge_base="$(git merge-base HEAD "origin/$BASE_REF")"
           else
             merge_base="${BEFORE_SHA:-$(git rev-parse HEAD^)}"

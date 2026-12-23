@@ -102,6 +102,16 @@ local function probeStore()
     return value ~= nil
 end
 
+local function probeAdd()
+    local meta = {
+        __add = function()
+            return "add"
+        end,
+    }
+    local value = setmetatable(host_create(), meta)
+    return value + 1
+end
+
 discard(probeNot())
 local notCheck = host_check()
 
@@ -125,6 +135,9 @@ local swapCheck = host_check()
 
 discard(probeStore())
 local storeCheck = host_check()
+
+discard(probeAdd())
+local addCheck = host_check()
 
 local trackedUpvalue
 local function probeUpvalue()
@@ -225,6 +238,7 @@ print(
     shortCheck,
     swapCheck,
     storeCheck,
+    addCheck,
     upvalueCheck,
     indexCheck,
     constructorCheck,
@@ -246,6 +260,7 @@ return direct
     and shortCheck
     and swapCheck
     and storeCheck
+    and addCheck
     and upvalueCheck
     and indexCheck
     and constructorCheck

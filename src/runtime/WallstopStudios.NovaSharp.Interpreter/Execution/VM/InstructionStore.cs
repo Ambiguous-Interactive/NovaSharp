@@ -13,13 +13,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </summary>
     internal struct InstructionValue
     {
-        private LuaValue _value;
-
-        internal LuaValue Value
-        {
-            readonly get { return _value; }
-            set { _value = value; }
-        }
+        internal LuaValue _value;
     }
 
     /// <summary>
@@ -350,7 +344,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 EnsureValuePage(page);
             }
 
-            _valuePages[page][index & PageMask].Value = value;
+            _valuePages[page][index & PageMask]._value = value;
             _valueCount = index + 1;
             return index;
         }
@@ -377,7 +371,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue GetValueAt(int valueIndex)
         {
-            return _valuePages[valueIndex >> PageShift][valueIndex & PageMask].Value;
+            return _valuePages[valueIndex >> PageShift][valueIndex & PageMask]._value;
+        }
+
+        /// <summary>
+        /// Gets a read-only reference to the value at the specified literal index.
+        /// </summary>
+        /// <remarks>
+        /// Callers must consume the reference before any operation that could append literals
+        /// and reallocate a literal page.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ref readonly LuaValue GetValueReferenceAt(int valueIndex)
+        {
+            return ref _valuePages[valueIndex >> PageShift][valueIndex & PageMask]._value;
         }
 
         /// <summary>
