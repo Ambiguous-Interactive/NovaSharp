@@ -64,7 +64,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Push(T item)
         {
-            EnsureCapacity(_headIdx + 1);
+            int index = _headIdx;
+            if ((uint)index < (uint)_storage.Length)
+            {
+                _storage[index] = item;
+                _headIdx = index + 1;
+                return item;
+            }
+
+            EnsureCapacity(index + 1);
             _storage[_headIdx++] = item;
             return item;
         }
@@ -270,17 +278,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
             {
                 --_headIdx;
                 _storage[_headIdx] = default(T);
+                return;
+            }
+
+            int oldhead = _headIdx;
+            if (cnt > oldhead)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cnt));
+            }
+
+            int newhead = oldhead - cnt;
+            _headIdx = newhead;
+            if (cnt <= 8)
+            {
+                // Tiny removals dominate the VM (binary operands, index base/key pairs).
+                // A short zero-store loop avoids the Array.Clear helper call there.
+                for (int index = newhead; index < oldhead; index++)
+                {
+                    _storage[index] = default(T);
+                }
             }
             else
             {
-                int oldhead = _headIdx;
-                if (cnt > oldhead)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(cnt));
-                }
-
-                _headIdx -= cnt;
-                Array.Clear(_storage, _headIdx, cnt);
+                Array.Clear(_storage, newhead, cnt);
             }
         }
 

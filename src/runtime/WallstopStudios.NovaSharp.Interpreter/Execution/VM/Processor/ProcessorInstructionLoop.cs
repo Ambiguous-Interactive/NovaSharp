@@ -3173,9 +3173,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             // Only frames with to-be-closed locals need block-close bookkeeping. Ordinary
             // functions (the overwhelming majority of calls) must not rent and return pooled
-            // lists, sets, or lock their per-thread pools on every call.
-            SymbolRef[] symbols = i.SymbolList;
+            // lists, sets, or lock their per-thread pools on every call. The compiler stores -1
+            // when the root block declares no to-be-closed variable, so the common path skips
+            // the symbol scan entirely.
             int rootBlockLastIndex = i.NumVal2;
+            if (
+                rootBlockLastIndex < 0
+                && cur.BlocksToClose == null
+                && cur.ToBeClosedIndices == null
+            )
+            {
+                return;
+            }
+
+            SymbolRef[] symbols = i.SymbolList;
             List<SymbolRef> rootClosers = null;
 
             if (symbols != null && symbols.Length > 0 && rootBlockLastIndex >= 0)
@@ -3442,11 +3453,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private void ExecArgs(in Instruction instruction)
         {
+            SymbolRef[] symbols = instruction.SymbolList;
+            if (symbols.Length == 0)
+            {
+                return;
+            }
+
             CallStackItem frame = _executionStack.Peek();
             int numargs = frame.ArgumentCount;
-            SymbolRef[] symbols = instruction.SymbolList;
             ValueSlot[] scope = frame.LocalScope;
 
+            // One plain parameter is by far the most common Lua signature. Reject the varargs
+            // marker and multi-parameter signatures before entering the general binder so the
+            // single-argument fast path keeps a small dispatch frame.
+            if (symbols.Length == 1 && symbols[0].NameValue != WellKnownSymbols.VARARGS)
+            {
+                int slot = symbols[0].IndexValue;
+                if (numargs == 1)
+                {
+                    ref readonly LuaValue singleArgument = ref _valueStack.PeekReference();
+                    if (
+                        singleArgument.Type != DataType.Tuple
+                        && singleArgument.Type != DataType.Void
+                    )
+                    {
+#if DEBUG
+                        System.Diagnostics.Debug.Assert(!symbols[0].IsToBeClosed);
+                        System.Diagnostics.Debug.Assert(
+                            frame.ToBeClosedIndices == null
+                                || !frame.ToBeClosedIndices.Contains(slot)
+                        );
+#endif
+                        scope[slot].Assign(singleArgument);
+                        return;
+                    }
+                }
+                else if (numargs == 0)
+                {
+                    scope[slot].Assign(LuaValue.Nil);
+                    return;
+                }
+            }
+
+            ExecArgsGeneral(frame, in instruction, numargs, scope, symbols);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsGeneral(
+            CallStackItem frame,
+            in Instruction instruction,
+            int numargs,
+            ValueSlot[] scope,
+            SymbolRef[] symbols
+        )
+        {
             // The varargs symbol, when present, is the last parameter. Parameters before it are
             // fixed and map one-to-one onto the leading arguments.
             int lastIndex = symbols.Length - 1;
@@ -3474,63 +3534,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return;
                 }
 
-                if (numargs == 1 && fixedCount == 1)
-                {
-                    ref readonly LuaValue singleArgument = ref _valueStack.PeekReference();
-                    if (
-                        singleArgument.Type != DataType.Tuple
-                        && singleArgument.Type != DataType.Void
+                if (
+                    _valueStack.Peek().Type is not (DataType.Tuple or DataType.Void)
+                    && _valueStack.TryGetSpan(
+                        _valueStack.Count - numargs,
+                        numargs,
+                        out ReadOnlySpan<LuaValue> directArguments
                     )
-                    {
+                )
+                {
+                    int directCopyCount = Math.Min(numargs, fixedCount);
 #if DEBUG
-                        System.Diagnostics.Debug.Assert(!symbols[0].IsToBeClosed);
+                    for (int assertIndex = 0; assertIndex < directCopyCount; assertIndex++)
+                    {
+                        System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
                         System.Diagnostics.Debug.Assert(
                             frame.ToBeClosedIndices == null
-                                || !frame.ToBeClosedIndices.Contains(symbols[0].IndexValue)
+                                || !frame.ToBeClosedIndices.Contains(
+                                    symbols[assertIndex].IndexValue
+                                )
                         );
-#endif
-                        scope[symbols[0].IndexValue].Assign(singleArgument);
-                        return;
                     }
-                }
-            }
-
-            if (
-                !hasVarargs
-                && (
-                    numargs == 0 || _valueStack.Peek().Type is not (DataType.Tuple or DataType.Void)
-                )
-                && _valueStack.TryGetSpan(
-                    _valueStack.Count - numargs,
-                    numargs,
-                    out ReadOnlySpan<LuaValue> directArguments
-                )
-            )
-            {
-                int directCopyCount = Math.Min(numargs, fixedCount);
-#if DEBUG
-                for (int assertIndex = 0; assertIndex < directCopyCount; assertIndex++)
-                {
-                    System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
-                    System.Diagnostics.Debug.Assert(
-                        frame.ToBeClosedIndices == null
-                            || !frame.ToBeClosedIndices.Contains(symbols[assertIndex].IndexValue)
-                    );
-                }
 #endif
-                int copyIndex = 0;
-                for (; copyIndex < directCopyCount; copyIndex++)
-                {
-                    scope[symbols[copyIndex].IndexValue]
-                        .Assign(directArguments[copyIndex].ToScalar());
-                }
+                    int copyIndex = 0;
+                    for (; copyIndex < directCopyCount; copyIndex++)
+                    {
+                        scope[symbols[copyIndex].IndexValue]
+                            .Assign(directArguments[copyIndex].ToScalar());
+                    }
 
-                for (; copyIndex < fixedCount; copyIndex++)
-                {
-                    scope[symbols[copyIndex].IndexValue].Assign(LuaValue.Nil);
-                }
+                    for (; copyIndex < fixedCount; copyIndex++)
+                    {
+                        scope[symbols[copyIndex].IndexValue].Assign(LuaValue.Nil);
+                    }
 
-                return;
+                    return;
+                }
             }
 
             ExecArgsSlow(frame, in instruction, numargs);

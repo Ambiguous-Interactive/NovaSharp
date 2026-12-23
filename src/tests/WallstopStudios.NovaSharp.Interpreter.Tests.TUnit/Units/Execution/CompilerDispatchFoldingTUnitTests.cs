@@ -164,6 +164,34 @@ return b"
 
         [Test]
         [AllLuaVersions]
+        public async Task ArgumentsLoopsTablesAndYieldsMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const string Expected =
+                "1:42|1:7|1:123|4:9:3:x:z|4:4:1:5:nil|4:nil:0:nil:nil|ab|30|30|"
+                + "9|7|12|9|1|20|0|2:1:2|6:1:2:3:4:5:6|2:4:5|0|1:done";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task HotPathFallbacksMatchAcrossDispatchModes(LuaCompatibilityVersion version)
         {
             LuaFixtureHelper fixtures =

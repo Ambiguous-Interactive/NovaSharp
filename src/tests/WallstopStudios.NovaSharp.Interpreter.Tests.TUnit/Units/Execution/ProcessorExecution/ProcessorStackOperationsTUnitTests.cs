@@ -14,6 +14,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class ProcessorStackOperationsTUnitTests
@@ -36,6 +38,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             );
 
             await Assert.That(exception.Message).Contains("CNOT had non-bool arg");
+        }
+
+        [global::TUnit.Core.Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task RootScopeCloseVariablesReleaseOnExit(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<ProcessorStackOperationsTUnitTests>();
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = fixtures.RunFixture(script);
+
+            await Assert
+                .That(result.String)
+                .IsEqualTo("root|nested|root|c,b,a,d,c,b,a,e")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
