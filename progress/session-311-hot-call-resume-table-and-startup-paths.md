@@ -107,8 +107,8 @@ sampled the old random seed, reflected in the excluded noise column.
 
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
 - `./scripts/test/quick.sh --no-build` — 16,252 passed, 0 failed, 0 skipped.
-- Full Lua fixture comparison after adding the fixtures (2,611 total):
-  - Lua 5.1 — 1,139 match / 0 mismatch / 170 both-error; enforce passed.
+- Full Lua fixture comparison after adding the fixtures (2,612 total):
+  - Lua 5.1 — 1,140 match / 0 mismatch / 170 both-error; enforce passed.
   - Lua 5.2 — 937 match / 0 mismatch / 131 both-error; enforce passed.
   - Lua 5.3 — 1,128 match / 0 mismatch / 245 both-error; enforce passed.
   - Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,258 match / 2 known devcontainer
