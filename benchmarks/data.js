@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798016204853,
+  "lastUpdate": 1798047978187,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -15454,6 +15454,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 166.952,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1ccc081a8beb6e1f8097bf424bbbd64262b9ce9c",
+          "message": "perf: streamline comparison and bitwise hot paths (#479)\n\n## Summary\n\nAdvances Phase A5 (#108) and the comparison/bitwise slice of #438 with\ndeterministic instruction-count evidence. No Lua-visible behavior,\nbytecode format, public facade API, or Unity payload dependency changed.\n\n- **Cached profile for ordering comparisons.** `ExecLess`, `ExecLessEq`,\nand `ScriptExecutionContext.CompareLibraryLessThan` pass\n`ScriptOptions.IsFloatOnlyArithmetic` into the built-in comparison\nhelpers, removing per-comparison version resolution and profile checks.\nInteger ordering reads the subtype payload directly; float/non-integer\nordering uses `LuaValue.Number` or\n`LuaNumber.LessThan`/`LessThanOrEqual` without a second version lookup.\n- **Lean bitwise fast paths.** `ExecBitAnd`, `ExecBitOr`, `ExecBitXor`,\n`ExecShiftLeft`, `ExecShiftRight`, and `ExecBitNot` share\n`TryGetBitwiseInteger` (direct number payloads; Lua 5.3-only string\ncoercion) and apply the operator through the inlined enum switch instead\nof the slow-path delegate. Metamethod/error slow paths and stack\nconsumption are unchanged.\n- **Coverage.** Added the five-version hand-authored fixture\n`ComparisonAndBitwiseFastPathsMatchAcrossDispatchModes.lua` and C# test\nacross plain, sandbox-instrumented, and stepping-debugger dispatch loops\n(string/numeric ordering, NaN, integer/float boundaries, ordering and\nbitwise metamethod fallbacks, Lua 5.3 string coercion vs 5.4/5.5\nrejection). Added\n`ScriptOptionsTUnitTests.ChangingCompatibilityVersionUpdatesComparisonProfile`.\n- Updated `PLAN.md`, progress brief\n`progress/session-312-comparison-bitwise-fast-paths.md`, and\nhook-maintained fixture catalog/documentation audit log.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — Release solution build, 0 warnings,\n0 errors.\n- `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0\nerrors.\n- `./scripts/test/quick.sh --full` — 16,258 passed, 0 failed, 0 skipped.\n- Deterministic callgrind, comparison/bitwise probe (Lua 5.4, saved-arm,\nbase `a96d06af`, equal outputs):\n  - Quiet instructions 1,557,163,229 → 1,454,927,064 (**−6.566%**).\n- Comparison method self instructions 132,055,040 → 123,002,880\n(**−6.856%**).\n- Bitwise method self instructions 254,525,565 → 161,341,560\n(**−36.610%**).\n- Deterministic callgrind, four standard scenarios\n(`instruction-deltas.py --enforce`, base `a96d06af`, equal\noutputs/digests): all four **PASS** — `ExecIncr` +0.000% quiet / −0.019%\ntotal, `OneResultCall` +0.001% / +0.022%, `CoroutineResume` +0.000% /\n+0.009%, `TableGetSet` +0.000% / −0.008%; native deltas within the gate.\nArtifact: `artifacts/instruction-deltas-s312.md`.\n- Full Lua fixture comparison after adding the fixture (2,612 total):\n  - Lua 5.1 — 1,140 match / 0 mismatch / 170 both-error; enforce passed.\n  - Lua 5.2 — 939 match / 0 mismatch / 131 both-error; enforce passed.\n  - Lua 5.3 — 1,130 match / 0 mismatch / 245 both-error; enforce passed.\n- Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,260 match / 255 both-error; only\nthe two known devcontainer reference artifacts mismatch\n(`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`,\n`ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`).\n  - Lua 5.5 — 1,313 match / 0 mismatch / 267 both-error; enforce passed.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,074\nsnippets; `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `bash scripts/packaging/build-unity-package.sh` — passed with the\nunchanged four-DLL runtime payload.\n- `python3 scripts/lint/check-vm-hotpath-allocations.py`, `python3\nscripts/lint/check-plan-hygiene.py` — passed.\n- `bash ./scripts/dev/pre-commit.sh` — passed (and pre-push checks\npassed).\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`\n- Additional: `./scripts/build/quick.sh --all`, `./scripts/test/quick.sh\n--full`, `bash ./scripts/dev/pre-commit.sh`, Unity package build, full\nLua comparison 5.1–5.5.\n\n## Checklist\n\n- [x] Updated relevant docs (`PLAN.md`, progress brief; no user docs\nrequired)\n- [x] No helper scripts changed; `scripts/README.md` unchanged\n- [x] Listed exact local verification commands and results\n- [x] PR CI is green (`head=f65faff3`): format-check, lint,\nanalyzer-report, code-coverage, dotnet-tests (ubuntu/windows/macos),\nunity-package, runtime benchmark, benchmark aggregate report, all 15 Lua\ncomparison matrix legs, lua-comparison-report, review/dispatch, and\nCodeRabbit all passed.\n- [x] Benchmark comparison/Lua comparison PR comments reviewed: Lua\ncomparison 15/15 legs reported 0 mismatch / 0 unexpected deltas / 0\nratchet changes; benchmark aggregate reported 0 Phase A0 gate failures;\nCodeRabbit approved with no actionable comments and OpenAI review\nreported 0 findings.\n\nRefs #108, #438.",
+          "timestamp": "2026-12-23T09:40:47-08:00",
+          "tree_id": "521b95de9a41454d304f786f38304f9c86db3eb2",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/1ccc081a8beb6e1f8097bf424bbbd64262b9ce9c"
+        },
+        "date": 1798047977664,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 120.875,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 136.895,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 136.533,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 144.142,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 156.892,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 156.425,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 159.147,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 192.633,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 185.95,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 174.325,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 211.275,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 207.762,
             "unit": "ns",
             "extra": ""
           }
