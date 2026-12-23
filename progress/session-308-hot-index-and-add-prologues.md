@@ -34,6 +34,11 @@ dependency changed.
 - **Small arithmetic fast path inlines.** Marking the pure integer `ExecAdd`
   fast path `AggressiveInlining` removes its per-operation call/frame overhead;
   its number/metamethod fallbacks stay in non-inlined slow helpers.
+- **CI documentation diff base fetch stays unshallowed.** The Tests workflow's
+  "Determine documentation diff base" step shallow-fetched `main`, so a PR
+  branch based on an earlier `main` tip lost the merge base whenever `main`
+  advanced (encountered when dependency PR #472 merged during PR CI). Fetching
+  the full base ref keeps `git merge-base` resolvable.
 - Rejected experiments measured with callgrind on the affected scenarios:
   - `sealed Table` changed hot `as Table` codegen and regressed `TableGetSet`
     (`ExecIndexBasic` +0.8%, `ExecIndexSetBasic` +5.8%); reverted.
