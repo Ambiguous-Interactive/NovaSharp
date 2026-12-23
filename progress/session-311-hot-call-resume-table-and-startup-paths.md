@@ -106,7 +106,7 @@ sampled the old random seed, reflected in the excluded noise column.
 ## Validation
 
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --no-build` — 16,251 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --no-build` — 16,252 passed, 0 failed, 0 skipped.
 - Full Lua fixture comparison after adding the fixtures (2,611 total):
   - Lua 5.1 — 1,139 match / 0 mismatch / 170 both-error; enforce passed.
   - Lua 5.2 — 937 match / 0 mismatch / 131 both-error; enforce passed.
