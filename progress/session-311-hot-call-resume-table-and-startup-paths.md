@@ -107,17 +107,17 @@ sampled the old random seed, reflected in the excluded noise column.
 
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
 - `./scripts/test/quick.sh --no-build` — 16,252 passed, 0 failed, 0 skipped.
-- Full Lua fixture comparison after adding the fixtures (2,612 total):
-  - Lua 5.1 — 1,140 match / 0 mismatch / 170 both-error; enforce passed.
-  - Lua 5.2 — 937 match / 0 mismatch / 131 both-error; enforce passed.
-  - Lua 5.3 — 1,128 match / 0 mismatch / 245 both-error; enforce passed.
-  - Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,258 match / 2 known devcontainer
+- Full Lua fixture comparison after adding the fixtures (2,611 total):
+  - Lua 5.1 — 1,139 match / 0 mismatch / 170 both-error; enforce passed.
+  - Lua 5.2 — 938 match / 0 mismatch / 131 both-error; enforce passed.
+  - Lua 5.3 — 1,129 match / 0 mismatch / 245 both-error; enforce passed.
+  - Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,259 match / 2 known devcontainer
     reference artifacts (`TableLibraryIndexedAccessTUnitTests.OperationsUseVersionedIndexingAndLength`
     and `ValueSlotSemanticsTUnitTests.GenericForClosingValueFollowsLexicalExitOrder`)
     / 255 both-error; ratchet 0 new/changed.
-  - Lua 5.5 — 1,311 match / 0 mismatch / 267 both-error; enforce passed.
-- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,076 snippets
-  (438 NovaSharp-only, 1,638 comparable); `python3 tools/test_lua_fixture_metadata.py`
+  - Lua 5.5 — 1,312 match / 0 mismatch / 267 both-error; enforce passed.
+- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,074 snippets
+  (438 NovaSharp-only, 1,636 comparable); `python3 tools/test_lua_fixture_metadata.py`
   — 3 passed.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `bash scripts/packaging/build-unity-package.sh` — passed with the unchanged
@@ -139,6 +139,10 @@ sampled the old random seed, reflected in the excluded noise column.
   and updated `FastStackDynamicTUnitTests.RemoveAndCropPruneTailElements` to use
   it. The dynamic build still has pre-existing missing `PeekReference`/
   `ReplaceTop`/`CropAtCountKeepingTop` APIs outside this slice.
+- OpenAI review identified `@source`/`@test` tags in the generated coroutine
+  fixture; replaced the inline test snippets with a hand-authored fixture that
+  uses only the three permitted top-level tags and removed the generated `_1`
+  file and manifest entries (focused test 5/5 passed).
 
 ## Residual
 

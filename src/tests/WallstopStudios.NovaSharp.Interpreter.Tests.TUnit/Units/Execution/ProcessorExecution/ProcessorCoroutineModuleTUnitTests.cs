@@ -12,6 +12,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class ProcessorCoroutineModuleTUnitTests
@@ -363,12 +364,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         )
         {
             Script script = new(version, CoreModulePresets.Complete);
-            LuaValue captureSix = script.DoString(
-                "return function() local a, b, c, d, e, f = coroutine.yield('ready') return select('#', a, b, c, d, e, f), a, b, c, d, e, f end"
-            );
-            LuaValue capture = script.DoString(
-                "return function() local a, b, c, d, e, f, g = coroutine.yield('ready') return select('#', a, b, c, d, e, f, g), a, b, c, d, e, f, g end"
-            );
+            LuaValue functions = LuaFixtureHelper
+                .ForCallingTest<ProcessorCoroutineModuleTUnitTests>()
+                .RunFixture(script);
+            LuaValue captureSix = functions.Table.RawGet("six");
+            LuaValue capture = functions.Table.RawGet("seven");
 
             LuaValue sixCoroutine = script.CreateCoroutineValue(captureSix);
             await Assert
