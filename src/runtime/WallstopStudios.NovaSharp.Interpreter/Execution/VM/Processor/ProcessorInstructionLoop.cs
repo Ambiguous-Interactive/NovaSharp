@@ -211,23 +211,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     InstructionStore code = _code;
                     while (true)
                     {
+                        bool switchToInstrumented;
                         try
                         {
                             LuaValue plainResult = RunPlainDispatchLoop(
                                 ref instructionPtr,
                                 code,
-                                out bool switchToInstrumented
+                                out switchToInstrumented
                             );
 
                             if (!switchToInstrumented)
                             {
                                 return plainResult;
                             }
-
-                            // A same-thread host callback attached a debugger. Hand off to the
-                            // instrumented loop at the next instruction with the plain path's
-                            // original budget settings.
-                            return ProcessingLoopAfterDebuggerAttached(instructionPtr, sandbox);
                         }
                         catch (InterpreterException ex)
                         {
@@ -239,6 +235,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ex.Rethrow();
                             throw;
                         }
+
+                        // A same-thread host callback attached a debugger. Hand off outside the
+                        // enclosing try/catch so the instrumented loop owns its own unwind
+                        // handling and does not report the same exception twice. The plain path's
+                        // original budget settings stay in effect.
+                        return ProcessingLoopAfterDebuggerAttached(instructionPtr, sandbox);
                     }
                 }
 

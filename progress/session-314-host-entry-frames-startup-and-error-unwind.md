@@ -59,8 +59,12 @@ dependency changed.
   `CompilerDispatchFoldingTUnitTests/HotHostEntryAndModuleAliases.lua` plus the
   matching test for nested host round-trips, facade error wrapping, module alias
   sets across the name-variant fast path, `AsInteger` conversion edges,
-  negative zero, and cross-script ownership rejection. Corpus metadata
-  validated.
+  negative zero, and cross-script ownership rejection. Added NovaSharp-only
+  fixture `CompilerDispatchFoldingTUnitTests/DebuggerHandoffSignalsSingleRuntimeException.lua`
+  and test pinning a single debugger exception notification when a host callback
+  attaches a debugger before an uncaught runtime error; the handoff call now sits
+  outside the plain loop's catch block so the instrumented loop owns its unwind
+  and does not report the same exception twice. Corpus metadata validated.
 
 ## Deterministic instruction counts
 
@@ -92,8 +96,8 @@ blocked on [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full -c CompilerDispatchFolding` — 115 passed.
-- `./scripts/test/quick.sh --no-build` — 16,273 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full -c CompilerDispatchFolding` — 120 passed.
+- `./scripts/test/quick.sh --no-build` — 16,278 passed, 0 failed, 0 skipped.
 - Full Lua fixture comparisons after the fixture additions:
   - Lua 5.1 — 1,142 match / 0 mismatch / 170 both-error.
   - Lua 5.2 — 941 match / 0 mismatch / 131 both-error.

@@ -974,9 +974,40 @@ return add(2, 3)"
             Assert.Throws<InvalidOperationException>(() => identity.Call(foreignTable));
         }
 
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerHandoffSignalsSingleRuntimeException(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            int attachCount = 0;
+            script.Globals["attach"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    attachCount++;
+                    script.AttachDebugger(debugger);
+                    return LuaValue.Nil;
+                }
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                fixtures.RunFixture(script)
+            );
+
+            await Assert.That(exception.Message).Contains("handoff-failure").ConfigureAwait(false);
+            await Assert.That(attachCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(debugger.RuntimeExceptionSignals).IsEqualTo(1).ConfigureAwait(false);
+        }
+
         private sealed class SteppingDebugger : IDebugger
         {
             public HashSet<int> Visited { get; } = new();
+
+            public int RuntimeExceptionSignals { get; private set; }
 
             public void SetSourceCode(SourceCode sourceCode) { }
 
@@ -1001,7 +1032,11 @@ return add(2, 3)"
             public IReadOnlyList<DynamicExpression> GetWatchItems() =>
                 Array.Empty<DynamicExpression>();
 
-            public bool SignalRuntimeException(ScriptRuntimeException ex) => false;
+            public bool SignalRuntimeException(ScriptRuntimeException ex)
+            {
+                RuntimeExceptionSignals++;
+                return false;
+            }
 
             public void RefreshBreakpoints(IEnumerable<SourceRef> refs) { }
         }
