@@ -867,9 +867,147 @@ return add(2, 3)"
             await Assert.That(result.AsInteger()).IsEqualTo(82L).ConfigureAwait(false);
         }
 
+        [Test]
+        [AllLuaVersions]
+        public async Task HotEntryFrameResetAndErrorUnwindMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const string CommonExpected =
+                "31|false|true|false|handled:deep|false|true|true|5|false|true|false|true";
+            string expected =
+                version == LuaCompatibilityVersion.Lua54 || version == LuaCompatibilityVersion.Lua55
+                    ? CommonExpected + "|true|closed|false|normal,error"
+                    : CommonExpected;
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task HotHostEntryAndModuleAliases(LuaCompatibilityVersion version)
+        {
+            const string Expected =
+                "true|42|false|true|function,function,function,function,function,"
+                + "function,function,function,function,function";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script script = new(version, CoreModulePresets.Complete);
+            List<string> output = new();
+            script.Options.DebugPrint = output.Add;
+
+            script.Globals["host_roundtrip"] = LuaValue.NewCallback(
+                (context, args) =>
+                {
+                    LuaValue innerFunction = args[0];
+                    LuaValue input = args.Count > 1 ? args[1] : LuaValue.Nil;
+                    if (input.Type == DataType.String && input.String == "fail")
+                    {
+                        return context.Call(innerFunction, input);
+                    }
+
+                    return innerFunction.AsFunction().Call(input);
+                }
+            );
+
+            LuaValue result = fixtures.RunFixture(script);
+            LuaFunction innerFacade = script.Globals.Get("host_inner").AsFunction();
+            LuaFunction identity = script.Globals.Get("host_identity").AsFunction();
+
+            await Assert.That(result.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(string.Join("\n", output)).IsEqualTo(Expected).ConfigureAwait(false);
+
+            LuaRuntimeException failure = Assert.Throws<LuaRuntimeException>(() =>
+                innerFacade.Call(LuaValue.FromString("fail"))
+            );
+            await Assert.That(failure.Message).Contains("host boom").ConfigureAwait(false);
+
+            LuaValue integerResult = identity.Call(LuaValue.FromInteger(42));
+            LuaValue floatResult = identity.Call(LuaValue.FromFloat(42.0));
+            LuaValue negativeZeroResult = identity.Call(LuaValue.FromNumber(-0.0));
+
+            await Assert.That(integerResult.AsInteger()).IsEqualTo(42L).ConfigureAwait(false);
+            await Assert.That(floatResult.AsInteger()).IsEqualTo(42L).ConfigureAwait(false);
+            await Assert.That(negativeZeroResult.AsInteger()).IsEqualTo(0L).ConfigureAwait(false);
+
+            LuaValue fractional = identity.Call(LuaValue.FromNumber(42.5));
+            LuaValue text = identity.Call(LuaValue.FromString("42"));
+            Assert.Throws<InvalidOperationException>(() => fractional.AsInteger());
+            Assert.Throws<InvalidOperationException>(() => text.AsInteger());
+
+            Script other = new(version, CoreModulePresets.Complete);
+            LuaValue foreignTable = LuaValue.NewTable(other);
+            Assert.Throws<InvalidOperationException>(() => identity.Call(foreignTable));
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task DebuggerHandoffSignalsSingleRuntimeException(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            Script script = new(version, CoreModulePresets.Complete);
+            SteppingDebugger debugger = new();
+            int attachCount = 0;
+            script.Globals["attach"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    attachCount++;
+                    script.AttachDebugger(debugger);
+                    return LuaValue.Nil;
+                }
+            );
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                fixtures.RunFixture(script)
+            );
+
+            await Assert.That(exception.Message).Contains("handoff-failure").ConfigureAwait(false);
+            await Assert.That(attachCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(debugger.RuntimeExceptionSignals).IsEqualTo(1).ConfigureAwait(false);
+        }
+
         private sealed class SteppingDebugger : IDebugger
         {
             public HashSet<int> Visited { get; } = new();
+
+            public int RuntimeExceptionSignals { get; private set; }
 
             public void SetSourceCode(SourceCode sourceCode) { }
 
@@ -894,7 +1032,11 @@ return add(2, 3)"
             public IReadOnlyList<DynamicExpression> GetWatchItems() =>
                 Array.Empty<DynamicExpression>();
 
-            public bool SignalRuntimeException(ScriptRuntimeException ex) => false;
+            public bool SignalRuntimeException(ScriptRuntimeException ex)
+            {
+                RuntimeExceptionSignals++;
+                return false;
+            }
 
             public void RefreshBreakpoints(IEnumerable<SourceRef> refs) { }
         }

@@ -202,6 +202,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             long instructionLimit = sandbox.MaxInstructions;
             if (instructionLimit == 0 && !HasActiveSandboxInstructionBudget)
             {
+                if (
+                    AutoYieldCounter <= 0
+                    && !sandbox.HasMemoryLimit
+                    && _debug.DebuggerAttached == null
+                )
+                {
+                    InstructionStore code = _code;
+                    while (true)
+                    {
+                        bool switchToInstrumented;
+                        try
+                        {
+                            LuaValue plainResult = RunPlainDispatchLoop(
+                                ref instructionPtr,
+                                code,
+                                out switchToInstrumented
+                            );
+
+                            if (!switchToInstrumented)
+                            {
+                                return plainResult;
+                            }
+                        }
+                        catch (InterpreterException ex)
+                        {
+                            if (HandleInterpreterException(ref instructionPtr, ex))
+                            {
+                                continue;
+                            }
+
+                            ex.Rethrow();
+                            throw;
+                        }
+
+                        // A same-thread host callback attached a debugger. Hand off outside the
+                        // enclosing try/catch so the instrumented loop owns its own unwind
+                        // handling and does not report the same exception twice. The plain path's
+                        // original budget settings stay in effect.
+                        return ProcessingLoopAfterDebuggerAttached(instructionPtr, sandbox);
+                    }
+                }
+
                 return ProcessingLoopCore(
                     instructionPtr,
                     sandbox,
@@ -220,6 +262,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             finally
             {
                 _sandboxInstructionBudget = previousBudget;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue ProcessingLoopAfterDebuggerAttached(
+            int instructionPtr,
+            SandboxOptions sandbox
+        )
+        {
+            long executedInstructions = 0;
+            AllocationTracker allocationTracker = _script.AllocationTracker;
+            InstructionStore code = _code;
+
+            while (true)
+            {
+                try
+                {
+                    return RunInstrumentedDispatchLoop(
+                        ref instructionPtr,
+                        code,
+                        sandbox,
+                        canAutoYield: false,
+                        trackInstructionBudget: false,
+                        hasSandboxInstructionLimit: false,
+                        hasSandboxMemoryLimit: false,
+                        sandboxMaxMemoryBytes: 0,
+                        allocationTracker,
+                        ref executedInstructions
+                    );
+                }
+                catch (InterpreterException ex)
+                {
+                    if (!HandleInterpreterException(ref instructionPtr, ex))
+                    {
+                        ex.Rethrow();
+                        throw;
+                    }
+                }
             }
         }
 
@@ -286,127 +366,137 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             catch (InterpreterException ex)
             {
-                FillDebugData(ex, instructionPtr);
-
-                if (!(ex is ScriptRuntimeException exception))
+                if (HandleInterpreterException(ref instructionPtr, ex))
                 {
-                    ex.Rethrow();
-                    throw;
+                    goto repeat_execution;
                 }
 
-                if (_debug.DebuggerAttached != null)
-                {
-                    ReleaseDeferredValueStackSlots();
-                    if (_debug.DebuggerAttached.SignalRuntimeException(exception))
-                    {
-                        if (instructionPtr >= 0 && instructionPtr < _rootChunk.Code.Count)
-                        {
-                            ListenDebugger(_rootChunk.Code[instructionPtr], instructionPtr);
-                        }
-                    }
-                }
-
-                DecorateNearestErrorHandlerBeforeUnwind(exception, instructionPtr);
-
-                if (ShouldDeferCoroutineClose())
-                {
-                    exception.Rethrow();
-                    throw;
-                }
-
-                LuaCompatibilityVersion errorVersion = LuaVersionDefaults.Resolve(
-                    _script.CompatibilityVersion
-                );
-                ScriptRuntimeException activeException = exception;
-                while (_executionStack.Count > 0)
-                {
-                    if (
-                        _isClosingCoroutine
-                        && _closeUnwindBoundaryDepth >= 0
-                        && _executionStack.Count <= _closeUnwindBoundaryDepth
-                    )
-                    {
-                        break;
-                    }
-
-                    CallStackItem csi = PopToBasePointer();
-                    bool returnedToPool = false;
-
-                    try
-                    {
-                        LuaValue closeError = activeException.GetCaughtErrorObject(errorVersion);
-                        try
-                        {
-                            CloseAllPendingBlocks(
-                                csi,
-                                closeError,
-                                instructionPtr,
-                                decorateCloseErrorsBeforeUnwind: true
-                            );
-                        }
-                        catch (ScriptRuntimeException closeException)
-                        {
-                            activeException = closeException;
-                        }
-
-                        if (csi.ErrorHandler != null)
-                        {
-                            instructionPtr = csi.ReturnAddress;
-
-                            if (csi.ClrFunction != null && !csi.CallInputsConsumed)
-                            {
-                                // CLR frames keep their function and argument inputs on the value
-                                // stack until the callback returns normally. An error handler resumes
-                                // at the call site, so consume those inputs now to mirror that path.
-                                _valueStack.RemoveLastDeferred(csi.ArgumentCount + 1);
-                            }
-
-                            CallbackFunction errorHandler = csi.ErrorHandler;
-                            SourceRef sourceRef = GetCurrentSourceRef(instructionPtr);
-                            CallStackItemFlags returnFlags = csi.Flags;
-                            ReturnCallFrame(csi);
-                            returnedToPool = true;
-
-                            // Use pooled array for error handler invocation
-                            using (
-                                PooledResource<LuaValue[]> pooled = DynValueArrayPool.Get(
-                                    1,
-                                    out LuaValue[] cbargs
-                                )
-                            )
-                            {
-                                cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
-                                ReleaseDeferredValueStackSlots();
-
-                                LuaValue handled = errorHandler.Invoke(
-                                    new ScriptExecutionContext(this, errorHandler, sourceRef),
-                                    cbargs
-                                );
-
-                                _valueStack.Push(AdjustCallResult(handled, returnFlags));
-                            }
-
-                            goto repeat_execution;
-                        }
-
-                        if ((csi.Flags & CallStackItemFlags.EntryPoint) != 0)
-                        {
-                            activeException.Rethrow();
-                            throw;
-                        }
-                    }
-                    finally
-                    {
-                        if (!returnedToPool)
-                        {
-                            ReturnCallFrame(csi);
-                        }
-                    }
-                }
-
-                activeException.Rethrow();
+                ex.Rethrow();
                 throw;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool HandleInterpreterException(ref int instructionPtr, InterpreterException ex)
+        {
+            FillDebugData(ex, instructionPtr);
+
+            if (!(ex is ScriptRuntimeException exception))
+            {
+                return false;
+            }
+
+            if (_debug.DebuggerAttached != null)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (_debug.DebuggerAttached.SignalRuntimeException(exception))
+                {
+                    if (instructionPtr >= 0 && instructionPtr < _rootChunk.Code.Count)
+                    {
+                        ListenDebugger(_rootChunk.Code[instructionPtr], instructionPtr);
+                    }
+                }
+            }
+
+            DecorateNearestErrorHandlerBeforeUnwind(exception, instructionPtr);
+
+            if (ShouldDeferCoroutineClose())
+            {
+                return false;
+            }
+
+            LuaCompatibilityVersion errorVersion = LuaVersionDefaults.Resolve(
+                _script.CompatibilityVersion
+            );
+            ScriptRuntimeException activeException = exception;
+            while (_executionStack.Count > 0)
+            {
+                if (
+                    _isClosingCoroutine
+                    && _closeUnwindBoundaryDepth >= 0
+                    && _executionStack.Count <= _closeUnwindBoundaryDepth
+                )
+                {
+                    break;
+                }
+
+                CallStackItem csi = PopToBasePointer();
+                bool returnedToPool = false;
+
+                try
+                {
+                    LuaValue closeError = activeException.GetCaughtErrorObject(errorVersion);
+                    try
+                    {
+                        CloseAllPendingBlocks(
+                            csi,
+                            closeError,
+                            instructionPtr,
+                            decorateCloseErrorsBeforeUnwind: true
+                        );
+                    }
+                    catch (ScriptRuntimeException closeException)
+                    {
+                        activeException = closeException;
+                    }
+
+                    if (csi.ErrorHandler != null)
+                    {
+                        instructionPtr = csi.ReturnAddress;
+
+                        if (csi.ClrFunction != null && !csi.CallInputsConsumed)
+                        {
+                            // CLR frames keep their function and argument inputs on the value
+                            // stack until the callback returns normally. An error handler resumes
+                            // at the call site, so consume those inputs now to mirror that path.
+                            _valueStack.RemoveLastDeferred(csi.ArgumentCount + 1);
+                        }
+
+                        CallbackFunction errorHandler = csi.ErrorHandler;
+                        SourceRef sourceRef = GetCurrentSourceRef(instructionPtr);
+                        CallStackItemFlags returnFlags = csi.Flags;
+                        ReturnCallFrame(csi);
+                        returnedToPool = true;
+
+                        // Use pooled array for error handler invocation
+                        using (
+                            PooledResource<LuaValue[]> pooled = DynValueArrayPool.Get(
+                                1,
+                                out LuaValue[] cbargs
+                            )
+                        )
+                        {
+                            cbargs[0] = activeException.GetCaughtErrorObject(errorVersion);
+                            ReleaseDeferredValueStackSlots();
+
+                            LuaValue handled = errorHandler.Invoke(
+                                new ScriptExecutionContext(this, errorHandler, sourceRef),
+                                cbargs
+                            );
+
+                            _valueStack.Push(AdjustCallResult(handled, returnFlags));
+                        }
+
+                        return true;
+                    }
+
+                    if ((csi.Flags & CallStackItemFlags.EntryPoint) != 0)
+                    {
+                        activeException.Rethrow();
+                        return false;
+                    }
+                }
+                finally
+                {
+                    if (!returnedToPool)
+                    {
+                        ReturnCallFrame(csi);
+                    }
+                }
+            }
+
+            activeException.Rethrow();
+            return false;
         }
 
         private LuaValue RunPlainDispatchLoop(
@@ -7385,26 +7475,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private void AcquireCallFrameCache()
         {
+            int previous = Interlocked.CompareExchange(
+                ref _callFrameCacheState,
+                CallFrameCacheExecuting,
+                CallFrameCacheIdle
+            );
+
+            // Executing means an unsupported concurrent entry with thread checks disabled; the
+            // cache is already held for execution, so do not wait on it.
+            if (previous == CallFrameCacheTrimming)
+            {
+                AcquireCallFrameCacheWhileTrimming();
+            }
+
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void AcquireCallFrameCacheWhileTrimming()
+        {
             SpinWait spinner = default;
             while (true)
             {
+                spinner.SpinOnce();
                 int previous = Interlocked.CompareExchange(
                     ref _callFrameCacheState,
                     CallFrameCacheExecuting,
                     CallFrameCacheIdle
                 );
 
-                // Executing means an unsupported concurrent entry with thread checks disabled;
-                // the cache is already held for execution, so do not wait on it.
                 if (previous != CallFrameCacheTrimming)
                 {
-                    break;
+                    return;
                 }
-
-                spinner.SpinOnce();
             }
-
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
         }
 
         /// <summary>

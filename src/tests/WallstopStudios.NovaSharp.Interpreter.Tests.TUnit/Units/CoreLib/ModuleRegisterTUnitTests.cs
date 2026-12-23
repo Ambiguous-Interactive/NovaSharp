@@ -559,6 +559,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         }
 
         [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RegisterModuleTypePreservesDigitWordAliases(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.Globals.RegisterModuleType(typeof(VariantProbeModule));
+            Table module = script.Globals.RawGet("variant_probe").Table;
+
+            foreach (
+                string alias in new[]
+                {
+                    "foo2bar",
+                    "Foo2bar",
+                    "Foo2Bar",
+                    "foo2Bar",
+                    "a1b",
+                    "A1b",
+                    "A1B",
+                    "a1B",
+                }
+            )
+            {
+                await Assert.That(module.RawGet(alias).IsFunction).IsTrue().ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
         public async Task RegisterConstantsThrowsWhenTableIsNull()
         {
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
@@ -578,6 +606,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             [NovaSharpModuleMethod(Name = "answer")]
             public const string Answer = "function() return 77 end";
+        }
+
+        [NovaSharpModule(Namespace = "variant_probe")]
+        private static class VariantProbeModule
+        {
+            [NovaSharpModuleMethod(Name = "foo2bar")]
+            public static LuaValue Foo2bar(ScriptExecutionContext context, CallbackArguments args)
+            {
+                return LuaValue.Nil;
+            }
+
+            [NovaSharpModuleMethod(Name = "a1b")]
+            public static LuaValue A1b(ScriptExecutionContext context, CallbackArguments args)
+            {
+                return LuaValue.Nil;
+            }
         }
 
         [NovaSharpModule(Namespace = "argument_view_probe")]

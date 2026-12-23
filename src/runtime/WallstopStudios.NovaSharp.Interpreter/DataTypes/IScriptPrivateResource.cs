@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -29,6 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Gets the single script intrinsically owning a value, including nested tuple members.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static Script GetOwnerScript(this LuaValue value)
         {
             if (value.Type != DataType.Tuple)
@@ -36,6 +38,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return value.ScriptPrivateResource?.OwnerScript;
             }
 
+            return GetTupleOwnerScript(value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Script GetTupleOwnerScript(LuaValue value)
+        {
             LuaValue[] tuple = value.Tuple;
             if (tuple == null)
             {
