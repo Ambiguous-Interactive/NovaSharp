@@ -311,22 +311,27 @@ namespace NovaSharp
         /// </remarks>
         public long AsInteger()
         {
+            if (_type == DataType.Number && _isInteger)
+            {
+                return _numberBits;
+            }
+
+            return AsIntegerSlow();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private long AsIntegerSlow()
+        {
             if (_type == DataType.Number)
             {
                 LuaNumber number = LuaNumber;
-                if (number.IsInteger)
-                {
-                    return number.AsInteger;
-                }
-
                 if (number.TryToInteger(out long integer))
                 {
                     return integer;
                 }
 
                 // Negative zero converts to zero like math.tointeger
-                double floatValue = number.AsFloat;
-                if (floatValue == 0.0)
+                if (number.AsFloat == 0.0)
                 {
                     return 0;
                 }
@@ -2127,6 +2132,7 @@ namespace NovaSharp
         /// <summary>
         /// Validates this value after the target script's facade lifetime was already checked.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue ToDynValueAfterOwnerChecked(Script ownerScript)
         {
             Script intrinsicOwner = this.GetOwnerScript();

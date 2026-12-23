@@ -156,11 +156,11 @@ Found 236 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 78: missing XML docs for `SetErrorValue()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
-  - line 44: missing XML docs for `IsIteratorMetamethodDispatcher`
-  - line 48: missing XML docs for `IsHiddenFromDebugger`
-  - line 67: missing XML docs for `HasErrorHandlerBeforeUnwind`
-  - line 69: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
-  - line 71: missing XML docs for `SetErrorHandlerBeforeUnwind()`
+  - line 45: missing XML docs for `IsIteratorMetamethodDispatcher`
+  - line 49: missing XML docs for `IsHiddenFromDebugger`
+  - line 68: missing XML docs for `HasErrorHandlerBeforeUnwind`
+  - line 70: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
+  - line 72: missing XML docs for `SetErrorHandlerBeforeUnwind()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItemPool.cs
   - line 55: missing XML docs for `ResetLocalScopeRentalCountForTests()`
   - line 60: missing XML docs for `RecordLocalScopeRentalForTests()`
@@ -169,8 +169,8 @@ Found 236 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 556: missing XML docs for `CallLibraryFunction()`
-  - line 596: missing XML docs for `IsOutermostSynchronousEntry`
+  - line 557: missing XML docs for `CallLibraryFunction()`
+  - line 599: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 239: missing XML docs for `EnterProtectedClrCall()`
   - line 244: missing XML docs for `LeaveProtectedClrCall()`
@@ -191,8 +191,8 @@ Found 236 undocumented public/internal type declarations.
   - line 125: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 134: missing XML docs for `Dispose()`
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3408: missing XML docs for `Count`
-  - line 6024: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3496: missing XML docs for `Count`
+  - line 6112: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`

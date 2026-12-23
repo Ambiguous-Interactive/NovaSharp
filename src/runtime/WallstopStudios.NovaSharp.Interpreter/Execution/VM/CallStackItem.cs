@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Debugging;
     using Execution.Scopes;
@@ -161,28 +162,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallInputsConsumed = false;
             ReturnAddress = 0;
             DiscardResult = false;
-            if (LocalScope != null)
+            ValueSlot[] localScope = LocalScope;
+            if (localScope != null)
             {
-                if (LocalScope.Length > CallStackItemPool.MaxRetainedLocalScopeSize)
+                if (localScope.Length > CallStackItemPool.MaxRetainedLocalScopeSize)
                 {
-                    SystemArrayPool<ValueSlot>.Return(LocalScope, clearArray: true);
-                    LocalScope = null;
+                    ReleaseOversizedLocalScope();
                 }
                 else
                 {
                     int clearCount = LocalScopeClearCount;
-                    if (clearCount < 0 || clearCount > LocalScope.Length)
+                    if ((uint)clearCount > (uint)localScope.Length)
                     {
-                        clearCount = LocalScope.Length;
+                        clearCount = localScope.Length;
                     }
 
                     // Retained scopes are at most CallStackItemPool.MaxRetainedLocalScopeSize
                     // slots; larger ones return to the shared pool above with clearArray: true.
                     // A short zero-store loop avoids the Array.Clear call on the return path,
                     // where nearly every function uses only a handful of locals.
-                    for (int i = 0; i < clearCount; i++)
+                    if (clearCount > 0)
                     {
-                        LocalScope[i] = default;
+                        localScope[0] = default;
+                        for (int i = 1; i < clearCount; i++)
+                        {
+                            localScope[i] = default;
+                        }
                     }
                 }
             }
@@ -190,6 +195,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LocalScopeClearCount = -1;
             ClosureScope = null;
             Flags = default;
+            if (BlocksToClose != null || ToBeClosedIndices != null)
+            {
+                ResetCollections();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ReleaseOversizedLocalScope()
+        {
+            SystemArrayPool<ValueSlot>.Return(LocalScope, clearArray: true);
+            LocalScope = null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ResetCollections()
+        {
             if (BlocksToClose != null)
             {
                 // Return all inner lists to their pool first

@@ -752,14 +752,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             bool[] processed = new bool[count];
             bool[] excluded = new bool[count];
             bool[] isCallback = new bool[count];
+            bool[] isArgumentView = new bool[count];
+            bool[] isLegacy = new bool[count];
             string[][] namesByMethod = new string[count][];
             LuaCompatibilityAttribute[] compatibilityByMethod = new LuaCompatibilityAttribute[
                 count
             ];
+            int[] previousWithSameName = new int[count];
+            Dictionary<string, int> latestByName = new Dictionary<string, int>(
+                count,
+                StringComparer.Ordinal
+            );
 
             for (int i = 0; i < count; i++)
             {
                 MethodInfo method = methods[i];
+                previousWithSameName[i] = -1;
                 NovaSharpModuleMethodAttribute attribute = method.IsStatic
                     ? method.GetCustomAttribute<NovaSharpModuleMethodAttribute>()
                     : null;
@@ -771,6 +779,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 isCallback[i] = true;
                 namesByMethod[i] = GetModuleNames(attribute, method.Name);
                 compatibilityByMethod[i] = method.GetCustomAttribute<LuaCompatibilityAttribute>();
+
+                if (latestByName.TryGetValue(method.Name, out int previous))
+                {
+                    previousWithSameName[i] = previous;
+                }
+
+                latestByName[method.Name] = i;
+
+                if (
+                    CallbackFunction.CheckArgumentViewNoContextCallbackSignature(method, true)
+                    || CallbackFunction.CheckArgumentViewCallbackSignature(method, true)
+                )
+                {
+                    isArgumentView[i] = true;
+                }
+                else if (CallbackFunction.CheckLegacyCallbackSignature(method, true))
+                {
+                    isLegacy[i] = true;
+                }
             }
 
             for (int i = 0; i < count; i++)
@@ -784,40 +811,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 string[] names = namesByMethod[i];
                 LuaCompatibilityAttribute compatibility = compatibilityByMethod[i];
                 int argumentViewCount = 0;
+                int bucketHead = latestByName[method.Name];
 
-                for (int j = i; j < count; j++)
+                for (int j = bucketHead; j >= 0; j = previousWithSameName[j])
                 {
                     if (
                         processed[j]
-                        || !IsSameBuiltInCallbackGroup(
-                            methods[j],
-                            j,
-                            method.Name,
-                            names,
-                            compatibility,
-                            isCallback,
-                            namesByMethod,
-                            compatibilityByMethod
-                        )
+                        || !HaveSameNames(names, namesByMethod[j])
+                        || !HaveSameCompatibility(compatibility, compatibilityByMethod[j])
                     )
                     {
                         continue;
                     }
 
                     processed[j] = true;
-                    MethodInfo candidate = methods[j];
-                    if (
-                        CallbackFunction.CheckArgumentViewNoContextCallbackSignature(
-                            candidate,
-                            true
-                        ) || CallbackFunction.CheckArgumentViewCallbackSignature(candidate, true)
-                    )
+                    if (isArgumentView[j])
                     {
                         argumentViewCount++;
-                        continue;
                     }
-
-                    if (CallbackFunction.CheckLegacyCallbackSignature(candidate, true))
+                    else if (isLegacy[j])
                     {
                         excluded[j] = true;
                     }
@@ -838,23 +850,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
                 if (argumentViewCount == 0)
                 {
-                    for (int j = i; j < count; j++)
+                    for (int j = bucketHead; j >= 0; j = previousWithSameName[j])
                     {
                         if (
-                            IsSameBuiltInCallbackGroup(
-                                methods[j],
-                                j,
-                                method.Name,
-                                names,
-                                compatibility,
-                                isCallback,
-                                namesByMethod,
-                                compatibilityByMethod
-                            ) && CallbackFunction.CheckLegacyCallbackSignature(methods[j], true)
+                            !HaveSameNames(names, namesByMethod[j])
+                            || !HaveSameCompatibility(compatibility, compatibilityByMethod[j])
                         )
                         {
-                            excluded[j] = false;
+                            continue;
                         }
+
+                        excluded[j] = false;
                     }
                 }
             }
@@ -883,29 +889,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
             selectedNames = selectedNameTable;
             return selected;
-        }
-
-        private static bool IsSameBuiltInCallbackGroup(
-            MethodInfo candidate,
-            int candidateIndex,
-            string methodName,
-            string[] names,
-            LuaCompatibilityAttribute compatibility,
-            bool[] isCallback,
-            string[][] namesByMethod,
-            LuaCompatibilityAttribute[] compatibilityByMethod
-        )
-        {
-            if (
-                !isCallback[candidateIndex]
-                || candidate.Name != methodName
-                || !HaveSameNames(names, namesByMethod[candidateIndex])
-            )
-            {
-                return false;
-            }
-
-            return HaveSameCompatibility(compatibility, compatibilityByMethod[candidateIndex]);
         }
 
         private static bool HaveSameNames(string[] left, string[] right)
@@ -1146,6 +1129,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
         private static string[] GetModuleNameVariants(string explicitName, string memberName)
         {
+            if (IsLowercaseFirstVariantOfMember(explicitName, memberName))
+            {
+                return new[] { explicitName, memberName };
+            }
+
             string[] buffer = new string[8];
             int count = 0;
             AddNameVariant(buffer, ref count, explicitName);
@@ -1195,6 +1183,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             string[] result = new string[count];
             Array.Copy(buffer, result, count);
             return result;
+        }
+
+        private static bool IsLowercaseFirstVariantOfMember(string explicitName, string memberName)
+        {
+            if (
+                string.IsNullOrEmpty(explicitName)
+                || string.IsNullOrEmpty(memberName)
+                || explicitName.Length != memberName.Length
+            )
+            {
+                return false;
+            }
+
+            char firstExplicit = explicitName[0];
+            if (
+                (uint)(firstExplicit - 'a') > ('z' - 'a')
+                || memberName[0] != (char)(firstExplicit - 0x20)
+            )
+            {
+                return false;
+            }
+
+            for (int i = 1; i < explicitName.Length; i++)
+            {
+                char ch = explicitName[i];
+                if (ch != memberName[i] || ((uint)(ch - 'a') > ('z' - 'a') && (uint)(ch - '0') > 9))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

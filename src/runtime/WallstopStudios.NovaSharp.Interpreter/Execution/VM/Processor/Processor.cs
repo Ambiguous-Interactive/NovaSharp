@@ -388,17 +388,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.CallChunkCore(entryPointAddress, closureScope, hasFunction, function);
             }
 
-            bool isOutermostEntry = SynchronousEntryDepth == 0;
-            EnterSynchronousEntry();
+            bool isOutermostEntry = EnterSynchronousEntry();
             bool entered = false;
             try
             {
                 EnterProcessor(ref entered);
                 ThrowPendingResumeAbort();
 
-                IDisposable stopwatch = _script.PerformanceStats.StartStopwatch(
-                    Diagnostics.PerformanceCounter.Execution
-                );
+                IDisposable stopwatch = _script.PerformanceStats.Enabled
+                    ? _script.PerformanceStats.StartStopwatch(
+                        Diagnostics.PerformanceCounter.Execution
+                    )
+                    : null;
 
                 bool previousCanYield = _canYield;
                 _canYield = false;
@@ -575,7 +576,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// C-stack ceiling so deep callback re-entry raises a catchable Lua error instead of
         /// exhausting the host stack.
         /// </summary>
-        private static void EnterSynchronousEntry()
+        private static bool EnterSynchronousEntry()
         {
             int limit = ErrorHandlerSlotInUse
                 ? MaxSynchronousEntryDepth + ErrorHandlerCallbackReserve
@@ -585,7 +586,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw ScriptRuntimeException.CStackOverflow();
             }
 
+            bool isOutermost = SynchronousEntryDepth == 0;
             SynchronousEntryDepth++;
+            return isOutermost;
         }
 
         private static void LeaveSynchronousEntry()
@@ -634,17 +637,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return active.CallCore(function, args, callingSource, reuseInstructionBudget);
             }
 
-            bool isOutermostEntry = SynchronousEntryDepth == 0;
-            EnterSynchronousEntry();
+            bool isOutermostEntry = EnterSynchronousEntry();
             bool entered = false;
             try
             {
                 EnterProcessor(ref entered);
                 ThrowPendingResumeAbort();
 
-                IDisposable stopwatch = _script.PerformanceStats.StartStopwatch(
-                    Diagnostics.PerformanceCounter.Execution
-                );
+                IDisposable stopwatch = _script.PerformanceStats.Enabled
+                    ? _script.PerformanceStats.StartStopwatch(
+                        Diagnostics.PerformanceCounter.Execution
+                    )
+                    : null;
 
                 bool previousCanYield = _canYield;
                 _canYield = false;
@@ -938,7 +942,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     // Release the whole dead region once per outermost execution so references
                     // cannot outlive the host call.
                     _valueStack.ClearDeadRange();
-                    if (_valueStack.Count == 0)
+                    if (_valueStack.Count == 0 && _borrowedTupleBuffers != null)
                     {
                         ClearBorrowedTupleBuffers();
                     }
@@ -1017,7 +1021,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (_callFrameCacheHolds == 0)
                     {
-                        AcquireCallFrameCache();
+                        AcquireCallFrameCache(threadId);
                     }
 
                     _callFrameCacheHolds += 1;
