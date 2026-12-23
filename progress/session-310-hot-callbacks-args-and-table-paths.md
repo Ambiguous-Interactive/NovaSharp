@@ -59,24 +59,26 @@ changed.
 
 ## Deterministic instruction counts
 
-Saved-arm callgrind run (`python3 scripts/benchmarks/instruction-deltas.py --arms /tmp/opencode/ic-arms-s310 --work-dir /tmp/opencode/ic-profiles-s310-final3 --output /tmp/opencode/instruction-deltas-s310-final3.md --runs 4 --candidate-runs 1 --enforce`;
+Saved-arm callgrind run (`python3 scripts/benchmarks/instruction-deltas.py --arms /tmp/opencode/ic-arms-s310 --work-dir /tmp/opencode/ic-profiles-s310-final4 --output /tmp/opencode/instruction-deltas-s310-final4.md --runs 4 --candidate-runs 1 --enforce`;
 four baseline runs and one candidate run per scenario, identical output digests,
 base `a36a65e0`):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 8,268,780 | 8,183,648 | **−1.030%** | −0.985% | +0.200% | 0.0000% | 0.0315% | 0.059% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 13,350,195 | 12,774,675 | **−4.311%** | −4.230% | +0.663% | 0.0000% | 0.0002% | 0.003% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 12,647,244 | 12,190,280 | **−3.613%** | −3.482% | +0.066% | 0.0000% | 0.0370% | 0.445% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 25,827,548 | 25,666,579 | **−0.623%** | −0.618% | −0.153% | 0.0000% | 0.0007% | 0.013% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 8,268,780 | 8,183,968 | **−1.026%** | −1.054% | −0.002% | 0.0000% | 0.0000% | 0.060% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 13,347,182 | 12,808,449 | **−4.036%** | −3.963% | +0.285% | 0.0000% | 0.0016% | 0.043% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 12,647,244 | 12,190,280 | **−3.613%** | −3.507% | −0.344% | 0.0000% | 0.0009% | 0.039% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 25,826,278 | 25,665,309 | **−0.623%** | −0.617% | −0.102% | 0.0000% | 0.0181% | 0.021% | equal | **IMPROVEMENT** |
 
 All four scenarios passed the quiet, total, native, and output-digest gates.
-`CallValues(LuaValue, LuaValue)` dropped 176,128 instructions, `ExecArgs` dropped
-172,072, `ExecBeginFn` dropped 225,344, and the coroutine callback/yield path
-dropped `CallbackArgumentsView` 594,065 plus `InvokeArgumentViewStack` 491,640 and
-`YieldRequest.Load` 176,171. `TableGetSet` traded `TrySetExistingIntegerValue`'s
-1,523,712 self instructions into `ExecIndexSetBasic` for a net reduction, and
-`RunPlainDispatchLoop` dropped across ExecIncr/OneResultCall/TableGetSet.
+`CallValues(LuaValue, LuaValue)` dropped 176,128 instructions, `ExecBeginFn` dropped
+225,344, and `ExecArgs` dropped 131,112 in `OneResultCall`. The coroutine callback
+path dropped `CallbackArgumentsView` 594,065 and the old
+`InvokeArgumentViewStack` 491,640, while `ResumeCoroutine` traded 327,759 into
+`CompleteResume` and `YieldRequest.Load` moved its indexed fallback out of line.
+`TableGetSet` traded `TrySetExistingIntegerValue`'s 1,523,712 self instructions into
+`ExecIndexSetBasic` for a net reduction, and `RunPlainDispatchLoop` dropped across
+ExecIncr/OneResultCall/TableGetSet.
 
 ## Unity re-entry stack check
 
@@ -96,11 +98,11 @@ Mono/IL2CPP evidence in #294; the bounded 1 MiB stack tests remain green.
 ## Validation
 
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,231 passed, 0 failed, 0 skipped.
-- Focused suites: `ProcessorStackOperations` (26/26),
-  `CompilerDispatchFolding` (90/90), `CoroutineModule` (441/441),
-  `CallbackFunction` (25/25), `CallbackArguments` (69/69), `TableStorage` (76/76),
-  `TableLibrary` (23/23).
+- `./scripts/test/quick.sh --full` — 16,238 passed, 0 failed, 0 skipped.
+- Focused suites: `ProcessorStackOperations` (27/27),
+  `CompilerDispatchFolding` (90/90), `BuildTimeScopeFrame` (6/6),
+  `CoroutineModule` (441/441), `CallbackFunction` (30/30),
+  `CallbackArguments` (69/69), `TableStorage` (76/76), `TableLibrary` (23/23).
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,074 snippets
   (438 NovaSharp-only, 1,636 comparable); `python3 tools/test_lua_fixture_metadata.py`
   — 3 passed.
@@ -119,8 +121,13 @@ Mono/IL2CPP evidence in #294; the bounded 1 MiB stack tests remain green.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py`,
   `python3 scripts/lint/check-plan-hygiene.py` — clean.
 - `bash ./scripts/dev/pre-commit.sh` — passed.
-- Independent adversarial review: pending/final in this session (addressed any
-  findings before commit).
+- Independent adversarial review found no runtime correctness or semantic
+  regressions; its test/robustness findings were addressed before commit:
+  fixtures print their summaries for the reference-comparison harness, the
+  Lua 5.4 fixture uses `5.4+`, targeted tests cover `BeginFn` `-1` cleanup and
+  `ToFirstBlock` marking, `FastStack` validation order and null-input errors,
+  zero-symbol `ExecArgs` range validation is preserved, and the
+  `ToFirstBlock` `-1` sentinel is documented.
 
 ## Residual
 

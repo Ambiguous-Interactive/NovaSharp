@@ -57,7 +57,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
-        public async Task ExecBeginFnClearsExistingScopeTracking()
+        [global::TUnit.Core.Arguments(0)]
+        [global::TUnit.Core.Arguments(-1)]
+        public async Task ExecBeginFnClearsExistingScopeTracking(int rootBlockLastIndex)
         {
             Script script = new();
             Processor processor = script.GetMainProcessorForTests();
@@ -75,15 +77,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             Instruction instruction = new Instruction(SourceRef.GetClrLocation())
             {
                 NumVal = 1,
-                NumVal2 = 0,
+                NumVal2 = rootBlockLastIndex,
                 SymbolList = new[] { SymbolRef.Local("tmp", 0) },
             };
 
             processor.ExecBeginFnForTests(instruction);
 
-            await Assert.That(frame.BlocksToClose).IsNull();
-            await Assert.That(frame.ToBeClosedIndices).IsNull();
-            await Assert.That(frame.LocalScope).IsNotNull();
+            await Assert.That(frame.BlocksToClose).IsNull().ConfigureAwait(false);
+            await Assert.That(frame.ToBeClosedIndices).IsNull().ConfigureAwait(false);
+            await Assert.That(frame.LocalScope).IsNotNull().ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

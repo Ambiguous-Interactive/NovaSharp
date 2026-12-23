@@ -115,4 +115,6 @@ for _ = 1, 6 do
 end
 addResult(table.concat(yields, "|"))
 
-return table.concat(results, "|")
+local result = table.concat(results, "|")
+print(result)
+return result

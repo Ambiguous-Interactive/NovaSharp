@@ -8,6 +8,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
@@ -289,6 +290,82 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             await Assert.That(exception.ParamName).IsEqualTo(paramName).ConfigureAwait(false);
             await Assert.That(result.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(-1, 1, "offset")]
+        [global::TUnit.Core.Arguments(3, 0, "offset")]
+        [global::TUnit.Core.Arguments(0, -1, "count")]
+        [global::TUnit.Core.Arguments(1, 2, "count")]
+        public async Task InvokeFastStackArgumentViewRejectsInvalidRanges(
+            int offset,
+            int count,
+            string paramName
+        )
+        {
+            Script script = new();
+            ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
+            CallbackFunction function = CallbackFunction.FromArgumentView(
+                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                    throw new InvalidOperationException("Callback should not run.")
+            );
+            FastStack<LuaValue> args = new(2);
+            args.Push(LuaValue.NewNumber(1));
+            args.Push(LuaValue.NewNumber(2));
+
+            LuaValue result = default;
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                function.InvokeArgumentViewStack(context, args, offset, count, false, ref result)
+            );
+
+            await Assert.That(exception.ParamName).IsEqualTo(paramName).ConfigureAwait(false);
+            await Assert.That(result.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task InvokeFastStackArgumentViewRejectsNullInputs()
+        {
+            Script script = new();
+            ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
+            CallbackFunction contextFunction = CallbackFunction.FromArgumentView(
+                (ScriptExecutionContext _, in CallbackArgumentsView _) => LuaValue.Nil
+            );
+            CallbackFunction noContextFunction = CallbackFunction.FromArgumentView(
+                (in CallbackArgumentsView _) => LuaValue.Nil
+            );
+            FastStack<LuaValue> args = new(1);
+            LuaValue result = default;
+
+            ArgumentNullException nullArgs = Assert.Throws<ArgumentNullException>(() =>
+                contextFunction.InvokeArgumentViewStack(
+                    context,
+                    (FastStack<LuaValue>)null,
+                    0,
+                    0,
+                    false,
+                    ref result
+                )
+            );
+            ArgumentNullException nullContextScript = Assert.Throws<ArgumentNullException>(() =>
+                contextFunction.InvokeArgumentViewStack((Script)null, args, 0, 0, false, ref result)
+            );
+            ArgumentNullException nullScript = Assert.Throws<ArgumentNullException>(() =>
+                noContextFunction.InvokeArgumentViewStack(
+                    (Script)null,
+                    args,
+                    0,
+                    0,
+                    false,
+                    ref result
+                )
+            );
+
+            await Assert.That(nullArgs.ParamName).IsEqualTo("args").ConfigureAwait(false);
+            await Assert
+                .That(nullContextScript.ParamName)
+                .IsEqualTo("script")
+                .ConfigureAwait(false);
+            await Assert.That(nullScript.ParamName).IsEqualTo("script").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

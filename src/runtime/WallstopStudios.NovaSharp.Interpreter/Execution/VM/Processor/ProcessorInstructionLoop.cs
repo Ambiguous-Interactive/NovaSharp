@@ -3453,14 +3453,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private void ExecArgs(in Instruction instruction)
         {
+            CallStackItem frame = _executionStack.Peek();
+            int numargs = frame.ArgumentCount;
             SymbolRef[] symbols = instruction.SymbolList;
             if (symbols.Length == 0)
             {
+                if (
+                    numargs > 0
+                    && !_valueStack.TryGetSpan(_valueStack.Count - numargs, numargs, out _)
+                )
+                {
+                    throw new InternalErrorException("Invalid function argument stack range");
+                }
+
                 return;
             }
 
-            CallStackItem frame = _executionStack.Peek();
-            int numargs = frame.ArgumentCount;
             ValueSlot[] scope = frame.LocalScope;
 
             // One plain parameter is by far the most common Lua signature. Reject the varargs

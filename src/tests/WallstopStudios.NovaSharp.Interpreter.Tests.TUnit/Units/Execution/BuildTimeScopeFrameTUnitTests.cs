@@ -55,6 +55,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task GetRuntimeFrameDataMarksRootClosePresence()
+        {
+            BuildTimeScopeFrame plain = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
+            plain.ResolveLRefs();
+
+            RuntimeScopeFrame plainFrame = plain.GetRuntimeFrameData();
+
+            await Assert.That(plainFrame.ToFirstBlock).IsEqualTo(-1).ConfigureAwait(false);
+
+            BuildTimeScopeFrame closing = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);
+            closing.DefineLocal("resource", SymbolRefAttributes.ToBeClosed);
+            closing.ResolveLRefs();
+
+            RuntimeScopeFrame closingFrame = closing.GetRuntimeFrameData();
+
+            await Assert.That(closingFrame.ToFirstBlock).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task TryDefineLocalRenamesExistingSymbols()
         {
             BuildTimeScopeFrame frame = new(hasVarArgs: false, LuaCompatibilityVersion.Lua54);

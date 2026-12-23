@@ -1,4 +1,4 @@
--- @lua-versions: 5.4, 5.5
+-- @lua-versions: 5.4+
 -- @novasharp-only: false
 -- @expects-error: false
 
@@ -34,4 +34,6 @@ local function tailScoped()
 end
 
 local results = { rootScoped(), nestedOnly(), tailScoped() }
-return table.concat(results, "|") .. "|" .. table.concat(log, ",")
+local summary = table.concat(results, "|") .. "|" .. table.concat(log, ",")
+print(summary)
+return summary

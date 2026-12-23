@@ -752,6 +752,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             ref LuaValue result
         )
         {
+            ValidateStackRange(args, offset, count);
+
+            if (script == null)
+            {
+                throw new ArgumentNullException(nameof(script));
+            }
+
             if (_argumentViewNoContextCallback == null)
             {
                 InvokeArgumentViewStack(
@@ -763,13 +770,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     ref result
                 );
                 return;
-            }
-
-            ValidateStackRange(args, offset, count);
-
-            if (script == null)
-            {
-                throw new ArgumentNullException(nameof(script));
             }
 
             this.CheckScriptOwnership(script);
@@ -859,6 +859,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             ref LuaValue result
         )
         {
+            ValidateStackRange(args, offset, count);
+
+            if (script == null)
+            {
+                throw new ArgumentNullException(nameof(script));
+            }
+
             if (_argumentViewNoContextCallback == null)
             {
                 InvokeArgumentViewStack(
@@ -870,13 +877,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     ref result
                 );
                 return;
-            }
-
-            ValidateStackRange(args, offset, count);
-
-            if (script == null)
-            {
-                throw new ArgumentNullException(nameof(script));
             }
 
             this.CheckScriptOwnership(script);
