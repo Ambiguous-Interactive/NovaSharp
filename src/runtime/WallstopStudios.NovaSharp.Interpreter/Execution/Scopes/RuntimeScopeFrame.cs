@@ -24,6 +24,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
 
         /// <summary>
         /// Gets the slot index where the first block begins; used to trim locals when unwinding.
+        /// A value of <c>-1</c> marks a frame whose root block has no to-be-closed variables, so
+        /// the VM skips root close-variable scanning on entry.
         /// </summary>
         public int ToFirstBlock { get; internal set; }
 

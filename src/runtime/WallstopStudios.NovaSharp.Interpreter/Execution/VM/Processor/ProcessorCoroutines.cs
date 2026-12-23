@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -441,43 +442,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 _state = CoroutineState.Running;
                 executionStarted = true;
-                LuaValue retVal = ProcessingLoop(entrypoint);
-
-                if (retVal.Type == DataType.YieldRequest)
-                {
-                    if (retVal.YieldRequest.Forced)
-                    {
-                        _state = CoroutineState.ForceSuspended;
-                        ReleaseUnreferencedBorrowedTuples();
-                        return retVal;
-                    }
-                    else
-                    {
-                        _state = CoroutineState.Suspended;
-                        _lastCloseError = LuaValue.Nil;
-                        _lastCloseFailed = false;
-                        YieldRequest request = retVal.YieldRequest;
-                        LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
-                        if (ReferenceEquals(request, _yieldRequest))
-                        {
-                            request.ReleaseConsumedValues();
-                        }
-
-                        // Release resume-argument values that the coroutine consumed before
-                        // suspending; buffers still referenced by the value stack are kept.
-                        ReleaseUnreferencedBorrowedTuples();
-                        return tuple;
-                    }
-                }
-                else
-                {
-                    _state = CoroutineState.Dead;
-                    _lastCloseError = LuaValue.Nil;
-                    _lastCloseFailed = false;
-                    LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
-                    ReleaseBorrowedTuplesOnDeath();
-                    return result;
-                }
+                return CompleteResume(ProcessingLoop(entrypoint));
             }
             catch (ScriptRuntimeException ex)
             {
@@ -503,65 +468,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             catch (CoroutineSelfCloseException selfCloseException)
                 when (selfCloseException.AbortResume)
             {
-                _pendingResumeAbort = null;
-                LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                    _script.CompatibilityVersion
-                );
-                ScriptRuntimeException pendingError = selfCloseException.PendingError;
-                bool failed = pendingError != null || selfCloseException.CloseError != null;
-                LuaValue closeError =
-                    selfCloseException.CloseError != null
-                        ? selfCloseException.CloseError.GetCaughtErrorObject(version)
-                        : LuaValue.Nil;
-                closeError = CopyBorrowedTupleIfNeeded(closeError);
-
-                _isClosingCoroutine = true;
-                bool previousAbortingToResume = _abortingToResume;
-                _abortingToResume = true;
-                _abortResetDuringUnwind = false;
-                bool unwindFailed;
-                LuaValue unwindError;
-                try
-                {
-                    unwindFailed = UnwindFramesForClose(closeError, out unwindError);
-                }
-                finally
-                {
-                    _abortingToResume = previousAbortingToResume;
-                    _isClosingCoroutine = false;
-                }
-
-                if (_abortResetDuringUnwind)
-                {
-                    _abortResetDuringUnwind = false;
-                    pendingError = null;
-                    closeError = unwindFailed ? unwindError : LuaValue.Nil;
-                    failed = unwindFailed;
-                }
-                else if (unwindFailed)
-                {
-                    closeError = unwindError;
-                    failed = true;
-                }
-
-                _state = CoroutineState.Dead;
-                _lastCloseError = closeError;
-                _lastCloseFailed = failed;
-                ReleaseBorrowedTuplesOnDeath();
-
-                if (failed)
-                {
-                    ScriptRuntimeException resumeError = pendingError;
-                    if (resumeError == null)
-                    {
-                        resumeError = new ScriptRuntimeException(closeError.ToPrintString(version));
-                        resumeError.SetErrorValue(closeError);
-                    }
-
-                    throw resumeError;
-                }
-
-                return LuaValue.Void;
+                return CompleteSelfClosingResume(selfCloseException);
             }
             catch (Exception) when (entered)
             {
@@ -607,6 +514,106 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     LeaveSynchronousEntry();
                 }
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CompleteResume(LuaValue retVal)
+        {
+            if (retVal.Type == DataType.YieldRequest)
+            {
+                if (retVal.YieldRequest.Forced)
+                {
+                    _state = CoroutineState.ForceSuspended;
+                    ReleaseUnreferencedBorrowedTuples();
+                    return retVal;
+                }
+
+                _state = CoroutineState.Suspended;
+                _lastCloseError = LuaValue.Nil;
+                _lastCloseFailed = false;
+                YieldRequest request = retVal.YieldRequest;
+                LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
+                if (ReferenceEquals(request, _yieldRequest))
+                {
+                    request.ReleaseConsumedValues();
+                }
+
+                // Release resume-argument values that the coroutine consumed before
+                // suspending; buffers still referenced by the value stack are kept.
+                ReleaseUnreferencedBorrowedTuples();
+                return tuple;
+            }
+
+            _state = CoroutineState.Dead;
+            _lastCloseError = LuaValue.Nil;
+            _lastCloseFailed = false;
+            LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
+            ReleaseBorrowedTuplesOnDeath();
+            return result;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CompleteSelfClosingResume(CoroutineSelfCloseException selfCloseException)
+        {
+            _pendingResumeAbort = null;
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                _script.CompatibilityVersion
+            );
+            ScriptRuntimeException pendingError = selfCloseException.PendingError;
+            bool failed = pendingError != null || selfCloseException.CloseError != null;
+            LuaValue closeError =
+                selfCloseException.CloseError != null
+                    ? selfCloseException.CloseError.GetCaughtErrorObject(version)
+                    : LuaValue.Nil;
+            closeError = CopyBorrowedTupleIfNeeded(closeError);
+
+            _isClosingCoroutine = true;
+            bool previousAbortingToResume = _abortingToResume;
+            _abortingToResume = true;
+            _abortResetDuringUnwind = false;
+            bool unwindFailed;
+            LuaValue unwindError;
+            try
+            {
+                unwindFailed = UnwindFramesForClose(closeError, out unwindError);
+            }
+            finally
+            {
+                _abortingToResume = previousAbortingToResume;
+                _isClosingCoroutine = false;
+            }
+
+            if (_abortResetDuringUnwind)
+            {
+                _abortResetDuringUnwind = false;
+                pendingError = null;
+                closeError = unwindFailed ? unwindError : LuaValue.Nil;
+                failed = unwindFailed;
+            }
+            else if (unwindFailed)
+            {
+                closeError = unwindError;
+                failed = true;
+            }
+
+            _state = CoroutineState.Dead;
+            _lastCloseError = closeError;
+            _lastCloseFailed = failed;
+            ReleaseBorrowedTuplesOnDeath();
+
+            if (failed)
+            {
+                ScriptRuntimeException resumeError = pendingError;
+                if (resumeError == null)
+                {
+                    resumeError = new ScriptRuntimeException(closeError.ToPrintString(version));
+                    resumeError.SetErrorValue(closeError);
+                }
+
+                throw resumeError;
+            }
+
+            return LuaValue.Void;
         }
 
         /// <summary>

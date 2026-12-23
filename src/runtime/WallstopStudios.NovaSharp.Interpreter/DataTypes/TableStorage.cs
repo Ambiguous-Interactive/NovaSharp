@@ -190,6 +190,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return false;
             }
 
+            return TryGetIntInHash(key, out value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryGetIntInHash(int key, out LuaValue value)
+        {
             int node = FindInt(key);
             if (node >= 0)
             {
@@ -286,6 +292,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return replaced;
             }
 
+            return SetIntNewOrHash(key, value, out previous);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool SetIntNewOrHash(int key, LuaValue value, out LuaValue previous)
+        {
             int node = FindInt(key);
             if (node >= 0)
             {
@@ -331,6 +343,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return true;
             }
 
+            return TrySetIntExistingInHash(key, value, out previous);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TrySetIntExistingInHash(int key, LuaValue value, out LuaValue previous)
+        {
             int node = FindInt(key);
             if (node >= 0)
             {

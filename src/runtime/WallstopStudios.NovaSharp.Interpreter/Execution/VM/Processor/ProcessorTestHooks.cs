@@ -170,6 +170,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Executes the ARGS opcode implementation for tests.
+        /// </summary>
+        internal void ExecArgsForTests(Instruction instruction)
+        {
+            ExecArgs(in instruction);
+        }
+
+        /// <summary>
         /// Executes the BEGINFN opcode implementation for tests.
         /// </summary>
         internal void ExecBeginFnForTests(Instruction instruction)

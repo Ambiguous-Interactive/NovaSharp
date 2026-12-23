@@ -14,6 +14,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution.Scopes;
     using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
+    using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class ProcessorStackOperationsTUnitTests
@@ -39,7 +41,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
-        public async Task ExecBeginFnClearsExistingScopeTracking()
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task RootScopeCloseVariablesReleaseOnExit(LuaCompatibilityVersion version)
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<ProcessorStackOperationsTUnitTests>();
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = fixtures.RunFixture(script);
+
+            await Assert
+                .That(result.String)
+                .IsEqualTo("root|nested|root|c,b,a,d,c,b,a,e")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(0)]
+        [global::TUnit.Core.Arguments(-1)]
+        public async Task ExecBeginFnClearsExistingScopeTracking(int rootBlockLastIndex)
         {
             Script script = new();
             Processor processor = script.GetMainProcessorForTests();
@@ -57,15 +77,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             Instruction instruction = new Instruction(SourceRef.GetClrLocation())
             {
                 NumVal = 1,
-                NumVal2 = 0,
+                NumVal2 = rootBlockLastIndex,
                 SymbolList = new[] { SymbolRef.Local("tmp", 0) },
             };
 
             processor.ExecBeginFnForTests(instruction);
 
-            await Assert.That(frame.BlocksToClose).IsNull();
-            await Assert.That(frame.ToBeClosedIndices).IsNull();
-            await Assert.That(frame.LocalScope).IsNotNull();
+            await Assert.That(frame.BlocksToClose).IsNull().ConfigureAwait(false);
+            await Assert.That(frame.ToBeClosedIndices).IsNull().ConfigureAwait(false);
+            await Assert.That(frame.LocalScope).IsNotNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ExecArgsRejectsNegativeArgumentCountForZeroParameters()
+        {
+            Script script = new();
+            Processor processor = script.GetMainProcessorForTests();
+            processor.ClearCallStackForTests();
+
+            CallStackItem frame = new()
+            {
+                ArgumentCount = -1,
+                LocalScope = Array.Empty<ValueSlot>(),
+                ClosureScope = new ClosureContext(),
+            };
+            processor.PushCallStackFrameForTests(frame);
+
+            Instruction instruction = new(SourceRef.GetClrLocation())
+            {
+                SymbolList = Array.Empty<SymbolRef>(),
+            };
+
+            InternalErrorException exception = ExpectException<InternalErrorException>(() =>
+                processor.ExecArgsForTests(instruction)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .Contains("Invalid function argument stack range")
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

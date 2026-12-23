@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
+    using System.Runtime.CompilerServices;
     using System.Runtime.InteropServices;
     using global::NovaSharp;
 
@@ -54,22 +55,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             int count = args.Count;
             _count = count;
 
-            if (args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
+            if (!args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
             {
-                _arg0 = count > 0 ? span[0] : default;
-                _arg1 = count > 1 ? span[1] : default;
-                _arg2 = count > 2 ? span[2] : default;
-                _arg3 = count > 3 ? span[3] : default;
-                if (count > 4)
-                {
-                    LuaValue[] returnValues = new LuaValue[count];
-                    span.CopyTo(returnValues);
-                    _returnValues = returnValues;
-                }
-
-                return LuaValue.NewYieldRequest(this);
+                return LoadFromIndexedArguments(in args, count);
             }
 
+            _arg0 = count > 0 ? span[0] : default;
+            _arg1 = count > 1 ? span[1] : default;
+            _arg2 = count > 2 ? span[2] : default;
+            _arg3 = count > 3 ? span[3] : default;
+            if (count > 4)
+            {
+                LuaValue[] returnValues = new LuaValue[count];
+                span.CopyTo(returnValues);
+                _returnValues = returnValues;
+            }
+
+            return LuaValue.NewYieldRequest(this);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue LoadFromIndexedArguments(in CallbackArgumentsView args, int count)
+        {
             _arg0 = count > 0 ? args[0] : default;
             _arg1 = count > 1 ? args[1] : default;
             _arg2 = count > 2 ? args[2] : default;

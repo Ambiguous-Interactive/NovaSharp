@@ -527,19 +527,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Updates an existing non-nil integer-keyed table entry on the VM's raw-write fast path.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TrySetExistingIntegerValue(int key, LuaValue value)
         {
-            bool valueNeedsOwnershipCheck = NeedsOwnershipCheck(value);
-            if (valueNeedsOwnershipCheck && !HasExistingIntEntry(key))
+            if (NeedsOwnershipCheck(value))
+            {
+                return TrySetExistingIntegerValueChecked(key, value);
+            }
+
+            return TrySetExistingIntegerValueCore(key, value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TrySetExistingIntegerValueChecked(int key, LuaValue value)
+        {
+            if (!HasExistingIntEntry(key))
             {
                 return false;
             }
 
-            if (valueNeedsOwnershipCheck)
-            {
-                this.CheckScriptOwnership(value);
-            }
+            this.CheckScriptOwnership(value);
+            return TrySetExistingIntegerValueCore(key, value);
+        }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TrySetExistingIntegerValueCore(int key, LuaValue value)
+        {
             if (_storage.TrySetIntExisting(key, value, out LuaValue previous))
             {
                 if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)

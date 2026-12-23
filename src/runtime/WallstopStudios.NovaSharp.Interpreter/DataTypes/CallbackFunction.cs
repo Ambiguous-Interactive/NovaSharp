@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System.Runtime.CompilerServices;
     using System.Threading;
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Options;
 
@@ -751,6 +752,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             ref LuaValue result
         )
         {
+            ValidateStackRange(args, offset, count);
+
+            if (script == null)
+            {
+                throw new ArgumentNullException(nameof(script));
+            }
+
             if (_argumentViewNoContextCallback == null)
             {
                 InvokeArgumentViewStack(
@@ -762,13 +770,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     ref result
                 );
                 return;
-            }
-
-            ValidateStackRange(args, offset, count);
-
-            if (script == null)
-            {
-                throw new ArgumentNullException(nameof(script));
             }
 
             this.CheckScriptOwnership(script);
@@ -789,6 +790,120 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 isMethodCall,
                 skipValidation: true
             );
+            result = _argumentViewNoContextCallback(in view);
+        }
+
+        /// <summary>
+        /// Invokes a stack-backed argument-view callback without copying the arguments into a
+        /// boxed list view. The VM value stack exposes a contiguous span on its hot path.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void InvokeArgumentViewStack(
+            ScriptExecutionContext executionContext,
+            FastStack<LuaValue> args,
+            int offset,
+            int count,
+            bool isMethodCall,
+            ref LuaValue result
+        )
+        {
+            if (!executionContext.HasProcessor)
+            {
+                throw new ArgumentException(
+                    "An execution context bound to a running processor is required.",
+                    nameof(executionContext)
+                );
+            }
+
+            ValidateStackRange(args, offset, count);
+
+            this.CheckScriptOwnership(executionContext.Script);
+            if (isMethodCall)
+            {
+                isMethodCall = NormalizeMethodCall(
+                    executionContext.Script.Options.ColonOperatorClrCallbackBehaviour,
+                    count,
+                    count > 0 ? args[offset] : LuaValue.Nil,
+                    isMethodCall: true
+                );
+            }
+
+            if (!args.TryGetSpan(offset, count, out ReadOnlySpan<LuaValue> span))
+            {
+                InvokeArgumentViewStack(
+                    executionContext,
+                    (IList<LuaValue>)args,
+                    offset,
+                    count,
+                    isMethodCall,
+                    ref result
+                );
+                return;
+            }
+
+            CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
+            result = InvokeArgumentViewCallback(executionContext, in view);
+        }
+
+        /// <summary>
+        /// Invokes a stack-backed argument-view callback without copying the arguments into a
+        /// boxed list view. The VM value stack exposes a contiguous span on its hot path.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void InvokeArgumentViewStack(
+            Script script,
+            FastStack<LuaValue> args,
+            int offset,
+            int count,
+            bool isMethodCall,
+            ref LuaValue result
+        )
+        {
+            ValidateStackRange(args, offset, count);
+
+            if (script == null)
+            {
+                throw new ArgumentNullException(nameof(script));
+            }
+
+            if (_argumentViewNoContextCallback == null)
+            {
+                InvokeArgumentViewStack(
+                    script.CreateDynamicExecutionContext(this),
+                    args,
+                    offset,
+                    count,
+                    isMethodCall,
+                    ref result
+                );
+                return;
+            }
+
+            this.CheckScriptOwnership(script);
+            if (isMethodCall)
+            {
+                isMethodCall = NormalizeMethodCall(
+                    script.Options.ColonOperatorClrCallbackBehaviour,
+                    count,
+                    count > 0 ? args[offset] : LuaValue.Nil,
+                    isMethodCall: true
+                );
+            }
+
+            if (!args.TryGetSpan(offset, count, out ReadOnlySpan<LuaValue> span))
+            {
+                InvokeArgumentViewStack(
+                    script,
+                    (IList<LuaValue>)args,
+                    offset,
+                    count,
+                    isMethodCall,
+                    ref result
+                );
+                return;
+            }
+
+            CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
             result = _argumentViewNoContextCallback(in view);
         }
 
@@ -1224,7 +1339,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 throw new ArgumentNullException(nameof(args));
             }
 
-            int argumentCount = args.Count;
+            ValidateStackRange(args.Count, offset, count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ValidateStackRange(FastStack<LuaValue> args, int offset, int count)
+        {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
+            ValidateStackRange(args.Count, offset, count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ValidateStackRange(int argumentCount, int offset, int count)
+        {
             if (offset < 0 || offset > argumentCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(offset));

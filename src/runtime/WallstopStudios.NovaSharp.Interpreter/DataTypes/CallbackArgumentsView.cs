@@ -217,22 +217,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Initializes a new argument view from contiguous backing storage.
         /// </summary>
         public CallbackArgumentsView(ReadOnlySpan<LuaValue> args, bool isMethodCall)
-            : this(
-                args,
-                null,
-                null,
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                SourceSpan,
-                0,
-                args.Length,
-                isMethodCall
-            ) { }
+        {
+            _span = args;
+            _list = null;
+            _callbackArguments = null;
+            _arg0 = default;
+            _arg1 = default;
+            _arg2 = default;
+            _arg3 = default;
+            _arg4 = default;
+            _arg5 = default;
+            _arg6 = default;
+            _source = SourceSpan;
+            _offset = 0;
+            _storedCount = args.Length;
+            _isMethodCall = isMethodCall;
+
+            if (args.Length <= 0)
+            {
+                _count = 0;
+                _lastIsTuple = false;
+            }
+            else
+            {
+                LuaValue last = args[args.Length - 1];
+                _count = ComputeExpandedCount(last, args.Length, out _lastIsTuple);
+            }
+        }
 
         /// <summary>
         /// Initializes a new argument view from list backing storage.

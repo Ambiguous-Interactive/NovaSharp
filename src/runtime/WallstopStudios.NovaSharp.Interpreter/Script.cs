@@ -3126,21 +3126,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
             {
                 return ExecuteLuaFunctionWithoutArguments(function);
             }
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(this);
-            }
 
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback)
-                );
-            }
-
-            return CallNonFunction(function);
+            return CallNonLuaFunction(function);
         }
 
         /// <summary>
@@ -3157,24 +3144,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(arg);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(this, arg);
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg);
+                return CallNonLuaFunction(function, arg);
             }
 
             try
@@ -3204,25 +3176,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg1);
             this.CheckScriptOwnership(arg2);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2);
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg1,
-                    arg2
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg1, arg2);
+                return CallNonLuaFunction(function, arg1, arg2);
             }
 
             try
@@ -3254,26 +3210,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg2);
             this.CheckScriptOwnership(arg3);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2, arg3);
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg1,
-                    arg2,
-                    arg3
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg1, arg2, arg3);
+                return CallNonLuaFunction(function, arg1, arg2, arg3);
             }
 
             try
@@ -3313,27 +3252,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg3);
             this.CheckScriptOwnership(arg4);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2, arg3, arg4);
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg1, arg2, arg3, arg4);
+                return CallNonLuaFunction(function, arg1, arg2, arg3, arg4);
             }
 
             try
@@ -3376,35 +3297,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg4);
             this.CheckScriptOwnership(arg5);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(
-                    this,
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4,
-                    arg5
-                );
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4,
-                    arg5
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5);
+                return CallNonLuaFunction(function, arg1, arg2, arg3, arg4, arg5);
             }
 
             try
@@ -3450,37 +3345,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg5);
             this.CheckScriptOwnership(arg6);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(
-                    this,
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4,
-                    arg5,
-                    arg6
-                );
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4,
-                    arg5,
-                    arg6
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6);
+                return CallNonLuaFunction(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
             try
@@ -3529,39 +3396,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg6);
             this.CheckScriptOwnership(arg7);
 
-            if (function.Type == DataType.ClrFunction && function.Callback.HasArgumentViewCallback)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeArgumentViewFixed(
-                    this,
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4,
-                    arg5,
-                    arg6,
-                    arg7
-                );
-            }
-
-            if (function.Type == DataType.ClrFunction)
-            {
-                ReleaseDeferredValueStackSlots();
-                return function.Callback.InvokeLegacyFixed(
-                    CreateDynamicExecutionContext(function.Callback),
-                    arg1,
-                    arg2,
-                    arg3,
-                    arg4,
-                    arg5,
-                    arg6,
-                    arg7
-                );
-            }
-
             if (function.Type != DataType.Function)
             {
-                return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+                return CallNonLuaFunction(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
             try
@@ -3982,6 +3819,244 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(LuaValue function)
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(this);
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback)
+                );
+            }
+
+            return CallNonFunction(function);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(LuaValue function, LuaValue arg)
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(this, arg);
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg
+                );
+            }
+
+            return CallNonFunction(function, arg);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(LuaValue function, LuaValue arg1, LuaValue arg2)
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2);
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg1,
+                    arg2
+                );
+            }
+
+            return CallNonFunction(function, arg1, arg2);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(
+            LuaValue function,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3
+        )
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2, arg3);
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg1,
+                    arg2,
+                    arg3
+                );
+            }
+
+            return CallNonFunction(function, arg1, arg2, arg3);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(
+            LuaValue function,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3,
+            LuaValue arg4
+        )
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(this, arg1, arg2, arg3, arg4);
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4
+                );
+            }
+
+            return CallNonFunction(function, arg1, arg2, arg3, arg4);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(
+            LuaValue function,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3,
+            LuaValue arg4,
+            LuaValue arg5
+        )
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(
+                        this,
+                        arg1,
+                        arg2,
+                        arg3,
+                        arg4,
+                        arg5
+                    );
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    arg5
+                );
+            }
+
+            return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(
+            LuaValue function,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3,
+            LuaValue arg4,
+            LuaValue arg5,
+            LuaValue arg6
+        )
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(
+                        this,
+                        arg1,
+                        arg2,
+                        arg3,
+                        arg4,
+                        arg5,
+                        arg6
+                    );
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    arg5,
+                    arg6
+                );
+            }
+
+            return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallNonLuaFunction(
+            LuaValue function,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3,
+            LuaValue arg4,
+            LuaValue arg5,
+            LuaValue arg6,
+            LuaValue arg7
+        )
+        {
+            if (function.Type == DataType.ClrFunction)
+            {
+                ReleaseDeferredValueStackSlots();
+                if (function.Callback.HasArgumentViewCallback)
+                {
+                    return function.Callback.InvokeArgumentViewFixed(
+                        this,
+                        arg1,
+                        arg2,
+                        arg3,
+                        arg4,
+                        arg5,
+                        arg6,
+                        arg7
+                    );
+                }
+
+                return function.Callback.InvokeLegacyFixed(
+                    CreateDynamicExecutionContext(function.Callback),
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    arg5,
+                    arg6,
+                    arg7
+                );
+            }
+
+            return CallNonFunction(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+        }
+
         private LuaValue CallNonFunction(LuaValue function)
         {
             LuaValue metafunction = GetCallableMetamethodOrThrow(function);

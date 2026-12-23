@@ -77,7 +77,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
                 throw new InternalErrorException("Misaligned scope frames/blocks!");
             }
 
-            _scopeFrame.ToFirstBlock = _scopeTreeRoot.ScopeBlock.To;
+            _scopeFrame.ToFirstBlock =
+                _scopeTreeRoot.ScopeBlock.ToBeClosed.Length == 0
+                    ? -1
+                    : _scopeTreeRoot.ScopeBlock.To;
 
             return _scopeFrame;
         }
