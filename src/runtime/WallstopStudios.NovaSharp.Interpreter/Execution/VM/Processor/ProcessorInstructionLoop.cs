@@ -5543,26 +5543,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        private enum BitwiseOperation : byte
+        {
+            And,
+            Or,
+            Xor,
+            ShiftLeft,
+            ShiftRight,
+        }
+
         private int ExecBitAnd(in Instruction i, int instructionPtr)
         {
-            return ExecBitwiseBinary(Metamethods.Band, (x, y) => x & y, instructionPtr);
+            return ExecBitwiseBinary(
+                Metamethods.Band,
+                static (x, y) => x & y,
+                BitwiseOperation.And,
+                instructionPtr
+            );
         }
 
         private int ExecBitOr(in Instruction i, int instructionPtr)
         {
-            return ExecBitwiseBinary(Metamethods.Bor, (x, y) => x | y, instructionPtr);
+            return ExecBitwiseBinary(
+                Metamethods.Bor,
+                static (x, y) => x | y,
+                BitwiseOperation.Or,
+                instructionPtr
+            );
         }
 
         private int ExecBitXor(in Instruction i, int instructionPtr)
         {
-            return ExecBitwiseBinary(Metamethods.Bxor, (x, y) => x ^ y, instructionPtr);
+            return ExecBitwiseBinary(
+                Metamethods.Bxor,
+                static (x, y) => x ^ y,
+                BitwiseOperation.Xor,
+                instructionPtr
+            );
         }
 
         private int ExecShiftLeft(in Instruction i, int instructionPtr)
         {
             return ExecBitwiseBinary(
                 Metamethods.Shl,
-                (x, y) => LuaIntegerHelper.ShiftLeft(x, y),
+                static (x, y) => LuaIntegerHelper.ShiftLeft(x, y),
+                BitwiseOperation.ShiftLeft,
                 instructionPtr
             );
         }
@@ -5571,7 +5596,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             return ExecBitwiseBinary(
                 Metamethods.Shr,
-                (x, y) => LuaIntegerHelper.ShiftRight(x, y),
+                static (x, y) => LuaIntegerHelper.ShiftRight(x, y),
+                BitwiseOperation.ShiftRight,
                 instructionPtr
             );
         }
@@ -5579,17 +5605,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecBitNot(in Instruction i, int instructionPtr)
         {
             ref LuaValue value = ref _valueStack.PeekReference();
-            if (value.Type is not (DataType.Tuple or DataType.Void))
+            if (TryGetBitwiseInteger(in value, out long operand))
             {
-                LuaNumber? number = GetBitwiseNumber(in value);
-                if (
-                    number.HasValue
-                    && LuaIntegerHelper.TryGetInteger(number.Value, out long operand)
-                )
-                {
-                    _valueStack.ReplaceTop(LuaValue.NewInteger(~operand));
-                    return instructionPtr;
-                }
+                _valueStack.ReplaceTop(LuaValue.NewInteger(~operand));
+                return instructionPtr;
             }
 
             return ExecBitNotSlow(instructionPtr);
@@ -5615,32 +5634,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw CreateBitwiseError(value, number.HasValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecBitwiseBinary(
             string metamethodName,
             Func<long, long, long> operation,
+            BitwiseOperation kind,
             int instructionPtr
         )
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
             if (
-                left.Type is not (DataType.Tuple or DataType.Void)
-                && right.Type is not (DataType.Tuple or DataType.Void)
+                TryGetBitwiseInteger(in left, out long leftOperand)
+                && TryGetBitwiseInteger(in right, out long rightOperand)
             )
             {
-                LuaNumber? leftNumber = GetBitwiseNumber(in left);
-                LuaNumber? rightNumber = GetBitwiseNumber(in right);
-                if (
-                    leftNumber.HasValue
-                    && rightNumber.HasValue
-                    && LuaIntegerHelper.TryGetInteger(leftNumber.Value, out long leftOperand)
-                    && LuaIntegerHelper.TryGetInteger(rightNumber.Value, out long rightOperand)
-                )
+                long result;
+                switch (kind)
                 {
-                    left = LuaValue.NewInteger(operation(leftOperand, rightOperand));
-                    _valueStack.RemoveLastDeferred(1);
-                    return instructionPtr;
+                    case BitwiseOperation.And:
+                        result = leftOperand & rightOperand;
+                        break;
+                    case BitwiseOperation.Or:
+                        result = leftOperand | rightOperand;
+                        break;
+                    case BitwiseOperation.Xor:
+                        result = leftOperand ^ rightOperand;
+                        break;
+                    case BitwiseOperation.ShiftLeft:
+                        result = LuaIntegerHelper.ShiftLeft(leftOperand, rightOperand);
+                        break;
+                    default:
+                        result = LuaIntegerHelper.ShiftRight(leftOperand, rightOperand);
+                        break;
                 }
+
+                left = LuaValue.NewInteger(result);
+                _valueStack.RemoveLastDeferred(1);
+                return instructionPtr;
             }
 
             return ExecBitwiseBinarySlow(metamethodName, operation, instructionPtr);
@@ -5680,6 +5711,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 leftNumber.HasValue ? right : left,
                 leftNumber.HasValue && rightNumber.HasValue
             );
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryGetBitwiseInteger(in LuaValue value, out long operand)
+        {
+            if (value.Type == DataType.Number)
+            {
+                return LuaIntegerHelper.TryGetInteger(value.LuaNumber, out operand);
+            }
+
+            // Only Lua 5.3 coerces strings in the bitwise opcodes.
+            if (
+                value.Type == DataType.String
+                && _script.CompatibilityVersion == LuaCompatibilityVersion.Lua53
+            )
+            {
+                LuaNumber? parsed = ParseBitwiseNumeral(value.String);
+                if (parsed.HasValue)
+                {
+                    return LuaIntegerHelper.TryGetInteger(parsed.Value, out operand);
+                }
+            }
+
+            operand = 0;
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -5761,23 +5817,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             throw ScriptRuntimeException.ArithmeticOnNonNumber(r);
-        }
-
-        /// <summary>
-        /// Gets whether both operands carry the integer subtype and the profile keeps integers
-        /// as integers. Lua 5.1/5.2 project integer storage into doubles for every arithmetic
-        /// and comparison operation, so their integer fast paths must stay disabled.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool UsesIntegerArithmetic(
-            in LuaValue left,
-            in LuaValue right,
-            LuaCompatibilityVersion version
-        )
-        {
-            return left.IsInteger
-                && right.IsInteger
-                && !LuaNumber.UsesFloatOnlyProfile(LuaVersionDefaults.Resolve(version));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -5949,7 +5988,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && TryCompareBuiltInLessThan(
                     in left,
                     in right,
-                    _script.CompatibilityVersion,
+                    _script.Options.IsFloatOnlyArithmetic,
                     out bool less
                 )
             )
@@ -5970,7 +6009,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 TryCompareBuiltInLessThan(
                     in left,
                     in right,
-                    _script.CompatibilityVersion,
+                    _script.Options.IsFloatOnlyArithmetic,
                     out bool less
                 )
             )
@@ -5985,21 +6024,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal static bool TryCompareBuiltInLessThan(
             in LuaValue left,
             in LuaValue right,
-            LuaCompatibilityVersion version,
+            bool floatOnlyProfile,
             out bool less
         )
         {
-            LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(version);
-
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                if (UsesIntegerArithmetic(in left, in right, resolvedVersion))
+                if (!floatOnlyProfile && left.IsInteger && right.IsInteger)
                 {
                     less = left.IntegerPayload < right.IntegerPayload;
                     return true;
                 }
 
-                less = LuaNumber.LessThan(left.LuaNumber, right.LuaNumber, resolvedVersion);
+                less = floatOnlyProfile
+                    ? left.Number < right.Number
+                    : LuaNumber.LessThan(left.LuaNumber, right.LuaNumber);
                 return true;
             }
 
@@ -6023,7 +6062,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && TryCompareBuiltInLessThanOrEqual(
                     in left,
                     in right,
-                    _script.CompatibilityVersion,
+                    _script.Options.IsFloatOnlyArithmetic,
                     out bool lessOrEqual
                 )
             )
@@ -6044,7 +6083,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 TryCompareBuiltInLessThanOrEqual(
                     in left,
                     in right,
-                    _script.CompatibilityVersion,
+                    _script.Options.IsFloatOnlyArithmetic,
                     out bool lessOrEqual
                 )
             )
@@ -6059,25 +6098,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static bool TryCompareBuiltInLessThanOrEqual(
             in LuaValue left,
             in LuaValue right,
-            LuaCompatibilityVersion version,
+            bool floatOnlyProfile,
             out bool lessOrEqual
         )
         {
-            LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(version);
-
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                if (UsesIntegerArithmetic(in left, in right, resolvedVersion))
+                if (!floatOnlyProfile && left.IsInteger && right.IsInteger)
                 {
                     lessOrEqual = left.IntegerPayload <= right.IntegerPayload;
                 }
                 else
                 {
-                    lessOrEqual = LuaNumber.LessThanOrEqual(
-                        left.LuaNumber,
-                        right.LuaNumber,
-                        resolvedVersion
-                    );
+                    lessOrEqual = floatOnlyProfile
+                        ? left.Number <= right.Number
+                        : LuaNumber.LessThanOrEqual(left.LuaNumber, right.LuaNumber);
                 }
 
                 return true;

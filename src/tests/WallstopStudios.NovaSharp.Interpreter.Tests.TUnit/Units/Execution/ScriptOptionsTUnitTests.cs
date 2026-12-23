@@ -112,6 +112,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(after.AsInteger()).IsEqualTo(3).ConfigureAwait(false);
         }
 
+        [Test]
+        public async Task ChangingCompatibilityVersionUpdatesComparisonProfile()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua51, CoreModulePresets.Complete);
+            LuaFunction less = script
+                .LoadString("return function(a, b) return a < b end")
+                .Function.Call()
+                .AsFunction();
+            LuaValue high = LuaValue.FromInteger(9007199254740993L);
+            LuaValue low = LuaValue.FromInteger(9007199254740992L);
+            LuaValue before = less.Call(low, high);
+            script.Options.CompatibilityVersion = LuaCompatibilityVersion.Lua54;
+            LuaValue after = less.Call(low, high);
+
+            await Assert.That(before.Boolean).IsFalse().ConfigureAwait(false);
+            await Assert.That(after.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
         [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]

@@ -574,7 +574,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 Processor.TryCompareBuiltInLessThan(
                     left,
                     right,
-                    Script.CompatibilityVersion,
+                    Script.Options.IsFloatOnlyArithmetic,
                     out bool less
                 )
             )
