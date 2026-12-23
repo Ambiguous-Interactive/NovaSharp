@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
     using System;
     using System.Collections;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
@@ -193,6 +194,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ValidateIndex(int index)
         {
             if ((uint)index >= (uint)_count)

@@ -3163,9 +3163,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 localScope = SystemArrayPool<ValueSlot>.Rent(i.NumVal);
                 CallStackItemPool.RecordLocalScopeRentalForTests();
+                cur.LocalScope = localScope;
             }
 
-            cur.LocalScope = localScope;
             if (i.NumVal > cur.LocalScopeClearCount)
             {
                 cur.LocalScopeClearCount = i.NumVal;
@@ -6517,19 +6517,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 long integerKey = originalIdx.IntegerPayload;
                 if (integerKey >= 1 && integerKey <= int.MaxValue)
                 {
-                    LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 2), i.NumVal2);
-                    if (obj.Table.TrySetExistingIntegerValue((int)integerKey, value))
+                    if (i.NumVal2 == 0)
                     {
-                        _valueStack.RemoveLastDeferred(2);
-                        return instructionPtr;
-                    }
+                        ref readonly LuaValue value = ref _valueStack.PeekReference(i.NumVal + 2);
+                        if (value.Type is not (DataType.Tuple or DataType.Void))
+                        {
+                            if (obj.Table.TrySetExistingIntegerValue((int)integerKey, in value))
+                            {
+                                _valueStack.RemoveLastDeferred(2);
+                                return instructionPtr;
+                            }
 
-                    return ExecIndexSetBasicSlow(
-                        in i,
-                        instructionPtr,
-                        stringKeyHash: -1,
-                        skipTableLookup: true
-                    );
+                            return ExecIndexSetBasicSlow(
+                                in i,
+                                instructionPtr,
+                                stringKeyHash: -1,
+                                skipTableLookup: true
+                            );
+                        }
+                    }
                 }
             }
 
@@ -6554,7 +6560,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerKey = idx.IntegerPayload;
                     if (integerKey >= 1 && integerKey <= int.MaxValue)
                     {
-                        updated = obj.Table.TrySetExistingIntegerValue((int)integerKey, value);
+                        updated = obj.Table.TrySetExistingIntegerValue((int)integerKey, in value);
                     }
                     else
                     {
@@ -6806,15 +6812,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             // stack: base - index
             ref readonly LuaValue stackIdx = ref _valueStack.PeekReference();
-            ref readonly LuaValue baseObj = ref _valueStack.PeekReference(1);
-            if (baseObj.Type == DataType.Table && stackIdx.IsInteger)
+            ref LuaValue baseSlot = ref _valueStack.PeekReference(1);
+            if (baseSlot.Type == DataType.Table && stackIdx.IsInteger)
             {
                 long integerKey = stackIdx.IntegerPayload;
                 if (integerKey >= 1 && integerKey <= int.MaxValue)
                 {
-                    if (baseObj.Table.TryRawGetNonNilInt((int)integerKey, out LuaValue v))
+                    if (baseSlot.Table.TryRawGetNonNilInt((int)integerKey, ref baseSlot))
                     {
-                        _valueStack.Set(1, v);
                         _valueStack.RemoveLastDeferred(1);
                         return instructionPtr;
                     }
@@ -6869,29 +6874,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexBasicNamed(in Instruction i, int instructionPtr)
         {
             // stack: base
-            ref readonly LuaValue obj = ref _valueStack.PeekReference();
-            if (obj.Type == DataType.Table)
+            ref LuaValue baseSlot = ref _valueStack.PeekReference();
+            if (baseSlot.Type == DataType.Table)
             {
                 ref readonly LuaValue idx = ref _code.GetValueReferenceAt(i.ValueIndex);
                 int stringKeyHash = i.NumVal2;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    Table table = obj.Table;
-                    if (table.TryRawGetStringHashed(idx.String, stringKeyHash, out LuaValue v))
+                    Table table = baseSlot.Table;
+                    if (
+                        table.TryRawGetNonNilStringHashedInto(
+                            idx.String,
+                            stringKeyHash,
+                            ref baseSlot
+                        )
+                    )
                     {
-                        if (!v.IsNil)
-                        {
-                            _valueStack.ReplaceTop(v);
-                            return instructionPtr;
-                        }
-
-                        return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
+                        return instructionPtr;
                     }
 
-                    v = table.GetValue(idx);
+                    LuaValue v = table.GetValue(idx);
                     if (!v.IsNil)
                     {
-                        _valueStack.ReplaceTop(v);
+                        baseSlot = v;
                         return instructionPtr;
                     }
 
@@ -6981,7 +6986,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerIndex = idx.IntegerPayload;
                     if (integerIndex >= 1 && integerIndex <= int.MaxValue)
                     {
-                        obj.Table.TryRawGetNonNilInt((int)integerIndex, out v);
+                        obj.Table.TryRawGetNonNilInt((int)integerIndex, ref v);
                     }
                     else
                     {
@@ -7017,30 +7022,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexNamed(in Instruction i, int instructionPtr)
         {
             // stack: base
-            ref readonly LuaValue obj = ref _valueStack.PeekReference();
-            if (obj.Type == DataType.Table)
+            ref LuaValue baseSlot = ref _valueStack.PeekReference();
+            if (baseSlot.Type == DataType.Table)
             {
                 ref readonly LuaValue idx = ref _code.GetValueReferenceAt(i.ValueIndex);
                 int stringKeyHash = i.NumVal2;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    Table table = obj.Table;
-                    if (table.TryRawGetStringHashed(idx.String, stringKeyHash, out LuaValue v))
+                    Table table = baseSlot.Table;
+                    if (
+                        table.TryRawGetNonNilStringHashedInto(
+                            idx.String,
+                            stringKeyHash,
+                            ref baseSlot
+                        )
+                    )
                     {
-                        if (!v.IsNil)
-                        {
-                            _valueStack.ReplaceTop(v);
-                            return instructionPtr;
-                        }
+                        return instructionPtr;
                     }
-                    else
+
+                    LuaValue v = table.GetValue(idx);
+                    if (!v.IsNil)
                     {
-                        v = table.GetValue(idx);
-                        if (!v.IsNil)
-                        {
-                            _valueStack.ReplaceTop(v);
-                            return instructionPtr;
-                        }
+                        baseSlot = v;
+                        return instructionPtr;
                     }
                 }
             }
