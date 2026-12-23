@@ -57,9 +57,11 @@ dependency changed.
 - Added the five-version fixture
   `CoroutineModuleTUnitTests/YieldPreservesZeroThroughFiveValues.lua` and its
   C# test covering zero through five yielded values across repeated resumes,
-  plus a data-driven invalid-range test for the no-context stack overload.
-  Corpus extraction remains 2,074 snippets (the fixture is hand-authored and
-  standalone) and fixture metadata validation passed.
+  plus a data-driven invalid-range test for the no-context stack overload and a
+  list-subrange test covering nonzero-offset last-argument selection and
+  trailing-tuple expansion. Corpus extraction remains 2,074 snippets (the
+  fixture is hand-authored and standalone) and fixture metadata validation
+  passed.
 
 ## Stack measurements
 
@@ -104,13 +106,13 @@ three scenarios stayed within the deterministic noise gates.
 ## Validation
 
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,223 passed, 0 failed, 0 skipped
+- `./scripts/test/quick.sh --full` — 16,224 passed, 0 failed, 0 skipped
   (a separate local run hit the parallel console-capture race tracked in
   [#473](https://github.com/Ambiguous-Interactive/NovaSharp/issues/473); the
   focused test passes in isolation and the rerun is green).
 - Focused suites: `CoroutineModuleTUnitTests` (441/441),
   `CallbackFunctionTUnitTests` (25/25), `CallbackArgumentsSpanTUnitTests`
-  (68/68), `ColonOperatorBehaviourTUnitTests` (25/25),
+  (69/69), `ColonOperatorBehaviourTUnitTests` (25/25),
   `DeferredValueStackClearTUnitTests` (23/23, including
   `HostCallbackReleasesDeferredValueStackSlots`).
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,074
@@ -135,7 +137,11 @@ three scenarios stayed within the deterministic noise gates.
 - Independent adversarial review: first pass rejected `NoInlining` on
   `LuaValue`-returning bridges for the arm64 return-buffer hazard; the fix to
   write via `ref LuaValue result` was re-reviewed and approved (macOS arm64 CI
-  remains the platform confirmation).
+  remains the platform confirmation). Follow-up review feedback about list
+  offset selection was addressed by making the last-argument index explicit
+  (`offset + count - 1`) and adding the list-subrange regression test; a final
+  CoroutineResume profile measured 13,132,421 vs 13,134,129 method instructions
+  (−1,708) relative to the recorded candidate, keeping the reported improvement.
 
 ## Residual
 

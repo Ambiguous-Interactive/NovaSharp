@@ -321,7 +321,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
             else
             {
-                LuaValue last = hasSpan ? _span[_storedCount - 1] : _list[_storedCount - 1];
+                LuaValue last = hasSpan ? _span[count - 1] : _list[offset + count - 1];
                 _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
             }
         }

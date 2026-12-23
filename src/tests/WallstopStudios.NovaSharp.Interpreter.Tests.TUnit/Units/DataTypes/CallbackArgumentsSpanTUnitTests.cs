@@ -352,6 +352,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             );
         }
 
+        private static (int Count, double First, double Second) ExecuteListSubrangeNumbers(
+            IList<LuaValue> backing,
+            int offset,
+            int count
+        )
+        {
+            CallbackArgumentsView args = new(backing, offset, count, isMethodCall: false);
+            return (args.Count, args[0].Number, args.Count > 1 ? args[1].Number : 0d);
+        }
+
         private static PresenceResult ExecuteTryRawGet(
             CallbackArguments args,
             int index,
@@ -788,6 +798,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .ConfigureAwait(false);
             await Assert.That(result.First).IsEqualTo(10d).ConfigureAwait(false);
             await Assert.That(result.Second).IsEqualTo(20d).ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ArgumentViewSubrangeUsesSelectedLastArgument()
+        {
+            LuaValue tuple = LuaValue.NewTuple(LuaValue.NewNumber(10), LuaValue.NewNumber(20));
+            List<LuaValue> backing = new() { tuple, LuaValue.NewNumber(30) };
+
+            (int selectedCount, double selectedFirst, _) = ExecuteListSubrangeNumbers(
+                backing,
+                offset: 1,
+                count: 1
+            );
+
+            await Assert.That(selectedCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(selectedFirst).IsEqualTo(30d).ConfigureAwait(false);
+
+            List<LuaValue> tupleLast = new() { LuaValue.NewNumber(1), tuple };
+            (int expandedCount, double expandedFirst, double expandedSecond) =
+                ExecuteListSubrangeNumbers(tupleLast, offset: 1, count: 1);
+
+            await Assert.That(expandedCount).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(expandedFirst).IsEqualTo(10d).ConfigureAwait(false);
+            await Assert.That(expandedSecond).IsEqualTo(20d).ConfigureAwait(false);
         }
 
         [Test]
