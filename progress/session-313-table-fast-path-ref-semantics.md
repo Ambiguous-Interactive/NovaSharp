@@ -44,8 +44,9 @@ dependency changed.
   `LuaFixtures/CompilerDispatchFoldingTUnitTests/TableFastPathRefSemanticsMatchAcrossDispatchModes.lua`
   and C# test covering named/string reads, missing/present-nil entries,
   `__index`/`__newindex` fallbacks, integer updates including nil/non-number
-  values, NaN length-cache invalidation, and table-valued writes across plain,
-  sandbox-instrumented, and stepping-debugger dispatch loops.
+  values, NaN length-cache invalidation, and table-valued string/integer-key
+  writes across plain, sandbox-instrumented, and stepping-debugger dispatch
+  loops.
 
 ## Deterministic instruction counts
 

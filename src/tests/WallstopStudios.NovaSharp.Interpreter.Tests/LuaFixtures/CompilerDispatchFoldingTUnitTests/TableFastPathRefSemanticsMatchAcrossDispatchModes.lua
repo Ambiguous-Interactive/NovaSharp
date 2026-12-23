@@ -43,6 +43,10 @@ end
 rec(numbers[1])
 rec(numbers[6])
 rec(numbers[7])
+numbers[5] = { value = 7 }
+rec(numbers[5].value)
+numbers[5] = { value = 13 }
+rec(numbers[5].value)
 numbers[2] = "two"
 numbers[3] = 3.5
 numbers[4] = nil

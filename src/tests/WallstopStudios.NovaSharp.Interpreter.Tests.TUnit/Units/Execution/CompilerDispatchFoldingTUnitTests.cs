@@ -807,7 +807,7 @@ return add(2, 3)"
             const string Expected =
                 "1|2|nil|nil|nil|nil|fallback:alpha|fallback:beta|fallback:alpha|10|20|"
                 + "get:alpha,get:beta,get:alpha,set:alpha:10,set:beta:20|"
-                + "1|6|nil|two|3.5|nil|44|99|6|3|3|2|5|9";
+                + "1|6|nil|7|13|two|3.5|nil|44|99|6|3|3|2|5|9";
 
             Script plain = new(version, CoreModulePresets.Complete);
             List<string> plainOutput = new();
