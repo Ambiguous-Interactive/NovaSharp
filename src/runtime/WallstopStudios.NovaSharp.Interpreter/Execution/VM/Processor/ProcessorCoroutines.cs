@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -138,7 +139,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <exception cref="ScriptRuntimeException">Thrown when resuming invalid states.</exception>
         public LuaValue ResumeCoroutine(LuaValue[] args)
         {
-            return ResumeCoroutine(new ClrCallArguments(args));
+            return ResumeCoroutineCore(
+                args == null ? ReadOnlySpan<LuaValue>.Empty : new ReadOnlySpan<LuaValue>(args),
+                args
+            );
         }
 
         /// <summary>
@@ -146,7 +150,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(ReadOnlySpan<LuaValue> args)
         {
-            return ResumeCoroutine(new ClrCallArguments(args));
+            return ResumeCoroutineCore(args, null);
         }
 
         /// <summary>
@@ -154,7 +158,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg)
         {
-            return ResumeCoroutine(new ClrCallArguments(arg));
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref arg, 1), null);
         }
 
         /// <summary>
@@ -162,7 +166,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg1, LuaValue arg2)
         {
-            return ResumeCoroutine(new ClrCallArguments(arg1, arg2));
+            CallArguments2 args = new(arg1, arg2);
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2), null);
         }
 
         /// <summary>
@@ -170,7 +175,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg1, LuaValue arg2, LuaValue arg3)
         {
-            return ResumeCoroutine(new ClrCallArguments(arg1, arg2, arg3));
+            CallArguments3 args = new(arg1, arg2, arg3);
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3), null);
         }
 
         /// <summary>
@@ -178,7 +184,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg1, LuaValue arg2, LuaValue arg3, LuaValue arg4)
         {
-            return ResumeCoroutine(new ClrCallArguments(arg1, arg2, arg3, arg4));
+            CallArguments4 args = new(arg1, arg2, arg3, arg4);
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4), null);
         }
 
         /// <summary>
@@ -192,7 +199,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg5
         )
         {
-            return ResumeCoroutine(new ClrCallArguments(arg1, arg2, arg3, arg4, arg5));
+            CallArguments5 args = new(arg1, arg2, arg3, arg4, arg5);
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 5), null);
         }
 
         /// <summary>
@@ -207,7 +215,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg6
         )
         {
-            return ResumeCoroutine(new ClrCallArguments(arg1, arg2, arg3, arg4, arg5, arg6));
+            CallArguments6 args = new(arg1, arg2, arg3, arg4, arg5, arg6);
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 6), null);
         }
 
         /// <summary>
@@ -223,7 +232,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg7
         )
         {
-            return ResumeCoroutine(new ClrCallArguments(arg1, arg2, arg3, arg4, arg5, arg6, arg7));
+            CallArguments7 args = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 7), null);
         }
 
         internal void EnterProtectedClrCall()
@@ -333,9 +343,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
         /// call result would have had, borrowing processor-owned storage for the common arities.
         /// </summary>
-        private void PushResumeArguments(in ClrCallArguments args)
+        private void PushResumeArguments(ReadOnlySpan<LuaValue> args, LuaValue[] tupleBacking)
         {
-            int count = args.Count;
+            int count = args.Length;
             if (count == 0)
             {
                 _valueStack.Push(LuaValue.EmptyTuple);
@@ -344,7 +354,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (count == 1)
             {
-                // A one-value tuple is the value itself; keep the same shape as ClrCallArguments.ToTuple.
+                // A one-value tuple is the value itself; keep the same shape as resume tuples.
                 _valueStack.Push(args[0]);
                 return;
             }
@@ -357,7 +367,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
                         // Borrowed buffers never nest tuples; nested values must keep their
                         // existing escaped shape.
-                        _valueStack.Push(args.ToTuple());
+                        _valueStack.Push(CreateResumeTuple(args, tupleBacking));
                         return;
                     }
                 }
@@ -373,10 +383,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
-            _valueStack.Push(args.ToTuple());
+            _valueStack.Push(CreateResumeTuple(args, tupleBacking));
         }
 
-        private LuaValue ResumeCoroutine(in ClrCallArguments args)
+        private static LuaValue CreateResumeTuple(
+            ReadOnlySpan<LuaValue> values,
+            LuaValue[] tupleBacking
+        )
+        {
+            if (tupleBacking != null)
+            {
+                return LuaValue.NewTuple(tupleBacking);
+            }
+
+            switch (values.Length)
+            {
+                case 0:
+                    return LuaValue.EmptyTuple;
+                case 1:
+                    return LuaValue.NewTuple(values[0]);
+                case 2:
+                    return LuaValue.NewTuple(values[0], values[1]);
+                case 3:
+                    return LuaValue.NewTuple(values[0], values[1], values[2]);
+                case 4:
+                    return LuaValue.NewTuple(values[0], values[1], values[2], values[3]);
+                case 5:
+                    return LuaValue.NewTuple(values[0], values[1], values[2], values[3], values[4]);
+            }
+
+#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for caller-owned spans with more than five values.
+            LuaValue[] copiedValues = new LuaValue[values.Length];
+#pragma warning restore NS1001
+            values.CopyTo(copiedValues);
+            return LuaValue.NewTuple(copiedValues);
+        }
+
+        private LuaValue ResumeCoroutineCore(ReadOnlySpan<LuaValue> args, LuaValue[] tupleBacking)
         {
             EnterSynchronousEntry();
             bool entered = false;
@@ -418,19 +461,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     else if (_resumeYieldWithSingleResult)
                     {
                         _resumeYieldWithSingleResult = false;
-                        LuaValue first = args.Count == 0 ? LuaValue.Nil : args[0].ToScalar();
+                        LuaValue first = args.Length == 0 ? LuaValue.Nil : args[0].ToScalar();
                         _valueStack.Push(first.IsVoid() ? LuaValue.Nil : first);
                     }
                     else
                     {
-                        PushResumeArguments(args);
+                        PushResumeArguments(args, tupleBacking);
                     }
 
                     entrypoint = _savedInstructionPtr;
                 }
                 else if (_state == CoroutineState.ForceSuspended)
                 {
-                    if (args.Count > 0)
+                    if (args.Length > 0)
                     {
                         throw new ArgumentException(
                             "When resuming a force-suspended coroutine, args must be empty."

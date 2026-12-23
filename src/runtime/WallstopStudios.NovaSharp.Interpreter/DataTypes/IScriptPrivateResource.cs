@@ -129,6 +129,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Ensures every LuaValue in the span belongs to the same script as the containing resource.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining
+        )]
         public static void CheckScriptOwnership(
             this IScriptPrivateResource containingResource,
             ReadOnlySpan<LuaValue> values

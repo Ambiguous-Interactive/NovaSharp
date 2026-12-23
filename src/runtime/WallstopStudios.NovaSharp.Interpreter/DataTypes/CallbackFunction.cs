@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System.Threading;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
+    using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Options;
 
@@ -717,7 +718,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             ValidateStackRange(args, offset, count);
 
-            this.CheckScriptOwnership(executionContext.Script);
+            CheckOwnershipForInvocation(executionContext.Script);
             if (isMethodCall)
             {
                 isMethodCall = NormalizeMethodCall(
@@ -772,7 +773,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
-            this.CheckScriptOwnership(script);
+            CheckOwnershipForInvocation(script);
             if (isMethodCall)
             {
                 isMethodCall = NormalizeMethodCall(
@@ -817,7 +818,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             ValidateStackRange(args, offset, count);
 
-            this.CheckScriptOwnership(executionContext.Script);
+            CheckOwnershipForInvocation(executionContext.Script);
             if (isMethodCall)
             {
                 isMethodCall = NormalizeMethodCall(
@@ -879,7 +880,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
-            this.CheckScriptOwnership(script);
+            CheckOwnershipForInvocation(script);
             if (isMethodCall)
             {
                 isMethodCall = NormalizeMethodCall(
@@ -905,6 +906,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
             result = _argumentViewNoContextCallback(in view);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void CheckOwnershipForInvocation(Script script)
+        {
+            Script owner = OwnerScript;
+            if (owner != null && !ReferenceEquals(owner, script) && script != null)
+            {
+                ThrowForeignScript();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ThrowForeignScript()
+        {
+            throw new ScriptRuntimeException(
+                "Attempt to access a resource owned by a script, from another script"
+            );
         }
 
         /// <summary>
@@ -1267,7 +1286,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 );
             }
 
-            this.CheckScriptOwnership(executionContext.Script);
+            CheckOwnershipForInvocation(executionContext.Script);
 
             if (!isMethodCall)
             {
@@ -1294,7 +1313,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 throw new ArgumentNullException(nameof(script));
             }
 
-            this.CheckScriptOwnership(script);
+            CheckOwnershipForInvocation(script);
 
             if (!isMethodCall)
             {

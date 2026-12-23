@@ -358,6 +358,87 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task SuspendedResumeSixSevenAndSpanValuesPreserveArity(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue captureSix = script.DoString(
+                "return function() local a, b, c, d, e, f = coroutine.yield('ready') return select('#', a, b, c, d, e, f), a, b, c, d, e, f end"
+            );
+            LuaValue capture = script.DoString(
+                "return function() local a, b, c, d, e, f, g = coroutine.yield('ready') return select('#', a, b, c, d, e, f, g), a, b, c, d, e, f, g end"
+            );
+
+            LuaValue sixCoroutine = script.CreateCoroutineValue(captureSix);
+            await Assert
+                .That(sixCoroutine.Coroutine.Resume().String)
+                .IsEqualTo("ready")
+                .ConfigureAwait(false);
+            LuaValue sixResumed = sixCoroutine.Coroutine.ResumeValues(
+                LuaValue.NewNumber(1),
+                LuaValue.NewNumber(2),
+                LuaValue.NewNumber(3),
+                LuaValue.NewNumber(4),
+                LuaValue.NewNumber(5),
+                LuaValue.NewNumber(6)
+            );
+            await AssertTupleNumbers(sixResumed, 6d, 1d, 2d, 3d, 4d, 5d, 6d).ConfigureAwait(false);
+
+            LuaValue sevenCoroutine = script.CreateCoroutineValue(capture);
+            await Assert
+                .That(sevenCoroutine.Coroutine.Resume().String)
+                .IsEqualTo("ready")
+                .ConfigureAwait(false);
+            LuaValue[] sevenValues =
+            {
+                LuaValue.NewNumber(1),
+                LuaValue.NewNumber(2),
+                LuaValue.NewNumber(3),
+                LuaValue.NewNumber(4),
+                LuaValue.NewNumber(5),
+                LuaValue.NewNumber(6),
+                LuaValue.NewNumber(7),
+            };
+            LuaValue sevenResumed = sevenCoroutine.Coroutine.ResumeValues(
+                sevenValues[0],
+                sevenValues[1],
+                sevenValues[2],
+                sevenValues[3],
+                sevenValues[4],
+                sevenValues[5],
+                sevenValues[6]
+            );
+            await AssertTupleNumbers(sevenResumed, 7d, 1d, 2d, 3d, 4d, 5d, 6d, 7d)
+                .ConfigureAwait(false);
+
+            LuaValue arrayCoroutine = script.CreateCoroutineValue(capture);
+            await Assert
+                .That(arrayCoroutine.Coroutine.Resume().String)
+                .IsEqualTo("ready")
+                .ConfigureAwait(false);
+            LuaValue arrayResumed = arrayCoroutine.Coroutine.Resume(sevenValues);
+            await AssertTupleNumbers(arrayResumed, 7d, 1d, 2d, 3d, 4d, 5d, 6d, 7d)
+                .ConfigureAwait(false);
+
+            LuaValue spanCoroutine = script.CreateCoroutineValue(capture);
+            await Assert
+                .That(spanCoroutine.Coroutine.Resume().String)
+                .IsEqualTo("ready")
+                .ConfigureAwait(false);
+            LuaValue spanResumed = spanCoroutine.Coroutine.Resume(
+                new ReadOnlySpan<LuaValue>(sevenValues)
+            );
+            await AssertTupleNumbers(spanResumed, 7d, 1d, 2d, 3d, 4d, 5d, 6d, 7d)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
         public async Task SuspendedResumeWithNoArgumentsPreservesZeroArity(
             LuaCompatibilityVersion version
         )

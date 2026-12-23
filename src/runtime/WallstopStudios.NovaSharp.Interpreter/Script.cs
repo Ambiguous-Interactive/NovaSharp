@@ -3121,7 +3121,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
         internal LuaValue CallValues(LuaValue function)
         {
             this.CheckScriptOwnership(function);
+            return CallValuesValidated(function);
+        }
 
+        /// <summary>
+        /// Calls a function whose ownership was already validated by the facade.
+        /// </summary>
+        internal LuaValue CallValuesValidated(LuaValue function)
+        {
             if (function.Type == DataType.Function)
             {
                 return ExecuteLuaFunctionWithoutArguments(function);
@@ -3143,7 +3150,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(arg);
+            return CallValuesValidated(function, arg);
+        }
 
+        /// <summary>
+        /// Calls a one-argument function whose ownership was already validated by the facade.
+        /// </summary>
+        internal LuaValue CallValuesValidated(LuaValue function, LuaValue arg)
+        {
             if (function.Type != DataType.Function)
             {
                 return CallNonLuaFunction(function, arg);
@@ -3175,7 +3189,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(arg1);
             this.CheckScriptOwnership(arg2);
+            return CallValuesValidated(function, arg1, arg2);
+        }
 
+        /// <summary>
+        /// Calls a two-argument function whose ownership was already validated by the facade.
+        /// </summary>
+        internal LuaValue CallValuesValidated(LuaValue function, LuaValue arg1, LuaValue arg2)
+        {
             if (function.Type != DataType.Function)
             {
                 return CallNonLuaFunction(function, arg1, arg2);
@@ -3209,7 +3230,19 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg1);
             this.CheckScriptOwnership(arg2);
             this.CheckScriptOwnership(arg3);
+            return CallValuesValidated(function, arg1, arg2, arg3);
+        }
 
+        /// <summary>
+        /// Calls a three-argument function whose ownership was already validated by the facade.
+        /// </summary>
+        internal LuaValue CallValuesValidated(
+            LuaValue function,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3
+        )
+        {
             if (function.Type != DataType.Function)
             {
                 return CallNonLuaFunction(function, arg1, arg2, arg3);
@@ -3425,7 +3458,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
         {
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(args);
+            return CallValuesValidated(function, args);
+        }
 
+        /// <summary>
+        /// Calls a function with contiguous arguments whose ownership was already validated by the facade.
+        /// </summary>
+        internal LuaValue CallValuesValidated(LuaValue function, ReadOnlySpan<LuaValue> args)
+        {
             int maxloops = 10;
             bool isFirstCallMetamethodResolution = true;
 

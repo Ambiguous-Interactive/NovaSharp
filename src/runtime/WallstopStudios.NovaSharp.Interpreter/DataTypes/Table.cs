@@ -535,6 +535,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return TrySetExistingIntegerValueChecked(key, value);
             }
 
+            if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)
+            {
+                if (!_storage.TrySetIntExistingNonNil(key, value, out bool previousWasNaN))
+                {
+                    return false;
+                }
+
+                if (_owner?.AllocationTracker != null)
+                {
+                    SyncTrackedMemory();
+                }
+
+                if (previousWasNaN)
+                {
+                    _cachedLength = -1;
+                }
+
+                return true;
+            }
+
             return TrySetExistingIntegerValueCore(key, value);
         }
 
@@ -881,6 +901,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return key > 0
                 ? _storage.TryGetInt(key, out value)
                 : _storage.TryGetValue(LuaValue.FromNumber(key), out value);
+        }
+
+        /// <summary>
+        /// Tries to get a non-nil value stored under the positive integer key, skipping the
+        /// occupancy-bitmap check on the dense array fast path.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryRawGetNonNilInt(int key, out LuaValue value)
+        {
+            return key > 0
+                ? _storage.TryGetNonNilInt(key, out value)
+                : _storage.TryGetValue(LuaValue.FromNumber(key), out value) && !value.IsNil;
         }
 
         /// <summary>

@@ -31,6 +31,7 @@ ______________________________________________________________________
 ## 🔴 Common Mistakes
 
 - **Out-of-line slow helper inflates inlined frames** — A cold `[NoInlining]` helper called from an `AggressiveInlining` wrapper contributes its call-site locals to every inlined copy. If it takes a large struct by value (for example `T item`), the JIT can reserve or spill space for it even when the branch is never taken: in session 310, `FastStack<LuaValue>.Push` calling `NoInlining PushSlow(LuaValue)` grew `RunPlainDispatchLoop` x64 frames from 584 to 664 bytes and synchronous re-entry cost by 128 B/level. Keeping the growth branch in the wrapper or making the helper parameterless/void restored the frames while retaining the hot check. Verify caller frame sizes with `DOTNET_JitDisasm` and `StackProbe` on Unity re-entry paths.
+- **Forcing inline on large helpers inflates JIT compile work** — In session 311, `AggressiveInlining` on `TableStorage.FindStringHashed` (192-byte loop) and the span `CallbackArgumentsView` constructor (278 bytes) lowered the runtime JIT self counts but raised `libclrjit` native instructions ~4% across all four scenarios and failed the instruction-count native gate. Remove large forced-inlines while keeping the small fast-path logic; check both the quiet JIT sum and the native gate.
 - **Over-inlining large methods** — Causes code bloat, makes things SLOWER
 - **Inlining virtual methods** — Has no effect
 - **Inlining methods with try/catch** — Won't actually inline

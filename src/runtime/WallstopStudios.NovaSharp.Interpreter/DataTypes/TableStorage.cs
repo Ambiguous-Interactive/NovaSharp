@@ -208,6 +208,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Tries to get a non-nil value stored under the positive integer <paramref name="key"/>.
+        /// </summary>
+        /// <remarks>
+        /// The dense array fast path does not need the occupancy bitmap: an array slot is only
+        /// ever non-nil after its occupancy bit was set, so a non-nil value proves presence. A
+        /// nil result falls back to the caller's lookup path, which distinguishes an absent key
+        /// from a present nil entry.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool TryGetNonNilInt(int key, out LuaValue value)
+        {
+            LuaValue[] array = _array;
+            if (array != null && (uint)(key - 1) < (uint)array.Length)
+            {
+                LuaValue candidate = array[key - 1];
+                if (!candidate.IsNil)
+                {
+                    value = candidate;
+                    return true;
+                }
+
+                value = LuaValue.Nil;
+                return false;
+            }
+
+            return TryGetNonNilIntInHash(key, out value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryGetNonNilIntInHash(int key, out LuaValue value)
+        {
+            int node = FindInt(key);
+            if (node >= 0)
+            {
+                value = _nodes[node].value;
+                return !value.IsNil;
+            }
+
+            value = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
         /// Tries to get the value stored under the string <paramref name="key"/>.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -344,6 +387,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             return TrySetIntExistingInHash(key, value, out previous);
+        }
+
+        /// <summary>
+        /// Updates an existing non-nil positive-integer entry, reporting whether the replaced
+        /// value was NaN so the caller can invalidate its cached table length.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool TrySetIntExistingNonNil(int key, LuaValue value, out bool previousWasNaN)
+        {
+            LuaValue[] array = _array;
+            if (array != null && (uint)(key - 1) < (uint)array.Length)
+            {
+                int slot = key - 1;
+                LuaValue previous = array[slot];
+                if (previous.IsNil)
+                {
+                    previousWasNaN = false;
+                    return false;
+                }
+
+                previousWasNaN = previous.Type == DataType.Number && double.IsNaN(previous.Number);
+                array[slot] = value;
+                return true;
+            }
+
+            return TrySetIntExistingNonNilInHash(key, value, out previousWasNaN);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TrySetIntExistingNonNilInHash(int key, LuaValue value, out bool previousWasNaN)
+        {
+            int node = FindInt(key);
+            if (node >= 0)
+            {
+                LuaValue previous = _nodes[node].value;
+                if (previous.IsNil)
+                {
+                    previousWasNaN = false;
+                    return false;
+                }
+
+                previousWasNaN = previous.IsNilOrNan();
+                _nodes[node].value = value;
+                return true;
+            }
+
+            previousWasNaN = false;
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1190,7 +1281,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// host has to assume. It is process-scoped, so nothing observable depends on it: iteration
         /// order comes from insertion order, never from bucket layout.
         /// </summary>
-        private static readonly uint StringHashSeed = CreateStringHashSeed();
+        private static uint StringHashSeed = CreateStringHashSeed();
+
+        /// <summary>
+        /// Pins the string hash seed for the deterministic performance scenario runner.
+        /// Production scripts keep the process-random seed; callers must set this before
+        /// creating any engine or table.
+        /// </summary>
+        internal static void UseDeterministicStringHashSeedForPerfScenarios(uint seed)
+        {
+            StringHashSeed = seed;
+        }
 
         private static uint CreateStringHashSeed()
         {

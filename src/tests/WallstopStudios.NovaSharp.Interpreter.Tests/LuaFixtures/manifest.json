@@ -1,10 +1,10 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2074,
+  "total_snippets": 2076,
   "novasharp_only": 438,
-  "comparable": 1636,
+  "comparable": 1638,
   "by_version": {
-    "5.1": 1041,
+    "5.1": 1043,
     "5.2": 783,
     "5.3": 1038,
     "5.4": 1157,
@@ -23422,6 +23422,26 @@
       "test": "SandboxAccessRestrictionTUnitTests.RestrictedModuleRequirePreloadThrowsSandboxViolationException",
       "lua_versions": [],
       "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoroutineModuleTUnitTests/SuspendedResumeSixSevenAndSpanValuesPreserveArity.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoroutineModuleTUnitTests.cs:366",
+      "test": "ProcessorCoroutineModuleTUnitTests.SuspendedResumeSixSevenAndSpanValuesPreserveArity",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "ProcessorCoroutineModuleTUnitTests/SuspendedResumeSixSevenAndSpanValuesPreserveArity_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/ProcessorCoroutineModuleTUnitTests.cs:366",
+      "test": "ProcessorCoroutineModuleTUnitTests.SuspendedResumeSixSevenAndSpanValuesPreserveArity",
+      "lua_versions": [
+        "5.1"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     }
   ]

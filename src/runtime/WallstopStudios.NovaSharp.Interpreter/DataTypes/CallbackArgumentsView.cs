@@ -241,7 +241,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             else
             {
                 LuaValue last = args[args.Length - 1];
-                _count = ComputeExpandedCount(last, args.Length, out _lastIsTuple);
+                DataType lastType = last.Type;
+                if (lastType is not (DataType.Tuple or DataType.Void))
+                {
+                    _count = args.Length;
+                    _lastIsTuple = false;
+                }
+                else
+                {
+                    _count = ComputeExpandedCount(last, args.Length, out _lastIsTuple);
+                }
             }
         }
 
