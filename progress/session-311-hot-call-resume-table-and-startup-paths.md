@@ -143,6 +143,14 @@ sampled the old random seed, reflected in the excluded noise column.
   fixture; replaced the inline test snippets with a hand-authored fixture that
   uses only the three permitted top-level tags and removed the generated `_1`
   file and manifest entries (focused test 5/5 passed).
+- CodeRabbit review found that the resume-arity fixture measured arity after
+  assigning fixed locals; switched both fixture functions to `capture(...)` so
+  extra resume values fail the assertions. Its userdata-read finding is already
+  covered by `UserDataAccess.TryIndex`, which calls
+  `script?.ReleaseDeferredValueStackSlots()` immediately before
+  `descriptor.TryIndex`; added a fixture/C# regression check for a userdata read
+  after a dead temporary without duplicating the release call (focused test 5/5
+  passed).
 
 ## Residual
 

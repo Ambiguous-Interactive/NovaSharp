@@ -2,13 +2,15 @@
 -- @novasharp-only: false
 -- @expects-error: false
 
+local function capture(...)
+    return select("#", ...), ...
+end
+
 return {
     six = function()
-        local a, b, c, d, e, f = coroutine.yield("ready")
-        return select("#", a, b, c, d, e, f), a, b, c, d, e, f
+        return capture(coroutine.yield("ready"))
     end,
     seven = function()
-        local a, b, c, d, e, f, g = coroutine.yield("ready")
-        return select("#", a, b, c, d, e, f, g), a, b, c, d, e, f, g
+        return capture(coroutine.yield("ready"))
     end,
 }
