@@ -528,7 +528,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Updates an existing non-nil integer-keyed table entry on the VM's raw-write fast path.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TrySetExistingIntegerValue(int key, LuaValue value)
+        internal bool TrySetExistingIntegerValue(int key, in LuaValue value)
         {
             if (NeedsOwnershipCheck(value))
             {
@@ -537,7 +537,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)
             {
-                if (!_storage.TrySetIntExistingNonNil(key, value, out bool previousWasNaN))
+                if (!_storage.TrySetIntExistingNonNil(key, in value, out bool previousWasNaN))
                 {
                     return false;
                 }
@@ -890,6 +890,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Writes a stored non-nil string-keyed value directly into <paramref name="value"/>,
+        /// leaving the destination untouched on a miss or present-nil entry.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryRawGetNonNilStringHashedInto(string key, int hash, ref LuaValue value)
+        {
+            return key != null && _storage.TryGetNonNilStringHashedInto(key, hash, ref value);
+        }
+
+        /// <summary>
         /// Tries to get the value associated with an integer key without conflating an absent entry
         /// with a present entry whose value is nil.
         /// </summary>
@@ -905,14 +915,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         /// <summary>
         /// Tries to get a non-nil value stored under the positive integer key, skipping the
-        /// occupancy-bitmap check on the dense array fast path.
+        /// occupancy-bitmap check on the dense array fast path. The destination is written only
+        /// on a non-nil hit.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryRawGetNonNilInt(int key, out LuaValue value)
+        internal bool TryRawGetNonNilInt(int key, ref LuaValue value)
         {
-            return key > 0
-                ? _storage.TryGetNonNilInt(key, out value)
-                : _storage.TryGetValue(LuaValue.FromNumber(key), out value) && !value.IsNil;
+            if (key > 0)
+            {
+                return _storage.TryGetNonNilInt(key, ref value);
+            }
+
+            if (
+                _storage.TryGetValue(LuaValue.FromNumber(key), out LuaValue candidate)
+                && !candidate.IsNil
+            )
+            {
+                value = candidate;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>

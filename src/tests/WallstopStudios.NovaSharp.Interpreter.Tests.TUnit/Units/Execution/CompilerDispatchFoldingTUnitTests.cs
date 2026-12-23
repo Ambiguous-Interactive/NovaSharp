@@ -798,6 +798,47 @@ return add(2, 3)"
 
         [Test]
         [AllLuaVersions]
+        public async Task TableFastPathRefSemanticsMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const string Expected =
+                "1|2|nil|nil|nil|nil|fallback:alpha|fallback:beta|fallback:alpha|10|20|"
+                + "get:alpha,get:beta,get:alpha,set:alpha:10,set:beta:20|"
+                + "1|6|nil|two|3.5|nil|44|99|6|3|3|2|5|9";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(string.Join("\n", plainOutput)).IsEmpty().ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEmpty()
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(string.Join("\n", debuggerOutput)).IsEmpty().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task StaleLiteralKeyHashFallsBackToValueLookup(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);

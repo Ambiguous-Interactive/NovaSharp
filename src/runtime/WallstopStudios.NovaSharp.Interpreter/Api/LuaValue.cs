@@ -2000,9 +2000,18 @@ namespace NovaSharp
         /// </summary>
         internal bool IsNilOrNan()
         {
-            return (Type == DataType.Nil)
-                || (Type == DataType.Void)
-                || (Type == DataType.Number && double.IsNaN(Number));
+            return (Type == DataType.Nil) || (Type == DataType.Void) || IsNaNNumber();
+        }
+
+        /// <summary>
+        /// Gets whether this value is a floating-point NaN without converting integer payloads
+        /// through a double.
+        /// </summary>
+        internal bool IsNaNNumber()
+        {
+            return Type == DataType.Number
+                && !_isInteger
+                && double.IsNaN(BitConverter.Int64BitsToDouble(_numberBits));
         }
 
         /// <summary>

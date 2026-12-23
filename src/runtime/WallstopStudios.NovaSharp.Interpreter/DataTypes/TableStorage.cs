@@ -212,41 +212,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         /// <remarks>
         /// The dense array fast path does not need the occupancy bitmap: an array slot is only
-        /// ever non-nil after its occupancy bit was set, so a non-nil value proves presence. A
-        /// nil result falls back to the caller's lookup path, which distinguishes an absent key
-        /// from a present nil entry.
+        /// ever non-nil after its occupancy bit was set, so a non-nil value proves presence. The
+        /// destination is written only on a non-nil hit; a miss leaves the caller's base value
+        /// untouched for the fallback path that distinguishes absent and present-nil entries.
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool TryGetNonNilInt(int key, out LuaValue value)
+        public bool TryGetNonNilInt(int key, ref LuaValue value)
         {
             LuaValue[] array = _array;
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
-                LuaValue candidate = array[key - 1];
+                ref readonly LuaValue candidate = ref array[key - 1];
                 if (!candidate.IsNil)
                 {
                     value = candidate;
                     return true;
                 }
 
-                value = LuaValue.Nil;
                 return false;
             }
 
-            return TryGetNonNilIntInHash(key, out value);
+            return TryGetNonNilIntInHash(key, ref value);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool TryGetNonNilIntInHash(int key, out LuaValue value)
+        private bool TryGetNonNilIntInHash(int key, ref LuaValue value)
         {
             int node = FindInt(key);
             if (node >= 0)
             {
-                value = _nodes[node].value;
-                return !value.IsNil;
+                ref readonly LuaValue candidate = ref _nodes[node].value;
+                if (!candidate.IsNil)
+                {
+                    value = candidate;
+                    return true;
+                }
             }
 
-            value = LuaValue.Nil;
             return false;
         }
 
@@ -281,6 +283,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             value = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Writes a stored non-nil string value directly into <paramref name="value"/>,
+        /// leaving the destination untouched on a miss or present-nil entry.
+        /// </summary>
+        public bool TryGetNonNilStringHashedInto(string key, int hash, ref LuaValue value)
+        {
+            int node = FindStringHashed(key, hash);
+            if (node >= 0)
+            {
+                ref readonly LuaValue candidate = ref _nodes[node].value;
+                if (!candidate.IsNil)
+                {
+                    value = candidate;
+                    return true;
+                }
+            }
+
             return false;
         }
 
@@ -394,21 +416,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// value was NaN so the caller can invalidate its cached table length.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool TrySetIntExistingNonNil(int key, LuaValue value, out bool previousWasNaN)
+        public bool TrySetIntExistingNonNil(int key, in LuaValue value, out bool previousWasNaN)
         {
             LuaValue[] array = _array;
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
-                LuaValue previous = array[slot];
-                if (previous.IsNil)
+                ref LuaValue entry = ref array[slot];
+                if (entry.IsNil)
                 {
                     previousWasNaN = false;
                     return false;
                 }
 
-                previousWasNaN = previous.Type == DataType.Number && double.IsNaN(previous.Number);
-                array[slot] = value;
+                previousWasNaN = entry.IsNaNNumber();
+                entry = value;
                 return true;
             }
 
@@ -428,7 +450,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     return false;
                 }
 
-                previousWasNaN = previous.IsNilOrNan();
+                previousWasNaN = previous.IsNaNNumber();
                 _nodes[node].value = value;
                 return true;
             }
@@ -803,6 +825,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private int FindStringHashed(string key, int hash)
         {
+            if (hash < 0)
+            {
+                return -1;
+            }
+
             int[] buckets = _buckets;
             if (buckets == null)
             {
@@ -813,15 +840,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             for (int i = buckets[hash & (buckets.Length - 1)] - 1; i >= 0; i = nodes[i].next)
             {
                 ref Node node = ref nodes[i];
-                LuaValue nodeKey = node.key;
-                if (node.hash != hash || !IsNodeLive(in node))
+                if (node.hash != hash)
                 {
                     continue;
                 }
 
                 // Compare the payload by reference first: script constants and repeated field names
                 // are usually the very same instance, so the common hit costs one load and no cast.
-                object candidate = nodeKey.ReferencePayload;
+                object candidate = node.key.ReferencePayload;
                 if (ReferenceEquals(candidate, key))
                 {
                     return i;
