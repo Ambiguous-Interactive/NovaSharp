@@ -540,6 +540,67 @@ return b"
                 .ConfigureAwait(false);
         }
 
+        private const string ComparisonAndBitwiseCommonExpected =
+            "true|true|false|true|true|true|false|true|true|false|false|false|false|false|false|true|true|true|false|true|true|true|false|lt,lt,le,le,lt,le";
+
+        private const string ComparisonAndBitwise53Suffix =
+            "|1:7:6:-1:16:9223372036854775804:1:false:1:21:22:23:24:25:26:band,bor,bxor,bnot,shl,shr";
+
+        private const string ComparisonAndBitwise54Suffix =
+            "|1:7:6:-1:16:9223372036854775804:1:false:error:21:22:23:24:25:26:band,bor,bxor,bnot,shl,shr";
+
+        [Test]
+        [AllLuaVersions]
+        public async Task ComparisonAndBitwiseFastPathsMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            string expected = version switch
+            {
+                LuaCompatibilityVersion.Lua51 or LuaCompatibilityVersion.Lua52 =>
+                    ComparisonAndBitwiseCommonExpected,
+                LuaCompatibilityVersion.Lua53 => ComparisonAndBitwiseCommonExpected
+                    + ComparisonAndBitwise53Suffix,
+                _ => ComparisonAndBitwiseCommonExpected + ComparisonAndBitwise54Suffix,
+            };
+
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
         [Test]
         [AllLuaVersions]
         public async Task DebuggerAttachedFromAnotherThreadDuringPlainLoopSwitchesToInstrumentedLoop(
