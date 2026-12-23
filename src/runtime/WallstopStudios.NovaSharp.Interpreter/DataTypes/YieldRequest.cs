@@ -51,13 +51,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             _returnValues = null;
             Forced = false;
-            _count = args.Count;
-            _arg0 = args.Count > 0 ? args[0] : default;
-            _arg1 = args.Count > 1 ? args[1] : default;
-            _arg2 = args.Count > 2 ? args[2] : default;
-            _arg3 = args.Count > 3 ? args[3] : default;
+            int count = args.Count;
+            _count = count;
 
-            if (args.Count > 4)
+            if (args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
+            {
+                _arg0 = count > 0 ? span[0] : default;
+                _arg1 = count > 1 ? span[1] : default;
+                _arg2 = count > 2 ? span[2] : default;
+                _arg3 = count > 3 ? span[3] : default;
+                if (count > 4)
+                {
+                    LuaValue[] returnValues = new LuaValue[count];
+                    span.CopyTo(returnValues);
+                    _returnValues = returnValues;
+                }
+
+                return LuaValue.NewYieldRequest(this);
+            }
+
+            _arg0 = count > 0 ? args[0] : default;
+            _arg1 = count > 1 ? args[1] : default;
+            _arg2 = count > 2 ? args[2] : default;
+            _arg3 = count > 3 ? args[3] : default;
+
+            if (count > 4)
             {
                 _returnValues = args.GetArray();
                 _count = _returnValues.Length;

@@ -352,9 +352,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             context.ReleaseDeferredValueStackSlots();
             LuaValue[] values = args.GetArray();
-            return callback.HasArgumentViewCallback
-                ? callback.InvokeArgumentViewStack(context, values, 0, values.Length, false)
-                : callback.InvokeLegacy(context, values, false);
+            LuaValue result = default;
+            if (callback.HasArgumentViewCallback)
+            {
+                callback.InvokeArgumentViewStack(
+                    context,
+                    values,
+                    0,
+                    values.Length,
+                    false,
+                    ref result
+                );
+            }
+            else
+            {
+                result = callback.InvokeLegacy(context, values, false);
+            }
+
+            return result;
         }
 
         private static LuaValue BuildProtectedFailure(

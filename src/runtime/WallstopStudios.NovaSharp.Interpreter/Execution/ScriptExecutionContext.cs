@@ -1740,9 +1740,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (value.Type == DataType.Tuple)
             {
                 LuaValue[] values = value.Tuple;
-                return callback.HasArgumentViewCallback
-                    ? callback.InvokeArgumentViewStack(this, values, 0, values.Length, false)
-                    : callback.InvokeLegacy(this, values, false);
+                LuaValue result = default;
+                if (callback.HasArgumentViewCallback)
+                {
+                    callback.InvokeArgumentViewStack(
+                        this,
+                        values,
+                        0,
+                        values.Length,
+                        false,
+                        ref result
+                    );
+                }
+                else
+                {
+                    result = callback.InvokeLegacy(this, values, false);
+                }
+
+                return result;
             }
 
             return callback.HasArgumentViewCallback

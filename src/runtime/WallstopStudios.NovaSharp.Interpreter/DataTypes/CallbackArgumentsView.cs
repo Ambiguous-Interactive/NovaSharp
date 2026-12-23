@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
@@ -248,15 +249,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             int count,
             bool isMethodCall
         )
-        {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
+            : this(args, offset, count, isMethodCall, skipValidation: false) { }
 
-            if (offset < 0 || count < 0 || offset > args.Count - count)
+        /// <summary>
+        /// Initializes a new argument view from list backing storage, optionally skipping the
+        /// caller's own range validation.
+        /// </summary>
+        internal CallbackArgumentsView(
+            IList<LuaValue> args,
+            int offset,
+            int count,
+            bool isMethodCall,
+            bool skipValidation
+        )
+        {
+            if (!skipValidation)
             {
-                throw new ArgumentOutOfRangeException(nameof(offset));
+                if (args == null)
+                {
+                    throw new ArgumentNullException(nameof(args));
+                }
+
+                int argumentCount = args.Count;
+                if (offset < 0 || offset > argumentCount)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(offset));
+                }
+
+                if (count < 0 || count > argumentCount - offset)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(count));
+                }
             }
 
             ReadOnlySpan<LuaValue> span = default;
@@ -298,7 +321,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
             else
             {
-                LuaValue last = GetStoredArgument(_storedCount - 1);
+                LuaValue last = hasSpan ? _span[_storedCount - 1] : _list[_storedCount - 1];
                 _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
             }
         }
@@ -712,6 +735,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return toCopy;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue GetStoredArgument(int index)
         {
             LuaValue value = _source switch
