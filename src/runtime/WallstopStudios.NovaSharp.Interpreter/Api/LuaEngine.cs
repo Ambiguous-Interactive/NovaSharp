@@ -177,7 +177,7 @@ namespace NovaSharp
 
             try
             {
-                return WrapResult(_script.CallValues(function.ToDynValue(_script)));
+                return WrapResult(_script.CallValuesValidated(function.ToDynValue(_script)));
             }
             catch (InterpreterException exception)
             {
@@ -199,7 +199,7 @@ namespace NovaSharp
             try
             {
                 return WrapResult(
-                    _script.CallValues(
+                    _script.CallValuesValidated(
                         function.ToDynValue(_script),
                         arg0.ToDynValueAfterOwnerChecked(_script)
                     )
@@ -225,7 +225,7 @@ namespace NovaSharp
             try
             {
                 return WrapResult(
-                    _script.CallValues(
+                    _script.CallValuesValidated(
                         function.ToDynValue(_script),
                         arg0.ToDynValueAfterOwnerChecked(_script),
                         arg1.ToDynValueAfterOwnerChecked(_script)
@@ -252,7 +252,7 @@ namespace NovaSharp
             try
             {
                 return WrapResult(
-                    _script.CallValues(
+                    _script.CallValuesValidated(
                         function.ToDynValue(_script),
                         arg0.ToDynValueAfterOwnerChecked(_script),
                         arg1.ToDynValueAfterOwnerChecked(_script),
@@ -283,17 +283,17 @@ namespace NovaSharp
                 switch (args.Length)
                 {
                     case 0:
-                        return WrapResult(_script.CallValues(functionValue));
+                        return WrapResult(_script.CallValuesValidated(functionValue));
                     case 1:
                         return WrapResult(
-                            _script.CallValues(
+                            _script.CallValuesValidated(
                                 functionValue,
                                 args[0].ToDynValueAfterOwnerChecked(_script)
                             )
                         );
                     case 2:
                         return WrapResult(
-                            _script.CallValues(
+                            _script.CallValuesValidated(
                                 functionValue,
                                 args[0].ToDynValueAfterOwnerChecked(_script),
                                 args[1].ToDynValueAfterOwnerChecked(_script)
@@ -301,7 +301,7 @@ namespace NovaSharp
                         );
                     case 3:
                         return WrapResult(
-                            _script.CallValues(
+                            _script.CallValuesValidated(
                                 functionValue,
                                 args[0].ToDynValueAfterOwnerChecked(_script),
                                 args[1].ToDynValueAfterOwnerChecked(_script),
@@ -315,7 +315,7 @@ namespace NovaSharp
                     args[i].ToDynValueAfterOwnerChecked(_script);
                 }
 
-                return WrapResult(_script.CallValues(functionValue, args));
+                return WrapResult(_script.CallValuesValidated(functionValue, args));
             }
             catch (InterpreterException exception)
             {

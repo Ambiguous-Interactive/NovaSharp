@@ -14,6 +14,9 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
 
 - Build the runner once and copy the same output directory into saved arms
   `A/` and `B/` for the null arm. Arms are never rebuilt while measuring.
+- The runner pins the string-hash seed for its own process (`TableStorage`
+  still generates a random seed per production process) so repeated baseline
+  samples do not drift between hash-collision modes ([#475](https://github.com/Ambiguous-Interactive/NovaSharp/issues/475)).
 - Run four baseline `A` profiles and one null-arm `B` profile per scenario,
   interleaved, with `--runs 4 --candidate-runs 1`.
 - Every profile runs under callgrind with tiering off, PGO off, perf map and
@@ -75,13 +78,14 @@ held-out run, was at most 0.0014% everywhere.
 
 The largest null-arm spread (`OneResultCall`, 0.0014%) is a
 `System.Collections.Concurrent` startup cache value, not a hot-path effect. The
-excluded noise range is dominated by `CoroutineResume`'s startup
-`TableStorage.FindStringHashed` hash-seed mode, and stays below the 1%
-material-noise refusal threshold; its all-method total delta is well inside
+historical excluded noise range was dominated by `CoroutineResume`'s startup
+`TableStorage.FindStringHashed` hash-seed mode and stayed below the 1%
+material-noise refusal threshold; its all-method total delta was well inside
 the 0.3815% baseline total spread, which is itself below the 0.5%
-regression-scale spread limit. The largest baseline total spread was 0.3815%
-(`CoroutineResume`) and the largest baseline native spread was 0.8002%
-(`CoroutineResume`, below the 1% native spread limit).
+regression-scale spread limit. The pin added for #475 removes that hash-seed
+mode from future runs. The largest baseline total spread in this historical
+capture was 0.3815% (`CoroutineResume`) and the largest baseline native spread
+was 0.8002% (`CoroutineResume`, below the 1% native spread limit).
 
 The wall-clock `ab-arms.py` null arm over the same saved binary reported output
 digests equal and a 2.3% pair-median difference on a four-iteration `ExecIncr`

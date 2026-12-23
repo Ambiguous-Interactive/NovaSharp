@@ -398,6 +398,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task RemoveLastDeferredClearsOnDeadRangeBoundary()
+        {
+            FastStack<string> stack = new(4);
+
+            stack.Push("a");
+            stack.Push("b");
+            stack.Push("c");
+            stack.RemoveLastDeferred(2);
+
+            await Assert.That(stack.Count).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(stack.Peek()).IsEqualTo("a").ConfigureAwait(false);
+            await Assert.That(stack[1]).IsEqualTo("b").ConfigureAwait(false);
+            await Assert.That(stack[2]).IsEqualTo("c").ConfigureAwait(false);
+
+            stack.Push("d");
+            stack.ClearDeadRange();
+
+            await Assert.That(stack.Count).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(stack[1]).IsEqualTo("d").ConfigureAwait(false);
+            await Assert.That(stack[2]).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public void RemoveLastDeferredThrowsWhenCountExceeded()
+        {
+            FastStack<int> stack = new(2);
+            stack.Push(5);
+
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => stack.RemoveLastDeferred(2));
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ClearResetsAllStorage()
         {
             FastStack<int> stack = new(3);

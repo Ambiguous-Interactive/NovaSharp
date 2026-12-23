@@ -358,7 +358,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 // CLR frames keep their function and argument inputs on the value
                                 // stack until the callback returns normally. An error handler resumes
                                 // at the call site, so consume those inputs now to mirror that path.
-                                _valueStack.RemoveLast(csi.ArgumentCount + 1);
+                                _valueStack.RemoveLastDeferred(csi.ArgumentCount + 1);
                             }
 
                             CallbackFunction errorHandler = csi.ErrorHandler;
@@ -467,7 +467,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.Pop:
-                        _valueStack.RemoveLast(i.NumVal);
+                        _valueStack.RemoveLastDeferred(i.NumVal);
                         break;
                     case OpCode.Copy:
                         _valueStack.Push(_valueStack.Peek(i.NumVal));
@@ -714,7 +714,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                             else
                             {
-                                _valueStack.RemoveLast(1);
+                                _valueStack.RemoveLastDeferred(1);
                                 if (jnilType == DataType.Nil)
                                 {
                                     instructionPtr = i.NumVal;
@@ -739,7 +739,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             else
                             {
                                 truthy = LuaValue.CastToBool(in jfValue);
-                                _valueStack.RemoveLast(1);
+                                _valueStack.RemoveLastDeferred(1);
                             }
 
                             if (!truthy)
@@ -1025,7 +1025,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         // or instruction accounting must observe Meta and BeginFn separately.
                         break;
                     case OpCode.Pop:
-                        _valueStack.RemoveLast(i.NumVal);
+                        _valueStack.RemoveLastDeferred(i.NumVal);
                         break;
                     case OpCode.Copy:
                         _valueStack.Push(_valueStack.Peek(i.NumVal));
@@ -1272,7 +1272,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                             else
                             {
-                                _valueStack.RemoveLast(1);
+                                _valueStack.RemoveLastDeferred(1);
                                 if (jnilType == DataType.Nil)
                                 {
                                     instructionPtr = i.NumVal;
@@ -1297,7 +1297,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             else
                             {
                                 truthy = LuaValue.CastToBool(in jfValue);
-                                _valueStack.RemoveLast(1);
+                                _valueStack.RemoveLastDeferred(1);
                             }
 
                             if (!truthy)
@@ -2565,7 +2565,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             LuaValue[] v = InternalAdjustTuple(slice);
 
-            _valueStack.RemoveLast(i.NumVal);
+            _valueStack.RemoveLastDeferred(i.NumVal);
 
             _valueStack.Push(LuaValue.NewTuple(v));
         }
@@ -3032,7 +3032,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     ? !LuaValue.CastToBool(in value)
                     : LuaValue.CastToBool(in value);
                 _valueStack.Set(1, LuaValue.FromBoolean(result));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return;
             }
 
@@ -3822,21 +3822,56 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             ThrowPendingResumeAbort();
 
-            _valueStack.RemoveLast(argsCount + 1);
+            _valueStack.RemoveLastDeferred(argsCount + 1);
             frame.CallInputsConsumed = true;
-            if (ret.Type == DataType.YieldRequest)
+            return CompleteClrFastCall(ret, instructionPtr, allowTailCallFrameReuse: false);
+        }
+
+        private int CompleteClrFastCall(
+            LuaValue ret,
+            int instructionPtr,
+            bool allowTailCallFrameReuse
+        )
+        {
+            DataType resultType = ret.Type;
+            if (resultType == DataType.YieldRequest)
             {
                 ValidateCallYield(ret);
+                _valueStack.Push(ret);
+                ReturnCallFrame(_executionStack.Pop());
+                _resumeYieldWithSingleResult = false;
+                _discardResumeResult = false;
+                _savedInstructionPtr = instructionPtr;
+                return YieldSpecialTrap;
             }
 
             _valueStack.Push(ret);
             ReturnCallFrame(_executionStack.Pop());
+            if (resultType == DataType.TailCallRequest)
+            {
+                return HandleTailRequest(
+                    instructionPtr,
+                    allowTailCallFrameReuse: allowTailCallFrameReuse,
+                    returnFlags: default,
+                    discardResult: false
+                );
+            }
 
+            return instructionPtr;
+        }
+
+        private int HandleTailRequest(
+            int instructionPtr,
+            bool allowTailCallFrameReuse,
+            CallStackItemFlags returnFlags,
+            bool discardResult
+        )
+        {
             return InternalCheckForTailRequests(
                 instructionPtr,
-                allowTailCallFrameReuse: false,
-                returnFlags: default,
-                discardResult: false,
+                allowTailCallFrameReuse: allowTailCallFrameReuse,
+                returnFlags: returnFlags,
+                discardResult: discardResult,
                 outerContinuation: null,
                 outerErrorHandler: null,
                 outerCannotYield: false,
@@ -3916,27 +3951,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             ThrowPendingResumeAbort();
 
-            _valueStack.RemoveLast(argsCount + 1);
+            _valueStack.RemoveLastDeferred(argsCount + 1);
             frame.CallInputsConsumed = true;
-            if (ret.Type == DataType.YieldRequest)
-            {
-                ValidateCallYield(ret);
-            }
-
-            _valueStack.Push(ret);
-            ReturnCallFrame(_executionStack.Pop());
-
-            return InternalCheckForTailRequests(
-                instructionPtr,
-                allowTailCallFrameReuse: true,
-                returnFlags: default,
-                discardResult: false,
-                outerContinuation: null,
-                outerErrorHandler: null,
-                outerCannotYield: false,
-                outerUnwindHandler: default,
-                outerHasUnwindHandler: false
-            );
+            return CompleteClrFastCall(ret, instructionPtr, allowTailCallFrameReuse: true);
         }
 
         private int InternalExecCall(
@@ -4077,7 +4094,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 ThrowPendingResumeAbort();
 
-                _valueStack.RemoveLast(argsCount + 1);
+                _valueStack.RemoveLastDeferred(argsCount + 1);
                 frame.CallInputsConsumed = true;
                 // The CLR frame still owns the protected handler after its call inputs are consumed.
                 if (ret.Type == DataType.YieldRequest)
@@ -5062,7 +5079,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return i.NumVal;
             }
 
-            _valueStack.RemoveLast(1);
+            _valueStack.RemoveLastDeferred(1);
             return instructionPtr;
         }
 
@@ -5098,7 +5115,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 long sum = unchecked(left.IntegerPayload + right.IntegerPayload);
                 left = LuaValue.NewInteger(sum);
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5121,7 +5138,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 left = LuaValue.NewNumber(LuaNumber.Add(ln, rn));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5162,7 +5179,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 long difference = unchecked(left.IntegerPayload - right.IntegerPayload);
                 left = LuaValue.NewInteger(difference);
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5184,7 +5201,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 left = LuaValue.NewNumber(LuaNumber.Subtract(ln, rn));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5225,7 +5242,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 long product = unchecked(left.IntegerPayload * right.IntegerPayload);
                 left = LuaValue.NewInteger(product);
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5247,7 +5264,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 left = LuaValue.NewNumber(LuaNumber.Multiply(ln, rn));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5292,12 +5309,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     // Integer modulo by zero throws while computing the result, so both operands
                     // must be consumed before the throw.
-                    _valueStack.RemoveLast(2);
+                    _valueStack.RemoveLastDeferred(2);
                     throw LuaIntegerHelper.ModuloByZero();
                 }
 
                 left = LuaValue.NewInteger(LuaIntegerHelper.Modulo(dividend, divisor));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5320,7 +5337,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 left = LuaValue.NewNumber(LuaNumber.Modulo(ln, rn, version));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5369,7 +5386,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 // Regular division always returns float per Lua spec
                 left = LuaValue.NewNumber(LuaNumber.Divide(ln, rn));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5415,12 +5432,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     // Integer floor division by zero throws while computing the result, so both
                     // operands must be consumed before the throw.
-                    _valueStack.RemoveLast(2);
+                    _valueStack.RemoveLastDeferred(2);
                     throw LuaIntegerHelper.FloorDivideByZero();
                 }
 
                 left = LuaValue.NewInteger(LuaIntegerHelper.FloorDivide(dividend, divisor));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5445,7 +5462,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // - Integer // integer with div-by-zero throws error
                 // - Float // float with div-by-zero returns inf/-inf
                 left = LuaValue.NewNumber(LuaNumber.FloorDivide(ln, rn));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5493,7 +5510,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 // Power always returns float per Lua spec
                 left = LuaValue.NewNumber(LuaNumber.Power(ln, rn));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -5621,7 +5638,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 )
                 {
                     left = LuaValue.NewInteger(operation(leftOperand, rightOperand));
-                    _valueStack.RemoveLast(1);
+                    _valueStack.RemoveLastDeferred(1);
                     return instructionPtr;
                 }
             }
@@ -5828,7 +5845,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int CompleteComparison(bool result, int instructionPtr)
         {
-            _valueStack.RemoveLast(2);
+            _valueStack.RemoveLastDeferred(2);
             return PushComparisonResult(result, instructionPtr, OpCode.ToBool);
         }
 
@@ -5937,7 +5954,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 )
             )
             {
-                _valueStack.RemoveLast(2);
+                _valueStack.RemoveLastDeferred(2);
                 return PushComparisonResult(less, instructionPtr, OpCode.ToBool);
             }
 
@@ -6011,7 +6028,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 )
             )
             {
-                _valueStack.RemoveLast(2);
+                _valueStack.RemoveLastDeferred(2);
                 return PushComparisonResult(lessOrEqual, instructionPtr, OpCode.CNot);
             }
 
@@ -6279,7 +6296,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     right.Type == DataType.String ? right.String : right.CastToString(version);
                 string ls = left.Type == DataType.String ? left.String : left.CastToString(version);
                 _valueStack.Set(1, LuaValue.NewConcatenatedString(ls, rs));
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
@@ -6365,7 +6382,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 result = LuaValue.NewString(builder.ToString());
             }
 
-            _valueStack.RemoveLast(operandCount);
+            _valueStack.RemoveLastDeferred(operandCount);
             _valueStack.Push(result);
             return instructionPtr + extraSteps;
         }
@@ -6422,7 +6439,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     );
                 }
 
-                _valueStack.RemoveLast(pendingCount);
+                _valueStack.RemoveLastDeferred(pendingCount);
                 return;
             }
 
@@ -6431,12 +6448,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue tbl = ref _valueStack.PeekReference(1);
             if (tbl.Type != DataType.Table)
             {
-                _valueStack.RemoveLast(1);
+                _valueStack.RemoveLastDeferred(1);
                 throw new InternalErrorException("Unexpected type in table ctor : {0}", tbl);
             }
 
             tbl.Table.InitNextArrayKeys(val, i.NumVal != 0);
-            _valueStack.RemoveLast(1);
+            _valueStack.RemoveLastDeferred(1);
         }
 
         private void ExecTblInitN(in Instruction i)
@@ -6447,12 +6464,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue tbl = ref _valueStack.PeekReference(i.NumVal + 2);
             if (tbl.Type != DataType.Table)
             {
-                _valueStack.RemoveLast(2);
+                _valueStack.RemoveLastDeferred(2);
                 throw new InternalErrorException("Unexpected type in table ctor : {0}", tbl);
             }
 
             tbl.Table.InitNextKey(key, val);
-            _valueStack.RemoveLast(2);
+            _valueStack.RemoveLastDeferred(2);
         }
 
         private int ExecIndexSetBasic(in Instruction i, int instructionPtr)
@@ -6468,7 +6485,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 2), i.NumVal2);
                     if (obj.Table.TrySetExistingIntegerValue((int)integerKey, value))
                     {
-                        _valueStack.RemoveLast(2);
+                        _valueStack.RemoveLastDeferred(2);
                         return instructionPtr;
                     }
 
@@ -6517,7 +6534,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (updated)
                 {
-                    _valueStack.RemoveLast(2);
+                    _valueStack.RemoveLastDeferred(2);
                     return instructionPtr;
                 }
 
@@ -6554,7 +6571,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 1), i.NumVal2);
                 if (obj.Table.TrySetExistingValue(idx, value, stringKeyHash))
                 {
-                    _valueStack.RemoveLast();
+                    _valueStack.RemoveLastDeferred();
                     return instructionPtr;
                 }
 
@@ -6760,11 +6777,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 long integerKey = stackIdx.IntegerPayload;
                 if (integerKey >= 1 && integerKey <= int.MaxValue)
                 {
-                    baseObj.Table.TryRawGet((int)integerKey, out LuaValue v);
-                    if (!v.IsNil)
+                    if (baseObj.Table.TryRawGetNonNilInt((int)integerKey, out LuaValue v))
                     {
                         _valueStack.Set(1, v);
-                        _valueStack.RemoveLast(1);
+                        _valueStack.RemoveLastDeferred(1);
                         return instructionPtr;
                     }
 
@@ -6804,7 +6820,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (!v.IsNil)
                 {
                     _valueStack.Set(1, v);
-                    _valueStack.RemoveLast(1);
+                    _valueStack.RemoveLastDeferred(1);
                     return instructionPtr;
                 }
 
@@ -6930,7 +6946,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerIndex = idx.IntegerPayload;
                     if (integerIndex >= 1 && integerIndex <= int.MaxValue)
                     {
-                        obj.Table.TryRawGet((int)integerIndex, out v);
+                        obj.Table.TryRawGetNonNilInt((int)integerIndex, out v);
                     }
                     else
                     {

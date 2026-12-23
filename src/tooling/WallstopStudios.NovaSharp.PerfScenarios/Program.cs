@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
     using System.IO;
     using System.Text.Json;
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
     /// <summary>
     /// Deterministic hot-path scenario runner used by the callgrind instruction-count
@@ -19,6 +20,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultOneResultCallIterations = 4096;
         private const int DefaultCoroutineResumeIterations = 4096;
         private const int DefaultTableGetSetIterations = 256;
+
+        private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
         private static bool WarmupScenarios;
 
@@ -40,6 +43,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         /// </summary>
         public static int Main(string[] args)
         {
+            TableStorage.UseDeterministicStringHashSeedForPerfScenarios(ScenarioStringHashSeed);
             try
             {
                 return Run(args);

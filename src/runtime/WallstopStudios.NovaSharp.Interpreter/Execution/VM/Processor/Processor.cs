@@ -218,315 +218,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private readonly ref struct ClrCallArguments
-        {
-            private readonly LuaValue[] _array;
-            private readonly ReadOnlySpan<LuaValue> _span;
-            private readonly LuaValue _arg0;
-            private readonly LuaValue _arg1;
-            private readonly LuaValue _arg2;
-            private readonly LuaValue _arg3;
-            private readonly LuaValue _arg4;
-            private readonly LuaValue _arg5;
-            private readonly LuaValue _arg6;
-            private readonly int _count;
-            private readonly bool _hasSpan;
-
-            internal ClrCallArguments(LuaValue[] args)
-            {
-                _array = args;
-                _span = default;
-                _arg0 = default;
-                _arg1 = default;
-                _arg2 = default;
-                _arg3 = default;
-                _arg4 = default;
-                _arg5 = default;
-                _arg6 = default;
-                _count = args != null ? args.Length : 0;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(ReadOnlySpan<LuaValue> args)
-            {
-                _array = null;
-                _span = args;
-                _arg0 = default;
-                _arg1 = default;
-                _arg2 = default;
-                _arg3 = default;
-                _arg4 = default;
-                _arg5 = default;
-                _arg6 = default;
-                _count = args.Length;
-                _hasSpan = true;
-            }
-
-            internal ClrCallArguments(LuaValue arg)
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg;
-                _arg1 = default;
-                _arg2 = default;
-                _arg3 = default;
-                _arg4 = default;
-                _arg5 = default;
-                _arg6 = default;
-                _count = 1;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(LuaValue arg1, LuaValue arg2)
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg1;
-                _arg1 = arg2;
-                _arg2 = default;
-                _arg3 = default;
-                _arg4 = default;
-                _arg5 = default;
-                _arg6 = default;
-                _count = 2;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(LuaValue arg1, LuaValue arg2, LuaValue arg3)
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg1;
-                _arg1 = arg2;
-                _arg2 = arg3;
-                _arg3 = default;
-                _arg4 = default;
-                _arg5 = default;
-                _arg6 = default;
-                _count = 3;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(LuaValue arg1, LuaValue arg2, LuaValue arg3, LuaValue arg4)
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg1;
-                _arg1 = arg2;
-                _arg2 = arg3;
-                _arg3 = arg4;
-                _arg4 = default;
-                _arg5 = default;
-                _arg6 = default;
-                _count = 4;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(
-                LuaValue arg1,
-                LuaValue arg2,
-                LuaValue arg3,
-                LuaValue arg4,
-                LuaValue arg5
-            )
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg1;
-                _arg1 = arg2;
-                _arg2 = arg3;
-                _arg3 = arg4;
-                _arg4 = arg5;
-                _arg5 = default;
-                _arg6 = default;
-                _count = 5;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(
-                LuaValue arg1,
-                LuaValue arg2,
-                LuaValue arg3,
-                LuaValue arg4,
-                LuaValue arg5,
-                LuaValue arg6
-            )
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg1;
-                _arg1 = arg2;
-                _arg2 = arg3;
-                _arg3 = arg4;
-                _arg4 = arg5;
-                _arg5 = arg6;
-                _arg6 = default;
-                _count = 6;
-                _hasSpan = false;
-            }
-
-            internal ClrCallArguments(
-                LuaValue arg1,
-                LuaValue arg2,
-                LuaValue arg3,
-                LuaValue arg4,
-                LuaValue arg5,
-                LuaValue arg6,
-                LuaValue arg7
-            )
-            {
-                _array = null;
-                _span = default;
-                _arg0 = arg1;
-                _arg1 = arg2;
-                _arg2 = arg3;
-                _arg3 = arg4;
-                _arg4 = arg5;
-                _arg5 = arg6;
-                _arg6 = arg7;
-                _count = 7;
-                _hasSpan = false;
-            }
-
-            internal int Count
-            {
-                get { return _count; }
-            }
-
-            internal LuaValue this[int index]
-            {
-                get
-                {
-                    LuaValue value;
-                    if (_hasSpan)
-                    {
-                        value = _span[index];
-                    }
-                    else if (_array != null)
-                    {
-                        value = _array[index];
-                    }
-                    else
-                    {
-                        value = index switch
-                        {
-                            0 => _arg0,
-                            1 => _arg1,
-                            2 => _arg2,
-                            3 => _arg3,
-                            4 => _arg4,
-                            5 => _arg5,
-                            6 => _arg6,
-                            _ => throw new ArgumentOutOfRangeException(nameof(index)),
-                        };
-                    }
-
-                    return value;
-                }
-            }
-
-            /// <summary>
-            /// Creates the coroutine resume tuple, reusing array-backed caller arguments when available.
-            /// </summary>
-            internal LuaValue ToTuple()
-            {
-                if (_array != null)
-                {
-                    return LuaValue.NewTuple(_array);
-                }
-
-                if (_hasSpan)
-                {
-                    return CreateTupleFromSpan(_span);
-                }
-
-                switch (_count)
-                {
-                    case 0:
-                        return LuaValue.EmptyTuple;
-                    case 1:
-                        return LuaValue.NewTuple(this[0]);
-                    case 2:
-                        return LuaValue.NewTuple(this[0], this[1]);
-                    case 3:
-                        return LuaValue.NewTuple(this[0], this[1], this[2]);
-                    case 4:
-                        return LuaValue.NewTuple(this[0], this[1], this[2], this[3]);
-                    case 5:
-                        return LuaValue.NewTuple(this[0], this[1], this[2], this[3], this[4]);
-                    case 6:
-#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
-                        LuaValue[] fixedValues =
-                        {
-#pragma warning restore NS1001
-                            this[0],
-                            this[1],
-                            this[2],
-                            this[3],
-                            this[4],
-                            this[5],
-                        };
-                        return LuaValue.NewTuple(fixedValues);
-                    case 7:
-#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
-                        LuaValue[] fixedSevenValues =
-                        {
-#pragma warning restore NS1001
-                            this[0],
-                            this[1],
-                            this[2],
-                            this[3],
-                            this[4],
-                            this[5],
-                            this[6],
-                        };
-                        return LuaValue.NewTuple(fixedSevenValues);
-                    default:
-#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for coroutine resume and vararg tuple cases.
-                        LuaValue[] values = new LuaValue[_count];
-#pragma warning restore NS1001
-                        for (int i = 0; i < _count; i++)
-                        {
-                            values[i] = this[i];
-                        }
-
-                        return LuaValue.NewTuple(values);
-                }
-            }
-
-            private static LuaValue CreateTupleFromSpan(ReadOnlySpan<LuaValue> values)
-            {
-                switch (values.Length)
-                {
-                    case 0:
-                        return LuaValue.EmptyTuple;
-                    case 1:
-                        return LuaValue.NewTuple(values[0]);
-                    case 2:
-                        return LuaValue.NewTuple(values[0], values[1]);
-                    case 3:
-                        return LuaValue.NewTuple(values[0], values[1], values[2]);
-                    case 4:
-                        return LuaValue.NewTuple(values[0], values[1], values[2], values[3]);
-                    case 5:
-                        return LuaValue.NewTuple(
-                            values[0],
-                            values[1],
-                            values[2],
-                            values[3],
-                            values[4]
-                        );
-                }
-
-#pragma warning disable NS1001 // Escaped tuple materialization remains allowed for caller-owned spans with more than five values.
-                LuaValue[] copiedValues = new LuaValue[values.Length];
-#pragma warning restore NS1001
-                values.CopyTo(copiedValues);
-
-                return LuaValue.NewTuple(copiedValues);
-            }
-        }
-
         /// <summary>
         /// Gets a value indicating whether the currently executing CLR callback can yield back into Lua.
         /// </summary>
@@ -1133,77 +824,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        private int PushClrToScriptStackFrame(CallStackItemFlags Flags, in ClrCallArguments args)
-        {
-            int valueStackBaseline = _valueStack.Count;
-            try
-            {
-                LuaValue function = _valueStack.Peek();
-                int argCount = PushAdjustedArguments(args);
-
-                CallStackItem frame = RentCallFrame();
-                frame.BasePointer = _valueStack.Count - argCount - 1;
-                frame.ArgumentCount = argCount;
-                frame.DebugEntryPoint = function.Function.EntryPointByteCodeLocation;
-                frame.ReturnAddress = -1;
-                frame.ClosureScope = function.Function.ClosureContext;
-                frame.Function = function;
-                frame.CallingSourceRef = SourceRef.GetClrLocation();
-                frame.Flags = Flags | ConsumeCallEntryOrigin();
-                _executionStack.Push(frame);
-
-                return function.Function.EntryPointByteCodeLocation;
-            }
-            catch (ScriptRuntimeException)
-            {
-                _valueStack.CropAtCount(valueStackBaseline);
-                _valueStack.ClearDeadRange();
-                throw;
-            }
-        }
-
-        private int PushAdjustedArguments(in ClrCallArguments args)
-        {
-            int count = args.Count;
-            if (count == 0)
-            {
-                return 0;
-            }
-
-            for (int i = 0; i < count - 1; i++)
-            {
-                _valueStack.Push(args[i].ToScalar());
-            }
-
-            return PushAdjustedTrailingValue(args[count - 1], count - 1);
-        }
-
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int PushAdjustedArguments(ReadOnlySpan<LuaValue> args)
         {
-            int count = args.Length;
-            if (count == 0)
+            if (args.Length == 0)
             {
                 return 0;
             }
 
+            if (args.Length == 1)
+            {
+                return PushAdjustedTrailingValue(in args[0], 0);
+            }
+
+            return PushAdjustedArgumentsGeneral(args);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int PushAdjustedArgumentsGeneral(ReadOnlySpan<LuaValue> args)
+        {
+            int count = args.Length;
             for (int i = 0; i < count - 1; i++)
             {
                 _valueStack.Push(args[i].ToScalar());
             }
 
-            return PushAdjustedTrailingValue(args[count - 1], count - 1);
+            return PushAdjustedTrailingValue(in args[count - 1], count - 1);
         }
 
-        private int PushAdjustedTrailingValue(LuaValue value, int pushedCount)
+        private int PushAdjustedTrailingValue(in LuaValue value, int pushedCount)
         {
-            if (value.Type == DataType.Void)
+            DataType type = value.Type;
+            if (type == DataType.Void)
             {
                 return pushedCount;
             }
 
-            if (value.Type != DataType.Tuple)
+            if (type != DataType.Tuple)
             {
-                _valueStack.Push(value.ToScalar());
+                _valueStack.Push(value);
                 return pushedCount + 1;
             }
 
@@ -1224,7 +883,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 pushedCount++;
             }
 
-            return PushAdjustedTrailingValue(tuple[tupleLength - 1], pushedCount);
+            return PushAdjustedTrailingValue(in tuple[tupleLength - 1], pushedCount);
         }
 
         private int _owningThreadId = -1;

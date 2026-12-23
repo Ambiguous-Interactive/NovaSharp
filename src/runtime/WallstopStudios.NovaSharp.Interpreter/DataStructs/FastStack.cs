@@ -305,6 +305,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Removes a number of top elements while deferring their clearing until the next
+        /// execution boundary.
+        /// </summary>
+        /// <remarks>
+        /// VM temporaries are normally overwritten by the instructions that follow, so paying a
+        /// zero-store loop on every operand or table-index removal is wasted work. The removed
+        /// slots stay above the head and are released by <see cref="ClearDeadRange"/> at host
+        /// callbacks, coroutine suspension, and execution end, matching <see cref="CropAtCount"/>.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void RemoveLastDeferred(int cnt = 1)
+        {
+            if (cnt <= 0)
+            {
+                return;
+            }
+
+            int oldHead = _headIdx;
+            if (cnt > oldHead)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cnt));
+            }
+
+            _headIdx = oldHead - cnt;
+            if (oldHead > _deferredClearTop)
+            {
+                _deferredClearTop = oldHead;
+            }
+        }
+
+        /// <summary>
         /// Pops the top element off the stack and returns it.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -167,6 +167,15 @@ end
 discard(probeTableConstructor())
 local constructorCheck = host_check()
 
+local function probeUserDataRead()
+    local function discardArguments(...) end
+    discardArguments(host_create(), host_create())
+    return probe.value
+end
+
+discard(probeUserDataRead())
+local userDataReadCheck = host_check()
+
 local function probeGenericFor()
     local value = host_create()
     local saw = false
@@ -242,6 +251,7 @@ print(
     upvalueCheck,
     indexCheck,
     constructorCheck,
+    userDataReadCheck,
     iteratorCheck,
     bitwiseCheck
 )
@@ -264,5 +274,6 @@ return direct
     and upvalueCheck
     and indexCheck
     and constructorCheck
+    and userDataReadCheck
     and iteratorCheck
     and bitwiseCheck

@@ -499,7 +499,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <exception cref="System.InvalidOperationException">Only non-CLR coroutines can be resumed with this overload of the Resume method. Use the overload accepting a ScriptExecutionContext instead</exception>
         public LuaValue Resume()
         {
-            return ResumeValues(Array.Empty<LuaValue>());
+            return ResumeValues(ReadOnlySpan<LuaValue>.Empty);
         }
 
         /// <summary>

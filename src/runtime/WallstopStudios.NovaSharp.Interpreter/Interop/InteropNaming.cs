@@ -17,6 +17,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
                 return name;
             }
 
+            if (IsAlreadyNormalizedAscii(name))
+            {
+                return name;
+            }
+
+            if (IsAllLowerAsciiLetters(name))
+            {
+                int lowerLength = name.Length;
+                Span<char> upper =
+                    lowerLength <= 256 ? stackalloc char[lowerLength] : new char[lowerLength];
+                upper[0] = (char)(name[0] - 0x20);
+                name.AsSpan(1).CopyTo(upper.Slice(1));
+                return new string(upper);
+            }
+
             int length = name.Length;
             Span<char> buffer = length <= 256 ? stackalloc char[length] : new char[length];
             int outputLength = 0;
@@ -120,6 +135,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop
             }
 
             return new string(buffer.Slice(0, outputLength));
+        }
+
+        /// <summary>
+        /// Recognizes ASCII identifiers the normalizer returns unchanged: an uppercase first
+        /// letter, only ASCII letters and digits, no consecutive uppercase letters, and no
+        /// lowercase letter directly after a digit.
+        /// </summary>
+        private static bool IsAlreadyNormalizedAscii(string name)
+        {
+            char first = name[0];
+            if ((uint)(first - 'A') > ('Z' - 'A'))
+            {
+                return false;
+            }
+
+            char previous = first;
+            for (int i = 1; i < name.Length; i++)
+            {
+                char current = name[i];
+                bool currentUpper = (uint)(current - 'A') <= ('Z' - 'A');
+                bool currentLower = (uint)(current - 'a') <= ('z' - 'a');
+                bool currentDigit = (uint)(current - '0') <= 9;
+                if (!currentUpper && !currentLower && !currentDigit)
+                {
+                    return false;
+                }
+
+                bool previousUpper = (uint)(previous - 'A') <= ('Z' - 'A');
+                bool previousDigit = (uint)(previous - '0') <= 9;
+                if ((currentUpper && previousUpper) || (currentLower && previousDigit))
+                {
+                    return false;
+                }
+
+                previous = current;
+            }
+
+            return true;
+        }
+
+        private static bool IsAllLowerAsciiLetters(string name)
+        {
+            for (int i = 0; i < name.Length; i++)
+            {
+                if ((uint)(name[i] - 'a') > ('z' - 'a'))
+                {
+                    return false;
+                }
+            }
+
+            return name.Length > 0;
         }
 
         private static bool HasLetterAfterDigits(string name, int index)

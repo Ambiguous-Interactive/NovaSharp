@@ -23,9 +23,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Complete remaining CoreLib registrations; keep hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–306 closed dispatch, fetch, helper, arithmetic, table, call-path,
-   re-entry, io, interop, and PGO-safe hot-handler cleanup work (evidence in
-   `progress/`). Next:
+   Sessions 283–311 closed dispatch, fetch, helper, arithmetic, table, call-path,
+   re-entry, io, interop, PGO-safe hot-handler, coroutine-resume, and startup
+   registration work (evidence in `progress/`). Next:
    remaining comparison/bitwise slow-path and flat-fetch/opcode-switch probes
    ([#438](https://github.com/Ambiguous-Interactive/NovaSharp/issues/438)) and
    Unity Mono/IL2CPP re-entry stack measurements
