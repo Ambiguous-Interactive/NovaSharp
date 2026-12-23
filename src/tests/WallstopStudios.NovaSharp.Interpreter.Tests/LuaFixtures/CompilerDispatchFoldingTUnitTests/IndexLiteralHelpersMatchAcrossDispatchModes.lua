@@ -8,10 +8,14 @@ end
 
 local data = { named = 1, [10] = 2, [true] = 3, nilfield = nil }
 rec(data.named)
+rec(data["named"])
 rec(data.missing)
+rec(data["missing"])
 rec(data.nilfield)
+rec(data["nilfield"])
 rec(data[10])
 rec(data[true])
+rec(data[nil])
 rec(data.other)
 
 local indexCalls = {}
@@ -35,6 +39,8 @@ fallback.beta = 8
 fallback.gamma = 9
 rec(fallback.beta)
 rec(fallback.gamma)
+rec(fallback["alpha"])
+rec(fallback["missing"])
 rec(table.concat(indexCalls, ","))
 
 local methodValue = { count = 0 }
@@ -59,6 +65,12 @@ local ok, err = pcall(function()
 end)
 rec(ok)
 rec(type(err))
+local numericBase = 0
+local stringOk, stringErr = pcall(function()
+    return numericBase["x"]
+end)
+rec(stringOk)
+rec(type(stringErr))
 rec(fallback.alpha)
 rec(fallback.beta)
 

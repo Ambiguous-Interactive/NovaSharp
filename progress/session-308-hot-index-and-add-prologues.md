@@ -21,12 +21,12 @@ dependency changed.
 
 ## Change
 
-- **Named literal index reads avoid copies and runtime type-test helpers.**
-  `InstructionStore.GetValueReferenceAt` exposes a read-only reference to a
-  literal operand. `ExecIndexBasicNamed` and `ExecIndexNamed` now read the table
-  base and literal key by reference and only enter the shared fallback helper
-  for non-table, non-string, or stale-hash cases; a successful lookup replaces
-  the stack top in place (including the previously pop/push `IndexN` path).
+- **Named literal index reads avoid local copies.** `InstructionStore.GetValueReferenceAt`
+  exposes a read-only reference to a literal operand. `ExecIndexBasicNamed` and
+  `ExecIndexNamed` read the table base and literal key by reference, replace the
+  stack top in place on a hit (including the previously pop/push `IndexN` path),
+  retry a stale-hash miss through `Table.GetValue`, and only enter the
+  non-inlined fallback helpers for non-table or non-string literal cases.
 - **Integer index helpers use stack references.** `ExecIndexBasic` and
   `ExecIndexSetBasic` peek the base and index slots through
   `FastStack<LuaValue>.PeekReference` instead of copying two 24-byte values into
@@ -49,11 +49,13 @@ dependency changed.
 - Added the all-version fixture
   `CompilerDispatchFoldingTUnitTests/IndexLiteralHelpersMatchAcrossDispatchModes.lua`
   and its C# test running plain, sandbox-instrumented, and stepping-debugger
-  dispatch loops. It covers named and literal table reads, missing/nil fields,
-  numeric/boolean literal keys, `__index`/`__newindex` fallbacks, method fields
-  and updates, non-table errors, and repeated hits. Corpus extraction remains
-  2,074 snippets (the fixture is hand-authored/standalone) and metadata
-  validation passed.
+  dispatch loops. It covers named and bracket-string literal reads, missing/nil
+  fields, literal nil and numeric/boolean keys, `__index`/`__newindex` fallbacks,
+  method fields and updates, non-table errors, and repeated hits. Added a
+  five-version C# stale-hash test that corrupts compiled literal key hashes and
+  proves the `Table.GetValue` retry, and extended the deferred-stack GC fixture
+  with an `ExecAdd` metamethod probe. Corpus extraction remains 2,074 snippets
+  (the fixture is hand-authored/standalone) and metadata validation passed.
 
 ## Deterministic instruction counts
 
@@ -70,21 +72,28 @@ digests, base `f5792628`):
 | `TableGetSet` | 26,303,506 | 25,826,317 | **−1.814%** | −1.819% | −0.198% | equal | **IMPROVEMENT** |
 
 All quiet, total, native, and digest gates passed with 0.0000% baseline
-spread and at most 0.0226% null-arm spread. `ExecAdd` inlining traded
-+720,379 `RunPlainDispatchLoop` instructions for −917,504 `ExecAdd` in
+spread and at most 0.0226% leave-one-out baseline spread. `ExecAdd` inlining
+traded +720,379 `RunPlainDispatchLoop` instructions for −917,504 `ExecAdd` in
 `ExecIncr`, +126,966 for −229,376 in `OneResultCall`, and +1,439,739 for
-−1,835,008 in `TableGetSet`. Named literal index helpers dropped 86,016 /
-86,037 / 217,141 instructions in `OneResultCall` / `CoroutineResume`, and
-integer index helpers dropped 32,768 / 49,152 in `TableGetSet`.
+−1,835,008 in `TableGetSet`. `ExecIndexBasicNamed` dropped 86,016 instructions
+in `OneResultCall` and 86,037 in `CoroutineResume`; `ExecIndexNamed` dropped
+217,141 in `CoroutineResume`; `ExecIndexBasic` dropped 32,768 and
+`ExecIndexSetBasic` dropped 49,152 in `TableGetSet`.
 
 ## Validation
 
-- `./scripts/test/quick.sh --full` — 16,209 passed, 0 failed, 0 skipped.
-- `./scripts/test/quick.sh --full IndexLiteralHelpersMatchAcrossDispatchModes`
-  — 5 passed (Lua 5.1–5.5).
+- `./scripts/test/quick.sh --full` — 16,214 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full -c CompilerDispatchFolding` — 85 passed
+  (including the new all-version index literal and stale-hash tests).
+- `./scripts/test/quick.sh --no-build -c DeferredValueStackClear` — 23 passed
+  (including the new `ExecAdd` callback GC probe across all Lua versions).
+- `DOTNET_TieredPGO=1 taskset -c 0-3 ./scripts/test/quick.sh --no-build` —
+  16,214 passed, 0 failed, 0 skipped (four-core tiered-PGO GC-retention gate).
+- `DOTNET_TieredCompilation=0 ./scripts/test/quick.sh --no-build -c DeferredValueStackClear`
+  — 23 passed.
 - `bash scripts/packaging/build-unity-package.sh` — passed with the unchanged
   runtime payload dependency set (no interpreter assembly reference added).
-- Full Lua fixture comparison after adding the fixture:
+- Full Lua fixture comparison after the final fixture changes:
   - Lua 5.1 — 1,135 match / 0 mismatch / 170 both-error, enforce passed.
   - Lua 5.2 — 934 match / 0 mismatch / 131 both-error, enforce passed.
   - Lua 5.3 — 1,125 match / 0 mismatch / 245 both-error, enforce passed.

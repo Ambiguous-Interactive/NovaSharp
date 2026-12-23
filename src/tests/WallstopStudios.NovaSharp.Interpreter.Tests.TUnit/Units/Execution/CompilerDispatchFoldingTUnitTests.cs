@@ -628,9 +628,11 @@ return add(2, 3)"
             LuaFixtureHelper fixtures =
                 LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
             const string Expected =
-                "1|nil|nil|2|3|nil|get:alpha|get:10|get:true|get:alpha|get:missing|8|9|"
-                + "get:alpha,get:10,get:true,get:alpha,get:missing,set:beta,set:gamma|"
-                + "5|4|4|false|string|get:alpha|8";
+                "1|1|nil|nil|nil|nil|2|3|nil|nil|"
+                + "get:alpha|get:10|get:true|get:alpha|get:missing|8|9|"
+                + "get:alpha|get:missing|"
+                + "get:alpha,get:10,get:true,get:alpha,get:missing,set:beta,set:gamma,"
+                + "get:alpha,get:missing|5|4|4|false|string|false|string|get:alpha|8";
 
             Script plain = new(version, CoreModulePresets.Complete);
             List<string> plainOutput = new();
@@ -658,6 +660,36 @@ return add(2, 3)"
                 .ConfigureAwait(false);
             await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
             await Assert.That(string.Join("\n", debuggerOutput)).IsEmpty().ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task StaleLiteralKeyHashFallsBackToValueLookup(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue chunk = script.LoadString(
+                "local t = { named = 41 }\nreturn t['named'] + t.named"
+            );
+            InstructionStore code = script.GetByteCodeForTests().Code;
+            int mutated = 0;
+            for (int index = 0; index < code.Count; index++)
+            {
+                Instruction instruction = code[index];
+                if (
+                    (instruction.OpCode == OpCode.Index || instruction.OpCode == OpCode.IndexN)
+                    && instruction.HasValue
+                    && instruction.NumVal2 >= 0
+                )
+                {
+                    code.GetReference(index).NumVal2 = (instruction.NumVal2 + 1) & 0x7FFFFFFF;
+                    mutated++;
+                }
+            }
+
+            LuaValue result = script.Call(chunk);
+
+            await Assert.That(mutated).IsGreaterThanOrEqualTo(2).ConfigureAwait(false);
+            await Assert.That(result.AsInteger()).IsEqualTo(82L).ConfigureAwait(false);
         }
 
         private sealed class SteppingDebugger : IDebugger
