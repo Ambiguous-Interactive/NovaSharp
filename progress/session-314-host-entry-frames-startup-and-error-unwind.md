@@ -78,13 +78,13 @@ base `1bc04266`, artifact `artifacts/instruction-deltas-s314.md`):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 7,926,958 | 7,716,416 | **−2.656%** | −2.597% | −1.458% | equal | **IMPROVEMENT** |
-| `OneResultCall` | 12,134,445 | 11,008,972 | **−9.275%** | −9.261% | −1.466% | equal | **IMPROVEMENT** |
-| `CoroutineResume` | 11,175,690 | 10,389,442 | **−7.035%** | −7.021% | −0.766% | equal | **IMPROVEMENT** |
-| `TableGetSet` | 23,513,085 | 23,245,904 | **−1.136%** | −1.131% | −0.917% | equal | **IMPROVEMENT** |
+| `ExecIncr` | 7,927,030 | 7,721,857 | **−2.588%** | −2.605% | −1.146% | equal | **IMPROVEMENT** |
+| `OneResultCall` | 12,134,224 | 11,050,283 | **−8.933%** | −8.927% | −1.576% | equal | **IMPROVEMENT** |
+| `CoroutineResume` | 11,175,762 | 10,431,120 | **−6.663%** | −6.675% | −1.362% | equal | **IMPROVEMENT** |
+| `TableGetSet` | 23,513,374 | 23,253,217 | **−1.106%** | −1.097% | −1.490% | equal | **IMPROVEMENT** |
 
 All quiet, total, native, and digest gates passed with 0.0000% baseline spread
-and at most 0.0027% leave-one-out null spread. The largest quiet wins include
+and at most 0.0023% leave-one-out null spread. The largest quiet wins include
 `ProcessingLoopCore` (−467k OneResultCall/CoroutineResume),
 `SelectPreferredBuiltInModuleMethods` (−98k all scenarios), `GetOwnerScript`
 (−172k OneResultCall), `ToDynValueAfterOwnerChecked` (−131k), and `AsInteger`
