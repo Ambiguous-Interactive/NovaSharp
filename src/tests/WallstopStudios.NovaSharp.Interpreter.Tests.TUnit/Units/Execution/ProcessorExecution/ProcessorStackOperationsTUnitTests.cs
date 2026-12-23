@@ -89,6 +89,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
+        public async Task ExecArgsRejectsNegativeArgumentCountForZeroParameters()
+        {
+            Script script = new();
+            Processor processor = script.GetMainProcessorForTests();
+            processor.ClearCallStackForTests();
+
+            CallStackItem frame = new()
+            {
+                ArgumentCount = -1,
+                LocalScope = Array.Empty<ValueSlot>(),
+                ClosureScope = new ClosureContext(),
+            };
+            processor.PushCallStackFrameForTests(frame);
+
+            Instruction instruction = new(SourceRef.GetClrLocation())
+            {
+                SymbolList = Array.Empty<SymbolRef>(),
+            };
+
+            InternalErrorException exception = ExpectException<InternalErrorException>(() =>
+                processor.ExecArgsForTests(instruction)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .Contains("Invalid function argument stack range")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task PopExecStackAndCheckVStackReturnsReturnAddressWhenGuardMatches()
         {
             Script script = new();

@@ -3459,7 +3459,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (symbols.Length == 0)
             {
                 if (
-                    numargs > 0
+                    numargs != 0
                     && !_valueStack.TryGetSpan(_valueStack.Count - numargs, numargs, out _)
                 )
                 {

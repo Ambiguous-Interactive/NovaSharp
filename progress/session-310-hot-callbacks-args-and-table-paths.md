@@ -98,8 +98,8 @@ Mono/IL2CPP evidence in #294; the bounded 1 MiB stack tests remain green.
 ## Validation
 
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,238 passed, 0 failed, 0 skipped.
-- Focused suites: `ProcessorStackOperations` (27/27),
+- `./scripts/test/quick.sh --full` — 16,239 passed, 0 failed, 0 skipped.
+- Focused suites: `ProcessorStackOperations` (28/28),
   `CompilerDispatchFolding` (90/90), `BuildTimeScopeFrame` (6/6),
   `CoroutineModule` (441/441), `CallbackFunction` (30/30),
   `CallbackArguments` (69/69), `TableStorage` (76/76), `TableLibrary` (23/23).
@@ -132,6 +132,10 @@ Mono/IL2CPP evidence in #294; the bounded 1 MiB stack tests remain green.
   inflation lesson in `.llm/skills/aggressive-inlining/references/REFERENCE.md`
   (the `PushSlow(LuaValue)` experiment grew dispatch frames by 80 bytes and
   re-entry stack by 128 B/level until the growth branch stayed inline).
+- CodeRabbit found that the new zero-parameter `ExecArgs` range check used
+  `numargs > 0` and therefore skipped validation for negative malformed counts;
+  fixed to `numargs != 0` and added a direct `ExecArgsRejectsNegativeArgumentCountForZeroParameters`
+  regression test.
 
 ## Residual
 
