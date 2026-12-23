@@ -7473,7 +7473,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Claims the spare-frame cache for an outermost entry. A trimmer holds an idle cache only
         /// for one drain, so a racing entry waits that drain out.
         /// </summary>
-        private void AcquireCallFrameCache(int threadId)
+        private void AcquireCallFrameCache()
         {
             int previous = Interlocked.CompareExchange(
                 ref _callFrameCacheState,
@@ -7488,7 +7488,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 AcquireCallFrameCacheWhileTrimming();
             }
 
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, threadId);
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

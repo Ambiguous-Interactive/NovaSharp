@@ -1021,7 +1021,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (_callFrameCacheHolds == 0)
                     {
-                        AcquireCallFrameCache(threadId);
+                        AcquireCallFrameCache();
                     }
 
                     _callFrameCacheHolds += 1;

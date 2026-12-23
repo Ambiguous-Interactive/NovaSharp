@@ -34,9 +34,9 @@ dependency changed.
 - **Host-entry bookkeeping trimming.** `EnterSynchronousEntry` returns the
   outermost flag so `CallCore`/`CallChunkCore` do not read the thread-static
   depth twice; `PerformanceStatistics.StartStopwatch` is gated on `Enabled`;
-  `EnterProcessor` passes its thread id to `AcquireCallFrameCache` and the
-  trimming spin path is non-inlined; `LeaveProcessor` skips the borrowed-tuple
-  clear callback when no borrowed buffers exist. `GetOwnerScript` splits its
+  `EnterProcessor` keeps the `AcquireCallFrameCache` trimming spin path non-inlined;
+  `LeaveProcessor` skips the borrowed-tuple clear callback when no borrowed buffers
+  exist. `GetOwnerScript` splits its
   scalar fast path from tuple traversal and inlines the fast path;
   `ToDynValueAfterOwnerChecked` is inlineable. `LuaValue.AsInteger` returns
   integer payloads directly and keeps float conversion, negative zero, and
@@ -64,7 +64,11 @@ dependency changed.
   and test pinning a single debugger exception notification when a host callback
   attaches a debugger before an uncaught runtime error; the handoff call now sits
   outside the plain loop's catch block so the instrumented loop owns its unwind
-  and does not report the same exception twice. Corpus metadata validated.
+  and does not report the same exception twice. The `GetModuleNameVariants` fast
+  path also rejects digit-to-letter transitions so word-start aliases (for
+  example `foo2bar` → `foo2Bar`) still fall through to normalization, with a
+  `ModuleRegisterTUnitTests.RegisterModuleTypePreservesDigitWordAliases` parity
+  test. Corpus metadata validated.
 
 ## Deterministic instruction counts
 
@@ -97,7 +101,8 @@ blocked on [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294)
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
 - `./scripts/test/quick.sh --full -c CompilerDispatchFolding` — 120 passed.
-- `./scripts/test/quick.sh --no-build` — 16,278 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full -c ModuleRegister` — 73 passed.
+- `./scripts/test/quick.sh --no-build` — 16,283 passed, 0 failed, 0 skipped.
 - Full Lua fixture comparisons after the fixture additions:
   - Lua 5.1 — 1,142 match / 0 mismatch / 170 both-error.
   - Lua 5.2 — 941 match / 0 mismatch / 131 both-error.

@@ -957,7 +957,7 @@ return add(2, 3)"
             await Assert.That(failure.Message).Contains("host boom").ConfigureAwait(false);
 
             LuaValue integerResult = identity.Call(LuaValue.FromInteger(42));
-            LuaValue floatResult = identity.Call(LuaValue.FromNumber(42.0));
+            LuaValue floatResult = identity.Call(LuaValue.FromFloat(42.0));
             LuaValue negativeZeroResult = identity.Call(LuaValue.FromNumber(-0.0));
 
             await Assert.That(integerResult.AsInteger()).IsEqualTo(42L).ConfigureAwait(false);

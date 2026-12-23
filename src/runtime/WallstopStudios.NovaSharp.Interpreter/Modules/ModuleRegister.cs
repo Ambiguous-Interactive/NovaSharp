@@ -1205,6 +1205,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 return false;
             }
 
+            bool previousWasDigit = false;
             for (int i = 1; i < explicitName.Length; i++)
             {
                 char ch = explicitName[i];
@@ -1212,6 +1213,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 {
                     return false;
                 }
+
+                bool isDigit = (uint)(ch - '0') <= 9;
+                if (previousWasDigit && !isDigit)
+                {
+                    // NormalizeUppercaseRuns starts a new word after digits followed by letters.
+                    return false;
+                }
+
+                previousWasDigit = isDigit;
             }
 
             return true;
