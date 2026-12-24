@@ -3186,6 +3186,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             Script plain = CreateScript(version);
             List<string> plainOutput = new();
             plain.Options.DebugPrint = plainOutput.Add;
+            ScriptExecutionContext vmContext = default;
+            plain.Globals["captureContext"] = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    vmContext = context;
+                    return LuaValue.Nil;
+                }
+            );
             LuaValue plainResult = fixtures.RunFixture(plain);
 
             Script instrumented = CreateScript(version);
@@ -3195,6 +3203,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
 
             await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(vmContext.IsDynamicExecution).IsFalse().ConfigureAwait(false);
             await Assert
                 .That(string.Join("\n", plainOutput))
                 .IsEqualTo(Expected)
@@ -3236,6 +3245,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 secondThread.Join();
             }
 
+            await Assert.That(first.IsDynamicExecution).IsTrue().ConfigureAwait(false);
+            await Assert.That(second.IsDynamicExecution).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(default(ScriptExecutionContext).IsDynamicExecution)
+                .IsFalse()
+                .ConfigureAwait(false);
+
             using (first.EnterDirectCallbackInvocation())
             {
                 await Assert.That(first.IsDirectCallbackInvocation).IsTrue().ConfigureAwait(false);
@@ -3246,29 +3262,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             }
 
             await Assert.That(first.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task ContextIdentitySignBitTracksDynamicExecution()
-        {
-            Script script = new();
-            ScriptExecutionContext dynamicContext = script.CreateDynamicExecutionContext();
-            ScriptExecutionContext vmContext = default;
-            script.Globals["capture"] = LuaValue.NewCallback(
-                (context, _) =>
-                {
-                    vmContext = context;
-                    return LuaValue.Nil;
-                }
-            );
-            script.DoString("capture()");
-
-            await Assert.That(dynamicContext.IsDynamicExecution).IsTrue().ConfigureAwait(false);
-            await Assert.That(vmContext.IsDynamicExecution).IsFalse().ConfigureAwait(false);
-            await Assert
-                .That(default(ScriptExecutionContext).IsDynamicExecution)
-                .IsFalse()
-                .ConfigureAwait(false);
         }
     }
 }

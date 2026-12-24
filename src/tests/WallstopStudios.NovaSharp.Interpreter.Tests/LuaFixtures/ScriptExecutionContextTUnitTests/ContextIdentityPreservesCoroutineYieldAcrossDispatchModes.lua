@@ -4,6 +4,10 @@
 
 local events = {}
 
+if captureContext then
+    captureContext()
+end
+
 local function pack(...)
     return { n = select("#", ...), ... }
 end

@@ -55,10 +55,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         // per processor keeps the hot counter local instead of doing a process-wide Interlocked
         // for every callback, while the one-time shard allocation keeps retained contexts
         // distinct across scripts and threads. The upper 32 bits hold this processor's reserved
-        // shard slot; the lower 32 bits count its contexts. Contexts reserve the sign bit for
-        // dynamic execution, which stays zero here.
-        private long _nextContextIdentity =
-            (long)Interlocked.Increment(ref NextContextIdentityShard) << 32;
+        // 31-bit shard slot; the lower 32 bits count its contexts. Contexts reserve the sign bit
+        // for dynamic execution, which stays zero here.
+        private long _nextContextIdentity = ReserveContextIdentityShard();
 
         // Spare frames are touched only by the holder of _callFrameCacheState: the thread
         // executing this processor (claimed once per outermost entry) or a trimmer that claimed
@@ -246,7 +245,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <remarks>
         /// Context construction runs on the processor's owning thread, so the shard counter
-        /// requires no per-context atomic. Exhausting the 32-bit sequence reserves a new shard.
+        /// requires no per-context atomic. Exhausting the 32-bit sequence reserves a new shard;
+        /// exhausting the 31-bit shard range throws instead of setting the sign bit.
         /// </remarks>
         /// <returns>A positive identity whose sign bit is reserved for dynamic execution.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -255,13 +255,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             long identity = _nextContextIdentity + 1;
             if ((uint)identity == 0)
             {
-                _nextContextIdentity =
-                    (long)Interlocked.Increment(ref NextContextIdentityShard) << 32;
+                _nextContextIdentity = ReserveContextIdentityShard();
                 identity = _nextContextIdentity + 1;
             }
 
             _nextContextIdentity = identity;
             return identity;
+        }
+
+        private static long ReserveContextIdentityShard()
+        {
+            int shard = Interlocked.Increment(ref NextContextIdentityShard);
+            if (shard <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Execution context identity shards are exhausted."
+                );
+            }
+
+            return (long)shard << 32;
         }
 
         internal Processor ActiveProcessor

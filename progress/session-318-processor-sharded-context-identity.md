@@ -22,9 +22,11 @@ dependency changed.
 
 - **Per-processor identity shards.** `ScriptExecutionContext` no longer calls
   `Interlocked.Increment` on a process-wide counter for every construction.
-  Each `Processor` reserves a 32-bit shard once at construction and allocates
-  context identities by incrementing a local 64-bit sequence; exhausting the
-  32-bit sequence allocates a fresh shard. Identity uniqueness, retained-copy
+  Each `Processor` reserves a positive 31-bit shard once at construction and
+  allocates context identities by incrementing a local 64-bit sequence;
+  exhausting the 32-bit sequence reserves a fresh shard, and exhausting the
+  31-bit shard range throws explicitly instead of setting the dynamic sign bit.
+  Identity uniqueness, retained-copy
   visibility, reentrant VM dispatch separation, worker-thread observation, and
   nested direct-invocation depth semantics are unchanged, without a shared
   atomic on the hot callback path.
@@ -38,9 +40,9 @@ dependency changed.
   `ContextIdentityPreservesCoroutineYieldAcrossDispatchModes` covering
   coroutine yields/resumes across plain and sandbox-instrumented loops, plus
   `ContextIdentitiesDoNotCollideAcrossProcessorsAndThreads`, which allocates
-  dynamic contexts on two processor/thread pairs and verifies direct invocation
-  marks only its owner, plus `ContextIdentitySignBitTracksDynamicExecution` for
-  dynamic, VM, and default contexts. The fixture test carries
+  dynamic contexts on two processor/thread pairs, verifies direct invocation
+  marks only its owner, and checks the dynamic/default flag states alongside a
+  captured VM context in the fixture test. The fixture test carries
   `[ScriptDefaultOptionsIsolation]` so it cannot overlap another test's temporary
   `Script.DefaultOptions.ScriptLoader` override; the failure was diagnosed and
   documented in the TUnit test guidance. Follow-up
@@ -102,8 +104,8 @@ Unity Mono/IL2CPP stack measurements remain blocked on
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --no-build` — 16,326 passed, 0 failed, 0 skipped.
-- Focused `ScriptExecutionContext` suite — 143 passed.
+- `./scripts/test/quick.sh --no-build` — 16,325 passed, 0 failed, 0 skipped.
+- Focused `ScriptExecutionContext` suite — 142 passed.
 - Full Lua fixture comparisons after adding the fixture:
   - Lua 5.1 — 1,146 match / 0 mismatch / 170 both-error.
   - Lua 5.2 — 945 match / 0 mismatch / 131 both-error.
