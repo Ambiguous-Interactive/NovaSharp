@@ -136,6 +136,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task FacadeCallsAppendCompatibilitySuffixOnce(LuaCompatibilityVersion version)
+        {
+            using LuaEngine lua = CreateEngine(version);
+            LuaFunction fail = lua.Run("return function(...) error('facade call failure', 0) end")
+                .AsFunction();
+            LuaValue[] arguments =
+            {
+                LuaValue.FromInteger(1),
+                LuaValue.FromInteger(2),
+                LuaValue.FromInteger(3),
+            };
+
+            LuaRuntimeException[] errors =
+            {
+                Assert.Throws<LuaRuntimeException>(() => fail.Call()),
+                Assert.Throws<LuaRuntimeException>(() => fail.Call(arguments[0])),
+                Assert.Throws<LuaRuntimeException>(() => fail.Call(arguments[0], arguments[1])),
+                Assert.Throws<LuaRuntimeException>(() =>
+                    fail.Call(arguments[0], arguments[1], arguments[2])
+                ),
+                Assert.Throws<LuaRuntimeException>(() => lua.Call(fail)),
+                Assert.Throws<LuaRuntimeException>(() => lua.Call(fail, arguments)),
+            };
+
+            foreach (LuaRuntimeException error in errors)
+            {
+                await Assert
+                    .That(CountOccurrences(error.Message, "[compatibility:"))
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(error.Message)
+                    .Contains("facade call failure")
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CallbackPropagatesNestedCallErrorValue(LuaCompatibilityVersion version)
         {
             using LuaEngine lua = CreateEngine(version);

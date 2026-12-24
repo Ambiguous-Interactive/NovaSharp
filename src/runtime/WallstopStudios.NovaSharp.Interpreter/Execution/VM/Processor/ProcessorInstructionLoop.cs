@@ -513,6 +513,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // normal execution exercises this path and sandbox/debugger tests cover the
             // instrumented one.
             switchToInstrumented = false;
+            Instruction[] flatInstructions = code.Flat;
+            ReadOnlySpan<Instruction> flatSpan =
+                flatInstructions == null
+                    ? default
+                    : new ReadOnlySpan<Instruction>(
+                        flatInstructions,
+                        0,
+                        Math.Min(flatInstructions.Length, code.Count)
+                    );
 
             while (true)
             {
@@ -522,7 +531,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return LuaValue.Nil;
                 }
 
-                ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
+                ref readonly Instruction i = ref FetchExecutable(
+                    code,
+                    instructionPtr,
+                    ref flatSpan
+                );
 
                 ++instructionPtr;
 
@@ -1043,6 +1056,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return _valueStack.Pop();
         }
 
+        /// <summary>
+        /// Fetches the instruction at <paramref name="index"/>, keeping the contiguous storage
+        /// cached across dispatches while falling back to the store when the stream grows.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static ref readonly Instruction FetchExecutable(
+            InstructionStore code,
+            int index,
+            ref ReadOnlySpan<Instruction> flatSpan
+        )
+        {
+            if ((uint)index < (uint)flatSpan.Length)
+            {
+                return ref flatSpan[index];
+            }
+
+            return ref FetchExecutableSlow(code, index, ref flatSpan);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ref readonly Instruction FetchExecutableSlow(
+            InstructionStore code,
+            int index,
+            ref ReadOnlySpan<Instruction> flatSpan
+        )
+        {
+            int count = code.Count;
+            if ((uint)index >= (uint)count)
+            {
+                return ref code.GetExecutable(index);
+            }
+
+            Instruction[] current = code.Flat;
+            if (current != null)
+            {
+                int covered = Math.Min(current.Length, count);
+                if ((uint)index < (uint)covered)
+                {
+                    flatSpan = new ReadOnlySpan<Instruction>(current, 0, covered);
+                    return ref current[index];
+                }
+            }
+
+            flatSpan = default;
+            return ref code.GetExecutable(index);
+        }
+
         private LuaValue RunInstrumentedDispatchLoop(
             ref int instructionPtr,
             InstructionStore code,
@@ -1057,10 +1117,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         )
         {
             const int MemoryCheckInterval = 1024;
+            Instruction[] flatInstructions = code.Flat;
+            ReadOnlySpan<Instruction> flatSpan =
+                flatInstructions == null
+                    ? default
+                    : new ReadOnlySpan<Instruction>(
+                        flatInstructions,
+                        0,
+                        Math.Min(flatInstructions.Length, code.Count)
+                    );
 
             while (true)
             {
-                ref readonly Instruction i = ref code.GetExecutable(instructionPtr);
+                ref readonly Instruction i = ref FetchExecutable(
+                    code,
+                    instructionPtr,
+                    ref flatSpan
+                );
 
                 if (_debug.DebuggerAttached != null)
                 {
@@ -3566,63 +3639,67 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             SymbolRef[] symbols = instruction.SymbolList;
             if (symbols.Length == 0)
             {
-                if (
-                    numargs != 0
-                    && !_valueStack.TryGetSpan(_valueStack.Count - numargs, numargs, out _)
-                )
+                if (numargs != 0)
                 {
-                    throw new InternalErrorException("Invalid function argument stack range");
+                    ExecArgsValidateEmptyStack(numargs);
                 }
 
                 return;
             }
 
-            ValueSlot[] scope = frame.LocalScope;
-
             // One plain parameter is by far the most common Lua signature. Reject the varargs
             // marker and multi-parameter signatures before entering the general binder so the
             // single-argument fast path keeps a small dispatch frame.
-            if (symbols.Length == 1 && symbols[0].NameValue != WellKnownSymbols.VARARGS)
+            if (symbols.Length == 1)
             {
-                int slot = symbols[0].IndexValue;
-                if (numargs == 1)
+                SymbolRef symbol = symbols[0];
+                if (symbol.NameValue != WellKnownSymbols.VARARGS)
                 {
-                    ref readonly LuaValue singleArgument = ref _valueStack.PeekReference();
-                    if (
-                        singleArgument.Type != DataType.Tuple
-                        && singleArgument.Type != DataType.Void
-                    )
+                    int slot = symbol.IndexValue;
+                    if (numargs == 1)
                     {
+                        ref readonly LuaValue singleArgument = ref _valueStack.PeekReference();
+                        if (
+                            singleArgument.Type != DataType.Tuple
+                            && singleArgument.Type != DataType.Void
+                        )
+                        {
 #if DEBUG
-                        System.Diagnostics.Debug.Assert(!symbols[0].IsToBeClosed);
-                        System.Diagnostics.Debug.Assert(
-                            frame.ToBeClosedIndices == null
-                                || !frame.ToBeClosedIndices.Contains(slot)
-                        );
+                            System.Diagnostics.Debug.Assert(!symbol.IsToBeClosed);
+                            System.Diagnostics.Debug.Assert(
+                                frame.ToBeClosedIndices == null
+                                    || !frame.ToBeClosedIndices.Contains(slot)
+                            );
 #endif
-                        scope[slot].Assign(singleArgument);
+                            frame.LocalScope[slot].Assign(singleArgument);
+                            return;
+                        }
+                    }
+                    else if (numargs == 0)
+                    {
+                        frame.LocalScope[slot].Assign(LuaValue.Nil);
                         return;
                     }
                 }
-                else if (numargs == 0)
-                {
-                    scope[slot].Assign(LuaValue.Nil);
-                    return;
-                }
             }
 
-            ExecArgsGeneral(frame, in instruction, numargs, scope, symbols);
+            ExecArgsGeneral(frame, in instruction, numargs);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void ExecArgsGeneral(
-            CallStackItem frame,
-            in Instruction instruction,
-            int numargs,
-            ValueSlot[] scope,
-            SymbolRef[] symbols
-        )
+        private void ExecArgsValidateEmptyStack(int numargs)
         {
+            if (!_valueStack.TryGetSpan(_valueStack.Count - numargs, numargs, out _))
+            {
+                throw new InternalErrorException("Invalid function argument stack range");
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsGeneral(CallStackItem frame, in Instruction instruction, int numargs)
+        {
+            ValueSlot[] scope = frame.LocalScope;
+            SymbolRef[] symbols = instruction.SymbolList;
             // The varargs symbol, when present, is the last parameter. Parameters before it are
             // fixed and map one-to-one onto the leading arguments.
             int lastIndex = symbols.Length - 1;
@@ -7481,7 +7558,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
             }
 
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, GetThreadId());
         }
 
         /// <summary>
@@ -7502,7 +7579,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Claims the spare-frame cache for an outermost entry. A trimmer holds an idle cache only
         /// for one drain, so a racing entry waits that drain out.
         /// </summary>
-        private void AcquireCallFrameCache()
+        private void AcquireCallFrameCache(int threadId)
         {
             int previous = Interlocked.CompareExchange(
                 ref _callFrameCacheState,
@@ -7517,7 +7594,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 AcquireCallFrameCacheWhileTrimming();
             }
 
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, Environment.CurrentManagedThreadId);
+            Volatile.Write(ref _callFrameCacheOwnerThreadId, threadId);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -7584,8 +7661,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (
                 Volatile.Read(ref _callFrameCacheState) == CallFrameCacheExecuting
-                && Volatile.Read(ref _callFrameCacheOwnerThreadId)
-                    == Environment.CurrentManagedThreadId
+                && Volatile.Read(ref _callFrameCacheOwnerThreadId) == GetThreadId()
             )
             {
                 DrainHeldCallFrameCache();

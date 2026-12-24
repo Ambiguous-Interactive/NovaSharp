@@ -216,20 +216,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Initializes a new argument view from contiguous backing storage.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CallbackArgumentsView(ReadOnlySpan<LuaValue> args, bool isMethodCall)
         {
+            this = default;
             _span = args;
-            _list = null;
-            _callbackArguments = null;
-            _arg0 = default;
-            _arg1 = default;
-            _arg2 = default;
-            _arg3 = default;
-            _arg4 = default;
-            _arg5 = default;
-            _arg6 = default;
             _source = SourceSpan;
-            _offset = 0;
             _storedCount = args.Length;
             _isMethodCall = isMethodCall;
 
