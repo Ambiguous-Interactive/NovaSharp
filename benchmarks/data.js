@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798077895305,
+  "lastUpdate": 1798092073196,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -15838,6 +15838,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 145.857,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "791966a4a6a41855c158770cb727f3cd2c96faa9",
+          "message": "perf: cache flat instruction fetch and trim host entry paths (#484)\n\n## Summary\n\nAdvances Phase A5 (#108) and the remaining hot-helper work in #438\nwithout changing Lua-visible behavior, bytecode format, public facade\nAPIs, or Unity payload dependencies.\n\n- **Cached flat instruction fetch**: `RunPlainDispatchLoop` and\n`RunInstrumentedDispatchLoop` cache a `ReadOnlySpan<Instruction>` over\nflat storage and read instructions by reference with one bounds check\nper dispatch. `FetchExecutableSlow` refreshes the span when dynamic\n`load` appends instructions or falls back to\n`InstructionStore.GetExecutable` for paged/segmented storage and\nmalformed-index rejection.\n- **Host-entry and error-decoration trimming**: `EnterProcessor` passes\nits resolved thread id to `AcquireCallFrameCache(int)`; `GetThreadId()`\nconsistently uses `Environment.CurrentManagedThreadId` for ownership,\ncache acquisition, recycle, and trim checks. Removed twenty redundant\nper-overload `Script` compatibility-context wrappers and moved outermost\ndecoration around `CallCore`/`CallChunkCore` cleanup so body and\nfinalizer `InterpreterException`s are decorated exactly once. Simplified\ntrusted span-call dispatch to direct arity calls.\n- **Small hot-path trims**: `ActiveProcessor` and `ThrowIfDisposed`\naggressive inlining; `ExecArgs` keeps fast paths compact and moves\ngeneral binding off-line; span `CallbackArgumentsView` uses `this =\ndefault` with aggressive inlining to skip unused-field initialization.\n- **Coverage**: new all-version fixture\n`HotInstructionFetchRefreshesAfterDynamicLoad.lua` plus tests for\ndynamic-load span refresh across plain/sandbox/debugger dispatch, slack\nin-place append refresh, malformed positive/negative jump targets,\nteardown exception decoration, and facade compatibility suffix\ndecoration across LuaFunction/LuaEngine call arities.\n\n## Deterministic instruction counts\n\nSaved-arm callgrind (`scripts/benchmarks/instruction-deltas.py --runs 4\n--candidate-runs 1`, base `884ed424`, equal output digests, all\nquiet/native/digest gates passing):\n\n| Scenario | Baseline median | Candidate median | Delta | Gate |\n| --- | ---: | ---: | ---: | --- |\n| `ExecIncr` | 7,589,527 | 7,289,864 | **−3.948%** | IMPROVEMENT |\n| `OneResultCall` | 10,782,649 | 10,426,115 | **−3.307%** | IMPROVEMENT\n|\n| `CoroutineResume` | 9,931,404 | 9,673,203 | **−2.600%** | IMPROVEMENT\n|\n| `TableGetSet` | 23,116,356 | 22,208,653 | **−3.927%** | IMPROVEMENT |\n\n## Validation\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,314 passed, 0 failed, 0\nskipped.\n- Focused: `CompilerDispatchFolding` (140), `NovaSharpFacadeSmoke`\n(190), `ByteCode` (133).\n- Reference Lua comparisons: 5.1 1144 match / 0 mismatch / 170\nboth-error; 5.2 943 / 0 / 131; 5.3 1134 / 0 / 245; 5.4 (local 5.4.4 vs\nCI 5.4.7) 1264 / 2 known devcontainer reference artifacts / 255; 5.5\n1317 / 0 / 267. New fixture prints and returns 463 under\n`lua5.1`–`lua5.5`.\n- `python3 tools/lua_error_ratchet.py` — 0 new, 0 changed, 0 missing (10\nstale baseline entries removed).\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2074\nsnippets; `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `bash scripts/packaging/build-unity-package.sh` — passed with\nunchanged four-DLL runtime payload.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n- Independent review returned APPROVE with zero actionable findings\nafter fixes for thread-id consistency, finalizer-path error decoration,\nand additional coverage.\n\n## Residual\n\n- #438 remains open for opcode-switch and remaining `InternalExecCall`\nframe probes.\n- #445 remains open for Unity Mono/IL2CPP synchronous re-entry stack\nmeasurements.\n- #294 Unity player execution evidence remains blocked on a licensed\nUnity runner.\n\nEvidence:\n`progress/session-316-flat-instruction-fetch-and-host-entry-trims.md`;\n`artifacts/instruction-deltas-s316.md` (local).",
+          "timestamp": "2026-12-23T21:55:40-08:00",
+          "tree_id": "4a75b2962725448f66fc0e5e3c96336760665570",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/791966a4a6a41855c158770cb727f3cd2c96faa9"
+        },
+        "date": 1798092072719,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 123.399,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 126.371,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 123.364,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 131.837,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 144.602,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 143.088,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 157.42,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 159.83,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 161.802,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 166.962,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 179.126,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 177.837,
             "unit": "ns",
             "extra": ""
           }
