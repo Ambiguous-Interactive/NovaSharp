@@ -39,7 +39,8 @@ dependency changed.
   coroutine yields/resumes across plain and sandbox-instrumented loops, plus
   `ContextIdentitiesDoNotCollideAcrossProcessorsAndThreads`, which allocates
   dynamic contexts on two processor/thread pairs and verifies direct invocation
-  marks only its owner. The fixture test carries
+  marks only its owner, plus `ContextIdentitySignBitTracksDynamicExecution` for
+  dynamic, VM, and default contexts. The fixture test carries
   `[ScriptDefaultOptionsIsolation]` so it cannot overlap another test's temporary
   `Script.DefaultOptions.ScriptLoader` override; the failure was diagnosed and
   documented in the TUnit test guidance. Follow-up
@@ -101,8 +102,8 @@ Unity Mono/IL2CPP stack measurements remain blocked on
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --no-build` — 16,325 passed, 0 failed, 0 skipped.
-- Focused `ScriptExecutionContext` suite — 142 passed.
+- `./scripts/test/quick.sh --no-build` — 16,326 passed, 0 failed, 0 skipped.
+- Focused `ScriptExecutionContext` suite — 143 passed.
 - Full Lua fixture comparisons after adding the fixture:
   - Lua 5.1 — 1,146 match / 0 mismatch / 170 both-error.
   - Lua 5.2 — 945 match / 0 mismatch / 131 both-error.

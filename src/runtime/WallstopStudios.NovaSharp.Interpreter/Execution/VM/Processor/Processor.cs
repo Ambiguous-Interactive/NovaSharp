@@ -241,6 +241,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Allocates the next process-unique execution-context identity for this processor.
+        /// </summary>
+        /// <remarks>
+        /// Context construction runs on the processor's owning thread, so the shard counter
+        /// requires no per-context atomic. Exhausting the 32-bit sequence reserves a new shard.
+        /// </remarks>
+        /// <returns>A positive identity whose sign bit is reserved for dynamic execution.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal long NextContextIdentity()
         {

@@ -3247,5 +3247,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
 
             await Assert.That(first.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        public async Task ContextIdentitySignBitTracksDynamicExecution()
+        {
+            Script script = new();
+            ScriptExecutionContext dynamicContext = script.CreateDynamicExecutionContext();
+            ScriptExecutionContext vmContext = default;
+            script.Globals["capture"] = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    vmContext = context;
+                    return LuaValue.Nil;
+                }
+            );
+            script.DoString("capture()");
+
+            await Assert.That(dynamicContext.IsDynamicExecution).IsTrue().ConfigureAwait(false);
+            await Assert.That(vmContext.IsDynamicExecution).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(default(ScriptExecutionContext).IsDynamicExecution)
+                .IsFalse()
+                .ConfigureAwait(false);
+        }
     }
 }
