@@ -20,8 +20,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     /// </summary>
     /// <remarks>
     /// This is a value type so the VM can hand one to every CLR callback without allocating.
-    /// Each copy carries the same processor, callback, and calling location, while the
-    /// direct-invocation flag lives in a state object shared by every copy of one dispatch.
+    /// Each copy carries the same processor, callback, calling location, and a process-unique
+    /// identity; the sign bit of that identity records dynamic execution so the context stays
+    /// at four machine words (32 bytes on 64-bit targets).
     /// </remarks>
     [SuppressMessage(
         "Performance",
@@ -33,14 +34,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         private readonly Processor _processor;
         private readonly CallbackFunction _callback;
         private readonly SourceRef _callingLocation;
-        private readonly bool _isDynamicExecution;
         private readonly long _identity;
 
         private static readonly object DirectInvocationLock = new();
         private static readonly ConcurrentDictionary<long, int> ActiveDirectInvocations = new();
 
         private static int ActiveDirectInvocationScopes;
-        private static long NextIdentity;
 
         private readonly struct FixedCallArguments
         {
@@ -323,11 +322,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             bool isDynamic = false
         )
         {
-            _isDynamicExecution = isDynamic;
             _processor = p;
             _callback = callBackFunction;
             _callingLocation = sourceRef;
-            _identity = Interlocked.Increment(ref NextIdentity);
+            long identity = p.NextContextIdentity();
+            _identity = isDynamic ? identity | long.MinValue : identity;
         }
 
         /// <summary>
@@ -351,11 +350,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Marks direct callback invocation for the lifetime of the returned scope.
         /// </summary>
         /// <remarks>
-        /// Each context carries a process-unique identity that every copy shares. Direct
-        /// invocations register that identity in a shared depth map, so retained copies observe
-        /// the scope on any thread while a reentrant VM dispatch gets a fresh identity and stays
-        /// distinct. The VM dispatch path itself does not touch the map; the scope count lets
-        /// that path skip the map lookup whenever no direct invocation is active anywhere.
+        /// Each context carries a process-unique identity (whose sign bit marks dynamic
+        /// execution) that every copy shares. Direct invocations register that identity in a
+        /// shared depth map, so retained copies observe the scope on any thread while a reentrant
+        /// VM dispatch gets a fresh identity and stays distinct. Identities come from the owning
+        /// processor's shard so ordinary context construction performs no process-wide atomic.
+        /// The VM dispatch path itself does not touch the map; the scope count lets that path
+        /// skip the map lookup whenever no direct invocation is active anywhere.
         /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
@@ -409,7 +410,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Under a dynamic execution, most methods of ScriptExecutionContext are not reliable as the
         /// processing engine of the script is not "really" running or is not available.
         /// </summary>
-        public bool IsDynamicExecution => _isDynamicExecution;
+        public bool IsDynamicExecution => _identity < 0;
 
         /// <summary>
         /// Gets the location of the code calling back
@@ -624,7 +625,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         )]
         internal void ReleaseDeferredValueStackSlots()
         {
-            Processor processor = _isDynamicExecution ? _processor.ActiveProcessor : _processor;
+            Processor processor = _identity < 0 ? _processor.ActiveProcessor : _processor;
             if (processor != null && processor.IsOwnedByCurrentThread())
             {
                 processor.ReleaseDeferredValueStackSlots();
@@ -651,7 +652,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <returns><c>true</c> when the call originated from a resumable coroutine and the VM is prepared to yield.</returns>
         internal bool IsYieldable()
         {
-            if (_processor == null || IsDynamicExecution)
+            if (_processor == null || _identity < 0)
             {
                 return false;
             }
@@ -1880,7 +1881,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             bool includeFunctions = false
         )
         {
-            if (_processor == null || IsDynamicExecution)
+            if (_processor == null || _identity < 0)
             {
                 return Array.Empty<WatchItem>();
             }

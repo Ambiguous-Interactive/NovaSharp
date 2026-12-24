@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 236 undocumented public/internal type declarations.
+Found 237 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -169,8 +169,9 @@ Found 236 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 432: missing XML docs for `CallLibraryFunction()`
-  - line 481: missing XML docs for `IsOutermostSynchronousEntry`
+  - line 245: missing XML docs for `NextContextIdentity()`
+  - line 457: missing XML docs for `CallLibraryFunction()`
+  - line 506: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 239: missing XML docs for `EnterProtectedClrCall()`
   - line 244: missing XML docs for `LeaveProtectedClrCall()`

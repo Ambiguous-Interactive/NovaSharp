@@ -49,6 +49,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private const int CallFrameCacheIdle = 0;
         private const int CallFrameCacheExecuting = 1;
         private const int CallFrameCacheTrimming = 2;
+        private static int NextContextIdentityShard;
+
+        // Execution contexts are created on the processor's owning thread. Sharding identities
+        // per processor keeps the hot counter local instead of doing a process-wide Interlocked
+        // for every callback, while the one-time shard allocation keeps retained contexts
+        // distinct across scripts and threads. The upper 32 bits hold this processor's reserved
+        // shard slot; the lower 32 bits count its contexts. Contexts reserve the sign bit for
+        // dynamic execution, which stays zero here.
+        private long _nextContextIdentity =
+            (long)Interlocked.Increment(ref NextContextIdentityShard) << 32;
 
         // Spare frames are touched only by the holder of _callFrameCacheState: the thread
         // executing this processor (claimed once per outermost entry) or a trimmer that claimed
@@ -229,6 +239,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return (capacity > 0 ? capacity : VmStackDefaults.ValueStackMaxCapacity)
                     - _valueStack.Count;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal long NextContextIdentity()
+        {
+            long identity = _nextContextIdentity + 1;
+            if ((uint)identity == 0)
+            {
+                _nextContextIdentity =
+                    (long)Interlocked.Increment(ref NextContextIdentityShard) << 32;
+                identity = _nextContextIdentity + 1;
+            }
+
+            _nextContextIdentity = identity;
+            return identity;
         }
 
         internal Processor ActiveProcessor
