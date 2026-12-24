@@ -177,22 +177,22 @@ Found 236 undocumented public/internal type declarations.
   - line 1024: missing XML docs for `class CoroutineSelfCloseException`
   - line 1026: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
-  - line 58: missing XML docs for `Options`
-  - line 59: missing XML docs for `Limit`
-  - line 60: missing XML docs for `Executed`
-  - line 84: missing XML docs for `ReturnAddress`
-  - line 86: missing XML docs for `ErrorHandler`
-  - line 88: missing XML docs for `Continuation`
-  - line 90: missing XML docs for `ErrorHandlerBeforeUnwind`
-  - line 92: missing XML docs for `HasErrorHandlerBeforeUnwind`
-  - line 94: missing XML docs for `ReturnFlags`
-  - line 105: missing XML docs for `HasActiveSandboxInstructionBudget`
-  - line 107: missing XML docs for `EnterNativeInstructionBudget()`
-  - line 125: missing XML docs for `struct NativeInstructionBudgetScope`
-  - line 134: missing XML docs for `Dispose()`
-  - line 143: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3589: missing XML docs for `Count`
-  - line 6220: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 59: missing XML docs for `Options`
+  - line 60: missing XML docs for `Limit`
+  - line 61: missing XML docs for `Executed`
+  - line 85: missing XML docs for `ReturnAddress`
+  - line 87: missing XML docs for `ErrorHandler`
+  - line 89: missing XML docs for `Continuation`
+  - line 91: missing XML docs for `ErrorHandlerBeforeUnwind`
+  - line 93: missing XML docs for `HasErrorHandlerBeforeUnwind`
+  - line 95: missing XML docs for `ReturnFlags`
+  - line 106: missing XML docs for `HasActiveSandboxInstructionBudget`
+  - line 108: missing XML docs for `EnterNativeInstructionBudget()`
+  - line 126: missing XML docs for `struct NativeInstructionBudgetScope`
+  - line 135: missing XML docs for `Dispose()`
+  - line 144: missing XML docs for `ChargeSandboxInstruction()`
+  - line 3590: missing XML docs for `Count`
+  - line 6221: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`
@@ -223,9 +223,9 @@ Found 236 undocumented public/internal type declarations.
   - line 783: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
   - line 2794: missing XML docs for `IsIteratorMetamethodDispatcher()`
   - line 2797: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5362: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5370: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5497: missing XML docs for `Dispose()`
+  - line 5390: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5398: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5525: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`

@@ -1149,6 +1149,64 @@ return add(2, 3)"
 
         [Test]
         [AllLuaVersions]
+        public async Task InstructionFetchAndLibraryCallbackReentryMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            const string Expected = "1224|1320|1224|1a 2b 3c|v=17|12";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+
+            InstructionStore code = plain.GetByteCodeForTests().Code;
+            await Assert.That(code.Flat).IsNotNull().ConfigureAwait(false);
+            await Assert
+                .That(code.Flat.Length)
+                .IsGreaterThanOrEqualTo(code.Count)
+                .ConfigureAwait(false);
+
+            LuaValue callable = plain.DoString(
+                "return setmetatable({}, { __call = function(_, left, right) return left * 10 + right end })"
+            );
+            LuaValue[] callableArgs = { LuaValue.FromInteger(4), LuaValue.FromInteger(2) };
+            LuaValue callableResult = plain.Call(callable, callableArgs);
+            await Assert.That(callableResult.AsInteger()).IsEqualTo(42L).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task MalformedJumpTargetsRejectAcrossDispatchModes(
             LuaCompatibilityVersion version
         )
