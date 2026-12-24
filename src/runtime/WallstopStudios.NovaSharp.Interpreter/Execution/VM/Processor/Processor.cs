@@ -49,15 +49,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private const int CallFrameCacheIdle = 0;
         private const int CallFrameCacheExecuting = 1;
         private const int CallFrameCacheTrimming = 2;
-        private static int NextContextIdentityShard;
+        private const int ContextIdentityBlockBits = 24;
+        private const long ContextIdentityBlockSize = 1L << ContextIdentityBlockBits;
+        private const long ContextIdentityBlockMask = ContextIdentityBlockSize - 1;
+        private static long NextContextIdentityBlock;
 
-        // Execution contexts are created on the processor's owning thread. Sharding identities
-        // per processor keeps the hot counter local instead of doing a process-wide Interlocked
-        // for every callback, while the one-time shard allocation keeps retained contexts
-        // distinct across scripts and threads. The upper 32 bits hold this processor's reserved
-        // 31-bit shard slot; the lower 32 bits count its contexts. Contexts reserve the sign bit
-        // for dynamic execution, which stays zero here.
-        private long _nextContextIdentity = ReserveContextIdentityShard();
+        // Execution contexts are created on the processor's owning thread. Reserving a block of
+        // identities per processor keeps the hot counter local instead of doing a process-wide
+        // Interlocked for every callback, while the aligned 24-bit block allocation keeps
+        // retained contexts distinct across scripts and threads across a 63-bit identity space.
+        // Contexts reserve the sign bit for dynamic execution, which stays zero here.
+        private long _nextContextIdentity = ReserveContextIdentityBlock();
 
         // Spare frames are touched only by the holder of _callFrameCacheState: the thread
         // executing this processor (claimed once per outermost entry) or a trimmer that claimed
@@ -244,18 +246,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Allocates the next process-unique execution-context identity for this processor.
         /// </summary>
         /// <remarks>
-        /// Context construction runs on the processor's owning thread, so the shard counter
-        /// requires no per-context atomic. Exhausting the 32-bit sequence reserves a new shard;
-        /// exhausting the 31-bit shard range throws instead of setting the sign bit.
+        /// Context construction runs on the processor's owning thread, so the block sequence
+        /// requires no per-context atomic. Exhausting a 24-bit block reserves a new block from a
+        /// 63-bit space; exhausting that space throws instead of setting the sign bit.
         /// </remarks>
         /// <returns>A positive identity whose sign bit is reserved for dynamic execution.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal long NextContextIdentity()
         {
             long identity = _nextContextIdentity + 1;
-            if ((uint)identity == 0)
+            if ((identity & ContextIdentityBlockMask) == 0)
             {
-                _nextContextIdentity = ReserveContextIdentityShard();
+                _nextContextIdentity = ReserveContextIdentityBlock();
                 identity = _nextContextIdentity + 1;
             }
 
@@ -263,17 +265,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return identity;
         }
 
-        private static long ReserveContextIdentityShard()
+        private static long ReserveContextIdentityBlock()
         {
-            int shard = Interlocked.Increment(ref NextContextIdentityShard);
-            if (shard <= 0)
+            while (true)
             {
-                throw new InvalidOperationException(
-                    "Execution context identity shards are exhausted."
-                );
-            }
+                long current = Volatile.Read(ref NextContextIdentityBlock);
+                if (current < 0 || current > long.MaxValue - ContextIdentityBlockSize)
+                {
+                    throw new InvalidOperationException(
+                        "Execution context identity space is exhausted."
+                    );
+                }
 
-            return (long)shard << 32;
+                long next = current + ContextIdentityBlockSize;
+                if (
+                    Interlocked.CompareExchange(ref NextContextIdentityBlock, next, current)
+                    == current
+                )
+                {
+                    return current;
+                }
+            }
         }
 
         internal Processor ActiveProcessor

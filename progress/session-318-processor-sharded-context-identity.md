@@ -20,16 +20,16 @@ dependency changed.
 
 ## Change
 
-- **Per-processor identity shards.** `ScriptExecutionContext` no longer calls
+- **Per-processor identity blocks.** `ScriptExecutionContext` no longer calls
   `Interlocked.Increment` on a process-wide counter for every construction.
-  Each `Processor` reserves a positive 31-bit shard once at construction and
-  allocates context identities by incrementing a local 64-bit sequence;
-  exhausting the 32-bit sequence reserves a fresh shard, and exhausting the
-  31-bit shard range throws explicitly instead of setting the dynamic sign bit.
-  Identity uniqueness, retained-copy
-  visibility, reentrant VM dispatch separation, worker-thread observation, and
-  nested direct-invocation depth semantics are unchanged, without a shared
-  atomic on the hot callback path.
+  Each `Processor` reserves an aligned 2^24-identity block once from a shared
+  63-bit space and allocates context identities by incrementing a local 64-bit
+  sequence; exhausting a block reserves a fresh block, and exhausting the space
+  throws explicitly instead of setting the dynamic sign bit. The 63-bit space
+  supports 2^39 processor blocks (about 17,400 years at 1,000 scripts/second)
+  with no per-context atomic on the hot callback path. Identity uniqueness,
+  retained-copy visibility, reentrant VM dispatch separation, worker-thread
+  observation, and nested direct-invocation depth semantics are unchanged.
 - **Compact 32-byte context.** The dynamic-execution flag now occupies the sign
   bit of the context identity (processor sequences stay positive), removing a
   separate boolean plus padding. `ScriptExecutionContext` shrinks from 40 to
@@ -60,16 +60,16 @@ dependency changed.
 
 Saved-arm callgrind run (`scripts/benchmarks/instruction-deltas.py --arms
 /tmp/opencode/arms-318 --runs 4 --candidate-runs 1 --work-dir
-/tmp/opencode/ic-profiles-s318-final2 --output
+/tmp/opencode/ic-profiles-s318-final3 --output
 artifacts/instruction-deltas-s318.md --enforce`; base `04a16ff9`, equal output
 digests):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 7,288,728 | 7,288,161 | −0.008% | +0.040% | +0.336% | equal | **PASS** |
-| `OneResultCall` | 10,401,745 | 10,364,878 | **−0.354%** | −0.363% | −0.073% | equal | **PASS** |
-| `CoroutineResume` | 9,112,152 | 9,072,957 | **−0.430%** | −0.405% | +0.506% | equal | **PASS** |
-| `TableGetSet` | 22,207,859 | 22,205,564 | −0.010% | −0.014% | +0.005% | equal | **PASS** |
+| `ExecIncr` | 7,289,475 | 7,288,912 | −0.008% | +0.040% | +0.265% | equal | **PASS** |
+| `OneResultCall` | 10,402,480 | 10,365,617 | **−0.354%** | −0.372% | −0.018% | equal | **PASS** |
+| `CoroutineResume` | 9,111,935 | 9,071,002 | **−0.449%** | −0.463% | +0.016% | equal | **PASS** |
+| `TableGetSet` | 22,208,076 | 22,205,785 | −0.010% | −0.017% | −0.006% | equal | **PASS** |
 
 All quiet, total, native, and output-digest gates passed. `OneResultCall`
 saved 36,864 quiet instructions in `Processor.CallCore`; `CoroutineResume`
@@ -82,11 +82,11 @@ saved 36,873 in `ResumeCoroutineCore`, 12,291 in
 Saved-arm timing (`scripts/benchmarks/ab-arms.py`, tiering/PGO disabled,
 iterations raised to 1,048,576 for resolution, opposite-order rounds):
 
-- `CoroutineResume`: the pre-cold-path-helper candidate won 4/4 pairs in both
-  rounds; median gain +3.6% and +4.5%; verdict **qualifies** (minimum pair gains
-  +2.6% and +3.2%). A final recheck produced medians +0.3% and +3.8%
-  (mixed/re-read), showing host noise; deterministic callgrind remains the
-  authoritative −0.430% win.
+- `CoroutineResume`: earlier candidate iterations won 4/4 pairs in both
+  opposite-order rounds (median +3.6% and +4.5%, verdict **qualifies**); a
+  later recheck produced medians +0.3% and +3.8% (mixed/re-read), showing host
+  wall-clock noise. Deterministic callgrind remains the authoritative −0.449%
+  win.
 - `OneResultCall`: clean round median +0.9% (B won 3/4), within host noise;
   deterministic callgrind remains the authoritative −0.354% win.
 
