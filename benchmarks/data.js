@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798099483237,
+  "lastUpdate": 1798142315257,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -16030,6 +16030,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 183.214,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "56b1408aea968c13693819334b668d2f61b45be8",
+          "message": "perf: shard context identities per processor (#488)\n\n## Summary\n\n- Removes the process-wide `Interlocked` identity allocation from every\n`ScriptExecutionContext` construction by lazily reserving an aligned\n2^12-identity block per `Processor` on its first context from a shared\n63-bit space and incrementing a processor-local sequence (renewing a\nfresh block on exhaustion). Context identities stay process-unique\nacross processors/threads, and retained-copy, reentrant-dispatch,\nworker-thread, and nested direct-invocation semantics remain intact.\n- Folds the dynamic-execution flag into the identity sign bit so the\ncontext is 32 bytes (four machine words) instead of 40 bytes, reducing\nper-callback copies and Unity re-entry stack depth.\n- Adds all-version fixture coverage for coroutine yield/resume across\nplain and sandbox-instrumented loops and a cross-processor/thread\nidentity isolation test. The fixture test carries\n`[ScriptDefaultOptionsIsolation]` to avoid concurrent\n`Script.DefaultOptions.ScriptLoader` overrides; follow-up #487 tracks\nhardening that isolation for non-attributed readers, and the TUnit\nguidance now documents it.\n- Records rejected `ExecForLoop`/dispatch-fetch probes in the session\nbrief and leaves #438 open for opcode-switch and remaining\n`InternalExecCall` frame work.\n- Review follow-up: shared `ReserveContextIdentityBlock()` lazily\nallocates aligned 12-bit blocks from the positive 63-bit space and\nthrows explicitly if that space is exhausted instead of letting ordinary\ncontexts acquire the dynamic-execution sign bit; concurrent-`Script`\nrace reports were answered against the documented single-threaded\n`Script` contract.\n\nFixes #485. Refs #108, #438, #445.\n\n## Deterministic instruction counts\n\nSaved-arm callgrind (`scripts/benchmarks/instruction-deltas.py --arms\n/tmp/opencode/arms-318 --runs 4 --candidate-runs 1 --work-dir\n/tmp/opencode/ic-profiles-s318-final4 --output\nartifacts/instruction-deltas-s318.md --enforce`; base `04a16ff9`, equal\noutput digests):\n\n| Scenario | Baseline median | Candidate median | Delta | Total delta |\nNative delta | Gate |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| `ExecIncr` | 7,289,475 | 7,289,476 | +0.000% | +0.040% | +0.242% |\nPASS |\n| `OneResultCall` | 10,402,263 | 10,402,264 | +0.000% | −0.014% |\n−0.013% | PASS |\n| `CoroutineResume` | 9,112,152 | 9,108,107 | −0.044% | −0.053% |\n+0.253% | PASS |\n| `TableGetSet` | 22,207,859 | 22,207,860 | +0.000% | −0.012% | −0.466%\n| PASS |\n\n## Wall-clock A/B\n\nSaved-arm timing (`scripts/benchmarks/ab-arms.py`, tiering/PGO disabled,\n1,048,576 iterations, opposite-order rounds):\n\n- `CoroutineResume` (final lazy-block build): B won 4/4 pairs in both\nopposite-order rounds; median gain +3.3% / +3.1%; verdict **qualifies**\n(minimum pair gains +1.3% / +2.2%), confirming the latency win from\nremoving `lock xadd` even though callgrind instruction counts are nearly\nflat.\n- `OneResultCall`: clean earlier round median +0.9% (within host noise);\ndeterministic instruction delta is flat.\n\n## Unity re-entry stack check\n\nSame-host `scratch/StackProbe` with tiering/PGO disabled vs session 317:\n\n| Recursive path | Previous B/level | Candidate B/level | Delta |\n| --- | ---: | ---: | ---: |\n| `string.gsub` replacement callback | 3,168 | 3,104 | **−64 (−2.0%)** |\n| `string.format('%s', self)` via `__tostring` | 3,168 | 3,104 | **−64\n(−2.0%)** |\n| `table.sort` comparator callback | 4,912 | 4,784 | **−128 (−2.6%)** |\n\nUnity Mono/IL2CPP measurements remain blocked on #294.\n\n## Testing\n\nAll local checks ran on Linux x64 (net8.0):\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,325 passed, 0 failed, 0\nskipped.\n- Focused `ScriptExecutionContext` suite — 142 passed.\n- Full Lua fixture comparisons after adding the fixture:\n  - Lua 5.1 — 1,146 match / 0 mismatch / 170 both-error.\n  - Lua 5.2 — 945 match / 0 mismatch / 131 both-error.\n  - Lua 5.3 — 1,136 match / 0 mismatch / 245 both-error.\n- Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,266 match / 2 known devcontainer\nreference artifacts / 255 both-error\n(`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`,\n`ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`).\n  - Lua 5.5 — 1,319 match / 0 mismatch / 267 both-error.\n- `python3 tools/lua_error_ratchet.py` against the five comparison\nreports — 0 new, 0 changed, 0 missing (10 removed stale baseline entries\nallowed).\n- New fixture executed directly with reference `lua5.1`–`lua5.5` —\nidentical output.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,074\nsnippets (438 NovaSharp-only, 1,636 comparable); `python3\ntools/test_lua_fixture_metadata.py` — 3 passed.\n- `bash scripts/packaging/build-unity-package.sh` — passed with the\nunchanged four-DLL runtime payload.\n- `dotnet tool run csharpier check` on changed C# files — clean.\n- Lint: `check-plan-hygiene.py`, `check-vm-hotpath-allocations.py`,\n`check-suppressions.py`, `check-platform-testhooks.py`,\n`check-test-finally.py`, `check-temp-path-usage.py`,\n`check-tunit-version-coverage.py`, `check-tooling-consistency.py`,\n`test_plan_hygiene.py`, skill indexer `--check`, and `git diff --check`\n— clean.\n- `python3 scripts/benchmarks/instruction-deltas.py --self-test`,\n`count-instructions.py --self-test`, `ab-arms.py --self-test` — passed.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (0 warnings, 0 errors)\n- [x] `dotnet tool run csharpier check` on changed C# files\n\n## Checklist\n\n- [x] Updated relevant docs (PLAN.md, TUnit test guidance) when adding\nor changing functionality.\n- [x] No script changes.\n- [x] Listed exact local verification commands and results.\n- [x] PR CI is green (45 pass, 2 skipped; lint, tests on 3 OSes, Lua\ncomparisons, coverage, analyzer report, benchmarks, Unity package,\nformat).\n- [x] Benchmark/Lua comparison results reviewed locally and on PR CI.",
+          "timestamp": "2026-12-24T11:53:26-08:00",
+          "tree_id": "e2ce95a696efc22122c7d2c61d8a9bdc163067ea",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/56b1408aea968c13693819334b668d2f61b45be8"
+        },
+        "date": 1798142314853,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 121.195,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 145.325,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 131.9,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 132.686,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 142.939,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 148.17,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 158.719,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 166.803,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 175.702,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 181.02,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 182.784,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 181.788,
             "unit": "ns",
             "extra": ""
           }
