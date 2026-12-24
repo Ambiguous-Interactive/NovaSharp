@@ -3187,10 +3187,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             List<string> plainOutput = new();
             plain.Options.DebugPrint = plainOutput.Add;
             ScriptExecutionContext vmContext = default;
+            bool capturedVmContext = false;
             plain.Globals["captureContext"] = LuaValue.NewCallback(
                 (context, _) =>
                 {
                     vmContext = context;
+                    capturedVmContext = true;
                     return LuaValue.Nil;
                 }
             );
@@ -3203,6 +3205,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
 
             await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(capturedVmContext).IsTrue().ConfigureAwait(false);
             await Assert.That(vmContext.IsDynamicExecution).IsFalse().ConfigureAwait(false);
             await Assert
                 .That(string.Join("\n", plainOutput))
