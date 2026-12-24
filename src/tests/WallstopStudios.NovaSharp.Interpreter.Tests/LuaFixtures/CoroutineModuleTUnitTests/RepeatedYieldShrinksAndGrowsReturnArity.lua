@@ -24,5 +24,25 @@ for _ = 1, 5 do
 end
 out[#out + 1] = coroutine.status(co)
 local joined = table.concat(out, "\n")
+
+local co2 = coroutine.create(function()
+    local function items(...)
+        return ...
+    end
+    coroutine.yield(items("p", "q", "r", "s", "t"))
+    coroutine.yield(items("one"))
+    coroutine.yield(items())
+    coroutine.yield("head", items("u", "v"))
+    return "done2"
+end)
+local out2 = {}
+for _ = 1, 5 do
+    out2[#out2 + 1] = snapshot(coroutine.resume(co2))
+end
+out2[#out2 + 1] = coroutine.status(co2)
+local joined2 = table.concat(out2, "\n")
+
 print(joined)
-return joined
+print(joined2)
+local combined = joined .. "\n---\n" .. joined2
+return combined

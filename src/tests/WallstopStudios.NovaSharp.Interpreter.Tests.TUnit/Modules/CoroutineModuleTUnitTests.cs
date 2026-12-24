@@ -1193,6 +1193,13 @@ return first, second
                 + "1|true\n"
                 + "3|true|x|y\n"
                 + "2|true|done\n"
+                + "dead\n"
+                + "---\n"
+                + "6|true|p|q|r|s|t\n"
+                + "2|true|one\n"
+                + "1|true\n"
+                + "4|true|head|u|v\n"
+                + "2|true|done2\n"
                 + "dead";
 
             await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);

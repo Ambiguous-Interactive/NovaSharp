@@ -9,6 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.CoreLib;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
@@ -1091,38 +1092,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             LuaCompatibilityVersion scriptVersion
         )
         {
-            int count = 0;
-            for (int i = 0; i < methodActions.Length; i++)
+            using (HashSetPool<string>.Get(out HashSet<string> names))
             {
-                ModuleMethodRegistration action = methodActions[i];
-                if (
-                    action.Kind == ModuleRegistrationActionKind.Callback
-                    && IsMemberCompatible(action.Compatibility, scriptVersion)
-                )
+                for (int i = 0; i < methodActions.Length; i++)
                 {
-                    count += action.Names.Length;
+                    ModuleMethodRegistration action = methodActions[i];
+                    if (
+                        action.Kind == ModuleRegistrationActionKind.Callback
+                        && IsMemberCompatible(action.Compatibility, scriptVersion)
+                    )
+                    {
+                        AddNames(names, action.Names);
+                    }
                 }
-            }
 
-            for (int i = 0; i < scriptFields.Length; i++)
+                for (int i = 0; i < scriptFields.Length; i++)
+                {
+                    ModuleFieldRegistration field = scriptFields[i];
+                    if (IsMemberCompatible(field.Compatibility, scriptVersion))
+                    {
+                        AddNames(names, field.Names);
+                    }
+                }
+
+                for (int i = 0; i < constants.Length; i++)
+                {
+                    ModuleConstantRegistration constant = constants[i];
+                    if (IsMemberCompatible(constant.Compatibility, scriptVersion))
+                    {
+                        AddNames(names, constant.Names);
+                    }
+                }
+
+                return names.Count;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void AddNames(HashSet<string> target, string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
             {
-                ModuleFieldRegistration field = scriptFields[i];
-                if (IsMemberCompatible(field.Compatibility, scriptVersion))
-                {
-                    count += field.Names.Length;
-                }
+                target.Add(names[i]);
             }
-
-            for (int i = 0; i < constants.Length; i++)
-            {
-                ModuleConstantRegistration constant = constants[i];
-                if (IsMemberCompatible(constant.Compatibility, scriptVersion))
-                {
-                    count += constant.Names.Length;
-                }
-            }
-
-            return count;
         }
 
         private static Table CreateModuleNamespace(
