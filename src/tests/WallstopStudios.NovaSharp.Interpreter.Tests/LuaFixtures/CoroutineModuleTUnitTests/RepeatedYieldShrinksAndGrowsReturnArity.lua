@@ -19,7 +19,7 @@ local function snapshot(...)
 end
 
 local out = {}
-for i = 1, 5 do
+for _ = 1, 5 do
     out[#out + 1] = snapshot(coroutine.resume(co))
 end
 out[#out + 1] = coroutine.status(co)

@@ -37,7 +37,7 @@ format, public facade API, or Unity payload dependency changed.
 - **Startup registration.** Module method classification uses one parameter
   lookup per reflected method and reuses paired overload name arrays; callback
   kinds flow from selection into descriptor creation. Module namespaces, the
-  default/complete global table, and `_NovaSharp` presize hash storage from
+  default/complete global table, and `_NovaSharp` preallocate hash storage from
   their exact compatible entry counts, skipping intermediate rehash copies while
   keeping the same final capacities.
 - **Coverage.** Added all-version fixture
@@ -80,13 +80,11 @@ all scenarios. All quiet, total, native, and digest gates passed.
 - `./scripts/test/quick.sh --no-build` — 16,288 passed, 0 failed, 0 skipped.
 - Focused suites: `CoroutineModule` (451), `ModuleRegister` (73),
   `CallbackFunction` (30), `ScriptExecutionContext` (136).
-- Full Lua fixture comparisons:
-  - Lua 5.1 — 1,143 match / 0 mismatch / 170 both-error.
-  - Lua 5.2 — 942 match / 0 mismatch / 131 both-error.
-  - Lua 5.3 — 1,133 match / 0 mismatch / 245 both-error.
-  - Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,263 match / 2 known devcontainer
-    reference artifacts / 255 both-error.
-  - Lua 5.5 — 1,316 match / 0 mismatch / 267 both-error.
+- Full Lua fixture comparisons matched across all reference versions: 5.1 —
+  1,143 match / 0 mismatch / 170 both-error; 5.2 — 942 match / 0 mismatch / 131
+  both-error; 5.3 — 1,133 match / 0 mismatch / 245 both-error; 5.4 (local 5.4.4
+  vs CI 5.4.7) — 1,263 match / 2 known devcontainer reference artifacts / 255
+  both-error; 5.5 — 1,316 match / 0 mismatch / 267 both-error.
 - `python3 tools/lua_error_ratchet.py` against the five comparison reports —
   0 new, 0 changed, 0 missing (10 removed stale entries allowed).
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,074
