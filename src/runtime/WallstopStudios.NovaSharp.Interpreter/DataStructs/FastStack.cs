@@ -154,6 +154,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Gets the backing array for VM hot paths that validate a small top window once.
+        /// </summary>
+        /// <remarks>
+        /// The array is only valid until the next operation that can resize the stack; callers
+        /// must not retain it or mutate slots above <see cref="HeadIndex"/>.
+        /// </remarks>
+        internal T[] RawStorage => _storage;
+
+        /// <summary>
+        /// Gets the number of occupied slots without routing through the interface.
+        /// </summary>
+        internal int HeadIndex => _headIdx;
+
+        /// <summary>
         /// Tries to expose a contiguous read-only span over a range currently stored in the stack.
         /// </summary>
         public bool TryGetSpan(int from, int length, out ReadOnlySpan<T> span)

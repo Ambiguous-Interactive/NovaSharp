@@ -50,6 +50,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns>The request wrapped as a Lua value.</returns>
         internal LuaValue Load(in CallbackArgumentsView args)
         {
+            int previousCount = _count;
             _returnValues = null;
             Forced = false;
             int count = args.Count;
@@ -57,13 +58,45 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (!args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
             {
-                return LoadFromIndexedArguments(in args, count);
+                return LoadFromIndexedArguments(in args, count, previousCount);
             }
 
-            _arg0 = count > 0 ? span[0] : default;
-            _arg1 = count > 1 ? span[1] : default;
-            _arg2 = count > 2 ? span[2] : default;
-            _arg3 = count > 3 ? span[3] : default;
+            if (count > 0)
+            {
+                _arg0 = span[0];
+            }
+            else if (previousCount > 0)
+            {
+                _arg0 = default;
+            }
+
+            if (count > 1)
+            {
+                _arg1 = span[1];
+            }
+            else if (previousCount > 1)
+            {
+                _arg1 = default;
+            }
+
+            if (count > 2)
+            {
+                _arg2 = span[2];
+            }
+            else if (previousCount > 2)
+            {
+                _arg2 = default;
+            }
+
+            if (count > 3)
+            {
+                _arg3 = span[3];
+            }
+            else if (previousCount > 3)
+            {
+                _arg3 = default;
+            }
+
             if (count > 4)
             {
                 LuaValue[] returnValues = new LuaValue[count];
@@ -75,12 +108,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private LuaValue LoadFromIndexedArguments(in CallbackArgumentsView args, int count)
+        private LuaValue LoadFromIndexedArguments(
+            in CallbackArgumentsView args,
+            int count,
+            int previousCount
+        )
         {
-            _arg0 = count > 0 ? args[0] : default;
-            _arg1 = count > 1 ? args[1] : default;
-            _arg2 = count > 2 ? args[2] : default;
-            _arg3 = count > 3 ? args[3] : default;
+            if (count > 0)
+            {
+                _arg0 = args[0];
+            }
+            else if (previousCount > 0)
+            {
+                _arg0 = default;
+            }
+
+            if (count > 1)
+            {
+                _arg1 = args[1];
+            }
+            else if (previousCount > 1)
+            {
+                _arg1 = default;
+            }
+
+            if (count > 2)
+            {
+                _arg2 = args[2];
+            }
+            else if (previousCount > 2)
+            {
+                _arg2 = default;
+            }
+
+            if (count > 3)
+            {
+                _arg3 = args[3];
+            }
+            else if (previousCount > 3)
+            {
+                _arg3 = default;
+            }
 
             if (count > 4)
             {

@@ -73,6 +73,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         private readonly Execution.ScriptCompilationCache _compilationCache;
         private int _facadeLifetimeInvalidated;
         private const int OpenFilePruneInterval = 16;
+        private const int DefaultGlobalTableRecordCapacity = 128;
         private List<WeakReference> _openFiles;
         private int _nextOpenFilePruneCount = OpenFilePruneInterval;
         private bool _bit32CompatibilityWarningEmitted;
@@ -546,7 +547,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             _byteCode = new ByteCode(this);
             _mainProcessor = new Processor(this, _globalTable, _byteCode);
-            _globalTable = new Table(this).RegisterCoreModules(coreModules);
+            // The default/complete global table adds 89 entries across the built-in modules,
+            // which lands at a 128-slot hash capacity. Presizing skips the intermediate
+            // 4/8/16/32/64 rehash copies while retaining that same final capacity.
+            int globalRecordHint =
+                coreModules == CoreModulePresets.Default
+                || coreModules == CoreModulePresets.Complete
+                    ? DefaultGlobalTableRecordCapacity
+                    : 0;
+            _globalTable = new Table(this, 0, globalRecordHint).RegisterCoreModules(coreModules);
             BuiltInTostringFunction = _globalTable.RawGet("tostring");
         }
 

@@ -140,7 +140,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                 MethodInfo mi = @delegate.Method;
 #endif
 
-                if (CallbackFunction.CheckArgumentViewNoContextCallbackSignature(mi, true))
+                CallbackFunction.CallbackSignatureKind signatureKind =
+                    CallbackFunction.GetCallbackSignature(mi, true);
+                if (signatureKind == CallbackFunction.CallbackSignatureKind.ArgumentViewNoContext)
                 {
                     result = LuaValue.NewCallbackView(
                         script,
@@ -149,7 +151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                     return true;
                 }
 
-                if (CallbackFunction.CheckArgumentViewCallbackSignature(mi, true))
+                if (signatureKind == CallbackFunction.CallbackSignatureKind.ArgumentView)
                 {
                     result = LuaValue.NewCallbackView(
                         script,
@@ -158,7 +160,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Interop.Converters
                     return true;
                 }
 
-                if (CallbackFunction.CheckLegacyCallbackSignature(mi, true))
+                if (signatureKind == CallbackFunction.CallbackSignatureKind.Legacy)
                 {
                     result = LuaValue.NewCallback(
                         script,

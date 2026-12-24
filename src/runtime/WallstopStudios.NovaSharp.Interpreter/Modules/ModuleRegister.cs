@@ -9,6 +9,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.CoreLib;
+    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
@@ -403,8 +404,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             }
 
             Script ownerScript = table.OwnerScript;
-            LuaValue novaSharpTable = LuaValue.NewTable(ownerScript);
-            Table m = novaSharpTable.Table;
+            Table m = new(ownerScript, 0, 10);
+            LuaValue novaSharpTable = LuaValue.NewTable(m);
             LuaCompatibilityProfile profile =
                 ownerScript != null
                     ? ownerScript.CompatibilityProfile
@@ -450,12 +451,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 t,
                 CreateModuleRegistrationDescriptor
             );
-            Table table = CreateModuleNamespace(gtable, descriptor.ModuleNamespace);
-            Script ownerScript = table.OwnerScript;
+            Script ownerScript = gtable.OwnerScript;
             LuaCompatibilityVersion scriptVersion = ownerScript?.CompatibilityVersion
                 ?? Script.GlobalOptions.CompatibilityVersion;
-
             ModuleMethodRegistration[] methodActions = descriptor.MethodActions;
+            ModuleFieldRegistration[] scriptFields = descriptor.ScriptFields;
+            ModuleConstantRegistration[] constants = descriptor.Constants;
+            int recordHint = EstimateRegisteredEntryCount(
+                methodActions,
+                scriptFields,
+                constants,
+                scriptVersion
+            );
+            Table table = CreateModuleNamespace(gtable, descriptor.ModuleNamespace, recordHint);
             for (int i = 0; i < methodActions.Length; i++)
             {
                 ModuleMethodRegistration action = methodActions[i];
@@ -524,7 +532,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 }
             }
 
-            ModuleFieldRegistration[] scriptFields = descriptor.ScriptFields;
             for (int i = 0; i < scriptFields.Length; i++)
             {
                 ModuleFieldRegistration scriptField = scriptFields[i];
@@ -536,7 +543,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 RegisterScriptField(scriptField, null, table);
             }
 
-            ModuleConstantRegistration[] constants = descriptor.Constants;
             for (int i = 0; i < constants.Length; i++)
             {
                 ModuleConstantRegistration constant = constants[i];
@@ -569,9 +575,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             List<ModuleMethodRegistration> methodActions = new();
             MethodInfo[] methods = Framework.Do.GetMethods(t);
             string[][] selectedNames = null;
+            CallbackFunction.CallbackSignatureKind[] selectedKinds = null;
             if (Framework.Do.GetAssembly(t) == Framework.Do.GetAssembly(typeof(ModuleRegister)))
             {
-                methods = SelectPreferredBuiltInModuleMethods(methods, out selectedNames);
+                methods = SelectPreferredBuiltInModuleMethods(
+                    methods,
+                    out selectedNames,
+                    out selectedKinds
+                );
             }
 
             for (int i = 0; i < methods.Length; i++)
@@ -593,27 +604,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                         methodAttributes[0];
                     LuaCompatibilityAttribute compatibility =
                         mi.GetCustomAttribute<LuaCompatibilityAttribute>();
-                    bool hasArgumentViewNoContextSignature =
-                        CallbackFunction.CheckArgumentViewNoContextCallbackSignature(mi, true);
-                    bool hasArgumentViewSignature =
-                        CallbackFunction.CheckArgumentViewCallbackSignature(mi, true);
-                    bool hasLegacySignature = CallbackFunction.CheckLegacyCallbackSignature(
-                        mi,
-                        true
-                    );
+                    CallbackFunction.CallbackSignatureKind signatureKind =
+                        selectedKinds != null
+                            ? selectedKinds[i]
+                            : CallbackFunction.GetCallbackSignature(mi, true);
                     ScriptFunctionCallbackView viewFunc = null;
                     ScriptFunctionCallbackViewNoContext viewNoContextFunc = null;
                     Func<ScriptExecutionContext, CallbackArguments, LuaValue> func = null;
 
-                    if (hasArgumentViewNoContextSignature)
+                    if (
+                        signatureKind
+                        == CallbackFunction.CallbackSignatureKind.ArgumentViewNoContext
+                    )
                     {
                         viewNoContextFunc = CreateArgumentViewNoContextCallback(mi);
                     }
-                    else if (hasArgumentViewSignature)
+                    else if (signatureKind == CallbackFunction.CallbackSignatureKind.ArgumentView)
                     {
                         viewFunc = CreateArgumentViewCallback(mi);
                     }
-                    else if (hasLegacySignature)
+                    else if (signatureKind == CallbackFunction.CallbackSignatureKind.Legacy)
                     {
                         func = CreateLegacyCallback(mi);
                     }
@@ -740,21 +750,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
         /// <returns>The methods that should be registered for the built-in module.</returns>
         internal static MethodInfo[] SelectPreferredBuiltInModuleMethods(MethodInfo[] methods)
         {
-            return SelectPreferredBuiltInModuleMethods(methods, out _);
+            return SelectPreferredBuiltInModuleMethods(methods, out _, out _);
         }
 
         private static MethodInfo[] SelectPreferredBuiltInModuleMethods(
             MethodInfo[] methods,
-            out string[][] selectedNames
+            out string[][] selectedNames,
+            out CallbackFunction.CallbackSignatureKind[] selectedKinds
         )
         {
             int count = methods.Length;
             bool[] processed = new bool[count];
             bool[] excluded = new bool[count];
-            bool[] isCallback = new bool[count];
-            bool[] isArgumentView = new bool[count];
-            bool[] isLegacy = new bool[count];
+            CallbackFunction.CallbackSignatureKind[] signatureByMethod =
+                new CallbackFunction.CallbackSignatureKind[count];
             string[][] namesByMethod = new string[count][];
+            NovaSharpModuleMethodAttribute[] attributesByMethod =
+                new NovaSharpModuleMethodAttribute[count];
             LuaCompatibilityAttribute[] compatibilityByMethod = new LuaCompatibilityAttribute[
                 count
             ];
@@ -776,33 +788,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                     continue;
                 }
 
-                isCallback[i] = true;
-                namesByMethod[i] = GetModuleNames(attribute, method.Name);
-                compatibilityByMethod[i] = method.GetCustomAttribute<LuaCompatibilityAttribute>();
-
+                attributesByMethod[i] = attribute;
                 if (latestByName.TryGetValue(method.Name, out int previous))
                 {
                     previousWithSameName[i] = previous;
+                    if (
+                        attributesByMethod[previous] != null
+                        && attributesByMethod[previous].UsesExactName == attribute.UsesExactName
+                        && string.Equals(
+                            attributesByMethod[previous].Name,
+                            attribute.Name,
+                            StringComparison.Ordinal
+                        )
+                    )
+                    {
+                        namesByMethod[i] = namesByMethod[previous];
+                    }
+                    else
+                    {
+                        namesByMethod[i] = GetModuleNames(attribute, method.Name);
+                    }
+                }
+                else
+                {
+                    namesByMethod[i] = GetModuleNames(attribute, method.Name);
                 }
 
+                compatibilityByMethod[i] = method.GetCustomAttribute<LuaCompatibilityAttribute>();
                 latestByName[method.Name] = i;
-
-                if (
-                    CallbackFunction.CheckArgumentViewNoContextCallbackSignature(method, true)
-                    || CallbackFunction.CheckArgumentViewCallbackSignature(method, true)
-                )
-                {
-                    isArgumentView[i] = true;
-                }
-                else if (CallbackFunction.CheckLegacyCallbackSignature(method, true))
-                {
-                    isLegacy[i] = true;
-                }
+                signatureByMethod[i] = CallbackFunction.GetCallbackSignature(method, true);
             }
 
             for (int i = 0; i < count; i++)
             {
-                if (processed[i] || !isCallback[i])
+                if (processed[i] || attributesByMethod[i] == null)
                 {
                     continue;
                 }
@@ -825,11 +844,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                     }
 
                     processed[j] = true;
-                    if (isArgumentView[j])
+                    CallbackFunction.CallbackSignatureKind kind = signatureByMethod[j];
+                    if (
+                        kind == CallbackFunction.CallbackSignatureKind.ArgumentView
+                        || kind == CallbackFunction.CallbackSignatureKind.ArgumentViewNoContext
+                    )
                     {
                         argumentViewCount++;
                     }
-                    else if (isLegacy[j])
+                    else if (kind == CallbackFunction.CallbackSignatureKind.Legacy)
                     {
                         excluded[j] = true;
                     }
@@ -876,6 +899,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
             MethodInfo[] selected = new MethodInfo[selectedCount];
             string[][] selectedNameTable = new string[selectedCount][];
+            CallbackFunction.CallbackSignatureKind[] selectedKindTable =
+                new CallbackFunction.CallbackSignatureKind[selectedCount];
             int selectedIndex = 0;
             for (int i = 0; i < count; i++)
             {
@@ -883,16 +908,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 {
                     selected[selectedIndex] = methods[i];
                     selectedNameTable[selectedIndex] = namesByMethod[i];
+                    selectedKindTable[selectedIndex] = signatureByMethod[i];
                     selectedIndex++;
                 }
             }
 
             selectedNames = selectedNameTable;
+            selectedKinds = selectedKindTable;
             return selected;
         }
 
         private static bool HaveSameNames(string[] left, string[] right)
         {
+            if (ReferenceEquals(left, right))
+            {
+                return true;
+            }
+
             if (left.Length != right.Length)
             {
                 return false;
@@ -1053,7 +1085,63 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             }
         }
 
-        private static Table CreateModuleNamespace(Table gtable, string moduleNamespace)
+        private static int EstimateRegisteredEntryCount(
+            ModuleMethodRegistration[] methodActions,
+            ModuleFieldRegistration[] scriptFields,
+            ModuleConstantRegistration[] constants,
+            LuaCompatibilityVersion scriptVersion
+        )
+        {
+            using (HashSetPool<string>.Get(out HashSet<string> names))
+            {
+                for (int i = 0; i < methodActions.Length; i++)
+                {
+                    ModuleMethodRegistration action = methodActions[i];
+                    if (
+                        action.Kind == ModuleRegistrationActionKind.Callback
+                        && IsMemberCompatible(action.Compatibility, scriptVersion)
+                    )
+                    {
+                        AddNames(names, action.Names);
+                    }
+                }
+
+                for (int i = 0; i < scriptFields.Length; i++)
+                {
+                    ModuleFieldRegistration field = scriptFields[i];
+                    if (IsMemberCompatible(field.Compatibility, scriptVersion))
+                    {
+                        AddNames(names, field.Names);
+                    }
+                }
+
+                for (int i = 0; i < constants.Length; i++)
+                {
+                    ModuleConstantRegistration constant = constants[i];
+                    if (IsMemberCompatible(constant.Compatibility, scriptVersion))
+                    {
+                        AddNames(names, constant.Names);
+                    }
+                }
+
+                return names.Count;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void AddNames(HashSet<string> target, string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                target.Add(names[i]);
+            }
+        }
+
+        private static Table CreateModuleNamespace(
+            Table gtable,
+            string moduleNamespace,
+            int recordHint
+        )
         {
             if (string.IsNullOrEmpty(moduleNamespace))
             {
@@ -1071,7 +1159,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 }
                 else
                 {
-                    table = new Table(gtable.OwnerScript);
+                    table = new Table(gtable.OwnerScript, 0, recordHint);
                     gtable.Set(moduleNamespace, LuaValue.NewTable(table));
                 }
 

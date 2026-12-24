@@ -1181,6 +1181,32 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task RepeatedYieldShrinksAndGrowsReturnArity(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaFixtureHelper fixture = LuaFixtureHelper.ForCallingTest<CoroutineModuleTUnitTests>();
+
+            LuaValue result = fixture.RunFixture(script);
+            string expected =
+                "6|true|a|b|c|d|e\n"
+                + "2|true|only\n"
+                + "1|true\n"
+                + "3|true|x|y\n"
+                + "2|true|done\n"
+                + "dead\n"
+                + "---\n"
+                + "6|true|p|q|r|s|t\n"
+                + "2|true|one\n"
+                + "1|true\n"
+                + "4|true|head|u|v\n"
+                + "2|true|done2\n"
+                + "dead";
+
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WrapForwardsArgumentsToCoroutineFunction(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);

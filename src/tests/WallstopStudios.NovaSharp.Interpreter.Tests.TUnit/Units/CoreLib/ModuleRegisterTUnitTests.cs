@@ -587,6 +587,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         }
 
         [global::TUnit.Core.Test]
+        public async Task RegisterModuleTypePresizesSharedAliasesOnce()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            script.Globals.RegisterModuleType(typeof(SharedAliasProbeModule));
+            Table module = script.Globals.RawGet("shared_alias_probe").Table;
+
+            await Assert.That(module.Count).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(module.RawGet("shared").IsFunction).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task RegisterConstantsThrowsWhenTableIsNull()
         {
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
@@ -619,6 +630,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 
             [NovaSharpModuleMethod(Name = "a1b")]
             public static LuaValue A1b(ScriptExecutionContext context, CallbackArguments args)
+            {
+                return LuaValue.Nil;
+            }
+        }
+
+        [NovaSharpModule(Namespace = "shared_alias_probe")]
+        private static class SharedAliasProbeModule
+        {
+            [NovaSharpModuleMethod("shared")]
+            public static LuaValue First(ScriptExecutionContext context, CallbackArguments args)
+            {
+                return LuaValue.Nil;
+            }
+
+            [NovaSharpModuleMethod("shared")]
+            public static LuaValue Second(ScriptExecutionContext context, CallbackArguments args)
+            {
+                return LuaValue.Nil;
+            }
+
+            [NovaSharpModuleMethod("shared")]
+            public static LuaValue Third(ScriptExecutionContext context, CallbackArguments args)
+            {
+                return LuaValue.Nil;
+            }
+
+            [NovaSharpModuleMethod("shared")]
+            public static LuaValue Fourth(ScriptExecutionContext context, CallbackArguments args)
             {
                 return LuaValue.Nil;
             }

@@ -3043,9 +3043,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
         private int ExecForLoop(in Instruction i, int instructionPtr)
         {
-            ref LuaValue limitSlot = ref _valueStack.PeekReference(2);
-            ref LuaValue stepSlot = ref _valueStack.PeekReference(1);
-            ref LuaValue indexSlot = ref _valueStack.PeekReference(0);
+            int head = _valueStack.HeadIndex;
+            LuaValue[] stack = _valueStack.RawStorage;
+            if (head < 3 || head > stack.Length)
+            {
+                throw new InternalErrorException("Invalid numeric for-loop stack range");
+            }
+
+            ref LuaValue limitSlot = ref stack[head - 3];
+            ref LuaValue stepSlot = ref stack[head - 2];
+            ref LuaValue indexSlot = ref stack[head - 1];
             LuaValue control = limitSlot;
             LuaValue index;
 
@@ -3235,6 +3242,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return nextIndex;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ExecBeginFn(in Instruction i, int instructionPtr)
         {
             CallStackItem cur = _executionStack.Peek();
@@ -3246,14 +3254,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // clearArray: true, so a matching retained scope is already zeroed.
             if (localScope == null || localScope.Length < i.NumVal)
             {
-                if (localScope != null)
-                {
-                    SystemArrayPool<ValueSlot>.Return(localScope, clearArray: true);
-                }
-
-                localScope = SystemArrayPool<ValueSlot>.Rent(i.NumVal);
-                CallStackItemPool.RecordLocalScopeRentalForTests();
-                cur.LocalScope = localScope;
+                EnsureBeginFnLocalScope(cur, localScope, i.NumVal);
             }
 
             if (i.NumVal > cur.LocalScopeClearCount)
@@ -3266,16 +3267,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // lists, sets, or lock their per-thread pools on every call. The compiler stores -1
             // when the root block declares no to-be-closed variable, so the common path skips
             // the symbol scan entirely.
-            int rootBlockLastIndex = i.NumVal2;
-            if (
-                rootBlockLastIndex < 0
-                && cur.BlocksToClose == null
-                && cur.ToBeClosedIndices == null
-            )
+            if (i.NumVal2 >= 0 || cur.BlocksToClose != null || cur.ToBeClosedIndices != null)
             {
-                return;
+                ExecBeginFnRootClosers(cur, in i);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void EnsureBeginFnLocalScope(
+            CallStackItem cur,
+            ValueSlot[] localScope,
+            int localCount
+        )
+        {
+            if (localScope != null)
+            {
+                SystemArrayPool<ValueSlot>.Return(localScope, clearArray: true);
             }
 
+            ValueSlot[] rented = SystemArrayPool<ValueSlot>.Rent(localCount);
+            CallStackItemPool.RecordLocalScopeRentalForTests();
+            cur.LocalScope = rented;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ExecBeginFnRootClosers(CallStackItem cur, in Instruction i)
+        {
+            int rootBlockLastIndex = i.NumVal2;
             SymbolRef[] symbols = i.SymbolList;
             List<SymbolRef> rootClosers = null;
 
@@ -3857,11 +3875,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.CallingSourceRef = callingSourceRef;
             frame.BasePointer = -1;
             frame.ArgumentCount = argsCount;
-            frame.ErrorHandler = null;
-            frame.Continuation = null;
-            frame.SetErrorHandlerBeforeUnwind(default, hasHandler: false);
-            frame.Flags = default;
-            frame.DiscardResult = false;
             _executionStack.Push(frame);
 
             LuaValue ret = default;
@@ -3878,30 +3891,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ref ret
                     );
                 }
-                else
+                else if (callback.HasArgumentViewCallback)
                 {
                     ScriptExecutionContext context = new(this, callback, callingSourceRef);
-                    if (callback.HasArgumentViewCallback)
-                    {
-                        callback.InvokeArgumentViewStack(
-                            context,
-                            _valueStack,
-                            _valueStack.Count - argsCount,
-                            argsCount,
-                            isMethodCall: false,
-                            ref ret
-                        );
-                    }
-                    else
-                    {
-                        InvokeLegacyCallbackFromStack(
-                            callback,
-                            context,
-                            argsCount,
-                            isMethodCall: false,
-                            ref ret
-                        );
-                    }
+                    callback.InvokeArgumentViewStack(
+                        context,
+                        _valueStack,
+                        _valueStack.Count - argsCount,
+                        argsCount,
+                        isMethodCall: false,
+                        ref ret
+                    );
+                }
+                else
+                {
+                    InvokeLegacyCallbackFromStackSlow(
+                        callback,
+                        argsCount,
+                        callingSourceRef,
+                        isMethodCall: false,
+                        ref ret
+                    );
                 }
             }
             catch when (_pendingResumeAbort != null)
@@ -3939,15 +3949,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ReturnCallFrame(_executionStack.Pop());
             if (resultType == DataType.TailCallRequest)
             {
-                return HandleTailRequest(
+                return CompleteClrFastTailCall(
                     instructionPtr,
-                    allowTailCallFrameReuse: allowTailCallFrameReuse,
-                    returnFlags: default,
-                    discardResult: false
+                    allowTailCallFrameReuse: allowTailCallFrameReuse
                 );
             }
 
             return instructionPtr;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int CompleteClrFastTailCall(int instructionPtr, bool allowTailCallFrameReuse)
+        {
+            return HandleTailRequest(
+                instructionPtr,
+                allowTailCallFrameReuse: allowTailCallFrameReuse,
+                returnFlags: default,
+                discardResult: false
+            );
         }
 
         private int HandleTailRequest(
@@ -3986,11 +4005,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.CallingSourceRef = callingSourceRef;
             frame.BasePointer = -1;
             frame.ArgumentCount = argsCount;
-            frame.ErrorHandler = null;
-            frame.Continuation = null;
-            frame.SetErrorHandlerBeforeUnwind(default, hasHandler: false);
-            frame.Flags = thisCall ? CallStackItemFlags.MethodCall : default;
-            frame.DiscardResult = false;
+            if (thisCall)
+            {
+                frame.Flags = CallStackItemFlags.MethodCall;
+            }
+
             _executionStack.Push(frame);
 
             LuaValue ret = default;
@@ -4007,30 +4026,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ref ret
                     );
                 }
-                else
+                else if (callback.HasArgumentViewCallback)
                 {
                     ScriptExecutionContext context = new(this, callback, callingSourceRef);
-                    if (callback.HasArgumentViewCallback)
-                    {
-                        callback.InvokeArgumentViewStack(
-                            context,
-                            _valueStack,
-                            _valueStack.Count - argsCount,
-                            argsCount,
-                            isMethodCall: thisCall,
-                            ref ret
-                        );
-                    }
-                    else
-                    {
-                        InvokeLegacyCallbackFromStack(
-                            callback,
-                            context,
-                            argsCount,
-                            isMethodCall: thisCall,
-                            ref ret
-                        );
-                    }
+                    callback.InvokeArgumentViewStack(
+                        context,
+                        _valueStack,
+                        _valueStack.Count - argsCount,
+                        argsCount,
+                        isMethodCall: thisCall,
+                        ref ret
+                    );
+                }
+                else
+                {
+                    InvokeLegacyCallbackFromStackSlow(
+                        callback,
+                        argsCount,
+                        callingSourceRef,
+                        isMethodCall: thisCall,
+                        ref ret
+                    );
                 }
             }
             catch when (_pendingResumeAbort != null)
@@ -4417,6 +4433,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             return false;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void InvokeLegacyCallbackFromStackSlow(
+            CallbackFunction callback,
+            int argsCount,
+            SourceRef callingSourceRef,
+            bool isMethodCall,
+            ref LuaValue result
+        )
+        {
+            ScriptExecutionContext context = new(this, callback, callingSourceRef);
+            InvokeLegacyCallbackFromStack(callback, context, argsCount, isMethodCall, ref result);
         }
 
         private void InvokeLegacyCallbackFromStack(

@@ -1423,9 +1423,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool allowNonPublicVisibility
         )
         {
-            return CheckLegacyCallbackSignature(mi, allowNonPublicVisibility)
-                || CheckArgumentViewCallbackSignature(mi, allowNonPublicVisibility)
-                || CheckArgumentViewNoContextCallbackSignature(mi, allowNonPublicVisibility);
+            return GetCallbackSignature(mi, allowNonPublicVisibility) != CallbackSignatureKind.None;
+        }
+
+        /// <summary>
+        /// Identifies which CLR callback contract a module method satisfies.
+        /// </summary>
+        internal enum CallbackSignatureKind
+        {
+            None = 0,
+            Legacy = 1,
+            ArgumentView = 2,
+            ArgumentViewNoContext = 3,
+        }
+
+        /// <summary>
+        /// Classifies a method's callback signature with one parameter-metadata lookup.
+        /// </summary>
+        internal static CallbackSignatureKind GetCallbackSignature(
+            System.Reflection.MethodInfo mi,
+            bool allowNonPublicVisibility
+        )
+        {
+            if (mi == null)
+            {
+                throw new ArgumentNullException(nameof(mi));
+            }
+
+            if (mi.ReturnType != typeof(LuaValue) || (!allowNonPublicVisibility && !mi.IsPublic))
+            {
+                return CallbackSignatureKind.None;
+            }
+
+            System.Reflection.ParameterInfo[] pi = mi.GetParameters();
+            if (pi.Length == 1)
+            {
+                return IsCallbackArgumentsViewParameter(pi[0])
+                    ? CallbackSignatureKind.ArgumentViewNoContext
+                    : CallbackSignatureKind.None;
+            }
+
+            if (pi.Length != 2 || pi[0].ParameterType != typeof(ScriptExecutionContext))
+            {
+                return CallbackSignatureKind.None;
+            }
+
+            if (IsCallbackArgumentsViewParameter(pi[1]))
+            {
+                return CallbackSignatureKind.ArgumentView;
+            }
+
+            return pi[1].ParameterType == typeof(CallbackArguments)
+                ? CallbackSignatureKind.Legacy
+                : CallbackSignatureKind.None;
         }
 
         /// <summary>
@@ -1436,11 +1486,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool allowNonPublicVisibility
         )
         {
-            return CheckCallbackSignatureCore(
-                mi,
-                allowNonPublicVisibility,
-                typeof(CallbackArguments)
-            );
+            return GetCallbackSignature(mi, allowNonPublicVisibility)
+                == CallbackSignatureKind.Legacy;
         }
 
         /// <summary>
@@ -1451,11 +1498,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool allowNonPublicVisibility
         )
         {
-            return CheckCallbackSignatureCore(
-                mi,
-                allowNonPublicVisibility,
-                typeof(CallbackArgumentsView)
-            );
+            return GetCallbackSignature(mi, allowNonPublicVisibility)
+                == CallbackSignatureKind.ArgumentView;
         }
 
         /// <summary>
@@ -1466,43 +1510,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool allowNonPublicVisibility
         )
         {
-            if (mi == null)
-            {
-                throw new ArgumentNullException(nameof(mi));
-            }
-
-            System.Reflection.ParameterInfo[] pi = mi.GetParameters();
-
-            return pi.Length == 1
-                && IsCallbackArgumentsViewParameter(pi[0])
-                && mi.ReturnType == typeof(LuaValue)
-                && (allowNonPublicVisibility || mi.IsPublic);
-        }
-
-        private static bool CheckCallbackSignatureCore(
-            System.Reflection.MethodInfo mi,
-            bool allowNonPublicVisibility,
-            Type argumentsType
-        )
-        {
-            if (mi == null)
-            {
-                throw new ArgumentNullException(nameof(mi));
-            }
-
-            System.Reflection.ParameterInfo[] pi = mi.GetParameters();
-
-            return (
-                pi.Length == 2
-                && pi[0].ParameterType == typeof(ScriptExecutionContext)
-                && (
-                    argumentsType == typeof(CallbackArgumentsView)
-                        ? IsCallbackArgumentsViewParameter(pi[1])
-                        : pi[1].ParameterType == argumentsType
-                )
-                && mi.ReturnType == typeof(LuaValue)
-                && (allowNonPublicVisibility || mi.IsPublic)
-            );
+            return GetCallbackSignature(mi, allowNonPublicVisibility)
+                == CallbackSignatureKind.ArgumentViewNoContext;
         }
 
         private static bool IsCallbackArgumentsViewParameter(
