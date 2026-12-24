@@ -60,32 +60,35 @@ dependency changed.
 
 Saved-arm callgrind run (`scripts/benchmarks/instruction-deltas.py --arms
 /tmp/opencode/arms-318 --runs 4 --candidate-runs 1 --work-dir
-/tmp/opencode/ic-profiles-s318-final --output
+/tmp/opencode/ic-profiles-s318-final2 --output
 artifacts/instruction-deltas-s318.md --enforce`; base `04a16ff9`, equal output
 digests):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Outputs | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| `ExecIncr` | 7,291,054 | 7,290,476 | −0.008% | +0.008% | +0.011% | equal | **PASS** |
-| `OneResultCall` | 10,402,480 | 10,365,602 | **−0.355%** | −0.366% | −0.253% | equal | **PASS** |
-| `CoroutineResume` | 9,113,422 | 9,068,360 | **−0.494%** | −0.507% | +0.002% | equal | **PASS** |
-| `TableGetSet` | 22,208,076 | 22,205,770 | −0.010% | +0.002% | +0.465% | equal | **PASS** |
+| `ExecIncr` | 7,288,728 | 7,288,161 | −0.008% | +0.040% | +0.336% | equal | **PASS** |
+| `OneResultCall` | 10,401,745 | 10,364,878 | **−0.354%** | −0.363% | −0.073% | equal | **PASS** |
+| `CoroutineResume` | 9,112,152 | 9,072,957 | **−0.430%** | −0.405% | +0.506% | equal | **PASS** |
+| `TableGetSet` | 22,207,859 | 22,205,564 | −0.010% | −0.014% | +0.005% | equal | **PASS** |
 
 All quiet, total, native, and output-digest gates passed. `OneResultCall`
 saved 36,864 quiet instructions in `Processor.CallCore`; `CoroutineResume`
-saved 12,294 in `InternalExecCallClrFast`, 12,291 in
-`CallbackFunction.InvokeArgumentViewStack`, and 36,873 in
-`ResumeCoroutineCore`, offset by +16,391 in `CoroutineModule.Yield`.
+saved 36,873 in `ResumeCoroutineCore`, 12,291 in
+`CallbackFunction.InvokeArgumentViewStack`, and 8,197 in
+`InternalExecCallClrFast`, offset by +16,391 in `CoroutineModule.Yield`.
 
 ## Wall-clock A/B
 
 Saved-arm timing (`scripts/benchmarks/ab-arms.py`, tiering/PGO disabled,
 iterations raised to 1,048,576 for resolution, opposite-order rounds):
 
-- `CoroutineResume`: B won 4/4 pairs in both rounds; median gain +3.6% and
-  +4.5%; verdict **qualifies** (minimum pair gains +2.6% and +3.2%).
+- `CoroutineResume`: the pre-cold-path-helper candidate won 4/4 pairs in both
+  rounds; median gain +3.6% and +4.5%; verdict **qualifies** (minimum pair gains
+  +2.6% and +3.2%). A final recheck produced medians +0.3% and +3.8%
+  (mixed/re-read), showing host noise; deterministic callgrind remains the
+  authoritative −0.430% win.
 - `OneResultCall`: clean round median +0.9% (B won 3/4), within host noise;
-  deterministic callgrind remains the authoritative −0.355% win.
+  deterministic callgrind remains the authoritative −0.354% win.
 
 ## Unity re-entry stack check
 
