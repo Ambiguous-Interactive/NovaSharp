@@ -685,6 +685,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Tries to get a read-only span of the arguments when the backing storage is contiguous.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryGetSpan(out ReadOnlySpan<LuaValue> span)
         {
             if (_source == SourceCallbackArguments)
@@ -708,6 +709,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return true;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool ContainsArgumentNeedingNormalization(ReadOnlySpan<LuaValue> span)
         {
             for (int i = 0; i < span.Length; i++)

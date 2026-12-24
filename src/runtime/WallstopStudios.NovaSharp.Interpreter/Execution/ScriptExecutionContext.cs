@@ -39,6 +39,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         private static readonly object DirectInvocationLock = new();
         private static readonly ConcurrentDictionary<long, int> ActiveDirectInvocations = new();
 
+        private static int ActiveDirectInvocationScopes;
         private static long NextIdentity;
 
         private readonly struct FixedCallArguments
@@ -341,7 +342,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// rather than through the VM's dispatch.
         /// </summary>
         internal bool IsDirectCallbackInvocation =>
-            _identity != 0
+            Volatile.Read(ref ActiveDirectInvocationScopes) != 0
+            && _identity != 0
             && ActiveDirectInvocations.TryGetValue(_identity, out int depth)
             && depth > 0;
 
@@ -352,13 +354,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// Each context carries a process-unique identity that every copy shares. Direct
         /// invocations register that identity in a shared depth map, so retained copies observe
         /// the scope on any thread while a reentrant VM dispatch gets a fresh identity and stays
-        /// distinct. The VM dispatch path itself does not touch the map.
+        /// distinct. The VM dispatch path itself does not touch the map; the scope count lets
+        /// that path skip the map lookup whenever no direct invocation is active anywhere.
         /// </remarks>
         internal DirectCallbackInvocationScope EnterDirectCallbackInvocation()
         {
             lock (DirectInvocationLock)
             {
                 ActiveDirectInvocations.AddOrUpdate(_identity, 1, (_, depth) => depth + 1);
+                Interlocked.Increment(ref ActiveDirectInvocationScopes);
             }
 
             return new DirectCallbackInvocationScope(_identity);
@@ -388,6 +392,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                         return;
                     }
 
+                    Interlocked.Decrement(ref ActiveDirectInvocationScopes);
                     if (depth <= 1)
                     {
                         ActiveDirectInvocations.TryRemove(_identity, out _);

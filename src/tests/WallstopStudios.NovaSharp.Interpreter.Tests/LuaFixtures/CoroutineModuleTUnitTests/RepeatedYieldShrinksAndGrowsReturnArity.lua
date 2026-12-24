@@ -1,0 +1,28 @@
+-- @lua-versions: all
+-- @novasharp-only: false
+-- @expects-error: false
+local co = coroutine.create(function()
+    coroutine.yield("a", "b", "c", "d", "e")
+    coroutine.yield("only")
+    coroutine.yield()
+    coroutine.yield("x", "y")
+    return "done"
+end)
+
+local function snapshot(...)
+    local count = select("#", ...)
+    local parts = { tostring(count) }
+    for i = 1, count do
+        parts[#parts + 1] = tostring(select(i, ...))
+    end
+    return table.concat(parts, "|")
+end
+
+local out = {}
+for i = 1, 5 do
+    out[#out + 1] = snapshot(coroutine.resume(co))
+end
+out[#out + 1] = coroutine.status(co)
+local joined = table.concat(out, "\n")
+print(joined)
+return joined

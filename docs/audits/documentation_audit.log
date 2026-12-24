@@ -191,8 +191,8 @@ Found 236 undocumented public/internal type declarations.
   - line 125: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 134: missing XML docs for `Dispose()`
   - line 143: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3498: missing XML docs for `Count`
-  - line 6114: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3516: missing XML docs for `Count`
+  - line 6143: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`
@@ -218,14 +218,14 @@ Found 236 undocumented public/internal type declarations.
   - line 77: missing XML docs for `OpenStream()`
   - line 204: missing XML docs for `Parse()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Script.cs
-  - line 625: missing XML docs for `IsRenewingSandboxInstructionBudget`
-  - line 644: missing XML docs for `BeginDefaultOptionsScope()`
-  - line 774: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
-  - line 2919: missing XML docs for `IsIteratorMetamethodDispatcher()`
-  - line 2922: missing XML docs for `IsHiddenMetamethodDispatcher()`
-  - line 5599: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
-  - line 5607: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
-  - line 5734: missing XML docs for `Dispose()`
+  - line 634: missing XML docs for `IsRenewingSandboxInstructionBudget`
+  - line 653: missing XML docs for `BeginDefaultOptionsScope()`
+  - line 783: missing XML docs for `RegisterCoroutineForMemoryStatistics()`
+  - line 2928: missing XML docs for `IsIteratorMetamethodDispatcher()`
+  - line 2931: missing XML docs for `IsHiddenMetamethodDispatcher()`
+  - line 5608: missing XML docs for `GetTrackedCoroutineCountForMemoryStatisticsForTests()`
+  - line 5616: missing XML docs for `GetEstimatedScriptRetainedBytesForMemoryStatisticsForTests()`
+  - line 5743: missing XML docs for `Dispose()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Utilities/OneOf/FastOneOf2.cs
   - line 198: missing XML docs for `FromT0()`
   - line 211: missing XML docs for `FromT1()`
