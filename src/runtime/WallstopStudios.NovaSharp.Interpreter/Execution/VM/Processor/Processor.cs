@@ -49,6 +49,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private const int CallFrameCacheIdle = 0;
         private const int CallFrameCacheExecuting = 1;
         private const int CallFrameCacheTrimming = 2;
+        private const int ContextIdentityBlockBits = 12;
+        private const long ContextIdentityBlockSize = 1L << ContextIdentityBlockBits;
+        private const long ContextIdentityBlockMask = ContextIdentityBlockSize - 1;
+        private static long NextContextIdentityBlock;
+
+        // Execution contexts are created on the processor's owning thread. Reserving a block of
+        // identities lazily per processor keeps the hot counter local instead of doing a
+        // process-wide Interlocked for every callback, while aligned 12-bit block allocation
+        // keeps retained contexts distinct across scripts and threads across a 63-bit space.
+        // Contexts reserve the sign bit for dynamic execution, which stays zero here. The mask
+        // starts as the sentinel that triggers the first lazy reservation.
+        private long _nextContextIdentity = ContextIdentityBlockMask;
 
         // Spare frames are touched only by the holder of _callFrameCacheState: the thread
         // executing this processor (claimed once per outermost entry) or a trimmer that claimed
@@ -228,6 +240,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 int capacity = _valueStack.MaxCapacity;
                 return (capacity > 0 ? capacity : VmStackDefaults.ValueStackMaxCapacity)
                     - _valueStack.Count;
+            }
+        }
+
+        /// <summary>
+        /// Allocates the next process-unique execution-context identity for this processor.
+        /// </summary>
+        /// <remarks>
+        /// Context construction runs on the processor's owning thread, so the block sequence
+        /// requires no per-context atomic. The first context lazily reserves a 12-bit block from
+        /// a shared 63-bit space; exhausting a block reserves a new block, and exhausting the
+        /// space throws instead of setting the sign bit.
+        /// </remarks>
+        /// <returns>A positive identity whose sign bit is reserved for dynamic execution.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal long NextContextIdentity()
+        {
+            long identity = _nextContextIdentity + 1;
+            if ((identity & ContextIdentityBlockMask) == 0)
+            {
+                _nextContextIdentity = ReserveContextIdentityBlock();
+                identity = _nextContextIdentity + 1;
+            }
+
+            _nextContextIdentity = identity;
+            return identity;
+        }
+
+        private static long ReserveContextIdentityBlock()
+        {
+            while (true)
+            {
+                long current = Volatile.Read(ref NextContextIdentityBlock);
+                if (current < 0 || current > long.MaxValue - ContextIdentityBlockSize)
+                {
+                    throw new InvalidOperationException(
+                        "Execution context identity space is exhausted."
+                    );
+                }
+
+                long next = current + ContextIdentityBlockSize;
+                if (
+                    Interlocked.CompareExchange(ref NextContextIdentityBlock, next, current)
+                    == current
+                )
+                {
+                    return current;
+                }
             }
         }
 

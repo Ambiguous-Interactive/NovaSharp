@@ -14,6 +14,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class ScriptExecutionContextTUnitTests
@@ -3166,6 +3168,103 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             }
 
             await Assert.That(context.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        [ScriptDefaultOptionsIsolation]
+        public async Task ContextIdentityPreservesCoroutineYieldAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<ScriptExecutionContextTUnitTests>();
+            const string Expected =
+                "start:7|middle:back|end:9|r1:3:true:first:8|r2:2:true:second|"
+                + "r3:3:true:done:7|r4:2:false:cannot resume dead coroutine";
+
+            Script plain = CreateScript(version);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            ScriptExecutionContext vmContext = default;
+            bool capturedVmContext = false;
+            plain.Globals["captureContext"] = LuaValue.NewCallback(
+                (context, _) =>
+                {
+                    vmContext = context;
+                    capturedVmContext = true;
+                    return LuaValue.Nil;
+                }
+            );
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = CreateScript(version);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(capturedVmContext).IsTrue().ConfigureAwait(false);
+            await Assert.That(vmContext.IsDynamicExecution).IsFalse().ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task ContextIdentitiesDoNotCollideAcrossProcessorsAndThreads()
+        {
+            Script firstScript = new();
+            Script secondScript = new();
+            ScriptExecutionContext first = default;
+            ScriptExecutionContext second = default;
+
+            using (ManualResetEventSlim firstCreated = new(false))
+            using (ManualResetEventSlim secondCreated = new(false))
+            {
+                Thread firstThread = new(() =>
+                {
+                    first = firstScript.CreateDynamicExecutionContext();
+                    firstCreated.Set();
+                });
+                Thread secondThread = new(() =>
+                {
+                    second = secondScript.CreateDynamicExecutionContext();
+                    secondCreated.Set();
+                });
+
+                firstThread.Start();
+                secondThread.Start();
+                firstCreated.Wait();
+                secondCreated.Wait();
+                firstThread.Join();
+                secondThread.Join();
+            }
+
+            await Assert.That(first.IsDynamicExecution).IsTrue().ConfigureAwait(false);
+            await Assert.That(second.IsDynamicExecution).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(default(ScriptExecutionContext).IsDynamicExecution)
+                .IsFalse()
+                .ConfigureAwait(false);
+
+            using (first.EnterDirectCallbackInvocation())
+            {
+                await Assert.That(first.IsDirectCallbackInvocation).IsTrue().ConfigureAwait(false);
+                await Assert
+                    .That(second.IsDirectCallbackInvocation)
+                    .IsFalse()
+                    .ConfigureAwait(false);
+            }
+
+            await Assert.That(first.IsDirectCallbackInvocation).IsFalse().ConfigureAwait(false);
         }
     }
 }

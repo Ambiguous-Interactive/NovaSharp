@@ -53,8 +53,14 @@ Use these to prevent test interference:
 
 ```csharp
 [ScriptGlobalOptionsIsolation] // Isolates global Script options
+[ScriptDefaultOptionsIsolation] // Serializes with tests that override Script.DefaultOptions
 [PlatformDetectorIsolation]   // Isolates platform detection
 ```
+
+Tests that construct a `Script` and rely on `Script.DefaultOptions` (including
+`LuaFixtureHelper.RunFixture` tests) must carry `[ScriptDefaultOptionsIsolation]`:
+other tests temporarily replace the default script loader, which otherwise can
+make `DoFile` observe another test's loader and return an empty chunk.
 
 ______________________________________________________________________
 
