@@ -75,6 +75,12 @@ list.Sort(new LuaValueComparer(script));  // Extension method, no boxing
 
 ______________________________________________________________________
 
+## Stack Argument Views
+
+Prefer a single span-backed representation for hot argument views. Embedding fixed-arity fields in a `ref struct` forces `this = default` to zero the entire struct on every invocation (a seven-value view zeroed 232 bytes with six vector stores per callback) and bloats synchronous managed stack frames. For fixed arities, build a small sequential stack carrier, pass its span through the same span constructor, and verify both callgrind counts and `StackProbe` re-entry bytes.
+
+______________________________________________________________________
+
 ## Unity Compatibility
 
 NovaSharp targets Unity3D (IL2CPP/AOT) in addition to .NET. See [unity-gc-patterns](../../../code-samples/unity-gc-patterns.md) for:

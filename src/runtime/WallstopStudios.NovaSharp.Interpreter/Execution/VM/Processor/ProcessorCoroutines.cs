@@ -343,6 +343,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Pushes the values supplied to a suspended coroutine using the same tuple shape the
         /// call result would have had, borrowing processor-owned storage for the common arities.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void PushResumeArguments(ReadOnlySpan<LuaValue> args, LuaValue[] tupleBacking)
         {
             int count = args.Length;
@@ -359,6 +360,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return;
             }
 
+            PushResumeArgumentsGeneral(args, tupleBacking);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void PushResumeArgumentsGeneral(
+            ReadOnlySpan<LuaValue> args,
+            LuaValue[] tupleBacking
+        )
+        {
+            int count = args.Length;
             if (count <= MaxBorrowedTupleLength)
             {
                 for (int i = 0; i < count; i++)
@@ -559,36 +570,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CompleteResume(LuaValue retVal)
         {
             if (retVal.Type == DataType.YieldRequest)
             {
-                if (retVal.YieldRequest.Forced)
-                {
-                    _state = CoroutineState.ForceSuspended;
-                    ReleaseUnreferencedBorrowedTuples();
-                    return retVal;
-                }
-
-                _state = CoroutineState.Suspended;
-                _lastCloseError = LuaValue.Nil;
-                _lastCloseFailed = false;
-                YieldRequest request = retVal.YieldRequest;
-                LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
-                if (ReferenceEquals(request, _yieldRequest))
-                {
-                    request.ReleaseConsumedValues();
-                }
-
-                // Release resume-argument values that the coroutine consumed before
-                // suspending; buffers still referenced by the value stack are kept.
-                ReleaseUnreferencedBorrowedTuples();
-                return tuple;
+                return CompleteYieldResume(retVal.YieldRequest);
             }
 
+            return CompleteFinishedResume(retVal);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CompleteYieldResume(YieldRequest request)
+        {
+            if (request.Forced)
+            {
+                _state = CoroutineState.ForceSuspended;
+                ReleaseUnreferencedBorrowedTuples();
+                return LuaValue.NewYieldRequest(request);
+            }
+
+            _state = CoroutineState.Suspended;
+            _lastCloseError = default;
+            _lastCloseFailed = false;
+            LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
+            if (ReferenceEquals(request, _yieldRequest))
+            {
+                request.ReleaseConsumedValues();
+            }
+
+            // Release resume-argument values that the coroutine consumed before
+            // suspending; buffers still referenced by the value stack are kept.
+            ReleaseUnreferencedBorrowedTuples();
+            return tuple;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CompleteFinishedResume(LuaValue retVal)
+        {
             _state = CoroutineState.Dead;
-            _lastCloseError = LuaValue.Nil;
+            _lastCloseError = default;
             _lastCloseFailed = false;
             LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
             ReleaseBorrowedTuplesOnDeath();
