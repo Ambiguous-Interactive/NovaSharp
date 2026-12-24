@@ -1076,6 +1076,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Throws when the public facade lifetime associated with this script has ended.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void ThrowIfDisposed()
         {
             if (Volatile.Read(ref _facadeLifetimeInvalidated) != 0)
@@ -1785,15 +1786,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
         private LuaValue ExecuteLuaFunctionWithoutArguments(LuaValue function)
         {
-            try
-            {
-                return _mainProcessor.CallFunctionWithoutArguments(function);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.CallFunctionWithoutArguments(function);
         }
 
         /// <summary>
@@ -1808,15 +1801,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg);
         }
 
         /// <summary>
@@ -1836,15 +1821,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2);
         }
 
         /// <summary>
@@ -1866,15 +1843,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3);
         }
 
         /// <summary>
@@ -1898,15 +1867,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
         }
 
         /// <summary>
@@ -1932,15 +1893,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
         }
 
         /// <summary>
@@ -1968,15 +1921,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
         }
 
         /// <summary>
@@ -2006,15 +1951,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
         }
 
         /// <summary>
@@ -2032,114 +1969,51 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallValues(function, args);
             }
 
-            return args.Length switch
+            switch (args.Length)
             {
-                0 => ExecuteTrustedCompiledFunction(function),
-                1 => ExecuteWithCompatibilityGuard(
-                    (_mainProcessor, function, arg: args[0]),
-                    static state => state._mainProcessor.Call(state.function, state.arg)
-                ),
-                2 => ExecuteWithCompatibilityGuard(
-                    (_mainProcessor, function, arg1: args[0], arg2: args[1]),
-                    static state =>
-                        state._mainProcessor.Call(state.function, state.arg1, state.arg2)
-                ),
-                3 => ExecuteWithCompatibilityGuard(
-                    (_mainProcessor, function, arg1: args[0], arg2: args[1], arg3: args[2]),
-                    static state =>
-                        state._mainProcessor.Call(
-                            state.function,
-                            state.arg1,
-                            state.arg2,
-                            state.arg3
-                        )
-                ),
-                4 => ExecuteWithCompatibilityGuard(
-                    (
-                        _mainProcessor,
+                case 0:
+                    return ExecuteTrustedCompiledFunction(function);
+                case 1:
+                    return _mainProcessor.Call(function, args[0]);
+                case 2:
+                    return _mainProcessor.Call(function, args[0], args[1]);
+                case 3:
+                    return _mainProcessor.Call(function, args[0], args[1], args[2]);
+                case 4:
+                    return _mainProcessor.Call(function, args[0], args[1], args[2], args[3]);
+                case 5:
+                    return _mainProcessor.Call(
                         function,
-                        arg1: args[0],
-                        arg2: args[1],
-                        arg3: args[2],
-                        arg4: args[3]
-                    ),
-                    static state =>
-                        state._mainProcessor.Call(
-                            state.function,
-                            state.arg1,
-                            state.arg2,
-                            state.arg3,
-                            state.arg4
-                        )
-                ),
-                5 => ExecuteWithCompatibilityGuard(
-                    (
-                        _mainProcessor,
+                        args[0],
+                        args[1],
+                        args[2],
+                        args[3],
+                        args[4]
+                    );
+                case 6:
+                    return _mainProcessor.Call(
                         function,
-                        arg1: args[0],
-                        arg2: args[1],
-                        arg3: args[2],
-                        arg4: args[3],
-                        arg5: args[4]
-                    ),
-                    static state =>
-                        state._mainProcessor.Call(
-                            state.function,
-                            state.arg1,
-                            state.arg2,
-                            state.arg3,
-                            state.arg4,
-                            state.arg5
-                        )
-                ),
-                6 => ExecuteWithCompatibilityGuard(
-                    (
-                        _mainProcessor,
+                        args[0],
+                        args[1],
+                        args[2],
+                        args[3],
+                        args[4],
+                        args[5]
+                    );
+                case 7:
+                    return _mainProcessor.Call(
                         function,
-                        arg1: args[0],
-                        arg2: args[1],
-                        arg3: args[2],
-                        arg4: args[3],
-                        arg5: args[4],
-                        arg6: args[5]
-                    ),
-                    static state =>
-                        state._mainProcessor.Call(
-                            state.function,
-                            state.arg1,
-                            state.arg2,
-                            state.arg3,
-                            state.arg4,
-                            state.arg5,
-                            state.arg6
-                        )
-                ),
-                7 => ExecuteWithCompatibilityGuard(
-                    (
-                        _mainProcessor,
-                        function,
-                        arg1: args[0],
-                        arg2: args[1],
-                        arg3: args[2],
-                        arg4: args[3],
-                        arg5: args[4],
-                        arg6: args[5],
-                        arg7: args[6]
-                    ),
-                    static state =>
-                        state._mainProcessor.Call(
-                            state.function,
-                            state.arg1,
-                            state.arg2,
-                            state.arg3,
-                            state.arg4,
-                            state.arg5,
-                            state.arg6,
-                            state.arg7
-                        )
-                ),
-                _ => ExecuteSpanCallWithCompatibilityGuard(function, args),
-            };
+                        args[0],
+                        args[1],
+                        args[2],
+                        args[3],
+                        args[4],
+                        args[5],
+                        args[6]
+                    );
+                default:
+                    return _mainProcessor.Call(function, args);
+            }
         }
 
         /// <summary>
@@ -2639,16 +2513,8 @@ namespace WallstopStudios.NovaSharp.Interpreter
             Table environment = globalContext ?? _globalTable;
             ClosureContext closureScope = new(LuaValue.FromTable(environment));
 
-            try
-            {
-                result = _mainProcessor.CallChunk(cached._entryPointAddress, closureScope);
-                return true;
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            result = _mainProcessor.CallChunk(cached._entryPointAddress, closureScope);
+            return true;
         }
 
         /// <summary>
@@ -3172,15 +3038,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg);
         }
 
         /// <summary>
@@ -3211,15 +3069,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg1, arg2);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2);
         }
 
         /// <summary>
@@ -3257,15 +3107,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg1, arg2, arg3);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3);
         }
 
         /// <summary>
@@ -3299,15 +3141,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg1, arg2, arg3, arg4);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4);
         }
 
         /// <summary>
@@ -3344,15 +3178,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg1, arg2, arg3, arg4, arg5);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5);
         }
 
         /// <summary>
@@ -3392,15 +3218,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg1, arg2, arg3, arg4, arg5, arg6);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
         }
 
         /// <summary>
@@ -3443,15 +3261,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return CallNonLuaFunction(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
         }
 
         /// <summary>
@@ -3614,31 +3424,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return ExecuteLuaFunctionWithoutArguments(function);
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, args);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
-        }
-
-        private LuaValue ExecuteSpanCallWithCompatibilityGuard(
-            LuaValue function,
-            ReadOnlySpan<LuaValue> args
-        )
-        {
-            try
-            {
-                return _mainProcessor.Call(function, args);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, args);
         }
 
         private bool TryCallDirectMetamethod(
@@ -3738,15 +3524,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
         }
 
         private LuaValue CallDirectTarget(
@@ -3790,15 +3568,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 );
             }
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
         }
 
         /// <summary>
@@ -3822,15 +3592,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg5);
             this.CheckScriptOwnership(arg6);
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6);
         }
 
         /// <summary>
@@ -3856,15 +3618,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(arg6);
             this.CheckScriptOwnership(arg7);
 
-            try
-            {
-                return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            }
-            catch (InterpreterException ex) when (Processor.IsOutermostSynchronousEntry)
-            {
-                ex.AppendCompatibilityContext(this);
-                throw;
-            }
+            return _mainProcessor.Call(function, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

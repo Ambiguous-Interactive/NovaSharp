@@ -976,6 +976,194 @@ return add(2, 3)"
 
         [Test]
         [AllLuaVersions]
+        public async Task HotInstructionFetchRefreshesAfterDynamicLoad(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const long Expected = 463;
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+            InstructionStore code = plain.GetByteCodeForTests().Code;
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.AsInteger()).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(instrumentedResult.AsInteger())
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.AsInteger()).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(Expected.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+            int countBeforeAppend = code.Count;
+            LuaValue appended = plain.LoadString("return 7").Function.Call();
+            await Assert.That(appended.AsInteger()).IsEqualTo(7).ConfigureAwait(false);
+            await Assert.That(code.Count).IsGreaterThan(countBeforeAppend).ConfigureAwait(false);
+            await Assert.That(code.Flat).IsNotNull().ConfigureAwait(false);
+            await Assert
+                .That(code.Flat.Length)
+                .IsGreaterThanOrEqualTo(code.Count)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task HotInstructionFetchRefreshesFlatWithSlackInPlace(
+            LuaCompatibilityVersion version
+        )
+        {
+            for (int mode = 0; mode < 3; mode++)
+            {
+                Script script = new(version, CoreModulePresets.Complete);
+                if (mode == 1)
+                {
+                    script.Options.Sandbox = new SandboxOptions { MaxInstructions = 10_000_000 };
+                }
+                else if (mode == 2)
+                {
+                    script.AttachDebugger(new SteppingDebugger());
+                }
+
+                await Assert
+                    .That(script.LoadString("return 1").Function.Call().AsInteger())
+                    .IsEqualTo(1)
+                    .ConfigureAwait(false);
+
+                string filler = "local total = 0\n";
+                for (int i = 0; i < 128; i++)
+                {
+                    filler += "total = total + 1\n";
+                }
+
+                filler += "return total";
+                await Assert
+                    .That(script.LoadString(filler).Function.Call().AsInteger())
+                    .IsEqualTo(128)
+                    .ConfigureAwait(false);
+
+                InstructionStore code = script.GetByteCodeForTests().Code;
+                Instruction[] slackFlat = code.Flat;
+                await Assert.That(slackFlat).IsNotNull().ConfigureAwait(false);
+                await Assert
+                    .That(slackFlat.Length - code.Count)
+                    .IsGreaterThanOrEqualTo(16)
+                    .ConfigureAwait(false);
+
+                Closure reloading = script
+                    .LoadString(
+                        "local load_chunk = loadstring or load\n"
+                            + "return assert(load_chunk('return 23'))()"
+                    )
+                    .Function;
+                await Assert.That(code.Flat).IsSameReferenceAs(slackFlat).ConfigureAwait(false);
+                int countBeforeCall = code.Count;
+
+                await Assert.That(reloading.Call().AsInteger()).IsEqualTo(23).ConfigureAwait(false);
+                await Assert.That(code.Count).IsGreaterThan(countBeforeCall).ConfigureAwait(false);
+                await Assert.That(code.Flat).IsSameReferenceAs(slackFlat).ConfigureAwait(false);
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task MalformedJumpTargetsRejectAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            for (int mode = 0; mode < 3; mode++)
+            {
+                for (int targetKind = 0; targetKind < 2; targetKind++)
+                {
+                    Script script = new(version, CoreModulePresets.Complete);
+                    if (mode == 1)
+                    {
+                        script.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+                    }
+                    else if (mode == 2)
+                    {
+                        script.AttachDebugger(new SteppingDebugger());
+                    }
+
+                    LuaValue chunk = script.LoadString(
+                        "local i = 0\nwhile i < 2 do i = i + 1 end\nreturn i"
+                    );
+                    InstructionStore code = script.GetByteCodeForTests().Code;
+                    int jump = -1;
+                    for (int index = 0; index < code.Count; index++)
+                    {
+                        if (code[index].OpCode == OpCode.Jump)
+                        {
+                            jump = index;
+                            break;
+                        }
+                    }
+
+                    await Assert.That(jump).IsGreaterThanOrEqualTo(0).ConfigureAwait(false);
+                    code.GetReference(jump).NumVal = targetKind == 0 ? code.Count + 2 : -1;
+
+                    Assert.Throws<ArgumentOutOfRangeException>(() => script.Call(chunk));
+                }
+            }
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task ExecutionEndedExceptionKeepsCompatibilityContext(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            ScriptRuntimeException expected = new("signal-failure")
+            {
+                DecoratedMessage = "signal-failure",
+            };
+            script.AttachDebugger(new SteppingDebugger { ExecutionEndedException = expected });
+            LuaValue chunk = script.LoadString("return 1");
+
+            ScriptRuntimeException actual = Assert.Throws<ScriptRuntimeException>(() =>
+                script.Call(chunk)
+            );
+
+            await Assert.That(actual).IsSameReferenceAs(expected).ConfigureAwait(false);
+            await Assert
+                .That(actual.DecoratedMessage)
+                .IsEqualTo(
+                    string.Concat(
+                        "signal-failure [compatibility: ",
+                        script.CompatibilityProfile.DisplayName,
+                        "]"
+                    )
+                )
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task DebuggerHandoffSignalsSingleRuntimeException(
             LuaCompatibilityVersion version
         )
@@ -1009,6 +1197,8 @@ return add(2, 3)"
 
             public int RuntimeExceptionSignals { get; private set; }
 
+            public ScriptRuntimeException ExecutionEndedException { get; set; }
+
             public void SetSourceCode(SourceCode sourceCode) { }
 
             public void SetByteCode(string[] byteCode) { }
@@ -1025,7 +1215,13 @@ return add(2, 3)"
                 return new DebuggerAction { Action = DebuggerAction.ActionType.ByteCodeStepIn };
             }
 
-            public void SignalExecutionEnded() { }
+            public void SignalExecutionEnded()
+            {
+                if (ExecutionEndedException != null)
+                {
+                    throw ExecutionEndedException;
+                }
+            }
 
             public void Update(WatchType watchType, IEnumerable<WatchItem> watchItems) { }
 

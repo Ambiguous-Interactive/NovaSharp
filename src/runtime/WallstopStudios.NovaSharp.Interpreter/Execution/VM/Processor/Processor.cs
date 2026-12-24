@@ -362,6 +362,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         internal Processor ActiveProcessor
         {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
                 List<Processor> stack =
@@ -392,62 +393,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool entered = false;
             try
             {
-                EnterProcessor(ref entered);
-                ThrowPendingResumeAbort();
-
-                IDisposable stopwatch = _script.PerformanceStats.Enabled
-                    ? _script.PerformanceStats.StartStopwatch(
-                        Diagnostics.PerformanceCounter.Execution
-                    )
-                    : null;
-
-                bool previousCanYield = _canYield;
-                _canYield = false;
-
                 try
                 {
-                    PushChunkEntryPointStackFrame(
-                        entryPointAddress,
-                        closureScope,
-                        hasFunction,
-                        function
-                    );
-                    return CopyBorrowedTupleIfNeeded(ProcessingLoop(entryPointAddress));
+                    EnterProcessor(ref entered);
+                    ThrowPendingResumeAbort();
+
+                    IDisposable stopwatch = _script.PerformanceStats.Enabled
+                        ? _script.PerformanceStats.StartStopwatch(
+                            Diagnostics.PerformanceCounter.Execution
+                        )
+                        : null;
+
+                    bool previousCanYield = _canYield;
+                    _canYield = false;
+
+                    try
+                    {
+                        PushChunkEntryPointStackFrame(
+                            entryPointAddress,
+                            closureScope,
+                            hasFunction,
+                            function
+                        );
+                        return CopyBorrowedTupleIfNeeded(ProcessingLoop(entryPointAddress));
+                    }
+                    finally
+                    {
+                        _canYield = previousCanYield;
+
+                        if (stopwatch != null)
+                        {
+                            stopwatch.Dispose();
+                        }
+                    }
+                }
+                catch (CoroutineSelfCloseException selfCloseException)
+                    when (selfCloseException.AbortResume)
+                {
+                    _pendingResumeAbort = selfCloseException;
+                    throw;
                 }
                 finally
                 {
-                    _canYield = previousCanYield;
-
-                    if (stopwatch != null)
+                    try
                     {
-                        stopwatch.Dispose();
+                        if (entered)
+                        {
+                            LeaveProcessor();
+                        }
+                    }
+                    finally
+                    {
+                        LeaveSynchronousEntry();
                     }
                 }
-            }
-            catch (CoroutineSelfCloseException selfCloseException)
-                when (selfCloseException.AbortResume)
-            {
-                _pendingResumeAbort = selfCloseException;
-                throw;
             }
             catch (InterpreterException ex) when (isOutermostEntry)
             {
                 ex.AppendCompatibilityContext(_script);
                 throw;
-            }
-            finally
-            {
-                try
-                {
-                    if (entered)
-                    {
-                        LeaveProcessor();
-                    }
-                }
-                finally
-                {
-                    LeaveSynchronousEntry();
-                }
             }
         }
 
@@ -641,70 +645,73 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool entered = false;
             try
             {
-                EnterProcessor(ref entered);
-                ThrowPendingResumeAbort();
-
-                IDisposable stopwatch = _script.PerformanceStats.Enabled
-                    ? _script.PerformanceStats.StartStopwatch(
-                        Diagnostics.PerformanceCounter.Execution
-                    )
-                    : null;
-
-                bool previousCanYield = _canYield;
-                _canYield = false;
-
                 try
                 {
-                    int entrypoint = PushClrToScriptStackFrame(
-                        CallStackItemFlagsPresets.CallEntryPoint,
-                        function,
-                        args
-                    );
-                    if (callingSource != null)
+                    EnterProcessor(ref entered);
+                    ThrowPendingResumeAbort();
+
+                    IDisposable stopwatch = _script.PerformanceStats.Enabled
+                        ? _script.PerformanceStats.StartStopwatch(
+                            Diagnostics.PerformanceCounter.Execution
+                        )
+                        : null;
+
+                    bool previousCanYield = _canYield;
+                    _canYield = false;
+
+                    try
                     {
-                        _executionStack.Peek().CallingSourceRef = callingSource;
+                        int entrypoint = PushClrToScriptStackFrame(
+                            CallStackItemFlagsPresets.CallEntryPoint,
+                            function,
+                            args
+                        );
+                        if (callingSource != null)
+                        {
+                            _executionStack.Peek().CallingSourceRef = callingSource;
+                        }
+                        return CopyBorrowedTupleIfNeeded(
+                            ProcessingLoop(entrypoint, reuseInstructionBudget)
+                        );
                     }
-                    return CopyBorrowedTupleIfNeeded(
-                        ProcessingLoop(entrypoint, reuseInstructionBudget)
-                    );
+                    finally
+                    {
+                        _canYield = previousCanYield;
+
+                        if (stopwatch != null)
+                        {
+                            stopwatch.Dispose();
+                        }
+                    }
+                }
+                catch (CoroutineSelfCloseException selfCloseException)
+                    when (selfCloseException.AbortResume
+                        && callingSource == null
+                        && !reuseInstructionBudget
+                    )
+                {
+                    _pendingResumeAbort = selfCloseException;
+                    throw;
                 }
                 finally
                 {
-                    _canYield = previousCanYield;
-
-                    if (stopwatch != null)
+                    try
                     {
-                        stopwatch.Dispose();
+                        if (entered)
+                        {
+                            LeaveProcessor();
+                        }
+                    }
+                    finally
+                    {
+                        LeaveSynchronousEntry();
                     }
                 }
-            }
-            catch (CoroutineSelfCloseException selfCloseException)
-                when (selfCloseException.AbortResume
-                    && callingSource == null
-                    && !reuseInstructionBudget
-                )
-            {
-                _pendingResumeAbort = selfCloseException;
-                throw;
             }
             catch (InterpreterException ex) when (isOutermostEntry)
             {
                 ex.AppendCompatibilityContext(_script);
                 throw;
-            }
-            finally
-            {
-                try
-                {
-                    if (entered)
-                    {
-                        LeaveProcessor();
-                    }
-                }
-                finally
-                {
-                    LeaveSynchronousEntry();
-                }
             }
         }
 
@@ -978,15 +985,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Gets the managed thread identifier, returning 1 when the runtime does not expose thread IDs.
+        /// Gets the managed thread identifier used by processor ownership and frame-cache checks.
         /// </summary>
         private static int GetThreadId()
         {
-#if ENABLE_DOTNET || NETFX_CORE
-            return 1;
-#else
             return Environment.CurrentManagedThreadId;
-#endif
         }
 
         /// <summary>
@@ -1021,7 +1024,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (_callFrameCacheHolds == 0)
                     {
-                        AcquireCallFrameCache();
+                        AcquireCallFrameCache(threadId);
                     }
 
                     _callFrameCacheHolds += 1;
