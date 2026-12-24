@@ -2921,6 +2921,20 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// </summary>
         internal LuaValue CallLibraryValues(LuaValue function, LuaValue arg)
         {
+            if (function.Type != DataType.Function)
+            {
+                return CallLibraryValuesNonLuaFunction(function, arg);
+            }
+
+            using (_mainProcessor.ActiveProcessor.EnterLibraryCallBoundary())
+            {
+                return CallValues(function, arg);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryValuesNonLuaFunction(LuaValue function, LuaValue arg)
+        {
             if (!CallableResolvesToLuaFunction(function))
             {
                 return CallValues(function, arg);
@@ -3284,6 +3298,20 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// Calls a function with contiguous arguments whose ownership was already validated by the facade.
         /// </summary>
         internal LuaValue CallValuesValidated(LuaValue function, ReadOnlySpan<LuaValue> args)
+        {
+            if (function.Type == DataType.Function)
+            {
+                return _mainProcessor.Call(function, args);
+            }
+
+            return CallValuesValidatedNonLuaFunction(function, args);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallValuesValidatedNonLuaFunction(
+            LuaValue function,
+            ReadOnlySpan<LuaValue> args
+        )
         {
             int maxloops = 10;
             bool isFirstCallMetamethodResolution = true;

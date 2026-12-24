@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2074,
+  "total_snippets": 2075,
   "novasharp_only": 438,
-  "comparable": 1636,
+  "comparable": 1637,
   "by_version": {
-    "5.1": 1041,
-    "5.2": 783,
-    "5.3": 1038,
-    "5.4": 1157,
-    "5.5": 1206
+    "5.1": 1042,
+    "5.2": 784,
+    "5.3": 1039,
+    "5.4": 1158,
+    "5.5": 1207
   },
   "snippets": [
     {
@@ -23422,6 +23422,20 @@
       "test": "SandboxAccessRestrictionTUnitTests.RestrictedModuleRequirePreloadThrowsSandboxViolationException",
       "lua_versions": [],
       "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "CompilerDispatchFoldingTUnitTests/InstructionFetchAndLibraryCallbackReentryMatchAcrossDispatchModes_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:1200",
+      "test": "CompilerDispatchFoldingTUnitTests.InstructionFetchAndLibraryCallbackReentryMatchAcrossDispatchModes",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
       "expects_error": false
     }
   ]

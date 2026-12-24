@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
     using System.Threading;
     using global::NovaSharp;
     using Cysharp.Text;
@@ -1069,7 +1070,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if ((uint)index < (uint)flatSpan.Length)
             {
-                return ref flatSpan[index];
+                return ref MemoryMarshal.GetReference(flatSpan.Slice(index));
             }
 
             return ref FetchExecutableSlow(code, index, ref flatSpan);
