@@ -89,135 +89,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private bool _vmCloseEntryPending;
         private int _errorHandlerBeforeUnwindScanBoundaryDepth = -1;
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CallArguments2
-        {
-            internal LuaValue _arg0;
-            internal LuaValue _arg1;
-
-            internal CallArguments2(LuaValue arg0, LuaValue arg1)
-            {
-                _arg0 = arg0;
-                _arg1 = arg1;
-            }
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CallArguments3
-        {
-            internal LuaValue _arg0;
-            internal LuaValue _arg1;
-            internal LuaValue _arg2;
-
-            internal CallArguments3(LuaValue arg0, LuaValue arg1, LuaValue arg2)
-            {
-                _arg0 = arg0;
-                _arg1 = arg1;
-                _arg2 = arg2;
-            }
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CallArguments4
-        {
-            internal LuaValue _arg0;
-            internal LuaValue _arg1;
-            internal LuaValue _arg2;
-            internal LuaValue _arg3;
-
-            internal CallArguments4(LuaValue arg0, LuaValue arg1, LuaValue arg2, LuaValue arg3)
-            {
-                _arg0 = arg0;
-                _arg1 = arg1;
-                _arg2 = arg2;
-                _arg3 = arg3;
-            }
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CallArguments5
-        {
-            internal LuaValue _arg0;
-            internal LuaValue _arg1;
-            internal LuaValue _arg2;
-            internal LuaValue _arg3;
-            internal LuaValue _arg4;
-
-            internal CallArguments5(
-                LuaValue arg0,
-                LuaValue arg1,
-                LuaValue arg2,
-                LuaValue arg3,
-                LuaValue arg4
-            )
-            {
-                _arg0 = arg0;
-                _arg1 = arg1;
-                _arg2 = arg2;
-                _arg3 = arg3;
-                _arg4 = arg4;
-            }
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CallArguments6
-        {
-            internal LuaValue _arg0;
-            internal LuaValue _arg1;
-            internal LuaValue _arg2;
-            internal LuaValue _arg3;
-            internal LuaValue _arg4;
-            internal LuaValue _arg5;
-
-            internal CallArguments6(
-                LuaValue arg0,
-                LuaValue arg1,
-                LuaValue arg2,
-                LuaValue arg3,
-                LuaValue arg4,
-                LuaValue arg5
-            )
-            {
-                _arg0 = arg0;
-                _arg1 = arg1;
-                _arg2 = arg2;
-                _arg3 = arg3;
-                _arg4 = arg4;
-                _arg5 = arg5;
-            }
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CallArguments7
-        {
-            internal LuaValue _arg0;
-            internal LuaValue _arg1;
-            internal LuaValue _arg2;
-            internal LuaValue _arg3;
-            internal LuaValue _arg4;
-            internal LuaValue _arg5;
-            internal LuaValue _arg6;
-
-            internal CallArguments7(
-                LuaValue arg0,
-                LuaValue arg1,
-                LuaValue arg2,
-                LuaValue arg3,
-                LuaValue arg4,
-                LuaValue arg5,
-                LuaValue arg6
-            )
-            {
-                _arg0 = arg0;
-                _arg1 = arg1;
-                _arg2 = arg2;
-                _arg3 = arg3;
-                _arg4 = arg4;
-                _arg5 = arg5;
-                _arg6 = arg6;
-            }
-        }
-
         /// <summary>
         /// Gets a value indicating whether the currently executing CLR callback can yield back into Lua.
         /// </summary>
@@ -580,6 +451,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// C-stack ceiling so deep callback re-entry raises a catchable Lua error instead of
         /// exhausting the host stack.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool EnterSynchronousEntry()
         {
             int limit = ErrorHandlerSlotInUse
@@ -587,12 +459,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 : MaxSynchronousEntryDepth;
             if (SynchronousEntryDepth >= limit)
             {
-                throw ScriptRuntimeException.CStackOverflow();
+                ThrowSynchronousEntryStackOverflow();
             }
 
             bool isOutermost = SynchronousEntryDepth == 0;
             SynchronousEntryDepth++;
             return isOutermost;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ThrowSynchronousEntryStackOverflow()
+        {
+            throw ScriptRuntimeException.CStackOverflow();
         }
 
         private static void LeaveSynchronousEntry()

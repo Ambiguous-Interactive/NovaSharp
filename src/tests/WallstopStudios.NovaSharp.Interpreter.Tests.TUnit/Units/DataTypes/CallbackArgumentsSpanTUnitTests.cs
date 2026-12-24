@@ -395,42 +395,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             if (useArgumentView)
             {
-                CallbackArgumentsView args = count switch
-                {
-                    0 => new CallbackArgumentsView(isMethodCall: false),
-                    1 => new CallbackArgumentsView(one, isMethodCall: false),
-                    2 => new CallbackArgumentsView(one, two, isMethodCall: false),
-                    3 => new CallbackArgumentsView(one, two, three, isMethodCall: false),
-                    4 => new CallbackArgumentsView(one, two, three, four, isMethodCall: false),
-                    5 => new CallbackArgumentsView(
-                        one,
-                        two,
-                        three,
-                        four,
-                        five,
-                        isMethodCall: false
-                    ),
-                    6 => new CallbackArgumentsView(
-                        one,
-                        two,
-                        three,
-                        four,
-                        five,
-                        six,
-                        isMethodCall: false
-                    ),
-                    7 => new CallbackArgumentsView(
-                        one,
-                        two,
-                        three,
-                        four,
-                        five,
-                        six,
-                        seven,
-                        isMethodCall: false
-                    ),
-                    _ => throw new ArgumentOutOfRangeException(nameof(count)),
-                };
+                LuaValue[] fixedArgs = { one, two, three, four, five, six, seven };
+                CallbackArgumentsView args = new(fixedArgs.AsSpan(0, count), isMethodCall: false);
 
                 bool allStoredArgumentsFound = true;
                 for (int i = 0; i < count; i++)
@@ -521,11 +487,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         {
             if (useArgumentView)
             {
-                CallbackArgumentsView args = new(
-                    LuaValue.NewNumber(1),
-                    default,
-                    isMethodCall: false
-                );
+                LuaValue[] backing = { LuaValue.NewNumber(1), default };
+                CallbackArgumentsView args = new(backing.AsSpan(), isMethodCall: false);
                 LuaValue? raw = args.RawGet(1, translateVoids: false);
                 LuaValue value = args[1];
                 LuaValue[] buffer = new LuaValue[args.Count];

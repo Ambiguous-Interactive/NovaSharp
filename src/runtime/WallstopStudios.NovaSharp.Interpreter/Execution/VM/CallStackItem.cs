@@ -201,6 +201,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Restores the fields written by the lean CLR callback dispatch paths without scanning
+        /// retained local scopes or close collections, which those paths never touch.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void ResetCallbackFrame()
+        {
+            ClrFunction = null;
+            CallingSourceRef = default;
+            BasePointer = 0;
+            ArgumentCount = 0;
+            CallInputsConsumed = false;
+            ReturnAddress = 0;
+            Flags = default;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ReleaseOversizedLocalScope()
         {

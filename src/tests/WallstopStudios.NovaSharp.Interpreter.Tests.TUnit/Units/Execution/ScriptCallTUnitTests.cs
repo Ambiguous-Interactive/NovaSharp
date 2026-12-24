@@ -518,8 +518,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             );
 
             await Assert.That(result.Number).IsEqualTo(155d).ConfigureAwait(false);
-            await Assert.That(spanAvailable).IsFalse().ConfigureAwait(false);
-            await Assert.That(spanLength).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(spanAvailable).IsTrue().ConfigureAwait(false);
+            await Assert.That(spanLength).IsEqualTo(5).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

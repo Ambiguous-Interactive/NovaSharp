@@ -237,6 +237,64 @@ return b"
 
         [Test]
         [AllLuaVersions]
+        public async Task CallbackArgumentViewsAndCoroutineEntryMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const string Expected =
+                "z-in:2:seed:2|z-r1:1:true|z-out:0|z-r2:2:true:done|"
+                + "z-r3:2:false:cannot resume dead coroutine|one-in:2:seed:2|one-r1:2:true:y|one-out:1:r|"
+                + "one-r2:3:true:done:r|one-r3:2:false:cannot resume dead coroutine|two-three-in:2:seed:2|"
+                + "two-three-r1:3:true:a:2|two-three-out:3:x:y:z|two-three-r2:5:true:done:x:y:z|"
+                + "two-three-r3:2:false:cannot resume dead coroutine|three-zero-in:2:seed:2|"
+                + "three-zero-r1:4:true:a:2:true|three-zero-out:0|three-zero-r2:2:true:done|"
+                + "three-zero-r3:2:false:cannot resume dead coroutine|four-five-in:2:seed:2|"
+                + "four-five-r1:5:true:1:2:3:4|four-five-out:5:a:b:c:d:e|"
+                + "four-five-r2:7:true:done:a:b:c:d:e|four-five-r3:2:false:cannot resume dead coroutine|"
+                + "six-seven-in:2:seed:2|six-seven-r1:8:true:a:b:c:d:e:f:g|"
+                + "six-seven-out:7:10:20:30:40:50:60:70|six-seven-r2:9:true:done:10:20:30:40:50:60:70|"
+                + "six-seven-r3:2:false:cannot resume dead coroutine|tuple-in:0|tuple-r1:5:true:p:2:nil:4|"
+                + "tuple-out:4:p:2:nil:4|tuple-r2:1:true|void-out:2:nil:nil|tuple-r3:2:true:tuple-done|"
+                + "gsub:x[1]y[2]:1,2|bcde|cd|ABC|n=7|a+b+c|1,2,3|7|1|3|b|12.5|3|false";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task HotPathFallbacksMatchAcrossDispatchModes(LuaCompatibilityVersion version)
         {
             LuaFixtureHelper fixtures =

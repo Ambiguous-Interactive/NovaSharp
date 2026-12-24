@@ -4015,7 +4015,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 ValidateCallYield(ret);
                 _valueStack.Push(ret);
-                ReturnCallFrame(_executionStack.Pop());
+                ReturnClrFastCallFrame(_executionStack.Pop());
                 _resumeYieldWithSingleResult = false;
                 _discardResumeResult = false;
                 _savedInstructionPtr = instructionPtr;
@@ -4023,7 +4023,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             _valueStack.Push(ret);
-            ReturnCallFrame(_executionStack.Pop());
+            ReturnClrFastCallFrame(_executionStack.Pop());
             if (resultType == DataType.TailCallRequest)
             {
                 return CompleteClrFastTailCall(
@@ -7512,6 +7512,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ReturnCallFrame(CallStackItem frame)
         {
+            ReturnCallFrame(frame, resetCallbackOnly: false);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ReturnClrFastCallFrame(CallStackItem frame)
+        {
+            ReturnCallFrame(frame, resetCallbackOnly: true);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ReturnCallFrame(CallStackItem frame, bool resetCallbackOnly)
+        {
             if (frame == null)
             {
                 return;
@@ -7520,7 +7532,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
             {
                 DrainHeldCallFrameCache();
-                CallStackItemPool.Return(frame);
+                if (resetCallbackOnly)
+                {
+                    frame.ResetCallbackFrame();
+                }
+                else
+                {
+                    frame.Reset();
+                }
+
+                CallStackItemPool.ReturnAlreadyReset(frame);
                 return;
             }
 
@@ -7528,13 +7549,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int count = _retainedCallFrameCount;
             if (retained != null && count < retained.Length)
             {
-                frame.Reset();
+                if (resetCallbackOnly)
+                {
+                    frame.ResetCallbackFrame();
+                }
+                else
+                {
+                    frame.Reset();
+                }
+
                 retained[count] = frame;
                 _retainedCallFrameCount = count + 1;
                 return;
             }
 
-            CallStackItemPool.Return(frame);
+            if (resetCallbackOnly)
+            {
+                frame.ResetCallbackFrame();
+            }
+            else
+            {
+                frame.Reset();
+            }
+
+            CallStackItemPool.ReturnAlreadyReset(frame);
         }
 
         /// <summary>

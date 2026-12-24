@@ -50,15 +50,88 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns>The request wrapped as a Lua value.</returns>
         internal LuaValue Load(in CallbackArgumentsView args)
         {
+            int count = args.Count;
+            if (_count == 0 && count <= 4 && args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
+            {
+                _returnValues = null;
+                Forced = false;
+                _count = count;
+
+                switch (count)
+                {
+                    case 0:
+                        break;
+                    case 1:
+                        _arg0 = span[0];
+                        break;
+                    case 2:
+                        _arg0 = span[0];
+                        _arg1 = span[1];
+                        break;
+                    case 3:
+                        _arg0 = span[0];
+                        _arg1 = span[1];
+                        _arg2 = span[2];
+                        break;
+                    default:
+                        _arg0 = span[0];
+                        _arg1 = span[1];
+                        _arg2 = span[2];
+                        _arg3 = span[3];
+                        break;
+                }
+
+                return LuaValue.NewYieldRequest(this);
+            }
+
+            return LoadSlow(in args, count);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue LoadSlow(in CallbackArgumentsView args, int count)
+        {
             int previousCount = _count;
             _returnValues = null;
             Forced = false;
-            int count = args.Count;
             _count = count;
 
             if (!args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
             {
                 return LoadFromIndexedArguments(in args, count, previousCount);
+            }
+
+            if (previousCount == 0)
+            {
+                switch (count)
+                {
+                    case 0:
+                        break;
+                    case 1:
+                        _arg0 = span[0];
+                        break;
+                    case 2:
+                        _arg0 = span[0];
+                        _arg1 = span[1];
+                        break;
+                    case 3:
+                        _arg0 = span[0];
+                        _arg1 = span[1];
+                        _arg2 = span[2];
+                        break;
+                    case 4:
+                        _arg0 = span[0];
+                        _arg1 = span[1];
+                        _arg2 = span[2];
+                        _arg3 = span[3];
+                        break;
+                    default:
+                        LuaValue[] initialValues = new LuaValue[count];
+                        span.CopyTo(initialValues);
+                        _returnValues = initialValues;
+                        break;
+                }
+
+                return LuaValue.NewYieldRequest(this);
             }
 
             if (count > 0)

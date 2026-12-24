@@ -12,21 +12,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// </summary>
     internal readonly ref struct CallbackArgumentsView
     {
-        private const int SourceFixed = 0;
-        private const int SourceSpan = 1;
-        private const int SourceList = 2;
-        private const int SourceCallbackArguments = 3;
+        private const int SourceSpan = 0;
+        private const int SourceList = 1;
+        private const int SourceCallbackArguments = 2;
 
         private readonly ReadOnlySpan<LuaValue> _span;
         private readonly IList<LuaValue> _list;
         private readonly CallbackArguments _callbackArguments;
-        private readonly LuaValue _arg0;
-        private readonly LuaValue _arg1;
-        private readonly LuaValue _arg2;
-        private readonly LuaValue _arg3;
-        private readonly LuaValue _arg4;
-        private readonly LuaValue _arg5;
-        private readonly LuaValue _arg6;
         private readonly int _source;
         private readonly int _offset;
         private readonly int _storedCount;
@@ -35,183 +27,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private readonly bool _isMethodCall;
 
         internal CallbackArgumentsView(bool isMethodCall)
-            : this(
-                default,
-                null,
-                null,
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                SourceFixed,
-                0,
-                0,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(LuaValue arg, bool isMethodCall)
-            : this(
-                default,
-                null,
-                null,
-                arg,
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                SourceFixed,
-                0,
-                1,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(LuaValue arg1, LuaValue arg2, bool isMethodCall)
-            : this(
-                default,
-                null,
-                null,
-                arg1,
-                arg2,
-                default,
-                default,
-                default,
-                default,
-                default,
-                SourceFixed,
-                0,
-                2,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            bool isMethodCall
-        )
-            : this(
-                default,
-                null,
-                null,
-                arg1,
-                arg2,
-                arg3,
-                default,
-                default,
-                default,
-                default,
-                SourceFixed,
-                0,
-                3,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            bool isMethodCall
-        )
-            : this(
-                default,
-                null,
-                null,
-                arg1,
-                arg2,
-                arg3,
-                arg4,
-                default,
-                default,
-                default,
-                SourceFixed,
-                0,
-                4,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            bool isMethodCall
-        )
-            : this(
-                default,
-                null,
-                null,
-                arg1,
-                arg2,
-                arg3,
-                arg4,
-                arg5,
-                default,
-                default,
-                SourceFixed,
-                0,
-                5,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            LuaValue arg6,
-            bool isMethodCall
-        )
-            : this(
-                default,
-                null,
-                null,
-                arg1,
-                arg2,
-                arg3,
-                arg4,
-                arg5,
-                arg6,
-                default,
-                SourceFixed,
-                0,
-                6,
-                isMethodCall
-            ) { }
-
-        internal CallbackArgumentsView(
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            LuaValue arg6,
-            LuaValue arg7,
-            bool isMethodCall
-        )
-            : this(
-                default,
-                null,
-                null,
-                arg1,
-                arg2,
-                arg3,
-                arg4,
-                arg5,
-                arg6,
-                arg7,
-                SourceFixed,
-                0,
-                7,
-                isMethodCall
-            ) { }
+        {
+            this = default;
+            _source = SourceSpan;
+            _isMethodCall = isMethodCall;
+        }
 
         /// <summary>
         /// Initializes a new argument view from contiguous backing storage.
@@ -228,20 +48,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             if (args.Length <= 0)
             {
                 _count = 0;
-                _lastIsTuple = false;
             }
             else
             {
-                LuaValue last = args[args.Length - 1];
-                DataType lastType = last.Type;
+                DataType lastType = args[args.Length - 1].Type;
                 if (lastType is not (DataType.Tuple or DataType.Void))
                 {
                     _count = args.Length;
-                    _lastIsTuple = false;
                 }
                 else
                 {
-                    _count = ComputeExpandedCount(last, args.Length, out _lastIsTuple);
+                    _count = ComputeExpandedCount(
+                        args[args.Length - 1],
+                        args.Length,
+                        out _lastIsTuple
+                    );
                 }
             }
         }
@@ -313,13 +134,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _span = span;
             _list = args;
             _callbackArguments = null;
-            _arg0 = default;
-            _arg1 = default;
-            _arg2 = default;
-            _arg3 = default;
-            _arg4 = default;
-            _arg5 = default;
-            _arg6 = default;
             _source = hasSpan ? SourceSpan : SourceList;
             _offset = hasSpan ? 0 : offset;
             _storedCount = hasSpan ? count : offset + count;
@@ -352,34 +166,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Initializes a new argument view from a legacy callback argument container.
         /// </summary>
         public CallbackArgumentsView(CallbackArguments args)
-            : this(
-                default,
-                null,
-                args ?? throw new ArgumentNullException(nameof(args)),
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                default,
-                SourceCallbackArguments,
-                0,
-                args.Count,
-                args.IsMethodCall
-            ) { }
+        {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
+            this = default;
+            _callbackArguments = args;
+            _source = SourceCallbackArguments;
+            _storedCount = args.Count;
+            _count = args.Count;
+            _isMethodCall = args.IsMethodCall;
+        }
 
         private CallbackArgumentsView(
             ReadOnlySpan<LuaValue> span,
             IList<LuaValue> list,
-            CallbackArguments callbackArguments,
-            LuaValue arg0,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            LuaValue arg6,
             int source,
             int offset,
             int storedCount,
@@ -388,33 +191,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             _span = span;
             _list = list;
-            _callbackArguments = callbackArguments;
-            _arg0 = arg0;
-            _arg1 = arg1;
-            _arg2 = arg2;
-            _arg3 = arg3;
-            _arg4 = arg4;
-            _arg5 = arg5;
-            _arg6 = arg6;
+            _callbackArguments = null;
             _source = source;
             _offset = offset;
             _storedCount = storedCount;
             _isMethodCall = isMethodCall;
 
             int visibleStoredCount = storedCount - offset;
-            if (source == SourceCallbackArguments)
-            {
-                _count = storedCount;
-                _lastIsTuple = false;
-            }
-            else if (visibleStoredCount <= 0)
+            if (visibleStoredCount <= 0)
             {
                 _count = 0;
                 _lastIsTuple = false;
             }
             else
             {
-                LuaValue last = GetStoredArgument(storedCount - 1);
+                LuaValue last =
+                    source == SourceSpan ? _span[storedCount - 1] : _list[storedCount - 1];
                 _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
             }
         }
@@ -659,14 +451,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return new CallbackArgumentsView(
                 _span,
                 _list,
-                null,
-                _arg0,
-                _arg1,
-                _arg2,
-                _arg3,
-                _arg4,
-                _arg5,
-                _arg6,
                 _source,
                 Math.Min(_offset + 1, _storedCount),
                 _storedCount,
@@ -689,6 +473,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 span = default;
                 return false;
+            }
+
+            if (_count == 0)
+            {
+                span = ReadOnlySpan<LuaValue>.Empty;
+                return true;
+            }
+
+            if (_storedCount == 1 && _count == 1)
+            {
+                span = _span.Slice(_offset, 1);
+                return true;
             }
 
             span = _span.Slice(_offset, _count);
@@ -752,25 +548,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue GetStoredArgument(int index)
         {
-            LuaValue value = _source switch
+            if (_source == SourceSpan)
             {
-                SourceFixed => index switch
-                {
-                    0 => _arg0,
-                    1 => _arg1,
-                    2 => _arg2,
-                    3 => _arg3,
-                    4 => _arg4,
-                    5 => _arg5,
-                    6 => _arg6,
-                    _ => throw new ArgumentOutOfRangeException(nameof(index)),
-                },
-                SourceSpan => _span[index],
-                SourceList => _list[index],
-                _ => throw new InvalidOperationException("Unsupported callback argument source."),
-            };
+                return _span[index];
+            }
 
-            return value;
+            if (_source == SourceList)
+            {
+                return _list[index];
+            }
+
+            throw new InvalidOperationException("Unsupported callback argument source.");
         }
     }
 }
