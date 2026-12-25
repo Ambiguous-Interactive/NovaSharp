@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798166356850,
+  "lastUpdate": 1798174881522,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -16318,6 +16318,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 133.515,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4ebcda4d318b8c45d0a997d7504b93d5681ee5bb",
+          "message": "perf: shorten plain-dispatch frame locals and call-target peeks (#491)\n\n## Summary\n\n- Move `ExecStoreLcl`/`ExecStoreUpv` tuple/void fallbacks to non-inlined\nslow helpers so their `LuaValue` locals stay out of\n`RunPlainDispatchLoop` and the hot scalar paths stay inline.\n- Exchange `ExecSwap` stack slots through\n`FastStack<LuaValue>.PeekReference` with one temporary instead of\ncopying two values.\n- Peek the call target by reference in `InternalExecCallLuaNoTail` and\n`InternalExecTailCall`, consuming it before any value-stack mutation.\n- Add all-version fixture and C# coverage across plain,\nsandbox-instrumented, and stepping-debugger dispatch modes for\ntuple/void local and upvalue stores, colon-call and side-effecting\ncomparison `Swap`, ordinary calls, `pcall`, and `__call` targets.\n- Record the Unity-style re-entry stack check: per-level callback frames\ndrop 64 B on `string.gsub` (2784 -> 2720), `string.format`/`__tostring`\n(3024 -> 2960), and `table.sort` (4752 -> 4688). Unity Mono/IL2CPP\nevidence remains blocked on #294.\n\nDeterministic saved-arm callgrind A/B (base `c4b74654`, 4 baseline runs\n+ 1 candidate, equal output digests, all quiet/total/native/digest gates\npassed; `artifacts/instruction-deltas-s321.md`):\n\n| Scenario | Baseline median | Candidate median | Delta | Total delta |\nNative delta | Gate |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| `ExecIncr` | 6,877,794 | 6,844,421 | -0.485% | -0.544% | -0.825% |\n**PASS** |\n| `OneResultCall` | 10,282,931 | 10,196,902 | -0.837% | -0.870% |\n-0.375% | **IMPROVEMENT** |\n| `CoroutineResume` | 9,029,602 | 8,988,624 | -0.454% | -0.449% |\n-0.104% | **PASS** |\n| `TableGetSet` | 21,051,986 | 20,951,371 | -0.478% | -0.486% | +0.112%\n| **PASS** |\n\nRefs #108, #438, #445.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,340 passed, 0 failed, 0\nskipped.\n- Focused `CompilerDispatchFolding` — 160 passed.\n- New fixture matches reference `lua5.1`-`lua5.5`; full Lua comparisons:\n5.1 1150/0/170, 5.2 949/0/131, 5.3 1140/0/245, 5.4 1270 match with the\ntwo known devcontainer reference artifacts, 5.5 1323/0/267; both-error\nratchet 0 new/changed/missing.\n- Corpus extractor 2,075 snippets; fixture metadata validation 3/3\npassed.\n- Unity UPM package build passed with the unchanged four-DLL runtime\npayload.\n- CSharpier check (752 files), hot-path\nallocation/suppression/plan/platform/test/temp-path lints, benchmark\nself-tests, pre-commit, and pre-push passed.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all`\n- Additional: focused/full TUnit suites, Lua fixture comparisons, Unity\npackage, CSharpier, lint scripts, pre-commit/pre-push above.\n\n## Checklist\n\n- [x] Updated `PLAN.md`, progress brief, and audit log\n- [ ] Updated `scripts/README.md` — N/A, no helper scripts changed\n- [x] Listed exact local verification commands and results\n- [ ] PR CI is green (pending)\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed (pending\nCI)",
+          "timestamp": "2026-12-24T20:55:57-08:00",
+          "tree_id": "a7e1250e4e2df416f02829476ab8230e00b35ced",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/4ebcda4d318b8c45d0a997d7504b93d5681ee5bb"
+        },
+        "date": 1798174880621,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 124.854,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 127.209,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 122.669,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 135.6,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 142.177,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 141.804,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 147.925,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 159.291,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 163.029,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 167.716,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 172.065,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 176.935,
             "unit": "ns",
             "extra": ""
           }
