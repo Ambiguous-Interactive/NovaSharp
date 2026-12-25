@@ -89,6 +89,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
 
         [Test]
         [AllLuaVersions]
+        public async Task CreateCallbackReceivesExpandedTupleArguments(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
+            using LuaEngine lua = LuaEngine.Create(options);
+            int observedCount = 0;
+            lua.Globals["sum"] = lua.CreateCallback(
+                (context, args) =>
+                {
+                    observedCount = args.Length;
+                    long total = 0;
+                    for (int index = 0; index < args.Length; index++)
+                    {
+                        total += args[index].AsInteger();
+                    }
+
+                    return LuaValue.FromInteger(total);
+                },
+                "sum"
+            );
+
+            LuaValue result = lua.Run(
+                "local function triple() return 10, 20, 12 end return sum(triple())"
+            );
+
+            await Assert.That(result.AsInteger()).IsEqualTo(42).ConfigureAwait(false);
+            await Assert.That(observedCount).IsEqualTo(3).ConfigureAwait(false);
+
+            lua.Globals["fail"] = lua.CreateCallback(
+                (context, args) => throw new ArgumentException("tuple callback failure"),
+                "fail"
+            );
+            LuaRuntimeException error = Assert.Throws<LuaRuntimeException>(() =>
+                lua.Run("local function triple() return 1, 2, 3 end return fail(triple())")
+            );
+            await Assert
+                .That(error.Message)
+                .Contains("tuple callback failure")
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task CallbacksReturnRuntimeUserdataUnchanged(LuaCompatibilityVersion version)
         {
             LuaEngineOptions options = new LuaEngineOptions
