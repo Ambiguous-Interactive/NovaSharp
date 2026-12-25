@@ -596,6 +596,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 switch (instruction.OpCode)
                 {
                     case OpCode.Clean:
+                        ValidateInclusiveLocalRange(
+                            instruction.NumVal,
+                            instruction.NumVal2,
+                            ownerLocalCount
+                        );
+                        ValidateCleanSymbols(instruction);
+                        break;
                     case OpCode.Enter:
                     case OpCode.Exit:
                         ValidateInclusiveLocalRange(
@@ -717,6 +724,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (first < 0 || last < first || last >= localCount)
             {
                 throw new ArgumentException("Invalid NovaSharp chunk: invalid local range");
+            }
+        }
+
+        private static void ValidateCleanSymbols(Instruction instruction)
+        {
+            SymbolRef[] symbols = instruction.SymbolList;
+            if (symbols == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < symbols.Length; index++)
+            {
+                SymbolRef symbol = symbols[index];
+                if (
+                    symbol == null
+                    || symbol.SymbolType != SymbolRefType.Local
+                    || symbol.IndexValue < instruction.NumVal
+                    || symbol.IndexValue > instruction.NumVal2
+                )
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: Clean symbol outside local range"
+                    );
+                }
             }
         }
 

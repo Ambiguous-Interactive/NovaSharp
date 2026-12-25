@@ -206,6 +206,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Invokes <see cref="CleanBlockData"/> to help tests verify backward-<c>goto</c> cleanup.
+        /// </summary>
+        internal void CleanBlockDataForTests(Instruction instruction)
+        {
+            CleanBlockData(instruction);
+        }
+
+        /// <summary>
         /// Wraps <see cref="ProcessorScope.GetGlobalSymbol"/> for tests.
         /// </summary>
         internal static LuaValue GetGlobalSymbolForTests(LuaValue env, string name)

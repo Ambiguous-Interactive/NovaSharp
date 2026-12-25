@@ -873,7 +873,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecExit(i, instructionPtr);
                         break;
                     case OpCode.Clean:
-                        ClearBlockData(i, instructionPtr);
+                        CleanBlockData(i, instructionPtr);
                         break;
                     case OpCode.Closure:
                         ExecClosure(i);
@@ -1522,7 +1522,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecExit(i, instructionPtr);
                         break;
                     case OpCode.Clean:
-                        ClearBlockData(i, instructionPtr);
+                        CleanBlockData(i, instructionPtr);
                         break;
                     case OpCode.Closure:
                         ExecClosure(i);

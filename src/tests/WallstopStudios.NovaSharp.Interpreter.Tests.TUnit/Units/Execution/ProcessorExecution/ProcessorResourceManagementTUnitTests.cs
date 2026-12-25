@@ -141,7 +141,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             Instruction instruction = new Instruction(SourceRef.GetClrLocation())
             {
-                OpCode = OpCode.Clean,
+                OpCode = OpCode.Exit,
                 NumVal = 0,
                 NumVal2 = 1,
                 SymbolList = new[]
@@ -163,6 +163,66 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
 
             processor.ClearBlockDataForTests(instruction);
             await Assert.That(closeCount).IsEqualTo(1);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task CleanBlockDataClosesInReverseAndKeepsTracking()
+        {
+            Script script = new();
+            Processor processor = script.GetMainProcessorForTests();
+            processor.ClearCallStackForTests();
+
+            List<string> closed = new();
+            LuaValue first = CreateClosableValue(script, _ => closed.Add("first"));
+            LuaValue second = CreateClosableValue(script, _ => closed.Add("second"));
+            SymbolRef firstSymbol = SymbolRef.Local("first", 1, SymbolRefAttributes.ToBeClosed);
+            SymbolRef secondSymbol = SymbolRef.Local("second", 3, SymbolRefAttributes.ToBeClosed);
+            CallStackItem frame = new()
+            {
+                LocalScope = new[]
+                {
+                    new ValueSlot(LuaValue.NewNumber(1)),
+                    new ValueSlot(first),
+                    new ValueSlot(LuaValue.NewNumber(2)),
+                    new ValueSlot(second),
+                    new ValueSlot(LuaValue.NewNumber(3)),
+                },
+                BlocksToClose = new List<List<SymbolRef>>
+                {
+                    new List<SymbolRef> { firstSymbol, secondSymbol },
+                },
+                ToBeClosedIndices = new HashSet<int> { 1, 3 },
+            };
+            UpvalueCell captured = frame.LocalScope[1].Capture();
+            processor.PushCallStackFrameForTests(frame);
+
+            Instruction instruction = new Instruction(SourceRef.GetClrLocation())
+            {
+                OpCode = OpCode.Clean,
+                NumVal = 1,
+                NumVal2 = 4,
+                SymbolList = new[] { firstSymbol, secondSymbol },
+            };
+
+            processor.CleanBlockDataForTests(instruction);
+
+            await Assert.That(string.Join(",", closed)).IsEqualTo("second,first");
+            await Assert.That(frame.LocalScope[0].IsActive).IsTrue();
+            await Assert.That(frame.LocalScope[0].Value.Number).IsEqualTo(1d);
+            for (int index = 1; index < frame.LocalScope.Length; index++)
+            {
+                await Assert.That(frame.LocalScope[index].IsActive).IsFalse();
+            }
+
+            await Assert.That(captured.Value.Table).IsSameReferenceAs(first.Table);
+            await Assert.That(frame.ToBeClosedIndices.Contains(1)).IsTrue();
+            await Assert.That(frame.ToBeClosedIndices.Contains(3)).IsTrue();
+            await Assert.That(frame.BlocksToClose[0].Count).IsEqualTo(2);
+            await Assert.That(frame.BlocksToClose[0][0].IndexValue).IsEqualTo(1);
+            await Assert.That(frame.BlocksToClose[0][1].IndexValue).IsEqualTo(3);
+
+            processor.CleanBlockDataForTests(instruction);
+            await Assert.That(closed.Count).IsEqualTo(2);
         }
 
         [global::TUnit.Core.Test]
