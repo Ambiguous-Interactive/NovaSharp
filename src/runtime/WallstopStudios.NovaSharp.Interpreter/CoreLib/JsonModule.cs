@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
     using global::NovaSharp;
     using Serialization.Json;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
@@ -23,17 +24,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <exception cref="ScriptRuntimeException">
         /// Thrown when the input cannot be parsed according to JSON syntax.
         /// </exception>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "parse")]
-        public static LuaValue Parse(
+        private static LuaValue Parse(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             try
             {
@@ -50,24 +51,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Converts a Lua table into its JSON string representation.
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 must be the table to serialize.</param>
         /// <returns>String LuaValue containing the JSON payload.</returns>
         /// <exception cref="ScriptRuntimeException">
         /// Thrown when the table structure cannot be serialized to JSON.
         /// </exception>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "serialize")]
-        public static LuaValue Serialize(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue Serialize(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             try
             {
                 LuaValue vt = args.AsType(0, "serialize", DataType.Table, false);
@@ -84,7 +76,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Checks whether the supplied value represents `json.null` (or plain Lua nil) for easier
         /// comparisons in Lua scripts.
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">
         /// Callback arguments where index 0 contains the value being tested.
         /// </param>
@@ -92,18 +83,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Boolean LuaValue indicating <see langword="true"/> when the argument equals `json.null`
         /// or Lua <c>nil</c>.
         /// </returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "isnull")]
-        public static LuaValue IsNull(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue IsNull(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             LuaValue vs = args[0];
             return LuaValue.FromBoolean((JsonNull.IsJsonNull(vs)) || (vs.IsNil));
         }
@@ -112,18 +95,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Returns the canonical `json.null` userdata that round-trips through the serializer and
         /// parser.
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Unused arguments (kept for module signature consistency).</param>
         /// <returns>The shared `json.null` LuaValue.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "null")]
-        public static LuaValue Null(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Null(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             return JsonNull.Create();
         }
     }

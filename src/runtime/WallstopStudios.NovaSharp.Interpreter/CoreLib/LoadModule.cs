@@ -110,6 +110,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </summary>
         /// <param name="globalTable">Lua global table exposed to scripts.</param>
         /// <param name="ioTable">IO table used by the bootstrapper (validated for completeness).</param>
+        [Preserve]
         public static void NovaSharpInit(Table globalTable, Table ioTable)
         {
             globalTable = ModuleArgumentValidation.RequireTable(globalTable, nameof(globalTable));
@@ -358,14 +359,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// A <see cref="LuaValue"/> representing the compiled chunk or <c>(nil, errorMessage)</c> on
         /// failure.
         /// </returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "load")]
-        public static LuaValue Load(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Load(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             CheckFunctionAccess(executionContext.Script, "load");
 
@@ -390,17 +394,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments matching the Lua <c>load</c> signature.</param>
         /// <returns>Compiled chunk or <c>(nil, errorMessage)</c> tuple.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "loadsafe")]
-        public static LuaValue LoadSafe(
+        private static LuaValue LoadSafe(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             // In Lua 5.1, load() only accepts functions, not strings (use loadstring for strings)
             // In Lua 5.2+, load() accepts both strings and functions
@@ -427,7 +431,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>Compiled chunk or <c>(nil, errorMessage)</c>.</returns>
         public static LuaValue LoadCore(
             ScriptExecutionContext executionContext,
-            CallbackArguments args,
+            in CallbackArgumentsView args,
             Table defaultEnv,
             bool allowStrings = true
         )
@@ -436,7 +440,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             try
             {
@@ -584,17 +587,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// failure.
         /// </returns>
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua52)]
+        [Preserve]
         [NovaSharpModuleMethod(Name = "loadstring")]
-        public static LuaValue LoadString(
+        private static LuaValue LoadString(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             CheckFunctionAccess(executionContext.Script, "loadstring");
 
@@ -643,17 +646,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments (<c>filename, mode, env</c>).</param>
         /// <returns>Compiled chunk or <c>(nil, errorMessage)</c>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "loadfile")]
-        public static LuaValue LoadFile(
+        private static LuaValue LoadFile(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             CheckFunctionAccess(executionContext.Script, "loadfile");
 
@@ -671,17 +674,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments (<c>filename, mode, env</c>).</param>
         /// <returns>Compiled chunk or <c>(nil, errorMessage)</c>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "loadfilesafe")]
-        public static LuaValue LoadFileSafe(
+        private static LuaValue LoadFileSafe(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             return LoadFileImpl(executionContext, args, GetSafeDefaultEnv(executionContext));
         }
@@ -695,7 +698,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>Compiled chunk or <c>(nil, errorMessage)</c>.</returns>
         private static LuaValue LoadFileImpl(
             ScriptExecutionContext executionContext,
-            CallbackArguments args,
+            in CallbackArgumentsView args,
             Table defaultEnv
         )
         {
@@ -703,7 +706,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             try
             {
@@ -813,17 +815,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="args">Arguments where index 0 is the file name.</param>
         /// <returns>Tail-call request that executes the loaded chunk.</returns>
         /// <exception cref="ScriptRuntimeException">Propagates syntax errors to the caller.</exception>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "dofile")]
-        public static LuaValue DoFile(
+        private static LuaValue DoFile(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             CheckFunctionAccess(executionContext.Script, "dofile");
 

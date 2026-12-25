@@ -27,8 +27,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             internal IteratorCallbacks(Script script)
             {
-                Strict = LuaValue.NewCallback(script, CodesIterator);
-                Lax = LuaValue.NewCallback(script, CodesIteratorLax);
+                Strict = LuaValue.NewCallbackView(script, CodesIterator);
+                Lax = LuaValue.NewCallbackView(script, CodesIteratorLax);
             }
 
             internal LuaValue Strict { get; }
@@ -47,8 +47,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Lua 5.3+ requires integer representation for index arguments. Non-integer floats,
         /// NaN, and Infinity will throw "number has no integer representation".
         /// </remarks>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "len")]
-        public static LuaValue Len(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Len(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             LuaValue value = args.AsType(executionContext, 0, "utf8.len", DataType.String, false);
             LuaValue start = args.AsType(1, "utf8.len", DataType.Number, true);
@@ -81,10 +85,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Lua 5.3+ requires integer representation for index arguments. Non-integer floats,
         /// NaN, and Infinity will throw "number has no integer representation".
         /// </remarks>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "codepoint")]
-        public static LuaValue CodePoint(
+        private static LuaValue CodePoint(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaValue value = args.AsType(
@@ -229,8 +234,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// NaN, and Infinity will throw "number has no integer representation".
         /// </para>
         /// </remarks>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "char")]
-        public static LuaValue Char(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Char(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
             bool useLua54ExtendedRange = version >= LuaCompatibilityVersion.Lua54;
@@ -350,10 +359,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Implements Lua `utf8.codes`, returning the iterator triple for traversing code points (§6.5).
         /// In Lua 5.4+, accepts an optional lax parameter to allow surrogates and extended codepoints.
         /// </summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "codes")]
-        public static LuaValue Codes(
+        private static LuaValue Codes(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaValue value = args.AsType(executionContext, 0, "utf8.codes", DataType.String, false);
@@ -385,10 +395,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Lua 5.3+ requires integer representation for n and i arguments. Non-integer floats,
         /// NaN, and Infinity will throw "number has no integer representation".
         /// </remarks>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "offset")]
-        public static LuaValue Offset(
+        private static LuaValue Offset(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
@@ -513,7 +524,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue CodesIterator(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaValue state = args.AsType(executionContext, 0, "utf8.codes", DataType.String, false);
@@ -548,7 +559,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue CodesIteratorLax(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaValue state = args.AsType(executionContext, 0, "utf8.codes", DataType.String, false);

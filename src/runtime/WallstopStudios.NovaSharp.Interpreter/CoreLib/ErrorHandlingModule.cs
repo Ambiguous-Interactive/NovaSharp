@@ -35,17 +35,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 is the function to call and the rest flow into it.</param>
         /// <returns>A tuple beginning with <c>true</c>/<c>false</c> followed by the function results or error message.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "pcall")]
-        public static LuaValue Pcall(
+        internal static LuaValue Pcall(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             return SetErrorHandlerStrategy(
                 "pcall",
@@ -59,7 +59,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private static LuaValue SetErrorHandlerStrategy(
             string funcName,
             ScriptExecutionContext executionContext,
-            CallbackArguments args,
+            in CallbackArgumentsView args,
             LuaValue handlerBeforeUnwind,
             bool hasHandlerBeforeUnwind
         )
@@ -81,7 +81,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaValue v = args[0];
             LuaValue[] a = new LuaValue[args.Count - 1];
@@ -226,8 +225,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             bool hasHandlerBeforeUnwind
         )
         {
-            return new CallbackFunction(
-                (context, args) =>
+            return CallbackFunction.FromArgumentView(
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     try
                     {
@@ -278,8 +277,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             bool hasHandlerBeforeUnwind
         )
         {
-            return new CallbackFunction(
-                (context, args) =>
+            return CallbackFunction.FromArgumentView(
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     try
                     {
@@ -334,8 +333,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return outer;
             }
 
-            return LuaValue.NewCallback(
-                (context, args) =>
+            return LuaValue.NewCallbackView(
+                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     LuaValue currentError = context.Call(inner, args[0]);
                     return context.Call(outer, currentError);
@@ -347,7 +346,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private static LuaValue InvokeOwnerTailCallback(
             ScriptExecutionContext context,
             CallbackFunction callback,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             context.ReleaseDeferredValueStackSlots();
@@ -399,7 +398,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackFunction callback = PcallContinuationCallback;
             if (callback == null)
             {
-                callback = new CallbackFunction(PcallContinuation, "pcall");
+                callback = CallbackFunction.FromArgumentView(PcallContinuation, "pcall");
                 PcallContinuationCallback = callback;
             }
 
@@ -411,7 +410,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackFunction callback = PcallOnErrorCallback;
             if (callback == null)
             {
-                callback = new CallbackFunction(PcallOnError, "pcall");
+                callback = CallbackFunction.FromArgumentView(PcallOnError, "pcall");
                 PcallOnErrorCallback = callback;
             }
 
@@ -423,7 +422,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackFunction callback = XpcallContinuationCallback;
             if (callback == null)
             {
-                callback = new CallbackFunction(PcallContinuation, "xpcall");
+                callback = CallbackFunction.FromArgumentView(PcallContinuation, "xpcall");
                 XpcallContinuationCallback = callback;
             }
 
@@ -435,7 +434,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             CallbackFunction callback = XpcallOnErrorCallback;
             if (callback == null)
             {
-                callback = new CallbackFunction(PcallOnError, "xpcall");
+                callback = CallbackFunction.FromArgumentView(PcallOnError, "xpcall");
                 XpcallOnErrorCallback = callback;
             }
 
@@ -448,7 +447,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return callback;
         }
 
-        private static LuaValue MakeReturnTuple(bool retstatus, CallbackArguments args)
+        private static LuaValue MakeReturnTuple(bool retstatus, in CallbackArgumentsView args)
         {
             LuaValue[] rets = new LuaValue[args.Count + 1];
 
@@ -470,17 +469,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments representing the protected call's return values.</param>
         /// <returns>Tuple with <c>true</c> followed by the original return values.</returns>
-        public static LuaValue PcallContinuation(
+        [Preserve]
+        private static LuaValue PcallContinuation(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             return MakeReturnTuple(true, args);
         }
 
@@ -491,17 +485,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the error object/message.</param>
         /// <returns>Tuple beginning with <c>false</c> followed by the error payload.</returns>
-        public static LuaValue PcallOnError(
+        [Preserve]
+        private static LuaValue PcallOnError(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             return MakeReturnTuple(false, args);
         }
 
@@ -518,17 +507,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 is the function and index 1 is the error handler.</param>
         /// <returns>A tuple matching <c>pcall</c>'s result contract.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "xpcall")]
-        public static LuaValue Xpcall(
+        internal static LuaValue Xpcall(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             // Get version early as it affects both extra args and handler validation
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
@@ -607,10 +596,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 handler = handlerArg;
             }
 
+            CallbackArgumentsView argumentView = new(a, false);
             return SetErrorHandlerStrategy(
                 "xpcall",
                 executionContext,
-                new CallbackArguments(a, false),
+                argumentView,
                 handler,
                 hasHandlerBeforeUnwind: true
             );

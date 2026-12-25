@@ -34,17 +34,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         ///   and code is the exit code or signal number.</item>
         /// </list>
         /// </remarks>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "execute")]
-        public static LuaValue Execute(
+        private static LuaValue Execute(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 executionContext.Script.CompatibilityVersion
@@ -106,15 +106,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing an optional numeric exit code.</param>
         /// <returns>Never returns; throws if the host does not exit.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "exit")]
-        public static LuaValue Exit(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Exit(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             LuaValue vExitCode = args.AsType(0, "exit", DataType.Number, true);
             int exitCode = 0;
 
@@ -134,17 +129,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the variable name.</param>
         /// <returns>String value or <see cref="LuaValue.Nil"/> when unset.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getenv")]
-        public static LuaValue GetEnv(
+        private static LuaValue GetEnv(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaValue varName = args.AsType(executionContext, 0, "getenv", DataType.String, false);
 
@@ -168,17 +163,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>
         /// <see cref="LuaValue.True"/> when deleted; otherwise `(nil, message, -1)` on failure.
         /// </returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "remove")]
-        public static LuaValue Remove(
+        private static LuaValue Remove(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             string fileName = args.AsType(
                 executionContext,
@@ -230,17 +225,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>
         /// <see cref="LuaValue.True"/> on success; `(nil, message, -1)` when the operation fails.
         /// </returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rename")]
-        public static LuaValue Rename(
+        private static LuaValue Rename(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             string fileNameOld = args.AsType(
                 executionContext,
@@ -296,17 +291,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Unused arguments.</param>
         /// <returns>String `"n/a"`.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "setlocale")]
-        public static LuaValue SetLocale(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue SetLocale(in CallbackArgumentsView args)
         {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
             return LuaValue.NewString("n/a");
         }
 
@@ -316,17 +304,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Unused arguments.</param>
         /// <returns>String path generated by the platform accessor.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "tmpname")]
-        public static LuaValue TmpName(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue TmpName(in CallbackArgumentsView args)
         {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
             return LuaValue.NewString(Script.GlobalOptions.Platform.GetTempFileName());
         }
     }
