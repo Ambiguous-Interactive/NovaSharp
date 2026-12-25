@@ -79,6 +79,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _valueCount;
 
         /// <summary>
+        /// Gets the contiguous execution view when the store is flat, or an empty span when the
+        /// store is paged-only. The full backing array is used when it fits inside the emitted
+        /// count so dispatch setup avoids a redundant slice range check on ordinary chunks.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<Instruction> GetExecutionSpan()
+        {
+            Instruction[] flat = Flat;
+            if (flat == null)
+            {
+                return default;
+            }
+
+            int count = _count;
+            return flat.Length <= count
+                ? new ReadOnlySpan<Instruction>(flat)
+                : new ReadOnlySpan<Instruction>(flat, 0, count);
+        }
+
+        /// <summary>
         /// Gets the number of emitted instructions.
         /// </summary>
         internal int Count => _count;

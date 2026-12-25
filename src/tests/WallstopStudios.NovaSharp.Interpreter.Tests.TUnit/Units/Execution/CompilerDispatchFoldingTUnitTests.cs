@@ -1034,6 +1034,62 @@ return add(2, 3)"
 
         [Test]
         [AllLuaVersions]
+        public async Task FrameCacheLocalAndCallTransitionMatchesAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            const string BaseExpected = "11|18|3|10|5|3|11|60|2|6|12|20|20|10|true|22";
+            string expected =
+                (version >= LuaCompatibilityVersion.Lua54 ? BaseExpected + "|4" : BaseExpected)
+                + "|123";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            plain.Globals["host_frame_probe"] = LuaValue.NewCallback(
+                (_, args) => LuaValue.FromInteger(args[0].AsInteger() + 1)
+            );
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            instrumented.Globals["host_frame_probe"] = LuaValue.NewCallback(
+                (_, args) => LuaValue.FromInteger(args[0].AsInteger() + 1)
+            );
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            debuggerInstrumented.Globals["host_frame_probe"] = LuaValue.NewCallback(
+                (_, args) => LuaValue.FromInteger(args[0].AsInteger() + 1)
+            );
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task HotInstructionFetchRefreshesAfterDynamicLoad(
             LuaCompatibilityVersion version
         )
