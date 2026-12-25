@@ -52,7 +52,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    retain only demonstrated wins. The 24-byte value layout landed in session 256.
 1. A2: measure and close the remaining branch-heavy dispatch gate for packed
    instruction and constant storage while keeping the versioned precompiled chunk
-   format and facade API stable ([#337](https://github.com/Ambiguous-Interactive/NovaSharp/issues/337)).
+   format and facade API stable ([#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108)).
 1. A3: split plain and instrumented VM loops; move sandbox work to loop edges and
    allocation sites without weakening limits, debugger behavior, or Unity safety;
    keep plain dispatch within about 2x of Lua-CSharp with zero non-debug

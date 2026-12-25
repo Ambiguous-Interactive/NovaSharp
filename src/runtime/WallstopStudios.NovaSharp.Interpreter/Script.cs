@@ -2374,7 +2374,10 @@ namespace WallstopStudios.NovaSharp.Interpreter
             return MakeClosure(address);
         }
 
-        private void CheckBinaryChunkAccess()
+        /// <summary>
+        /// Throws when sandbox options deny loading precompiled binary chunks.
+        /// </summary>
+        internal void CheckBinaryChunkAccess()
         {
             Sandboxing.SandboxOptions sandbox = Options.Sandbox;
             if (sandbox == null || sandbox.AllowBinaryChunks)

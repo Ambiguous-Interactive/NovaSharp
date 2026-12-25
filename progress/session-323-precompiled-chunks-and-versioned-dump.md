@@ -28,12 +28,14 @@ VM dispatch path, or Unity payload dependency changed.
 - **Atomic, validated deserialization.** `Processor.Undump` parses symbols and
   instructions into temporary buffers before appending bytecode or registering a
   source, so a failed load leaves the engine reusable and does not pollute the
-  chunk stream. It validates metadata length, jump-target bounds/overflow,
-  opcodes, symbol types/indices/attributes/environment references, symbol lists,
-  literal types, number subtypes, canonical booleans, and string-map references;
-  the facade path also rejects trailing bytes after a chunk. `BinDumpBinaryReader`
-  bounds raw string decoding by the stream and rejects overflowing or non-canonical
-  length prefixes instead of trusting a corrupt header.
+  chunk stream. It validates metadata ranges and begin-function pairing,
+  jump-target bounds/overflow (including the exclusive end), opcodes, declared
+  symbol operands, local/upvalue indices against each function frame,
+  symbol types/attributes/environment references, symbol lists, literal types,
+  number subtypes, canonical booleans, and string-map references; the facade path
+  also rejects trailing bytes after a chunk. `BinDumpBinaryReader` bounds raw
+  string decoding by the stream and rejects overflowing or non-canonical length
+  prefixes instead of trusting a corrupt header.
 - **Facade API.** `LuaChunk.Dump(Stream)` serializes a compiled chunk without
   closing the caller's stream; `LuaEngine.Load(ReadOnlySpan<byte>, string)` loads
   a precompiled chunk with optional debugger-facing chunk name and returns a
@@ -48,7 +50,8 @@ VM dispatch path, or Unity payload dependency changed.
   (including sequential loads and re-dump) across Lua 5.1–5.5, destination
   validation, format/Lua version rejection, trailing bytes, truncation,
   structural corruption and second-instruction atomicity, empty/source-text
-  rejection, chunk-name error reporting, sandbox denial (custom option,
+  rejection (including exclusive-end jumps and frame-bound local/upvalue
+  indices), chunk-name error reporting, sandbox denial (custom option,
   restrictive presets, Lua 5.1 `loadstring`, malformed data) and engine reuse,
   plus a Lua fixture
   `BinaryDumpTUnitTests/BinDumpPreservesLoopsAndTableLiterals.lua` verified
@@ -68,11 +71,11 @@ cache-disabled `LuaEngine` each operation. Workload: 4,700-byte synthetic
 
 | Operation (`LuaEngine.Create` + compile/load) | Median CPU | Allocated |
 | ---------------------------------------------- | ---------: | --------: |
-| Compile from source                            |   272.2 us | 342,183 B |
-| Load precompiled chunk (`LuaEngine.Load`)      |   179.6 us | 250,563 B |
-| Difference                                     |   **−34%** |  **−27%** |
+| Compile from source                            |   248.7 us | 342,183 B |
+| Load precompiled chunk (`LuaEngine.Load`)      |   171.6 us | 265,571 B |
+| Difference                                     |   **−31%** |  **−22%** |
 
-Engine creation alone measured 28.5 us and 66,513 B median in the same run. The
+Engine creation alone measured 37.1 us and 66,513 B median in the same run. The
 shared host is noisy so timing is directional; allocation is deterministic.
 
 ## Validation

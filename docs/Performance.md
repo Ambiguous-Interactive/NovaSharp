@@ -72,12 +72,12 @@ operations, each creating a fresh cache-disabled `LuaEngine`:
 
 | Operation (`LuaEngine.Create` + compile/load) | Median CPU | Allocated |
 | --------------------------------------------- | ---------: | --------: |
-| Compile from source                           |   272.2 us | 342,183 B |
-| Load precompiled chunk (`LuaEngine.Load`)     |   179.6 us | 250,563 B |
-| Difference                                    |   **−34%** |  **−27%** |
+| Compile from source                           |   248.7 us | 342,183 B |
+| Load precompiled chunk (`LuaEngine.Load`)     |   171.6 us | 265,571 B |
+| Difference                                    |   **−31%** |  **−22%** |
 
 The dumped artifact was 5,617 bytes for the 4,700-byte source. Engine creation
-alone measured 28.5 us and 66,513 B median in the same run. The host is shared
+alone measured 37.1 us and 66,513 B median in the same run. The host is shared
 and noisy, so treat the timing as directional; the allocation difference is
 deterministic.
 

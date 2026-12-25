@@ -277,7 +277,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     );
                 }
 
-                ValidatePendingInstructions(pending, baseAddress, len);
+                ValidatePendingInstructions(pending, baseAddress, len, hasUpValues);
 
                 if (requireExactEnd)
                 {
@@ -335,24 +335,69 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static void ValidatePendingInstructions(
             List<DeserializedInstruction> pending,
             int baseAddress,
-            int expectedLength
+            int expectedLength,
+            bool hasUpValues
         )
         {
-            Instruction meta = pending[0]._instruction;
-            if (meta.OpCode != OpCode.Meta)
+            Instruction rootMeta = pending[0]._instruction;
+            if (rootMeta.OpCode != OpCode.Meta)
             {
                 throw new ArgumentException("Invalid NovaSharp chunk: missing function metadata");
             }
 
-            if (meta.NumVal != expectedLength)
+            if (rootMeta.NumVal != expectedLength)
             {
                 throw new ArgumentException(
                     "Invalid NovaSharp chunk: function metadata length mismatch"
                 );
             }
 
-            long endAddress = (long)baseAddress + pending.Count;
-            for (int i = 0; i < pending.Count; i++)
+            int count = pending.Count;
+            int[] metaEnds = new int[count];
+            int[] localCounts = new int[count];
+            int[] upvalueCounts = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                metaEnds[i] = -1;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                Instruction instruction = pending[i]._instruction;
+                if (instruction.OpCode != OpCode.Meta)
+                {
+                    continue;
+                }
+
+                if (instruction.NumVal < 0 || instruction.NumVal > count - 1 - i)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: invalid function metadata range"
+                    );
+                }
+
+                if (i + 1 >= count || pending[i + 1]._instruction.OpCode != OpCode.BeginFn)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: function metadata missing BeginFn"
+                    );
+                }
+
+                int localCount = pending[i + 1]._instruction.NumVal;
+                if (localCount < 0)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: invalid function local count"
+                    );
+                }
+
+                metaEnds[i] = i + instruction.NumVal;
+                localCounts[i] = localCount;
+            }
+
+            Dictionary<int, int> closureUpvalueCounts = new();
+            long endAddress = (long)baseAddress + count;
+            for (int i = 0; i < count; i++)
             {
                 Instruction instruction = pending[i]._instruction;
                 int usage = (int)instruction.OpCode.GetFieldUsage();
@@ -394,18 +439,161 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                 }
 
+                if (instruction.OpCode == OpCode.Closure)
+                {
+                    long target = instruction.NumVal;
+                    if (target < baseAddress || target >= endAddress)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: code address out of range"
+                        );
+                    }
+
+                    int targetIndex = (int)(target - baseAddress);
+                    if (metaEnds[targetIndex] < 0 || targetIndex == 0)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: closure target is not a function entry"
+                        );
+                    }
+
+                    closureUpvalueCounts[targetIndex] = instruction.SymbolList.Length;
+                }
+
                 if ((usage & (int)InstructionFieldUsage.NumValAsCodeAddressBit) == 0)
                 {
                     continue;
                 }
 
-                long target = instruction.NumVal;
-                if (target < baseAddress || target > endAddress)
+                long targetAddress = instruction.NumVal;
+                if (targetAddress < baseAddress || targetAddress >= endAddress)
                 {
                     throw new ArgumentException(
                         "Invalid NovaSharp chunk: code address out of range"
                     );
                 }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (metaEnds[i] < 0)
+                {
+                    continue;
+                }
+
+                if (i == 0)
+                {
+                    upvalueCounts[i] = hasUpValues ? 1 : 0;
+                }
+                else if (closureUpvalueCounts.TryGetValue(i, out int upvalueCount))
+                {
+                    upvalueCounts[i] = upvalueCount;
+                }
+                else
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: function metadata has no closure"
+                    );
+                }
+            }
+
+            List<int> activeFunctions = new();
+            for (int i = 0; i < count; i++)
+            {
+                while (activeFunctions.Count > 0)
+                {
+                    int activeIndex = activeFunctions[activeFunctions.Count - 1];
+                    if (i <= metaEnds[activeIndex])
+                    {
+                        break;
+                    }
+
+                    activeFunctions.RemoveAt(activeFunctions.Count - 1);
+                }
+
+                if (metaEnds[i] >= 0)
+                {
+                    if (
+                        activeFunctions.Count > 0
+                        && metaEnds[i] > metaEnds[activeFunctions[activeFunctions.Count - 1]]
+                    )
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: function metadata range overlap"
+                        );
+                    }
+
+                    activeFunctions.Add(i);
+                }
+
+                if (activeFunctions.Count == 0)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: instruction outside function metadata"
+                    );
+                }
+
+                int owner = activeFunctions[activeFunctions.Count - 1];
+                Instruction instruction = pending[i]._instruction;
+                ValidateSymbol(instruction.Symbol, localCounts[owner], upvalueCounts[owner]);
+                if (instruction.SymbolList != null)
+                {
+                    for (
+                        int symbolIndex = 0;
+                        symbolIndex < instruction.SymbolList.Length;
+                        symbolIndex++
+                    )
+                    {
+                        ValidateSymbol(
+                            instruction.SymbolList[symbolIndex],
+                            localCounts[owner],
+                            upvalueCounts[owner]
+                        );
+                    }
+                }
+            }
+        }
+
+        private static void ValidateSymbol(SymbolRef symbol, int localCount, int upvalueCount)
+        {
+            if (symbol == null)
+            {
+                return;
+            }
+
+            if (symbol.SymbolType == SymbolRefType.Local)
+            {
+                if (symbol.IndexValue >= localCount)
+                {
+                    throw new ArgumentException(
+                        ZString.Concat(
+                            "Invalid NovaSharp chunk: invalid local index ",
+                            symbol.IndexValue
+                        )
+                    );
+                }
+
+                return;
+            }
+
+            if (symbol.SymbolType == SymbolRefType.UpValue)
+            {
+                if (symbol.IndexValue >= upvalueCount)
+                {
+                    throw new ArgumentException(
+                        ZString.Concat(
+                            "Invalid NovaSharp chunk: invalid upvalue index ",
+                            symbol.IndexValue
+                        )
+                    );
+                }
+
+                return;
+            }
+
+            if (symbol.SymbolType == SymbolRefType.Global)
+            {
+                ValidateSymbol(symbol.EnvironmentRef, localCount, upvalueCount);
             }
         }
     }

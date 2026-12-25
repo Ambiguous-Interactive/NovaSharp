@@ -334,18 +334,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             byte[] missingSymbolOperand = CreateChunkBytes(writer =>
             {
                 writer.Write(false);
-                writer.Write(1);
+                writer.Write(2);
                 writer.Write(0);
-                WriteMetaInstruction(writer, 1);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
                 writer.Write((byte)OpCode.Local);
                 writer.Write(-1);
             });
             byte[] missingSymbolListEntry = CreateChunkBytes(writer =>
             {
                 writer.Write(false);
-                writer.Write(1);
+                writer.Write(2);
                 writer.Write(0);
-                WriteMetaInstruction(writer, 1);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
                 writer.Write((byte)OpCode.Args);
                 writer.Write(1);
                 writer.Write(-1);
@@ -360,6 +362,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 writer.Write("lit");
                 writer.Write(true);
                 writer.Write((byte)99);
+            });
+            byte[] jumpTargetAtExclusiveEnd = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(2);
+                writer.Write(0);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.Jf);
+                writer.Write(3);
+            });
+            byte[] localIndexOutOfFrame = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(2);
+                writer.Write(1);
+                writer.Write((byte)SymbolRefType.Local);
+                writer.Write(5);
+                writer.Write("x");
+                writer.Write(0);
+                writer.Write(-1);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.Local);
+                writer.Write(0);
+            });
+            byte[] upvalueIndexOutOfFrame = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(2);
+                writer.Write(1);
+                writer.Write((byte)SymbolRefType.UpValue);
+                writer.Write(0);
+                writer.Write("x");
+                writer.Write(0);
+                writer.Write(-1);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.UpValue);
+                writer.Write(0);
             });
 
             await AssertLoadRejectedAsync(lua, secondInstructionInvalid, "invalid opcode")
@@ -396,6 +438,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, invalidLiteralType, "invalid literal type")
                 .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    jumpTargetAtExclusiveEnd,
+                    "code address out of range"
+                )
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(lua, localIndexOutOfFrame, "invalid local index")
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(lua, upvalueIndexOutOfFrame, "invalid upvalue index")
+                .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
         }
@@ -407,6 +459,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             writer.Write(0);
             writer.Write("meta");
             writer.Write(false);
+        }
+
+        private static void WriteBeginFnInstruction(BinDumpBinaryWriter writer, int localCount)
+        {
+            writer.Write((byte)OpCode.BeginFn);
+            writer.Write(localCount);
+            writer.Write(-1);
+            writer.Write(0);
         }
 
         private static async Task AssertLoadRejectedAsync(

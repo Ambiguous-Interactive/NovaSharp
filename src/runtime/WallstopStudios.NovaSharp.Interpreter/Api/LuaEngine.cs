@@ -182,6 +182,7 @@ namespace NovaSharp
             ThrowIfDisposed();
             try
             {
+                _script.CheckBinaryChunkAccess();
                 using MemoryStream stream = new(chunk.ToArray(), writable: false);
                 return new LuaChunk(_script, _script.CompileBinaryStream(stream, chunkName));
             }
