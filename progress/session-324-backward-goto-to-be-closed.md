@@ -32,6 +32,9 @@ changed.
   redeclared locals remain tracked for normal scope exit; deactivated slots are
   skipped by the later close pass. Captured closers and locals are cleared to
   fresh slots on every backward jump, matching reference capture identity.
+  `CloseClosers`/`CloseClosersFrom` accept `IReadOnlyList<SymbolRef>`, so
+  `Clean` passes the instruction's symbol array directly without renting or
+  copying a list on the VM path.
 - **Precompiled chunks.** The format version bumps to `0x155` so chunks from the
   previous `Clean` semantics are rejected rather than misexecuted. Loading
   validates that `Clean` symbol-list entries are locals inside the instruction's

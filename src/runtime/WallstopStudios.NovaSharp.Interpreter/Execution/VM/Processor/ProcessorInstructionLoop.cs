@@ -2313,7 +2313,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         private void CloseClosers(
-            List<SymbolRef> closers,
+            IReadOnlyList<SymbolRef> closers,
             CallStackItem stackframe,
             ref LuaValue activeError,
             ref ScriptRuntimeException closeException,
@@ -2346,7 +2346,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         private void CloseClosersFrom(
-            List<SymbolRef> closers,
+            IReadOnlyList<SymbolRef> closers,
             int lastIndex,
             CallStackItem stackframe,
             ref LuaValue activeError,

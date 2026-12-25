@@ -6,7 +6,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using global::NovaSharp;
     using Cysharp.Text;
     using Execution.Scopes;
-    using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
 
@@ -25,32 +24,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // The block's close tracking stays registered: these slots represent the locals
                 // declared after a backward-goto label, which the jump clears so they can be
                 // redeclared with fresh values and remain tracked for normal scope exit.
-                List<SymbolRef> closersList = ListPool<SymbolRef>.Rent(closers.Length);
-                try
+                LuaValue activeError = LuaValue.Nil;
+                ScriptRuntimeException closeException = null;
+                CloseClosers(
+                    closers,
+                    stackframe,
+                    ref activeError,
+                    ref closeException,
+                    instructionPtr,
+                    decorateCloseErrorsBeforeUnwind: true
+                );
+                if (closeException != null)
                 {
-                    for (int index = 0; index < closers.Length; index++)
-                    {
-                        closersList.Add(closers[index]);
-                    }
-
-                    LuaValue activeError = LuaValue.Nil;
-                    ScriptRuntimeException closeException = null;
-                    CloseClosers(
-                        closersList,
-                        stackframe,
-                        ref activeError,
-                        ref closeException,
-                        instructionPtr,
-                        decorateCloseErrorsBeforeUnwind: true
-                    );
-                    if (closeException != null)
-                    {
-                        throw closeException;
-                    }
-                }
-                finally
-                {
-                    ListPool<SymbolRef>.Return(closersList);
+                    throw closeException;
                 }
             }
 
