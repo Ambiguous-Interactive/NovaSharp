@@ -54,6 +54,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
     // THE SOFTWARE.
 
     using System;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using Cysharp.Text;
     using LuaPort.LuaStateInterop;
@@ -1315,7 +1316,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
         }
 
-        public static LuaValue StringGSub(
+        private readonly struct GSubArguments
+        {
+            public readonly LuaCompatibilityVersion version;
+            public readonly LuaValue replacement;
+            public readonly int maxS;
+            public readonly CharPtr src;
+            public readonly CharPtr pattern;
+            public readonly int anchor;
+            public readonly string replacementText;
+            public readonly int subjectLength;
+
+            public GSubArguments(
+                LuaCompatibilityVersion version,
+                LuaValue replacement,
+                int maxS,
+                CharPtr src,
+                CharPtr pattern,
+                int anchor,
+                string replacementText,
+                int subjectLength
+            )
+            {
+                this.version = version;
+                this.replacement = replacement;
+                this.maxS = maxS;
+                this.src = src;
+                this.pattern = pattern;
+                this.anchor = anchor;
+                this.replacementText = replacementText;
+                this.subjectLength = subjectLength;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static GSubArguments ParseGSubArguments(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -1379,38 +1414,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 replacementText = replacement.String;
             }
 
+            return new GSubArguments(
+                version,
+                replacement,
+                maxS,
+                src,
+                p,
+                anchor,
+                replacementText,
+                subject.Length
+            );
+        }
+
+        public static LuaValue StringGSub(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
+        {
+            GSubArguments operations = ParseGSubArguments(executionContext, in args);
+            CharPtr src = operations.src;
+
             int n = 0;
             MatchState ms = RentMatchState();
             Utf16ValueStringBuilder builder = ZStringBuilder.Create();
             try
             {
-                ms.context.version = version;
-                ms.isLua51 = version == LuaCompatibilityVersion.Lua51;
+                ms.context.version = operations.version;
+                ms.isLua51 = operations.version == LuaCompatibilityVersion.Lua51;
                 ms.matchdepth = MAXCCALLS;
                 ms.srcInit = src;
-                ms.srcEnd = src + subject.Length;
-                ms.patternEnd = p.text.Length;
+                ms.srcEnd = src + operations.subjectLength;
+                ms.patternEnd = operations.pattern.text.Length;
                 CharPtr lastMatch = CharPtr.Null;
-                bool skipRepeatedEmpty = version >= LuaCompatibilityVersion.Lua53;
-                while (n < maxS)
+                bool skipRepeatedEmpty = operations.version >= LuaCompatibilityVersion.Lua53;
+                while (n < operations.maxS)
                 {
                     CharPtr e;
                     ms.level = 0;
                     //LuaAssert(ms.matchdepth == MAXCCALLS);
                     ms.matchdepth = MAXCCALLS;
-                    e = Match(ms, src, p);
+                    e = Match(ms, src, operations.pattern);
                     // Lua 5.3+ skip an empty match at the end of the previous match.
                     bool matched = !e.IsNull && (!skipRepeatedEmpty || e != lastMatch);
                     if (matched)
                     {
                         n++;
-                        if (replacementText != null)
+                        if (operations.replacementText != null)
                         {
-                            AppendS(ms, ref builder, replacementText, src, e);
+                            AppendS(ms, ref builder, operations.replacementText, src, e);
                         }
                         else
                         {
-                            AppendValue(executionContext, ms, ref builder, src, e, replacement);
+                            AppendValue(
+                                executionContext,
+                                ms,
+                                ref builder,
+                                src,
+                                e,
+                                operations.replacement
+                            );
                         }
                         lastMatch = e;
                     }
@@ -1430,7 +1492,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         break;
                     }
 
-                    if (anchor != 0)
+                    if (operations.anchor != 0)
                     {
                         break;
                     }

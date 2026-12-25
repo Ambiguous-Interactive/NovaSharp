@@ -375,16 +375,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         vlist,
                         lt,
                         end,
-                        sequence
+                        in sequence
                     )
                 )
                 {
-                    new IndexedTableSort(executionContext, sequence, lt).Sort(1, end, 0);
+                    new IndexedTableSort(executionContext, in sequence, lt).Sort(1, end, 0);
                 }
-
-                return LuaValue.Void;
+            }
+            else
+            {
+                SortLegacy(executionContext, vlist, lt, end);
             }
 
+            return LuaValue.Void;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SortLegacy(
+            ScriptExecutionContext executionContext,
+            LuaValue vlist,
+            LuaValue comparator,
+            int end
+        )
+        {
             using (ListPool<LuaValue>.Get(end, out List<LuaValue> values))
             {
                 for (int i = 1; i <= end; i++)
@@ -396,7 +409,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 {
                     // Use struct comparer with boxing-free pdqsort (Initiative 16)
                     values.Sort<LuaValue, LuaSortComparer>(
-                        new LuaSortComparer(executionContext, lt)
+                        new LuaSortComparer(executionContext, comparator)
                     );
                 }
                 catch (InvalidOperationException ex)
@@ -411,8 +424,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 {
                     vlist.Table.Set(i + 1, values[i]);
                 }
-
-                return LuaValue.Void;
             }
         }
 
@@ -430,7 +441,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue vlist,
             LuaValue comparator,
             int end,
-            TableSequence sequence
+            in TableSequence sequence
         )
         {
             if (
@@ -459,7 +470,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     values[i] = value;
                 }
 
-                new IndexedTableSort(executionContext, sequence, comparator, values).Sort(
+                new IndexedTableSort(executionContext, in sequence, comparator, values).Sort(
                     1,
                     end,
                     0

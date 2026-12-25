@@ -2806,74 +2806,76 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
-        /// Invokes a Lua standard library callback synchronously. CLR callbacks run through a VM frame so
-        /// protected calls and other continuations complete before the library consumes the result.
+        /// Invokes a two-argument Lua standard library callback synchronously. CLR callbacks run
+        /// through a VM frame so protected calls and continuations complete before the result is
+        /// consumed.
+        /// </summary>
+        internal LuaValue CallLibraryCallback(LuaValue function, LuaValue first, LuaValue second)
+        {
+            ValidateLibraryCallbackOwnership(function, first, second);
+            if (function.Type == DataType.Function)
+            {
+                return _mainProcessor.CallLibraryFunction(function, first, second);
+            }
+
+            LuaValue closure = LuaValue.NewClosure(
+                LibraryCallbackDispatchers.GetValue(this, static script =>
+                    script.CreateMetamethodDispatcher("library callback", resultCount: 1)
+                )
+            );
+            return _mainProcessor.CallLibraryFunction(closure, function, first, second);
+        }
+
+        /// <summary>
+        /// Invokes a three-argument Lua standard library callback synchronously. CLR callbacks run
+        /// through a VM frame so protected calls and continuations complete before the result is
+        /// consumed.
         /// </summary>
         internal LuaValue CallLibraryCallback(
             LuaValue function,
             LuaValue first,
             LuaValue second,
-            LuaValue? third = null
+            LuaValue third
+        )
+        {
+            ValidateLibraryCallbackOwnership(function, first, second, third);
+            if (function.Type == DataType.Function)
+            {
+                return _mainProcessor.CallLibraryFunction(function, first, second, third);
+            }
+
+            LuaValue closure = LuaValue.NewClosure(
+                LibraryCallbackDispatchers.GetValue(this, static script =>
+                    script.CreateMetamethodDispatcher("library callback", resultCount: 1)
+                )
+            );
+            return _mainProcessor.CallLibraryFunction(closure, function, first, second, third);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ValidateLibraryCallbackOwnership(
+            LuaValue function,
+            LuaValue first,
+            LuaValue second
         )
         {
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(first);
             this.CheckScriptOwnership(second);
-            if (third.HasValue)
-            {
-                this.CheckScriptOwnership(third.Value);
-            }
+        }
 
-            LuaValue closure;
-            LuaValue callFirst;
-            LuaValue callSecond;
-            LuaValue callThird = default;
-            LuaValue callFourth = default;
-            int argumentCount;
-            if (function.Type == DataType.Function)
-            {
-                closure = function;
-                callFirst = first;
-                callSecond = second;
-                if (third.HasValue)
-                {
-                    callThird = third.Value;
-                    argumentCount = 3;
-                }
-                else
-                {
-                    argumentCount = 2;
-                }
-            }
-            else
-            {
-                closure = LuaValue.NewClosure(
-                    LibraryCallbackDispatchers.GetValue(this, static script =>
-                        script.CreateMetamethodDispatcher("library callback", resultCount: 1)
-                    )
-                );
-                callFirst = function;
-                callSecond = first;
-                callThird = second;
-                if (third.HasValue)
-                {
-                    callFourth = third.Value;
-                    argumentCount = 4;
-                }
-                else
-                {
-                    argumentCount = 3;
-                }
-            }
-
-            return _mainProcessor.CallLibraryFunction(
-                closure,
-                callFirst,
-                callSecond,
-                callThird,
-                callFourth,
-                argumentCount
-            );
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ValidateLibraryCallbackOwnership(
+            LuaValue function,
+            LuaValue first,
+            LuaValue second,
+            LuaValue third
+        )
+        {
+            this.CheckScriptOwnership(function);
+            this.CheckScriptOwnership(first);
+            this.CheckScriptOwnership(second);
+            this.CheckScriptOwnership(third);
         }
 
         private Closure CreateMetamethodDispatcher(string name, int resultCount)

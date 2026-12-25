@@ -1313,6 +1313,118 @@ return add(2, 3)"
 
         [Test]
         [AllLuaVersions]
+        public async Task LibraryCallbackFramePathsMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            string expected =
+                version == LuaCompatibilityVersion.Lua51
+                    ? "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16|"
+                        + "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16|"
+                        + "1,2,3,4|1a 2b 3c 4d|4|1a 2b c3|2|X b2 Z|baa|[v=17]|abc"
+                    : "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16|"
+                        + "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16|"
+                        + "1,2,3,4|1a 2b 3c 4d|4|1a 2b c3|2|X b2 Z|baa|[v=17]|STR(abc)";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua53)]
+        public async Task ClrNewIndexLibraryCallbackMatchesAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            Script[] scripts =
+            {
+                new Script(version, CoreModulePresets.Complete),
+                CreateSandboxedScript(version),
+                CreateDebuggerScript(version),
+            };
+
+            foreach (Script script in scripts)
+            {
+                List<string> writes = new();
+                script.Globals["clrWrite"] = LuaValue.NewCallbackView(
+                    (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                    {
+                        writes.Add(
+                            string.Concat(
+                                args.Count,
+                                ":",
+                                args[0].Type,
+                                ":",
+                                args[1].AsInteger(),
+                                ":",
+                                args[2].AsInteger()
+                            )
+                        );
+                        return LuaValue.Nil;
+                    },
+                    "clrWrite"
+                );
+
+                LuaValue result = fixtures.RunFixture(script);
+
+                await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+                await Assert.That(writes.Count).IsEqualTo(1).ConfigureAwait(false);
+                await Assert.That(writes[0]).IsEqualTo("3:Table:1:42").ConfigureAwait(false);
+            }
+        }
+
+        private static Script CreateSandboxedScript(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete)
+            {
+                Options = { Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 } },
+            };
+            return script;
+        }
+
+        private static Script CreateDebuggerScript(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.AttachDebugger(new SteppingDebugger());
+            return script;
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task MalformedJumpTargetsRejectAcrossDispatchModes(
             LuaCompatibilityVersion version
         )

@@ -233,7 +233,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                             hook,
                             target,
                             key,
-                            assignedValue
+                            assignedValue.GetValueOrDefault()
                         );
                         return LuaValue.Void;
                     }
