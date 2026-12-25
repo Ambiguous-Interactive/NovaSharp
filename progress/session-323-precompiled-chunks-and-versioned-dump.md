@@ -118,5 +118,9 @@ shared host is noisy so timing is directional; allocation is deterministic.
 - [#337](https://github.com/Ambiguous-Interactive/NovaSharp/issues/337) closes
   with this slice.
 - A2's remaining branch-heavy dispatch measurement stays in `PLAN.md` / `#108`.
+- [#494](https://github.com/Ambiguous-Interactive/NovaSharp/issues/494) tracks
+  full stack-effect verification for precompiled chunks.
+- [#495](https://github.com/Ambiguous-Interactive/NovaSharp/issues/495) tracks
+  reference-Lua multi-upvalue root closure dump/load support.
 - [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294) Unity
   player execution evidence remains blocked on a licensed Unity runner.

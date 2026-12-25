@@ -528,6 +528,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             List<int> activeFunctions = new();
+            int[] instructionOwners = new int[count];
             for (int i = 0; i < count; i++)
             {
                 while (activeFunctions.Count > 0)
@@ -564,6 +565,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int owner = activeFunctions[activeFunctions.Count - 1];
+                instructionOwners[i] = owner;
                 Instruction instruction = pending[i]._instruction;
                 ValidateSymbol(instruction.Symbol, localCounts[owner], upvalueCounts[owner]);
                 if (instruction.SymbolList != null)
@@ -595,6 +597,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     throw new ArgumentException(
                         "Invalid NovaSharp chunk: function does not end with Ret"
+                    );
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                Instruction instruction = pending[i]._instruction;
+                if (instruction.OpCode == OpCode.Closure)
+                {
+                    continue;
+                }
+
+                if (
+                    (
+                        (int)instruction.OpCode.GetFieldUsage()
+                        & (int)InstructionFieldUsage.NumValAsCodeAddressBit
+                    ) == 0
+                )
+                {
+                    continue;
+                }
+
+                int targetIndex = instruction.NumVal - baseAddress;
+                if (instructionOwners[targetIndex] != instructionOwners[i])
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: jump crosses function boundary"
                     );
                 }
             }

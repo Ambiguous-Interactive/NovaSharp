@@ -458,6 +458,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 WriteMetaInstruction(writer, 1);
                 WriteBeginFnInstruction(writer, int.MaxValue);
             });
+            byte[] jumpIntoNestedFunction = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(6);
+                writer.Write(0);
+                WriteMetaInstruction(writer, 6);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.Closure);
+                writer.Write(4);
+                writer.Write(0);
+                writer.Write((byte)OpCode.Jump);
+                writer.Write(5);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.Ret);
+                writer.Write(0);
+            });
 
             await AssertLoadRejectedAsync(lua, secondInstructionInvalid, "invalid opcode")
                 .ConfigureAwait(false);
@@ -512,6 +529,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             await AssertLoadRejectedAsync(lua, functionWithoutReturn, "does not end with Ret")
                 .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, localCountOutOfRange, "invalid function local count")
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    jumpIntoNestedFunction,
+                    "jump crosses function boundary"
+                )
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
