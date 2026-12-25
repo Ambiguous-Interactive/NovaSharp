@@ -174,7 +174,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal void ExecArgsForTests(Instruction instruction)
         {
-            ExecArgs(in instruction);
+            ExecArgs(in instruction, _executionStack.Peek());
         }
 
         /// <summary>
@@ -182,7 +182,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal void ExecBeginFnForTests(Instruction instruction)
         {
-            ExecBeginFn(instruction, instructionPtr: -1);
+            ExecBeginFn(instruction, instructionPtr: -1, _executionStack.Peek());
         }
 
         /// <summary>
@@ -242,7 +242,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal void ExecRetForTests(Instruction instruction)
         {
-            ExecRet(instruction, instructionPtr: -1);
+            ExecRet(instruction, instructionPtr: -1, _executionStack.Peek());
         }
 
         /// <summary>

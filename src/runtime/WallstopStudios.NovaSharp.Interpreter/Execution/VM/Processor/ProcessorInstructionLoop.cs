@@ -514,15 +514,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // normal execution exercises this path and sandbox/debugger tests cover the
             // instrumented one.
             switchToInstrumented = false;
-            Instruction[] flatInstructions = code.Flat;
-            ReadOnlySpan<Instruction> flatSpan =
-                flatInstructions == null
-                    ? default
-                    : new ReadOnlySpan<Instruction>(
-                        flatInstructions,
-                        0,
-                        Math.Min(flatInstructions.Length, code.Count)
-                    );
+            ReadOnlySpan<Instruction> flatSpan = code.GetExecutionSpan();
+            // The top frame is cached for the hot local/loop/argument handlers so they avoid a
+            // bounds-checked execution-stack peek per operand. Every Lua entry passes through
+            // Meta/BeginFn, returns clear the cache, and resumed/partial loop entries refresh
+            // lazily before use.
+            CallStackItem currentFrame = null;
 
             while (true)
             {
@@ -561,11 +558,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             ref readonly Instruction begin = ref code.GetExecutable(
                                 instructionPtr - 1
                             );
+                            currentFrame = _executionStack.Peek();
                             instructionPtr = ExecBeginFnAndFusedArgs(
                                 in begin,
                                 instructionPtr,
                                 code,
-                                trackInstructionBudget: false
+                                trackInstructionBudget: false,
+                                currentFrame
                             );
                         }
 
@@ -880,11 +879,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecClosure(i);
                         break;
                     case OpCode.BeginFn:
+                        currentFrame = _executionStack.Peek();
                         instructionPtr = ExecBeginFnAndFusedArgs(
                             in i,
                             instructionPtr,
                             code,
-                            trackInstructionBudget: false
+                            trackInstructionBudget: false,
+                            currentFrame
                         );
                         break;
                     case OpCode.ToBool:
@@ -904,21 +905,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.Args:
-                        ExecArgs(i);
-                        break;
-                    case OpCode.Ret:
-                        if (TryFastReturn(i, out int fastReturnPoint))
+                        if (currentFrame == null)
                         {
-                            if (fastReturnPoint < 0)
-                            {
-                                goto return_to_native_code;
-                            }
-
-                            instructionPtr = fastReturnPoint;
-                            continue;
+                            currentFrame = _executionStack.Peek();
                         }
 
-                        instructionPtr = ExecRet(i, instructionPtr);
+                        ExecArgs(i, currentFrame);
+                        break;
+                    case OpCode.Ret:
+                        {
+                            if (currentFrame == null)
+                            {
+                                currentFrame = _executionStack.Peek();
+                            }
+
+                            CallStackItem returnFrame = currentFrame;
+                            if (TryFastReturn(i, out int fastReturnPoint, returnFrame))
+                            {
+                                currentFrame = null;
+                                if (fastReturnPoint < 0)
+                                {
+                                    goto return_to_native_code;
+                                }
+
+                                instructionPtr = fastReturnPoint;
+                                continue;
+                            }
+
+                            instructionPtr = ExecRet(i, instructionPtr, returnFrame);
+                            currentFrame = null;
+                        }
                         if (instructionPtr == YieldSpecialTrap)
                         {
                             goto yield_to_calling_coroutine;
@@ -931,7 +947,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.ForLoop:
-                        instructionPtr = ExecForLoop(i, instructionPtr);
+                        if (currentFrame == null)
+                        {
+                            currentFrame = _executionStack.Peek();
+                        }
+
+                        instructionPtr = ExecForLoop(i, instructionPtr, currentFrame);
                         break;
                     case OpCode.ForPrep:
                         instructionPtr = ExecForPrep(i, instructionPtr);
@@ -959,18 +980,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         instructionPtr = ExecIterLoop(i, instructionPtr);
                         break;
                     case OpCode.Local:
-                        ValueSlot[] scope = _executionStack.Peek().LocalScope;
-                        int index = i.Symbol.IndexValue;
-                        _valueStack.Push(scope[index].Value);
+                        {
+                            if (currentFrame == null)
+                            {
+                                currentFrame = _executionStack.Peek();
+                            }
+
+                            ValueSlot[] scope = currentFrame.LocalScope;
+                            int index = i.Symbol.IndexValue;
+                            _valueStack.Push(scope[index].Value);
+                        }
                         break;
                     case OpCode.UpValue:
                         ExecLoadUpvalue(i);
                         break;
                     case OpCode.StoreUpv:
-                        ExecStoreUpv(i);
+                        if (currentFrame == null)
+                        {
+                            currentFrame = _executionStack.Peek();
+                        }
+
+                        ExecStoreUpv(i, currentFrame);
                         break;
                     case OpCode.StoreLcl:
-                        ExecStoreLcl(i);
+                        if (currentFrame == null)
+                        {
+                            currentFrame = _executionStack.Peek();
+                        }
+
+                        ExecStoreLcl(i, currentFrame);
                         break;
                     case OpCode.TblInitN:
                         ExecTblInitN(i);
@@ -1118,15 +1156,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         )
         {
             const int MemoryCheckInterval = 1024;
-            Instruction[] flatInstructions = code.Flat;
-            ReadOnlySpan<Instruction> flatSpan =
-                flatInstructions == null
-                    ? default
-                    : new ReadOnlySpan<Instruction>(
-                        flatInstructions,
-                        0,
-                        Math.Min(flatInstructions.Length, code.Count)
-                    );
+            ReadOnlySpan<Instruction> flatSpan = code.GetExecutionSpan();
 
             while (true)
             {
@@ -1502,7 +1532,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             in i,
                             instructionPtr,
                             code,
-                            trackInstructionBudget
+                            trackInstructionBudget,
+                            _executionStack.Peek()
                         );
                         break;
                     case OpCode.ToBool:
@@ -1522,21 +1553,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.Args:
-                        ExecArgs(i);
+                        ExecArgs(i, _executionStack.Peek());
                         break;
                     case OpCode.Ret:
-                        if (TryFastReturn(i, out int fastReturnPoint))
                         {
-                            if (fastReturnPoint < 0)
+                            CallStackItem returnFrame = _executionStack.Peek();
+                            if (TryFastReturn(i, out int fastReturnPoint, returnFrame))
                             {
-                                goto return_to_native_code;
+                                if (fastReturnPoint < 0)
+                                {
+                                    goto return_to_native_code;
+                                }
+
+                                instructionPtr = fastReturnPoint;
+                                continue;
                             }
 
-                            instructionPtr = fastReturnPoint;
-                            continue;
+                            instructionPtr = ExecRet(i, instructionPtr, returnFrame);
                         }
-
-                        instructionPtr = ExecRet(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
                             goto yield_to_calling_coroutine;
@@ -1549,7 +1583,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.ForLoop:
-                        instructionPtr = ExecForLoop(i, instructionPtr);
+                        instructionPtr = ExecForLoop(i, instructionPtr, _executionStack.Peek());
                         break;
                     case OpCode.ForPrep:
                         instructionPtr = ExecForPrep(i, instructionPtr);
@@ -1585,10 +1619,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecLoadUpvalue(i);
                         break;
                     case OpCode.StoreUpv:
-                        ExecStoreUpv(i);
+                        ExecStoreUpv(i, _executionStack.Peek());
                         break;
                     case OpCode.StoreLcl:
-                        ExecStoreLcl(i);
+                        ExecStoreLcl(i, _executionStack.Peek());
                         break;
                     case OpCode.TblInitN:
                         ExecTblInitN(i);
@@ -2607,10 +2641,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ExecStoreLcl(in Instruction i)
+        private void ExecStoreLcl(in Instruction i, CallStackItem stackframe)
         {
             SymbolRef symref = i.Symbol;
-            CallStackItem stackframe = _executionStack.Peek();
             if (i.NumVal2 == 0)
             {
                 ref readonly LuaValue source = ref _valueStack.PeekReference(i.NumVal);
@@ -2631,10 +2664,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             AssignLocal(symref, value);
         }
 
-        private void ExecStoreUpv(in Instruction i)
+        private void ExecStoreUpv(in Instruction i, CallStackItem stackframe)
         {
             SymbolRef symref = i.Symbol;
-            CallStackItem stackframe = _executionStack.Peek();
 
             if (i.NumVal2 == 0)
             {
@@ -3115,7 +3147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// then stores the new index into the control variable and resumes at the body.
         /// </remarks>
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
-        private int ExecForLoop(in Instruction i, int instructionPtr)
+        private int ExecForLoop(in Instruction i, int instructionPtr, CallStackItem stackframe)
         {
             int head = _valueStack.HeadIndex;
             LuaValue[] stack = _valueStack.RawStorage;
@@ -3174,7 +3206,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return loopTop;
             }
 
-            ValueSlot[] scope = _executionStack.Peek().LocalScope;
+            ValueSlot[] scope = stackframe.LocalScope;
             int controlSlot = i.Symbol.IndexValue;
             int firstClearedSlot = controlSlot + 1;
             if (clearToInclusive == firstClearedSlot)
@@ -3289,10 +3321,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             in Instruction begin,
             int nextIndex,
             InstructionStore code,
-            bool trackInstructionBudget
+            bool trackInstructionBudget,
+            CallStackItem frame
         )
         {
-            ExecBeginFn(in begin, nextIndex);
+            ExecBeginFn(in begin, nextIndex, frame);
 
             // Most compiled function bodies start with BeginFn followed by Args; zero-parameter
             // and environment-prologue functions skip the pair, so the guard below checks the
@@ -3308,7 +3341,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     // Bind the parameters in the same dispatch. Errors report the Args source
                     // line, matching the separate dispatch.
-                    ExecArgs(in next);
+                    ExecArgs(in next, frame);
                     return nextIndex + 1;
                 }
             }
@@ -3317,10 +3350,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ExecBeginFn(in Instruction i, int instructionPtr)
+        private static void ExecBeginFn(in Instruction i, int instructionPtr, CallStackItem cur)
         {
-            CallStackItem cur = _executionStack.Peek();
-
             cur.DebugSymbols = i.SymbolList;
             ValueSlot[] localScope = cur.LocalScope;
             // Retained scopes are cleared by CallStackItem.Reset when their frame is returned
@@ -3633,9 +3664,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return new VmCallArguments(arguments);
         }
 
-        private void ExecArgs(in Instruction instruction)
+        private void ExecArgs(in Instruction instruction, CallStackItem frame)
         {
-            CallStackItem frame = _executionStack.Peek();
             int numargs = frame.ArgumentCount;
             SymbolRef[] symbols = instruction.SymbolList;
             if (symbols.Length == 0)
@@ -4673,7 +4703,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private bool TryFastReturn(in Instruction i, out int returnPoint)
+        private bool TryFastReturn(in Instruction i, out int returnPoint, CallStackItem csi)
         {
             returnPoint = 0;
             if (i.NumVal > 1)
@@ -4681,7 +4711,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return false;
             }
 
-            CallStackItem csi = _executionStack.Peek();
             if (
                 (csi.Flags & (OperatorCallFlags | CallStackItemFlags.CannotYield)) != 0
                 || csi.BlocksToClose != null
@@ -4731,9 +4760,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return true;
         }
 
-        private int ExecRet(in Instruction i, int instructionPtr)
+        private int ExecRet(in Instruction i, int instructionPtr, CallStackItem csi)
         {
-            CallStackItem csi = _executionStack.Peek();
             int retpoint = csi.ReturnAddress;
 
             LuaValue returnValue;
