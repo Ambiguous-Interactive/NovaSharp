@@ -1,6 +1,7 @@
 namespace NovaSharp
 {
     using System;
+    using System.IO;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
@@ -17,6 +18,35 @@ namespace NovaSharp
         {
             _script = script ?? throw new ArgumentNullException(nameof(script));
             _compiled = compiled;
+        }
+
+        /// <summary>
+        /// Serializes this compiled chunk in the versioned NovaSharp precompiled chunk format.
+        /// </summary>
+        /// <param name="destination">Destination stream; it is not closed by this call.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="destination"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is not writable.</exception>
+        public void Dump(Stream destination)
+        {
+            _script.ThrowIfDisposed();
+            if (destination == null)
+            {
+                throw new ArgumentNullException(nameof(destination));
+            }
+
+            if (!destination.CanWrite)
+            {
+                throw new ArgumentException("Stream is not writable.", nameof(destination));
+            }
+
+            try
+            {
+                _script.Dump(_compiled.Function, destination);
+            }
+            catch (InterpreterException exception)
+            {
+                throw LuaException.Wrap(exception, _script);
+            }
         }
 
         /// <summary>

@@ -44,6 +44,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 
         [Test]
         [AllLuaVersions]
+        public async Task BinDumpPreservesLoopsAndTableLiterals(LuaCompatibilityVersion version)
+        {
+            Script script = new(version);
+            string source =
+                @"
+                local load_chunk = loadstring or load
+                local dumped = string.dump(function(n)
+                    local t = { 'a', 'b', 'c' }
+                    local total = 0
+                    for i = 1, n do
+                        total = total + (i % 3)
+                    end
+                    return total .. t[2]
+                end)
+                local fn = load_chunk(dumped)
+                return fn(7)
+                ";
+            LuaValue result = script.DoString(source);
+            await EndToEndDynValueAssert.ExpectAsync(result, "7b").ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task BinDumpStandardDumpFunc(LuaCompatibilityVersion version)
         {
             LuaValue fact = ScriptLoadFunc(

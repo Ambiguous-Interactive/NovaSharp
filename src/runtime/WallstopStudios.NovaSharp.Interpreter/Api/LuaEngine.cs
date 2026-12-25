@@ -2,6 +2,7 @@ namespace NovaSharp
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
@@ -158,6 +159,31 @@ namespace NovaSharp
             try
             {
                 return new LuaChunk(_script, _script.CompileString(code, null, chunkName));
+            }
+            catch (InterpreterException exception)
+            {
+                throw LuaException.Wrap(exception, _script);
+            }
+        }
+
+        /// <summary>
+        /// Loads a precompiled chunk previously produced by <see cref="LuaChunk.Dump(Stream)"/>.
+        /// </summary>
+        /// <param name="chunk">Serialized NovaSharp chunk bytes.</param>
+        /// <param name="chunkName">Optional debugger-facing chunk name.</param>
+        /// <exception cref="LuaSyntaxException">
+        /// Thrown when the bytes are not a valid chunk for this engine's Lua version.
+        /// </exception>
+        /// <exception cref="LuaSandboxException">
+        /// Thrown when sandbox options deny loading binary chunks.
+        /// </exception>
+        public LuaChunk Load(ReadOnlySpan<byte> chunk, string chunkName = null)
+        {
+            ThrowIfDisposed();
+            try
+            {
+                using MemoryStream stream = new(chunk.ToArray(), writable: false);
+                return new LuaChunk(_script, _script.CompileBinaryStream(stream, chunkName));
             }
             catch (InterpreterException exception)
             {

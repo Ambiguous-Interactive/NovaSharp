@@ -300,8 +300,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 out LuaValue value,
                 out bool hasValue
             );
+            return AppendDeserializedInstruction(in instruction, hasValue, value);
+        }
 
-            ref Instruction slot = ref Code.Append(chunkRef);
+        /// <summary>
+        /// Appends an already parsed instruction and its literal operand to the executable stream.
+        /// </summary>
+        internal int AppendDeserializedInstruction(
+            in Instruction instruction,
+            bool hasValue,
+            LuaValue value
+        )
+        {
+            ref Instruction slot = ref Code.Append(instruction.SourceCodeRef);
             slot = instruction;
 
             if (hasValue)

@@ -62,6 +62,25 @@ binary output directories can be compared on wall clock with
 - Mirror the headline deltas (fastest/slowest scenarios and any regressions) into the release notes for the corresponding milestone so performance impacts remain visible.
 - Archive historical comparison snapshots in `docs/performance-history/` (create a date-stamped markdown file when results materially change) to keep the main document focused on current data.
 
+## Precompiled chunk loading
+
+Facade precompiled chunks trade a slightly larger artifact for much lower
+startup work. The measurement below uses a 4.7 KiB synthetic `Large`-shaped
+script (20 functions with 320-iteration loops) on the Linux x64 devcontainer,
+`DOTNET_TieredCompilation=0`, two pinned CPUs, median of five rounds of 160
+operations, each creating a fresh cache-disabled `LuaEngine`:
+
+| Operation (`LuaEngine.Create` + compile/load) | Median CPU | Allocated |
+| --------------------------------------------- | ---------: | --------: |
+| Compile from source                           |   272.2 us | 342,183 B |
+| Load precompiled chunk (`LuaEngine.Load`)     |   179.6 us | 250,563 B |
+| Difference                                    |   **−34%** |  **−27%** |
+
+The dumped artifact was 5,617 bytes for the 4,700-byte source. Engine creation
+alone measured 28.5 us and 66,513 B median in the same run. The host is shared
+and noisy, so treat the timing as directional; the allocation difference is
+deterministic.
+
 ## A6/A7 Exit Evidence
 
 > Evidence scope: the tables below are the 2026-12-10 00:55 base capture. The

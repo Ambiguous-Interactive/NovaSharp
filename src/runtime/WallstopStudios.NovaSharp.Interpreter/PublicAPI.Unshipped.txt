@@ -24,4 +24,8 @@ static NovaSharp.LuaObjectType<T>.GetInstance(object self) -> T
 static NovaSharp.LuaObjectType<T>.GetInstanceReference(object self) -> T
 static NovaSharp.LuaObjectType<T>.GetObjectArgument<TObject>(NovaSharp.LuaValue value, int position, string name, string typeName) -> TObject
 static NovaSharp.LuaObjectType<T>.CreateObjectValue<TObject>(NovaSharp.LuaContext context, TObject value) -> NovaSharp.LuaValue
+NovaSharp.LuaChunk.Dump(System.IO.Stream destination) -> void
+NovaSharp.LuaEngine.Load(System.ReadOnlySpan<byte> chunk, string chunkName = null) -> NovaSharp.LuaChunk
+NovaSharp.LuaSandboxOptions.AllowBinaryChunks.get -> bool
+NovaSharp.LuaSandboxOptions.AllowBinaryChunks.set -> void
 NovaSharp.LuaValue.TryGetObject<T>(out T instance) -> bool

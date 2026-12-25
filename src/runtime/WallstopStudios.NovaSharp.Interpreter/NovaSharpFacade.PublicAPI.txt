@@ -24,6 +24,7 @@ NovaSharp.LuaCallback.BeginInvoke(NovaSharp.LuaContext context, System.ReadOnlyS
 NovaSharp.LuaCallback.EndInvoke(System.IAsyncResult result) -> NovaSharp.LuaValue
 NovaSharp.LuaCallback.Invoke(NovaSharp.LuaContext context, System.ReadOnlySpan<NovaSharp.LuaValue> args) -> NovaSharp.LuaValue
 NovaSharp.LuaChunk
+NovaSharp.LuaChunk.Dump(System.IO.Stream destination) -> System.Void
 NovaSharp.LuaChunk.Run() -> NovaSharp.LuaValue
 NovaSharp.LuaChunk.Run(NovaSharp.LuaValue arg0) -> NovaSharp.LuaValue
 NovaSharp.LuaChunk.Run(NovaSharp.LuaValue arg0, NovaSharp.LuaValue arg1) -> NovaSharp.LuaValue
@@ -87,6 +88,7 @@ NovaSharp.LuaEngine.CreateTable(System.Int32 arrayCapacity = 0, System.Int32 has
 NovaSharp.LuaEngine.Dispose() -> System.Void
 NovaSharp.LuaEngine.GetMemoryStatistics() -> NovaSharp.LuaMemoryStatistics
 NovaSharp.LuaEngine.Globals -> NovaSharp.LuaTable
+NovaSharp.LuaEngine.Load(System.ReadOnlySpan<System.Byte> chunk, System.String chunkName = null) -> NovaSharp.LuaChunk
 NovaSharp.LuaEngine.Run(System.String code, System.String chunkName = null) -> NovaSharp.LuaValue
 NovaSharp.LuaEngine.RunAsync(System.String code, System.String chunkName = null, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.ValueTask<NovaSharp.LuaValue>
 NovaSharp.LuaEngine.TrimMemory(NovaSharp.LuaMemoryTrimLevel level) -> System.Void
@@ -213,6 +215,7 @@ NovaSharp.LuaSandboxException.ViolationKind -> NovaSharp.LuaSandboxViolationKind
 NovaSharp.LuaSandboxOptions
 NovaSharp.LuaSandboxOptions..ctor()
 NovaSharp.LuaSandboxOptions..ctor(NovaSharp.LuaSandboxOptions defaults)
+NovaSharp.LuaSandboxOptions.AllowBinaryChunks -> System.Boolean
 NovaSharp.LuaSandboxOptions.AllowFunction(System.String functionName) -> NovaSharp.LuaSandboxOptions
 NovaSharp.LuaSandboxOptions.AllowModule(System.String moduleName) -> NovaSharp.LuaSandboxOptions
 NovaSharp.LuaSandboxOptions.CreateModerate(System.Int64 maxInstructions = 10000000, System.Int32 maxCallStackDepth = 512) -> NovaSharp.LuaSandboxOptions

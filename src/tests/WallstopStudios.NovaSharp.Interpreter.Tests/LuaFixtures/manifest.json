@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2075,
+  "total_snippets": 2076,
   "novasharp_only": 438,
-  "comparable": 1637,
+  "comparable": 1638,
   "by_version": {
-    "5.1": 1042,
-    "5.2": 784,
-    "5.3": 1039,
-    "5.4": 1158,
-    "5.5": 1207
+    "5.1": 1043,
+    "5.2": 785,
+    "5.3": 1040,
+    "5.4": 1159,
+    "5.5": 1208
   },
   "snippets": [
     {
@@ -23428,6 +23428,20 @@
       "path": "CompilerDispatchFoldingTUnitTests/InstructionFetchAndLibraryCallbackReentryMatchAcrossDispatchModes_1.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/CompilerDispatchFoldingTUnitTests.cs:1200",
       "test": "CompilerDispatchFoldingTUnitTests.InstructionFetchAndLibraryCallbackReentryMatchAcrossDispatchModes",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "BinaryDumpTUnitTests/BinDumpPreservesLoopsAndTableLiterals.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/EndToEnd/BinaryDumpTUnitTests.cs:64",
+      "test": "BinaryDumpTUnitTests.BinDumpPreservesLoopsAndTableLiterals",
       "lua_versions": [
         "5.1",
         "5.2",

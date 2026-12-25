@@ -83,6 +83,34 @@ table (`io.read`, `io.write`, `io.stdin`/`stdout`/`stderr`, default-stream
 [Standard streams](https://github.com/Ambiguous-Interactive/NovaSharp/blob/main/docs/HostApi.md#standard-streams)
 for the exact table shape and lifetime rules.
 
+### Precompile Mod Chunks
+
+To avoid parsing and compiling large mods on the Unity main thread, compile
+them once and ship the versioned binary chunk alongside the mod:
+
+```csharp
+using LuaEngine compiler = LuaEngine.Create(new LuaEngineOptions
+{
+    Version = LuaVersion.Lua54,
+});
+LuaChunk chunk = compiler.Compile(entryPointSource, "mod.lua");
+using (FileStream file = File.Create(Path.Combine(modPath, "mod.nsc")))
+{
+    chunk.Dump(file);
+}
+
+// At runtime in Unity:
+byte[] bytes = File.ReadAllBytes(Path.Combine(modPath, "mod.nsc"));
+LuaChunk loaded = lua.Load(bytes, "mod.lua");
+loaded.Run();
+```
+
+The format records its format version and Lua compatibility version, so a
+chunk compiled for another Lua version or a corrupted file raises
+`LuaSyntaxException`. `LuaEngine.Load` is reflection-free for IL2CPP/AOT. If the
+engine's sandbox sets `AllowBinaryChunks = false` (as `HardSandbox` does), both
+`LuaEngine.Load` and Lua `load` reject binary chunks.
+
 ### Bind C# Types with `[LuaObject]`
 
 Hosts expose C# objects to Lua through the `[LuaObject]` source generator
