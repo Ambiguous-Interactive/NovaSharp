@@ -315,9 +315,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             int id = rd.ReadInt32();
 
-            if (id < 0)
+            if (id == -1)
             {
                 return null;
+            }
+
+            if (id < -1 || deserializedSymbols == null || id >= deserializedSymbols.Length)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid symbol reference ", id)
+                );
             }
 
             return deserializedSymbols[id];
@@ -344,16 +351,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             out bool hasValue
         )
         {
-            Instruction that = new(chunkRef) { OpCode = (OpCode)rd.ReadByte() };
+            OpCode opCode = (OpCode)rd.ReadByte();
+            if (opCode == OpCode.Invalid)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid opcode ", (int)opCode)
+                );
+            }
 
-            int usage = (int)that.OpCode.GetFieldUsage();
+            int usage;
+            try
+            {
+                usage = (int)opCode.GetFieldUsage();
+            }
+            catch (NotImplementedException)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid opcode ", (int)opCode)
+                );
+            }
+
+            Instruction that = new(chunkRef) { OpCode = opCode };
 
             if (
                 (usage & ((int)InstructionFieldUsagePresets.NumValAsCodeAddress))
                 == (int)InstructionFieldUsagePresets.NumValAsCodeAddress
             )
             {
-                that.NumVal = rd.ReadInt32() + baseAddress;
+                int relativeAddress = rd.ReadInt32();
+                long target = (long)baseAddress + relativeAddress;
+                if (target < int.MinValue || target > int.MaxValue)
+                {
+                    throw new ArgumentException("Invalid NovaSharp chunk: code address overflow");
+                }
+
+                that.NumVal = (int)target;
             }
             else if ((usage & ((int)InstructionFieldUsage.NumVal)) != 0)
             {
@@ -386,12 +418,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if ((usage & ((int)InstructionFieldUsage.SymbolList)) != 0)
             {
                 int len = rd.ReadInt32();
-                that.SymbolList = new SymbolRef[len];
-
-                for (int i = 0; i < that.SymbolList.Length; i++)
+                if (len < 0)
                 {
-                    that.SymbolList[i] = ReadSymbol(rd, deserializedSymbols);
+                    throw new ArgumentException(
+                        ZString.Concat("Invalid NovaSharp chunk: invalid symbol list length ", len)
+                    );
                 }
+
+                List<SymbolRef> symbols = new(Math.Min(len, 64));
+
+                for (int i = 0; i < len; i++)
+                {
+                    symbols.Add(ReadSymbol(rd, deserializedSymbols));
+                }
+
+                that.SymbolList = symbols.ToArray();
             }
 
             return that;
@@ -399,7 +440,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
         private static bool TryReadValue(BinaryReader rd, Table envTable, out LuaValue value)
         {
-            bool isMissing = !rd.ReadBoolean();
+            bool isMissing = !ReadCanonicalBoolean(rd);
 
             if (isMissing)
             {
@@ -418,7 +459,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     value = LuaValue.Void;
                     break;
                 case DataType.Boolean:
-                    value = LuaValue.FromBoolean(rd.ReadBoolean());
+                    value = LuaValue.FromBoolean(ReadCanonicalBoolean(rd));
                     break;
                 case DataType.Number:
                     // Read the integer/float subtype flag (0 = integer, 1 = float)
@@ -428,10 +469,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         // Integer subtype - read as Int64 to preserve full precision
                         value = LuaValue.FromInteger(rd.ReadInt64());
                     }
-                    else
+                    else if (numSubtype == 1)
                     {
                         // Float subtype - read as double
                         value = LuaValue.FromFloat(rd.ReadDouble());
+                    }
+                    else
+                    {
+                        throw new ArgumentException(
+                            ZString.Concat(
+                                "Invalid NovaSharp chunk: invalid number subtype ",
+                                numSubtype
+                            )
+                        );
                     }
                     break;
                 case DataType.String:
@@ -441,12 +491,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     value = LuaValue.NewTable(envTable);
                     break;
                 default:
-                    throw new NotSupportedException(
-                        ZString.Concat("Unsupported type in chunk dump : ", dt)
+                    throw new ArgumentException(
+                        ZString.Concat("Invalid NovaSharp chunk: invalid literal type ", (int)dt)
                     );
             }
 
             return true;
+        }
+
+        private static bool ReadCanonicalBoolean(BinaryReader rd)
+        {
+            byte value = rd.ReadByte();
+            if (value > 1)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid boolean ", value)
+                );
+            }
+
+            return value == 1;
         }
 
         private static void DumpValue(BinaryWriter wr, bool hasValue, LuaValue value)

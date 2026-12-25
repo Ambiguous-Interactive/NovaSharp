@@ -99,6 +99,13 @@ namespace WallstopStudios.NovaSharp.Interpreter
                     state.GlobalTable,
                     state.CodeFriendlyName
                 );
+        private static readonly Func<LoadStreamGuardState, LuaValue> LoadBinaryGuardAction =
+            static state =>
+                state.Script.LoadBinaryStreamCore(
+                    state.Stream,
+                    state.GlobalTable,
+                    state.CodeFriendlyName
+                );
 
         /// <summary>
         /// Carries state through the compatibility guard for string loads without capturing a closure.
@@ -2119,6 +2126,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             if (code.StartsWith(StringModule.Base64DumpHeader, StringComparison.Ordinal))
             {
+                CheckBinaryChunkAccess();
                 code = code.Substring(StringModule.Base64DumpHeader.Length);
                 byte[] data = Convert.FromBase64String(code);
                 using MemoryStream ms = new(data);
@@ -2240,7 +2248,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
             this.CheckScriptOwnership(globalTable);
 
-            Stream codeStream = new UndisposableStream(stream);
+            using UndisposableStream codeStream = new(stream);
 
             if (!Processor.IsDumpStream(codeStream))
             {
@@ -2249,28 +2257,112 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return LoadString(scriptCode, globalTable, codeFriendlyName);
             }
 
+            CheckBinaryChunkAccess();
+            return LoadDumpStreamCore(
+                codeStream,
+                globalTable,
+                codeFriendlyName,
+                requireExactEnd: false
+            );
+        }
+
+        /// <summary>
+        /// Loads a precompiled binary chunk from a stream and returns its root closure.
+        /// </summary>
+        internal LuaValue LoadBinaryStream(
+            Stream stream,
+            Table globalTable = null,
+            string codeFriendlyName = null
+        )
+        {
+            LoadStreamGuardState state = new(this, stream, globalTable, codeFriendlyName);
+            return ExecuteWithCompatibilityGuard(state, LoadBinaryGuardAction);
+        }
+
+        /// <summary>
+        /// Compiles a precompiled binary chunk into a reusable executable handle.
+        /// </summary>
+        internal CompiledScript CompileBinaryStream(Stream stream, string codeFriendlyName = null)
+        {
+            return new CompiledScript(this, LoadBinaryStream(stream, null, codeFriendlyName));
+        }
+
+        private LuaValue LoadBinaryStreamCore(
+            Stream stream,
+            Table globalTable = null,
+            string codeFriendlyName = null
+        )
+        {
+            if (stream == null)
+            {
+                throw new ArgumentNullException(nameof(stream));
+            }
+
+            this.CheckScriptOwnership(globalTable);
+            CheckBinaryChunkAccess();
+
+            using UndisposableStream codeStream = new(stream);
+
+            if (!Processor.IsDumpStream(codeStream))
+            {
+                throw new SyntaxErrorException("Not a NovaSharp chunk");
+            }
+
+            return LoadDumpStreamCore(
+                codeStream,
+                globalTable,
+                codeFriendlyName,
+                requireExactEnd: true
+            );
+        }
+
+        private LuaValue LoadDumpStreamCore(
+            Stream codeStream,
+            Table globalTable,
+            string codeFriendlyName,
+            bool requireExactEnd
+        )
+        {
+            int sourceId = _sources.Count;
             string chunkName = codeFriendlyName
-                ?? ZString.Concat("dump_", _sources.Count.ToString(CultureInfo.InvariantCulture));
+                ?? ZString.Concat("dump_", sourceId.ToString(CultureInfo.InvariantCulture));
 
             SourceCode source = new(
                 codeFriendlyName ?? chunkName,
-                ZString.Concat(
-                    "-- This script was decoded from a binary dump - dump_",
-                    _sources.Count
-                ),
-                _sources.Count,
+                ZString.Concat("-- This script was decoded from a binary dump - dump_", sourceId),
+                sourceId,
                 this
             );
 
+            int address;
+            bool hasUpValues = false;
+            try
+            {
+                address = _mainProcessor.Undump(
+                    codeStream,
+                    sourceId,
+                    globalTable ?? _globalTable,
+                    out hasUpValues,
+                    requireExactEnd
+                );
+            }
+            catch (EndOfStreamException ex)
+            {
+                throw new SyntaxErrorException("Truncated NovaSharp chunk.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new SyntaxErrorException(
+                    ZString.Concat("Invalid NovaSharp chunk: ", ex.Message),
+                    ex
+                );
+            }
+            catch (ArgumentException ex)
+            {
+                throw new SyntaxErrorException(ex.Message, ex);
+            }
+
             _sources.Add(source);
-
-            int address = _mainProcessor.Undump(
-                codeStream,
-                _sources.Count - 1,
-                globalTable ?? _globalTable,
-                out bool hasUpValues
-            );
-
             SignalSourceCodeChange(source);
             SignalByteCodeChange();
 
@@ -2280,6 +2372,24 @@ namespace WallstopStudios.NovaSharp.Interpreter
             }
 
             return MakeClosure(address);
+        }
+
+        /// <summary>
+        /// Throws when sandbox options deny loading precompiled binary chunks.
+        /// </summary>
+        internal void CheckBinaryChunkAccess()
+        {
+            Sandboxing.SandboxOptions sandbox = Options.Sandbox;
+            if (sandbox == null || sandbox.AllowBinaryChunks)
+            {
+                return;
+            }
+
+            ReleaseDeferredValueStackSlots();
+            throw new Sandboxing.SandboxViolationException(
+                Sandboxing.SandboxViolationType.FunctionAccessDenied,
+                "load"
+            );
         }
 
         /// <summary>

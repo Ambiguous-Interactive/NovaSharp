@@ -5,8 +5,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System.IO;
     using System.Linq;
     using System.Text;
+    using global::NovaSharp;
     using Cysharp.Text;
     using Debugging;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Infrastructure.IO;
@@ -18,6 +20,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
 
+        private struct DeserializedInstruction
+        {
+            internal Instruction _instruction;
+            internal LuaValue _value;
+            internal bool _hasValue;
+        }
+
         /// <summary>
         /// Dump format version. Version history:
         /// - 0x150: Original format (all numbers as double, loses integer subtype)
@@ -26,8 +35,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         ///   replace ExpTuple, Call, StoreLcl, Pop, Local, IterUpd, and JNil in generic for)
         /// - 0x153: Table-constructor batches encode pending positional stack depth in TblInitN
         ///   and batch size in TblInitI
+        /// - 0x154: Chunk header records the resolved Lua compatibility version
         /// </summary>
-        private const int DumpChunkVersion = 0x153;
+        private const int DumpChunkVersion = 0x154;
 
         /// <summary>
         /// Determines whether the provided stream contains a NovaSharp chunk header.
@@ -82,6 +92,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             bw.Write(DumpChunkMagic);
             bw.Write(DumpChunkVersion);
+            bw.Write((byte)LuaVersionDefaults.Resolve(_script.CompatibilityVersion));
             bw.Write(hasUpValues);
             bw.Write(meta.NumVal);
 
@@ -155,56 +166,609 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="sourceId">Identifier for the source, used in <see cref="SourceRef"/>.</param>
         /// <param name="envTable">Environment table used to recreate table literals.</param>
         /// <param name="hasUpValues">Outputs whether the chunk declares upvalues.</param>
+        /// <param name="requireExactEnd">
+        /// Whether the stream must end immediately after the serialized chunk.
+        /// </param>
         /// <returns>The base address where the chunk was inserted.</returns>
         /// <exception cref="ArgumentException">Thrown when the header is invalid or the version mismatches.</exception>
-        internal int Undump(Stream stream, int sourceId, Table envTable, out bool hasUpValues)
+        internal int Undump(
+            Stream stream,
+            int sourceId,
+            Table envTable,
+            out bool hasUpValues,
+            bool requireExactEnd = false
+        )
         {
             int baseAddress = _rootChunk.Code.Count;
             SourceRef sourceRef = new(sourceId, 0, 0, 0, 0, false);
 
-            using BinDumpBinaryReader br = new(stream, Encoding.UTF8);
-            ulong headerMark = br.ReadUInt64();
-
-            if (headerMark != DumpChunkMagic)
+            try
             {
-                throw new ArgumentException("Not a NovaSharp chunk");
+                using BinDumpBinaryReader br = new(stream, Encoding.UTF8);
+                ulong headerMark = br.ReadUInt64();
+
+                if (headerMark != DumpChunkMagic)
+                {
+                    throw new ArgumentException("Not a NovaSharp chunk");
+                }
+
+                int version = br.ReadInt32();
+
+                if (version != DumpChunkVersion)
+                {
+                    using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
+                    sb.Append("Invalid version: ");
+                    sb.Append(version);
+                    sb.Append(", NovaSharp supports version ");
+                    sb.Append(DumpChunkVersion);
+                    throw new ArgumentException(sb.ToString());
+                }
+
+                byte chunkLuaVersion = br.ReadByte();
+                byte expectedLuaVersion = (byte)
+                    LuaVersionDefaults.Resolve(_script.CompatibilityVersion);
+                if (chunkLuaVersion != expectedLuaVersion)
+                {
+                    using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
+                    sb.Append("Invalid Lua version: ");
+                    sb.Append(chunkLuaVersion);
+                    sb.Append(", expected ");
+                    sb.Append(expectedLuaVersion);
+                    throw new ArgumentException(sb.ToString());
+                }
+
+                hasUpValues = ReadCanonicalBoolean(br);
+
+                int len = br.ReadInt32();
+                int numSymbs = br.ReadInt32();
+
+                if (len < 0 || len == int.MaxValue)
+                {
+                    throw new ArgumentException(
+                        ZString.Concat("Invalid NovaSharp chunk: invalid instruction count ", len)
+                    );
+                }
+
+                if (numSymbs < 0)
+                {
+                    throw new ArgumentException(
+                        ZString.Concat("Invalid NovaSharp chunk: invalid symbol count ", numSymbs)
+                    );
+                }
+
+                // Do not bound counts by Stream.Length: limited-platform handoff streams report
+                // only the currently buffered extent, not the full remaining input. Small initial
+                // capacities keep corrupt counts from allocating ahead of actual stream data.
+                List<SymbolRef> symbolList = new(Math.Min(numSymbs, 256));
+
+                for (int i = 0; i < numSymbs; i++)
+                {
+                    symbolList.Add(SymbolRef.ReadBinary(br));
+                }
+
+                SymbolRef[] allSymbs = symbolList.ToArray();
+
+                for (int i = 0; i < allSymbs.Length; i++)
+                {
+                    allSymbs[i].ReadBinaryEnv(br, allSymbs);
+                }
+
+                int instructionCount = len + 1;
+                List<DeserializedInstruction> pending = new(Math.Min(instructionCount, 2048));
+
+                for (int i = 0; i < instructionCount; i++)
+                {
+                    Instruction instruction = Instruction.ReadBinary(
+                        sourceRef,
+                        br,
+                        baseAddress,
+                        envTable,
+                        allSymbs,
+                        out LuaValue value,
+                        out bool hasValue
+                    );
+                    pending.Add(
+                        new DeserializedInstruction
+                        {
+                            _instruction = instruction,
+                            _value = value,
+                            _hasValue = hasValue,
+                        }
+                    );
+                }
+
+                ValidatePendingInstructions(pending, baseAddress, len, hasUpValues);
+
+                if (requireExactEnd)
+                {
+                    if (!stream.CanSeek)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: cannot verify end of chunk"
+                        );
+                    }
+
+                    if (stream.Position != stream.Length)
+                    {
+                        throw new ArgumentException("Invalid NovaSharp chunk: trailing bytes");
+                    }
+                }
+
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    DeserializedInstruction entry = pending[i];
+                    _rootChunk.AppendDeserializedInstruction(
+                        in entry._instruction,
+                        entry._hasValue,
+                        entry._value
+                    );
+                }
+
+                return baseAddress;
+            }
+            catch (EndOfStreamException ex)
+            {
+                throw new ArgumentException("Truncated NovaSharp chunk.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: ", ex.Message),
+                    ex
+                );
+            }
+        }
+
+        private static bool ReadCanonicalBoolean(BinDumpBinaryReader reader)
+        {
+            byte value = reader.ReadByte();
+            if (value > 1)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid boolean ", value)
+                );
             }
 
-            int version = br.ReadInt32();
+            return value == 1;
+        }
 
-            if (version != DumpChunkVersion)
+        private static void ValidatePendingInstructions(
+            List<DeserializedInstruction> pending,
+            int baseAddress,
+            int expectedLength,
+            bool hasUpValues
+        )
+        {
+            Instruction rootMeta = pending[0]._instruction;
+            if (rootMeta.OpCode != OpCode.Meta)
             {
-                using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
-                sb.Append("Invalid version: ");
-                sb.Append(version);
-                sb.Append(", NovaSharp supports version ");
-                sb.Append(DumpChunkVersion);
-                throw new ArgumentException(sb.ToString());
+                throw new ArgumentException("Invalid NovaSharp chunk: missing function metadata");
             }
 
-            hasUpValues = br.ReadBoolean();
-
-            int len = br.ReadInt32();
-
-            int numSymbs = br.ReadInt32();
-            SymbolRef[] allSymbs = new SymbolRef[numSymbs];
-
-            for (int i = 0; i < numSymbs; i++)
+            if (rootMeta.NumVal != expectedLength)
             {
-                allSymbs[i] = SymbolRef.ReadBinary(br);
+                throw new ArgumentException(
+                    "Invalid NovaSharp chunk: function metadata length mismatch"
+                );
             }
 
-            for (int i = 0; i < numSymbs; i++)
+            int count = pending.Count;
+            int[] metaEnds = new int[count];
+            int[] localCounts = new int[count];
+            int[] upvalueCounts = new int[count];
+            for (int i = 0; i < count; i++)
             {
-                allSymbs[i].ReadBinaryEnv(br, allSymbs);
+                metaEnds[i] = -1;
             }
 
-            for (int i = 0; i <= len; i++)
+            for (int i = 0; i < count; i++)
             {
-                _rootChunk.ReadInstructionBinary(br, baseAddress, envTable, allSymbs, sourceRef);
+                Instruction instruction = pending[i]._instruction;
+                if (instruction.OpCode == OpCode.BeginFn)
+                {
+                    if (i == 0 || pending[i - 1]._instruction.OpCode != OpCode.Meta)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: BeginFn without preceding Meta"
+                        );
+                    }
+
+                    continue;
+                }
+
+                if (instruction.OpCode != OpCode.Meta)
+                {
+                    continue;
+                }
+
+                if (instruction.NumVal < 0 || instruction.NumVal > count - 1 - i)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: invalid function metadata range"
+                    );
+                }
+
+                if (i + 1 >= count || pending[i + 1]._instruction.OpCode != OpCode.BeginFn)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: function metadata missing BeginFn"
+                    );
+                }
+
+                Instruction beginFn = pending[i + 1]._instruction;
+                int localCount = beginFn.NumVal;
+                if (
+                    localCount < 0
+                    || beginFn.SymbolList == null
+                    || localCount != beginFn.SymbolList.Length
+                )
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: invalid function local count"
+                    );
+                }
+
+                metaEnds[i] = i + instruction.NumVal;
+                localCounts[i] = localCount;
             }
 
-            return baseAddress;
+            Dictionary<int, int> closureUpvalueCounts = new();
+            long endAddress = (long)baseAddress + count;
+            for (int i = 0; i < count; i++)
+            {
+                Instruction instruction = pending[i]._instruction;
+                int usage = (int)instruction.OpCode.GetFieldUsage();
+                switch (instruction.OpCode)
+                {
+                    case OpCode.Literal:
+                        if (!pending[i]._hasValue)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: Literal instruction requires a value"
+                            );
+                        }
+
+                        break;
+                    case OpCode.Local:
+                    case OpCode.StoreLcl:
+                    case OpCode.ForLoop:
+                        ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                        break;
+                    case OpCode.UpValue:
+                    case OpCode.StoreUpv:
+                        ValidateRequiredSymbol(instruction, SymbolRefType.UpValue);
+                        break;
+                }
+
+                if ((usage & (int)InstructionFieldUsage.SymbolList) != 0)
+                {
+                    SymbolRef[] symbols = instruction.SymbolList;
+                    if (symbols == null)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: missing symbol list operand"
+                        );
+                    }
+
+                    for (int symbolIndex = 0; symbolIndex < symbols.Length; symbolIndex++)
+                    {
+                        if (symbols[symbolIndex] == null)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: missing symbol list entry"
+                            );
+                        }
+
+                        SymbolRefType symbolType = symbols[symbolIndex].SymbolType;
+                        if (instruction.OpCode == OpCode.Closure)
+                        {
+                            if (
+                                symbolType != SymbolRefType.Local
+                                && symbolType != SymbolRefType.UpValue
+                            )
+                            {
+                                throw new ArgumentException(
+                                    "Invalid NovaSharp chunk: invalid closure capture symbol"
+                                );
+                            }
+                        }
+                        else if (symbolType != SymbolRefType.Local)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: invalid symbol list entry type"
+                            );
+                        }
+                    }
+                }
+
+                if (instruction.OpCode == OpCode.Closure)
+                {
+                    long target = instruction.NumVal;
+                    if (target < baseAddress || target >= endAddress)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: code address out of range"
+                        );
+                    }
+
+                    int targetIndex = (int)(target - baseAddress);
+                    if (metaEnds[targetIndex] < 0 || targetIndex == 0)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: closure target is not a function entry"
+                        );
+                    }
+
+                    int captureCount = instruction.SymbolList.Length;
+                    if (
+                        closureUpvalueCounts.TryGetValue(targetIndex, out int existingCount)
+                        && existingCount != captureCount
+                    )
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: inconsistent closure capture count"
+                        );
+                    }
+
+                    closureUpvalueCounts[targetIndex] = captureCount;
+                }
+
+                if ((usage & (int)InstructionFieldUsage.NumValAsCodeAddressBit) == 0)
+                {
+                    continue;
+                }
+
+                long targetAddress = instruction.NumVal;
+                if (targetAddress < baseAddress || targetAddress >= endAddress)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: code address out of range"
+                    );
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (metaEnds[i] < 0)
+                {
+                    continue;
+                }
+
+                if (i == 0)
+                {
+                    // Script.Dump only permits root chunks with the single _ENV upvalue (or none);
+                    // nested functions derive their capture counts from their Closure instructions.
+                    upvalueCounts[i] = hasUpValues ? 1 : 0;
+                }
+                else if (closureUpvalueCounts.TryGetValue(i, out int upvalueCount))
+                {
+                    upvalueCounts[i] = upvalueCount;
+                }
+                else
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: function metadata has no closure"
+                    );
+                }
+            }
+
+            List<int> activeFunctions = new();
+            int[] instructionOwners = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                while (activeFunctions.Count > 0)
+                {
+                    int activeIndex = activeFunctions[activeFunctions.Count - 1];
+                    if (i <= metaEnds[activeIndex])
+                    {
+                        break;
+                    }
+
+                    activeFunctions.RemoveAt(activeFunctions.Count - 1);
+                }
+
+                if (metaEnds[i] >= 0)
+                {
+                    if (
+                        activeFunctions.Count > 0
+                        && metaEnds[i] > metaEnds[activeFunctions[activeFunctions.Count - 1]]
+                    )
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: function metadata range overlap"
+                        );
+                    }
+
+                    activeFunctions.Add(i);
+                }
+
+                if (activeFunctions.Count == 0)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: instruction outside function metadata"
+                    );
+                }
+
+                int owner = activeFunctions[activeFunctions.Count - 1];
+                instructionOwners[i] = owner;
+                Instruction instruction = pending[i]._instruction;
+                int ownerLocalCount = localCounts[owner];
+                switch (instruction.OpCode)
+                {
+                    case OpCode.Clean:
+                    case OpCode.Enter:
+                    case OpCode.Exit:
+                        ValidateInclusiveLocalRange(
+                            instruction.NumVal,
+                            instruction.NumVal2,
+                            ownerLocalCount
+                        );
+                        break;
+                    case OpCode.Leave:
+                        ValidateExclusiveEndLocalRange(
+                            instruction.NumVal,
+                            instruction.NumVal2,
+                            ownerLocalCount
+                        );
+                        break;
+                    case OpCode.ForLoop:
+                        if (
+                            instruction.NumVal2 >= 0
+                            && (
+                                instruction.Symbol == null
+                                || instruction.NumVal2 < instruction.Symbol.IndexValue
+                                || instruction.NumVal2 >= ownerLocalCount
+                            )
+                        )
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: invalid local range"
+                            );
+                        }
+
+                        break;
+                }
+
+                ValidateSymbol(instruction.Symbol, ownerLocalCount, upvalueCounts[owner]);
+                if (instruction.SymbolList != null)
+                {
+                    for (
+                        int symbolIndex = 0;
+                        symbolIndex < instruction.SymbolList.Length;
+                        symbolIndex++
+                    )
+                    {
+                        ValidateSymbol(
+                            instruction.SymbolList[symbolIndex],
+                            localCounts[owner],
+                            upvalueCounts[owner]
+                        );
+                    }
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (metaEnds[i] < 0)
+                {
+                    continue;
+                }
+
+                int endIndex = metaEnds[i];
+                if (pending[endIndex]._instruction.OpCode != OpCode.Ret)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: function does not end with Ret"
+                    );
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                Instruction instruction = pending[i]._instruction;
+                if (instruction.OpCode == OpCode.Closure)
+                {
+                    continue;
+                }
+
+                if (
+                    (
+                        (int)instruction.OpCode.GetFieldUsage()
+                        & (int)InstructionFieldUsage.NumValAsCodeAddressBit
+                    ) == 0
+                )
+                {
+                    continue;
+                }
+
+                int targetIndex = instruction.NumVal - baseAddress;
+                if (instructionOwners[targetIndex] != instructionOwners[i])
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: jump crosses function boundary"
+                    );
+                }
+            }
+        }
+
+        private static void ValidateRequiredSymbol(
+            Instruction instruction,
+            SymbolRefType expectedType
+        )
+        {
+            SymbolRef symbol = instruction.Symbol;
+            if (symbol == null)
+            {
+                throw new ArgumentException("Invalid NovaSharp chunk: missing symbol operand");
+            }
+
+            if (symbol.SymbolType != expectedType)
+            {
+                throw new ArgumentException(
+                    expectedType == SymbolRefType.Local
+                        ? "Invalid NovaSharp chunk: invalid local symbol"
+                        : "Invalid NovaSharp chunk: invalid upvalue symbol"
+                );
+            }
+        }
+
+        private static void ValidateInclusiveLocalRange(int first, int last, int localCount)
+        {
+            if (first < 0 || last < first || last >= localCount)
+            {
+                throw new ArgumentException("Invalid NovaSharp chunk: invalid local range");
+            }
+        }
+
+        private static void ValidateExclusiveEndLocalRange(int first, int end, int localCount)
+        {
+            if (first < 0 || end < first || end > localCount)
+            {
+                throw new ArgumentException("Invalid NovaSharp chunk: invalid local range");
+            }
+        }
+
+        private static void ValidateSymbol(SymbolRef symbol, int localCount, int upvalueCount)
+        {
+            if (symbol == null)
+            {
+                return;
+            }
+
+            if (symbol.SymbolType == SymbolRefType.Local)
+            {
+                if (symbol.IndexValue >= localCount)
+                {
+                    throw new ArgumentException(
+                        ZString.Concat(
+                            "Invalid NovaSharp chunk: invalid local index ",
+                            symbol.IndexValue
+                        )
+                    );
+                }
+
+                return;
+            }
+
+            if (symbol.SymbolType == SymbolRefType.UpValue)
+            {
+                if (symbol.IndexValue >= upvalueCount)
+                {
+                    throw new ArgumentException(
+                        ZString.Concat(
+                            "Invalid NovaSharp chunk: invalid upvalue index ",
+                            symbol.IndexValue
+                        )
+                    );
+                }
+
+                return;
+            }
+
+            if (symbol.SymbolType == SymbolRefType.Global)
+            {
+                ValidateSymbol(symbol.EnvironmentRef, localCount, upvalueCount);
+            }
         }
     }
 }

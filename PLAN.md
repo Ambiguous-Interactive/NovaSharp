@@ -50,9 +50,9 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    then the remaining io and string divergences ([#365](https://github.com/Ambiguous-Interactive/NovaSharp/issues/365)–[#367](https://github.com/Ambiguous-Interactive/NovaSharp/issues/367), [#369](https://github.com/Ambiguous-Interactive/NovaSharp/issues/369)–[#373](https://github.com/Ambiguous-Interactive/NovaSharp/issues/373), [#377](https://github.com/Ambiguous-Interactive/NovaSharp/issues/377)–[#381](https://github.com/Ambiguous-Interactive/NovaSharp/issues/381), [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446)), [`string.format('%p')`](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391), [numeral strings as number arguments](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395), the [5.1 pattern depth limit](https://github.com/Ambiguous-Interactive/NovaSharp/issues/376), [`debug.debug` return-value echo](https://github.com/Ambiguous-Interactive/NovaSharp/issues/448), [call-kind traceback wording](https://github.com/Ambiguous-Interactive/NovaSharp/issues/450), and [formatting error objects before close unwinding](https://github.com/Ambiguous-Interactive/NovaSharp/issues/451).
 1. A1d: measure remaining `LuaValue` copy sites and `in`/`ref` call-site changes;
    retain only demonstrated wins. The 24-byte value layout landed in session 256.
-1. A2: pack instructions and constants into contiguous chunk storage, version the
-   binary format, and prove round-trip and rejection behavior with chunk memory at
-   least 4x smaller plus a measurable branch-heavy dispatch win, then [expose precompiled chunks](https://github.com/Ambiguous-Interactive/NovaSharp/issues/337).
+1. A2: measure and close the remaining branch-heavy dispatch gate for packed
+   instruction and constant storage while keeping the versioned precompiled chunk
+   format and facade API stable ([#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108)).
 1. A3: split plain and instrumented VM loops; move sandbox work to loop edges and
    allocation sites without weakening limits, debugger behavior, or Unity safety;
    keep plain dispatch within about 2x of Lua-CSharp with zero non-debug

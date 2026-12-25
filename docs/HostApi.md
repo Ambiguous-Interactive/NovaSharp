@@ -98,6 +98,37 @@ full GC therefore cannot observe a discarded Lua temporary as still reachable
 through the VM stack. Suspended and finished coroutines release their dead
 slots at suspension or death.
 
+## Precompiled chunks
+
+Hosts can compile a chunk once and load the binary form at startup instead of
+parsing and compiling source each time:
+
+```csharp
+using LuaEngine compiler = LuaEngine.Create();
+LuaChunk chunk = compiler.Compile("return 40 + 2", "mod.lua");
+using (Stream file = File.Create("mod.nsc"))
+{
+    chunk.Dump(file);
+}
+
+byte[] bytes = File.ReadAllBytes("mod.nsc");
+using LuaEngine host = LuaEngine.Create();
+LuaChunk loaded = host.Load(bytes, "mod.lua");
+LuaValue result = loaded.Run();
+```
+
+The format carries its own format version and the resolved Lua compatibility
+version, so loading against another Lua version or corrupted, truncated, or
+foreign data raises `LuaSyntaxException` naming the reason. `Dump` writes to a
+caller-owned stream without closing it. Loading is reflection-free and safe for
+Unity IL2CPP/AOT hosts.
+
+`LuaSandboxOptions.AllowBinaryChunks` defaults to `true`. Setting it to `false`
+denies both `LuaEngine.Load` and Lua `load`/`loadfile` binary chunks with a
+sandbox violation; `LuaSandboxOptions.CreateRestrictive` and
+`LuaEngineOptions.HardSandbox` disable it. Lua's `string.dump` and binary `load`
+continue to work on unrestricted engines.
+
 ## Host capability decisions
 
 The facade-only cutover (session 262) left several legacy host capabilities
@@ -107,18 +138,18 @@ dropped capability has no public API; its implementation stays internal only
 where the runtime or repository tooling still uses it. Nothing is kept as a
 compatibility shim.
 
-| Capability                                                                           | Decision                                                                                                                                                                                                                     | Host route                                                                                                          |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Reflection-based CLR interop (`UserData`, descriptors, converters, proxies)          | Dropped. Reflection does not survive IL2CPP stripping, and per-access reflection is slower than generated dispatch. [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339) removes the unreachable machinery. | `[LuaObject]` generated bindings. Hardwire, the previous code generator, was removed in session 263.                |
-| Standard input, output, and error streams                                            | Adopted in session 263.                                                                                                                                                                                                      | `LuaEngineOptions.StandardInput`, `StandardOutput`, and `StandardError`; see [Standard streams](#standard-streams). |
-| Platform accessor, file system, and environment hooks (`IPlatformAccessor`)          | Dropped.                                                                                                                                                                                                                     | `LuaEngineOptions.Loader` for script files, `Sandbox` and `Modules` to deny `io` and `os` access.                   |
-| Precompiled chunks (`Script.Dump`, binary load)                                      | Adopted after A2 versions the chunk format ([#337](https://github.com/Ambiguous-Interactive/NovaSharp/issues/337)). Exposing today's unversioned format would freeze it.                                                     | Until then, compile source with `LuaEngine.Compile`. Scripts keep `string.dump` and binary `load`.                  |
-| Mod hosting (`ModManager`, `ModContainer`, `mod.json` compatibility helpers)         | Dropped. B3/B4 designs capability-based mod isolation on the facade instead.                                                                                                                                                 | One `LuaEngine` per mod, with `Version`, `Sandbox`, and `Loader` set from the host's own manifest.                  |
-| JSON conversion (`JsonTableConverter`)                                               | Dropped.                                                                                                                                                                                                                     | The Lua `json` module (`LuaCoreModules.Json`), or a host serializer that walks `LuaTable.TryGetNext`.               |
-| REPL helpers (`ReplInterpreter`)                                                     | Dropped.                                                                                                                                                                                                                     | The `nova` CLI.                                                                                                     |
-| Custom module registration (`ModuleRegister.RegisterModuleType`)                     | Dropped.                                                                                                                                                                                                                     | Build module tables with `CreateTable` and `CreateCallback`, or register `[LuaObject]` bindings.                    |
-| Deterministic providers (`DeterministicRandomProvider`, `DeterministicTimeProvider`) | Dropped.                                                                                                                                                                                                                     | Implement `ILuaRandomProvider` and `ILuaTimeProvider` and set `LuaEngineOptions.Random` and `Time`.                 |
-| Debugger internals (`IDebugger`, `DebugService`, watch types)                        | Dropped.                                                                                                                                                                                                                     | `NovaSharpVsCodeDebugServer.Attach(LuaEngine, ...)` and `RemoteDebuggerService.Attach(LuaEngine, ...)`.             |
+| Capability                                                                           | Decision                                                                                                                                                                                                                     | Host route                                                                                                                   |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Reflection-based CLR interop (`UserData`, descriptors, converters, proxies)          | Dropped. Reflection does not survive IL2CPP stripping, and per-access reflection is slower than generated dispatch. [#339](https://github.com/Ambiguous-Interactive/NovaSharp/issues/339) removes the unreachable machinery. | `[LuaObject]` generated bindings. Hardwire, the previous code generator, was removed in session 263.                         |
+| Standard input, output, and error streams                                            | Adopted in session 263.                                                                                                                                                                                                      | `LuaEngineOptions.StandardInput`, `StandardOutput`, and `StandardError`; see [Standard streams](#standard-streams).          |
+| Platform accessor, file system, and environment hooks (`IPlatformAccessor`)          | Dropped.                                                                                                                                                                                                                     | `LuaEngineOptions.Loader` for script files, `Sandbox` and `Modules` to deny `io` and `os` access.                            |
+| Precompiled chunks (`Script.Dump`, binary load)                                      | Adopted with the versioned format ([#337](https://github.com/Ambiguous-Interactive/NovaSharp/issues/337)); rejects mismatched format or Lua versions, corruption, and sandbox binary-chunk denial.                           | `LuaChunk.Dump`, `LuaEngine.Load`, and `LuaSandboxOptions.AllowBinaryChunks`; see [Precompiled chunks](#precompiled-chunks). |
+| Mod hosting (`ModManager`, `ModContainer`, `mod.json` compatibility helpers)         | Dropped. B3/B4 designs capability-based mod isolation on the facade instead.                                                                                                                                                 | One `LuaEngine` per mod, with `Version`, `Sandbox`, and `Loader` set from the host's own manifest.                           |
+| JSON conversion (`JsonTableConverter`)                                               | Dropped.                                                                                                                                                                                                                     | The Lua `json` module (`LuaCoreModules.Json`), or a host serializer that walks `LuaTable.TryGetNext`.                        |
+| REPL helpers (`ReplInterpreter`)                                                     | Dropped.                                                                                                                                                                                                                     | The `nova` CLI.                                                                                                              |
+| Custom module registration (`ModuleRegister.RegisterModuleType`)                     | Dropped.                                                                                                                                                                                                                     | Build module tables with `CreateTable` and `CreateCallback`, or register `[LuaObject]` bindings.                             |
+| Deterministic providers (`DeterministicRandomProvider`, `DeterministicTimeProvider`) | Dropped.                                                                                                                                                                                                                     | Implement `ILuaRandomProvider` and `ILuaTimeProvider` and set `LuaEngineOptions.Random` and `Time`.                          |
+| Debugger internals (`IDebugger`, `DebugService`, watch types)                        | Dropped.                                                                                                                                                                                                                     | `NovaSharpVsCodeDebugServer.Attach(LuaEngine, ...)` and `RemoteDebuggerService.Attach(LuaEngine, ...)`.                      |
 
 ## Standard streams
 

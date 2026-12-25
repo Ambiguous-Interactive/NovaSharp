@@ -15,6 +15,7 @@ namespace NovaSharp
         private int _maxCallStackDepth;
         private long _maxMemoryBytes;
         private int _maxCoroutines;
+        private bool _allowBinaryChunks;
 
         /// <summary>
         /// Initializes unrestricted sandbox options.
@@ -23,6 +24,7 @@ namespace NovaSharp
         {
             _restrictedModules = new HashSet<string>(StringComparer.Ordinal);
             _restrictedFunctions = new HashSet<string>(StringComparer.Ordinal);
+            _allowBinaryChunks = true;
         }
 
         /// <summary>
@@ -40,6 +42,7 @@ namespace NovaSharp
             MaxCallStackDepth = defaults.MaxCallStackDepth;
             MaxMemoryBytes = defaults.MaxMemoryBytes;
             MaxCoroutines = defaults.MaxCoroutines;
+            AllowBinaryChunks = defaults.AllowBinaryChunks;
             foreach (string moduleName in defaults._restrictedModules)
             {
                 _restrictedModules.Add(moduleName);
@@ -94,6 +97,17 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Gets or sets whether scripts and <see cref="LuaEngine.Load(ReadOnlySpan{byte}, string)"/>
+        /// may load precompiled binary chunks. Defaults to <c>true</c>; set to <c>false</c> to
+        /// reject dumped bytecode with a sandbox violation.
+        /// </summary>
+        public bool AllowBinaryChunks
+        {
+            get { return _allowBinaryChunks; }
+            set { _allowBinaryChunks = value; }
+        }
+
+        /// <summary>
         /// Gets whether instruction limiting is enabled.
         /// </summary>
         public bool HasInstructionLimit => MaxInstructions > 0;
@@ -145,6 +159,7 @@ namespace NovaSharp
             {
                 MaxInstructions = maxInstructions,
                 MaxCallStackDepth = maxCallStackDepth,
+                AllowBinaryChunks = false,
             }
                 .RestrictModules("io", "os", "debug")
                 .RestrictFunctions("loadfile", "dofile", "load", "loadstring");
@@ -290,6 +305,7 @@ namespace NovaSharp
                 MaxCallStackDepth = MaxCallStackDepth,
                 MaxMemoryBytes = MaxMemoryBytes,
                 MaxCoroutines = MaxCoroutines,
+                AllowBinaryChunks = AllowBinaryChunks,
             };
 
             foreach (string moduleName in _restrictedModules)

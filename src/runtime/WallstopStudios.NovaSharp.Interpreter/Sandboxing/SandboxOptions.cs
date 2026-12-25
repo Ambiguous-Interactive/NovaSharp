@@ -18,6 +18,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         private int _maxCallStackDepth;
         private long _maxMemoryBytes;
         private int _maxCoroutines;
+        private bool _allowBinaryChunks;
         private HashSet<string> _restrictedModules;
         private HashSet<string> _restrictedFunctions;
 
@@ -29,6 +30,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
             _maxInstructions = 0; // 0 means unlimited
             _maxCallStackDepth = 0; // 0 means unlimited
             _maxCoroutines = 0; // 0 means unlimited
+            _allowBinaryChunks = true;
         }
 
         /// <summary>
@@ -46,6 +48,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
             _maxCallStackDepth = defaults._maxCallStackDepth;
             _maxMemoryBytes = defaults._maxMemoryBytes;
             _maxCoroutines = defaults._maxCoroutines;
+            _allowBinaryChunks = defaults._allowBinaryChunks;
             OnInstructionLimitExceeded = defaults.OnInstructionLimitExceeded;
             OnRecursionLimitExceeded = defaults.OnRecursionLimitExceeded;
             OnMemoryLimitExceeded = defaults.OnMemoryLimitExceeded;
@@ -159,6 +162,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// Gets a value indicating whether coroutine limiting is enabled.
         /// </summary>
         public bool HasCoroutineLimit => _maxCoroutines > 0;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether precompiled binary chunks may be loaded.
+        /// </summary>
+        public bool AllowBinaryChunks
+        {
+            get => _allowBinaryChunks;
+            set => _allowBinaryChunks = value;
+        }
 
         /// <summary>
         /// Gets or sets a callback invoked when the instruction limit is about to be exceeded.
@@ -389,6 +401,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
             {
                 MaxInstructions = maxInstructions,
                 MaxCallStackDepth = maxCallStackDepth,
+                AllowBinaryChunks = false,
             }
                 .RestrictModules("io", "os", "debug")
                 .RestrictFunctions("loadfile", "dofile", "load", "loadstring");

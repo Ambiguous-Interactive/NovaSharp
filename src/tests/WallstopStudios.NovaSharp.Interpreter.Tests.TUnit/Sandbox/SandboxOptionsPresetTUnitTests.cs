@@ -33,6 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
                 .That(sandbox.IsFunctionRestricted("loadstring"))
                 .IsTrue()
                 .ConfigureAwait(false);
+            await Assert.That(sandbox.AllowBinaryChunks).IsFalse().ConfigureAwait(false);
         }
 
         [Test]
@@ -90,6 +91,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
             {
                 MaxInstructions = 1000,
                 MaxCallStackDepth = 50,
+                AllowBinaryChunks = false,
             };
             original.RestrictModules("io", "os");
             original.RestrictFunctions("load");
@@ -103,6 +105,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
             await Assert.That(copy.IsModuleRestricted("io")).IsTrue().ConfigureAwait(false);
             await Assert.That(copy.IsModuleRestricted("os")).IsTrue().ConfigureAwait(false);
             await Assert.That(copy.IsFunctionRestricted("load")).IsTrue().ConfigureAwait(false);
+            await Assert.That(copy.AllowBinaryChunks).IsFalse().ConfigureAwait(false);
             await Assert.That(copy.OnInstructionLimitExceeded).IsNotNull().ConfigureAwait(false);
             await Assert.That(copy.OnRecursionLimitExceeded).IsNotNull().ConfigureAwait(false);
         }

@@ -251,12 +251,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal static SymbolRef ReadBinary(BinaryReader br)
         {
+            SymbolRefType symbolType = (SymbolRefType)br.ReadByte();
+            if (
+                symbolType != SymbolRefType.Local
+                && symbolType != SymbolRefType.UpValue
+                && symbolType != SymbolRefType.Global
+                && symbolType != SymbolRefType.DefaultEnv
+            )
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid symbol type ", (int)symbolType)
+                );
+            }
+
+            int indexValue = br.ReadInt32();
+            string nameValue = br.ReadString();
+            int rawAttributes = br.ReadInt32();
+            if (
+                indexValue < -1
+                || (
+                    indexValue < 0
+                    && (symbolType == SymbolRefType.Local || symbolType == SymbolRefType.UpValue)
+                )
+            )
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid symbol index ", indexValue)
+                );
+            }
+
+            int allowedAttributes =
+                (int)SymbolRefAttributes.Const | (int)SymbolRefAttributes.ToBeClosed;
+            if ((rawAttributes & ~allowedAttributes) != 0)
+            {
+                throw new ArgumentException(
+                    ZString.Concat(
+                        "Invalid NovaSharp chunk: invalid symbol attributes ",
+                        rawAttributes
+                    )
+                );
+            }
+
             SymbolRef that = new()
             {
-                _symbolType = (SymbolRefType)br.ReadByte(),
-                _indexValue = br.ReadInt32(),
-                _nameValue = br.ReadString(),
-                _symbolAttributes = (SymbolRefAttributes)br.ReadInt32(),
+                _symbolType = symbolType,
+                _indexValue = indexValue,
+                _nameValue = nameValue,
+                _symbolAttributes = (SymbolRefAttributes)rawAttributes,
             };
             return that;
         }
@@ -283,10 +324,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             int idx = br.ReadInt32();
 
-            if (idx >= 0)
+            if (idx == -1)
             {
-                _environmentRef = symbolRefs[idx];
+                if (_symbolType == SymbolRefType.Global)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: global symbol requires an environment reference"
+                    );
+                }
+
+                return;
             }
+
+            if (_symbolType != SymbolRefType.Global)
+            {
+                throw new ArgumentException(
+                    "Invalid NovaSharp chunk: non-global symbol has an environment reference"
+                );
+            }
+
+            if (idx < -1 || symbolRefs == null || idx >= symbolRefs.Length)
+            {
+                throw new ArgumentException(
+                    ZString.Concat("Invalid NovaSharp chunk: invalid environment reference ", idx)
+                );
+            }
+
+            SymbolRef environment = symbolRefs[idx];
+            SymbolRefType environmentType = environment._symbolType;
+            if (
+                environmentType != SymbolRefType.Local
+                && environmentType != SymbolRefType.UpValue
+                && environmentType != SymbolRefType.DefaultEnv
+            )
+            {
+                throw new ArgumentException(
+                    ZString.Concat(
+                        "Invalid NovaSharp chunk: invalid environment reference type ",
+                        (int)environmentType
+                    )
+                );
+            }
+
+            _environmentRef = environment;
         }
     }
 }

@@ -53,6 +53,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
                 MaxCallStackDepth = 20,
                 MaxMemoryBytes = 30,
                 MaxCoroutines = 40,
+                AllowBinaryChunks = false,
             };
             original.RestrictModules("os", "os").RestrictFunctions("load", "load");
             IReadOnlyCollection<string> moduleSnapshot = original.RestrictedModules;
@@ -81,6 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Sandbox
             await Assert.That(copy.MaxCallStackDepth).IsEqualTo(20).ConfigureAwait(false);
             await Assert.That(copy.MaxMemoryBytes).IsEqualTo(30L).ConfigureAwait(false);
             await Assert.That(copy.MaxCoroutines).IsEqualTo(40).ConfigureAwait(false);
+            await Assert.That(copy.AllowBinaryChunks).IsFalse().ConfigureAwait(false);
         }
 
         [Test]
