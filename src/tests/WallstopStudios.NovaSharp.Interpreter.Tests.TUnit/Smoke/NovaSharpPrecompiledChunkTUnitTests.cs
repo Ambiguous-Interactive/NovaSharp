@@ -450,6 +450,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 WriteMetaInstruction(writer, 1);
                 WriteBeginFnInstruction(writer, 0);
             });
+            byte[] localCountOutOfRange = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(1);
+                writer.Write(0);
+                WriteMetaInstruction(writer, 1);
+                WriteBeginFnInstruction(writer, int.MaxValue);
+            });
 
             await AssertLoadRejectedAsync(lua, secondInstructionInvalid, "invalid opcode")
                 .ConfigureAwait(false);
@@ -502,6 +510,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 )
                 .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, functionWithoutReturn, "does not end with Ret")
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(lua, localCountOutOfRange, "invalid function local count")
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);

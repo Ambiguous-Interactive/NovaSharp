@@ -19,6 +19,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal sealed partial class Processor
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
+        private const int MaxLoadedLocalCount = 4096;
 
         private struct DeserializedInstruction
         {
@@ -384,7 +385,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 int localCount = pending[i + 1]._instruction.NumVal;
-                if (localCount < 0)
+                if (localCount < 0 || localCount > MaxLoadedLocalCount)
                 {
                     throw new ArgumentException(
                         "Invalid NovaSharp chunk: invalid function local count"
@@ -432,6 +433,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                 "Invalid NovaSharp chunk: missing symbol list entry"
                             );
                         }
+
+                        SymbolRefType symbolType = symbols[symbolIndex].SymbolType;
+                        if (instruction.OpCode == OpCode.Closure)
+                        {
+                            if (
+                                symbolType != SymbolRefType.Local
+                                && symbolType != SymbolRefType.UpValue
+                            )
+                            {
+                                throw new ArgumentException(
+                                    "Invalid NovaSharp chunk: invalid closure capture symbol"
+                                );
+                            }
+                        }
+                        else if (symbolType != SymbolRefType.Local)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: invalid symbol list entry type"
+                            );
+                        }
                     }
                 }
 
@@ -453,25 +474,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         );
                     }
 
-                    for (
-                        int symbolIndex = 0;
-                        symbolIndex < instruction.SymbolList.Length;
-                        symbolIndex++
+                    int captureCount = instruction.SymbolList.Length;
+                    if (
+                        closureUpvalueCounts.TryGetValue(targetIndex, out int existingCount)
+                        && existingCount != captureCount
                     )
                     {
-                        SymbolRefType symbolType = instruction.SymbolList[symbolIndex].SymbolType;
-                        if (
-                            symbolType != SymbolRefType.Local
-                            && symbolType != SymbolRefType.UpValue
-                        )
-                        {
-                            throw new ArgumentException(
-                                "Invalid NovaSharp chunk: invalid closure capture symbol"
-                            );
-                        }
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: inconsistent closure capture count"
+                        );
                     }
 
-                    closureUpvalueCounts[targetIndex] = instruction.SymbolList.Length;
+                    closureUpvalueCounts[targetIndex] = captureCount;
                 }
 
                 if ((usage & (int)InstructionFieldUsage.NumValAsCodeAddressBit) == 0)
@@ -497,6 +511,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (i == 0)
                 {
+                    // Script.Dump only permits root chunks with the single _ENV upvalue (or none);
+                    // nested functions derive their capture counts from their Closure instructions.
                     upvalueCounts[i] = hasUpValues ? 1 : 0;
                 }
                 else if (closureUpvalueCounts.TryGetValue(i, out int upvalueCount))
