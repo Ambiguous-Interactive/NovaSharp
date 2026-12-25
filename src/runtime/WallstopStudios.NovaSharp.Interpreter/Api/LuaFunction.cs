@@ -43,12 +43,10 @@ namespace NovaSharp
             _script.ThrowIfDisposed();
             try
             {
+                arg0.ValidateAfterOwnerChecked(_script);
                 return LuaValue.WrapResult(
                     _script,
-                    _script.CallValuesValidated(
-                        _function,
-                        arg0.ToDynValueAfterOwnerChecked(_script)
-                    )
+                    _script.CallValuesValidated(_function, in arg0)
                 );
             }
             catch (InterpreterException exception)

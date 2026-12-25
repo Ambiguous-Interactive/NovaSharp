@@ -738,7 +738,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void InvokeArgumentViewStack(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             IList<LuaValue> args,
             int offset,
             int count,
@@ -838,7 +838,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void InvokeArgumentViewStack(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             FastStack<LuaValue> args,
             int offset,
             int count,

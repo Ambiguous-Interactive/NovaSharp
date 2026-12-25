@@ -29,7 +29,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         "CA1815:Override equals and operator equals on value types",
         Justification = "Execution contexts are dispatch handles; equality is never used."
     )]
-    internal struct ScriptExecutionContext : IScriptPrivateResource
+    internal readonly struct ScriptExecutionContext : IScriptPrivateResource
     {
         private readonly Processor _processor;
         private readonly CallbackFunction _callback;
@@ -459,7 +459,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <param name="value">The value.</param>
         /// <param name="metamethod">The metamethod name.</param>
         /// <returns>The metamethod, or <see cref="LuaValue.Nil"/> when none is available.</returns>
-        public LuaValue GetMetamethod(LuaValue value, string metamethod)
+        public LuaValue GetMetamethod(in LuaValue value, string metamethod)
         {
             return TryGetMetamethod(value, metamethod, out LuaValue resolvedMetamethod)
                 ? resolvedMetamethod
@@ -476,7 +476,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </param>
         /// <returns><see langword="true"/> when a metamethod was resolved; otherwise, <see langword="false"/>.</returns>
         public bool TryGetMetamethod(
-            LuaValue value,
+            in LuaValue value,
             string metamethod,
             out LuaValue resolvedMetamethod
         )
@@ -1226,7 +1226,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <summary>
         /// Calls a Lua function from a classic-library callback using a span of arguments.
         /// </summary>
-        internal LuaValue CallLibrary(LuaValue func, ReadOnlySpan<LuaValue> args)
+        internal LuaValue CallLibrary(in LuaValue func, ReadOnlySpan<LuaValue> args)
         {
             if (Script.CallableResolvesToLuaFunction(func))
             {

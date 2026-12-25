@@ -2130,15 +2130,16 @@ namespace NovaSharp
         }
 
         /// <summary>
-        /// Validates this value after the target script's facade lifetime was already checked.
+        /// Validates this value for the target script after its facade lifetime was already
+        /// checked, without copying the value.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal LuaValue ToDynValueAfterOwnerChecked(Script ownerScript)
+        internal void ValidateAfterOwnerChecked(Script ownerScript)
         {
             Script intrinsicOwner = this.GetOwnerScript();
             if (intrinsicOwner == null)
             {
-                return this;
+                return;
             }
 
             if (!ReferenceEquals(intrinsicOwner, ownerScript))
@@ -2149,6 +2150,15 @@ namespace NovaSharp
             }
 
             intrinsicOwner.ThrowIfDisposed();
+        }
+
+        /// <summary>
+        /// Validates this value after the target script's facade lifetime was already checked.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal LuaValue ToDynValueAfterOwnerChecked(Script ownerScript)
+        {
+            ValidateAfterOwnerChecked(ownerScript);
             return this;
         }
 

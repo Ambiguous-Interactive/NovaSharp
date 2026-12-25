@@ -368,7 +368,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// string-typed argument validation must pass the execution context.
         /// </summary>
         public LuaValue AsType(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             int argNum,
             string funcName,
             DataType type,
@@ -417,7 +417,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <exception cref="ScriptRuntimeException">Lua 5.3+ raises <c>'__tostring' must return a string</c>;
         /// Lua 5.1 raises <c>'tostring' must return a string to '{0}'</c>.</exception>
         public string AsStringUsingMeta(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             int argNum,
             string funcName
         )

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using System.Runtime.InteropServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
@@ -474,7 +475,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <param name="allowNil">if set to <c>true</c> nil values are allowed.</param>
         /// <returns></returns>
         public LuaValue AsType(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             int argNum,
             string funcName,
             DataType type,
@@ -597,8 +598,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Converts a value to a string with library callback close semantics.
         /// </summary>
         internal static string AsStringUsingMetaLibrary(
-            ScriptExecutionContext executionContext,
-            LuaValue argument,
+            in ScriptExecutionContext executionContext,
+            in LuaValue argument,
             string funcName
         )
         {
@@ -616,8 +617,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// whether Lua 5.2 substituted its null conversion.
         /// </summary>
         internal static string AsStringUsingMetaLibrary(
-            ScriptExecutionContext executionContext,
-            LuaValue argument,
+            in ScriptExecutionContext executionContext,
+            in LuaValue argument,
             string funcName,
             out bool nullConversion
         )
@@ -642,8 +643,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <exception cref="ScriptRuntimeException">Lua 5.3+ raises <c>'__tostring' must return a string</c>;
         /// Lua 5.1 raises <c>'tostring' must return a string to '{0}'</c>.</exception>
         internal static string AsStringUsingMeta(
-            ScriptExecutionContext executionContext,
-            LuaValue argument,
+            in ScriptExecutionContext executionContext,
+            in LuaValue argument,
             string funcName
         )
         {
@@ -657,8 +658,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         private static string AsStringUsingMetaCore(
-            ScriptExecutionContext executionContext,
-            LuaValue argument,
+            in ScriptExecutionContext executionContext,
+            in LuaValue argument,
             string funcName,
             bool libraryCall,
             out bool nullConversion
@@ -670,24 +671,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (argument.Type == DataType.String)
             {
-                Table stringMetatable = executionContext.Script.GetTypeMetatable(DataType.String);
-                if (
-                    stringMetatable == null
-                    || !stringMetatable.TryRawGet(
-                        Metamethods.ToStringMeta,
-                        out LuaValue stringMetaValue
-                    )
-                    || stringMetaValue.IsNil
-                )
+                string plainString = GetPlainStringArgument(in executionContext, argument);
+                if (plainString != null)
                 {
-                    return argument.String;
+                    return plainString;
                 }
             }
 
-            LuaValue stringMeta = executionContext.GetMetamethod(
-                argument,
-                Metamethods.ToStringMeta
-            );
+            LuaValue stringMeta = GetToStringMetamethod(in executionContext, argument);
             if (stringMeta.IsNil)
             {
                 return argument.ToPrintString(version);
@@ -696,33 +687,90 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             LuaValue v = libraryCall
                 ? executionContext.Script.CallLibraryValues(stringMeta, argument)
                 : executionContext.Script.CallValues(stringMeta, argument);
-            v = executionContext.CompleteTailCall(v);
-            v = v.ToScalar();
+            return CompleteToStringMetaResult(
+                in executionContext,
+                version,
+                funcName,
+                v,
+                out nullConversion
+            );
+        }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static LuaValue GetToStringMetamethod(
+            in ScriptExecutionContext executionContext,
+            in LuaValue argument
+        )
+        {
+            return executionContext.GetMetamethod(argument, Metamethods.ToStringMeta);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string CompleteToStringMetaResult(
+            in ScriptExecutionContext executionContext,
+            LuaCompatibilityVersion version,
+            string funcName,
+            LuaValue result,
+            out bool nullConversion
+        )
+        {
+            nullConversion = false;
+            LuaValue v = executionContext.CompleteTailCall(result).ToScalar();
             if (v.Type != DataType.String && v.Type != DataType.Number)
             {
-                LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
-                if (resolved == LuaCompatibilityVersion.Lua52)
-                {
-                    // Lua 5.2 luaL_tolstring substitutes (null) for a non-string
-                    // __tostring result instead of raising an error. The formatter needs
-                    // to know this is not a real string so it can match precision behavior.
-                    nullConversion = true;
-                    return "(null)";
-                }
-
-                if (resolved >= LuaCompatibilityVersion.Lua53)
-                {
-                    throw new ScriptRuntimeException("'__tostring' must return a string");
-                }
-
-                throw new ScriptRuntimeException(
-                    "'tostring' must return a string to '{0}'",
-                    funcName
-                );
+                return HandleNonStringToStringResult(version, funcName, out nullConversion);
             }
 
             return v.ToPrintString(version);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string GetPlainStringArgument(
+            in ScriptExecutionContext executionContext,
+            in LuaValue argument
+        )
+        {
+            Table stringMetatable = executionContext.Script.GetTypeMetatable(DataType.String);
+            if (
+                stringMetatable == null
+                || !stringMetatable.TryRawGet(
+                    Metamethods.ToStringMeta,
+                    out LuaValue stringMetaValue
+                )
+                || stringMetaValue.IsNil
+            )
+            {
+                return argument.String;
+            }
+
+            // A null result means the string metatable defines __tostring; the caller resolves it.
+            return null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string HandleNonStringToStringResult(
+            LuaCompatibilityVersion version,
+            string funcName,
+            out bool nullConversion
+        )
+        {
+            nullConversion = false;
+            LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
+            if (resolved == LuaCompatibilityVersion.Lua52)
+            {
+                // Lua 5.2 luaL_tolstring substitutes (null) for a non-string
+                // __tostring result instead of raising an error. The formatter needs
+                // to know this is not a real string so it can match precision behavior.
+                nullConversion = true;
+                return "(null)";
+            }
+
+            if (resolved >= LuaCompatibilityVersion.Lua53)
+            {
+                throw new ScriptRuntimeException("'__tostring' must return a string");
+            }
+
+            throw new ScriptRuntimeException("'tostring' must return a string to '{0}'", funcName);
         }
 
         /// <summary>
