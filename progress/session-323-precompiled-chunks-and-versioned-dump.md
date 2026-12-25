@@ -73,11 +73,11 @@ cache-disabled `LuaEngine` each operation. Workload: 4,700-byte synthetic
 
 | Operation (`LuaEngine.Create` + compile/load) | Median CPU | Allocated |
 | ---------------------------------------------- | ---------: | --------: |
-| Compile from source                            |   248.7 us | 342,183 B |
-| Load precompiled chunk (`LuaEngine.Load`)      |   171.6 us | 265,571 B |
-| Difference                                     |   **−31%** |  **−22%** |
+| Compile from source                            |   252.8 us | 342,187 B |
+| Load precompiled chunk (`LuaEngine.Load`)      |   173.3 us | 270,027 B |
+| Difference                                     |   **−31%** |  **−21%** |
 
-Engine creation alone measured 37.1 us and 66,513 B median in the same run. The
+Engine creation alone measured 40.6 us and 66,513 B median in the same run. The
 shared host is noisy so timing is directional; allocation is deterministic.
 
 ## Validation
