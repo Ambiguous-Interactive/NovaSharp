@@ -458,6 +458,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 WriteMetaInstruction(writer, 1);
                 WriteBeginFnInstruction(writer, int.MaxValue);
             });
+            byte[] literalWithoutValue = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(2);
+                writer.Write(0);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.Literal);
+                writer.Write("lit");
+                writer.Write(false);
+            });
             byte[] jumpIntoNestedFunction = CreateChunkBytes(writer =>
             {
                 writer.Write(false);
@@ -534,6 +545,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                     lua,
                     jumpIntoNestedFunction,
                     "jump crosses function boundary"
+                )
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    literalWithoutValue,
+                    "Literal instruction requires a value"
                 )
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);

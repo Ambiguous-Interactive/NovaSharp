@@ -404,6 +404,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 int usage = (int)instruction.OpCode.GetFieldUsage();
                 switch (instruction.OpCode)
                 {
+                    case OpCode.Literal:
+                        if (!pending[i]._hasValue)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: Literal instruction requires a value"
+                            );
+                        }
+
+                        break;
                     case OpCode.Local:
                     case OpCode.StoreLcl:
                     case OpCode.ForLoop:
