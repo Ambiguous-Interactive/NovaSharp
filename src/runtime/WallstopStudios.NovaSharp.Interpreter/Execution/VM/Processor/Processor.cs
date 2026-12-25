@@ -193,7 +193,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="function">Function to invoke.</param>
         /// <param name="args">Arguments to pass.</param>
         /// <returns>The return tuple.</returns>
-        public LuaValue Call(LuaValue function, LuaValue[] args)
+        public LuaValue Call(in LuaValue function, LuaValue[] args)
         {
             return CallCore(
                 function,
@@ -391,7 +391,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="function">Function to invoke.</param>
         /// <param name="args">Arguments to pass.</param>
         /// <returns>The return tuple.</returns>
-        public LuaValue Call(LuaValue function, ReadOnlySpan<LuaValue> args)
+        public LuaValue Call(in LuaValue function, ReadOnlySpan<LuaValue> args)
         {
             return CallCore(function, args);
         }
@@ -399,9 +399,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Invokes the specified function with one argument.
         /// </summary>
-        public LuaValue Call(LuaValue function, LuaValue arg)
+        public LuaValue Call(in LuaValue function, in LuaValue arg)
         {
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref arg, 1));
+            CallArguments1 args = new(arg);
+            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 1));
         }
 
         /// <summary>
@@ -491,7 +492,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Invokes a Lua function with two arguments from a standard library callback.
         /// </summary>
-        internal LuaValue CallLibraryFunction(LuaValue function, LuaValue first, LuaValue second)
+        internal LuaValue CallLibraryFunction(
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second
+        )
         {
             CallArguments2 args = new(first, second);
             ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2);
@@ -505,10 +510,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Invokes a Lua function with three arguments from a standard library callback.
         /// </summary>
         internal LuaValue CallLibraryFunction(
-            LuaValue function,
-            LuaValue first,
-            LuaValue second,
-            LuaValue third
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second,
+            in LuaValue third
         )
         {
             CallArguments3 args = new(first, second, third);
@@ -523,11 +528,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Invokes a Lua function with four arguments from a standard library callback.
         /// </summary>
         internal LuaValue CallLibraryFunction(
-            LuaValue function,
-            LuaValue first,
-            LuaValue second,
-            LuaValue third,
-            LuaValue fourth
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second,
+            in LuaValue third,
+            in LuaValue fourth
         )
         {
             CallArguments4 args = new(first, second, third, fourth);

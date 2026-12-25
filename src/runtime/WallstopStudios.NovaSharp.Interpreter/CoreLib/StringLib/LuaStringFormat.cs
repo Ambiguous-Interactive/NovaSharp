@@ -69,7 +69,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Formats the arguments of a <c>string.format</c> call.
         /// </summary>
         internal static LuaValue Format(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -132,7 +132,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         private static int AppendConversion(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex,
             string format,
@@ -492,7 +492,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double CheckNumber(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex
         )
@@ -502,7 +502,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static long CheckInteger(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex
         )
@@ -519,7 +519,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static long CheckSignedInteger(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex,
             LuaCompatibilityVersion version
@@ -550,7 +550,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ulong CheckUnsignedInteger(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex,
             LuaCompatibilityVersion version
@@ -1140,7 +1140,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         private static void AppendStringConversion(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex,
             string format,
@@ -1211,35 +1211,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         private static string ToFormatString(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex,
             in FormatSpec spec,
             LuaCompatibilityVersion version
         )
         {
-            LuaValue argument = args[argIndex];
             if (version < LuaCompatibilityVersion.Lua52)
             {
-                // Lua 5.1 takes strings and numbers only (luaL_checklstring).
-                if (argument.Type == DataType.String)
-                {
-                    return argument.String;
-                }
-
-                if (argument.Type == DataType.Number)
-                {
-                    return argument.ToPrintString(version);
-                }
-
-                return args.AsType(
-                    executionContext,
-                    argIndex,
-                    FunctionName,
-                    DataType.String
-                ).String;
+                return ToLegacyFormatString(in executionContext, args, argIndex, version);
             }
 
+            LuaValue argument = args[argIndex];
             // Lua 5.2+ converts through luaL_tolstring, which honors __tostring. Plain strings
             // skip it unless the string metatable defines one; AsStringUsingMetaLibrary applies
             // that same check before converting.
@@ -1260,13 +1244,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return converted;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ToLegacyFormatString(
+            in ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args,
+            int argIndex,
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaValue argument = args[argIndex];
+            // Lua 5.1 takes strings and numbers only (luaL_checklstring).
+            if (argument.Type == DataType.String)
+            {
+                return argument.String;
+            }
+
+            if (argument.Type == DataType.Number)
+            {
+                return argument.ToPrintString(version);
+            }
+
+            return args.AsType(executionContext, argIndex, FunctionName, DataType.String).String;
+        }
+
         /// <summary>
         /// Appends the <c>%q</c> form: a quoted string on every version, and from Lua 5.3 also
         /// number, nil, and boolean literals (<c>addliteral</c>).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AppendLiteral(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argIndex,
             LuaCompatibilityVersion version,

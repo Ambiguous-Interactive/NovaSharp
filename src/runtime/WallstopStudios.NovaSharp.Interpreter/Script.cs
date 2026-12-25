@@ -2810,7 +2810,11 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// through a VM frame so protected calls and continuations complete before the result is
         /// consumed.
         /// </summary>
-        internal LuaValue CallLibraryCallback(LuaValue function, LuaValue first, LuaValue second)
+        internal LuaValue CallLibraryCallback(
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second
+        )
         {
             ValidateLibraryCallbackOwnership(function, first, second);
             if (function.Type == DataType.Function)
@@ -2832,10 +2836,10 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// consumed.
         /// </summary>
         internal LuaValue CallLibraryCallback(
-            LuaValue function,
-            LuaValue first,
-            LuaValue second,
-            LuaValue third
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second,
+            in LuaValue third
         )
         {
             ValidateLibraryCallbackOwnership(function, first, second, third);
@@ -2854,9 +2858,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ValidateLibraryCallbackOwnership(
-            LuaValue function,
-            LuaValue first,
-            LuaValue second
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second
         )
         {
             this.CheckScriptOwnership(function);
@@ -2866,10 +2870,10 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ValidateLibraryCallbackOwnership(
-            LuaValue function,
-            LuaValue first,
-            LuaValue second,
-            LuaValue third
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second,
+            in LuaValue third
         )
         {
             this.CheckScriptOwnership(function);
@@ -2962,7 +2966,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// Calls a function from a classic-library callback. Errors from the call stay inside the
         /// running Lua callback chain, so coroutine close handlers remain deferred.
         /// </summary>
-        internal LuaValue CallLibraryValues(LuaValue function)
+        internal LuaValue CallLibraryValues(in LuaValue function)
         {
             if (!CallableResolvesToLuaFunction(function))
             {
@@ -2983,7 +2987,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <param name="resolvedMetamethod">Resolved metamethod, or nil when absent.</param>
         /// <returns><see langword="true"/> when the metamethod exists.</returns>
         internal bool TryGetMetamethod(
-            LuaValue value,
+            in LuaValue value,
             string metamethod,
             out LuaValue resolvedMetamethod
         )
@@ -2994,24 +2998,25 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Determines whether a value resolves to a Lua function through its <c>__call</c> chain.
         /// </summary>
-        internal bool CallableResolvesToLuaFunction(LuaValue function)
+        internal bool CallableResolvesToLuaFunction(in LuaValue function)
         {
             // Match CallChainedNonFunction: at most nine non-direct __call links.
+            LuaValue candidate = function;
             for (int links = 0; links < 9; links++)
             {
-                if (function.Type == DataType.Function)
+                if (candidate.Type == DataType.Function)
                 {
                     return true;
                 }
 
-                if (function.Type == DataType.ClrFunction)
+                if (candidate.Type == DataType.ClrFunction)
                 {
                     return false;
                 }
 
                 if (
                     !_mainProcessor.TryGetMetamethod(
-                        function,
+                        candidate,
                         Metamethods.Call,
                         out LuaValue metamethod
                     )
@@ -3022,16 +3027,16 @@ namespace WallstopStudios.NovaSharp.Interpreter
                     return false;
                 }
 
-                function = metamethod;
+                candidate = metamethod;
             }
 
-            return function.Type == DataType.Function;
+            return candidate.Type == DataType.Function;
         }
 
         /// <summary>
         /// Calls a one-argument function from a classic-library callback.
         /// </summary>
-        internal LuaValue CallLibraryValues(LuaValue function, LuaValue arg)
+        internal LuaValue CallLibraryValues(in LuaValue function, in LuaValue arg)
         {
             if (function.Type != DataType.Function)
             {
@@ -3045,7 +3050,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private LuaValue CallLibraryValuesNonLuaFunction(LuaValue function, LuaValue arg)
+        private LuaValue CallLibraryValuesNonLuaFunction(in LuaValue function, in LuaValue arg)
         {
             if (!CallableResolvesToLuaFunction(function))
             {
@@ -3061,7 +3066,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Calls a function with a span of arguments from a classic-library callback.
         /// </summary>
-        internal LuaValue CallLibraryValues(LuaValue function, ReadOnlySpan<LuaValue> args)
+        internal LuaValue CallLibraryValues(in LuaValue function, ReadOnlySpan<LuaValue> args)
         {
             if (!CallableResolvesToLuaFunction(function))
             {
@@ -3077,7 +3082,11 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Calls a two-argument function from a classic-library callback.
         /// </summary>
-        internal LuaValue CallLibraryValues(LuaValue function, LuaValue arg1, LuaValue arg2)
+        internal LuaValue CallLibraryValues(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2
+        )
         {
             if (!CallableResolvesToLuaFunction(function))
             {
@@ -3094,10 +3103,10 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// Calls a three-argument function from a classic-library callback.
         /// </summary>
         internal LuaValue CallLibraryValues(
-            LuaValue function,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3
         )
         {
             if (!CallableResolvesToLuaFunction(function))
@@ -3119,7 +3128,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// The return value(s) of the function call.
         /// </returns>
         /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
-        internal LuaValue CallValues(LuaValue function)
+        internal LuaValue CallValues(in LuaValue function)
         {
             this.CheckScriptOwnership(function);
             return CallValuesValidated(function);
@@ -3128,7 +3137,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Calls a function whose ownership was already validated by the facade.
         /// </summary>
-        internal LuaValue CallValuesValidated(LuaValue function)
+        internal LuaValue CallValuesValidated(in LuaValue function)
         {
             if (function.Type == DataType.Function)
             {
@@ -3147,7 +3156,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// The return value(s) of the function call.
         /// </returns>
         /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
-        internal LuaValue CallValues(LuaValue function, LuaValue arg)
+        internal LuaValue CallValues(in LuaValue function, in LuaValue arg)
         {
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(arg);
@@ -3157,7 +3166,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Calls a one-argument function whose ownership was already validated by the facade.
         /// </summary>
-        internal LuaValue CallValuesValidated(LuaValue function, LuaValue arg)
+        internal LuaValue CallValuesValidated(in LuaValue function, in LuaValue arg)
         {
             if (function.Type != DataType.Function)
             {
@@ -3399,7 +3408,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// The return value(s) of the function call.
         /// </returns>
         /// <exception cref="ScriptRuntimeException">Thrown if function is not callable.</exception>
-        internal LuaValue CallValues(LuaValue function, ReadOnlySpan<LuaValue> args)
+        internal LuaValue CallValues(in LuaValue function, ReadOnlySpan<LuaValue> args)
         {
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(args);
@@ -3409,7 +3418,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Calls a function with contiguous arguments whose ownership was already validated by the facade.
         /// </summary>
-        internal LuaValue CallValuesValidated(LuaValue function, ReadOnlySpan<LuaValue> args)
+        internal LuaValue CallValuesValidated(in LuaValue function, ReadOnlySpan<LuaValue> args)
         {
             if (function.Type == DataType.Function)
             {
@@ -3421,14 +3430,16 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue CallValuesValidatedNonLuaFunction(
-            LuaValue function,
+            in LuaValue function,
             ReadOnlySpan<LuaValue> args
         )
         {
+            LuaValue candidate = function;
+            ReadOnlySpan<LuaValue> currentArgs = args;
             int maxloops = 10;
             bool isFirstCallMetamethodResolution = true;
 
-            while (function.Type != DataType.Function && function.Type != DataType.ClrFunction)
+            while (candidate.Type != DataType.Function && candidate.Type != DataType.ClrFunction)
             {
                 if (maxloops <= 0)
                 {
@@ -3437,7 +3448,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
 
                 if (
                     !_mainProcessor.TryGetMetamethod(
-                        function,
+                        candidate,
                         Metamethods.Call,
                         out LuaValue metafunction
                     )
@@ -3445,15 +3456,15 @@ namespace WallstopStudios.NovaSharp.Interpreter
                     || !CanCallMetamethod(metafunction)
                 )
                 {
-                    throw ScriptRuntimeException.AttemptToCallNonFunc(function.Type);
+                    throw ScriptRuntimeException.AttemptToCallNonFunc(candidate.Type);
                 }
 
                 if (
                     isFirstCallMetamethodResolution
                     && TryCallDirectMetamethod(
                         metafunction,
-                        function,
-                        args,
+                        candidate,
+                        currentArgs,
                         out LuaValue directResult
                     )
                 )
@@ -3461,26 +3472,26 @@ namespace WallstopStudios.NovaSharp.Interpreter
                     return directResult;
                 }
 
-                LuaValue[] metaargs = CreateCallMetamethodArguments(function, args);
-                function = metafunction;
-                args = metaargs;
+                LuaValue[] metaargs = CreateCallMetamethodArguments(candidate, currentArgs);
+                candidate = metafunction;
+                currentArgs = metaargs;
                 isFirstCallMetamethodResolution = false;
                 maxloops--;
             }
 
-            if (function.Type == DataType.ClrFunction)
+            if (candidate.Type == DataType.ClrFunction)
             {
                 ReleaseDeferredValueStackSlots();
-                if (function.Callback.HasArgumentViewCallback)
+                if (candidate.Callback.HasArgumentViewCallback)
                 {
-                    return function.Callback.InvokeArgumentViewSpan(this, args);
+                    return candidate.Callback.InvokeArgumentViewSpan(this, currentArgs);
                 }
 
-                ScriptExecutionContext context = CreateDynamicExecutionContext(function.Callback);
-                return function.Callback.InvokeLegacySpan(context, args);
+                ScriptExecutionContext context = CreateDynamicExecutionContext(candidate.Callback);
+                return candidate.Callback.InvokeLegacySpan(context, currentArgs);
             }
 
-            return _mainProcessor.Call(function, args);
+            return _mainProcessor.Call(candidate, currentArgs);
         }
 
         /// <summary>
@@ -3762,7 +3773,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private LuaValue CallNonLuaFunction(LuaValue function)
+        private LuaValue CallNonLuaFunction(in LuaValue function)
         {
             if (function.Type == DataType.ClrFunction)
             {
@@ -3781,7 +3792,7 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private LuaValue CallNonLuaFunction(LuaValue function, LuaValue arg)
+        private LuaValue CallNonLuaFunction(in LuaValue function, in LuaValue arg)
         {
             if (function.Type == DataType.ClrFunction)
             {

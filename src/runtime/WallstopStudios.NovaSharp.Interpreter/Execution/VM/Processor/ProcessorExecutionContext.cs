@@ -197,7 +197,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Attempts to resolve the metamethod for the given value, probing userdata descriptors first.
         /// </summary>
         internal bool TryGetMetamethod(
-            LuaValue value,
+            in LuaValue value,
             string metamethod,
             out LuaValue resolvedMetamethod
         )
@@ -225,7 +225,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Resolves the metamethod for the given value, or returns <see cref="LuaValue.Nil"/> when
         /// none is available.
         /// </summary>
-        internal LuaValue GetMetamethod(LuaValue value, string metamethod)
+        internal LuaValue GetMetamethod(in LuaValue value, string metamethod)
         {
             return TryGetMetamethod(value, metamethod, out LuaValue resolvedMetamethod)
                 ? resolvedMetamethod
@@ -237,7 +237,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TryGetMetamethodRaw(
-            LuaValue value,
+            in LuaValue value,
             string metamethod,
             out LuaValue resolvedMetamethod
         )

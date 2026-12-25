@@ -356,7 +356,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (lt.Type != DataType.Function && lt.Type != DataType.ClrFunction && lt.IsNotNil())
             {
-                _ = args.AsType(1, "sort", DataType.Function);
+                ValidateSortComparator(args);
             }
 
             if (length <= 1)
@@ -367,34 +367,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             int end = (int)length;
             if (indexed)
             {
-                TableSequence sequence = new(executionContext, processor, vlist, raw: false);
                 if (
                     !TrySortPlainNumberSnapshot(
-                        executionContext,
+                        in executionContext,
                         processor,
-                        vlist,
-                        lt,
-                        end,
-                        in sequence
+                        in vlist,
+                        in lt,
+                        end
                     )
                 )
                 {
-                    new IndexedTableSort(executionContext, in sequence, lt).Sort(1, end, 0);
+                    TableSequence sequence = new(executionContext, processor, vlist, raw: false);
+                    new IndexedTableSort(in lt).Sort(in sequence, 1, end, 0);
                 }
             }
             else
             {
-                SortLegacy(executionContext, vlist, lt, end);
+                SortLegacy(in executionContext, in vlist, in lt, end);
             }
 
             return LuaValue.Void;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ValidateSortComparator(in CallbackArgumentsView args)
+        {
+            _ = args.AsType(1, "sort", DataType.Function);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void SortLegacy(
-            ScriptExecutionContext executionContext,
-            LuaValue vlist,
-            LuaValue comparator,
+            in ScriptExecutionContext executionContext,
+            in LuaValue vlist,
+            in LuaValue comparator,
             int end
         )
         {
@@ -436,12 +441,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// identical to the live path, while avoiding a table lookup per comparison.
         /// </summary>
         private static bool TrySortPlainNumberSnapshot(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             Processor processor,
-            LuaValue vlist,
-            LuaValue comparator,
-            int end,
-            in TableSequence sequence
+            in LuaValue vlist,
+            in LuaValue comparator,
+            int end
         )
         {
             if (
@@ -470,11 +474,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     values[i] = value;
                 }
 
-                new IndexedTableSort(executionContext, in sequence, comparator, values).Sort(
-                    1,
-                    end,
-                    0
-                );
+                TableSequence sequence = new(executionContext, processor, vlist, raw: false);
+                new IndexedTableSort(comparator, values).Sort(in sequence, 1, end, 0);
 
                 for (int i = 0; i < end; i++)
                 {
@@ -710,7 +711,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue CheckTableSequence(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int position,
             string function,
@@ -786,6 +787,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 _chargeInstruction = processor.HasActiveSandboxInstructionBudget;
             }
 
+            /// <summary>
+            /// Gets the owning script for ordering metamethod callbacks.
+            /// </summary>
+            public Script Script => _context.Script;
+
+            /// <summary>
+            /// Compares two values using the script's built-in ordering or <c>__lt</c> metamethod.
+            /// </summary>
+            public bool CompareLibraryLessThan(in LuaValue left, in LuaValue right)
+            {
+                return _context.CompareLibraryLessThan(left, right);
+            }
+
             public LuaValue Get(long index)
             {
                 if (!_raw && (_chargeInstruction || _table == null || _table.MetaTable != null))
@@ -803,7 +817,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     : _table.GetValue(LuaValue.NewInteger(index));
             }
 
-            public void Set(long index, LuaValue value)
+            public void Set(long index, in LuaValue value)
             {
                 if (!_raw && (_chargeInstruction || _table == null || _table.MetaTable != null))
                 {
@@ -844,7 +858,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return TableIndexAccess.Get(executionContext, processor, target, key);
         }
 
-        private static void SetTableIntegerIndex(Table list, long index, LuaValue value)
+        private static void SetTableIntegerIndex(Table list, long index, in LuaValue value)
         {
             if (index >= int.MinValue && index <= int.MaxValue)
             {
@@ -857,8 +871,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static long GetLibrarySequenceLength(
-            ScriptExecutionContext executionContext,
-            LuaValue tableValue,
+            in ScriptExecutionContext executionContext,
+            in LuaValue tableValue,
             LuaCompatibilityVersion version
         )
         {

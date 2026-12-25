@@ -17,40 +17,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         // same partition sequence so equal-value ordering still matches the live path.
         private readonly struct IndexedTableSort
         {
-            private readonly ScriptExecutionContext _context;
-            private readonly TableSequence _sequence;
             private readonly LuaValue _comparator;
             private readonly LuaValue[] _buffer;
 
-            public IndexedTableSort(
-                ScriptExecutionContext context,
-                in TableSequence sequence,
-                LuaValue comparator
-            )
-                : this(context, in sequence, comparator, buffer: null) { }
+            public IndexedTableSort(in LuaValue comparator)
+                : this(comparator, buffer: null) { }
 
-            public IndexedTableSort(
-                ScriptExecutionContext context,
-                in TableSequence sequence,
-                LuaValue comparator,
-                LuaValue[] buffer
-            )
+            public IndexedTableSort(in LuaValue comparator, LuaValue[] buffer)
             {
-                _context = context;
-                _sequence = sequence;
                 _comparator = comparator;
                 _buffer = buffer;
             }
 
-            public void Sort(int lower, int upper, uint pivotSeed)
+            public void Sort(in TableSequence sequence, int lower, int upper, uint pivotSeed)
             {
                 while (lower < upper)
                 {
-                    LuaValue lowValue = Get(lower);
-                    LuaValue highValue = Get(upper);
-                    if (Less(highValue, lowValue))
+                    LuaValue lowValue = Get(in sequence, lower);
+                    LuaValue highValue = Get(in sequence, upper);
+                    if (Less(in sequence, highValue, lowValue))
                     {
-                        Swap(lower, lowValue, upper, highValue);
+                        Swap(in sequence, lower, lowValue, upper, highValue);
                     }
 
                     int width = upper - lower;
@@ -60,18 +47,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     }
 
                     int middle = ChoosePivot(lower, upper, pivotSeed);
-                    LuaValue middleValue = Get(middle);
-                    lowValue = Get(lower);
-                    if (Less(middleValue, lowValue))
+                    LuaValue middleValue = Get(in sequence, middle);
+                    lowValue = Get(in sequence, lower);
+                    if (Less(in sequence, middleValue, lowValue))
                     {
-                        Swap(middle, middleValue, lower, lowValue);
+                        Swap(in sequence, middle, middleValue, lower, lowValue);
                     }
                     else
                     {
-                        highValue = Get(upper);
-                        if (Less(highValue, middleValue))
+                        highValue = Get(in sequence, upper);
+                        if (Less(in sequence, highValue, middleValue))
                         {
-                            Swap(middle, middleValue, upper, highValue);
+                            Swap(in sequence, middle, middleValue, upper, highValue);
                         }
                     }
 
@@ -80,9 +67,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         return;
                     }
 
-                    LuaValue pivot = Get(middle);
-                    Swap(middle, pivot, upper - 1, Get(upper - 1));
-                    int partition = Partition(lower, upper, pivot);
+                    LuaValue pivot = Get(in sequence, middle);
+                    Swap(in sequence, middle, pivot, upper - 1, Get(in sequence, upper - 1));
+                    int partition = Partition(in sequence, lower, upper, pivot);
 
                     // Recurse into the smaller interval and iterate over the larger one.
                     int leftWidth = partition - lower;
@@ -90,13 +77,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     int smallerWidth;
                     if (leftWidth < rightWidth)
                     {
-                        Sort(lower, partition - 1, pivotSeed);
+                        Sort(in sequence, lower, partition - 1, pivotSeed);
                         lower = partition + 1;
                         smallerWidth = leftWidth;
                     }
                     else
                     {
-                        Sort(partition + 1, upper, pivotSeed);
+                        Sort(in sequence, partition + 1, upper, pivotSeed);
                         upper = partition - 1;
                         smallerWidth = rightWidth;
                     }
@@ -123,74 +110,83 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return lower + quarter + (int)(mixedSeed % (uint)(quarter * 2));
             }
 
-            private int Partition(int lower, int upper, LuaValue pivot)
+            private int Partition(
+                in TableSequence sequence,
+                int lower,
+                int upper,
+                in LuaValue pivot
+            )
             {
                 int left = lower;
                 int right = upper - 1;
                 while (true)
                 {
-                    LuaValue leftValue = Get(++left);
-                    while (Less(leftValue, pivot))
+                    LuaValue leftValue = Get(in sequence, ++left);
+                    while (Less(in sequence, leftValue, pivot))
                     {
                         if (left == upper - 1)
                         {
                             throw new ScriptRuntimeException("invalid order function for sorting");
                         }
 
-                        leftValue = Get(++left);
+                        leftValue = Get(in sequence, ++left);
                     }
 
-                    LuaValue rightValue = Get(--right);
-                    while (Less(pivot, rightValue))
+                    LuaValue rightValue = Get(in sequence, --right);
+                    while (Less(in sequence, pivot, rightValue))
                     {
                         if (right < left)
                         {
                             throw new ScriptRuntimeException("invalid order function for sorting");
                         }
 
-                        rightValue = Get(--right);
+                        rightValue = Get(in sequence, --right);
                     }
 
                     if (right < left)
                     {
-                        Swap(upper - 1, pivot, left, leftValue);
+                        Swap(in sequence, upper - 1, pivot, left, leftValue);
                         return left;
                     }
 
-                    Swap(left, leftValue, right, rightValue);
+                    Swap(in sequence, left, leftValue, right, rightValue);
                 }
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            private bool Less(LuaValue left, LuaValue right)
+            private bool Less(in TableSequence sequence, in LuaValue left, in LuaValue right)
             {
                 if (_comparator.IsNil)
                 {
-                    return _context.CompareLibraryLessThan(left, right);
+                    return sequence.CompareLibraryLessThan(left, right);
                 }
 
-                return CompareWithComparator(left, right);
+                return CompareWithComparator(in sequence, left, right);
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
-            private bool CompareWithComparator(LuaValue left, LuaValue right)
+            private bool CompareWithComparator(
+                in TableSequence sequence,
+                in LuaValue left,
+                in LuaValue right
+            )
             {
-                return _context
+                return sequence
                     .Script.CallLibraryCallback(_comparator, left, right)
                     .ToScalar()
                     .CastToBool();
             }
 
-            private LuaValue Get(int index)
+            private LuaValue Get(in TableSequence sequence, int index)
             {
-                return _buffer == null ? _sequence.Get(index) : _buffer[index - 1];
+                return _buffer == null ? sequence.Get(index) : _buffer[index - 1];
             }
 
-            private void Set(int index, LuaValue value)
+            private void Set(in TableSequence sequence, int index, in LuaValue value)
             {
                 if (_buffer == null)
                 {
-                    _sequence.Set(index, value);
+                    sequence.Set(index, value);
                 }
                 else
                 {
@@ -198,10 +194,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
             }
 
-            private void Swap(int first, LuaValue firstValue, int second, LuaValue secondValue)
+            private void Swap(
+                in TableSequence sequence,
+                int first,
+                in LuaValue firstValue,
+                int second,
+                in LuaValue secondValue
+            )
             {
-                Set(first, secondValue);
-                Set(second, firstValue);
+                Set(in sequence, first, secondValue);
+                Set(in sequence, second, firstValue);
             }
         }
     }

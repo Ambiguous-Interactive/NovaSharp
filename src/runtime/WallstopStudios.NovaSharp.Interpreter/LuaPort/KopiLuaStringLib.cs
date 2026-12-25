@@ -1252,15 +1252,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         private static void AppendValue(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             MatchState ms,
             ref Utf16ValueStringBuilder builder,
             CharPtr s,
             CharPtr e,
-            LuaValue replacement
+            in LuaValue replacement
         )
         {
-            LuaValue value;
             if (replacement.Type == DataType.Function || replacement.Type == DataType.ClrFunction)
             {
                 int n = PushCaptures(ms, s, e, 0);
@@ -1268,30 +1267,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     replacement,
                     ms.context.results.AsSpan(0, n)
                 );
-                if (result.Type == DataType.YieldRequest)
-                {
-                    throw ScriptRuntimeException.CannotYield();
-                }
-
-                value = result.ToScalar();
-            }
-            else if (replacement.Type == DataType.Table)
-            {
-                LuaValue key = GetCaptureValue(ms, 0, s, e);
-                value = executionContext.HasProcessor
-                    ? TableIndexAccess.GetStrict(
-                        executionContext,
-                        executionContext.ActiveProcessor,
-                        replacement,
-                        key
-                    )
-                    : replacement.Table.GetValue(key);
-            }
-            else
-            {
+                AppendReplacementResult(ref builder, ms.context.version, result, s, e);
                 return;
             }
 
+            if (replacement.Type == DataType.Table)
+            {
+                AppendTableValue(in executionContext, ms, ref builder, s, e, replacement);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AppendTableValue(
+            in ScriptExecutionContext executionContext,
+            MatchState ms,
+            ref Utf16ValueStringBuilder builder,
+            CharPtr s,
+            CharPtr e,
+            in LuaValue replacement
+        )
+        {
+            LuaValue key = GetCaptureValue(ms, 0, s, e);
+            LuaValue value = executionContext.HasProcessor
+                ? TableIndexAccess.GetStrict(
+                    executionContext,
+                    executionContext.ActiveProcessor,
+                    replacement,
+                    key
+                )
+                : replacement.Table.GetValue(key);
+            AppendReplacementResult(ref builder, ms.context.version, value, s, e);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AppendReplacementResult(
+            ref Utf16ValueStringBuilder builder,
+            LuaCompatibilityVersion version,
+            LuaValue result,
+            CharPtr s,
+            CharPtr e
+        )
+        {
+            if (result.Type == DataType.YieldRequest)
+            {
+                throw ScriptRuntimeException.CannotYield();
+            }
+
+            LuaValue value = result.ToScalar();
             if (!value.CastToBool())
             { /* nil or false? */
                 AppendSlice(ref builder, s, e - s); /* keep original text */
@@ -1308,7 +1330,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
             if (value.Type == DataType.Number)
             {
-                builder.Append(value.CastToString(ms.context.version));
+                builder.Append(value.CastToString(version));
             }
             else
             {
@@ -1351,7 +1373,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static GSubArguments ParseGSubArguments(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

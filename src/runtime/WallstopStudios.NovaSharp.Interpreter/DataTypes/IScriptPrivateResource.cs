@@ -156,7 +156,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public static void CheckScriptOwnership(
             this IScriptPrivateResource containingResource,
-            LuaValue value
+            in LuaValue value
         )
         {
             if (value.Type == DataType.Tuple)
