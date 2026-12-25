@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798182820114,
+  "lastUpdate": 1798197463402,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -16510,6 +16510,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 117.869,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6df395ec98cb69ece3b09fd7a1116c0e1e7c1514",
+          "message": "feat: expose versioned precompiled chunks through the facade (#337) (#493)\n\n## Summary\n\n- Add the versioned precompiled-chunk facade: `LuaChunk.Dump(Stream)`\nand `LuaEngine.Load(ReadOnlySpan<byte>, string)`; the header now records\nthe resolved Lua compatibility version (format 0x154).\n- Reject wrong format/Lua versions, truncation, structural corruption,\ninvalid string lengths, and trailing facade bytes with\n`LuaSyntaxException` naming the reason. `Processor.Undump` validates\nmetadata/jump bounds, opcodes, symbols/symbol lists, literals, booleans,\nand string-map references before atomically appending bytecode or\nregistering sources.\n- Add `LuaSandboxOptions.AllowBinaryChunks` (default `true`, disabled by\n`CreateRestrictive`/`HardSandbox`) and check it before decoding or\nparsing on host and Lua binary-load paths.\n- Validate function metadata ranges/BeginFn pairing, exclusive-end jump\nbounds, required symbol operands, and frame-local/upvalue indices; check\nsandbox denial before copying the facade span.\n- Update `PublicAPI.Unshipped.txt`, `NovaSharpFacade.PublicAPI.txt`,\n`docs/HostApi.md`, `docs/UnityIntegration.md`, `docs/Performance.md`,\n`docs/security/sandbox-threat-model.md`, and `PLAN.md`; record cold-load\nmeasurements (compile 248.7 us / 342,183 B vs load 171.6 us / 265,571 B;\n−31% CPU, −22% allocation on the shared devcontainer).\n- Add all-version facade tests and a Lua fixture\n(`BinDumpPreservesLoopsAndTableLiterals.lua`) verified against reference\nLua 5.1–5.5.\n\nCloses #337.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — passed (0 warnings, 0 errors).\n- `./scripts/test/quick.sh --no-build` — 16,370 passed, 0 failed, 0\nskipped.\n- Focused: `NovaSharpPrecompiledChunk` (15), `BinaryDump` (118),\n`ProcessorBinaryDump` (61), `LimitedPlatformStdIo` (137), `ScriptLoad`\n(733), `SandboxOptions` (19), `PublicFacadeExportsExpectedCoreSurface`.\n- Full Lua fixture comparisons (2,626 snippets): Lua 5.1 1,152 match / 0\nmismatch / 170 both-error; 5.2 951 / 0 / 131; 5.3 1,142 / 0 / 245; 5.5\n1,325 / 0 / 267; Lua 5.4 local 5.4.4 reproduces only the two known\ndevcontainer reference artifacts\n(`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`,\n`ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`).\nBoth-error ratchet 0 new/changed/missing.\n- `bash scripts/packaging/build-unity-package.sh` — passed; unchanged\nfour-DLL runtime payload.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,076\nsnippets; `python3 tools/test_lua_fixture_metadata.py` — passed.\n- `python3 scripts/benchmarks/instruction-deltas.py --self-test`,\n`count-instructions.py --self-test`, `ab-arms.py --self-test` — passed.\nInstruction-count delta gate N/A: no VM dispatch/opcode hot path\nchanged.\n- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown\nformatting/links/Liquid, documentation/naming/spelling audits, branding,\nnamespace alignment, VM hot-path allocation lint, suppressions, test\ninfrastructure lint, skill index).\n- Independent adversarial sub-agent review completed with APPROVE after\ntwo rounds.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (solution build with\nanalyzers, 0 warnings/errors)\n- [x] `./scripts/test/quick.sh --no-build` (full TUnit suite)\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/HostApi.md`,\n`docs/UnityIntegration.md`, `docs/Performance.md`,\n`docs/security/sandbox-threat-model.md`, `PLAN.md`).\n- [x] Updated `scripts/README.md` and subfolder README when\nadding/modifying helper scripts (no script changes).\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green, or any failing/pending check is named with current\ndiagnosis (awaiting CI on this PR).\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran.",
+          "timestamp": "2026-12-25T03:12:23-08:00",
+          "tree_id": "363347fab4f33be644bd132d723813b4c24c0a1c",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/6df395ec98cb69ece3b09fd7a1116c0e1e7c1514"
+        },
+        "date": 1798197462846,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 114.608,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 119.844,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 129.313,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 129.986,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 139.829,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 141.19,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 148.146,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 159.254,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 168.065,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 164.16,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 174.464,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 174.138,
             "unit": "ns",
             "extra": ""
           }
