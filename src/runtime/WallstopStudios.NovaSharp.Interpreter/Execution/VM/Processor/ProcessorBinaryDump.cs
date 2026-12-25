@@ -19,7 +19,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     internal sealed partial class Processor
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
-        private const int MaxLoadedLocalCount = 4096;
 
         private struct DeserializedInstruction
         {
@@ -365,6 +364,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             for (int i = 0; i < count; i++)
             {
                 Instruction instruction = pending[i]._instruction;
+                if (instruction.OpCode == OpCode.BeginFn)
+                {
+                    if (i == 0 || pending[i - 1]._instruction.OpCode != OpCode.Meta)
+                    {
+                        throw new ArgumentException(
+                            "Invalid NovaSharp chunk: BeginFn without preceding Meta"
+                        );
+                    }
+
+                    continue;
+                }
+
                 if (instruction.OpCode != OpCode.Meta)
                 {
                     continue;
@@ -384,8 +395,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     );
                 }
 
-                int localCount = pending[i + 1]._instruction.NumVal;
-                if (localCount < 0 || localCount > MaxLoadedLocalCount)
+                Instruction beginFn = pending[i + 1]._instruction;
+                int localCount = beginFn.NumVal;
+                if (
+                    localCount < 0
+                    || beginFn.SymbolList == null
+                    || localCount != beginFn.SymbolList.Length
+                )
                 {
                     throw new ArgumentException(
                         "Invalid NovaSharp chunk: invalid function local count"
@@ -576,7 +592,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 int owner = activeFunctions[activeFunctions.Count - 1];
                 instructionOwners[i] = owner;
                 Instruction instruction = pending[i]._instruction;
-                ValidateSymbol(instruction.Symbol, localCounts[owner], upvalueCounts[owner]);
+                int ownerLocalCount = localCounts[owner];
+                switch (instruction.OpCode)
+                {
+                    case OpCode.Clean:
+                    case OpCode.Enter:
+                    case OpCode.Exit:
+                        ValidateInclusiveLocalRange(
+                            instruction.NumVal,
+                            instruction.NumVal2,
+                            ownerLocalCount
+                        );
+                        break;
+                    case OpCode.Leave:
+                        ValidateExclusiveEndLocalRange(
+                            instruction.NumVal,
+                            instruction.NumVal2,
+                            ownerLocalCount
+                        );
+                        break;
+                    case OpCode.ForLoop:
+                        if (
+                            instruction.NumVal2 >= 0
+                            && (
+                                instruction.Symbol == null
+                                || instruction.NumVal2 < instruction.Symbol.IndexValue
+                                || instruction.NumVal2 >= ownerLocalCount
+                            )
+                        )
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: invalid local range"
+                            );
+                        }
+
+                        break;
+                }
+
+                ValidateSymbol(instruction.Symbol, ownerLocalCount, upvalueCounts[owner]);
                 if (instruction.SymbolList != null)
                 {
                     for (
@@ -656,6 +709,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ? "Invalid NovaSharp chunk: invalid local symbol"
                         : "Invalid NovaSharp chunk: invalid upvalue symbol"
                 );
+            }
+        }
+
+        private static void ValidateInclusiveLocalRange(int first, int last, int localCount)
+        {
+            if (first < 0 || last < first || last >= localCount)
+            {
+                throw new ArgumentException("Invalid NovaSharp chunk: invalid local range");
+            }
+        }
+
+        private static void ValidateExclusiveEndLocalRange(int first, int end, int localCount)
+        {
+            if (first < 0 || end < first || end > localCount)
+            {
+                throw new ArgumentException("Invalid NovaSharp chunk: invalid local range");
             }
         }
 

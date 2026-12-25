@@ -438,7 +438,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 writer.Write(1);
                 writer.Write(-1);
                 WriteMetaInstruction(writer, 2);
-                WriteBeginFnInstruction(writer, 1);
+                WriteBeginFnInstruction(writer, 0);
                 writer.Write((byte)OpCode.Local);
                 writer.Write(0);
             });
@@ -482,6 +482,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 writer.Write((byte)OpCode.Jump);
                 writer.Write(5);
                 WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 0);
+                writer.Write((byte)OpCode.Ret);
+                writer.Write(0);
+            });
+            byte[] extraBeginFn = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(3);
+                writer.Write(0);
+                WriteMetaInstruction(writer, 3);
+                WriteBeginFnInstruction(writer, 0);
                 WriteBeginFnInstruction(writer, 0);
                 writer.Write((byte)OpCode.Ret);
                 writer.Write(0);
@@ -552,6 +563,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                     literalWithoutValue,
                     "Literal instruction requires a value"
                 )
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(lua, extraBeginFn, "BeginFn without preceding Meta")
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
