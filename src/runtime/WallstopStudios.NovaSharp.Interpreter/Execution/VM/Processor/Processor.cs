@@ -488,17 +488,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 7));
         }
 
+        /// <summary>
+        /// Invokes a Lua function with two arguments from a standard library callback.
+        /// </summary>
+        internal LuaValue CallLibraryFunction(LuaValue function, LuaValue first, LuaValue second)
+        {
+            CallArguments2 args = new(first, second);
+            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2);
+            using (ActiveProcessor.EnterLibraryCallBoundary())
+            {
+                return CallCore(function, span, reuseInstructionBudget: true);
+            }
+        }
+
+        /// <summary>
+        /// Invokes a Lua function with three arguments from a standard library callback.
+        /// </summary>
+        internal LuaValue CallLibraryFunction(
+            LuaValue function,
+            LuaValue first,
+            LuaValue second,
+            LuaValue third
+        )
+        {
+            CallArguments3 args = new(first, second, third);
+            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3);
+            using (ActiveProcessor.EnterLibraryCallBoundary())
+            {
+                return CallCore(function, span, reuseInstructionBudget: true);
+            }
+        }
+
+        /// <summary>
+        /// Invokes a Lua function with four arguments from a standard library callback.
+        /// </summary>
         internal LuaValue CallLibraryFunction(
             LuaValue function,
             LuaValue first,
             LuaValue second,
             LuaValue third,
-            LuaValue fourth,
-            int count
+            LuaValue fourth
         )
         {
             CallArguments4 args = new(first, second, third, fourth);
-            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, count);
+            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4);
             using (ActiveProcessor.EnterLibraryCallBoundary())
             {
                 return CallCore(function, span, reuseInstructionBudget: true);

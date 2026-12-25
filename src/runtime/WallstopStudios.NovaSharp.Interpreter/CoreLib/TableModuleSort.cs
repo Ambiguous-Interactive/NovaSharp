@@ -4,6 +4,7 @@
 
 namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
@@ -23,14 +24,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             public IndexedTableSort(
                 ScriptExecutionContext context,
-                TableSequence sequence,
+                in TableSequence sequence,
                 LuaValue comparator
             )
-                : this(context, sequence, comparator, buffer: null) { }
+                : this(context, in sequence, comparator, buffer: null) { }
 
             public IndexedTableSort(
                 ScriptExecutionContext context,
-                TableSequence sequence,
+                in TableSequence sequence,
                 LuaValue comparator,
                 LuaValue[] buffer
             )
@@ -160,14 +161,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             private bool Less(LuaValue left, LuaValue right)
             {
-                return _comparator.IsNil
-                    ? _context.CompareLibraryLessThan(left, right)
-                    : _context
-                        .Script.CallLibraryCallback(_comparator, left, right)
-                        .ToScalar()
-                        .CastToBool();
+                if (_comparator.IsNil)
+                {
+                    return _context.CompareLibraryLessThan(left, right);
+                }
+
+                return CompareWithComparator(left, right);
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private bool CompareWithComparator(LuaValue left, LuaValue right)
+            {
+                return _context
+                    .Script.CallLibraryCallback(_comparator, left, right)
+                    .ToScalar()
+                    .CastToBool();
             }
 
             private LuaValue Get(int index)

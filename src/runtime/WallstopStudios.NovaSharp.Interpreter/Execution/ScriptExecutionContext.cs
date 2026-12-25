@@ -574,7 +574,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// <summary>
         /// Applies Lua's less-than operation in a synchronous standard library callback.
         /// </summary>
-        internal bool CompareLibraryLessThan(LuaValue left, LuaValue right)
+        internal bool CompareLibraryLessThan(in LuaValue left, in LuaValue right)
         {
             if (
                 Processor.TryCompareBuiltInLessThan(

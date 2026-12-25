@@ -1241,20 +1241,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             }
 
             // Lua 5.2+ converts through luaL_tolstring, which honors __tostring. Plain strings
-            // skip it unless the string metatable defines one.
-            if (argument.Type == DataType.String)
-            {
-                Table stringMetatable = executionContext.Script.GetTypeMetatable(DataType.String);
-                if (
-                    stringMetatable == null
-                    || !stringMetatable.TryRawGet(Metamethods.ToStringMeta, out LuaValue meta)
-                    || !meta.IsNotNil()
-                )
-                {
-                    return argument.String;
-                }
-            }
-
+            // skip it unless the string metatable defines one; AsStringUsingMetaLibrary applies
+            // that same check before converting.
             string converted = CallbackArguments.AsStringUsingMetaLibrary(
                 executionContext,
                 argument,
