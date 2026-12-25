@@ -33,10 +33,13 @@ dependency changed.
 - Added all-version fixture
   `CompilerDispatchFoldingTUnitTests/FrameCacheLocalAndCallTransitionMatchesAcrossDispatchModes.lua`
   and C# test `FrameCacheLocalAndCallTransitionMatchesAcrossDispatchModes`
-  covering local reads/writes across calls, tail calls, metamethod pushes,
-  coroutine yield/resume, error unwinding, and host callback re-entry across
-  plain, sandbox-instrumented, and debugger dispatch modes. Reference Lua
-  5.1–5.5 prints and returns `11|21|10|5|3|2|6|12|20|20|10|true|22`.
+  covering local reads/writes across calls, real tail calls, upvalue stores,
+  `__call`, generic-for iterators, metamethod pushes, coroutine yield/resume,
+  error unwinding, Lua 5.4+ `__close` handlers, and host callback re-entry
+  across plain, sandbox-instrumented, and debugger dispatch modes. Reference Lua
+  5.1–5.5 prints and returns
+  `11|18|3|10|5|3|11|60|2|6|12|20|20|10|true|22`, with `|4` appended on
+  5.4/5.5; the host probe appends `|123`.
 
 ## Deterministic instruction counts
 

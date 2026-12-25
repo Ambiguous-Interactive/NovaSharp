@@ -1,6 +1,10 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
+host_frame_probe_inner = function(value)
+    return value + 1
+end
+
 local log = {}
 local function push(value)
     log[#log + 1] = tostring(value)

@@ -1049,7 +1049,8 @@ return add(2, 3)"
             List<string> plainOutput = new();
             plain.Options.DebugPrint = plainOutput.Add;
             plain.Globals["host_frame_probe"] = LuaValue.NewCallback(
-                (_, args) => LuaValue.FromInteger(args[0].AsInteger() + 1)
+                (context, args) =>
+                    context.Call(plain.Globals.Get("host_frame_probe_inner"), args[0])
             );
             LuaValue plainResult = fixtures.RunFixture(plain);
 
@@ -1058,7 +1059,8 @@ return add(2, 3)"
             instrumented.Options.DebugPrint = instrumentedOutput.Add;
             instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
             instrumented.Globals["host_frame_probe"] = LuaValue.NewCallback(
-                (_, args) => LuaValue.FromInteger(args[0].AsInteger() + 1)
+                (context, args) =>
+                    context.Call(instrumented.Globals.Get("host_frame_probe_inner"), args[0])
             );
             LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
 
@@ -1067,7 +1069,11 @@ return add(2, 3)"
             debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
             debuggerInstrumented.AttachDebugger(new SteppingDebugger());
             debuggerInstrumented.Globals["host_frame_probe"] = LuaValue.NewCallback(
-                (_, args) => LuaValue.FromInteger(args[0].AsInteger() + 1)
+                (context, args) =>
+                    context.Call(
+                        debuggerInstrumented.Globals.Get("host_frame_probe_inner"),
+                        args[0]
+                    )
             );
             LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
 
