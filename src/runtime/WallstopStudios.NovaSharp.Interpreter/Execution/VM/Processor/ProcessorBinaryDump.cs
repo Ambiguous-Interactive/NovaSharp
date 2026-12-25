@@ -404,17 +404,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 switch (instruction.OpCode)
                 {
                     case OpCode.Local:
-                    case OpCode.UpValue:
                     case OpCode.StoreLcl:
-                    case OpCode.StoreUpv:
                     case OpCode.ForLoop:
-                        if (instruction.Symbol == null)
-                        {
-                            throw new ArgumentException(
-                                "Invalid NovaSharp chunk: missing symbol operand"
-                            );
-                        }
-
+                        ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                        break;
+                    case OpCode.UpValue:
+                    case OpCode.StoreUpv:
+                        ValidateRequiredSymbol(instruction, SymbolRefType.UpValue);
                         break;
                 }
 
@@ -455,6 +451,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         throw new ArgumentException(
                             "Invalid NovaSharp chunk: closure target is not a function entry"
                         );
+                    }
+
+                    for (
+                        int symbolIndex = 0;
+                        symbolIndex < instruction.SymbolList.Length;
+                        symbolIndex++
+                    )
+                    {
+                        SymbolRefType symbolType = instruction.SymbolList[symbolIndex].SymbolType;
+                        if (
+                            symbolType != SymbolRefType.Local
+                            && symbolType != SymbolRefType.UpValue
+                        )
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: invalid closure capture symbol"
+                            );
+                        }
                     }
 
                     closureUpvalueCounts[targetIndex] = instruction.SymbolList.Length;
@@ -551,6 +565,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         );
                     }
                 }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (metaEnds[i] < 0)
+                {
+                    continue;
+                }
+
+                int endIndex = metaEnds[i];
+                if (pending[endIndex]._instruction.OpCode != OpCode.Ret)
+                {
+                    throw new ArgumentException(
+                        "Invalid NovaSharp chunk: function does not end with Ret"
+                    );
+                }
+            }
+        }
+
+        private static void ValidateRequiredSymbol(
+            Instruction instruction,
+            SymbolRefType expectedType
+        )
+        {
+            SymbolRef symbol = instruction.Symbol;
+            if (symbol == null)
+            {
+                throw new ArgumentException("Invalid NovaSharp chunk: missing symbol operand");
+            }
+
+            if (symbol.SymbolType != expectedType)
+            {
+                throw new ArgumentException(
+                    expectedType == SymbolRefType.Local
+                        ? "Invalid NovaSharp chunk: invalid local symbol"
+                        : "Invalid NovaSharp chunk: invalid upvalue symbol"
+                );
             }
         }
 

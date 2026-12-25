@@ -53,6 +53,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
         }
 
         [Test]
+        public async Task LoadRoundTripsNestedFunctionWithMultipleUpvalues()
+        {
+            using LuaEngine producer = LuaEngine.Create();
+            LuaChunk chunk = producer.Compile(
+                "local a, b = 2, 3; return function() return a + b end",
+                "capturing_chunk"
+            );
+            using MemoryStream stream = new();
+            chunk.Dump(stream);
+
+            using LuaEngine consumer = LuaEngine.Create();
+            LuaChunk loaded = consumer.Load(stream.ToArray(), "loaded_captures");
+            LuaFunction function = loaded.Run().AsFunction();
+            LuaValue result = consumer.Call(function);
+
+            await Assert.That(result.AsInteger()).IsEqualTo(5).ConfigureAwait(false);
+        }
+
+        [Test]
         public async Task LoadHonorsChunkNameInRuntimeErrors()
         {
             using LuaEngine producer = LuaEngine.Create();
@@ -403,6 +422,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 writer.Write((byte)OpCode.UpValue);
                 writer.Write(0);
             });
+            byte[] localInstructionWithGlobalSymbol = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(2);
+                writer.Write(2);
+                writer.Write((byte)SymbolRefType.Global);
+                writer.Write(-1);
+                writer.Write("g");
+                writer.Write(0);
+                writer.Write((byte)SymbolRefType.Local);
+                writer.Write(0);
+                writer.Write("env");
+                writer.Write(0);
+                writer.Write(1);
+                writer.Write(-1);
+                WriteMetaInstruction(writer, 2);
+                WriteBeginFnInstruction(writer, 1);
+                writer.Write((byte)OpCode.Local);
+                writer.Write(0);
+            });
+            byte[] functionWithoutReturn = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(1);
+                writer.Write(0);
+                WriteMetaInstruction(writer, 1);
+                WriteBeginFnInstruction(writer, 0);
+            });
 
             await AssertLoadRejectedAsync(lua, secondInstructionInvalid, "invalid opcode")
                 .ConfigureAwait(false);
@@ -447,6 +494,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             await AssertLoadRejectedAsync(lua, localIndexOutOfFrame, "invalid local index")
                 .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, upvalueIndexOutOfFrame, "invalid upvalue index")
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    localInstructionWithGlobalSymbol,
+                    "invalid local symbol"
+                )
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(lua, functionWithoutReturn, "does not end with Ret")
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);

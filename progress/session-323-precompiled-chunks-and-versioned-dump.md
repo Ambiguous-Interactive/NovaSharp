@@ -28,14 +28,15 @@ VM dispatch path, or Unity payload dependency changed.
 - **Atomic, validated deserialization.** `Processor.Undump` parses symbols and
   instructions into temporary buffers before appending bytecode or registering a
   source, so a failed load leaves the engine reusable and does not pollute the
-  chunk stream. It validates metadata ranges and begin-function pairing,
-  jump-target bounds/overflow (including the exclusive end), opcodes, declared
-  symbol operands, local/upvalue indices against each function frame,
-  symbol types/attributes/environment references, symbol lists, literal types,
-  number subtypes, canonical booleans, and string-map references; the facade path
-  also rejects trailing bytes after a chunk. `BinDumpBinaryReader` bounds raw
-  string decoding by the stream and rejects overflowing or non-canonical length
-  prefixes instead of trusting a corrupt header.
+  chunk stream. It validates metadata ranges/terminators and begin-function
+  pairing, jump-target bounds/overflow (including the exclusive end), opcodes,
+  required symbol operands/types, local/upvalue indices against each function
+  frame, symbol types/attributes/environment references, closure capture symbols,
+  symbol lists, literal types, number subtypes, canonical booleans, and
+  string-map references; the facade path also rejects trailing bytes after a
+  chunk. `BinDumpBinaryReader` bounds raw string decoding by the stream and
+  rejects overflowing or non-canonical length prefixes instead of trusting a
+  corrupt header.
 - **Facade API.** `LuaChunk.Dump(Stream)` serializes a compiled chunk without
   closing the caller's stream; `LuaEngine.Load(ReadOnlySpan<byte>, string)` loads
   a precompiled chunk with optional debugger-facing chunk name and returns a
@@ -50,8 +51,9 @@ VM dispatch path, or Unity payload dependency changed.
   (including sequential loads and re-dump) across Lua 5.1–5.5, destination
   validation, format/Lua version rejection, trailing bytes, truncation,
   structural corruption and second-instruction atomicity, empty/source-text
-  rejection (including exclusive-end jumps and frame-bound local/upvalue
-  indices), chunk-name error reporting, sandbox denial (custom option,
+  rejection (including exclusive-end jumps, frame-bound local/upvalue indices,
+  symbol/environment typing, and missing function returns), nested multi-upvalue
+  round-trip, chunk-name error reporting, sandbox denial (custom option,
   restrictive presets, Lua 5.1 `loadstring`, malformed data) and engine reuse,
   plus a Lua fixture
   `BinaryDumpTUnitTests/BinDumpPreservesLoopsAndTableLiterals.lua` verified
@@ -81,8 +83,8 @@ shared host is noisy so timing is directional; allocation is deterministic.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --no-build` — 16,370 passed, 0 failed, 0 skipped.
-- Focused suites passed: `NovaSharpPrecompiledChunk` (15), `BinaryDump` (118),
+- `./scripts/test/quick.sh --no-build` — 16,371 passed, 0 failed, 0 skipped.
+- Focused suites passed: `NovaSharpPrecompiledChunk` (16), `BinaryDump` (118),
   `ProcessorBinaryDump` (61), `LimitedPlatformStdIo` (137), `ScriptLoad` (733),
   `SandboxOptions` (19), and `PublicFacadeExportsExpectedCoreSurface`.
 - Full Lua fixture comparisons after adding the fixture (2,626 total):
