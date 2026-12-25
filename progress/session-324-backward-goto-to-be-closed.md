@@ -32,9 +32,11 @@ changed.
   redeclared locals remain tracked for normal scope exit; deactivated slots are
   skipped by the later close pass. Captured closers and locals are cleared to
   fresh slots on every backward jump, matching reference capture identity.
-- **Precompiled chunks.** Loading validates that `Clean` symbol-list entries are
-  locals inside the instruction's `Clean` range, preserving the validated-chunk
-  invariant while allowing the new compiler output to round-trip.
+- **Precompiled chunks.** The format version bumps to `0x155` so chunks from the
+  previous `Clean` semantics are rejected rather than misexecuted. Loading
+  validates that `Clean` symbol-list entries are locals inside the instruction's
+  `Clean` range, preserving the validated-chunk invariant while allowing the new
+  compiler output to round-trip.
 - **Coverage.** Extended
   `GotoTUnitTests/BackwardGotoClosesToBeClosedLocals.lua` to interleave body
   and close events, exercise two closers in one scope, prove fresh captures of
@@ -53,6 +55,7 @@ changed.
 - `./scripts/test/quick.sh --no-build` — 16,374 passed, 0 failed, 0 skipped.
 - Focused suites: `GotoTUnitTests` (64), `ByteCodeTUnitTests` (133),
   `ProcessorResourceManagementTUnitTests` (5), `CloseAttributeTUnitTests` (14),
+  `BinaryDumpTUnitTests` (118), `ProcessorBinaryDumpTUnitTests` (61), and
   `NovaSharpPrecompiledChunkTUnitTests` (18) — all passed.
 - Full Lua fixture comparisons after updating the fixture (2,626 total):
   - Lua 5.1 — 1,152 match / 0 mismatch / 170 both-error; ratchet passed.

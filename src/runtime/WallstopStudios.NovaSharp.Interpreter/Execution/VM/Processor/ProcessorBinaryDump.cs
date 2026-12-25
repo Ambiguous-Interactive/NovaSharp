@@ -36,8 +36,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// - 0x153: Table-constructor batches encode pending positional stack depth in TblInitN
         ///   and batch size in TblInitI
         /// - 0x154: Chunk header records the resolved Lua compatibility version
+        /// - 0x155: Clean instructions carry the to-be-closed locals declared after the label
         /// </summary>
-        private const int DumpChunkVersion = 0x154;
+        private const int DumpChunkVersion = 0x155;
 
         /// <summary>
         /// Determines whether the provided stream contains a NovaSharp chunk header.

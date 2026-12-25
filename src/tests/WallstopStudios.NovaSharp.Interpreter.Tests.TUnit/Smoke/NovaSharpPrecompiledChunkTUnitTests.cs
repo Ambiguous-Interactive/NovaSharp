@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     internal sealed class NovaSharpPrecompiledChunkTUnitTests
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
-        private const int DumpChunkVersion = 0x154;
+        private const int DumpChunkVersion = 0x155;
 
         [Test]
         [AllLuaVersions]
