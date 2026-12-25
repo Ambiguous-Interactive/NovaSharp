@@ -530,46 +530,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Emits the <c>Clean</c> instructions at a label, which clear the slots of the locals the
-        /// label precedes and of nested blocks, so a backward <c>goto</c> re-enters them with fresh
-        /// variables (Lua 5.4 manual, section 3.3.4). To-be-closed slots are skipped because their
-        /// pending values have not been closed: the redeclaration closes each one, which is later
-        /// and in a different order than reference Lua closes them at the <c>goto</c> (#322).
-        /// Nothing is emitted when there is nothing to clear.
+        /// Emits a <c>Clean</c> instruction at a label that closes the to-be-closed locals
+        /// declared after the label and clears the slots of the locals the label precedes and of
+        /// nested blocks, so a backward <c>goto</c> re-enters them with fresh variables (Lua 5.4
+        /// manual, §3.3.4). The block's to-be-closed slots after the label stay registered so the
+        /// redeclared locals remain closed on normal scope exit. Nothing is emitted when there is
+        /// nothing to clear.
         /// </summary>
         /// <param name="runtimeScopeBlock">The block declaring the label.</param>
         /// <param name="localsBeforeLabel">How many of the block's own locals precede the label.</param>
         public void EmitClean(RuntimeScopeBlock runtimeScopeBlock, int localsBeforeLabel)
         {
             int first = runtimeScopeBlock.From + localsBeforeLabel;
+            int last = runtimeScopeBlock.ToInclusive;
 
-            // ToBeClosed lists the block's own to-be-closed locals in declaration order, which is
-            // also slot order.
-            foreach (SymbolRef closer in runtimeScopeBlock.ToBeClosed)
-            {
-                if (closer.IndexValue >= first)
-                {
-                    EmitCleanRange(first, closer.IndexValue - 1);
-                    first = closer.IndexValue + 1;
-                }
-            }
-
-            EmitCleanRange(first, runtimeScopeBlock.ToInclusive);
-        }
-
-        private void EmitCleanRange(int first, int lastInclusive)
-        {
-            if (first > lastInclusive)
+            if (first > last)
             {
                 return;
             }
 
-            AppendInstruction(
-                OpCode.Clean,
-                numVal: first,
-                numVal2: lastInclusive,
-                symbolList: Array.Empty<SymbolRef>()
-            );
+            // ToBeClosed lists the block's own to-be-closed locals in declaration order, which is
+            // also slot order. The VM closes the listed slots in reverse order at the jump.
+            SymbolRef[] toBeClosed = runtimeScopeBlock.ToBeClosed;
+            SymbolRef[] closers = Array.Empty<SymbolRef>();
+            if (toBeClosed != null && toBeClosed.Length > 0)
+            {
+                int count = 0;
+                for (int i = 0; i < toBeClosed.Length; i++)
+                {
+                    if (toBeClosed[i].IndexValue >= first)
+                    {
+                        count++;
+                    }
+                }
+
+                if (count == toBeClosed.Length)
+                {
+                    closers = toBeClosed;
+                }
+                else if (count > 0)
+                {
+                    closers = new SymbolRef[count];
+                    int target = 0;
+                    for (int i = 0; i < toBeClosed.Length; i++)
+                    {
+                        if (toBeClosed[i].IndexValue >= first)
+                        {
+                            closers[target++] = toBeClosed[i];
+                        }
+                    }
+                }
+            }
+
+            AppendInstruction(OpCode.Clean, numVal: first, numVal2: last, symbolList: closers);
         }
 
         /// <summary>

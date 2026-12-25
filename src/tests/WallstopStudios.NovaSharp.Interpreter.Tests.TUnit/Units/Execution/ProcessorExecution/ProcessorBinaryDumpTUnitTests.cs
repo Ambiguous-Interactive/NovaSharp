@@ -16,8 +16,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
 
-        // Version 0x154: Lua compatibility version header; 0x153 table-constructor batches; 0x152 fused loop instructions (ForLoop; IterCall and IterLoop)
-        private const int DumpChunkVersion = 0x154;
+        // Version 0x155: Clean instructions carry to-be-closed locals after the label;
+        // 0x154 Lua compatibility version header; 0x153 table-constructor batches;
+        // 0x152 fused loop instructions (ForLoop; IterCall and IterLoop)
+        private const int DumpChunkVersion = 0x155;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]

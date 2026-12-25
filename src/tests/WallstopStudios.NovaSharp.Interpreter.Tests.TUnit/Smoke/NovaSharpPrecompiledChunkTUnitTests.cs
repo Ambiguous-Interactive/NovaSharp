@@ -15,7 +15,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     internal sealed class NovaSharpPrecompiledChunkTUnitTests
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
-        private const int DumpChunkVersion = 0x154;
+        private const int DumpChunkVersion = 0x155;
 
         [Test]
         [AllLuaVersions]
@@ -69,6 +69,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             LuaValue result = consumer.Call(function);
 
             await Assert.That(result.AsInteger()).IsEqualTo(5).ConfigureAwait(false);
+        }
+
+        [Test]
+        [LuaVersionsFrom(LuaCompatibilityVersion.Lua54)]
+        public async Task DumpAndLoadRoundTripsBackwardGotoCloseLabels(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaEngineOptions options = new LuaEngineOptions
+            {
+                Version = LuaVersionData.ToFacadeVersion(version),
+            };
+            const string source = """
+                local log = {}
+                local n = 0
+                do
+                  ::again::
+                  n = n + 1
+                  local a <close> = setmetatable({}, {
+                    __close = function() log[#log + 1] = 'a' .. n end,
+                  })
+                  local b <close> = setmetatable({}, {
+                    __close = function() log[#log + 1] = 'b' .. n end,
+                  })
+                  if n < 2 then goto again end
+                end
+                return table.concat(log, ',')
+                """;
+            using LuaEngine producer = LuaEngine.Create(options);
+            LuaChunk chunk = producer.Compile(source, "goto_close_chunk");
+            using MemoryStream stream = new();
+            chunk.Dump(stream);
+
+            using LuaEngine consumer = LuaEngine.Create(options);
+            LuaChunk loaded = consumer.Load(stream.ToArray(), "loaded_goto_close");
+            LuaValue result = loaded.Run();
+
+            await Assert.That(result.AsString()).IsEqualTo("b1,a1,b2,a2").ConfigureAwait(false);
         }
 
         [Test]
@@ -497,6 +535,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 writer.Write((byte)OpCode.Ret);
                 writer.Write(0);
             });
+            byte[] cleanSymbolOutsideRange = CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(3);
+                writer.Write(1);
+                writer.Write((byte)SymbolRefType.Local);
+                writer.Write(1);
+                writer.Write("closed");
+                writer.Write((int)SymbolRefAttributes.ToBeClosed);
+                writer.Write(-1);
+                WriteMetaInstruction(writer, 3);
+                writer.Write((byte)OpCode.BeginFn);
+                writer.Write(2);
+                writer.Write(-1);
+                writer.Write(2);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write((byte)OpCode.Clean);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(1);
+                writer.Write(0);
+                writer.Write((byte)OpCode.Ret);
+                writer.Write(0);
+            });
 
             await AssertLoadRejectedAsync(lua, secondInstructionInvalid, "invalid opcode")
                 .ConfigureAwait(false);
@@ -565,6 +628,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 )
                 .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, extraBeginFn, "BeginFn without preceding Meta")
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    cleanSymbolOutsideRange,
+                    "Clean symbol outside local range"
+                )
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);

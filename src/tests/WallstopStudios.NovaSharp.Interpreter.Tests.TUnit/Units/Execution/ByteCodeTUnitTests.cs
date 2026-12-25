@@ -464,24 +464,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         // Arguments: block From, To, ToInclusive; locals declared before the label; slots of the
-        // block's to-be-closed locals; the cleared slot ranges.
+        // block's to-be-closed locals; the cleaned slot range; closers carried by the Clean.
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(0, 2, 4, 1, "", "1-4")]
-        [global::TUnit.Core.Arguments(3, -1, 5, 0, "", "3-5")]
-        [global::TUnit.Core.Arguments(0, 2, 4, 1, "2", "1-1,3-4")]
-        [global::TUnit.Core.Arguments(0, 2, 4, 0, "1", "0-0,2-4")]
-        [global::TUnit.Core.Arguments(0, 2, 4, 1, "0", "1-4")]
-        [global::TUnit.Core.Arguments(0, 3, 5, 1, "2,3", "1-1,4-5")]
-        [global::TUnit.Core.Arguments(0, 3, 3, 1, "0,1,2,3", "")]
-        [global::TUnit.Core.Arguments(0, 2, 2, 3, "", "")]
-        [global::TUnit.Core.Arguments(3, -1, -1, 0, "", "")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "", "1-4", "")]
+        [global::TUnit.Core.Arguments(3, -1, 5, 0, "", "3-5", "")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "2", "1-4", "2")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 0, "1", "0-4", "1")]
+        [global::TUnit.Core.Arguments(0, 2, 4, 1, "0", "1-4", "")]
+        [global::TUnit.Core.Arguments(0, 3, 5, 1, "2,3", "1-5", "2,3")]
+        [global::TUnit.Core.Arguments(0, 3, 3, 1, "0,1,2,3", "1-3", "1,2,3")]
+        [global::TUnit.Core.Arguments(0, 2, 2, 3, "", "", "")]
+        [global::TUnit.Core.Arguments(3, -1, -1, 0, "", "", "")]
         public async Task EmitCleanClearsTheSlotsTheLabelPrecedes(
             int from,
             int to,
             int toInclusive,
             int localsBeforeLabel,
             string toBeClosedSlots,
-            string expectedRanges
+            string expectedRange,
+            string expectedClosers
         )
         {
             ArgumentNullException.ThrowIfNull(toBeClosedSlots);
@@ -492,7 +493,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             )
             {
                 closers.Add(
-                    SymbolRef.Local("closed", int.Parse(slot, CultureInfo.InvariantCulture))
+                    SymbolRef.Local(
+                        "closed",
+                        int.Parse(slot, CultureInfo.InvariantCulture),
+                        SymbolRefAttributes.ToBeClosed
+                    )
                 );
             }
 
@@ -506,22 +511,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             byteCode.EmitClean(scope, localsBeforeLabel);
 
-            List<string> ranges = new();
-            foreach (Instruction instruction in byteCode.Code)
+            if (expectedRange.Length == 0)
             {
-                await Assert.That(instruction.OpCode).IsEqualTo(OpCode.Clean).ConfigureAwait(false);
-                await Assert.That(instruction.SymbolList.Length).IsEqualTo(0).ConfigureAwait(false);
-                ranges.Add(
+                await Assert.That(byteCode.Code.Count).IsEqualTo(0).ConfigureAwait(false);
+                return;
+            }
+
+            await Assert.That(byteCode.Code.Count).IsEqualTo(1).ConfigureAwait(false);
+            Instruction instruction = byteCode.Code[0];
+            await Assert.That(instruction.OpCode).IsEqualTo(OpCode.Clean).ConfigureAwait(false);
+            await Assert
+                .That(
                     string.Create(
                         CultureInfo.InvariantCulture,
                         $"{instruction.NumVal}-{instruction.NumVal2}"
                     )
-                );
+                )
+                .IsEqualTo(expectedRange)
+                .ConfigureAwait(false);
+
+            List<string> carried = new();
+            foreach (SymbolRef symbol in instruction.SymbolList)
+            {
+                carried.Add(symbol.IndexValue.ToString(CultureInfo.InvariantCulture));
             }
 
             await Assert
-                .That(string.Join(",", ranges))
-                .IsEqualTo(expectedRanges)
+                .That(string.Join(",", carried))
+                .IsEqualTo(expectedClosers)
                 .ConfigureAwait(false);
         }
 

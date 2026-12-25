@@ -14,6 +14,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     /// </content>
     internal sealed partial class Processor
     {
+        private void CleanBlockData(in Instruction i, int instructionPtr = -1)
+        {
+            CallStackItem stackframe = _executionStack.Peek();
+
+            SymbolRef[] closers = i.SymbolList;
+            if (closers != null && closers.Length > 0)
+            {
+                // The block's close tracking stays registered: these slots represent the locals
+                // declared after a backward-goto label, which the jump clears so they can be
+                // redeclared with fresh values and remain tracked for normal scope exit.
+                LuaValue activeError = LuaValue.Nil;
+                ScriptRuntimeException closeException = null;
+                CloseClosers(
+                    closers,
+                    stackframe,
+                    ref activeError,
+                    ref closeException,
+                    instructionPtr,
+                    decorateCloseErrorsBeforeUnwind: true
+                );
+                if (closeException != null)
+                {
+                    throw closeException;
+                }
+            }
+
+            int from = i.NumVal;
+            int to = i.NumVal2;
+
+            ValueSlot[] array = stackframe.LocalScope;
+
+            if (to >= 0 && from >= 0 && to >= from)
+            {
+                Array.Clear(array, from, to - from + 1);
+            }
+        }
+
         private void ClearBlockData(in Instruction i, int instructionPtr = -1)
         {
             CallStackItem stackframe = _executionStack.Peek();
