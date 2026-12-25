@@ -2660,6 +2660,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
+            ExecStoreLclSlow(i, symref);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecStoreLclSlow(in Instruction i, SymbolRef symref)
+        {
             LuaValue value = GetStoreValue(i);
             AssignLocal(symref, value);
         }
@@ -2678,6 +2684,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
+            ExecStoreUpvSlow(i, stackframe, symref);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecStoreUpvSlow(in Instruction i, CallStackItem stackframe, SymbolRef symref)
+        {
             LuaValue value = GetStoreValue(i);
             stackframe.ClosureScope.GetSlot(symref.IndexValue).SetValue(in value);
         }
@@ -2685,11 +2697,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ExecSwap(in Instruction i)
         {
-            LuaValue v1 = _valueStack.Peek(i.NumVal);
-            LuaValue v2 = _valueStack.Peek(i.NumVal2);
-
-            _valueStack.Set(i.NumVal, v2);
-            _valueStack.Set(i.NumVal2, v1);
+            ref LuaValue first = ref _valueStack.PeekReference(i.NumVal);
+            ref LuaValue second = ref _valueStack.PeekReference(i.NumVal2);
+            LuaValue temporary = first;
+            first = second;
+            second = temporary;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3898,7 +3910,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             string debugText
         )
         {
-            LuaValue fn = _valueStack.Peek(argsCount);
+            ref readonly LuaValue fn = ref _valueStack.PeekReference(argsCount);
             if (fn.Type == DataType.ClrFunction)
             {
                 CheckSandboxCallStackDepth();
@@ -3930,7 +3942,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             SourceRef callingSourceRef
         )
         {
-            LuaValue fn = _valueStack.Peek(argsCount);
+            ref readonly LuaValue fn = ref _valueStack.PeekReference(argsCount);
             if (fn.Type != DataType.Function)
             {
                 if (fn.Type == DataType.ClrFunction)
