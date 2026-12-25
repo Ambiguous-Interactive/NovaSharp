@@ -875,11 +875,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             CheckOwnershipForInvocation(executionContext.Script);
             if (isMethodCall)
             {
-                isMethodCall = NormalizeMethodCall(
-                    executionContext.Script.Options.ColonOperatorClrCallbackBehaviour,
-                    count,
-                    count > 0 ? args[offset] : LuaValue.Nil,
-                    isMethodCall: true
+                isMethodCall = NormalizeStackMethodCall(
+                    executionContext.Script,
+                    args,
+                    offset,
+                    count
                 );
             }
 
@@ -940,16 +940,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             CheckOwnershipForInvocation(script);
             if (isMethodCall)
             {
-                isMethodCall = NormalizeMethodCall(
-                    script.Options.ColonOperatorClrCallbackBehaviour,
-                    count,
-                    count > 0 ? args[offset] : LuaValue.Nil,
-                    isMethodCall: true
-                );
+                isMethodCall = NormalizeStackMethodCall(script, args, offset, count);
             }
 
             CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
             result = _argumentViewNoContextCallback(in view);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool NormalizeStackMethodCall(
+            Script script,
+            FastStack<LuaValue> args,
+            int offset,
+            int count
+        )
+        {
+            ColonOperatorBehaviour colon = script.Options.ColonOperatorClrCallbackBehaviour;
+            LuaValue firstArgument = count > 0 ? args[offset] : LuaValue.Nil;
+            return NormalizeMethodCall(colon, count, firstArgument, isMethodCall: true);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

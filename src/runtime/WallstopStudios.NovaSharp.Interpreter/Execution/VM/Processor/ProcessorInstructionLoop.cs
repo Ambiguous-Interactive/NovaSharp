@@ -3923,6 +3923,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
             }
 
+            if (fn.Type == DataType.Function)
+            {
+                CallStackItemFlags flags = thisCall ? CallStackItemFlags.MethodCall : default;
+                return InternalExecCallLua(
+                    argsCount,
+                    instructionPtr,
+                    fn,
+                    null,
+                    null,
+                    flags,
+                    LuaValue.Nil,
+                    hasUnwindHandler: false,
+                    allowTailCallFrameReuse: true,
+                    discardResult: false
+                );
+            }
+
             return InternalExecCall(
                 argsCount,
                 instructionPtr,
@@ -4209,6 +4226,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
+        // Route by target type so each call path keeps only its own locals in its frame.
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int InternalExecCall(
             int argsCount,
             int instructionPtr,
@@ -4225,57 +4244,185 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         )
         {
             LuaValue fn = _valueStack.Peek(argsCount);
-            CallStackItemFlags Flags = returnFlags;
+            CallStackItemFlags flags = returnFlags;
             if (thisCall)
             {
-                Flags |= CallStackItemFlags.MethodCall;
+                flags |= CallStackItemFlags.MethodCall;
             }
 
             if (cannotYield)
             {
-                Flags |= CallStackItemFlags.CannotYield;
+                flags |= CallStackItemFlags.CannotYield;
             }
+
+            if (fn.Type == DataType.Function)
+            {
+                return InternalExecCallLua(
+                    argsCount,
+                    instructionPtr,
+                    fn,
+                    handler,
+                    Continuation,
+                    flags,
+                    unwindHandler,
+                    hasUnwindHandler,
+                    allowTailCallFrameReuse,
+                    discardResult
+                );
+            }
+
+            if (fn.Type == DataType.ClrFunction)
+            {
+                return InternalExecCallClr(
+                    argsCount,
+                    instructionPtr,
+                    fn.Callback,
+                    handler,
+                    Continuation,
+                    thisCall,
+                    flags,
+                    returnFlags,
+                    unwindHandler,
+                    hasUnwindHandler,
+                    allowTailCallFrameReuse,
+                    discardResult
+                );
+            }
+
+            return InternalExecCallNonFunction(
+                argsCount,
+                instructionPtr,
+                fn,
+                handler,
+                Continuation,
+                debugText,
+                unwindHandler,
+                hasUnwindHandler,
+                allowTailCallFrameReuse,
+                returnFlags,
+                discardResult,
+                cannotYield
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecCallLua(
+            int argsCount,
+            int instructionPtr,
+            LuaValue fn,
+            CallbackFunction handler,
+            CallbackFunction continuation,
+            CallStackItemFlags flags,
+            LuaValue unwindHandler,
+            bool hasUnwindHandler,
+            bool allowTailCallFrameReuse,
+            bool discardResult
+        )
+        {
             bool canReuseTailCallFrame =
                 allowTailCallFrameReuse
                 && CanReuseFrameForKnownTailCallSite(
                     instructionPtr,
                     handler,
-                    Continuation,
+                    continuation,
                     hasUnwindHandler
                 );
-            bool canReuseLuaTailCallFrame = canReuseTailCallFrame && fn.Type == DataType.Function;
-            SourceRef callingSourceRef = GetCurrentSourceRef(instructionPtr - 1);
-
-            if (!canReuseTailCallFrame || fn.Type == DataType.ClrFunction)
+            if (!canReuseTailCallFrame)
             {
                 CheckSandboxCallStackDepth();
             }
 
-            if (fn.Type == DataType.ClrFunction)
+            SourceRef callingSourceRef = GetCurrentSourceRef(instructionPtr - 1);
+            CallbackFunction effectiveHandler = handler;
+            CallbackFunction effectiveContinuation = continuation;
+            LuaValue effectiveUnwindHandler = unwindHandler;
+            bool hasEffectiveUnwindHandler = hasUnwindHandler;
+            bool effectiveDiscardResult = discardResult;
+
+            if (canReuseTailCallFrame)
             {
-                CallbackFunction callback = fn.Callback;
-                ReleaseDeferredValueStackSlots();
+                TailCallFrameReuseState reuseState = PerformTco(instructionPtr, argsCount);
+                instructionPtr = reuseState.ReturnAddress;
+                effectiveHandler = reuseState.ErrorHandler;
+                effectiveContinuation = reuseState.Continuation;
+                effectiveUnwindHandler = reuseState.ErrorHandlerBeforeUnwind;
+                hasEffectiveUnwindHandler = reuseState.HasErrorHandlerBeforeUnwind;
+                flags |= CallStackItemFlags.TailCall | reuseState.ReturnFlags;
+                effectiveDiscardResult |= reuseState.DiscardResult;
+            }
 
-                CallStackItem frame = RentCallFrame();
-                frame.ClrFunction = callback;
-                frame.ReturnAddress = instructionPtr;
-                frame.CallingSourceRef = callingSourceRef;
-                frame.BasePointer = -1;
-                frame.ArgumentCount = argsCount;
-                frame.ErrorHandler = handler;
-                frame.Continuation = Continuation;
-                frame.SetErrorHandlerBeforeUnwind(unwindHandler, hasUnwindHandler);
-                frame.Flags = Flags;
-                frame.DiscardResult = discardResult;
-                _executionStack.Push(frame);
+            // BasePointer points at the function slot; RET crops the function and argument slots.
+            CallStackItem frame = RentCallFrame();
+            frame.BasePointer = _valueStack.Count - argsCount - 1;
+            frame.ArgumentCount = argsCount;
+            frame.ReturnAddress = instructionPtr;
+            frame.DebugEntryPoint = fn.Function.EntryPointByteCodeLocation;
+            frame.CallingSourceRef = callingSourceRef;
+            frame.ClosureScope = fn.Function.ClosureContext;
+            frame.Function = fn;
+            frame.ErrorHandler = effectiveHandler;
+            frame.Continuation = effectiveContinuation;
+            frame.SetErrorHandlerBeforeUnwind(effectiveUnwindHandler, hasEffectiveUnwindHandler);
+            frame.Flags = flags;
+            frame.DiscardResult = effectiveDiscardResult;
+            _executionStack.Push(frame);
+            return fn.Function.EntryPointByteCodeLocation;
+        }
 
-                LuaValue ret = default;
-                try
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecCallClr(
+            int argsCount,
+            int instructionPtr,
+            CallbackFunction callback,
+            CallbackFunction handler,
+            CallbackFunction Continuation,
+            bool thisCall,
+            CallStackItemFlags flags,
+            CallStackItemFlags returnFlags,
+            LuaValue unwindHandler,
+            bool hasUnwindHandler,
+            bool allowTailCallFrameReuse,
+            bool discardResult
+        )
+        {
+            CheckSandboxCallStackDepth();
+            SourceRef callingSourceRef = GetCurrentSourceRef(instructionPtr - 1);
+            ReleaseDeferredValueStackSlots();
+
+            CallStackItem frame = RentCallFrame();
+            frame.ClrFunction = callback;
+            frame.ReturnAddress = instructionPtr;
+            frame.CallingSourceRef = callingSourceRef;
+            frame.BasePointer = -1;
+            frame.ArgumentCount = argsCount;
+            frame.ErrorHandler = handler;
+            frame.Continuation = Continuation;
+            frame.SetErrorHandlerBeforeUnwind(unwindHandler, hasUnwindHandler);
+            frame.Flags = flags;
+            frame.DiscardResult = discardResult;
+            _executionStack.Push(frame);
+
+            LuaValue ret = default;
+            try
+            {
+                if (callback.HasArgumentViewNoContextCallback)
                 {
-                    if (callback.HasArgumentViewNoContextCallback)
+                    callback.InvokeArgumentViewStack(
+                        _script,
+                        _valueStack,
+                        _valueStack.Count - argsCount,
+                        argsCount,
+                        isMethodCall: thisCall,
+                        ref ret
+                    );
+                }
+                else
+                {
+                    ScriptExecutionContext context = new(this, callback, callingSourceRef);
+                    if (callback.HasArgumentViewCallback)
                     {
                         callback.InvokeArgumentViewStack(
-                            _script,
+                            context,
                             _valueStack,
                             _valueStack.Count - argsCount,
                             argsCount,
@@ -4285,162 +4432,237 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else
                     {
-                        ScriptExecutionContext context = new(this, callback, callingSourceRef);
-                        if (callback.HasArgumentViewCallback)
-                        {
-                            callback.InvokeArgumentViewStack(
-                                context,
-                                _valueStack,
-                                _valueStack.Count - argsCount,
-                                argsCount,
-                                isMethodCall: thisCall,
-                                ref ret
-                            );
-                        }
-                        else
-                        {
-                            InvokeLegacyCallbackFromStack(
-                                callback,
-                                context,
-                                argsCount,
-                                isMethodCall: thisCall,
-                                ref ret
-                            );
-                        }
-                    }
-                }
-                catch when (_pendingResumeAbort != null)
-                {
-                    // A Lua 5.5 self-close aborts to the resume boundary with a longjmp that
-                    // host code cannot intercept. If the callback caught the internal abort and
-                    // raised a different exception, the abort still wins.
-                    ThrowPendingResumeAbort();
-                    throw;
-                }
-
-                ThrowPendingResumeAbort();
-
-                _valueStack.RemoveLastDeferred(argsCount + 1);
-                frame.CallInputsConsumed = true;
-                // The CLR frame still owns the protected handler after its call inputs are consumed.
-                if (ret.Type == DataType.YieldRequest)
-                {
-                    ValidateCallYield(ret);
-                }
-
-                bool frameCannotYield = (frame.Flags & CallStackItemFlags.CannotYield) != 0;
-                LuaValue frameUnwindHandler = frame.HasErrorHandlerBeforeUnwind
-                    ? frame.ErrorHandlerBeforeUnwind
-                    : LuaValue.Nil;
-                bool frameHasUnwindHandler = frame.HasErrorHandlerBeforeUnwind;
-                if (
-                    frame.Continuation != null
-                    && ret.Type is not DataType.TailCallRequest and not DataType.YieldRequest
-                )
-                {
-                    // A continuation may call back into Lua before it consumes the result.
-                    ret = CopyBorrowedTupleIfNeeded(ret);
-                    CallbackFunction continuation = frame.Continuation;
-                    ScriptExecutionContext continuationContext = new(
-                        this,
-                        continuation,
-                        callingSourceRef
-                    );
-                    ReleaseDeferredValueStackSlots();
-                    ret = continuation.HasArgumentViewCallback
-                        ? continuation.InvokeArgumentViewFixed(continuationContext, ret)
-                        : continuation.InvokeLegacyFixed(continuationContext, ret);
-                    if (ret.Type == DataType.TailCallRequest)
-                    {
-                        // The continuation already ran and returns a fully formed request;
-                        // only carry its error handler forward as a fallback.
-                        _valueStack.Push(ret);
-                        CallbackFunction continuationErrorHandler = frame.ErrorHandler;
-                        ReturnCallFrame(_executionStack.Pop());
-                        return InternalCheckForTailRequests(
-                            instructionPtr,
-                            allowTailCallFrameReuse,
-                            returnFlags,
-                            discardResult,
-                            outerContinuation: null,
-                            outerErrorHandler: continuationErrorHandler,
-                            outerCannotYield: frameCannotYield,
-                            outerUnwindHandler: frameUnwindHandler,
-                            outerHasUnwindHandler: frameHasUnwindHandler
+                        InvokeLegacyCallbackFromStack(
+                            callback,
+                            context,
+                            argsCount,
+                            isMethodCall: thisCall,
+                            ref ret
                         );
                     }
+                }
+            }
+            catch when (_pendingResumeAbort != null)
+            {
+                // A Lua 5.5 self-close aborts to the resume boundary with a longjmp that
+                // host code cannot intercept. If the callback caught the internal abort and
+                // raised a different exception, the abort still wins.
+                ThrowPendingResumeAbort();
+                throw;
+            }
 
-                    ret = AdjustCallResult(ret, returnFlags);
-                    if (ret.Type == DataType.YieldRequest)
+            ThrowPendingResumeAbort();
+
+            _valueStack.RemoveLastDeferred(argsCount + 1);
+            frame.CallInputsConsumed = true;
+            // The CLR frame still owns the protected handler after its call inputs are consumed.
+            if (ret.Type == DataType.YieldRequest)
+            {
+                ValidateCallYield(ret);
+            }
+
+            bool frameCannotYield = (frame.Flags & CallStackItemFlags.CannotYield) != 0;
+            if (
+                frame.Continuation != null
+                && ret.Type is not DataType.TailCallRequest and not DataType.YieldRequest
+            )
+            {
+                return CompleteClrCallWithContinuation(
+                    frame,
+                    ret,
+                    instructionPtr,
+                    callingSourceRef,
+                    allowTailCallFrameReuse,
+                    returnFlags,
+                    discardResult,
+                    frameCannotYield
+                );
+            }
+
+            if (ret.Type is not DataType.TailCallRequest and not DataType.YieldRequest)
+            {
+                // Complete the common CLR result here; continuation and tail-request
+                // handling live in non-inlined helpers to keep this frame small.
+                if (!discardResult)
+                {
+                    if ((returnFlags & CallStackItemFlags.SingleOperatorResult) != 0)
                     {
-                        ValidateCallYield(ret);
+                        ret = AdjustCallResult(ret, returnFlags);
                     }
+
+                    _valueStack.Push(ret);
+                    ReturnCallFrame(_executionStack.Pop());
+                    return instructionPtr;
                 }
 
                 if (
-                    !discardResult
-                    || ret.Type == DataType.YieldRequest
-                    || ret.Type == DataType.TailCallRequest
+                    (returnFlags & CallStackItemFlags.SingleOperatorResult) == 0
+                    && _valueStack.Count > 0
+                    && _valueStack.Peek().Type
+                        is not DataType.TailCallRequest
+                            and not DataType.YieldRequest
                 )
                 {
-                    _valueStack.Push(ret);
+                    ReturnCallFrame(_executionStack.Pop());
+                    return instructionPtr;
                 }
+            }
 
-                CallbackFunction frameContinuation = frame.Continuation;
-                CallbackFunction frameErrorHandler = frame.ErrorHandler;
+            return CompleteClrCallSlow(
+                frame,
+                ret,
+                instructionPtr,
+                allowTailCallFrameReuse,
+                returnFlags,
+                discardResult,
+                frameCannotYield
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int CompleteClrCallWithContinuation(
+            CallStackItem frame,
+            LuaValue ret,
+            int instructionPtr,
+            SourceRef callingSourceRef,
+            bool allowTailCallFrameReuse,
+            CallStackItemFlags returnFlags,
+            bool discardResult,
+            bool frameCannotYield
+        )
+        {
+            LuaValue frameUnwindHandler = frame.HasErrorHandlerBeforeUnwind
+                ? frame.ErrorHandlerBeforeUnwind
+                : LuaValue.Nil;
+            bool frameHasUnwindHandler = frame.HasErrorHandlerBeforeUnwind;
+            // A continuation may call back into Lua before it consumes the result.
+            ret = CopyBorrowedTupleIfNeeded(ret);
+            CallbackFunction continuation = frame.Continuation;
+            ScriptExecutionContext continuationContext = new(this, continuation, callingSourceRef);
+            ReleaseDeferredValueStackSlots();
+            ret = continuation.HasArgumentViewCallback
+                ? continuation.InvokeArgumentViewFixed(continuationContext, ret)
+                : continuation.InvokeLegacyFixed(continuationContext, ret);
+            if (ret.Type == DataType.TailCallRequest)
+            {
+                // The continuation already ran and returns a fully formed request;
+                // only carry its error handler forward as a fallback.
+                _valueStack.Push(ret);
+                CallbackFunction continuationErrorHandler = frame.ErrorHandler;
                 ReturnCallFrame(_executionStack.Pop());
-
                 return InternalCheckForTailRequests(
                     instructionPtr,
                     allowTailCallFrameReuse,
                     returnFlags,
                     discardResult,
-                    frameContinuation,
-                    frameErrorHandler,
-                    frameCannotYield,
-                    frameUnwindHandler,
-                    frameHasUnwindHandler
+                    outerContinuation: null,
+                    outerErrorHandler: continuationErrorHandler,
+                    outerCannotYield: frameCannotYield,
+                    outerUnwindHandler: frameUnwindHandler,
+                    outerHasUnwindHandler: frameHasUnwindHandler
                 );
             }
-            else if (fn.Type == DataType.Function)
+
+            ret = AdjustCallResult(ret, returnFlags);
+            if (ret.Type == DataType.YieldRequest)
             {
-                CallbackFunction effectiveHandler = handler;
-                CallbackFunction effectiveContinuation = Continuation;
-                LuaValue effectiveUnwindHandler = unwindHandler;
-                bool hasEffectiveUnwindHandler = hasUnwindHandler;
-                bool effectiveDiscardResult = discardResult;
+                ValidateCallYield(ret);
+            }
 
-                if (canReuseLuaTailCallFrame)
-                {
-                    TailCallFrameReuseState reuseState = PerformTco(instructionPtr, argsCount);
-                    instructionPtr = reuseState.ReturnAddress;
-                    effectiveHandler = reuseState.ErrorHandler;
-                    effectiveContinuation = reuseState.Continuation;
-                    effectiveUnwindHandler = reuseState.ErrorHandlerBeforeUnwind;
-                    hasEffectiveUnwindHandler = reuseState.HasErrorHandlerBeforeUnwind;
-                    Flags |= CallStackItemFlags.TailCall | reuseState.ReturnFlags;
-                    effectiveDiscardResult |= reuseState.DiscardResult;
-                }
+            if (
+                !discardResult
+                || ret.Type == DataType.YieldRequest
+                || ret.Type == DataType.TailCallRequest
+            )
+            {
+                _valueStack.Push(ret);
+            }
 
-                // BasePointer points at the function slot; RET crops the function and argument slots.
-                CallStackItem frame = RentCallFrame();
-                frame.BasePointer = _valueStack.Count - argsCount - 1;
-                frame.ArgumentCount = argsCount;
-                frame.ReturnAddress = instructionPtr;
-                frame.DebugEntryPoint = fn.Function.EntryPointByteCodeLocation;
-                frame.CallingSourceRef = callingSourceRef;
-                frame.ClosureScope = fn.Function.ClosureContext;
-                frame.Function = fn;
-                frame.ErrorHandler = effectiveHandler;
-                frame.Continuation = effectiveContinuation;
-                frame.SetErrorHandlerBeforeUnwind(
-                    effectiveUnwindHandler,
-                    hasEffectiveUnwindHandler
+            CallbackFunction frameContinuation = frame.Continuation;
+            CallbackFunction frameErrorHandler = frame.ErrorHandler;
+            ReturnCallFrame(_executionStack.Pop());
+
+            return InternalCheckForTailRequests(
+                instructionPtr,
+                allowTailCallFrameReuse,
+                returnFlags,
+                discardResult,
+                frameContinuation,
+                frameErrorHandler,
+                frameCannotYield,
+                frameUnwindHandler,
+                frameHasUnwindHandler
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int CompleteClrCallSlow(
+            CallStackItem frame,
+            LuaValue ret,
+            int instructionPtr,
+            bool allowTailCallFrameReuse,
+            CallStackItemFlags returnFlags,
+            bool discardResult,
+            bool frameCannotYield
+        )
+        {
+            LuaValue frameUnwindHandler = frame.HasErrorHandlerBeforeUnwind
+                ? frame.ErrorHandlerBeforeUnwind
+                : LuaValue.Nil;
+            bool frameHasUnwindHandler = frame.HasErrorHandlerBeforeUnwind;
+            if (
+                !discardResult
+                || ret.Type == DataType.YieldRequest
+                || ret.Type == DataType.TailCallRequest
+            )
+            {
+                _valueStack.Push(ret);
+            }
+
+            CallbackFunction frameContinuation = frame.Continuation;
+            CallbackFunction frameErrorHandler = frame.ErrorHandler;
+            ReturnCallFrame(_executionStack.Pop());
+
+            return InternalCheckForTailRequests(
+                instructionPtr,
+                allowTailCallFrameReuse,
+                returnFlags,
+                discardResult,
+                frameContinuation,
+                frameErrorHandler,
+                frameCannotYield,
+                frameUnwindHandler,
+                frameHasUnwindHandler
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecCallNonFunction(
+            int argsCount,
+            int instructionPtr,
+            LuaValue fn,
+            CallbackFunction handler,
+            CallbackFunction continuation,
+            string debugText,
+            LuaValue unwindHandler,
+            bool hasUnwindHandler,
+            bool allowTailCallFrameReuse,
+            CallStackItemFlags returnFlags,
+            bool discardResult,
+            bool cannotYield
+        )
+        {
+            bool canReuseTailCallFrame =
+                allowTailCallFrameReuse
+                && CanReuseFrameForKnownTailCallSite(
+                    instructionPtr,
+                    handler,
+                    continuation,
+                    hasUnwindHandler
                 );
-                frame.Flags = Flags;
-                frame.DiscardResult = effectiveDiscardResult;
-                _executionStack.Push(frame);
-                return fn.Function.EntryPointByteCodeLocation;
+            if (!canReuseTailCallFrame)
+            {
+                CheckSandboxCallStackDepth();
             }
 
             // fallback to __call metamethod
@@ -4466,11 +4688,51 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     _valueStack.Push(tmp[i]);
                 }
 
+                CallStackItemFlags flags = returnFlags;
+                if (cannotYield)
+                {
+                    flags |= CallStackItemFlags.CannotYield;
+                }
+
+                if (m.Type == DataType.Function)
+                {
+                    return InternalExecCallLua(
+                        argsCount + 1,
+                        instructionPtr,
+                        m,
+                        handler,
+                        continuation,
+                        flags,
+                        unwindHandler,
+                        hasUnwindHandler,
+                        allowTailCallFrameReuse,
+                        discardResult
+                    );
+                }
+
+                if (m.Type == DataType.ClrFunction)
+                {
+                    return InternalExecCallClr(
+                        argsCount + 1,
+                        instructionPtr,
+                        m.Callback,
+                        handler,
+                        continuation,
+                        thisCall: false,
+                        flags,
+                        returnFlags,
+                        unwindHandler,
+                        hasUnwindHandler,
+                        allowTailCallFrameReuse,
+                        discardResult
+                    );
+                }
+
                 return InternalExecCall(
                     argsCount + 1,
                     instructionPtr,
                     handler,
-                    Continuation,
+                    continuation,
                     false,
                     null,
                     unwindHandler: unwindHandler,
@@ -7130,18 +7392,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         return instructionPtr;
                     }
 
-                    LuaValue v = table.GetValue(idx);
-                    if (!v.IsNil)
-                    {
-                        baseSlot = v;
-                        return instructionPtr;
-                    }
-
-                    return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
+                    return ExecIndexBasicNamedMiss(in i, instructionPtr, table, in idx);
                 }
             }
 
             return ExecIndexBasicNamedFallback(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexBasicNamedMiss(
+            in Instruction i,
+            int instructionPtr,
+            Table table,
+            in LuaValue idx
+        )
+        {
+            LuaValue v = table.GetValue(idx);
+            if (!v.IsNil)
+            {
+                _valueStack.ReplaceTop(v);
+                return instructionPtr;
+            }
+
+            return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: true);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -7278,13 +7551,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         return instructionPtr;
                     }
 
-                    LuaValue v = table.GetValue(idx);
-                    if (!v.IsNil)
-                    {
-                        baseSlot = v;
-                        return instructionPtr;
-                    }
+                    return ExecIndexNamedMiss(in i, instructionPtr, table, in idx);
                 }
+            }
+
+            return ExecIndexNamedFallback(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexNamedMiss(
+            in Instruction i,
+            int instructionPtr,
+            Table table,
+            in LuaValue idx
+        )
+        {
+            LuaValue v = table.GetValue(idx);
+            if (!v.IsNil)
+            {
+                _valueStack.ReplaceTop(v);
+                return instructionPtr;
             }
 
             return ExecIndexNamedFallback(in i, instructionPtr);

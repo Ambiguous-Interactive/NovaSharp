@@ -2,6 +2,7 @@ namespace NovaSharp
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
     using WallstopStudios.NovaSharp.Interpreter;
@@ -598,34 +599,40 @@ namespace NovaSharp
         {
             try
             {
-                int count = args.Count;
-                if (count == 0)
-                {
-                    return callback(new LuaContext(this), ReadOnlySpan<LuaValue>.Empty)
-                        .ToDynValue(_script);
-                }
-
                 if (args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
                 {
                     return callback(new LuaContext(this), span).ToDynValue(_script);
                 }
 
-                using PooledResource<LuaValue[]> pooled = SystemArrayPool<LuaValue>.Get(
-                    count,
-                    out LuaValue[] values
-                );
-                for (int i = 0; i < count; i++)
-                {
-                    values[i] = args[i];
-                }
-
-                return callback(new LuaContext(this), new ReadOnlySpan<LuaValue>(values, 0, count))
-                    .ToDynValue(_script);
+                return InvokeCallbackNonSpan(callback, in args);
             }
             catch (Exception exception) when (IsTranslatedCallbackException(exception))
             {
                 throw TranslateCallbackException(exception);
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue InvokeCallbackNonSpan(LuaCallback callback, in CallbackArgumentsView args)
+        {
+            int count = args.Count;
+            if (count == 0)
+            {
+                return callback(new LuaContext(this), ReadOnlySpan<LuaValue>.Empty)
+                    .ToDynValue(_script);
+            }
+
+            using PooledResource<LuaValue[]> pooled = SystemArrayPool<LuaValue>.Get(
+                count,
+                out LuaValue[] values
+            );
+            for (int i = 0; i < count; i++)
+            {
+                values[i] = args[i];
+            }
+
+            return callback(new LuaContext(this), new ReadOnlySpan<LuaValue>(values, 0, count))
+                .ToDynValue(_script);
         }
 
         /// <summary>
