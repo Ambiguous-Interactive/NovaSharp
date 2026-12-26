@@ -230,21 +230,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Per Lua 5.3+ spec: "If x is not a number, math.type returns nil."
         /// Reference: https://www.lua.org/manual/5.4/manual.html#pdf-math.type
         /// </remarks>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 is the value to inspect.</param>
         /// <returns>`"integer"`, `"float"`, or <see cref="LuaValue.Nil"/> for non-numbers.</returns>
-        [NovaSharpModuleMethod(Name = "type")]
-        [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        public static LuaValue Type(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Type(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
@@ -265,24 +252,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Implements Lua 5.3+ `math.tointeger`, coercing a numeric/string argument to an integer or
         /// returning <c>nil</c> when the conversion is not lossless (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 supplies the value to convert.</param>
         /// <returns>The converted integer or <see cref="LuaValue.Nil"/>.</returns>
-        [NovaSharpModuleMethod(Name = "tointeger")]
-        [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        public static LuaValue ToInteger(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return ToInteger(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "tointeger")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
@@ -313,21 +284,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua 5.3+ `math.ult`, performing an unsigned less-than comparison (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments specifying the two integers to compare.</param>
         /// <returns><see cref="LuaValue.True"/> when the first argument is &lt; the second.</returns>
-        [NovaSharpModuleMethod(Name = "ult")]
-        [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        public static LuaValue Ult(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Ult(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "ult")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
@@ -350,20 +308,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// an integer. For the special case of <c>math.mininteger</c>, the negation overflows
         /// and wraps back to <c>mininteger</c> due to two's complement arithmetic.
         /// </remarks>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments where index 0 supplies the number to process.</param>
         /// <returns>Absolute value as a number (integer subtype preserved when applicable).</returns>
-        [NovaSharpModuleMethod(Name = "abs")]
-        public static LuaValue Abs(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Abs(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "abs")]
         private static LuaValue Abs(in CallbackArgumentsView args)
@@ -391,20 +337,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.acos`, returning the arccosine of the given number (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the operand.</param>
         /// <returns>Arccosine result in radians.</returns>
-        [NovaSharpModuleMethod(Name = "acos")]
-        public static LuaValue Acos(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Acos(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "acos")]
         private static LuaValue Acos(in CallbackArgumentsView args)
@@ -415,20 +349,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.asin`, returning the arcsine of the given number (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the operand.</param>
         /// <returns>Arcsine result in radians.</returns>
-        [NovaSharpModuleMethod(Name = "asin")]
-        public static LuaValue Asin(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Asin(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "asin")]
         private static LuaValue Asin(in CallbackArgumentsView args)
@@ -439,20 +361,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.atan` (single-argument form), returning arctangent in radians (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the operand.</param>
         /// <returns>Arctangent result.</returns>
-        [NovaSharpModuleMethod(Name = "atan")]
-        public static LuaValue Atan(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Atan(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "atan")]
         private static LuaValue Atan(in CallbackArgumentsView args)
@@ -463,23 +373,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.atan(y, x)` two-argument variant for quadrant-aware arctangent (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing <c>y</c> and <c>x</c>.</param>
         /// <returns>Arctangent result in radians.</returns>
-        [NovaSharpModuleMethod(Name = "atan2")]
-        public static LuaValue Atan2(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Atan2(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "atan2")]
         private static LuaValue Atan2(in CallbackArgumentsView args)
@@ -498,17 +393,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments with the number to round.</param>
         /// <returns>The rounded value (integer subtype when result fits in integer range, Lua 5.3+ only).</returns>
-        [NovaSharpModuleMethod(Name = "ceil")]
-        public static LuaValue Ceil(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Ceil(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "ceil")]
         private static LuaValue Ceil(
@@ -557,20 +441,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.cos`, returning cosine of the given angle in radians (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the angle.</param>
         /// <returns>Cosine of the supplied angle.</returns>
-        [NovaSharpModuleMethod(Name = "cos")]
-        public static LuaValue Cos(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Cos(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "cos")]
         private static LuaValue Cos(in CallbackArgumentsView args)
@@ -581,20 +453,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.cosh`, returning the hyperbolic cosine (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments supplying the operand.</param>
         /// <returns>Hyperbolic cosine value.</returns>
-        [NovaSharpModuleMethod(Name = "cosh")]
-        public static LuaValue Cosh(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Cosh(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "cosh")]
         private static LuaValue Cosh(in CallbackArgumentsView args)
@@ -605,20 +465,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.deg`, converting radians to degrees (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the angle in radians.</param>
         /// <returns>Angle in degrees.</returns>
-        [NovaSharpModuleMethod(Name = "deg")]
-        public static LuaValue Deg(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Deg(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "deg")]
         private static LuaValue Deg(in CallbackArgumentsView args)
@@ -629,20 +477,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.exp`, returning e raised to the given power (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the exponent.</param>
         /// <returns>Result of <c>e^x</c>.</returns>
-        [NovaSharpModuleMethod(Name = "exp")]
-        public static LuaValue Exp(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Exp(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "exp")]
         private static LuaValue Exp(in CallbackArgumentsView args)
@@ -661,20 +497,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments with the value to round.</param>
         /// <returns>The rounded value (integer subtype when result fits in integer range, Lua 5.3+ only).</returns>
-        [NovaSharpModuleMethod(Name = "floor")]
-        public static LuaValue Floor(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Floor(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "floor")]
         private static LuaValue Floor(
@@ -730,17 +552,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments supplying dividend and divisor.</param>
         /// <returns>Remainder value.</returns>
-        [NovaSharpModuleMethod(Name = "fmod")]
-        public static LuaValue Fmod(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Fmod(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "fmod")]
         private static LuaValue Fmod(
@@ -777,21 +588,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// This function was deprecated in Lua 5.1 itself (alias for fmod) and removed in Lua 5.2.
         /// Users should use <c>math.fmod</c> or the <c>%</c> operator instead.
         /// </remarks>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments supplying dividend and divisor.</param>
         /// <returns>Remainder value (same as fmod).</returns>
-        [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
-        [NovaSharpModuleMethod(Name = "mod")]
-        public static LuaValue Mod(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Mod(new CallbackArgumentsView(args));
-        }
-
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "mod")]
@@ -805,23 +603,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Implements Lua `math.frexp`, decomposing a number into mantissa/exponent components (§6.7).
         /// Returns m and e such that x = m * 2^e, where m is in [0.5, 1) for non-zero values.
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the number to decompose.</param>
         /// <returns>Tuple {m, e} as defined by Lua.</returns>
-        [NovaSharpModuleMethod(Name = "frexp")]
-        public static LuaValue Frexp(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Frexp(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "frexp")]
         private static LuaValue Frexp(in CallbackArgumentsView args)
@@ -889,23 +672,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Implements Lua `math.ldexp`, building a number from mantissa and exponent (§6.7).
         /// Returns mantissa * 2^exp, the inverse of <see cref="Frexp"/>.
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing mantissa and exponent.</param>
         /// <returns>Result of <c>mantissa * 2^exp</c>.</returns>
-        [NovaSharpModuleMethod(Name = "ldexp")]
-        public static LuaValue Ldexp(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Ldexp(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "ldexp")]
         private static LuaValue Ldexp(in CallbackArgumentsView args)
@@ -924,17 +692,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the value (and optional base for 5.2+).</param>
         /// <returns>The logarithm result.</returns>
-        [NovaSharpModuleMethod(Name = "log")]
-        public static LuaValue Log(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Log(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "log")]
         private static LuaValue Log(
@@ -975,24 +732,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// In Lua 5.2+, this is equivalent to <c>math.log(x, 10)</c> but was retained for
         /// backward compatibility until removal in 5.5.
         /// </remarks>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the value.</param>
         /// <returns>The base-10 logarithm result.</returns>
-        [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
-        [NovaSharpModuleMethod(Name = "log10")]
-        public static LuaValue Log10(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Log10(new CallbackArgumentsView(args));
-        }
-
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "log10")]
@@ -1007,17 +748,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Numeric arguments to compare.</param>
         /// <returns>Maximum value.</returns>
-        [NovaSharpModuleMethod(Name = "max")]
-        public static LuaValue Max(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Max(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "max")]
         private static LuaValue Max(
@@ -1036,17 +766,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Numeric arguments to compare.</param>
         /// <returns>Minimum value.</returns>
-        [NovaSharpModuleMethod(Name = "min")]
-        public static LuaValue Min(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Min(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "min")]
         private static LuaValue Min(
@@ -1070,17 +789,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments with the value to split.</param>
         /// <returns>Tuple {integerPart, fractionalPart}.</returns>
-        [NovaSharpModuleMethod(Name = "modf")]
-        public static LuaValue Modf(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Modf(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "modf")]
         private static LuaValue Modf(
@@ -1157,21 +865,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// This function was deprecated in Lua 5.3 and removed in Lua 5.5.
         /// Use the <c>^</c> operator instead: <c>x^y</c>.
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments for base and exponent.</param>
         /// <returns>Exponentiation result as a float (per Lua spec, exponentiation always returns float).</returns>
-        [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
-        [NovaSharpModuleMethod(Name = "pow")]
-        public static LuaValue Pow(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Pow(new CallbackArgumentsView(args));
-        }
-
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "pow")]
@@ -1184,20 +879,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.rad`, converting degrees to radians (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the degree value.</param>
         /// <returns>Angle in radians.</returns>
-        [NovaSharpModuleMethod(Name = "rad")]
-        public static LuaValue Rad(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Rad(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "rad")]
         private static LuaValue Rad(in CallbackArgumentsView args)
@@ -1225,25 +908,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </para>
         /// </param>
         /// <returns>The generated random number.</returns>
-        [NovaSharpModuleMethod(Name = "random")]
-        [SuppressMessage(
-            "Security",
-            "CA5394:Do not use insecure randomness",
-            Justification = "Lua math.random is intentionally deterministic and non-cryptographic."
-        )]
-        public static LuaValue Random(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Random(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "random")]
         [SuppressMessage(
@@ -1449,25 +1113,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Lua 5.4+: Returns the two seed components that were effectively used.
         /// Lua 5.1-5.3: Returns <see cref="LuaValue.Nil"/> (no return value).
         /// </returns>
-        [NovaSharpModuleMethod(Name = "randomseed")]
-        [SuppressMessage(
-            "Security",
-            "CA5394:Do not use insecure randomness",
-            Justification = "Lua math.randomseed mirrors the non-cryptographic behavior of the upstream interpreter."
-        )]
-        public static LuaValue RandomSeed(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return RandomSeed(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "randomseed")]
         [SuppressMessage(
@@ -1569,20 +1214,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.sin`, returning sine of the provided angle in radians (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the angle.</param>
         /// <returns>Sine value.</returns>
-        [NovaSharpModuleMethod(Name = "sin")]
-        public static LuaValue Sin(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Sin(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "sin")]
         private static LuaValue Sin(in CallbackArgumentsView args)
@@ -1593,20 +1226,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.sinh`, returning the hyperbolic sine (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the operand.</param>
         /// <returns>Hyperbolic sine value.</returns>
-        [NovaSharpModuleMethod(Name = "sinh")]
-        public static LuaValue Sinh(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Sinh(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "sinh")]
         private static LuaValue Sinh(in CallbackArgumentsView args)
@@ -1617,20 +1238,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.sqrt`, returning the square root (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the operand.</param>
         /// <returns>Square root value.</returns>
-        [NovaSharpModuleMethod(Name = "sqrt")]
-        public static LuaValue Sqrt(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Sqrt(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "sqrt")]
         private static LuaValue Sqrt(in CallbackArgumentsView args)
@@ -1641,20 +1250,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.tan`, returning tangent of the provided angle (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments with the angle.</param>
         /// <returns>Tangent result.</returns>
-        [NovaSharpModuleMethod(Name = "tan")]
-        public static LuaValue Tan(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Tan(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "tan")]
         private static LuaValue Tan(in CallbackArgumentsView args)
@@ -1665,20 +1262,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `math.tanh`, returning the hyperbolic tangent (§6.7).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the operand.</param>
         /// <returns>Hyperbolic tangent value.</returns>
-        [NovaSharpModuleMethod(Name = "tanh")]
-        public static LuaValue Tanh(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Tanh(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "tanh")]
         private static LuaValue Tanh(in CallbackArgumentsView args)

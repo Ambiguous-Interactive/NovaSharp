@@ -253,18 +253,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments supplying the function to dump.</param>
         /// <returns>Serialized chunk as a string.</returns>
-        [NovaSharpModuleMethod(Name = "dump")]
-        public static LuaValue Dump(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Dump(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "dump")]
         private static LuaValue Dump(
@@ -303,21 +291,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Numeric or numeric-string arguments.</param>
         /// <returns>Concatenated characters.</returns>
-        [NovaSharpModuleMethod(Name = "char")]
-        public static LuaValue CharFunction(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return CharFunction(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "char")]
         private static LuaValue CharFunction(
@@ -441,18 +414,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// "bad argument #N to 'byte' (number has no integer representation)".
         /// In Lua 5.1/5.2, non-integer indices are silently truncated via floor.
         /// </remarks>
-        [NovaSharpModuleMethod(Name = "byte")]
-        public static LuaValue Byte(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Byte(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "byte")]
         private static LuaValue Byte(
@@ -481,21 +442,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">String plus optional range.</param>
         /// <returns>Tuple of code points.</returns>
-        [NovaSharpModuleMethod(Name = "unicode")]
-        public static LuaValue Unicode(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Unicode(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "unicode")]
         private static LuaValue Unicode(
@@ -603,18 +549,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.len`, returning the number of bytes in the string (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "len")]
-        public static LuaValue Len(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Len(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "len")]
         private static LuaValue Len(
@@ -629,21 +563,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.match`, returning captures for the first pattern match (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "match")]
-        public static LuaValue Match(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Match(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "match")]
         private static LuaValue Match(
@@ -657,21 +576,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.gmatch`, returning an iterator over pattern matches (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "gmatch")]
-        public static LuaValue GMatch(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GMatch(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "gmatch")]
         private static LuaValue GMatch(
@@ -685,18 +589,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.gsub`, performing pattern substitution (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "gsub")]
-        public static LuaValue GSub(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GSub(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "gsub")]
         private static LuaValue GSub(
@@ -710,18 +602,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.find`, locating the first pattern occurrence (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "find")]
-        public static LuaValue Find(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Find(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "find")]
         private static LuaValue Find(
@@ -735,21 +615,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.lower`, converting characters to lower-case (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "lower")]
-        public static LuaValue Lower(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Lower(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "lower")]
         private static LuaValue Lower(
@@ -764,21 +629,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.upper`, converting characters to upper-case (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "upper")]
-        public static LuaValue Upper(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Upper(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "upper")]
         private static LuaValue Upper(
@@ -804,18 +654,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// The separator parameter was added in Lua 5.2 and is ignored in Lua 5.1 mode.
         /// </para>
         /// </remarks>
-        [NovaSharpModuleMethod(Name = "rep")]
-        public static LuaValue Rep(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Rep(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "rep")]
         private static LuaValue Rep(
@@ -868,21 +706,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.format`, producing formatted strings (printf-style) (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "format")]
-        public static LuaValue Format(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Format(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "format")]
         private static LuaValue Format(
@@ -896,21 +719,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `string.reverse`, reversing byte order (§6.4.1).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "reverse")]
-        public static LuaValue Reverse(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Reverse(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "reverse")]
         private static LuaValue Reverse(
@@ -954,18 +762,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// "bad argument #N to 'sub' (number has no integer representation)".
         /// In Lua 5.1/5.2, non-integer indices are silently truncated via floor.
         /// </remarks>
-        [NovaSharpModuleMethod(Name = "sub")]
-        public static LuaValue Sub(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Sub(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "sub")]
         private static LuaValue Sub(
@@ -994,21 +790,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// NovaSharp helper: returns whether a string begins with the provided prefix (ordinal comparison).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "startswith")]
-        public static LuaValue StartsWith(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return StartsWith(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "startswith")]
         private static LuaValue StartsWith(
@@ -1032,21 +813,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// NovaSharp helper: returns whether a string ends with the provided suffix (ordinal comparison).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "endswith")]
-        public static LuaValue EndsWith(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return EndsWith(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "endswith")]
         private static LuaValue EndsWith(
@@ -1070,21 +836,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// NovaSharp helper: returns whether a string contains the provided substring (ordinal comparison).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "contains")]
-        public static LuaValue Contains(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Contains(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "contains")]
         private static LuaValue Contains(

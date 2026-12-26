@@ -24,21 +24,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments where index 0 is the function to wrap.</param>
         /// <returns>A thread <see cref="LuaValue"/> representing the created coroutine.</returns>
-        [NovaSharpModuleMethod(Name = "create")]
-        public static LuaValue Create(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Create(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "create")]
         private static LuaValue Create(
@@ -60,18 +45,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments where index 0 is the function to wrap.</param>
         /// <returns>A CLR callback that resumes the wrapped coroutine.</returns>
-        [NovaSharpModuleMethod(Name = "wrap")]
-        public static LuaValue Wrap(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Wrap(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "wrap")]
         private static LuaValue Wrap(
@@ -151,39 +124,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (handle plus optional resume parameters).</param>
         /// <returns>A tuple beginning with <c>true</c>/<c>false</c> followed by yielded results or an error message.</returns>
-        [NovaSharpModuleMethod(Name = "resume")]
-        public static LuaValue Resume(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return ResumeCore(
-                executionContext,
-                new CallbackArgumentsView(args),
-                allowBorrowedResult: false
-            );
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "resume")]
-        private static LuaValue Resume(
+        internal static LuaValue Resume(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
-        )
-        {
-            return ResumeCore(executionContext, args, allowBorrowedResult: true);
-        }
-
-        private static LuaValue ResumeCore(
-            ScriptExecutionContext executionContext,
-            in CallbackArgumentsView args,
-            bool allowBorrowedResult
         )
         {
             LuaValue handle = args.AsType(0, "resume", DataType.Thread);
@@ -192,7 +137,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 Coroutine coroutine = handle.Coroutine;
                 LuaValue ret = ResumeCoroutineWithArguments(coroutine, args, 1);
-                return BuildResumeResult(executionContext, ret, allowBorrowedResult);
+                return BuildResumeResult(executionContext, ret);
             }
             catch (ScriptRuntimeException ex)
             {
@@ -203,18 +148,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     version = ownerScript.CompatibilityVersion;
                 }
 
-                return BuildResumeFailure(
-                    executionContext,
-                    ex.GetCaughtErrorObject(version),
-                    allowBorrowedResult
-                );
+                return BuildResumeFailure(executionContext, ex.GetCaughtErrorObject(version));
             }
         }
 
         private static LuaValue BuildResumeResult(
             ScriptExecutionContext executionContext,
-            LuaValue ret,
-            bool allowBorrowedResult
+            LuaValue ret
         )
         {
             LuaValue[] tuple = ret.Type == DataType.Tuple ? ret.Tuple : null;
@@ -229,8 +169,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             if (
-                allowBorrowedResult
-                && count >= 2
+                count >= 2
                 && count <= Processor.MaxBorrowedTupleLength
                 && executionContext.HasProcessor
                 && !executionContext.IsDynamicExecution
@@ -349,13 +288,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue BuildResumeFailure(
             ScriptExecutionContext executionContext,
-            LuaValue error,
-            bool allowBorrowedResult
+            LuaValue error
         )
         {
             if (
-                allowBorrowedResult
-                && executionContext.HasProcessor
+                executionContext.HasProcessor
                 && !executionContext.IsDynamicExecution
                 && IsBorrowableResumeValue(error)
             )
@@ -418,22 +355,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="args">Arguments (handle to close).</param>
         /// <returns>The close result tuple provided by the coroutine.</returns>
         [LuaCompatibility(LuaCompatibilityVersion.Lua54)]
-        [NovaSharpModuleMethod(Name = "close")]
-        public static LuaValue Close(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Close(executionContext, new CallbackArgumentsView(args));
-        }
-
-        [LuaCompatibility(LuaCompatibilityVersion.Lua54)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "close")]
         private static LuaValue Close(
@@ -466,24 +387,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments passed to the resuming caller.</param>
         /// <returns>A yield request <see cref="LuaValue"/>.</returns>
-        [NovaSharpModuleMethod(Name = "yield")]
-        public static LuaValue Yield(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return YieldWithArguments(new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "yield")]
-        private static LuaValue Yield(
+        internal static LuaValue Yield(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -533,21 +439,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Ignored but validated per Lua semantics.</param>
         /// <returns>The running coroutine, optionally with a boolean indicating main status (5.2+).</returns>
-        [NovaSharpModuleMethod(Name = "running")]
-        public static LuaValue Running(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Running(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "running")]
         private static LuaValue Running(
@@ -580,21 +471,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (handle whose state is queried).</param>
         /// <returns>A string <see cref="LuaValue"/> (running, normal, suspended, or dead).</returns>
-        [NovaSharpModuleMethod(Name = "status")]
-        public static LuaValue Status(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Status(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "status")]
         private static LuaValue Status(
@@ -633,22 +509,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">In Lua 5.3: ignored. In Lua 5.4+: optional coroutine to check instead of current context.</param>
         /// <returns><c>true</c> when yielding is allowed; otherwise <c>false</c>.</returns>
-        [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
-        [NovaSharpModuleMethod(Name = "isyieldable")]
-        public static LuaValue IsYieldable(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return IsYieldable(executionContext, new CallbackArgumentsView(args));
-        }
-
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "isyieldable")]

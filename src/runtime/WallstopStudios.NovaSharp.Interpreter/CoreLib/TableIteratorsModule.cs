@@ -97,19 +97,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `ipairs`, respecting `__ipairs` metamethods and otherwise yielding the array iterator triple.
         /// </summary>
-        public static LuaValue Ipairs(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Ipairs(executionContext, new CallbackArgumentsView(args));
-        }
-
         private static LuaValue Ipairs(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
@@ -167,19 +154,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `pairs`, including the fourth closing value in Lua 5.5 and later.
         /// </summary>
-        public static LuaValue Pairs(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return Pairs(executionContext, new CallbackArgumentsView(args));
-        }
-
         private static LuaValue Pairs(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
@@ -284,37 +258,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `next`, returning successive key/value pairs for a table (§3.3.6).
         /// </summary>
-        [NovaSharpModuleMethod(Name = "next")]
-        public static LuaValue Next(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            // This public overload can be called by host code that retains the result, so it
-            // must not expose a processor-owned pair that a later traversal can overwrite.
-            return Next(
-                executionContext,
-                new CallbackArgumentsView(args),
-                allowBorrowedTuple: false
-            );
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "next")]
         private static LuaValue Next(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
-        )
-        {
-            return Next(executionContext, args, allowBorrowedTuple: true);
-        }
-
-        private static LuaValue Next(
-            ScriptExecutionContext executionContext,
-            in CallbackArgumentsView args,
-            bool allowBorrowedTuple
         )
         {
             LuaValue table = args.AsType(0, "next", DataType.Table);
@@ -325,11 +273,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new ScriptRuntimeException("invalid key to 'next'");
             }
 
-            if (
-                !allowBorrowedTuple
-                || !executionContext.HasProcessor
-                || executionContext.IsDynamicExecution
-            )
+            if (!executionContext.HasProcessor || executionContext.IsDynamicExecution)
             {
                 return LuaValue.NewTuple(pair.Key, pair.Value);
             }
@@ -350,19 +294,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Internal helper that drives the array-style iterator used by `ipairs`.
         /// </summary>
-        public static LuaValue NextArray(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-            return NextArray(executionContext, new CallbackArgumentsView(args));
-        }
-
         private static LuaValue NextArray(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args

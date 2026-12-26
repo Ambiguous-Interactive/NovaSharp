@@ -396,22 +396,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context supplying the current script.</param>
         /// <param name="args">Optional userdata argument naming the file to close.</param>
         /// <returns><c>true</c> on success or <c>(nil, message, code)</c> for recoverable IO errors.</returns>
-        [NovaSharpModuleMethod(Name = "close")]
-        public static LuaValue Close(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Close(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.close</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "close")]
         internal static LuaValue Close(
@@ -442,22 +426,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context for the current script.</param>
         /// <param name="args">Ignored, as in reference Lua.</param>
         /// <returns>Lua boolean true when the flush succeeds.</returns>
-        [NovaSharpModuleMethod(Name = "flush")]
-        public static LuaValue Flush(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Flush(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.flush</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "flush")]
         internal static LuaValue Flush(
@@ -479,22 +447,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context supplying registry access.</param>
         /// <param name="args">Optional filename or userdata specifying the new default input handle.</param>
         /// <returns>The active stdin handle.</returns>
-        [NovaSharpModuleMethod(Name = "input")]
-        public static LuaValue Input(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Input(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.input</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "input")]
         internal static LuaValue Input(
@@ -511,22 +463,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context supplying registry access.</param>
         /// <param name="args">Optional filename or userdata specifying the new default output handle.</param>
         /// <returns>The active stdout handle.</returns>
-        [NovaSharpModuleMethod(Name = "output")]
-        public static LuaValue Output(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Output(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.output</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "output")]
         internal static LuaValue Output(
@@ -635,22 +571,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// variable. The iterator closes a file it opened at the end of the file; it leaves the
         /// default input open.
         /// </returns>
-        [NovaSharpModuleMethod(Name = "lines")]
-        public static LuaValue Lines(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Lines(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.lines</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "lines")]
         internal static LuaValue Lines(
@@ -744,18 +664,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context supplying the platform accessor.</param>
         /// <param name="args">Filename, mode, and encoding arguments from Lua.</param>
         /// <returns>The opened file userdata or <c>(nil, message)</c> on recoverable failure.</returns>
-        [NovaSharpModuleMethod(Name = "open")]
-        public static LuaValue Open(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Open(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "open")]
         private static LuaValue Open(
@@ -904,19 +812,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context used for validation.</param>
         /// <param name="args">Arguments supplied from Lua (the value to classify).</param>
         /// <returns>A string dynvalue or <c>nil</c> when the value is not a file userdata.</returns>
-        [NovaSharpModuleMethod(Name = "type")]
-        public static LuaValue Type(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Type(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.type</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
         internal static LuaValue Type(
@@ -949,19 +844,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context used to locate stdin.</param>
         /// <param name="args">Format specifiers or byte counts passed from Lua.</param>
         /// <returns>The values produced by <c>file:read</c> on the default input.</returns>
-        [NovaSharpModuleMethod(Name = "read")]
-        public static LuaValue Read(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Read(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.read</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "read")]
         internal static LuaValue Read(
@@ -980,22 +862,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context used to locate stdout.</param>
         /// <param name="args">Values to write.</param>
         /// <returns>The stdout userdata for chaining.</returns>
-        [NovaSharpModuleMethod(Name = "write")]
-        public static LuaValue Write(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Write(executionContext, new CallbackArgumentsView(args));
-        }
-
-        /// <summary>Argument-view implementation of Lua's <c>io.write</c>.</summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "write")]
         internal static LuaValue Write(
@@ -1018,21 +884,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context providing platform access.</param>
         /// <param name="args">Unused arguments; present for signature compatibility.</param>
         /// <returns>The userdata representing the temporary file.</returns>
-        [NovaSharpModuleMethod(Name = "tmpfile")]
-        public static LuaValue TmpFile(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return TmpFile(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "tmpfile")]
         private static LuaValue TmpFile(
@@ -1064,21 +915,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Runtime context (unused).</param>
         /// <param name="args">Command/mode arguments (validated for signature compatibility).</param>
         /// <returns>Never returns—always throws.</returns>
-        [NovaSharpModuleMethod(Name = "popen")]
-        public static LuaValue Popen(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Popen(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "popen")]
         private static LuaValue Popen(

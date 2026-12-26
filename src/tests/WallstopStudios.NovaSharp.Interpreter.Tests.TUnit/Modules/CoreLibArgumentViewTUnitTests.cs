@@ -177,16 +177,50 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 MethodInfo[] methods = moduleType.GetMethods(
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
                 );
-                MethodInfo[] selected = ModuleRegister.SelectPreferredBuiltInModuleMethods(methods);
-                for (int methodIndex = 0; methodIndex < selected.Length; methodIndex++)
+                for (int methodIndex = 0; methodIndex < methods.Length; methodIndex++)
                 {
-                    MethodInfo method = selected[methodIndex];
+                    MethodInfo method = methods[methodIndex];
+                    ParameterInfo[] parameters = method.GetParameters();
+                    for (
+                        int parameterIndex = 0;
+                        parameterIndex < parameters.Length;
+                        parameterIndex++
+                    )
+                    {
+                        await Assert
+                            .That(parameters[parameterIndex].ParameterType)
+                            .IsNotEqualTo(typeof(CallbackArguments))
+                            .Because(
+                                string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"{moduleType.Name}.{method.Name} must not expose a legacy CallbackArguments callback"
+                                )
+                            )
+                            .ConfigureAwait(false);
+                    }
+
                     if (method.GetCustomAttribute<NovaSharpModuleMethodAttribute>() == null)
                     {
                         continue;
                     }
 
                     rooted++;
+                    await Assert
+                        .That(
+                            CallbackFunction.CheckArgumentViewCallbackSignature(method, true)
+                                || CallbackFunction.CheckArgumentViewNoContextCallbackSignature(
+                                    method,
+                                    true
+                                )
+                        )
+                        .IsTrue()
+                        .Because(
+                            string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"{moduleType.Name}.{method.Name} must register an argument-view callback"
+                            )
+                        )
+                        .ConfigureAwait(false);
                     await Assert
                         .That(method.GetCustomAttribute<PreserveAttribute>())
                         .IsNotNull()

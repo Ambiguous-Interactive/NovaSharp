@@ -574,16 +574,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 
             List<ModuleMethodRegistration> methodActions = new();
             MethodInfo[] methods = Framework.Do.GetMethods(t);
-            string[][] selectedNames = null;
-            CallbackFunction.CallbackSignatureKind[] selectedKinds = null;
-            if (Framework.Do.GetAssembly(t) == Framework.Do.GetAssembly(typeof(ModuleRegister)))
-            {
-                methods = SelectPreferredBuiltInModuleMethods(
-                    methods,
-                    out selectedNames,
-                    out selectedKinds
-                );
-            }
 
             for (int i = 0; i < methods.Length; i++)
             {
@@ -605,9 +595,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                     LuaCompatibilityAttribute compatibility =
                         mi.GetCustomAttribute<LuaCompatibilityAttribute>();
                     CallbackFunction.CallbackSignatureKind signatureKind =
-                        selectedKinds != null
-                            ? selectedKinds[i]
-                            : CallbackFunction.GetCallbackSignature(mi, true);
+                        CallbackFunction.GetCallbackSignature(mi, true);
                     ScriptFunctionCallbackView viewFunc = null;
                     ScriptFunctionCallbackViewNoContext viewNoContextFunc = null;
                     Func<ScriptExecutionContext, CallbackArguments, LuaValue> func = null;
@@ -628,11 +616,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                         func = CreateLegacyCallback(mi);
                     }
 
-                    string[] names = selectedNames != null ? selectedNames[i] : null;
-                    if (names == null)
-                    {
-                        names = GetModuleNames(attr, mi.Name);
-                    }
+                    string[] names = GetModuleNames(attr, mi.Name);
 
                     methodActions.Add(
                         new ModuleMethodRegistration(
@@ -740,218 +724,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 scriptFields.ToArray(),
                 constants.ToArray()
             );
-        }
-
-        /// <summary>
-        /// Selects one argument-view callback for each paired built-in module method group while
-        /// retaining unpaired callbacks in their original reflection order.
-        /// </summary>
-        /// <param name="methods">The reflected built-in module methods to filter.</param>
-        /// <returns>The methods that should be registered for the built-in module.</returns>
-        internal static MethodInfo[] SelectPreferredBuiltInModuleMethods(MethodInfo[] methods)
-        {
-            return SelectPreferredBuiltInModuleMethods(methods, out _, out _);
-        }
-
-        private static MethodInfo[] SelectPreferredBuiltInModuleMethods(
-            MethodInfo[] methods,
-            out string[][] selectedNames,
-            out CallbackFunction.CallbackSignatureKind[] selectedKinds
-        )
-        {
-            int count = methods.Length;
-            bool[] processed = new bool[count];
-            bool[] excluded = new bool[count];
-            CallbackFunction.CallbackSignatureKind[] signatureByMethod =
-                new CallbackFunction.CallbackSignatureKind[count];
-            string[][] namesByMethod = new string[count][];
-            NovaSharpModuleMethodAttribute[] attributesByMethod =
-                new NovaSharpModuleMethodAttribute[count];
-            LuaCompatibilityAttribute[] compatibilityByMethod = new LuaCompatibilityAttribute[
-                count
-            ];
-            int[] previousWithSameName = new int[count];
-            Dictionary<string, int> latestByName = new Dictionary<string, int>(
-                count,
-                StringComparer.Ordinal
-            );
-
-            for (int i = 0; i < count; i++)
-            {
-                MethodInfo method = methods[i];
-                previousWithSameName[i] = -1;
-                NovaSharpModuleMethodAttribute attribute = method.IsStatic
-                    ? method.GetCustomAttribute<NovaSharpModuleMethodAttribute>()
-                    : null;
-                if (attribute == null)
-                {
-                    continue;
-                }
-
-                attributesByMethod[i] = attribute;
-                if (latestByName.TryGetValue(method.Name, out int previous))
-                {
-                    previousWithSameName[i] = previous;
-                    if (
-                        attributesByMethod[previous] != null
-                        && attributesByMethod[previous].UsesExactName == attribute.UsesExactName
-                        && string.Equals(
-                            attributesByMethod[previous].Name,
-                            attribute.Name,
-                            StringComparison.Ordinal
-                        )
-                    )
-                    {
-                        namesByMethod[i] = namesByMethod[previous];
-                    }
-                    else
-                    {
-                        namesByMethod[i] = GetModuleNames(attribute, method.Name);
-                    }
-                }
-                else
-                {
-                    namesByMethod[i] = GetModuleNames(attribute, method.Name);
-                }
-
-                compatibilityByMethod[i] = method.GetCustomAttribute<LuaCompatibilityAttribute>();
-                latestByName[method.Name] = i;
-                signatureByMethod[i] = CallbackFunction.GetCallbackSignature(method, true);
-            }
-
-            for (int i = 0; i < count; i++)
-            {
-                if (processed[i] || attributesByMethod[i] == null)
-                {
-                    continue;
-                }
-
-                MethodInfo method = methods[i];
-                string[] names = namesByMethod[i];
-                LuaCompatibilityAttribute compatibility = compatibilityByMethod[i];
-                int argumentViewCount = 0;
-                int bucketHead = latestByName[method.Name];
-
-                for (int j = bucketHead; j >= 0; j = previousWithSameName[j])
-                {
-                    if (
-                        processed[j]
-                        || !HaveSameNames(names, namesByMethod[j])
-                        || !HaveSameCompatibility(compatibility, compatibilityByMethod[j])
-                    )
-                    {
-                        continue;
-                    }
-
-                    processed[j] = true;
-                    CallbackFunction.CallbackSignatureKind kind = signatureByMethod[j];
-                    if (
-                        kind == CallbackFunction.CallbackSignatureKind.ArgumentView
-                        || kind == CallbackFunction.CallbackSignatureKind.ArgumentViewNoContext
-                    )
-                    {
-                        argumentViewCount++;
-                    }
-                    else if (kind == CallbackFunction.CallbackSignatureKind.Legacy)
-                    {
-                        excluded[j] = true;
-                    }
-                }
-
-                if (argumentViewCount > 1)
-                {
-                    throw new InvalidOperationException(
-                        ZString.Concat(
-                            "Built-in module method group '",
-                            method.DeclaringType.FullName,
-                            ".",
-                            method.Name,
-                            "' has multiple argument-view callbacks."
-                        )
-                    );
-                }
-
-                if (argumentViewCount == 0)
-                {
-                    for (int j = bucketHead; j >= 0; j = previousWithSameName[j])
-                    {
-                        if (
-                            !HaveSameNames(names, namesByMethod[j])
-                            || !HaveSameCompatibility(compatibility, compatibilityByMethod[j])
-                        )
-                        {
-                            continue;
-                        }
-
-                        excluded[j] = false;
-                    }
-                }
-            }
-
-            int selectedCount = 0;
-            for (int i = 0; i < count; i++)
-            {
-                if (!excluded[i])
-                {
-                    selectedCount++;
-                }
-            }
-
-            MethodInfo[] selected = new MethodInfo[selectedCount];
-            string[][] selectedNameTable = new string[selectedCount][];
-            CallbackFunction.CallbackSignatureKind[] selectedKindTable =
-                new CallbackFunction.CallbackSignatureKind[selectedCount];
-            int selectedIndex = 0;
-            for (int i = 0; i < count; i++)
-            {
-                if (!excluded[i])
-                {
-                    selected[selectedIndex] = methods[i];
-                    selectedNameTable[selectedIndex] = namesByMethod[i];
-                    selectedKindTable[selectedIndex] = signatureByMethod[i];
-                    selectedIndex++;
-                }
-            }
-
-            selectedNames = selectedNameTable;
-            selectedKinds = selectedKindTable;
-            return selected;
-        }
-
-        private static bool HaveSameNames(string[] left, string[] right)
-        {
-            if (ReferenceEquals(left, right))
-            {
-                return true;
-            }
-
-            if (left.Length != right.Length)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < left.Length; i++)
-            {
-                if (!string.Equals(left[i], right[i], StringComparison.Ordinal))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool HaveSameCompatibility(
-            LuaCompatibilityAttribute left,
-            LuaCompatibilityAttribute right
-        )
-        {
-            if (left == null || right == null)
-            {
-                return left == null && right == null;
-            }
-
-            return left.MinVersion == right.MinVersion && left.MaxVersion == right.MaxVersion;
         }
 
         private static ScriptFunctionCallbackView CreateArgumentViewCallback(MethodInfo mi)

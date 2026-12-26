@@ -1,7 +1,6 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
 {
     using System;
-    using System.Collections.Generic;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
@@ -44,32 +43,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             );
 
             await Assert.That(validated).IsEqualTo(context).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task RequireArgumentsThrowsWhenArgsAreNull()
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                ModuleArgumentValidation.RequireArguments(null, "args")
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("args").ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        public async Task RequireArgumentsReturnsProvidedArguments()
-        {
-            CallbackArguments arguments = new(
-                new List<LuaValue> { LuaValue.NewNumber(42) },
-                isMethodCall: false
-            );
-
-            CallbackArguments validated = ModuleArgumentValidation.RequireArguments(
-                arguments,
-                "args"
-            );
-
-            await Assert.That(validated).IsSameReferenceAs(arguments).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
