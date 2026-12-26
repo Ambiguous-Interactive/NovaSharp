@@ -9,6 +9,10 @@ local function check(condition, message)
     checks = checks + 1
 end
 
+local temporaryPath = os.tmpname()
+check(type(temporaryPath) == 'string')
+os.remove(temporaryPath)
+
 local target = { alpha = 1 }
 local meta = { marker = 'meta' }
 check(rawget(target, 'alpha') == 1)
@@ -72,13 +76,13 @@ if loadsafe then
     end)
     check(safeChunk ~= nil and safeChunk() == 11)
 end
-local missingLoad, missingLoadError = loadfile('/nonexistent/novasharp/corelib-views.lua')
+local missingLoad, missingLoadError = loadfile(temporaryPath)
 check(missingLoad == nil and type(missingLoadError) == 'string')
 if loadfilesafe then
-    local safeMissing, safeMissingError = loadfilesafe('/nonexistent/novasharp/corelib-views.lua')
+    local safeMissing, safeMissingError = loadfilesafe(temporaryPath)
     check(safeMissing == nil and type(safeMissingError) == 'string')
 end
-local dofileOk = pcall(dofile, '/nonexistent/novasharp/corelib-views.lua')
+local dofileOk = pcall(dofile, temporaryPath)
 check(not dofileOk)
 
 check(type(os.clock()) == 'number')
@@ -87,16 +91,10 @@ check(type(os.time({ year = 2000, month = 1, day = 1, hour = 0, min = 0, sec = 0
 check(os.date('!%Y', 0) == '1970')
 check(os.getenv('NOVASHARP_MISSING_ENV_VAR_FOR_CORELIB_VIEW_TEST') == nil)
 check(os.setlocale() == 'n/a')
-local temporaryPath = os.tmpname()
-check(type(temporaryPath) == 'string')
-os.remove(temporaryPath)
 check(os.execute() == true)
-local removed, removeMessage = os.remove('/nonexistent/novasharp/corelib-views.lua')
+local removed, removeMessage = os.remove(temporaryPath)
 check(removed == nil and type(removeMessage) == 'string')
-local renamed, renameMessage = os.rename(
-    '/nonexistent/novasharp/corelib-views-a.lua',
-    '/nonexistent/novasharp/corelib-views-b.lua'
-)
+local renamed, renameMessage = os.rename(temporaryPath, temporaryPath .. '.renamed')
 check(renamed == nil and type(renameMessage) == 'string')
 
 local parsedJson = json.parse('{"value":42}')

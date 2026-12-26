@@ -51,8 +51,9 @@ Unity payload dependency changed.
   check, a Lua 5.5 metatable allocation gate (counting all seven callbacks per
   iteration), and the hand-authored NovaSharp-only dispatch-mode fixture
   `CoreLibArgumentViewsMatchAcrossDispatchModes.lua` exercising every migrated
-  module under plain, sandboxed, and stepping-debugger dispatch and removing
-  its `os.tmpname` path. The extractor generated the comparable
+  module under plain, sandboxed, and stepping-debugger dispatch and using an
+  owned `os.tmpname` path (removed first) for its missing-file checks. The
+  extractor generated the comparable
   `MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations.lua` fixture
   and manifest entry from the allocation test snippet; the fixture executes
   and prints `probe(3)` so its reference comparison checks output.
