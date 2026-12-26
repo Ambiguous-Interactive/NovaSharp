@@ -544,7 +544,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
         {
             [NovaSharpModuleMethod(Name = "count")]
             public static LuaValue Count(
-                ScriptExecutionContext context,
+                in ScriptExecutionContext context,
                 in CallbackArgumentsView args
             )
             {

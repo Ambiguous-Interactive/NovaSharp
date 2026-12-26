@@ -88,12 +88,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue __index_callback(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
             string name = args[1].CastToString();
@@ -319,8 +319,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             StandardFileType file
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
             Table r = executionContext.Script.Registry;
@@ -399,7 +399,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "close")]
         internal static LuaValue Close(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -429,7 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "flush")]
         internal static LuaValue Flush(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -450,7 +450,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "input")]
         internal static LuaValue Input(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -466,7 +466,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "output")]
         internal static LuaValue Output(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -499,7 +499,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue HandleDefaultStreamSetter(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             StandardFileType defaultFiles
         )
@@ -574,7 +574,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "lines")]
         internal static LuaValue Lines(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -667,7 +667,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "open")]
         private static LuaValue Open(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -815,7 +815,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
         internal static LuaValue Type(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -847,7 +847,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "read")]
         internal static LuaValue Read(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -865,7 +865,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "write")]
         internal static LuaValue Write(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -887,7 +887,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "tmpfile")]
         private static LuaValue TmpFile(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -918,7 +918,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "popen")]
         private static LuaValue Popen(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

@@ -27,7 +27,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "create")]
         private static LuaValue Create(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -48,7 +48,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "wrap")]
         private static LuaValue Wrap(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -127,7 +127,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "resume")]
         internal static LuaValue Resume(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -358,7 +358,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "close")]
         private static LuaValue Close(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -390,12 +390,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "yield")]
         internal static LuaValue Yield(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -442,7 +442,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "running")]
         private static LuaValue Running(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -474,7 +474,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "status")]
         private static LuaValue Status(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -513,7 +513,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "isyieldable")]
         private static LuaValue IsYieldable(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

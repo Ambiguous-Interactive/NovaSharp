@@ -43,7 +43,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
         internal static LuaValue Type(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -68,7 +68,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "assert")]
         internal static LuaValue Assert(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -193,7 +193,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "collectgarbage")]
         internal static LuaValue CollectGarbage(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -226,7 +226,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "error")]
         internal static LuaValue Error(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -277,7 +277,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "tostring")]
         internal static LuaValue ToString(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -338,7 +338,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="args">Arguments flowing out of the metamethod call.</param>
         /// <returns>The validated string result.</returns>
         internal static LuaValue ToStringContinuation(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -400,7 +400,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "select")]
         internal static LuaValue Select(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -418,8 +418,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             // Numeric index path needs executionContext for version check
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -495,7 +495,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "tonumber")]
         internal static LuaValue ToNumber(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -815,7 +815,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "print")]
         internal static LuaValue Print(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -947,7 +947,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "getfenv")]
         internal static LuaValue GetFenv(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -1044,7 +1044,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "setfenv")]
         internal static LuaValue SetFenv(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -1272,7 +1272,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "warn")]
         internal static LuaValue Warn(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

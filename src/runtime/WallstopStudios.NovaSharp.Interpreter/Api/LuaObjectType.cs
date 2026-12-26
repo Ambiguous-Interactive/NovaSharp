@@ -119,8 +119,8 @@ namespace NovaSharp
             }
 
             LuaValue method = engine.CreateObjectTypeMethod(
-                (ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
-                    InvokeShared(executionContext, id, args),
+                (in ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
+                    InvokeShared(in executionContext, id, args),
                 string.Concat(_name, ".", name)
             );
             engine.AddObjectTypeMethod(_typeIndex, id, method);
@@ -499,7 +499,7 @@ namespace NovaSharp
         }
 
         private LuaValue InvokeShared(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             int id,
             in CallbackArgumentsView args
         )

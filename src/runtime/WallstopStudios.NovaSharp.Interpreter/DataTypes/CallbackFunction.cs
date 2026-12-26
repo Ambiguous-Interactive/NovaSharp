@@ -1311,7 +1311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private LuaValue InvokeArgumentViewCallback(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -1504,17 +1504,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     : CallbackSignatureKind.None;
             }
 
-            if (pi.Length != 2 || pi[0].ParameterType != typeof(ScriptExecutionContext))
+            if (pi.Length != 2)
+            {
+                return CallbackSignatureKind.None;
+            }
+
+            bool contextByValue = pi[0].ParameterType == typeof(ScriptExecutionContext);
+            bool contextByReference =
+                pi[0].IsIn && pi[0].ParameterType == typeof(ScriptExecutionContext).MakeByRefType();
+            if (!contextByValue && !contextByReference)
             {
                 return CallbackSignatureKind.None;
             }
 
             if (IsCallbackArgumentsViewParameter(pi[1]))
             {
-                return CallbackSignatureKind.ArgumentView;
+                return contextByReference
+                    ? CallbackSignatureKind.ArgumentView
+                    : CallbackSignatureKind.None;
             }
 
-            return pi[1].ParameterType == typeof(CallbackArguments)
+            return contextByValue && pi[1].ParameterType == typeof(CallbackArguments)
                 ? CallbackSignatureKind.Legacy
                 : CallbackSignatureKind.None;
         }

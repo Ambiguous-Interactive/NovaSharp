@@ -243,7 +243,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue Close(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -281,7 +281,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue Flush(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -289,7 +289,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue Lines(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -303,7 +303,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue Read(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -311,7 +311,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue Seek(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -357,7 +357,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// <c>lua_tonumber</c> does, so <c>"0x10"</c> is 16 and <c>"1,0"</c> is not a number.
         /// </summary>
         private static long GetOptionalInteger(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int index,
             string name,
@@ -403,7 +403,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue SetBuffer(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -434,7 +434,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private static LuaValue Write(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

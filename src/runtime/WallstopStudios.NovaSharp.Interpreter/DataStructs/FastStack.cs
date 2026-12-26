@@ -186,7 +186,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         /// Overwrites the element at the given offset from the top.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Set(int idxofs, T item)
+        public void Set(int idxofs, in T item)
         {
             _storage[_headIdx - 1 - idxofs] = item;
         }
@@ -195,7 +195,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         /// Replaces the element on top of the stack without changing its depth.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ReplaceTop(T item)
+        public void ReplaceTop(in T item)
         {
             _storage[_headIdx - 1] = item;
         }

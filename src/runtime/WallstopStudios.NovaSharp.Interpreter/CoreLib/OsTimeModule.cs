@@ -100,12 +100,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "clock")]
         private static LuaValue Clock(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
             DateTime now = ResolveTimeProvider(executionContext).GetUtcNow().UtcDateTime;
@@ -124,7 +124,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "difftime")]
         private static LuaValue DiffTime(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -173,12 +173,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "time")]
         private static LuaValue Time(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
             DateTime date = ResolveTimeProvider(executionContext).GetUtcNow().UtcDateTime;
@@ -294,12 +294,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "date")]
         private static LuaValue Date(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 

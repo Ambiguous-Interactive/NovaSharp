@@ -1429,7 +1429,7 @@ return add(2, 3)"
             {
                 List<string> writes = new();
                 script.Globals["clrWrite"] = LuaValue.NewCallbackView(
-                    (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                    (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                     {
                         writes.Add(
                             string.Concat(
@@ -1617,6 +1617,55 @@ return add(2, 3)"
             await Assert
                 .That(string.Join("\n", debuggerOutput))
                 .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task StringFormatConversionsAndCallbacksMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            string quoted = "\"a\\\"b\\\\c\"";
+            string expected =
+                "12|aab|42|-7|42|52|ff|FF|A|1.50|1.234e+03|0.125|%|s|"
+                + (version == LuaCompatibilityVersion.Lua51 ? string.Empty : "0x1.8p+0|0X1.8P+0|")
+                + quoted
+                + "|   ab|ab   |ab|<v=9>|1a 2b 3c:3|1,2,3,4";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
                 .ConfigureAwait(false);
         }
 

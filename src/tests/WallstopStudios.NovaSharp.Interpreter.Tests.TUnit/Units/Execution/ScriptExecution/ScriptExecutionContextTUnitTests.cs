@@ -305,7 +305,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 );
                 LuaValue[] values = CreateSequentialArguments(arity);
                 LuaValue callback = LuaValue.NewCallbackView(
-                    (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                    (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                         CallWithFixedArguments(context, sum, values)
                 );
                 script.Globals["callSum"] = callback;
@@ -323,7 +323,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             {
                 Script script = CreateScript(version);
                 LuaValue inner = LuaValue.NewCallbackView(
-                    (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                    (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                     {
                         double sum = args.Count;
                         for (int i = 0; i < args.Count; i++)
@@ -336,7 +336,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 );
                 LuaValue[] values = CreateSequentialArguments(arity);
                 LuaValue callback = LuaValue.NewCallbackView(
-                    (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                    (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                         CallWithFixedArguments(context, inner, values)
                 );
                 script.Globals["callInner"] = callback;
@@ -370,7 +370,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 }
             );
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(
                         inner,
                         LuaValue.NewNumber(10),
@@ -428,7 +428,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             Script script = new(default(CoreModules));
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     bool spanAvailable = args.TryGetSpan(out ReadOnlySpan<LuaValue> span);
                     double sum = 0d;
@@ -520,7 +520,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             Script script = new(default(CoreModules));
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue func = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView _) =>
                     LuaValue.NewYieldReq(Array.Empty<LuaValue>())
             );
             LuaValue[] values = CreateSequentialArguments(5);
@@ -541,7 +541,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             Script script = new(default(CoreModules));
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue func = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView _) =>
                     LuaValue.NewTailCallReq(
                         new TailCallData
                         {
@@ -765,7 +765,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue third = LuaValue.NewNumber(3);
             LuaValue fourth = LuaValue.NewNumber(4);
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (
                         args.Count != 5
@@ -856,7 +856,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue fifth = LuaValue.NewNumber(5);
             LuaValue sixth = LuaValue.NewNumber(6);
             LuaValue fourArgumentCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (
                         args.Count != 5
@@ -876,7 +876,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 }
             );
             LuaValue fiveArgumentCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (
                         args.Count != 6
@@ -897,7 +897,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 }
             );
             LuaValue sixArgumentCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (
                         args.Count != 7
@@ -1148,7 +1148,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             meta.Set(
                 "__call",
                 LuaValue.NewCallbackView(
-                    (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                    (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                         SummarizeArgumentsSkippingFirst(args)
                 )
             );
@@ -1183,7 +1183,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue second = LuaValue.NewNumber(2);
             LuaValue third = LuaValue.NewNumber(3);
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (
                         args.Count != 5
@@ -1277,7 +1277,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue fourth = LuaValue.NewNumber(4);
             LuaValue fifth = LuaValue.NewNumber(5);
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (
                         (args.Count != 6 && args.Count != 7)
@@ -1391,7 +1391,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             LuaValue sixth = LuaValue.NewNumber(6);
             int expectedCount = 0;
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     if (expectedCount == 8)
                     {
@@ -1536,7 +1536,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
                 LuaValue.NewNumber(4),
             };
             LuaValue callback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView callbackArgs) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView callbackArgs) =>
                 {
                     if (
                         callbackArgs.Count != 5
@@ -1859,7 +1859,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             Script script = new(default(CoreModules));
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue func = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView _) =>
                     LuaValue.NewTailCallReq(
                         new TailCallData
                         {

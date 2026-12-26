@@ -38,12 +38,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "pcall")]
         internal static LuaValue Pcall(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -58,7 +58,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
         private static LuaValue SetErrorHandlerStrategy(
             string funcName,
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             LuaValue handlerBeforeUnwind,
             bool hasHandlerBeforeUnwind
@@ -77,8 +77,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 errorCallback = GetPcallOnErrorCallback();
             }
 
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -226,7 +226,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             return CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     try
                     {
@@ -278,7 +278,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             return CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     try
                     {
@@ -334,7 +334,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             return LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView args) =>
                 {
                     LuaValue currentError = context.Call(inner, args[0]);
                     return context.Call(outer, currentError);
@@ -471,7 +471,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>Tuple with <c>true</c> followed by the original return values.</returns>
         [Preserve]
         private static LuaValue PcallContinuation(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -487,7 +487,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>Tuple beginning with <c>false</c> followed by the error payload.</returns>
         [Preserve]
         private static LuaValue PcallOnError(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -510,12 +510,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "xpcall")]
         internal static LuaValue Xpcall(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 

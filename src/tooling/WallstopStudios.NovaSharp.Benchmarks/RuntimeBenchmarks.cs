@@ -179,7 +179,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             callableCallbackMeta.Set(
                 "__call",
                 LuaValue.NewCallbackView(
-                    (ScriptExecutionContext _, in CallbackArgumentsView args) => args[5]
+                    (in ScriptExecutionContext _, in CallbackArgumentsView args) => args[5]
                 )
             );
             callableCallbackTable.MetaTable = callableCallbackMeta;
@@ -988,7 +988,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             _script = new Script(CoreModulePresets.Complete);
             _legacyCallback = LuaValue.NewCallback((_, args) => args[args.Count - 1]);
             _viewCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) => args[args.Count - 1]
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) => args[args.Count - 1]
             );
             _viewNoContextCallback = LuaValue.NewCallbackView(
                 (in CallbackArgumentsView args) => args[args.Count - 1]
@@ -1323,7 +1323,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
             _script = new Script(CoreModulePresets.Complete);
             _script.Globals["legacy"] = LuaValue.NewCallback((_, args) => args[args.Count - 1]);
             _script.Globals["view"] = LuaValue.NewCallbackView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) => args[args.Count - 1]
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) => args[args.Count - 1]
             );
             _script.Globals["viewNoContext"] = LuaValue.NewCallbackView(
                 (in CallbackArgumentsView args) => args[args.Count - 1]
@@ -1485,45 +1485,45 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                 _seventh,
             };
             _contextFixedThreeCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_threeArgFunction, _first, _second, _third)
             );
             _contextParamsThreeCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_threeArgFunction, new LuaValue[] { _first, _second, _third })
             );
             _contextFixedFourCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_fourArgFunction, _first, _second, _third, _fourth)
             );
             _contextParamsFourCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(
                         _fourArgFunction,
                         new LuaValue[] { _first, _second, _third, _fourth }
                     )
             );
             _contextFixedFiveCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_fiveArgFunction, _first, _second, _third, _fourth, _fifth)
             );
             _contextParamsFiveCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(
                         _fiveArgFunction,
                         new LuaValue[] { _first, _second, _third, _fourth, _fifth }
                     )
             );
             _contextSpanFiveCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_fiveArgFunction, _fiveDynValueArgs.AsSpan())
             );
             _contextFixedSixCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_sixArgFunction, _first, _second, _third, _fourth, _fifth, _sixth)
             );
             _contextFixedSevenCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(
                         _sevenArgFunction,
                         _first,
@@ -1536,7 +1536,7 @@ namespace WallstopStudios.NovaSharp.Benchmarks
                     )
             );
             _contextSpanSevenCallback = LuaValue.NewCallbackView(
-                (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                     context.Call(_sevenArgFunction, _sevenDynValueArgs.AsSpan())
             );
         }

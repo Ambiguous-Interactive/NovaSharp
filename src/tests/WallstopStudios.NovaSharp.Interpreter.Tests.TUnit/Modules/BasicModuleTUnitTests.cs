@@ -2253,7 +2253,7 @@ return reader()
                 MethodInfo viewMethod = RequireMethod(
                     typeof(BasicModule),
                     pair.Value,
-                    typeof(ScriptExecutionContext),
+                    typeof(ScriptExecutionContext).MakeByRefType(),
                     typeof(CallbackArgumentsView).MakeByRefType()
                 );
 

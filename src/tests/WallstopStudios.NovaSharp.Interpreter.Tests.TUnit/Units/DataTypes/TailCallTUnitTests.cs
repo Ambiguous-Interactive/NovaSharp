@@ -690,7 +690,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             double spanValue = 0d;
 
             CallbackFunction continuation = CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     spanAvailable = args.TryGetSpan(out ReadOnlySpan<LuaValue> span);
                     spanLength = span.Length;

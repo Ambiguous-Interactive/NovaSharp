@@ -135,7 +135,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             bool? capturedIsMethodCall = null;
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     capturedIsMethodCall = args.IsMethodCall;
                     return LuaValue.Nil;
@@ -223,7 +223,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             DataType? capturedType = null;
             bool? capturedIsMethodCall = null;
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
                 {
                     capturedType = args[0].Type;
                     capturedIsMethodCall = args.IsMethodCall;
@@ -251,7 +251,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new();
             ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView _) =>
                     throw new InvalidOperationException("Callback should not run.")
             );
             List<LuaValue> args = new() { LuaValue.NewNumber(1), LuaValue.NewNumber(2) };
@@ -306,7 +306,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new();
             ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
             CallbackFunction function = CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext _, in CallbackArgumentsView _) =>
+                (in ScriptExecutionContext _, in CallbackArgumentsView _) =>
                     throw new InvalidOperationException("Callback should not run.")
             );
             FastStack<LuaValue> args = new(2);
@@ -328,7 +328,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Script script = new();
             ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
             CallbackFunction contextFunction = CallbackFunction.FromArgumentView(
-                (ScriptExecutionContext _, in CallbackArgumentsView _) => LuaValue.Nil
+                (in ScriptExecutionContext _, in CallbackArgumentsView _) => LuaValue.Nil
             );
             CallbackFunction noContextFunction = CallbackFunction.FromArgumentView(
                 (in CallbackArgumentsView _) => LuaValue.Nil
@@ -488,6 +488,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .That(CallbackFunction.CheckLegacyCallbackSignature(argumentViewMethod, true))
                 .IsFalse()
                 .ConfigureAwait(false);
+            MethodInfo byValueContextMethod = typeof(SampleUserData).GetMethod(
+                nameof(SampleUserData.ByValueContextArgumentViewCallback)
+            );
+            await Assert
+                .That(
+                    CallbackFunction.CheckArgumentViewCallbackSignature(byValueContextMethod, true)
+                )
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert
+                .That(CallbackFunction.CheckCallbackSignature(byValueContextMethod, true))
+                .IsFalse()
+                .ConfigureAwait(false);
             await Assert
                 .That(CallbackFunction.CheckCallbackSignature(argumentViewNoContextMethod, true))
                 .IsTrue()
@@ -595,7 +608,7 @@ return countArgs(values(5)), countArgs(nothing()), countArgs(7, 8, 9)
             }
 
             public static LuaValue ValidArgumentViewCallback(
-                ScriptExecutionContext context,
+                in ScriptExecutionContext context,
                 in CallbackArgumentsView args
             )
             {
@@ -618,6 +631,14 @@ return countArgs(values(5)), countArgs(nothing()), countArgs(7, 8, 9)
             public static LuaValue BadSignature(ScriptExecutionContext context, int value)
             {
                 return LuaValue.NewNumber(value);
+            }
+
+            public static LuaValue ByValueContextArgumentViewCallback(
+                ScriptExecutionContext context,
+                in CallbackArgumentsView args
+            )
+            {
+                return LuaValue.NewNumber(args[0].Number + 1);
             }
 
             public static MethodInfo GetPublicCallbackMethod()

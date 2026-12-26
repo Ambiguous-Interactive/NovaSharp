@@ -107,7 +107,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         }
 
         private LuaValue Next(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

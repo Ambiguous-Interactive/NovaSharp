@@ -282,7 +282,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 "nativeCloser",
                 LuaValue.NewCallbackView(
                     script,
-                    static (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext context, in CallbackArgumentsView args) =>
                     {
                         context.Script.Globals.Set(
                             "closeThread",
@@ -373,7 +373,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 "tailCloser",
                 LuaValue.NewCallbackView(
                     script,
-                    (ScriptExecutionContext context, in CallbackArgumentsView args) =>
+                    (in ScriptExecutionContext context, in CallbackArgumentsView args) =>
                     {
                         bool chained = context.Script.Globals.Get("chainedCloser").Boolean;
                         LuaValue request = chained
@@ -381,7 +381,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                             : LuaValue.NewTailCallReq(target, LuaValue.Nil, args[0], args[1]);
                         request.TailCallData.Continuation = CallbackFunction.FromArgumentView(
                             static (
-                                ScriptExecutionContext context,
+                                in ScriptExecutionContext context,
                                 in CallbackArgumentsView results
                             ) =>
                             {

@@ -176,7 +176,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
                 "runChunk",
                 LuaValue.NewCallbackView(
                     script,
-                    static (ScriptExecutionContext context, in CallbackArgumentsView _) =>
+                    static (in ScriptExecutionContext context, in CallbackArgumentsView _) =>
                         context.Script.DoString("return 1")
                 )
             );

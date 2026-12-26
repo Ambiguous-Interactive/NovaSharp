@@ -23,14 +23,14 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Keep the completed stack-only CoreLib callback registrations and hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–328 closed dispatch, fetch, helper, arithmetic, comparison/bitwise,
+   Sessions 283–329 closed dispatch, fetch, helper, arithmetic, comparison/bitwise,
    table read/write, named-index, call-path, callback-view, host-entry/frame, yield reuse, re-entry,
    io, interop, PGO-safe hot-handler, coroutine-resume, startup presizing, context-identity sharding,
    script-call entry stack, dispatch-fetch bounds, local/loop frame-cache, re-entry frame-local,
    generic call-dispatch, library callback, value-reference, re-entry frame, remaining CoreLib
-   argument-view registration, and retired legacy callback shim cleanup work (`progress/`).
-   Next: continue re-entry callback frame reductions and Unity Mono/IL2CPP re-entry stack
-   measurements ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445)).
+   argument-view registration, retired legacy callback shim cleanup, by-reference execution-context callback contract, and dispatch/format frame trims (`progress/`).
+   Next: continue re-entry callback frame reductions in fixed-arity/library helpers and Unity
+   Mono/IL2CPP re-entry stack measurements ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445)).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
    [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
