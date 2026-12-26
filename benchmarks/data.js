@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798268823057,
+  "lastUpdate": 1798314428634,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -17278,6 +17278,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 183.484,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a8f9152dc9ba0907368bfeafa71c65a97981bee2",
+          "message": "perf: compact callback argument views and library boundary frames (#504)\n\n## Summary\n\nAdvances #445 (Unity synchronous CLR-to-Lua re-entry stack cost) and\n#108 (Phase A5 call paths) without changing Lua-visible behavior,\nbytecode, public facade API, or Unity payload dependencies.\n\n- Pack `CallbackArgumentsView` backing into one reference and explicit\nfields (56 → 40 bytes); the context-aware `InvokeArgumentViewStack`\nframe drops from 192 to 176 bytes.\n- Pass `ScriptExecutionContext` by `in` through fixed-arity\nargument-view helpers and `FixedCallArguments`, removing context copies\non direct callback calls.\n- Carry the classic-library entry bit through `CallCore` flags instead\nof a scoped restore frame, inline direct Lua fast paths, and route\ncomparator/tail-call fallbacks out of hot frames.\n- Add all-version fixture\n`LibraryCallbackViewAndBoundaryPathsMatchAcrossDispatchModes.lua` plus\n`LibraryCallbackViewAndBoundaryPathsMatchAcrossDispatchModes`,\n`DirectCallbackCallsBindAllFixedArities`, and\n`LegacyBackedArgumentViewSkipsMethodCallAndPreservesArguments`\nregressions.\n\n## Unity-style re-entry stack check\n\nSame-host `scratch/StackProbe` with tiering/PGO disabled (shared ceiling\nremains 32 / `MaxRequireDepth` 31; Unity Mono/IL2CPP measurements remain\nblocked on #294):\n\n| Recursive path | Base B/level | Candidate B/level | Delta |\n| --- | ---: | ---: | ---: |\n| `string.gsub` replacement callback | 1,712 | 1,552 | **−160 (−9.3%)**\n|\n| `string.format('%s', self)` via `__tostring` | 1,984 | 1,760 | **−224\n(−11.3%)** |\n| `table.sort` comparator callback | 2,368 | 2,128 | **−240 (−10.1%)** |\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,379 passed, 0 failed, 0\nskipped.\n- Focused suites: `CompilerDispatchFolding` (188), `CallbackReentry`\n(48), `CallbackArguments` (70), `CallbackFunction`, `Sandbox` (531),\n`ErrorHandling` (294), `TableSort` (22), `StringFormat` (108),\n`ScriptCallTUnitTests` (595), `Coroutine` paths — all passed.\n- Full Lua fixture comparisons (new fixture matched reference Lua\n5.1–5.5): Lua 5.1 1,158 / 170 both-error; 5.2 957 / 131; 5.3 1,148 /\n245; 5.5 1,332 / 267; Lua 5.4 1,280 plus the two known devcontainer\nreference artifacts; ratchet 0 new/changed/missing.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed; `python3\ntools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,079 snippets,\nno manifest diff.\n- `bash scripts/packaging/build-unity-package.sh` — passed; four-DLL\nruntime payload unchanged.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n- Saved-arm callgrind (`artifacts/instruction-deltas-s330.md`, base\n`1f1a11ec`, equal output digests): all four gates PASS; `ExecIncr`\n+0.005% quiet, `OneResultCall` +0.210% (entry-flag dispatch),\n`CoroutineResume` −0.047%, `TableGetSet` +0.006%.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (full solution, Release) — 0\nwarnings, 0 errors.\n\n## Checklist\n\n- [x] Updated relevant docs when changing behavior or tracking\n(`PLAN.md`,\n`progress/session-330-packed-argument-views-and-library-boundary-frames.md`,\nrefreshed documentation audit log).\n- [x] No helper scripts added or modified.\n- [x] Listed exact local verification commands and results above.\n- [x] PR CI pending; will verify all checks before merge.\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed when CI\nupdates.",
+          "timestamp": "2026-12-26T11:41:02-08:00",
+          "tree_id": "a8fc2f908e072a8fc20de1b99266575439dabc36",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/a8f9152dc9ba0907368bfeafa71c65a97981bee2"
+        },
+        "date": 1798314428231,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 134.854,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 141.353,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 140.133,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 151.314,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 162.667,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 158.802,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 177.604,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 185.077,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 223.636,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 201.067,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 210.649,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 207.53,
             "unit": "ns",
             "extra": ""
           }
