@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798235246966,
+  "lastUpdate": 1798246145447,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -16894,6 +16894,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 205.702,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fe3a1ff3f615810fed51fd4238b26a525f990e53",
+          "message": "perf: finish CoreLib argument-view callback registrations (#499)\n\n## Summary\n\nCompletes the Phase A5 CoreLib callback registration migration in #108.\n\n- Moves the last nine CoreLib callback modules (`MetaTableModule`,\n`JsonModule`, `DynamicModule`, `Utf8Module`, `OsTimeModule`,\n`OsSystemModule`, `LoadModule`, `StringPackModule`,\n`ErrorHandlingModule`) from legacy `CallbackArguments` entry points to\nstack-only `in CallbackArgumentsView` callbacks and removes their legacy\npublic callback methods.\n- Uses contextless view delegates where script context is unnecessary\n(`rawget`, `rawset`, `rawlen`, `json.serialize`, `json.isnull`,\n`json.null`, `os.exit`, `os.setlocale`, `os.tmpname`), keeping\ncontextful views where version/script/time-provider behavior is\nrequired.\n- Converts `ErrorHandlingModule` pcall/xpcall cached continuations,\nerror handlers, and composed unwind handlers to view callbacks; converts\n`utf8.codes` iterators to `NewCallbackView`.\n- Adds `Preserve` to all reflection-discovered callback and\n`NovaSharpInit` entry points across the built-in CoreLib modules\n(`Basic`, `Bit32`, `Coroutine`, `Debug`, `Io`, `Math`, `String`,\n`TableIterators`, `Table`, `StdIo`, and the nine migrated modules) for\nUnity IL2CPP linker rooting.\n- Adds `CoreLibArgumentViewTUnitTests` covering argument-view\nregistration across Lua versions, IL2CPP linker rooting across all 20\nregistered CoreLib module types, a Lua 5.5 metatable allocation gate (8\nB/call threshold), and the cross-dispatch fixture\n`CoreLibArgumentViewsMatchAcrossDispatchModes.lua` (cleaning up its\n`os.tmpname` path). The extractor generated\n`MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations.lua` and\nits manifest entry; the fixture invokes `probe(3)` and prints its result\nso the reference comparison validates output.\n\n## Testing\n\n- `scratch/AllocProbe` 100,000-iteration metatable loop (seven callback\ncalls per iteration, 700,000 calls/run): base `7fb3d940` 145,600,512\nB/run (~208.0 B/call) -> candidate 512 B/run (~0.0007 B/call).\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,399 passed, 0 failed, 0\nskipped (rerun after review fixes).\n- Focused `./scripts/test/quick.sh --no-build -c CoreLibArgumentView` —\n12 passed, 0 failed.\n- Focused ErrorHandling tests — 274 passed, 0 failed (adversarial\nreviewer run).\n- Full Lua fixture comparisons (2,631 fixtures):\n- Lua 5.1 — 1,154 match / 0 mismatch / 170 both-error; ratchet 0\nnew/changed/missing, 2 removed stale.\n- Lua 5.2 — 953 match / 0 mismatch / 131 both-error; ratchet 0\nnew/changed/missing, 2 removed stale.\n- Lua 5.3 — 1,144 match / 0 mismatch / 245 both-error; ratchet 0\nnew/changed/missing, 2 removed stale.\n- Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,274 match / 2 known devcontainer\nreference artifacts\n(`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`,\n`ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`)\n/ 255 both-error; ratchet 0 new/changed/missing, 2 removed stale.\n- Lua 5.5 — 1,328 match / 0 mismatch / 267 both-error; ratchet 0\nnew/changed/missing, 2 removed stale (rerun after generated fixture\nupdate).\n- Deterministic callgrind saved-arm comparison\n(`artifacts/instruction-deltas-s327.md`, base `7fb3d940`): all four\ngates PASS (`ExecIncr` −0.039%, `OneResultCall` −0.026%,\n`CoroutineResume` −0.030%, `TableGetSet` −0.013%; equal output digests).\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,077\nsnippets; `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `python3 tools/DocumentationAudit/documentation_audit.py --write-log\ndocs/audits/documentation_audit.log` — 235 declarations unchanged, line\nnumbers refreshed for `[Preserve]` shifts.\n- `bash scripts/packaging/build-unity-package.sh` — passed; unchanged\nfour-DLL runtime payload (`Unsafe`, `Infrastructure`, `Interpreter`,\n`ZString`) and debugger assemblies.\n- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown\nlinks, audits, fixture catalog, branding, namespace alignment, tooling\nconsistency, PLAN hygiene, VM hot-path allocations, suppressions, test\nlint, skill index, Liquid).\n- Not run locally: Unity Mono/IL2CPP player execution evidence remains\nblocked on a licensed Unity runner (#294); Instruction Count workflow is\nschedule/manual-only.\n\n### Review fixes\n\n- Count all seven metatable callbacks per allocation-test iteration (not\nsix) and tighten the gate to 8 B/call so any single legacy wrapper\nfails.\n- Invoke and print `probe(3)` from the extractor-generated comparable\nfixture so corpus comparison checks real output, and remove the global\n`probe` luacheck warning.\n- Remove the `os.tmpname` path created during the cross-dispatch\nfixture, and use that owned removed path (instead of a fixed\n`/nonexistent` path) for its missing-file load/remove/rename checks.\n- Add IL2CPP `Preserve` rooting to the previously migrated CoreLib\nmodule callbacks and broaden the linker test across all registered\nCoreLib module types.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` (via\n`./scripts/build/quick.sh --all`, 0 warnings/errors)\n- Additional: `./scripts/test/quick.sh --no-build` full TUnit suite;\nfocused `CoreLibArgumentView` and ErrorHandling suites.\n\n## Checklist\n\n- [x] Updated relevant docs (`PLAN.md`,\n`progress/session-327-corelib-callback-views.md`,\n`docs/audits/documentation_audit.log`, `docs/audits/naming_audit.log`;\nno public API change)\n- [x] `scripts/README.md` / subfolder README unchanged (no script\nchanges)\n- [x] Listed exact local verification commands and results, or marked\nunrun checks as `not run`\n- [x] PR CI is green (all checks passed on 8dd6579e)\n- [x] Benchmark comparison/Lua comparison PR comments reviewed when\nworkflows ran",
+          "timestamp": "2026-12-25T16:43:38-08:00",
+          "tree_id": "81e8653e6102484843deb0833b791939443511fb",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/fe3a1ff3f615810fed51fd4238b26a525f990e53"
+        },
+        "date": 1798246144977,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 136.012,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 161.973,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 140.505,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 151.258,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 170.236,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 166.69,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 183.416,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 191.803,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 191.931,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 199.733,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 218.417,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 211.624,
             "unit": "ns",
             "extra": ""
           }
