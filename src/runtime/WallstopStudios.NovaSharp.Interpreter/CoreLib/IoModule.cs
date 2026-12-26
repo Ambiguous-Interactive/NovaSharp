@@ -29,6 +29,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </summary>
         /// <param name="globalTable">The global table that will expose the <c>io</c> helpers.</param>
         /// <param name="ioTable">The table representing the <c>io</c> namespace.</param>
+        [Preserve]
         public static void NovaSharpInit(Table globalTable, Table ioTable)
         {
             Initialize(globalTable, ioTable, allowMissingHostStreams: false);
@@ -411,6 +412,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.close</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "close")]
         internal static LuaValue Close(
             ScriptExecutionContext executionContext,
@@ -456,6 +458,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.flush</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "flush")]
         internal static LuaValue Flush(
             ScriptExecutionContext executionContext,
@@ -492,6 +495,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.input</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "input")]
         internal static LuaValue Input(
             ScriptExecutionContext executionContext,
@@ -523,6 +527,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.output</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "output")]
         internal static LuaValue Output(
             ScriptExecutionContext executionContext,
@@ -646,6 +651,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.lines</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "lines")]
         internal static LuaValue Lines(
             ScriptExecutionContext executionContext,
@@ -750,6 +756,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Open(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "open")]
         private static LuaValue Open(
             ScriptExecutionContext executionContext,
@@ -910,6 +917,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.type</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
         internal static LuaValue Type(
             ScriptExecutionContext executionContext,
@@ -954,6 +962,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.read</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "read")]
         internal static LuaValue Read(
             ScriptExecutionContext executionContext,
@@ -987,6 +996,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>Argument-view implementation of Lua's <c>io.write</c>.</summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "write")]
         internal static LuaValue Write(
             ScriptExecutionContext executionContext,
@@ -1023,6 +1033,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return TmpFile(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "tmpfile")]
         private static LuaValue TmpFile(
             ScriptExecutionContext executionContext,
@@ -1068,6 +1079,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Popen(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "popen")]
         private static LuaValue Popen(
             ScriptExecutionContext executionContext,

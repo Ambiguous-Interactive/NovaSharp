@@ -1,12 +1,12 @@
 -- @lua-versions: 5.5
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoreLibArgumentViewTUnitTests.cs:216
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoreLibArgumentViewTUnitTests.cs:205
 -- @test: CoreLibArgumentViewTUnitTests.MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations
 -- Compatibility notes: Test targets Lua 5.5+; Lua 5.2+: rawlen function
 local tableForProbe = {}
                 local metatableForProbe = {}
-                function probe(n)
+                local function probe(n)
                     local total = 0
                     for i = 1, n do
                         rawset(tableForProbe, 'x', i)
@@ -25,3 +25,5 @@ local tableForProbe = {}
                     end
                     return total
                 end
+                print(probe(3))
+                return probe

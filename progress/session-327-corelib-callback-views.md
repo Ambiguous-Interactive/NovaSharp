@@ -37,29 +37,35 @@ Unity payload dependency changed.
   `ErrorHandlingModule`'s cached pcall/xpcall continuations, error handlers, and
   composed unwind handler use view callbacks instead of legacy adapters.
 - **Unity linker rooting.** Every reflection-discovered callback in the nine
-  migrated modules (and `LoadModule.NovaSharpInit`) carries the existing
-  `Preserve` attribute. A new reflection test asserts all 40 entry points are
-  rooted for IL2CPP.
+  migrated modules (and each `NovaSharpInit`) carries the existing `Preserve`
+  attribute. The same rooting pass covers the previously migrated `BasicModule`,
+  `MathModule`, `CoroutineModule`, `DebugModule`, `IoModule`, `StringModule`,
+  `Bit32Module`, and `TableIteratorsModule` entries; the reflection test now
+  enumerates all 20 CoreLib module types registered by `RegisterCoreModules`
+  and asserts every selected callback/init (over 100 entry points) is rooted
+  for IL2CPP.
 - **Coverage.** Added
   `CoreLibArgumentViewTUnitTests` with a cross-version registration check that
   all migrated callbacks (including version-gated `rawlen`, `loadstring`,
   `string.pack*`, and `utf8.*`) use argument views, a Unity linker `Preserve`
-  check, a Lua 5.5 metatable allocation gate, and the hand-authored
-  NovaSharp-only dispatch-mode fixture
+  check, a Lua 5.5 metatable allocation gate (counting all seven callbacks per
+  iteration), and the hand-authored NovaSharp-only dispatch-mode fixture
   `CoreLibArgumentViewsMatchAcrossDispatchModes.lua` exercising every migrated
-  module under plain, sandboxed, and stepping-debugger dispatch. The extractor
-  generated the companion `MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations.lua`
-  fixture and manifest entry from the allocation test snippet.
+  module under plain, sandboxed, and stepping-debugger dispatch and removing
+  its `os.tmpname` path. The extractor generated the comparable
+  `MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations.lua` fixture
+  and manifest entry from the allocation test snippet; the fixture executes
+  and prints `probe(3)` so its reference comparison checks output.
 
 ## Allocation result
 
-`scratch/AllocProbe` running a 100,000-iteration loop with six metatable
-callback calls per iteration (600,000 calls per run, 400 runs):
+`scratch/AllocProbe` running a 100,000-iteration loop with seven metatable
+callback calls per iteration (700,000 calls per run, 400 runs):
 
 | Build | Bytes per run | Bytes per call |
 | --- | ---: | ---: |
-| Base `7fb3d940` | 145,600,512 | ~242.7 |
-| Candidate | 512 | ~0.0009 |
+| Base `7fb3d940` | 145,600,512 | ~208.0 |
+| Candidate | 512 | ~0.0007 |
 
 The legacy `CallbackArguments` wrapper accounted for 99.4% of allocated bytes
 before the change; the remaining 512 B/run is the probe's table setup overhead.
@@ -109,8 +115,10 @@ method pairing work.
   added to the manifest); `python3 tools/test_lua_fixture_metadata.py` — 3
   passed.
 - `python3 tools/DocumentationAudit/documentation_audit.py --write-log
-  docs/audits/documentation_audit.log` — no diff (235 remaining undocumented
-  declarations unchanged).
+  docs/audits/documentation_audit.log` — 235 undocumented declarations
+  unchanged; line numbers refreshed for existing entries after `[Preserve]`
+  insertions. Lua 5.5 fixture comparison was rerun after the generated fixture
+  update: 1,328 match / 0 mismatch / 267 both-error, ratchet 0 new/changed/missing.
 - `bash scripts/packaging/build-unity-package.sh` — passed; unchanged four-DLL
   runtime payload (`Unsafe`, `Infrastructure`, `Interpreter`, `ZString`) and
   debugger assemblies.
@@ -122,9 +130,11 @@ method pairing work.
 ## Residual
 
 - Earlier migrated CoreLib modules (`BasicModule`, `MathModule`,
-  `CoroutineModule`, `DebugModule`, `IoModule`, `StringModule`, and
-  `TableIteratorsModule`) still retain legacy `CallbackArguments` public shims
-  that are no longer registered. They are tracked as a follow-up cleanup.
+  `CoroutineModule`, `DebugModule`, `IoModule`, `StringModule`,
+  `Bit32Module`, and `TableIteratorsModule`) still retain legacy
+  `CallbackArguments` public shims that are no longer registered; their view
+  entry points are now linker-rooted. The shim cleanup is tracked in
+  [#500](https://github.com/Ambiguous-Interactive/NovaSharp/issues/500).
 - [#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445) remains
   open for further synchronous re-entry stack reductions and Unity
   Mono/IL2CPP stack measurements; Unity execution evidence remains blocked on

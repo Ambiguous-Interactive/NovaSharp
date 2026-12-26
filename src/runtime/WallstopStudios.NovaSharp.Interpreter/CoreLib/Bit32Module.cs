@@ -175,6 +175,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, position, optional width).</param>
         /// <returns>A <see cref="LuaValue"/> containing the extracted unsigned integer.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("extract")]
         private static LuaValue Extract(
             ScriptExecutionContext executionContext,
@@ -218,6 +219,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, insert, position, optional width).</param>
         /// <returns>A <see cref="LuaValue"/> containing the modified unsigned integer.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("replace")]
         private static LuaValue Replace(
             ScriptExecutionContext executionContext,
@@ -312,6 +314,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, shift amount).</param>
         /// <returns>The shifted integer wrapped in a <see cref="LuaValue"/>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("arshift")]
         private static LuaValue ArithmeticShift(
             ScriptExecutionContext executionContext,
@@ -352,6 +355,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, shift amount).</param>
         /// <returns>The shifted unsigned integer as a <see cref="LuaValue"/>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("rshift")]
         private static LuaValue RightShift(
             ScriptExecutionContext executionContext,
@@ -380,6 +384,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, shift amount).</param>
         /// <returns>The shifted unsigned integer as a <see cref="LuaValue"/>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("lshift")]
         private static LuaValue LeftShift(
             ScriptExecutionContext executionContext,
@@ -408,6 +413,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments to combine.</param>
         /// <returns>The AND'd result.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("band")]
         private static LuaValue Band(
             ScriptExecutionContext executionContext,
@@ -436,6 +442,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments to test.</param>
         /// <returns><c>true</c> when any bit overlaps; otherwise <c>false</c>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("btest")]
         private static LuaValue BitTest(
             ScriptExecutionContext executionContext,
@@ -464,6 +471,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments to combine.</param>
         /// <returns>The OR'd result.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("bor")]
         private static LuaValue Bor(
             ScriptExecutionContext executionContext,
@@ -485,6 +493,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (single unsigned integer).</param>
         /// <returns>The ones-complement result.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("bnot")]
         private static LuaValue Bnot(
             ScriptExecutionContext executionContext,
@@ -507,6 +516,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments to combine.</param>
         /// <returns>The XOR'd result.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("bxor")]
         private static LuaValue Bxor(
             ScriptExecutionContext executionContext,
@@ -528,6 +538,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, rotation amount).</param>
         /// <returns>The rotated unsigned integer.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("lrotate")]
         private static LuaValue LeftRotate(
             ScriptExecutionContext executionContext,
@@ -556,6 +567,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value, rotation amount).</param>
         /// <returns>The rotated unsigned integer.</returns>
+        [Preserve]
         [NovaSharpModuleMethod("rrotate")]
         private static LuaValue RightRotate(
             ScriptExecutionContext executionContext,

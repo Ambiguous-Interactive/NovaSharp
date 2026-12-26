@@ -144,19 +144,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [Test]
-        public async Task MigratedCoreLibCallbacksAreRootedForUnityLinker()
+        public async Task CoreLibCallbacksAreRootedForUnityLinker()
         {
             Type[] moduleTypes =
             {
+                typeof(TableIteratorsModule),
+                typeof(BasicModule),
                 typeof(MetaTableModule),
-                typeof(JsonModule),
-                typeof(DynamicModule),
-                typeof(Utf8Module),
-                typeof(OsTimeModule),
-                typeof(OsSystemModule),
-                typeof(LoadModule),
-                typeof(ErrorHandlingModule),
+                typeof(StringModule),
                 typeof(StringPackModule),
+                typeof(Utf8Module),
+                typeof(LoadModule),
+                typeof(TableModule),
+                typeof(TableModule.Globals),
+                typeof(ErrorHandlingModule),
+                typeof(MathModule),
+                typeof(CoroutineModule),
+                typeof(Bit32Module),
+                typeof(DynamicModule),
+                typeof(OsSystemModule),
+                typeof(OsTimeModule),
+                typeof(IoModule),
+                typeof(StdIoModule),
+                typeof(DebugModule),
+                typeof(JsonModule),
             };
             int rooted = 0;
 
@@ -166,13 +177,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 MethodInfo[] methods = moduleType.GetMethods(
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
                 );
+                MethodInfo[] selected = ModuleRegister.SelectPreferredBuiltInModuleMethods(methods);
+                for (int methodIndex = 0; methodIndex < selected.Length; methodIndex++)
+                {
+                    MethodInfo method = selected[methodIndex];
+                    if (method.GetCustomAttribute<NovaSharpModuleMethodAttribute>() == null)
+                    {
+                        continue;
+                    }
+
+                    rooted++;
+                    await Assert
+                        .That(method.GetCustomAttribute<PreserveAttribute>())
+                        .IsNotNull()
+                        .Because(
+                            string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"{moduleType.Name}.{method.Name} is discovered by reflection and must stay rooted under IL2CPP"
+                            )
+                        )
+                        .ConfigureAwait(false);
+                }
+
                 for (int methodIndex = 0; methodIndex < methods.Length; methodIndex++)
                 {
                     MethodInfo method = methods[methodIndex];
-                    bool discovered =
-                        method.Name == "NovaSharpInit"
-                        || method.GetCustomAttribute<NovaSharpModuleMethodAttribute>() != null;
-                    if (!discovered)
+                    if (method.Name != "NovaSharpInit")
                     {
                         continue;
                     }
@@ -191,7 +221,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 }
             }
 
-            await Assert.That(rooted).IsEqualTo(40).ConfigureAwait(false);
+            await Assert.That(rooted).IsGreaterThan(100).ConfigureAwait(false);
         }
 
         [Test]
@@ -201,11 +231,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         )
         {
             Script script = new(version, CoreModulePresets.Complete);
-            script.DoString(
+            script.Options.DebugPrint = _ => { };
+            LuaValue probe = script.DoString(
                 @"
                 local tableForProbe = {}
                 local metatableForProbe = {}
-                function probe(n)
+                local function probe(n)
                     local total = 0
                     for i = 1, n do
                         rawset(tableForProbe, 'x', i)
@@ -224,11 +255,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                     end
                     return total
                 end
+                print(probe(3))
+                return probe
                 "
             );
             const int iterations = 1000;
-            const int callsPerIteration = 6;
-            LuaValue probe = script.Globals.Get("probe");
+            const int callsPerIteration = 7;
             for (int i = 0; i < 20; i++)
             {
                 script.Call(probe, LuaValue.FromNumber(iterations));

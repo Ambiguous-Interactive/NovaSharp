@@ -245,6 +245,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Type(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
         private static LuaValue Type(in CallbackArgumentsView args)
@@ -282,6 +283,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return ToInteger(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "tointeger")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
         private static LuaValue ToInteger(in CallbackArgumentsView args)
@@ -326,6 +328,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Ult(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "ult")]
         [LuaCompatibility(LuaCompatibilityVersion.Lua53)]
         private static LuaValue Ult(in CallbackArgumentsView args)
@@ -361,6 +364,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Abs(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "abs")]
         private static LuaValue Abs(in CallbackArgumentsView args)
         {
@@ -401,6 +405,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Acos(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "acos")]
         private static LuaValue Acos(in CallbackArgumentsView args)
         {
@@ -424,6 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Asin(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "asin")]
         private static LuaValue Asin(in CallbackArgumentsView args)
         {
@@ -447,6 +453,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Atan(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "atan")]
         private static LuaValue Atan(in CallbackArgumentsView args)
         {
@@ -473,6 +480,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Atan2(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "atan2")]
         private static LuaValue Atan2(in CallbackArgumentsView args)
         {
@@ -501,6 +509,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Ceil(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "ceil")]
         private static LuaValue Ceil(
             ScriptExecutionContext executionContext,
@@ -562,6 +571,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Cos(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "cos")]
         private static LuaValue Cos(in CallbackArgumentsView args)
         {
@@ -585,6 +595,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Cosh(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "cosh")]
         private static LuaValue Cosh(in CallbackArgumentsView args)
         {
@@ -608,6 +619,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Deg(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "deg")]
         private static LuaValue Deg(in CallbackArgumentsView args)
         {
@@ -631,6 +643,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Exp(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "exp")]
         private static LuaValue Exp(in CallbackArgumentsView args)
         {
@@ -662,6 +675,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Floor(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "floor")]
         private static LuaValue Floor(
             ScriptExecutionContext executionContext,
@@ -727,6 +741,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Fmod(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "fmod")]
         private static LuaValue Fmod(
             ScriptExecutionContext executionContext,
@@ -778,6 +793,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
+        [Preserve]
         [NovaSharpModuleMethod(Name = "mod")]
         private static LuaValue Mod(in CallbackArgumentsView args)
         {
@@ -806,6 +822,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Frexp(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "frexp")]
         private static LuaValue Frexp(in CallbackArgumentsView args)
         {
@@ -889,6 +906,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Ldexp(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "ldexp")]
         private static LuaValue Ldexp(in CallbackArgumentsView args)
         {
@@ -917,6 +935,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Log(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "log")]
         private static LuaValue Log(
             ScriptExecutionContext executionContext,
@@ -975,6 +994,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
+        [Preserve]
         [NovaSharpModuleMethod(Name = "log10")]
         private static LuaValue Log10(in CallbackArgumentsView args)
         {
@@ -998,6 +1018,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Max(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "max")]
         private static LuaValue Max(
             ScriptExecutionContext executionContext,
@@ -1026,6 +1047,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Min(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "min")]
         private static LuaValue Min(
             ScriptExecutionContext executionContext,
@@ -1059,6 +1081,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Modf(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "modf")]
         private static LuaValue Modf(
             ScriptExecutionContext executionContext,
@@ -1150,6 +1173,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua54)]
+        [Preserve]
         [NovaSharpModuleMethod(Name = "pow")]
         private static LuaValue Pow(in CallbackArgumentsView args)
         {
@@ -1174,6 +1198,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Rad(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rad")]
         private static LuaValue Rad(in CallbackArgumentsView args)
         {
@@ -1219,6 +1244,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Random(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "random")]
         [SuppressMessage(
             "Security",
@@ -1442,6 +1468,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return RandomSeed(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "randomseed")]
         [SuppressMessage(
             "Security",
@@ -1556,6 +1583,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Sin(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "sin")]
         private static LuaValue Sin(in CallbackArgumentsView args)
         {
@@ -1579,6 +1607,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Sinh(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "sinh")]
         private static LuaValue Sinh(in CallbackArgumentsView args)
         {
@@ -1602,6 +1631,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Sqrt(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "sqrt")]
         private static LuaValue Sqrt(in CallbackArgumentsView args)
         {
@@ -1625,6 +1655,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Tan(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "tan")]
         private static LuaValue Tan(in CallbackArgumentsView args)
         {
@@ -1648,6 +1679,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Tanh(new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "tanh")]
         private static LuaValue Tanh(in CallbackArgumentsView args)
         {
