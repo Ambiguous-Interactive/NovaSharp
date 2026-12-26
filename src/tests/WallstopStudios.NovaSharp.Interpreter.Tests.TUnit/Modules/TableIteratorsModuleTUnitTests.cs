@@ -145,5 +145,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .Contains("invalid key to 'next'")
                 .ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task NextTraversalRemainsStableAcrossNestedCalls(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local values = { alpha = 10, beta = 20, gamma = 30 }
+                local seen = {}
+                local count = 0
+                local sum = 0
+                local key = nil
+                while true do
+                    local nextKey, nextValue = next(values, key)
+                    if nextKey == nil then
+                        break
+                    end
+                    if seen[nextKey] then
+                        return -1, 0, 0, false, false
+                    end
+                    seen[nextKey] = true
+                    count = count + 1
+                    sum = sum + nextValue
+                    local probeKey, probeValue = next(values)
+                    if probeKey == nil or probeValue == nil then
+                        return -2, 0, 0, false, false
+                    end
+                    key = nextKey
+                end
+                local pairsSum = 0
+                for _, value in pairs(values) do
+                    pairsSum = pairsSum + value
+                end
+                local firstKey, firstValue = next(values)
+                return count, sum, pairsSum, firstKey ~= nil, firstValue ~= nil
+                "
+            );
+
+            await Assert.That(result.Tuple[0].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(60d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Number).IsEqualTo(60d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsTrue().ConfigureAwait(false);
+        }
     }
 }

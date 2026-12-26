@@ -2752,6 +2752,49 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task ResumeResultsSurviveSubsequentResumesInLua(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local co = coroutine.create(function(a, b, c)
+                    while true do
+                        a, b, c = coroutine.yield(a, b, c)
+                    end
+                end)
+                local ok1, a1, b1, c1 = coroutine.resume(co, 1, 2, 3)
+                local ok2, a2, b2, c2 = coroutine.resume(co, 4, 5, 6)
+                local ok3, a3, b3, c3 = coroutine.resume(co, 7, 8, 9)
+                return ok1, a1, b1, c1, ok2, a2, b2, c2, ok3, a3, b3, c3
+                "
+            );
+
+            LuaValue[] values = result.Tuple;
+            await Assert.That(values.Length).IsEqualTo(12).ConfigureAwait(false);
+            for (int round = 0; round < 3; round++)
+            {
+                int offset = round * 4;
+                await Assert.That(values[offset].Boolean).IsTrue().ConfigureAwait(false);
+                await Assert
+                    .That(values[offset + 1].Number)
+                    .IsEqualTo(round * 3 + 1d)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(values[offset + 2].Number)
+                    .IsEqualTo(round * 3 + 2d)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(values[offset + 3].Number)
+                    .IsEqualTo(round * 3 + 3d)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task PublicModuleResumeResultsSurviveSubsequentResumes(
             LuaCompatibilityVersion version
         )

@@ -50,10 +50,15 @@ changed.
   `CallbackArguments`, every `[NovaSharpModuleMethod]` has an argument-view
   signature, and every reflection-discovered callback/init remains rooted for
   IL2CPP.
-- **Coverage.** Removed dead tests for the retired helpers/overloads, updated
-  the Math registration test to assert the legacy `Sin` overload is absent and
-  the view overload remains registered, and kept the corpus manifest unchanged
-  at 2,077 snippets.
+- **Coverage.** Removed dead tests for the retired helpers/overloads and
+  updated the Math registration test to assert the legacy `Sin` overload is
+  absent and the view overload remains registered. Added paired C# + Lua fixture
+  coverage for nested `next` traversal stability
+  (`TableIteratorsModuleTUnitTests/NextTraversalRemainsStableAcrossNestedCalls.lua`)
+  and repeated `coroutine.resume` result survival
+  (`CoroutineModuleTUnitTests/ResumeResultsSurviveSubsequentResumesInLua.lua`);
+  the corpus manifest grew from 2,077 to 2,079 snippets and both new comparable
+  fixtures match reference Lua 5.1–5.5 (2/2 on every version).
 
 ## Performance and payload evidence
 
@@ -81,9 +86,9 @@ output digests matched.
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --no-build` — 16,357 passed, 0 failed, 0 skipped.
-- Focused `./scripts/test/quick.sh --no-build -c CoroutineModule` — 446 passed;
-  `-c TableIteratorsModule` — 16 passed; `-c CoreLibArgumentView` — 12 passed.
+- `./scripts/test/quick.sh --no-build` — 16,367 passed, 0 failed, 0 skipped.
+- Focused `./scripts/test/quick.sh --no-build -c CoroutineModule` — 451 passed;
+  `-c TableIteratorsModule` — 21 passed; `-c CoreLibArgumentView` — 12 passed.
 - Full Lua fixture comparisons (2,631 fixtures, unchanged manifest):
   - Lua 5.1 — 1,154 match / 0 mismatch / 170 both-error; ratchet passed
     (0 new/changed/missing; 2 removed stale entries).
@@ -101,6 +106,8 @@ output digests matched.
 - `python3 tools/DocumentationAudit/documentation_audit.py --write-log
   docs/audits/documentation_audit.log` — 235 undocumented declarations
   unchanged; line numbers refreshed for existing entries after removal.
+- New paired fixtures compared against reference Lua 5.1–5.5 — 2/2 match on
+  each version, 0 mismatch.
 - `python3 tools/test_lua_fixture_metadata.py` — 3 tests passed.
 - `bash scripts/packaging/build-unity-package.sh` — passed; unchanged four-DLL
   runtime payload (`Unsafe`, `Infrastructure`, `Interpreter`, `ZString`) and
