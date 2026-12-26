@@ -673,6 +673,102 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             return new CopyToResult(count, numbers);
         }
 
+        private readonly struct LegacyViewSkipResult
+        {
+            public bool ViewIsMethod { get; }
+            public int ViewCount { get; }
+            public bool SkippedIsMethod { get; }
+            public int SkippedCount { get; }
+            public double First { get; }
+            public double Second { get; }
+            public double Third { get; }
+            public DataType FourthType { get; }
+            public bool SpanAvailable { get; }
+            public int SpanLength { get; }
+            public bool MissingFound { get; }
+            public DataType MissingType { get; }
+
+            public LegacyViewSkipResult(
+                bool viewIsMethod,
+                int viewCount,
+                bool skippedIsMethod,
+                int skippedCount,
+                double first,
+                double second,
+                double third,
+                DataType fourthType,
+                bool spanAvailable,
+                int spanLength,
+                bool missingFound,
+                DataType missingType
+            )
+            {
+                ViewIsMethod = viewIsMethod;
+                ViewCount = viewCount;
+                SkippedIsMethod = skippedIsMethod;
+                SkippedCount = skippedCount;
+                First = first;
+                Second = second;
+                Third = third;
+                FourthType = fourthType;
+                SpanAvailable = spanAvailable;
+                SpanLength = spanLength;
+                MissingFound = missingFound;
+                MissingType = missingType;
+            }
+        }
+
+        private static LegacyViewSkipResult ExecuteLegacyBackedViewSkip()
+        {
+            CallbackArguments legacy = new(
+                new[]
+                {
+                    LuaValue.NewInteger(10),
+                    LuaValue.NewInteger(20),
+                    LuaValue.NewTuple(LuaValue.NewInteger(30), LuaValue.NewInteger(40)),
+                },
+                isMethodCall: true
+            );
+            CallbackArgumentsView view = new(legacy);
+            CallbackArgumentsView skipped = view.SkipMethodCall();
+
+            bool spanAvailable = skipped.TryGetSpan(out ReadOnlySpan<LuaValue> span);
+            bool missingFound = skipped.TryRawGet(4, translateVoids: true, out LuaValue missing);
+            return new LegacyViewSkipResult(
+                view.IsMethodCall,
+                view.Count,
+                skipped.IsMethodCall,
+                skipped.Count,
+                skipped[0].Number,
+                skipped[1].Number,
+                skipped[2].Number,
+                skipped[3].Type,
+                spanAvailable,
+                span.Length,
+                missingFound,
+                missing.Type
+            );
+        }
+
+        [Test]
+        public async Task LegacyBackedArgumentViewSkipsMethodCallAndPreservesArguments()
+        {
+            LegacyViewSkipResult result = ExecuteLegacyBackedViewSkip();
+
+            await Assert.That(result.ViewIsMethod).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.ViewCount).IsEqualTo(4).ConfigureAwait(false);
+            await Assert.That(result.SkippedIsMethod).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.SkippedCount).IsEqualTo(3).ConfigureAwait(false);
+            await Assert.That(result.First).IsEqualTo(20d).ConfigureAwait(false);
+            await Assert.That(result.Second).IsEqualTo(30d).ConfigureAwait(false);
+            await Assert.That(result.Third).IsEqualTo(40d).ConfigureAwait(false);
+            await Assert.That(result.FourthType).IsEqualTo(DataType.Void).ConfigureAwait(false);
+            await Assert.That(result.SpanAvailable).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.SpanLength).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(result.MissingFound).IsFalse().ConfigureAwait(false);
+            await Assert.That(result.MissingType).IsEqualTo(DataType.Void).ConfigureAwait(false);
+        }
+
         [Test]
         public async Task TryGetSpanReturnsFalseForEmptyList()
         {

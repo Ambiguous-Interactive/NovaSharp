@@ -369,6 +369,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [global::TUnit.Core.Test]
+        public async Task DirectCallbackCallsBindAllFixedArities()
+        {
+            Script script = new();
+            ScriptExecutionContext context = TestHelpers.CreateExecutionContext(script);
+            CallbackFunction function = CallbackFunction.FromArgumentView(
+                (in ScriptExecutionContext _, in CallbackArgumentsView args) =>
+                {
+                    long sum = 0;
+                    for (int index = 0; index < args.Count; index++)
+                    {
+                        sum += args[index].AsInteger();
+                    }
+
+                    return LuaValue.NewInteger((args.Count * 100) + sum);
+                }
+            );
+            LuaValue callback = LuaValue.NewCallback(function);
+
+            LuaValue a1 = LuaValue.NewInteger(1);
+            LuaValue a2 = LuaValue.NewInteger(2);
+            LuaValue a3 = LuaValue.NewInteger(3);
+            LuaValue a4 = LuaValue.NewInteger(4);
+            LuaValue a5 = LuaValue.NewInteger(5);
+            LuaValue a6 = LuaValue.NewInteger(6);
+            LuaValue a7 = LuaValue.NewInteger(7);
+
+            await Assert
+                .That(context.Call(callback).AsInteger())
+                .IsEqualTo(0L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1).AsInteger())
+                .IsEqualTo(101L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1, a2).AsInteger())
+                .IsEqualTo(203L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1, a2, a3).AsInteger())
+                .IsEqualTo(306L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1, a2, a3, a4).AsInteger())
+                .IsEqualTo(410L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1, a2, a3, a4, a5).AsInteger())
+                .IsEqualTo(515L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1, a2, a3, a4, a5, a6).AsInteger())
+                .IsEqualTo(621L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, a1, a2, a3, a4, a5, a6, a7).AsInteger())
+                .IsEqualTo(728L)
+                .ConfigureAwait(false);
+            await Assert
+                .That(context.Call(callback, new[] { a1, a2, a3 }).AsInteger())
+                .IsEqualTo(306L)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task CallLegacyCallbackTreatsNullFixedArgumentsAsNil()
         {
             Script script = new();

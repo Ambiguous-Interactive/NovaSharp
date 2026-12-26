@@ -325,7 +325,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with no arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             bool isMethodCall = false
         )
         {
@@ -357,7 +357,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with one fixed argument.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg,
             bool isMethodCall = false
         )
@@ -403,7 +403,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with two fixed arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg1,
             LuaValue arg2,
             bool isMethodCall = false
@@ -451,7 +451,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with three fixed arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg1,
             LuaValue arg2,
             LuaValue arg3,
@@ -502,7 +502,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with four fixed arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg1,
             LuaValue arg2,
             LuaValue arg3,
@@ -556,7 +556,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with five fixed arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg1,
             LuaValue arg2,
             LuaValue arg3,
@@ -613,7 +613,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with six fixed arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg1,
             LuaValue arg2,
             LuaValue arg3,
@@ -673,7 +673,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with seven fixed arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewFixed(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             LuaValue arg1,
             LuaValue arg2,
             LuaValue arg3,
@@ -982,7 +982,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Invokes an argument-view callback with caller-owned contiguous arguments.
         /// </summary>
         internal LuaValue InvokeArgumentViewSpan(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             ReadOnlySpan<LuaValue> args,
             bool isMethodCall = false
         )
@@ -1324,7 +1324,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         private bool NormalizeMethodCall(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             int count,
             LuaValue firstArgument,
             bool isMethodCall
