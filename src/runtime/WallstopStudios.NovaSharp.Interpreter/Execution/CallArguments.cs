@@ -1,5 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
+    using System;
+    using System.Runtime.CompilerServices;
     using System.Runtime.InteropServices;
     using global::NovaSharp;
 
@@ -9,11 +11,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments1
     {
-        internal LuaValue _arg0;
+        private LuaValue _arg0;
 
-        internal CallArguments1(LuaValue arg0)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(ref CallArguments1 args, in LuaValue arg0)
         {
-            _arg0 = arg0;
+            args._arg0 = arg0;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 1);
         }
     }
 
@@ -23,13 +32,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments2
     {
-        internal LuaValue _arg0;
-        internal LuaValue _arg1;
+        private LuaValue _arg0;
+        private LuaValue _arg1;
 
-        internal CallArguments2(LuaValue arg0, LuaValue arg1)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(ref CallArguments2 args, in LuaValue arg0, in LuaValue arg1)
         {
-            _arg0 = arg0;
-            _arg1 = arg1;
+            args._arg0 = arg0;
+            args._arg1 = arg1;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 2);
         }
     }
 
@@ -39,15 +55,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments3
     {
-        internal LuaValue _arg0;
-        internal LuaValue _arg1;
-        internal LuaValue _arg2;
+        private LuaValue _arg0;
+        private LuaValue _arg1;
+        private LuaValue _arg2;
 
-        internal CallArguments3(LuaValue arg0, LuaValue arg1, LuaValue arg2)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(
+            ref CallArguments3 args,
+            in LuaValue arg0,
+            in LuaValue arg1,
+            in LuaValue arg2
+        )
         {
-            _arg0 = arg0;
-            _arg1 = arg1;
-            _arg2 = arg2;
+            args._arg0 = arg0;
+            args._arg1 = arg1;
+            args._arg2 = arg2;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 3);
         }
     }
 
@@ -57,17 +85,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments4
     {
-        internal LuaValue _arg0;
-        internal LuaValue _arg1;
-        internal LuaValue _arg2;
-        internal LuaValue _arg3;
+        private LuaValue _arg0;
+        private LuaValue _arg1;
+        private LuaValue _arg2;
+        private LuaValue _arg3;
 
-        internal CallArguments4(LuaValue arg0, LuaValue arg1, LuaValue arg2, LuaValue arg3)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(
+            ref CallArguments4 args,
+            in LuaValue arg0,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3
+        )
         {
-            _arg0 = arg0;
-            _arg1 = arg1;
-            _arg2 = arg2;
-            _arg3 = arg3;
+            args._arg0 = arg0;
+            args._arg1 = arg1;
+            args._arg2 = arg2;
+            args._arg3 = arg3;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 4);
         }
     }
 
@@ -77,25 +118,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments5
     {
-        internal LuaValue _arg0;
-        internal LuaValue _arg1;
-        internal LuaValue _arg2;
-        internal LuaValue _arg3;
-        internal LuaValue _arg4;
+        private LuaValue _arg0;
+        private LuaValue _arg1;
+        private LuaValue _arg2;
+        private LuaValue _arg3;
+        private LuaValue _arg4;
 
-        internal CallArguments5(
-            LuaValue arg0,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(
+            ref CallArguments5 args,
+            in LuaValue arg0,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4
         )
         {
-            _arg0 = arg0;
-            _arg1 = arg1;
-            _arg2 = arg2;
-            _arg3 = arg3;
-            _arg4 = arg4;
+            args._arg0 = arg0;
+            args._arg1 = arg1;
+            args._arg2 = arg2;
+            args._arg3 = arg3;
+            args._arg4 = arg4;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 5);
         }
     }
 
@@ -105,28 +154,36 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments6
     {
-        internal LuaValue _arg0;
-        internal LuaValue _arg1;
-        internal LuaValue _arg2;
-        internal LuaValue _arg3;
-        internal LuaValue _arg4;
-        internal LuaValue _arg5;
+        private LuaValue _arg0;
+        private LuaValue _arg1;
+        private LuaValue _arg2;
+        private LuaValue _arg3;
+        private LuaValue _arg4;
+        private LuaValue _arg5;
 
-        internal CallArguments6(
-            LuaValue arg0,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(
+            ref CallArguments6 args,
+            in LuaValue arg0,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4,
+            in LuaValue arg5
         )
         {
-            _arg0 = arg0;
-            _arg1 = arg1;
-            _arg2 = arg2;
-            _arg3 = arg3;
-            _arg4 = arg4;
-            _arg5 = arg5;
+            args._arg0 = arg0;
+            args._arg1 = arg1;
+            args._arg2 = arg2;
+            args._arg3 = arg3;
+            args._arg4 = arg4;
+            args._arg5 = arg5;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 6);
         }
     }
 
@@ -136,31 +193,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     [StructLayout(LayoutKind.Sequential)]
     internal struct CallArguments7
     {
-        internal LuaValue _arg0;
-        internal LuaValue _arg1;
-        internal LuaValue _arg2;
-        internal LuaValue _arg3;
-        internal LuaValue _arg4;
-        internal LuaValue _arg5;
-        internal LuaValue _arg6;
+        private LuaValue _arg0;
+        private LuaValue _arg1;
+        private LuaValue _arg2;
+        private LuaValue _arg3;
+        private LuaValue _arg4;
+        private LuaValue _arg5;
+        private LuaValue _arg6;
 
-        internal CallArguments7(
-            LuaValue arg0,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            LuaValue arg6
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Init(
+            ref CallArguments7 args,
+            in LuaValue arg0,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4,
+            in LuaValue arg5,
+            in LuaValue arg6
         )
         {
-            _arg0 = arg0;
-            _arg1 = arg1;
-            _arg2 = arg2;
-            _arg3 = arg3;
-            _arg4 = arg4;
-            _arg5 = arg5;
-            _arg6 = arg6;
+            args._arg0 = arg0;
+            args._arg1 = arg1;
+            args._arg2 = arg2;
+            args._arg3 = arg3;
+            args._arg4 = arg4;
+            args._arg5 = arg5;
+            args._arg6 = arg6;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<LuaValue> AsSpan()
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref _arg0, 7);
         }
     }
 }

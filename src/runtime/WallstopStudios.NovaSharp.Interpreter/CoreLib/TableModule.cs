@@ -88,7 +88,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 throw new ScriptRuntimeException("too many results to unpack");
             }
 
-            TableSequence sequence = new(executionContext, processor, value, raw);
+            TableSequence.Init(
+                out TableSequence sequence,
+                in executionContext,
+                processor,
+                in value,
+                raw
+            );
             if (distance == 0)
             {
                 return sequence.Get(first);
@@ -352,7 +358,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
             }
 
-            LuaValue lt = args[1];
+            LuaValue lt = LuaValue.Void;
+            args.TryRawGet(1, translateVoids: true, out lt);
 
             if (lt.Type != DataType.Function && lt.Type != DataType.ClrFunction && lt.IsNotNil())
             {
@@ -377,8 +384,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     )
                 )
                 {
-                    TableSequence sequence = new(executionContext, processor, vlist, raw: false);
-                    new IndexedTableSort(in lt).Sort(in sequence, 1, end, 0);
+                    TableSequence.Init(
+                        out TableSequence sequence,
+                        in executionContext,
+                        processor,
+                        in vlist,
+                        raw: false
+                    );
+                    new IndexedTableSort(buffer: null).Sort(in sequence, in lt, 1, end, 0);
                 }
             }
             else
@@ -474,8 +487,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     values[i] = value;
                 }
 
-                TableSequence sequence = new(executionContext, processor, vlist, raw: false);
-                new IndexedTableSort(comparator, values).Sort(in sequence, 1, end, 0);
+                TableSequence.Init(
+                    out TableSequence sequence,
+                    in executionContext,
+                    processor,
+                    in vlist,
+                    raw: false
+                );
+                new IndexedTableSort(values).Sort(in sequence, in comparator, 1, end, 0);
 
                 for (int i = 0; i < end; i++)
                 {
@@ -763,48 +782,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return args.AsType(position, function, DataType.Table);
         }
 
-        private readonly struct TableSequence
+        private struct TableSequence
         {
-            private readonly ScriptExecutionContext _context;
-            private readonly Processor _processor;
-            private readonly LuaValue _value;
-            private readonly Table _table;
-            private readonly bool _raw;
-            private readonly bool _chargeInstruction;
+            private ScriptExecutionContext _context;
+            private Processor _processor;
+            private LuaValue _value;
+            private Table _table;
+            private bool _raw;
+            private bool _chargeInstruction;
 
-            public TableSequence(
-                ScriptExecutionContext context,
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void Init(
+                out TableSequence sequence,
+                in ScriptExecutionContext context,
                 Processor processor,
-                LuaValue value,
+                in LuaValue value,
                 bool raw
             )
             {
-                _context = context;
-                _processor = processor;
-                _value = value;
-                _table = value.Type == DataType.Table ? value.Table : null;
-                _raw = raw;
-                _chargeInstruction = processor.HasActiveSandboxInstructionBudget;
+                sequence._context = context;
+                sequence._processor = processor;
+                sequence._value = value;
+                sequence._table = value.Type == DataType.Table ? value.Table : null;
+                sequence._raw = raw;
+                sequence._chargeInstruction = processor.HasActiveSandboxInstructionBudget;
             }
 
             /// <summary>
             /// Gets the owning script for ordering metamethod callbacks.
             /// </summary>
-            public Script Script => _context.Script;
+            public readonly Script Script => _context.Script;
 
             /// <summary>
             /// Compares two values using the script's built-in ordering or <c>__lt</c> metamethod.
             /// </summary>
-            public bool CompareLibraryLessThan(in LuaValue left, in LuaValue right)
+            public readonly bool CompareLibraryLessThan(in LuaValue left, in LuaValue right)
             {
                 return _context.CompareLibraryLessThan(left, right);
             }
 
-            public LuaValue Get(long index)
+            public readonly LuaValue Get(long index)
+            {
+                Get(index, out LuaValue value);
+                return value;
+            }
+
+            public readonly void Get(long index, out LuaValue value)
             {
                 if (!_raw && (_chargeInstruction || _table == null || _table.MetaTable != null))
                 {
-                    return AccessTableIntegerIndex(_context, _processor, _value, index);
+                    value = AccessTableIntegerIndex(_context, _processor, _value, index);
+                    return;
                 }
 
                 if (_chargeInstruction)
@@ -812,12 +840,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     _processor.ChargeSandboxInstruction();
                 }
 
-                return index >= int.MinValue && index <= int.MaxValue
-                    ? _table.Get((int)index)
-                    : _table.GetValue(LuaValue.NewInteger(index));
+                value =
+                    index >= int.MinValue && index <= int.MaxValue
+                        ? _table.Get((int)index)
+                        : _table.GetValue(LuaValue.NewInteger(index));
             }
 
-            public void Set(long index, in LuaValue value)
+            public readonly void Set(long index, in LuaValue value)
             {
                 if (!_raw && (_chargeInstruction || _table == null || _table.MetaTable != null))
                 {
@@ -1099,10 +1128,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 }
             }
 
-            TableSequence sequence = new(
-                executionContext,
+            TableSequence.Init(
+                out TableSequence sequence,
+                in executionContext,
                 processor,
-                target,
+                in target,
                 raw: version <= LuaCompatibilityVersion.Lua52
             );
             LuaValue result = sequence.Get(position);
@@ -1177,7 +1207,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             string sep = separator.IsNil ? string.Empty : separator.String;
-            TableSequence sequence = new(executionContext, processor, target, raw);
+            TableSequence.Init(
+                out TableSequence sequence,
+                in executionContext,
+                processor,
+                in target,
+                raw
+            );
             using Utf16ValueStringBuilder result = ZStringBuilder.Create();
 
             for (long i = first; ; i++)
@@ -1264,8 +1300,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Processor processor = executionContext.NativeInstructionBudgetProcessor;
             using Processor.NativeInstructionBudgetScope budget =
                 processor.EnterNativeInstructionBudget();
-            TableSequence read = new(executionContext, processor, source, raw: false);
-            TableSequence write = new(executionContext, processor, destination, raw: false);
+            TableSequence.Init(
+                out TableSequence read,
+                in executionContext,
+                processor,
+                in source,
+                raw: false
+            );
+            TableSequence.Init(
+                out TableSequence write,
+                in executionContext,
+                processor,
+                in destination,
+                raw: false
+            );
             bool moveBackward =
                 target > from
                 && target <= to

@@ -73,7 +73,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             in CallbackArgumentsView args
         )
         {
-            string format = args.AsType(executionContext, 0, FunctionName, DataType.String).String;
+            string format = ReadFormatArgument(in executionContext, in args);
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 executionContext.Script.CompatibilityVersion
             );
@@ -129,6 +129,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             {
                 output.Dispose();
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReadFormatArgument(
+            in ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
+        {
+            return args.AsType(executionContext, 0, FunctionName, DataType.String).String;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1256,7 +1265,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 return ToLegacyFormatString(in executionContext, args, argIndex, version);
             }
 
-            LuaValue argument = args[argIndex];
+            LuaValue argument = LuaValue.Void;
+            args.TryRawGet(argIndex, translateVoids: true, out argument);
             // Lua 5.2+ converts through luaL_tolstring, which honors __tostring. Plain strings
             // skip it unless the string metatable defines one; AsStringUsingMetaLibrary applies
             // that same check before converting.

@@ -2104,18 +2104,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (metamethod.Type == DataType.Function)
             {
-                CallArguments2 arguments = passError
-                    ? new CallArguments2(scalar, error)
-                    : new CallArguments2(scalar, default);
+                CallArguments2 arguments = default;
+                if (passError)
+                {
+                    CallArguments2.Init(ref arguments, scalar, error);
+                }
+                else
+                {
+                    CallArguments2.Init(ref arguments, scalar, default);
+                }
+
                 int count = passError ? 2 : 1;
                 using (EnterVmCloseCallBoundary())
                 {
                     CallCore(
                         metamethod,
-                        System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(
-                            ref arguments._arg0,
-                            count
-                        ),
+                        arguments.AsSpan().Slice(0, count),
                         GetCurrentSourceRef(instructionPtr - 1)
                     );
                 }
@@ -2169,13 +2173,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (result.Type is DataType.TailCallRequest or DataType.YieldRequest)
                 {
-                    CallArguments2 replayArguments = new(ReplayCloseResult, result);
+                    CallArguments2 replayArguments = default;
+                    CallArguments2.Init(ref replayArguments, ReplayCloseResult, result);
                     CallCore(
                         _script.GetCloseMetamethodDispatcher(),
-                        System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(
-                            ref replayArguments._arg0,
-                            2
-                        ),
+                        replayArguments.AsSpan(),
                         GetCurrentSourceRef(instructionPtr - 1)
                     );
                 }
@@ -4576,7 +4578,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 : LuaValue.Nil;
             bool frameHasUnwindHandler = frame.HasErrorHandlerBeforeUnwind;
             // A continuation may call back into Lua before it consumes the result.
-            ret = CopyBorrowedTupleIfNeeded(ret);
+            CopyBorrowedTupleIfNeeded(ref ret);
             CallbackFunction continuation = frame.Continuation;
             ScriptExecutionContext continuationContext = new(this, continuation, callingSourceRef);
             ReleaseDeferredValueStackSlots();
@@ -5099,7 +5101,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             // A returned tuple can outlive this frame (host return, close-handler reentry, or a
             // caller frame), so borrowed storage must be copied before any of those can happen.
-            returnValue = CopyBorrowedTupleIfNeeded(returnValue);
+            CopyBorrowedTupleIfNeeded(ref returnValue);
 
             if (csi.BlocksToClose != null)
             {

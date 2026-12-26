@@ -166,8 +166,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg1, LuaValue arg2)
         {
-            CallArguments2 args = new(arg1, arg2);
-            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2), null);
+            CallArguments2 args = default;
+            CallArguments2.Init(ref args, arg1, arg2);
+            return ResumeCoroutineCore(args.AsSpan(), null);
         }
 
         /// <summary>
@@ -175,8 +176,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg1, LuaValue arg2, LuaValue arg3)
         {
-            CallArguments3 args = new(arg1, arg2, arg3);
-            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3), null);
+            CallArguments3 args = default;
+            CallArguments3.Init(ref args, arg1, arg2, arg3);
+            return ResumeCoroutineCore(args.AsSpan(), null);
         }
 
         /// <summary>
@@ -184,8 +186,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue ResumeCoroutine(LuaValue arg1, LuaValue arg2, LuaValue arg3, LuaValue arg4)
         {
-            CallArguments4 args = new(arg1, arg2, arg3, arg4);
-            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4), null);
+            CallArguments4 args = default;
+            CallArguments4.Init(ref args, arg1, arg2, arg3, arg4);
+            return ResumeCoroutineCore(args.AsSpan(), null);
         }
 
         /// <summary>
@@ -199,8 +202,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg5
         )
         {
-            CallArguments5 args = new(arg1, arg2, arg3, arg4, arg5);
-            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 5), null);
+            CallArguments5 args = default;
+            CallArguments5.Init(ref args, arg1, arg2, arg3, arg4, arg5);
+            return ResumeCoroutineCore(args.AsSpan(), null);
         }
 
         /// <summary>
@@ -215,8 +219,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg6
         )
         {
-            CallArguments6 args = new(arg1, arg2, arg3, arg4, arg5, arg6);
-            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 6), null);
+            CallArguments6 args = default;
+            CallArguments6.Init(ref args, arg1, arg2, arg3, arg4, arg5, arg6);
+            return ResumeCoroutineCore(args.AsSpan(), null);
         }
 
         /// <summary>
@@ -232,8 +237,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg7
         )
         {
-            CallArguments7 args = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            return ResumeCoroutineCore(MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 7), null);
+            CallArguments7 args = default;
+            CallArguments7.Init(ref args, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            return ResumeCoroutineCore(args.AsSpan(), null);
         }
 
         internal void EnterProtectedClrCall()
@@ -335,7 +341,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private void ReleaseBorrowedTuplesOnDeath()
         {
-            _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
+            CopyBorrowedTupleIfNeeded(ref _lastCloseError);
             ClearBorrowedTupleBuffers();
         }
 
@@ -593,7 +599,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _state = CoroutineState.Suspended;
             _lastCloseError = default;
             _lastCloseFailed = false;
-            LuaValue tuple = CopyBorrowedTupleIfNeeded(request.ToTuple());
+            LuaValue tuple = request.ToTuple();
+            CopyBorrowedTupleIfNeeded(ref tuple);
             if (ReferenceEquals(request, _yieldRequest))
             {
                 request.ReleaseConsumedValues();
@@ -611,7 +618,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             _state = CoroutineState.Dead;
             _lastCloseError = default;
             _lastCloseFailed = false;
-            LuaValue result = CopyBorrowedTupleIfNeeded(retVal);
+            LuaValue result = retVal;
+            CopyBorrowedTupleIfNeeded(ref result);
             ReleaseBorrowedTuplesOnDeath();
             return result;
         }
@@ -629,7 +637,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 selfCloseException.CloseError != null
                     ? selfCloseException.CloseError.GetCaughtErrorObject(version)
                     : LuaValue.Nil;
-            closeError = CopyBorrowedTupleIfNeeded(closeError);
+            CopyBorrowedTupleIfNeeded(ref closeError);
 
             _isClosingCoroutine = true;
             bool previousAbortingToResume = _abortingToResume;
@@ -809,7 +817,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _lastCloseError = LuaValue.Nil;
                 _lastCloseFailed = false;
                 _state = CoroutineState.Dead;
-                closeError = CopyBorrowedTupleIfNeeded(closeError);
+                CopyBorrowedTupleIfNeeded(ref closeError);
                 return failed ? LuaValue.NewTuple(LuaValue.False, closeError) : LuaValue.True;
             }
             finally
@@ -818,7 +826,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (_state == CoroutineState.Dead)
                     {
-                        _lastCloseError = CopyBorrowedTupleIfNeeded(_lastCloseError);
+                        CopyBorrowedTupleIfNeeded(ref _lastCloseError);
                         ClearBorrowedTupleBuffers();
                         // Finished coroutine handles can stay reachable in game code; return spare
                         // frames to the shared pool instead of retaining them on a dead processor.
@@ -847,7 +855,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 _isClosingCoroutine = true;
                 UnwindFramesForClose(_lastCloseError, out LuaValue closeError);
-                closeError = CopyBorrowedTupleIfNeeded(closeError);
+                CopyBorrowedTupleIfNeeded(ref closeError);
                 return LuaValue.NewTuple(LuaValue.False, closeError);
             }
             finally
