@@ -76,13 +76,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             Script script = CreateScriptWithVersion(version);
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue function = script.DoString("return function() return 1 end");
-            CallbackArguments args = new(new[] { function }, false);
+            LuaValue[] callArgs = new[] { function };
 
-            LuaValue first = ErrorHandlingModule.Pcall(context, args);
-            LuaValue second = ErrorHandlingModule.Pcall(context, args);
+            LuaValue first = CallPcall(context, callArgs);
+            LuaValue second = CallPcall(context, callArgs);
             second.TailCallData.Continuation.AdditionalData = "dirty";
             second.TailCallData.ErrorHandler.AdditionalData = "dirty";
-            LuaValue third = ErrorHandlingModule.Pcall(context, args);
+            LuaValue third = CallPcall(context, callArgs);
 
             await Assert.That(first.Type).IsEqualTo(DataType.TailCallRequest).ConfigureAwait(false);
             await Assert
@@ -1416,13 +1416,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue function = script.DoString("return function() return 1 end");
             LuaValue handler = script.DoString("return function(err) return err end");
-            CallbackArguments args = new(new[] { function, handler }, false);
+            LuaValue[] callArgs = new[] { function, handler };
 
-            LuaValue first = ErrorHandlingModule.Xpcall(context, args);
-            LuaValue second = ErrorHandlingModule.Xpcall(context, args);
+            LuaValue first = CallXpcall(context, callArgs);
+            LuaValue second = CallXpcall(context, callArgs);
             second.TailCallData.Continuation.AdditionalData = "dirty";
             second.TailCallData.ErrorHandler.AdditionalData = "dirty";
-            LuaValue third = ErrorHandlingModule.Xpcall(context, args);
+            LuaValue third = CallXpcall(context, callArgs);
 
             LuaValue? nilRequest = default;
             LuaValue? voidRequest = default;
@@ -1431,14 +1431,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
                 || version == LuaCompatibilityVersion.Lua52
             )
             {
-                nilRequest = ErrorHandlingModule.Xpcall(
-                    context,
-                    new CallbackArguments(new[] { function, LuaValue.Nil }, false)
-                );
-                voidRequest = ErrorHandlingModule.Xpcall(
-                    context,
-                    new CallbackArguments(new[] { function, LuaValue.Void, LuaValue.Nil }, false)
-                );
+                nilRequest = CallXpcall(context, new[] { function, LuaValue.Nil });
+                voidRequest = CallXpcall(context, new[] { function, LuaValue.Void, LuaValue.Nil });
             }
 
             await Assert.That(first.Type).IsEqualTo(DataType.TailCallRequest).ConfigureAwait(false);
@@ -2292,6 +2286,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             return LuaVersionDefaults.Resolve(version) >= LuaCompatibilityVersion.Lua55;
         }
 
+        private static LuaValue CallPcall(ScriptExecutionContext context, LuaValue[] arguments)
+        {
+            ReadOnlySpan<LuaValue> span = arguments;
+            CallbackArgumentsView view = new(span, isMethodCall: false);
+            return ErrorHandlingModule.Pcall(context, view);
+        }
+
+        private static LuaValue CallXpcall(ScriptExecutionContext context, LuaValue[] arguments)
+        {
+            ReadOnlySpan<LuaValue> span = arguments;
+            CallbackArgumentsView view = new(span, isMethodCall: false);
+            return ErrorHandlingModule.Xpcall(context, view);
+        }
+
         private static Script CreateScriptWithVersion(LuaCompatibilityVersion version)
         {
             ScriptOptions options = new ScriptOptions(Script.DefaultOptions)
@@ -2311,8 +2319,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             Script script = CreateScriptWithVersion(LuaCompatibilityVersion.Lua54);
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue function = script.DoString("return function() return 1 end");
-            CallbackArguments args = new(new[] { function }, false);
-            LuaValue request = ErrorHandlingModule.Pcall(context, args);
+            LuaValue request = CallPcall(context, new[] { function });
 
             if (request.Type != DataType.TailCallRequest)
             {
@@ -2331,8 +2338,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.CoreLib
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue function = script.DoString("return function() return 1 end");
             LuaValue handler = script.DoString("return function(err) return err end");
-            CallbackArguments args = new(new[] { function, handler }, false);
-            LuaValue request = ErrorHandlingModule.Xpcall(context, args);
+            LuaValue request = CallXpcall(context, new[] { function, handler });
 
             if (request.Type != DataType.TailCallRequest)
             {

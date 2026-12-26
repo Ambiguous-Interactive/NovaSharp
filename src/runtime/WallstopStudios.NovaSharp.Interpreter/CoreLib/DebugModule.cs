@@ -56,6 +56,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Debug(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "debug")]
         private static LuaValue Debug(
             ScriptExecutionContext executionContext,
@@ -151,6 +152,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetInfo(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getinfo")]
         private static LuaValue GetInfo(
             ScriptExecutionContext executionContext,
@@ -205,6 +207,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetUserValue(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getuservalue")]
         private static LuaValue GetUserValue(
             ScriptExecutionContext executionContext,
@@ -264,6 +267,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return SetUserValue(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "setuservalue")]
         private static LuaValue SetUserValue(
             ScriptExecutionContext executionContext,
@@ -385,6 +389,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetRegistry(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getregistry")]
         private static LuaValue GetRegistry(
             ScriptExecutionContext executionContext,
@@ -415,6 +420,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetMetatable(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getmetatable")]
         private static LuaValue GetMetatable(
             ScriptExecutionContext executionContext,
@@ -463,6 +469,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return SetMetatable(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "setmetatable")]
         private static LuaValue SetMetatable(
             ScriptExecutionContext executionContext,
@@ -532,6 +539,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetUpValue(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getupvalue")]
         private static LuaValue GetUpValue(
             ScriptExecutionContext executionContext,
@@ -592,6 +600,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return UpValueId(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "upvalueid")]
         private static LuaValue UpValueId(
             ScriptExecutionContext executionContext,
@@ -689,6 +698,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return SetUpValue(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "setupvalue")]
         private static LuaValue SetUpValue(
             ScriptExecutionContext executionContext,
@@ -751,6 +761,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return UpValueJoin(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "upvaluejoin")]
         private static LuaValue UpValueJoin(
             ScriptExecutionContext executionContext,
@@ -802,6 +813,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Traceback(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "traceback")]
         private static LuaValue Traceback(
             ScriptExecutionContext executionContext,
@@ -903,6 +915,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return SetHook(executionContext, argumentView);
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "sethook")]
         private static LuaValue SetHook(
             ScriptExecutionContext executionContext,
@@ -982,6 +995,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetHook(executionContext, argumentView);
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "gethook")]
         private static LuaValue GetHook(
             ScriptExecutionContext executionContext,
@@ -1031,6 +1045,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GetLocal(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getlocal")]
         private static LuaValue GetLocal(
             ScriptExecutionContext executionContext,
@@ -1099,6 +1114,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return SetLocal(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "setlocal")]
         private static LuaValue SetLocal(
             ScriptExecutionContext executionContext,

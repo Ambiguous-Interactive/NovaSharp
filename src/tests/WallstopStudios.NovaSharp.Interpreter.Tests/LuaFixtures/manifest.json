@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2076,
+  "total_snippets": 2077,
   "novasharp_only": 438,
-  "comparable": 1638,
+  "comparable": 1639,
   "by_version": {
     "5.1": 1043,
     "5.2": 785,
     "5.3": 1040,
     "5.4": 1159,
-    "5.5": 1208
+    "5.5": 1209
   },
   "snippets": [
     {
@@ -23447,6 +23447,16 @@
         "5.2",
         "5.3",
         "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CoreLibArgumentViewTUnitTests/MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/CoreLibArgumentViewTUnitTests.cs:205",
+      "test": "CoreLibArgumentViewTUnitTests.MetaTableCallsUseStackOnlyArgumentsWithoutWrapperAllocations",
+      "lua_versions": [
         "5.5"
       ],
       "novasharp_only": false,

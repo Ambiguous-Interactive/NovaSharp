@@ -33,6 +33,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </summary>
         /// <param name="globalTable">Global table provided by the module host.</param>
         /// <param name="stringTable">Library table containing the exported functions.</param>
+        [Preserve]
         public static void NovaSharpInit(Table globalTable, Table stringTable)
         {
             globalTable = ModuleArgumentValidation.RequireTable(globalTable, nameof(globalTable));
@@ -264,6 +265,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Dump(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "dump")]
         private static LuaValue Dump(
             ScriptExecutionContext executionContext,
@@ -316,6 +318,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return CharFunction(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "char")]
         private static LuaValue CharFunction(
             ScriptExecutionContext executionContext,
@@ -450,6 +453,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Byte(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "byte")]
         private static LuaValue Byte(
             ScriptExecutionContext executionContext,
@@ -492,6 +496,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Unicode(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "unicode")]
         private static LuaValue Unicode(
             ScriptExecutionContext executionContext,
@@ -610,6 +615,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Len(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "len")]
         private static LuaValue Len(
             ScriptExecutionContext executionContext,
@@ -638,6 +644,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Match(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "match")]
         private static LuaValue Match(
             ScriptExecutionContext executionContext,
@@ -665,6 +672,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GMatch(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "gmatch")]
         private static LuaValue GMatch(
             ScriptExecutionContext executionContext,
@@ -689,6 +697,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return GSub(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "gsub")]
         private static LuaValue GSub(
             ScriptExecutionContext executionContext,
@@ -713,6 +722,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Find(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "find")]
         private static LuaValue Find(
             ScriptExecutionContext executionContext,
@@ -740,6 +750,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Lower(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "lower")]
         private static LuaValue Lower(
             ScriptExecutionContext executionContext,
@@ -768,6 +779,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Upper(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "upper")]
         private static LuaValue Upper(
             ScriptExecutionContext executionContext,
@@ -804,6 +816,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Rep(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rep")]
         private static LuaValue Rep(
             ScriptExecutionContext executionContext,
@@ -870,6 +883,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Format(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "format")]
         private static LuaValue Format(
             ScriptExecutionContext executionContext,
@@ -897,6 +911,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Reverse(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "reverse")]
         private static LuaValue Reverse(
             ScriptExecutionContext executionContext,
@@ -951,6 +966,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Sub(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "sub")]
         private static LuaValue Sub(
             ScriptExecutionContext executionContext,
@@ -993,6 +1009,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return StartsWith(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "startswith")]
         private static LuaValue StartsWith(
             ScriptExecutionContext executionContext,
@@ -1030,6 +1047,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return EndsWith(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "endswith")]
         private static LuaValue EndsWith(
             ScriptExecutionContext executionContext,
@@ -1067,6 +1085,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             return Contains(executionContext, new CallbackArgumentsView(args));
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "contains")]
         private static LuaValue Contains(
             ScriptExecutionContext executionContext,

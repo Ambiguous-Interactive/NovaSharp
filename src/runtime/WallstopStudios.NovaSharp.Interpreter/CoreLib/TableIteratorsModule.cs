@@ -49,6 +49,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </summary>
         /// <param name="globalTable">The script's global table.</param>
         /// <param name="iteratorTable">The table receiving the built-in functions.</param>
+        [Preserve]
         public static void NovaSharpInit(Table globalTable, Table iteratorTable)
         {
             iteratorTable = ModuleArgumentValidation.RequireTable(
@@ -300,6 +301,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
         }
 
+        [Preserve]
         [NovaSharpModuleMethod(Name = "next")]
         private static LuaValue Next(
             ScriptExecutionContext executionContext,

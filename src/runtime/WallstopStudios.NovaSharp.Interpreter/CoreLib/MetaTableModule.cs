@@ -29,17 +29,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the table and new metatable.</param>
         /// <returns>The original table.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "setmetatable")]
-        public static LuaValue SetMetatable(
+        private static LuaValue SetMetatable(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaValue table = args.AsType(0, "setmetatable", DataType.Table);
             LuaValue metatable = args.AsType(1, "setmetatable", DataType.Table, true);
@@ -64,17 +64,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the object to inspect.</param>
         /// <returns>The metatable, `__metatable` value, or <c>nil</c>.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "getmetatable")]
-        public static LuaValue GetMetatable(
+        private static LuaValue GetMetatable(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaValue obj = args[0];
             Table meta = null;
@@ -109,21 +109,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `rawget`, bypassing metamethods to retrieve a table entry (§6.5).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments specifying the table and key.</param>
         /// <returns>The raw value stored at the key.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rawget")]
-        public static LuaValue RawGet(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue RawGet(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             LuaValue table = args.AsType(0, "rawget", DataType.Table);
             LuaValue index = args[1];
 
@@ -138,21 +129,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua `rawset`, writing to a table without invoking metamethods (§6.5).
         /// </summary>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the table, key, and value.</param>
         /// <returns>The original table.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rawset")]
-        public static LuaValue RawSet(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue RawSet(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             LuaValue table = args.AsType(0, "rawset", DataType.Table);
             LuaValue index = args[1];
 
@@ -170,17 +152,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the two values.</param>
         /// <returns>Boolean result.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rawequal")]
-        public static LuaValue RawEqual(
+        private static LuaValue RawEqual(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaValue v1 = args[0];
             LuaValue v2 = args[1];
@@ -200,22 +182,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <remarks>
         /// This function was added in Lua 5.2 and is not available in Lua 5.1 mode.
         /// </remarks>
-        /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments containing the target string/table.</param>
         /// <returns>Length as a number.</returns>
         [LuaCompatibility(LuaCompatibilityVersion.Lua52)]
+        [Preserve]
         [NovaSharpModuleMethod(Name = "rawlen")]
-        public static LuaValue RawLen(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
+        private static LuaValue RawLen(in CallbackArgumentsView args)
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
             if (args[0].Type != DataType.String && args[0].Type != DataType.Table)
             {
                 throw ScriptRuntimeException.BadArgument(

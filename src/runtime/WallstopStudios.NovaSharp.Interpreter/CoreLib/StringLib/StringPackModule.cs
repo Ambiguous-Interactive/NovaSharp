@@ -68,8 +68,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Implements Lua `string.pack`, returning a binary string containing the packed values.
         /// Available in Lua 5.3+.
         /// </summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "pack")]
-        public static LuaValue Pack(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Pack(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             LuaVersionGuard.ThrowIfUnavailable(
                 executionContext.Script.CompatibilityVersion,
@@ -300,10 +304,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Implements Lua `string.unpack`, returning the unpacked values from a binary string.
         /// Available in Lua 5.3+.
         /// </summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "unpack")]
-        public static LuaValue Unpack(
+        private static LuaValue Unpack(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaVersionGuard.ThrowIfUnavailable(
@@ -652,10 +657,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// Implements Lua `string.packsize`, returning the size of the packed format.
         /// Available in Lua 5.3+.
         /// </summary>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "packsize")]
-        public static LuaValue PackSize(
+        private static LuaValue PackSize(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             LuaVersionGuard.ThrowIfUnavailable(
@@ -1147,7 +1153,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         /// including negatives, and preserves its exact bit pattern.
         /// </remarks>
         private static void PackInteger(
-            CallbackArguments args,
+            in CallbackArgumentsView args,
             ref int argIndex,
             char format,
             ref byte[] buffer,
@@ -1301,7 +1307,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return LuaValue.FromInteger(unchecked((long)value));
         }
 
-        private static long GetIntegerArg(CallbackArguments args, int index, string funcName)
+        private static long GetIntegerArg(in CallbackArgumentsView args, int index, string funcName)
         {
             // Reference Lua reads these arguments with luaL_checkinteger, which reports a
             // missing argument as "got nil" rather than "got no value".
@@ -1374,14 +1380,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static double GetNumberArg(CallbackArguments args, int index, string funcName)
+        private static double GetNumberArg(
+            in CallbackArgumentsView args,
+            int index,
+            string funcName
+        )
         {
             LuaValue arg = args.AsType(index, funcName, DataType.Number, false);
             return arg.Number;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static string GetStringArg(CallbackArguments args, int index, string funcName)
+        private static string GetStringArg(
+            in CallbackArgumentsView args,
+            int index,
+            string funcName
+        )
         {
             // Reference Lua reads pack strings with luaL_checklstring, which reports a
             // missing argument as "got nil" rather than "got no value".

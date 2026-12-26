@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 {
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
@@ -39,14 +40,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <exception cref="ScriptRuntimeException">
         /// Thrown when the input cannot be parsed or is not a prepared expression userdata.
         /// </exception>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "eval")]
-        public static LuaValue Eval(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Eval(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             try
             {
@@ -99,17 +103,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <exception cref="ScriptRuntimeException">
         /// Thrown when the supplied expression fails to parse.
         /// </exception>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "prepare")]
-        public static LuaValue Prepare(
+        private static LuaValue Prepare(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             try
             {

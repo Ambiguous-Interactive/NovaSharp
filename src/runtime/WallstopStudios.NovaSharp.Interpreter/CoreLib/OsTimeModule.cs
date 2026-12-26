@@ -97,17 +97,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Unused arguments.</param>
         /// <returns>Elapsed CPU time represented as seconds.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "clock")]
-        public static LuaValue Clock(
+        private static LuaValue Clock(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
             DateTime now = ResolveTimeProvider(executionContext).GetUtcNow().UtcDateTime;
             // os.clock() returns elapsed time since script start, clamped to 0
             return GetElapsedTime(now, ResolveStartTimeUtc(executionContext));
@@ -121,17 +121,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Arguments providing the timestamps.</param>
         /// <returns>Difference in seconds.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "difftime")]
-        public static LuaValue DiffTime(
+        private static LuaValue DiffTime(
             ScriptExecutionContext executionContext,
-            CallbackArguments args
+            in CallbackArgumentsView args
         )
         {
             ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
             LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(version);
@@ -170,14 +170,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Optional date table argument.</param>
         /// <returns>Unix timestamp as a number.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "time")]
-        public static LuaValue Time(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Time(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
             DateTime date = ResolveTimeProvider(executionContext).GetUtcNow().UtcDateTime;
 
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
@@ -288,14 +291,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// `*t` structure return and `!` UTC prefix.
         /// </param>
         /// <returns>Formatted string or table describing the broken-down date.</returns>
+        [Preserve]
         [NovaSharpModuleMethod(Name = "date")]
-        public static LuaValue Date(ScriptExecutionContext executionContext, CallbackArguments args)
+        private static LuaValue Date(
+            ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args
+        )
         {
             executionContext = ModuleArgumentValidation.RequireExecutionContext(
                 executionContext,
                 nameof(executionContext)
             );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
 
             LuaCompatibilityVersion version = executionContext.Script.CompatibilityVersion;
 
