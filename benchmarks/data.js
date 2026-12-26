@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798256382206,
+  "lastUpdate": 1798257727594,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -17086,6 +17086,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 185.12,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3d0d70db930df81c548dc05f14703befd5c66f80",
+          "message": "docs: clarify session 328 fixture comparison scope (#502)\n\n## Summary\n\nDocumentation-only follow-up to #501 to keep the session-328 progress\nrecord accurate after the final paired-fixture commit. Labels the\n2,631-fixture comparison block as pre-follow-up and records the final\n2,079-snippet manifest / 2,633-fixture directory and separate 2/2\nverification of both new fixtures against reference Lua 5.1–5.5. No code\nchanges.\n\n## Testing\n\n- `bash ./scripts/dev/pre-commit.sh` — passed on commit e1ad4e1a\n(includes Markdown formatting/links, audits, PLAN hygiene, skill index,\nLiquid checks).\n- `bash ./scripts/pre-push` hook — interpreter build succeeded with 0\nwarnings/errors.\n- PR CI on e1ad4e1a — all checks passed: format-check, lint,\ndotnet-tests (ubuntu/windows/macos), lua-comparison 5.1–5.5\n(ubuntu/windows/macos), lua-comparison-report, unity-package,\nanalyzer-report, code-coverage, benchmark runtime/comparison matrix,\nbenchmark aggregate report.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed (already\nvalidated for final manifest in #501).\n\n## Analyzer Coverage\n\n- [x] Interpreter build via pre-push hook (0 warnings, 0 errors); no\nanalyzer-affecting code changes in this docs-only PR.\n\n## Checklist\n\n- [x] Updated relevant docs\n(`progress/session-328-retire-corelib-legacy-callbacks.md`)\n- [x] `scripts/README.md` / subfolder README unchanged (no script\nchanges)\n- [x] Listed exact local verification commands and results\n- [x] PR CI is green on e1ad4e1a (CodeRabbit approved; OpenAI review 0\nfindings)\n- [x] Benchmark/Lua comparison PR comments reviewed when workflows ran",
+          "timestamp": "2026-12-25T19:56:32-08:00",
+          "tree_id": "387254664bf5c7ee752424c798bf8ecfc358e0b5",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/3d0d70db930df81c548dc05f14703befd5c66f80"
+        },
+        "date": 1798257726689,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 84.445,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 86.593,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 87.008,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 93.523,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 104.96,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 103.625,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 107.013,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 117.83,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 115.95,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 120.526,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 125.922,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 127.888,
             "unit": "ns",
             "extra": ""
           }
