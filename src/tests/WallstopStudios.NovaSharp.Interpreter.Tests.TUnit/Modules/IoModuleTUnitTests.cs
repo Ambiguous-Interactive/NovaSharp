@@ -380,64 +380,6 @@ return detached, colon, ok, unbound
         }
 
         [global::TUnit.Core.Test]
-        [AllLuaVersions]
-        public async Task PublicLegacyIoCallbacksPreserveNullArgumentContracts(
-            LuaCompatibilityVersion version
-        )
-        {
-            Script script = CreateScriptWithVersion(version);
-            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
-            CallbackArguments emptyArguments = new(Array.Empty<LuaValue>(), false);
-            (
-                string Name,
-                Func<ScriptExecutionContext, CallbackArguments, LuaValue> Callback
-            )[] callbacks =
-            {
-                ("close", IoModule.Close),
-                ("flush", IoModule.Flush),
-                ("input", IoModule.Input),
-                ("output", IoModule.Output),
-                ("lines", IoModule.Lines),
-                ("open", IoModule.Open),
-                ("type", IoModule.Type),
-                ("read", IoModule.Read),
-                ("write", IoModule.Write),
-                ("tmpfile", IoModule.TmpFile),
-                ("popen", IoModule.Popen),
-            };
-
-            for (int i = 0; i < callbacks.Length; i++)
-            {
-                (
-                    string callbackName,
-                    Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback
-                ) = callbacks[i];
-                ArgumentException contextException = Assert.Throws<ArgumentException>(() =>
-                    callback(default, emptyArguments)
-                );
-                await Assert
-                    .That(contextException.ParamName)
-                    .IsEqualTo("executionContext")
-                    .Because($"io.{callbackName} should preserve its unbound-context contract")
-                    .ConfigureAwait(false);
-
-                ArgumentNullException argumentsException = Assert.Throws<ArgumentNullException>(
-                    () =>
-                        callback(context, null)
-                );
-                await Assert
-                    .That(argumentsException.ParamName)
-                    .IsEqualTo("args")
-                    .Because($"io.{callbackName} should preserve its null-arguments contract")
-                    .ConfigureAwait(false);
-            }
-
-            CallbackArguments typeArguments = new(new[] { LuaValue.Nil }, false);
-            LuaValue result = IoModule.Type(context, typeArguments);
-            await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]

@@ -750,43 +750,6 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task PublicYieldWrapperKeepsIndependentRequestsInsideCoroutine(
-            LuaCompatibilityVersion version
-        )
-        {
-            Script script = new(version, CoreModulePresets.Complete);
-            LuaValue hostYield = LuaValue.NewCallback(
-                (context, _) =>
-                {
-                    LuaValue first = CoroutineModule.Yield(
-                        context,
-                        new CallbackArguments(new[] { LuaValue.NewNumber(1) }, isMethodCall: false)
-                    );
-                    CoroutineModule.Yield(
-                        context,
-                        new CallbackArguments(new[] { LuaValue.NewNumber(2) }, isMethodCall: false)
-                    );
-                    return first;
-                },
-                "hostYield"
-            );
-            script.Globals.Set("hostYield", hostYield);
-
-            LuaValue chunk = script.LoadString(
-                @"
-                local co = coroutine.create(function() return hostYield() end)
-                local ok, value = coroutine.resume(co)
-                return ok, value
-                "
-            );
-            LuaValue result = script.Call(chunk);
-
-            await Assert.That(result.Tuple[0].Boolean).IsTrue().ConfigureAwait(false);
-            await Assert.That(result.Tuple[1].Number).IsEqualTo(1d).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [AllLuaVersions]
         public async Task RegisteredYieldCallbackKeepsIndependentRequestsWhenInvokedDirectly(
             LuaCompatibilityVersion version
         )
@@ -933,14 +896,6 @@ return first, second
                 typeof(ScriptExecutionContext),
                 typeof(CallbackArgumentsView).MakeByRefType()
             );
-            MethodInfo resumeCore = RequireMethod(
-                typeof(CoroutineModule),
-                "ResumeCore",
-                BindingFlags.NonPublic | BindingFlags.Static,
-                typeof(ScriptExecutionContext),
-                typeof(CallbackArgumentsView).MakeByRefType(),
-                typeof(bool)
-            );
             MethodInfo helper = RequireMethod(
                 typeof(CoroutineModule),
                 "ResumeCoroutineWithArguments",
@@ -988,15 +943,7 @@ return first, second
                 .IsEqualTo(0)
                 .ConfigureAwait(false);
             await Assert
-                .That(CountMethodCalls(moduleResume, resumeCore))
-                .IsEqualTo(1)
-                .ConfigureAwait(false);
-            await Assert
-                .That(CountMethodCalls(resumeCore, getArray))
-                .IsEqualTo(0)
-                .ConfigureAwait(false);
-            await Assert
-                .That(CountMethodCalls(resumeCore, helper))
+                .That(CountMethodCalls(moduleResume, helper))
                 .IsEqualTo(1)
                 .ConfigureAwait(false);
             await Assert
@@ -2805,6 +2752,49 @@ return first, second
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task ResumeResultsSurviveSubsequentResumesInLua(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local co = coroutine.create(function(a, b, c)
+                    while true do
+                        a, b, c = coroutine.yield(a, b, c)
+                    end
+                end)
+                local ok1, a1, b1, c1 = coroutine.resume(co, 1, 2, 3)
+                local ok2, a2, b2, c2 = coroutine.resume(co, 4, 5, 6)
+                local ok3, a3, b3, c3 = coroutine.resume(co, 7, 8, 9)
+                return ok1, a1, b1, c1, ok2, a2, b2, c2, ok3, a3, b3, c3
+                "
+            );
+
+            LuaValue[] values = result.Tuple;
+            await Assert.That(values.Length).IsEqualTo(12).ConfigureAwait(false);
+            for (int round = 0; round < 3; round++)
+            {
+                int offset = round * 4;
+                await Assert.That(values[offset].Boolean).IsTrue().ConfigureAwait(false);
+                await Assert
+                    .That(values[offset + 1].Number)
+                    .IsEqualTo(round * 3 + 1d)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(values[offset + 2].Number)
+                    .IsEqualTo(round * 3 + 2d)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(values[offset + 3].Number)
+                    .IsEqualTo(round * 3 + 3d)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task PublicModuleResumeResultsSurviveSubsequentResumes(
             LuaCompatibilityVersion version
         )
@@ -2820,28 +2810,32 @@ return first, second
 
             LuaValue first = CoroutineModule.Resume(
                 context,
-                new CallbackArguments(
-                    new[]
-                    {
-                        coroutine,
-                        LuaValue.NewNumber(1),
-                        LuaValue.NewNumber(2),
-                        LuaValue.NewNumber(3),
-                    },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[]
+                        {
+                            coroutine,
+                            LuaValue.NewNumber(1),
+                            LuaValue.NewNumber(2),
+                            LuaValue.NewNumber(3),
+                        },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue second = CoroutineModule.Resume(
                 context,
-                new CallbackArguments(
-                    new[]
-                    {
-                        coroutine,
-                        LuaValue.NewNumber(4),
-                        LuaValue.NewNumber(5),
-                        LuaValue.NewNumber(6),
-                    },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[]
+                        {
+                            coroutine,
+                            LuaValue.NewNumber(4),
+                            LuaValue.NewNumber(5),
+                            LuaValue.NewNumber(6),
+                        },
+                        isMethodCall: false
+                    )
                 )
             );
 
@@ -3166,7 +3160,10 @@ return first, second
 
             await Assert.That(extraBytesPerYield).IsLessThan(16).ConfigureAwait(false);
 
-            LuaValue result = CoroutineModule.Yield(context, oneArgArguments);
+            LuaValue result = CoroutineModule.Yield(
+                context,
+                new CallbackArgumentsView(oneArgArguments)
+            );
             ReadOnlyMemory<LuaValue> values = result.YieldRequest.ReturnValues;
             await Assert.That(values.Length).IsEqualTo(1).ConfigureAwait(false);
             await Assert.That(values.Span[0].Number).IsEqualTo(7d).ConfigureAwait(false);
@@ -3179,7 +3176,10 @@ return first, second
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments arguments = new(Array.Empty<LuaValue>(), isMethodCall: false);
 
-            LuaValue directResult = CoroutineModule.Yield(context, arguments);
+            LuaValue directResult = CoroutineModule.Yield(
+                context,
+                new CallbackArgumentsView(arguments)
+            );
             LuaValue directTuple = directResult.YieldRequest.ToTuple();
 
             await Assert
@@ -3187,7 +3187,10 @@ return first, second
                 .IsSameReferenceAs(LuaValue.EmptyTuple.Tuple)
                 .ConfigureAwait(false);
 
-            LuaValue materializedResult = CoroutineModule.Yield(context, arguments);
+            LuaValue materializedResult = CoroutineModule.Yield(
+                context,
+                new CallbackArgumentsView(arguments)
+            );
             ReadOnlyMemory<LuaValue> values = materializedResult.YieldRequest.ReturnValues;
             LuaValue materializedTuple = materializedResult.YieldRequest.ToTuple();
 
@@ -3208,7 +3211,7 @@ return first, second
                 isMethodCall: false
             );
 
-            LuaValue result = CoroutineModule.Yield(context, arguments);
+            LuaValue result = CoroutineModule.Yield(context, new CallbackArgumentsView(arguments));
             LuaValue tuple = result.YieldRequest.ToTuple();
             ReadOnlyMemory<LuaValue> values = result.YieldRequest.ReturnValues;
 
@@ -3309,7 +3312,10 @@ return first, second
 
             for (int i = 0; i < iterations; i++)
             {
-                LuaValue result = CoroutineModule.Yield(context, arguments);
+                LuaValue result = CoroutineModule.Yield(
+                    context,
+                    new CallbackArgumentsView(arguments)
+                );
                 if (result.Type != DataType.YieldRequest || result.YieldRequest.Forced)
                 {
                     throw new ScriptRuntimeException("coroutine.yield allocation probe failed");

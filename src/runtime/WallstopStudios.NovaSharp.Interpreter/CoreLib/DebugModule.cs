@@ -41,21 +41,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current script execution context.</param>
         /// <param name="args">Unused but validated per Lua semantics.</param>
         /// <returns><see cref="LuaValue.Nil"/> after the user exits the REPL.</returns>
-        [NovaSharpModuleMethod(Name = "debug")]
-        public static LuaValue Debug(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Debug(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "debug")]
         private static LuaValue Debug(
@@ -137,21 +122,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments describing the target function/level.</param>
         /// <returns>A table describing the requested stack frame or function; <c>nil</c> when the level exceeds the stack depth.</returns>
-        [NovaSharpModuleMethod(Name = "getinfo")]
-        public static LuaValue GetInfo(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetInfo(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "getinfo")]
         private static LuaValue GetInfo(
@@ -192,21 +162,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (userdata [, n]).</param>
         /// <returns>The stored user value (and boolean in 5.4+) or <see cref="LuaValue.Nil"/>.</returns>
-        [NovaSharpModuleMethod(Name = "getuservalue")]
-        public static LuaValue GetUserValue(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetUserValue(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "getuservalue")]
         private static LuaValue GetUserValue(
@@ -252,21 +207,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (userdata, value [, n]).</param>
         /// <returns>The userdata (or nil/fail if the userdata doesn't have that slot in 5.4+).</returns>
-        [NovaSharpModuleMethod(Name = "setuservalue")]
-        public static LuaValue SetUserValue(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return SetUserValue(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "setuservalue")]
         private static LuaValue SetUserValue(
@@ -374,21 +314,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Unused but validated per Lua semantics.</param>
         /// <returns>The registry table.</returns>
-        [NovaSharpModuleMethod(Name = "getregistry")]
-        public static LuaValue GetRegistry(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetRegistry(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "getregistry")]
         private static LuaValue GetRegistry(
@@ -405,21 +330,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (value whose metatable is requested).</param>
         /// <returns>The metatable or <see cref="LuaValue.Nil"/>.</returns>
-        [NovaSharpModuleMethod(Name = "getmetatable")]
-        public static LuaValue GetMetatable(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetMetatable(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "getmetatable")]
         private static LuaValue GetMetatable(
@@ -454,21 +364,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>
         /// <see cref="LuaValue.True"/> in Lua 5.1, or the original value in later profiles.
         /// </returns>
-        [NovaSharpModuleMethod(Name = "setmetatable")]
-        public static LuaValue SetMetatable(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return SetMetatable(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "setmetatable")]
         private static LuaValue SetMetatable(
@@ -524,21 +419,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (Lua closure and upvalue index).</param>
         /// <returns>A tuple containing the upvalue name and value, or nil when unavailable.</returns>
-        [NovaSharpModuleMethod(Name = "getupvalue")]
-        public static LuaValue GetUpValue(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetUpValue(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "getupvalue")]
         private static LuaValue GetUpValue(
@@ -585,21 +465,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (closure and upvalue index).</param>
         /// <returns>An identifier suitable for comparison or nil.</returns>
-        [NovaSharpModuleMethod(Name = "upvalueid")]
-        public static LuaValue UpValueId(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return UpValueId(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "upvalueid")]
         private static LuaValue UpValueId(
@@ -683,21 +548,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (closure, index, new value).</param>
         /// <returns>The upvalue name or nil if the index is invalid.</returns>
-        [NovaSharpModuleMethod(Name = "setupvalue")]
-        public static LuaValue SetUpValue(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return SetUpValue(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "setupvalue")]
         private static LuaValue SetUpValue(
@@ -746,21 +596,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (closure A/index, closure B/index).</param>
         /// <returns><see cref="LuaValue.Void"/> after the join completes.</returns>
-        [NovaSharpModuleMethod(Name = "upvaluejoin")]
-        public static LuaValue UpValueJoin(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return UpValueJoin(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "upvaluejoin")]
         private static LuaValue UpValueJoin(
@@ -798,21 +633,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context.</param>
         /// <param name="args">Arguments (optional thread, message, and level).</param>
         /// <returns>A string containing the formatted traceback or the original message value.</returns>
-        [NovaSharpModuleMethod(Name = "traceback")]
-        public static LuaValue Traceback(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Traceback(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "traceback")]
         private static LuaValue Traceback(
@@ -897,24 +717,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua's <c>debug.sethook</c>, registering a hook function for the current coroutine.
         /// </summary>
-        [NovaSharpModuleMethod(Name = "sethook")]
-        public static LuaValue SetHook(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            CallbackArgumentsView argumentView =
-                args == null
-                    ? new CallbackArgumentsView(ReadOnlySpan<LuaValue>.Empty, false)
-                    : new CallbackArgumentsView(args);
-
-            return SetHook(executionContext, argumentView);
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "sethook")]
         private static LuaValue SetHook(
@@ -977,24 +779,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua's <c>debug.gethook</c>, returning the previously registered hook function.
         /// </summary>
-        [NovaSharpModuleMethod(Name = "gethook")]
-        public static LuaValue GetHook(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            CallbackArgumentsView argumentView =
-                args == null
-                    ? new CallbackArgumentsView(ReadOnlySpan<LuaValue>.Empty, false)
-                    : new CallbackArgumentsView(args);
-
-            return GetHook(executionContext, argumentView);
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "gethook")]
         private static LuaValue GetHook(
@@ -1030,21 +814,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua's <c>debug.getlocal</c>, returning the name and value of the specified local.
         /// </summary>
-        [NovaSharpModuleMethod(Name = "getlocal")]
-        public static LuaValue GetLocal(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetLocal(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "getlocal")]
         private static LuaValue GetLocal(
@@ -1099,21 +868,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Implements Lua's <c>debug.setlocal</c>, assigning a new value to the specified local.
         /// </summary>
-        [NovaSharpModuleMethod(Name = "setlocal")]
-        public static LuaValue SetLocal(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return SetLocal(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "setlocal")]
         private static LuaValue SetLocal(

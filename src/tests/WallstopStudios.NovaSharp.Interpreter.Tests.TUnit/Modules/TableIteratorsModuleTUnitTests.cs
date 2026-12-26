@@ -118,49 +118,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task PublicNextOverloadReturnsOwnedPairs(LuaCompatibilityVersion version)
-        {
-            Script script = new Script(version, CoreModulePresets.Complete);
-            LuaValue table = LuaValue.NewTable(script);
-            table.Table.Set(1, LuaValue.NewNumber(10));
-            table.Table.Set(2, LuaValue.NewNumber(20));
-
-            LuaValue first = LuaValue.Nil;
-            LuaValue second = LuaValue.Nil;
-            LuaValue probe = LuaValue.NewCallback(
-                (context, args) =>
-                {
-                    LuaValue current = args[0];
-                    first = TableIteratorsModule.Next(
-                        context,
-                        new CallbackArguments(new[] { current, LuaValue.Nil }, isMethodCall: false)
-                    );
-                    second = TableIteratorsModule.Next(
-                        context,
-                        new CallbackArguments(
-                            new[] { current, first.Tuple[0] },
-                            isMethodCall: false
-                        )
-                    );
-                    return LuaValue.True;
-                },
-                "probe"
-            );
-            script.Globals.Set("probe", probe);
-            script.Globals.Set("table", table);
-
-            // LoadString rather than DoString: this probe needs live CLR state and cannot be
-            // extracted as a standalone comparison fixture.
-            script.Call(script.LoadString("probe(table)"));
-
-            await Assert.That(first.Tuple[0].Number).IsEqualTo(1).ConfigureAwait(false);
-            await Assert.That(first.Tuple[1].Number).IsEqualTo(10).ConfigureAwait(false);
-            await Assert.That(second.Tuple[0].Number).IsEqualTo(2).ConfigureAwait(false);
-            await Assert.That(second.Tuple[1].Number).IsEqualTo(20).ConfigureAwait(false);
-        }
-
-        [global::TUnit.Core.Test]
-        [AllLuaVersions]
         public async Task NextReturnsKeyValuePairsAndRejectsInvalidKeys(
             LuaCompatibilityVersion version
         )
@@ -187,6 +144,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .That(values[5].String)
                 .Contains("invalid key to 'next'")
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task NextTraversalRemainsStableAcrossNestedCalls(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+
+            LuaValue result = script.DoString(
+                @"
+                local values = { alpha = 10, beta = 20, gamma = 30 }
+                local seen = {}
+                local count = 0
+                local sum = 0
+                local key = nil
+                while true do
+                    local nextKey, nextValue = next(values, key)
+                    if nextKey == nil then
+                        break
+                    end
+                    if seen[nextKey] then
+                        return -1, 0, 0, false, false
+                    end
+                    seen[nextKey] = true
+                    count = count + 1
+                    sum = sum + nextValue
+                    local probeKey, probeValue = next(values)
+                    if probeKey == nil or probeValue == nil then
+                        return -2, 0, 0, false, false
+                    end
+                    key = nextKey
+                end
+                local pairsSum = 0
+                for _, value in pairs(values) do
+                    pairsSum = pairsSum + value
+                end
+                local firstKey, firstValue = next(values)
+                return count, sum, pairsSum, firstKey ~= nil, firstValue ~= nil
+                "
+            );
+
+            await Assert.That(result.Tuple[0].Number).IsEqualTo(3d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[1].Number).IsEqualTo(60d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[2].Number).IsEqualTo(60d).ConfigureAwait(false);
+            await Assert.That(result.Tuple[3].Boolean).IsTrue().ConfigureAwait(false);
+            await Assert.That(result.Tuple[4].Boolean).IsTrue().ConfigureAwait(false);
         }
     }
 }

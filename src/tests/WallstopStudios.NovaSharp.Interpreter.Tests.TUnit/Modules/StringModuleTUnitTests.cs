@@ -127,68 +127,6 @@ return iterator, upper, substring, formatted
 
         [Test]
         [AllLuaVersions]
-        public async Task PublicLegacyCallbacksPreserveNullArgumentContracts(
-            LuaCompatibilityVersion version
-        )
-        {
-            Script script = new(version, CoreModulePresets.Complete);
-            ScriptExecutionContext context = script.CreateDynamicExecutionContext();
-            CallbackArguments emptyArguments = new(Array.Empty<LuaValue>(), false);
-            (
-                string Name,
-                Func<ScriptExecutionContext, CallbackArguments, LuaValue> Callback
-            )[] callbacks =
-            {
-                ("dump", StringModule.Dump),
-                ("char", StringModule.CharFunction),
-                ("byte", StringModule.Byte),
-                ("unicode", StringModule.Unicode),
-                ("len", StringModule.Len),
-                ("match", StringModule.Match),
-                ("gmatch", StringModule.GMatch),
-                ("gsub", StringModule.GSub),
-                ("find", StringModule.Find),
-                ("lower", StringModule.Lower),
-                ("upper", StringModule.Upper),
-                ("rep", StringModule.Rep),
-                ("format", StringModule.Format),
-                ("reverse", StringModule.Reverse),
-                ("sub", StringModule.Sub),
-                ("startswith", StringModule.StartsWith),
-                ("endswith", StringModule.EndsWith),
-                ("contains", StringModule.Contains),
-            };
-
-            for (int i = 0; i < callbacks.Length; i++)
-            {
-                (
-                    string callbackName,
-                    Func<ScriptExecutionContext, CallbackArguments, LuaValue> callback
-                ) = callbacks[i];
-
-                ArgumentNullException argumentsException = Assert.Throws<ArgumentNullException>(
-                    () =>
-                        callback(context, null)
-                );
-                ArgumentException contextException = Assert.Throws<ArgumentException>(() =>
-                    callback(default, emptyArguments)
-                );
-
-                await Assert
-                    .That(argumentsException.ParamName)
-                    .IsEqualTo("args")
-                    .Because($"string.{callbackName} should preserve its null argument contract")
-                    .ConfigureAwait(false);
-                await Assert
-                    .That(contextException.ParamName)
-                    .IsEqualTo("executionContext")
-                    .Because($"string.{callbackName} should preserve its null context contract")
-                    .ConfigureAwait(false);
-            }
-        }
-
-        [Test]
-        [AllLuaVersions]
         public async Task CharProducesStringFromByteValues(LuaCompatibilityVersion version)
         {
             Script script = new Script(version, CoreModulePresets.Complete);

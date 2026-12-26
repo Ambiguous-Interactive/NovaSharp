@@ -37,27 +37,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         /// <summary>
-        /// Validates that callback arguments are non-null before module entry points enumerate them.
-        /// </summary>
-        /// <param name="args">Arguments passed into the module method.</param>
-        /// <param name="parameterName">Name of the parameter being validated.</param>
-        /// <returns>The validated <see cref="CallbackArguments"/> instance.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        [return: NotNull]
-        public static CallbackArguments RequireArguments(
-            [NotNull] CallbackArguments args,
-            string parameterName
-        )
-        {
-            if (args == null)
-            {
-                throw new ArgumentNullException(parameterName);
-            }
-
-            return args;
-        }
-
-        /// <summary>
         /// Validates that a <see cref="Table"/> reference is non-null before module initialization
         /// code mutates it.
         /// </summary>

@@ -53,21 +53,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         }
 
         [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task TypeThrowsWhenArgumentsAreNull(LuaCompatibilityVersion version)
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                BasicModule.Type(default, null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("args");
-        }
-
-        [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task ToStringMetamethodTailRequestsReuseContinuation(
             LuaCompatibilityVersion version
@@ -80,10 +65,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             );
             CallbackArguments args = new(new[] { value }, isMethodCall: false);
 
-            LuaValue first = BasicModule.ToString(context, args);
-            LuaValue second = BasicModule.ToString(context, args);
+            LuaValue first = BasicModule.ToString(context, new CallbackArgumentsView(args));
+            LuaValue second = BasicModule.ToString(context, new CallbackArgumentsView(args));
             second.TailCallData.Continuation.AdditionalData = "dirty";
-            LuaValue third = BasicModule.ToString(context, args);
+            LuaValue third = BasicModule.ToString(context, new CallbackArgumentsView(args));
 
             await Assert.That(first.Type).IsEqualTo(DataType.TailCallRequest).ConfigureAwait(false);
             await Assert
@@ -133,25 +118,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             CallbackArguments args = new(Array.Empty<LuaValue>(), isMethodCall: false);
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                BasicModule.Type(default, args)
+                BasicModule.Type(default, new CallbackArgumentsView(args))
             );
 
             await Assert.That(exception.Message).Contains("type");
-        }
-
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task CollectGarbageThrowsWhenArgumentsAreNull(LuaCompatibilityVersion version)
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
-                BasicModule.CollectGarbage(default, null)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("args");
         }
 
         [global::TUnit.Core.Test]
@@ -164,7 +134,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             CallbackArguments args = new(new[] { LuaValue.Nil }, isMethodCall: false);
 
-            LuaValue result = BasicModule.CollectGarbage(default, args);
+            LuaValue result = BasicModule.CollectGarbage(default, new CallbackArgumentsView(args));
 
             await Assert.That(result).IsEqualTo(LuaValue.Nil);
         }
@@ -179,7 +149,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
         {
             CallbackArguments args = new(new[] { LuaValue.NewString("stop") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.CollectGarbage(default, args);
+            LuaValue result = BasicModule.CollectGarbage(default, new CallbackArgumentsView(args));
 
             await Assert.That(result).IsEqualTo(LuaValue.Nil);
         }
@@ -243,26 +213,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 false
             );
 
-            LuaValue result = BasicModule.Select(default, args);
+            LuaValue result = BasicModule.Select(default, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(3d);
-        }
-
-        [global::TUnit.Core.Test]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
-        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
-        public async Task WarnThrowsWhenExecutionContextIsUnbound(LuaCompatibilityVersion version)
-        {
-            CallbackArguments args = new(new[] { LuaValue.NewString("payload") }, false);
-
-            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
-                BasicModule.Warn(default, args)
-            );
-
-            await Assert.That(exception.ParamName).IsEqualTo("executionContext");
         }
 
         [global::TUnit.Core.Test]
@@ -407,27 +360,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             BasicModule.Warn(
                 firstContext,
-                new CallbackArguments(new[] { LuaValue.NewString("@on") }, false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("@on") }, false)
+                )
             );
             BasicModule.Warn(
                 firstContext,
-                new CallbackArguments(new[] { LuaValue.NewString("first") }, false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("first") }, false)
+                )
             );
             BasicModule.Warn(
                 secondContext,
-                new CallbackArguments(new[] { LuaValue.NewString("second-disabled") }, false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("second-disabled") }, false)
+                )
             );
             BasicModule.Warn(
                 secondContext,
-                new CallbackArguments(new[] { LuaValue.NewString("@on") }, false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("@on") }, false)
+                )
             );
             BasicModule.Warn(
                 secondContext,
-                new CallbackArguments(new[] { LuaValue.NewString("second") }, false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("second") }, false)
+                )
             );
             BasicModule.Warn(
                 firstContext,
-                new CallbackArguments(new[] { LuaValue.NewString("first-again") }, false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("first-again") }, false)
+                )
             );
 
             await Assert.That(firstObserved.Count).IsEqualTo(2);
@@ -534,7 +499,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.IsNil).IsTrue();
         }
@@ -555,7 +520,7 @@ warn('disabled-again')
             );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                BasicModule.ToNumber(context, args)
+                BasicModule.ToNumber(context, new CallbackArgumentsView(args))
             );
 
             await Assert.That(exception.Message).Contains("integer").ConfigureAwait(false);
@@ -577,7 +542,7 @@ warn('disabled-again')
             );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                BasicModule.ToNumber(context, args)
+                BasicModule.ToNumber(context, new CallbackArgumentsView(args))
             );
 
             await Assert.That(exception.Message).Contains("integer").ConfigureAwait(false);
@@ -599,7 +564,7 @@ warn('disabled-again')
             );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                BasicModule.ToNumber(context, args)
+                BasicModule.ToNumber(context, new CallbackArgumentsView(args))
             );
 
             await Assert.That(exception.Message).Contains("integer").ConfigureAwait(false);
@@ -621,7 +586,7 @@ warn('disabled-again')
             );
 
             ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
-                BasicModule.ToNumber(context, args)
+                BasicModule.ToNumber(context, new CallbackArgumentsView(args))
             );
 
             await Assert.That(exception.Message).Contains("integer").ConfigureAwait(false);
@@ -644,7 +609,7 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments args = new(new[] { LuaValue.NewString("0xFF") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(255d).ConfigureAwait(false);
         }
@@ -663,7 +628,7 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments args = new(new[] { LuaValue.NewString("0x1a") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(26d).ConfigureAwait(false);
         }
@@ -682,7 +647,7 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments args = new(new[] { LuaValue.NewString("0X1A") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(26d).ConfigureAwait(false);
         }
@@ -704,7 +669,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(-16d).ConfigureAwait(false);
         }
@@ -726,7 +691,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(16d).ConfigureAwait(false);
         }
@@ -746,7 +711,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(255d).ConfigureAwait(false);
         }
@@ -764,35 +729,53 @@ warn('disabled-again')
             // "0x" without digits is invalid
             CallbackArguments args = new(new[] { LuaValue.NewString("0x") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
             LuaValue thousandsResult = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("1,000") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("1,000") },
+                        isMethodCall: false
+                    )
+                )
             );
             LuaValue trailingPoint = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("1.") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("1.") }, isMethodCall: false)
+                )
             );
             LuaValue exponent = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("1e0") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("1e0") }, isMethodCall: false)
+                )
             );
             LuaValue overflow = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("1e999999") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("1e999999") },
+                        isMethodCall: false
+                    )
+                )
             );
             LuaValue underflow = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("1e-999999") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("1e-999999") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue highDecimal = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("9223372036854775807") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("9223372036854775807") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue highDecimalPlusOne = script.DoString(
@@ -800,32 +783,45 @@ warn('disabled-again')
             );
             LuaValue negativeZero = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("-0") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(new[] { LuaValue.NewString("-0") }, isMethodCall: false)
+                )
             );
             LuaValue compensatedHexFloat = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0x" + new string('f', 400) + "p-1600") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x" + new string('f', 400) + "p-1600") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue subnormalHexFloat = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0xffffffffffffffffp-1138") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0xffffffffffffffffp-1138") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue roundingHexFloat = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0x220e087835b925585p376") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x220e087835b925585p376") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue unicodeExponent = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("0x1p١") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x1p١") },
+                        isMethodCall: false
+                    )
+                )
             );
 
             await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
@@ -890,7 +886,7 @@ warn('disabled-again')
             // "0xG" contains invalid hex digit
             CallbackArguments args = new(new[] { LuaValue.NewString("0xG") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
         }
@@ -910,7 +906,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(3735928559d).ConfigureAwait(false);
         }
@@ -931,7 +927,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(1.5d).ConfigureAwait(false);
         }
@@ -952,7 +948,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(4d).ConfigureAwait(false);
         }
@@ -975,7 +971,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(4d).ConfigureAwait(false);
         }
@@ -999,7 +995,7 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments args = new(new[] { LuaValue.NewString("0xFF") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(255d).ConfigureAwait(false);
             await Assert
@@ -1025,7 +1021,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.Number).IsEqualTo(-16d).ConfigureAwait(false);
         }
@@ -1042,20 +1038,29 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue normal = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(new[] { LuaValue.NewString("0x1.8p0") }, isMethodCall: false)
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x1.8p0") },
+                        isMethodCall: false
+                    )
+                )
             );
             LuaValue overflow = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0x1p999999999999") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x1p999999999999") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue underflow = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0x1p-999999999999") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x1p-999999999999") },
+                        isMethodCall: false
+                    )
                 )
             );
 
@@ -1085,7 +1090,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             if (version <= LuaCompatibilityVersion.Lua52)
             {
@@ -1121,7 +1126,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             if (version <= LuaCompatibilityVersion.Lua52)
             {
@@ -1152,30 +1157,38 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             LuaValue fullMask = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0xFFFFFFFFFFFFFFFF") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0xFFFFFFFFFFFFFFFF") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue wrappedZero = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0x10000000000000000") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x10000000000000000") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue negativeFullMask = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("-0xFFFFFFFFFFFFFFFF") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("-0xFFFFFFFFFFFFFFFF") },
+                        isMethodCall: false
+                    )
                 )
             );
             LuaValue roundingValue = BasicModule.ToNumber(
                 context,
-                new CallbackArguments(
-                    new[] { LuaValue.NewString("0x220e087835b925585") },
-                    isMethodCall: false
+                new CallbackArgumentsView(
+                    new CallbackArguments(
+                        new[] { LuaValue.NewString("0x220e087835b925585") },
+                        isMethodCall: false
+                    )
                 )
             );
 
@@ -1242,7 +1255,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             if (version <= LuaCompatibilityVersion.Lua52)
             {
@@ -1282,7 +1295,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert
                 .That(double.IsPositiveInfinity(result.Number))
@@ -1307,7 +1320,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert
                 .That(double.IsNegativeInfinity(result.Number))
@@ -1327,7 +1340,7 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments args = new(new[] { LuaValue.NewString("inf") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
         }
@@ -1349,7 +1362,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(double.IsNaN(result.Number)).IsTrue().ConfigureAwait(false);
             // Verify it's a positive NaN (sign bit not set)
@@ -1371,7 +1384,7 @@ warn('disabled-again')
                 isMethodCall: false
             );
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(double.IsNaN(result.Number)).IsTrue().ConfigureAwait(false);
             // Verify it's a negative NaN (sign bit set)
@@ -1390,7 +1403,7 @@ warn('disabled-again')
             ScriptExecutionContext context = script.CreateDynamicExecutionContext();
             CallbackArguments args = new(new[] { LuaValue.NewString("nan") }, isMethodCall: false);
 
-            LuaValue result = BasicModule.ToNumber(context, args);
+            LuaValue result = BasicModule.ToNumber(context, new CallbackArgumentsView(args));
 
             await Assert.That(result.IsNil).IsTrue().ConfigureAwait(false);
         }
@@ -2245,9 +2258,9 @@ return reader()
                 );
 
                 await Assert
-                    .That(viewMethod.IsPrivate)
+                    .That(viewMethod.IsAssembly)
                     .IsTrue()
-                    .Because($"{pair.Key} must register the argument-view implementation")
+                    .Because($"{pair.Key} must keep the argument-view implementation internal")
                     .ConfigureAwait(false);
 
                 int expectedGetArrayCalls = pair.Key == "assert" ? 1 : 0;
@@ -2270,7 +2283,7 @@ return reader()
                 "return setmetatable({}, { __tostring = function() return 'value' end })"
             );
             CallbackArguments args = new(new[] { value }, isMethodCall: false);
-            LuaValue request = BasicModule.ToString(context, args);
+            LuaValue request = BasicModule.ToString(context, new CallbackArgumentsView(args));
 
             if (request.Type != DataType.TailCallRequest)
             {

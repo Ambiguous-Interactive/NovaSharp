@@ -40,17 +40,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>
         /// A string <see cref="LuaValue"/> representing the Lua type name (e.g., <c>"nil"</c>, <c>"table"</c>, <c>"function"</c>).
         /// </returns>
-        [NovaSharpModuleMethod(Name = "type")]
-        public static LuaValue Type(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Type(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "type")]
-        private static LuaValue Type(
+        internal static LuaValue Type(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -73,24 +65,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </param>
         /// <returns>The original argument tuple when the assertion succeeds.</returns>
         /// <exception cref="ScriptRuntimeException">Thrown when the assertion fails.</exception>
-        [NovaSharpModuleMethod(Name = "assert")]
-        public static LuaValue Assert(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Assert(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "assert")]
-        private static LuaValue Assert(
+        internal static LuaValue Assert(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -213,20 +190,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Execution context supplied by the runtime.</param>
         /// <param name="args">Arguments describing the requested mode (nil/<c>"collect"</c>/<c>"restart"</c> trigger a GC).</param>
         /// <returns><see cref="LuaValue.Nil"/> to match Lua's API surface.</returns>
-        [NovaSharpModuleMethod(Name = "collectgarbage")]
-        public static LuaValue CollectGarbage(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return CollectGarbage(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "collectgarbage")]
-        private static LuaValue CollectGarbage(
+        internal static LuaValue CollectGarbage(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -257,24 +223,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </param>
         /// <returns>This method never returns because it always throws.</returns>
         /// <exception cref="ScriptRuntimeException">Always thrown to surface the Lua-visible error.</exception>
-        [NovaSharpModuleMethod(Name = "error")]
-        public static LuaValue Error(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Error(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "error")]
-        private static LuaValue Error(
+        internal static LuaValue Error(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -323,24 +274,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Execution context used to resolve metamethod tail calls.</param>
         /// <param name="args">Arguments passed to <c>tostring</c>; the first value is converted to a Lua string.</param>
         /// <returns>A string representation of the supplied value.</returns>
-        [NovaSharpModuleMethod(Name = "tostring")]
-        public static LuaValue ToString(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return ToString(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "tostring")]
-        private static LuaValue ToString(
+        internal static LuaValue ToString(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -461,20 +397,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Arguments passed to <c>select</c>; index zero is the selector (<c>"#"</c> or a numeric offset), followed by the tuple.
         /// </param>
         /// <returns>A tuple containing the requested slice or a number describing the argument count.</returns>
-        [NovaSharpModuleMethod(Name = "select")]
-        public static LuaValue Select(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Select(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "select")]
-        private static LuaValue Select(
+        internal static LuaValue Select(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -567,24 +492,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>
         /// A numeric <see cref="LuaValue"/> when conversion succeeds; otherwise <see cref="LuaValue.Nil"/>.
         /// </returns>
-        [NovaSharpModuleMethod(Name = "tonumber")]
-        public static LuaValue ToNumber(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return ToNumber(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "tonumber")]
-        private static LuaValue ToNumber(
+        internal static LuaValue ToNumber(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -902,24 +812,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="executionContext">Current execution context, used to resolve the script's debug printer.</param>
         /// <param name="args">Arguments to format and print.</param>
         /// <returns><see cref="LuaValue.Nil"/>, matching Lua's return contract.</returns>
-        [NovaSharpModuleMethod(Name = "print")]
-        public static LuaValue Print(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Print(executionContext, new CallbackArgumentsView(args));
-        }
-
         [Preserve]
         [NovaSharpModuleMethod(Name = "print")]
-        private static LuaValue Print(
+        internal static LuaValue Print(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -1049,25 +944,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>The environment table for the specified function or stack level.</returns>
         /// <exception cref="ScriptRuntimeException">Thrown if the stack level is invalid or negative.</exception>
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
-        [NovaSharpModuleMethod(Name = "getfenv")]
-        public static LuaValue GetFenv(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return GetFenv(executionContext, new CallbackArgumentsView(args));
-        }
-
-        [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "getfenv")]
-        private static LuaValue GetFenv(
+        internal static LuaValue GetFenv(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -1162,25 +1041,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>The function with modified environment, or nil for level 0.</returns>
         /// <exception cref="ScriptRuntimeException">Thrown if arguments are invalid or trying to change a C function's environment.</exception>
         [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
-        [NovaSharpModuleMethod(Name = "setfenv")]
-        public static LuaValue SetFenv(
-            ScriptExecutionContext executionContext,
-            CallbackArguments args
-        )
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return SetFenv(executionContext, new CallbackArgumentsView(args));
-        }
-
-        [LuaCompatibility(LuaCompatibilityVersion.Lua51, LuaCompatibilityVersion.Lua51)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "setfenv")]
-        private static LuaValue SetFenv(
+        internal static LuaValue SetFenv(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
@@ -1406,22 +1269,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <param name="args">Control message or warning arguments to validate and concatenate.</param>
         /// <returns><see cref="LuaValue.Nil"/>, matching Lua's return contract.</returns>
         [LuaCompatibility(LuaCompatibilityVersion.Lua54)]
-        [NovaSharpModuleMethod(Name = "warn")]
-        public static LuaValue Warn(ScriptExecutionContext executionContext, CallbackArguments args)
-        {
-            ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
-                nameof(executionContext)
-            );
-            args = ModuleArgumentValidation.RequireArguments(args, nameof(args));
-
-            return Warn(executionContext, new CallbackArgumentsView(args));
-        }
-
-        [LuaCompatibility(LuaCompatibilityVersion.Lua54)]
         [Preserve]
         [NovaSharpModuleMethod(Name = "warn")]
-        private static LuaValue Warn(
+        internal static LuaValue Warn(
             ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )

@@ -14,20 +14,20 @@ Found 235 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CompiledScript.cs
   - line 574: missing XML docs for `ExecuteValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/DebugModule.cs
-  - line 1676: missing XML docs for `Value`
-  - line 1681: missing XML docs for `Function`
-  - line 1682: missing XML docs for `Mask`
-  - line 1683: missing XML docs for `Count`
-  - line 1696: missing XML docs for `Upvalue`
-  - line 1698: missing XML docs for `ReferenceId`
-  - line 1700: missing XML docs for `ToString()`
-  - line 1711: missing XML docs for `Name`
-  - line 1713: missing XML docs for `Type`
-  - line 1715: missing XML docs for `TryIndex()`
-  - line 1727: missing XML docs for `SetIndex()`
-  - line 1738: missing XML docs for `AsString()`
-  - line 1748: missing XML docs for `TryMetaIndex()`
-  - line 1754: missing XML docs for `IsTypeCompatible()`
+  - line 1430: missing XML docs for `Value`
+  - line 1435: missing XML docs for `Function`
+  - line 1436: missing XML docs for `Mask`
+  - line 1437: missing XML docs for `Count`
+  - line 1450: missing XML docs for `Upvalue`
+  - line 1452: missing XML docs for `ReferenceId`
+  - line 1454: missing XML docs for `ToString()`
+  - line 1465: missing XML docs for `Name`
+  - line 1467: missing XML docs for `Type`
+  - line 1469: missing XML docs for `TryIndex()`
+  - line 1481: missing XML docs for `SetIndex()`
+  - line 1492: missing XML docs for `AsString()`
+  - line 1502: missing XML docs for `TryMetaIndex()`
+  - line 1508: missing XML docs for `IsTypeCompatible()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IO/RecordingReadStream.cs
   - line 608: missing XML docs for `BaseOffset`
   - line 610: missing XML docs for `Inner`
