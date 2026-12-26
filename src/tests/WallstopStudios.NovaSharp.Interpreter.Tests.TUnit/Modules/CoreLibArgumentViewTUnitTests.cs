@@ -273,7 +273,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
             await Assert
                 .That(bytesPerCall)
-                .IsLessThan(32.0)
+                .IsLessThan(8.0)
                 .Because(
                     string.Create(
                         CultureInfo.InvariantCulture,

@@ -70,8 +70,9 @@ callback calls per iteration (700,000 calls per run, 400 runs):
 
 The legacy `CallbackArguments` wrapper accounted for 99.4% of allocated bytes
 before the change; the remaining 512 B/run is the probe's table setup overhead.
-The new regression test fails on the base path and passes below its 32 B/call
-threshold on the candidate.
+The new regression test fails on the base path and passes below its 8 B/call
+threshold on the candidate; a single legacy wrapper per iteration would add
+about 29.7 B/call and fail the gate.
 
 ## Deterministic instruction counts
 
