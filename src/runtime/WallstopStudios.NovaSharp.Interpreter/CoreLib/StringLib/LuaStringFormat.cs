@@ -131,6 +131,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int AppendConversion(
             in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
@@ -149,6 +150,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             FormatSpec spec = ParseSpec(format, start, conversionIndex);
             int next = Math.Min(conversionIndex + 1, format.Length);
 
+            if (conversion == 's')
+            {
+                AppendStringConversion(
+                    executionContext,
+                    args,
+                    argIndex,
+                    format,
+                    start,
+                    conversionIndex,
+                    spec,
+                    version,
+                    ref output
+                );
+                return next;
+            }
+
+            AppendNonStringConversion(
+                in executionContext,
+                in args,
+                argIndex,
+                format,
+                start,
+                conversionIndex,
+                conversion,
+                version,
+                in spec,
+                ref output
+            );
+            return next;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AppendNonStringConversion(
+            in ScriptExecutionContext executionContext,
+            in CallbackArgumentsView args,
+            int argIndex,
+            string format,
+            int start,
+            int conversionIndex,
+            char conversion,
+            LuaCompatibilityVersion version,
+            in FormatSpec spec,
+            ref Utf16ValueStringBuilder output
+        )
+        {
+            bool modern = version >= LuaCompatibilityVersion.Lua54;
             switch (conversion)
             {
                 case 'c':
@@ -167,7 +214,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         _ => CheckInteger(executionContext, args, argIndex),
                     };
                     AppendCharacter(ref output, (char)unchecked((byte)code), spec, version);
-                    return next;
+                    return;
                 }
                 case 'd':
                 case 'i':
@@ -182,7 +229,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         true
                     );
                     AppendSignedInteger(ref output, value, spec);
-                    return next;
+                    return;
                 }
                 case 'u':
                 case 'o':
@@ -199,7 +246,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         true
                     );
                     AppendUnsignedInteger(ref output, value, conversion, spec);
-                    return next;
+                    return;
                 }
                 case 'a':
                 case 'A':
@@ -216,7 +263,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                         conversion,
                         spec
                     );
-                    return next;
+                    return;
                 }
                 case 'e':
                 case 'E':
@@ -227,7 +274,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     double value = CheckNumber(executionContext, args, argIndex);
                     CheckModernSpec(modern, format, start, conversionIndex, FloatFlags, true);
                     AppendFloat(ref output, value, conversion, spec);
-                    return next;
+                    return;
                 }
                 case 'q':
                 {
@@ -237,22 +284,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     }
 
                     AppendLiteral(executionContext, args, argIndex, version, ref output);
-                    return next;
-                }
-                case 's':
-                {
-                    AppendStringConversion(
-                        executionContext,
-                        args,
-                        argIndex,
-                        format,
-                        start,
-                        conversionIndex,
-                        spec,
-                        version,
-                        ref output
-                    );
-                    return next;
+                    return;
                 }
                 default:
                 {
@@ -1139,6 +1171,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             return length + exponentDigits.Length - first;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void AppendStringConversion(
             in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,

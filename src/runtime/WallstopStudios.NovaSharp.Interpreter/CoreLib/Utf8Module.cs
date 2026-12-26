@@ -50,7 +50,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "len")]
         private static LuaValue Len(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -88,7 +88,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "codepoint")]
         private static LuaValue CodePoint(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -237,7 +237,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "char")]
         private static LuaValue Char(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -362,7 +362,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "codes")]
         private static LuaValue Codes(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -398,7 +398,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "offset")]
         private static LuaValue Offset(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -523,7 +523,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue CodesIterator(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -558,7 +558,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         }
 
         private static LuaValue CodesIteratorLax(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

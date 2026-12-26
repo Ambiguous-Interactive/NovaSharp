@@ -21,7 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <returns>The validated context for fluent usage.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ScriptExecutionContext RequireExecutionContext(
-            ScriptExecutionContext context,
+            in ScriptExecutionContext context,
             string parameterName
         )
         {

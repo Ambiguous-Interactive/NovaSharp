@@ -208,7 +208,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop.Conver
 
             int? callbackViewCount = null;
             ScriptFunctionCallbackView callbackView = (
-                ScriptExecutionContext _,
+                in ScriptExecutionContext _,
                 in CallbackArgumentsView args
             ) =>
             {

@@ -71,7 +71,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "pack")]
         private static LuaValue Pack(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -307,7 +307,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "unpack")]
         private static LuaValue Unpack(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -660,7 +660,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "packsize")]
         private static LuaValue PackSize(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

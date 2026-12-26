@@ -76,7 +76,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                     .ConfigureAwait(false);
                 await Assert
                     .That(parameters[0].ParameterType)
-                    .IsEqualTo(typeof(ScriptExecutionContext))
+                    .IsEqualTo(typeof(ScriptExecutionContext).MakeByRefType())
                     .ConfigureAwait(false);
                 await Assert
                     .That(parameters[1].ParameterType)

@@ -893,7 +893,7 @@ return first, second
             MethodInfo moduleResume = RequireMethod(
                 typeof(CoroutineModule),
                 nameof(CoroutineModule.Resume),
-                typeof(ScriptExecutionContext),
+                typeof(ScriptExecutionContext).MakeByRefType(),
                 typeof(CallbackArgumentsView).MakeByRefType()
             );
             MethodInfo helper = RequireMethod(

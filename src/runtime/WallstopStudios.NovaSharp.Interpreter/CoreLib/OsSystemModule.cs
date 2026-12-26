@@ -37,12 +37,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "execute")]
         private static LuaValue Execute(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -131,12 +131,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "getenv")]
         private static LuaValue GetEnv(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -165,12 +165,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "remove")]
         private static LuaValue Remove(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 
@@ -227,12 +227,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "rename")]
         private static LuaValue Rename(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
-            executionContext = ModuleArgumentValidation.RequireExecutionContext(
-                executionContext,
+            ModuleArgumentValidation.RequireExecutionContext(
+                in executionContext,
                 nameof(executionContext)
             );
 

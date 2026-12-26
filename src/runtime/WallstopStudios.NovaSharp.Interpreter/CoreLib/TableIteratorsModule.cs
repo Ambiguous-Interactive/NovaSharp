@@ -16,13 +16,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     internal static class TableIteratorsModule
     {
         private static readonly LuaValue PairsFunction = LuaValue.NewCallbackView(
-            static (ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
+            static (in ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
                 Pairs(executionContext, args),
             "pairs"
         );
 
         private static readonly LuaValue IpairsFunction = LuaValue.NewCallbackView(
-            static (ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
+            static (in ScriptExecutionContext executionContext, in CallbackArgumentsView args) =>
                 Ipairs(executionContext, args),
             "ipairs"
         );
@@ -98,7 +98,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Implements Lua `ipairs`, respecting `__ipairs` metamethods and otherwise yielding the array iterator triple.
         /// </summary>
         private static LuaValue Ipairs(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -155,7 +155,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Implements Lua `pairs`, including the fourth closing value in Lua 5.5 and later.
         /// </summary>
         private static LuaValue Pairs(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -261,7 +261,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "next")]
         private static LuaValue Next(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -295,7 +295,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Internal helper that drives the array-style iterator used by `ipairs`.
         /// </summary>
         private static LuaValue NextArray(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

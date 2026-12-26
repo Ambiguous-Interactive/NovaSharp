@@ -190,6 +190,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             _code.PrepareForExecution();
             SandboxOptions sandbox = _script.Options.Sandbox;
+            if (
+                sandbox.MaxInstructions == 0
+                && !HasActiveSandboxInstructionBudget
+                && AutoYieldCounter <= 0
+                && !sandbox.HasMemoryLimit
+                && _debug.DebuggerAttached == null
+            )
+            {
+                InstructionStore code = _code;
+                while (true)
+                {
+                    bool switchToInstrumented;
+                    try
+                    {
+                        LuaValue plainResult = RunPlainDispatchLoop(
+                            ref instructionPtr,
+                            code,
+                            out switchToInstrumented
+                        );
+
+                        if (!switchToInstrumented)
+                        {
+                            return plainResult;
+                        }
+                    }
+                    catch (InterpreterException ex)
+                    {
+                        if (HandleInterpreterException(ref instructionPtr, ex))
+                        {
+                            continue;
+                        }
+
+                        ex.Rethrow();
+                        throw;
+                    }
+
+                    // A same-thread host callback attached a debugger. Hand off outside the
+                    // enclosing try/catch so the instrumented loop owns its own unwind handling
+                    // and does not report the same exception twice. The plain path's original
+                    // budget settings stay in effect.
+                    return ProcessingLoopAfterDebuggerAttached(instructionPtr, sandbox);
+                }
+            }
+
+            return ProcessingLoopSlow(instructionPtr, reuseInstructionBudget, sandbox);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue ProcessingLoopSlow(
+            int instructionPtr,
+            bool reuseInstructionBudget,
+            SandboxOptions sandbox
+        )
+        {
             // A synchronous library callback is part of the active execution entry.
             if (reuseInstructionBudget && HasActiveSandboxInstructionBudget)
             {
@@ -203,48 +257,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             long instructionLimit = sandbox.MaxInstructions;
             if (instructionLimit == 0 && !HasActiveSandboxInstructionBudget)
             {
-                if (
-                    AutoYieldCounter <= 0
-                    && !sandbox.HasMemoryLimit
-                    && _debug.DebuggerAttached == null
-                )
-                {
-                    InstructionStore code = _code;
-                    while (true)
-                    {
-                        bool switchToInstrumented;
-                        try
-                        {
-                            LuaValue plainResult = RunPlainDispatchLoop(
-                                ref instructionPtr,
-                                code,
-                                out switchToInstrumented
-                            );
-
-                            if (!switchToInstrumented)
-                            {
-                                return plainResult;
-                            }
-                        }
-                        catch (InterpreterException ex)
-                        {
-                            if (HandleInterpreterException(ref instructionPtr, ex))
-                            {
-                                continue;
-                            }
-
-                            ex.Rethrow();
-                            throw;
-                        }
-
-                        // A same-thread host callback attached a debugger. Hand off outside the
-                        // enclosing try/catch so the instrumented loop owns its own unwind
-                        // handling and does not report the same exception twice. The plain path's
-                        // original budget settings stay in effect.
-                        return ProcessingLoopAfterDebuggerAttached(instructionPtr, sandbox);
-                    }
-                }
-
                 return ProcessingLoopCore(
                     instructionPtr,
                     sandbox,
@@ -573,7 +585,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.RemoveLastDeferred(i.NumVal);
                         break;
                     case OpCode.Copy:
-                        _valueStack.Push(_valueStack.Peek(i.NumVal));
+                        ExecCopy(i);
                         break;
                     case OpCode.Swap:
                         ExecSwap(i);
@@ -1222,7 +1234,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.RemoveLastDeferred(i.NumVal);
                         break;
                     case OpCode.Copy:
-                        _valueStack.Push(_valueStack.Peek(i.NumVal));
+                        ExecCopy(i);
                         break;
                     case OpCode.Swap:
                         ExecSwap(i);
@@ -2694,7 +2706,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             stackframe.ClosureScope.GetSlot(symref.IndexValue).SetValue(in value);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecCopy(in Instruction i)
+        {
+            _valueStack.Push(_valueStack.Peek(i.NumVal));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void ExecSwap(in Instruction i)
         {
             ref LuaValue first = ref _valueStack.PeekReference(i.NumVal);
@@ -3973,15 +3991,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     );
                 }
 
-                return InternalExecCall(
-                    argsCount,
-                    instructionPtr,
-                    null,
-                    null,
-                    false,
-                    debugText,
-                    allowTailCallFrameReuse: false
-                );
+                return InternalExecCallNonFunctionNoTail(argsCount, instructionPtr, debugText);
             }
 
             CheckSandboxCallStackDepth();
@@ -3995,6 +4005,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.Function = fn;
             _executionStack.Push(frame);
             return frame.DebugEntryPoint;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecCallNonFunctionNoTail(
+            int argsCount,
+            int instructionPtr,
+            string debugText
+        )
+        {
+            return InternalExecCall(
+                argsCount,
+                instructionPtr,
+                null,
+                null,
+                false,
+                debugText,
+                allowTailCallFrameReuse: false
+            );
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

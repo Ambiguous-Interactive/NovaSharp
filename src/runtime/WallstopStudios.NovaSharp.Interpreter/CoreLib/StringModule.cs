@@ -72,7 +72,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Add,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.Add, LuaNumber.Add)
                 )
             );
@@ -82,7 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Sub,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.Sub, LuaNumber.Subtract)
                 )
             );
@@ -92,7 +92,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Mul,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.Mul, LuaNumber.Multiply)
                 )
             );
@@ -102,7 +102,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Div,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.Div, LuaNumber.Divide)
                 )
             );
@@ -112,7 +112,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Mod,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.Mod, static (a, b) =>
                             LuaNumber.Modulo(a, b, LuaCompatibilityVersion.Lua54)
                         )
@@ -124,7 +124,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Pow,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.Pow, LuaNumber.Power)
                 )
             );
@@ -134,7 +134,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.IDiv,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                         StringBinaryArithmetic(ctx, args, Metamethods.IDiv, LuaNumber.FloorDivide)
                 )
             );
@@ -144,7 +144,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 Metamethods.Unm,
                 LuaValue.NewCallbackView(
                     ownerScript,
-                    static (ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
+                    static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                     {
                         LuaNumber? a = CoerceToLuaNumber(args[0]);
                         if (!a.HasValue)
@@ -162,7 +162,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Per Lua 5.4 manual: if coercion fails, calls the other operand's metamethod (if present).
         /// </summary>
         private static LuaValue StringBinaryArithmetic(
-            ScriptExecutionContext ctx,
+            in ScriptExecutionContext ctx,
             in CallbackArgumentsView args,
             string metamethodName,
             Func<LuaNumber, LuaNumber, LuaNumber> operation
@@ -256,7 +256,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "dump")]
         private static LuaValue Dump(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -294,7 +294,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "char")]
         private static LuaValue CharFunction(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -417,7 +417,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "byte")]
         private static LuaValue Byte(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -445,7 +445,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "unicode")]
         private static LuaValue Unicode(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -552,7 +552,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "len")]
         private static LuaValue Len(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -566,7 +566,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "match")]
         private static LuaValue Match(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -579,7 +579,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "gmatch")]
         private static LuaValue GMatch(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -592,7 +592,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "gsub")]
         private static LuaValue GSub(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -605,7 +605,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "find")]
         private static LuaValue Find(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -618,7 +618,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "lower")]
         private static LuaValue Lower(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -632,7 +632,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "upper")]
         private static LuaValue Upper(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -657,7 +657,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "rep")]
         private static LuaValue Rep(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -708,8 +708,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// </summary>
         [Preserve]
         [NovaSharpModuleMethod(Name = "format")]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static LuaValue Format(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -722,7 +723,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "reverse")]
         private static LuaValue Reverse(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -765,7 +766,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "sub")]
         private static LuaValue Sub(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -793,7 +794,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "startswith")]
         private static LuaValue StartsWith(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -816,7 +817,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "endswith")]
         private static LuaValue EndsWith(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -839,7 +840,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [Preserve]
         [NovaSharpModuleMethod(Name = "contains")]
         private static LuaValue Contains(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

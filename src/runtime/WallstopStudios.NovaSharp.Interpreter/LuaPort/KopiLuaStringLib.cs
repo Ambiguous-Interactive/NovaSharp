@@ -856,7 +856,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         private static int OptionalInteger(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int argNum,
             string functionName,
@@ -875,7 +875,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         private static LuaValue FindAux(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             string functionName,
             bool find
@@ -991,7 +991,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         public static LuaValue StringFind(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -999,7 +999,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         public static LuaValue StringMatch(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -1078,7 +1078,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         private static LuaValue GMatchAuxCallback(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -1086,7 +1086,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         public static LuaValue StringGMatch(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {
@@ -1449,7 +1449,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
         }
 
         public static LuaValue StringGSub(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args
         )
         {

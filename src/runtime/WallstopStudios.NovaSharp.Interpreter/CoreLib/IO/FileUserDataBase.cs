@@ -187,7 +187,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// </param>
         /// <returns>One value per format read, or one line when there are no formats.</returns>
         internal LuaValue Read(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int first
         )
@@ -631,7 +631,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
         /// remaining arguments, and Lua 5.5 returns the bytes of the values written before it.
         /// </returns>
         internal LuaValue Write(
-            ScriptExecutionContext executionContext,
+            in ScriptExecutionContext executionContext,
             in CallbackArgumentsView args,
             int first,
             LuaValue handle
