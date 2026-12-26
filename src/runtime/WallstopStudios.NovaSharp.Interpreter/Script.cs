@@ -3725,9 +3725,9 @@ namespace WallstopStudios.NovaSharp.Interpreter
             if (function.Type == DataType.ClrFunction)
             {
                 ReleaseDeferredValueStackSlots();
-                return _mainProcessor.CopyBorrowedTupleIfNeeded(
-                    function.Callback.Invoke(this, args)
-                );
+                LuaValue result = function.Callback.Invoke(this, args);
+                _mainProcessor.CopyBorrowedTupleIfNeeded(ref result);
+                return result;
             }
 
             if (args.Length == 0)

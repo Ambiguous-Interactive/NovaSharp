@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 235 undocumented public/internal type declarations.
+Found 251 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -69,11 +69,13 @@ Found 235 undocumented public/internal type declarations.
   - line 84: missing XML docs for `GetMetamethodDispatcher()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableModule.cs
   - line 39: missing XML docs for `Compare()`
-  - line 803: missing XML docs for `Get()`
-  - line 820: missing XML docs for `Set()`
+  - line 795: missing XML docs for `Init()`
+  - line 824: missing XML docs for `Get()`
+  - line 830: missing XML docs for `Get()`
+  - line 849: missing XML docs for `Set()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/TableModuleSort.cs
   - line 12: missing XML docs for `class TableModule`
-  - line 32: missing XML docs for `Sort()`
+  - line 27: missing XML docs for `Sort()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/Utf8Module.cs
   - line 34: missing XML docs for `Strict`
   - line 36: missing XML docs for `Lax`
@@ -140,8 +142,8 @@ Found 235 undocumented public/internal type declarations.
   - line 281: missing XML docs for `GetStatistics()`
   - line 286: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/CallbackFunction.cs
-  - line 25: missing XML docs for `class SharedState`
-  - line 27: missing XML docs for `AdditionalData`
+  - line 24: missing XML docs for `class SharedState`
+  - line 26: missing XML docs for `AdditionalData`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Closure.cs
   - line 459: missing XML docs for `CallValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Coroutine.cs
@@ -155,6 +157,21 @@ Found 235 undocumented public/internal type declarations.
   - line 126: missing XML docs for `ErrorHandlerBeforeUnwindDecorated`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/ScriptRuntimeException.cs
   - line 78: missing XML docs for `SetErrorValue()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/CallArguments.cs
+  - line 17: missing XML docs for `Init()`
+  - line 23: missing XML docs for `AsSpan()`
+  - line 39: missing XML docs for `Init()`
+  - line 46: missing XML docs for `AsSpan()`
+  - line 63: missing XML docs for `Init()`
+  - line 76: missing XML docs for `AsSpan()`
+  - line 94: missing XML docs for `Init()`
+  - line 109: missing XML docs for `AsSpan()`
+  - line 128: missing XML docs for `Init()`
+  - line 145: missing XML docs for `AsSpan()`
+  - line 165: missing XML docs for `Init()`
+  - line 184: missing XML docs for `AsSpan()`
+  - line 205: missing XML docs for `Init()`
+  - line 226: missing XML docs for `AsSpan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 45: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 49: missing XML docs for `IsHiddenFromDebugger`
@@ -169,12 +186,12 @@ Found 235 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 628: missing XML docs for `IsOutermostSynchronousEntry`
+  - line 640: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
-  - line 239: missing XML docs for `EnterProtectedClrCall()`
-  - line 244: missing XML docs for `LeaveProtectedClrCall()`
-  - line 1024: missing XML docs for `class CoroutineSelfCloseException`
-  - line 1026: missing XML docs for `CloseError`
+  - line 245: missing XML docs for `EnterProtectedClrCall()`
+  - line 250: missing XML docs for `LeaveProtectedClrCall()`
+  - line 1032: missing XML docs for `class CoroutineSelfCloseException`
+  - line 1034: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 59: missing XML docs for `Options`
   - line 60: missing XML docs for `Limit`
@@ -190,8 +207,8 @@ Found 235 undocumented public/internal type declarations.
   - line 126: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 135: missing XML docs for `Dispose()`
   - line 144: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3651: missing XML docs for `Count`
-  - line 6563: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3653: missing XML docs for `Count`
+  - line 6565: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`

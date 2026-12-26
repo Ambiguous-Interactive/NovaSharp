@@ -1622,7 +1622,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 {
                     if (HasProcessor)
                     {
-                        ret = ActiveProcessor.CopyBorrowedTupleIfNeeded(ret);
+                        ActiveProcessor.CopyBorrowedTupleIfNeeded(ref ret);
                     }
 
                     return ret;

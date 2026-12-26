@@ -4,7 +4,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System.Collections.Generic;
     using System.Globalization;
     using System.Runtime.CompilerServices;
-    using System.Runtime.InteropServices;
     using System.Threading;
     using global::NovaSharp;
     using Debugging;
@@ -345,7 +344,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             hasFunction,
                             function
                         );
-                        return CopyBorrowedTupleIfNeeded(ProcessingLoop(entryPointAddress));
+                        LuaValue result = ProcessingLoop(entryPointAddress);
+                        CopyBorrowedTupleIfNeeded(ref result);
+                        return result;
                     }
                     finally
                     {
@@ -401,8 +402,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue Call(in LuaValue function, in LuaValue arg)
         {
-            CallArguments1 args = new(arg);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 1));
+            CallArguments1 args = default;
+            CallArguments1.Init(ref args, arg);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -410,8 +412,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue Call(LuaValue function, LuaValue arg1, LuaValue arg2)
         {
-            CallArguments2 args = new(arg1, arg2);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2));
+            CallArguments2 args = default;
+            CallArguments2.Init(ref args, arg1, arg2);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -419,8 +422,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public LuaValue Call(LuaValue function, LuaValue arg1, LuaValue arg2, LuaValue arg3)
         {
-            CallArguments3 args = new(arg1, arg2, arg3);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3));
+            CallArguments3 args = default;
+            CallArguments3.Init(ref args, arg1, arg2, arg3);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -434,8 +438,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg4
         )
         {
-            CallArguments4 args = new(arg1, arg2, arg3, arg4);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4));
+            CallArguments4 args = default;
+            CallArguments4.Init(ref args, arg1, arg2, arg3, arg4);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -450,8 +455,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg5
         )
         {
-            CallArguments5 args = new(arg1, arg2, arg3, arg4, arg5);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 5));
+            CallArguments5 args = default;
+            CallArguments5.Init(ref args, arg1, arg2, arg3, arg4, arg5);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -467,8 +473,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg6
         )
         {
-            CallArguments6 args = new(arg1, arg2, arg3, arg4, arg5, arg6);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 6));
+            CallArguments6 args = default;
+            CallArguments6.Init(ref args, arg1, arg2, arg3, arg4, arg5, arg6);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -485,8 +492,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             LuaValue arg7
         )
         {
-            CallArguments7 args = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            return CallCore(function, MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 7));
+            CallArguments7 args = default;
+            CallArguments7.Init(ref args, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            return CallCore(function, args.AsSpan());
         }
 
         /// <summary>
@@ -498,8 +506,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool reuseInstructionBudget = true
         )
         {
-            CallArguments1 args = new(first);
-            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 1);
+            CallArguments1 args = default;
+            CallArguments1.Init(ref args, first);
+            ReadOnlySpan<LuaValue> span = args.AsSpan();
             return CallCore(
                 function,
                 span,
@@ -537,8 +546,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool reuseInstructionBudget = true
         )
         {
-            CallArguments2 args = new(first, second);
-            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2);
+            CallArguments2 args = default;
+            CallArguments2.Init(ref args, first, second);
+            ReadOnlySpan<LuaValue> span = args.AsSpan();
             return CallCore(
                 function,
                 span,
@@ -559,8 +569,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool reuseInstructionBudget = true
         )
         {
-            CallArguments3 args = new(first, second, third);
-            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3);
+            CallArguments3 args = default;
+            CallArguments3.Init(ref args, first, second, third);
+            ReadOnlySpan<LuaValue> span = args.AsSpan();
             return CallCore(
                 function,
                 span,
@@ -582,8 +593,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             bool reuseInstructionBudget = true
         )
         {
-            CallArguments4 args = new(first, second, third, fourth);
-            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4);
+            CallArguments4 args = default;
+            CallArguments4.Init(ref args, first, second, third, fourth);
+            ReadOnlySpan<LuaValue> span = args.AsSpan();
             return CallCore(
                 function,
                 span,
@@ -708,12 +720,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         {
                             _executionStack.Peek().CallingSourceRef = callingSource;
                         }
-                        return CopyBorrowedTupleIfNeeded(
-                            ProcessingLoop(
-                                entrypoint,
-                                (flags & CallCoreFlags.ReuseInstructionBudget) != 0
-                            )
+                        LuaValue result = ProcessingLoop(
+                            entrypoint,
+                            (flags & CallCoreFlags.ReuseInstructionBudget) != 0
                         );
+                        CopyBorrowedTupleIfNeeded(ref result);
+                        return result;
                     }
                     finally
                     {

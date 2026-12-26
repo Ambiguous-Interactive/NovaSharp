@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -82,26 +83,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Copies a borrowed tuple before it can outlive the value stack or cross a host boundary.
         /// </summary>
-        /// <param name="value">Candidate value.</param>
-        /// <returns>The original value, or a fresh tuple tree when the value borrows storage.</returns>
-        internal LuaValue CopyBorrowedTupleIfNeeded(LuaValue value)
+        /// <param name="value">Candidate value, replaced in place when it borrows storage.</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void CopyBorrowedTupleIfNeeded(ref LuaValue value)
         {
             if (value.Type != DataType.Tuple || _borrowedTupleBuffers == null)
             {
-                return value;
+                return;
             }
 
+            CopyBorrowedTupleIfNeededSlow(ref value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CopyBorrowedTupleIfNeededSlow(ref LuaValue value)
+        {
             int budget = MaxTupleTraversalNodes;
             bool containsBorrowedTuple = ContainsBorrowedTuple(value, ref budget);
             if (!containsBorrowedTuple && budget > 0)
             {
-                return value;
+                return;
             }
 
             // Either a borrowed tuple was found, or the traversal budget expired and the
             // remaining graph is unknown. Copy the whole tuple graph with a visited map so
             // every array (including cyclic and heavily shared host tuples) is owned.
-            return CopyTupleGraph(value);
+            value = CopyTupleGraph(value);
         }
 
         private static LuaValue CopyTupleGraph(LuaValue value)

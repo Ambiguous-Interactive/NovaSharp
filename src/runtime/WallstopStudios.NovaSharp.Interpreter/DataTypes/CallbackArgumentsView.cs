@@ -57,19 +57,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
             else
             {
-                DataType lastType = args[args.Length - 1].Type;
-                if (lastType is not (DataType.Tuple or DataType.Void))
+                ref readonly LuaValue last = ref args[args.Length - 1];
+                if (last.Type is not (DataType.Tuple or DataType.Void))
                 {
                     _count = args.Length;
                     _lastIsTuple = false;
                 }
                 else
                 {
-                    _count = ComputeExpandedCount(
-                        args[args.Length - 1],
-                        args.Length,
-                        out _lastIsTuple
-                    );
+                    _count = ComputeExpandedCount(in last, args.Length, out _lastIsTuple);
                 }
             }
         }
@@ -156,7 +152,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 LuaValue last = hasSpan
                     ? _span[count - 1]
                     : ((IList<LuaValue>)_backing)[offset + count - 1];
-                _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
+                _count = ComputeExpandedCount(in last, visibleStoredCount, out _lastIsTuple);
             }
         }
 
@@ -218,7 +214,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     source == SourceSpan
                         ? _span[storedCount - 1]
                         : ((IList<LuaValue>)_backing)[storedCount - 1];
-                _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
+                _count = ComputeExpandedCount(in last, visibleStoredCount, out _lastIsTuple);
             }
         }
 
@@ -233,7 +229,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// before the same void discount is applied at top level.
         /// </remarks>
         private static int ComputeExpandedCount(
-            LuaValue last,
+            in LuaValue last,
             int visibleStoredCount,
             out bool lastIsTuple
         )

@@ -481,7 +481,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     : _clrCallback.InvokeLegacySpan(context, args);
                 // The callback may return a borrowed coroutine-module tuple to this public host
                 // boundary; copy it before the owning processor can reuse the storage.
-                ret = context.ActiveProcessor.CopyBorrowedTupleIfNeeded(ret);
+                context.ActiveProcessor.CopyBorrowedTupleIfNeeded(ref ret);
                 MarkClrCallbackAsDead();
                 return ret;
             }

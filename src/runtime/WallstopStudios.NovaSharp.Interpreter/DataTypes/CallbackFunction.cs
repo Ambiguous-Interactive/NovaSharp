@@ -3,7 +3,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
-    using System.Runtime.InteropServices;
     using System.Threading;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -279,19 +278,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             using (executionContext.EnterDirectCallbackInvocation())
             {
+                LuaValue result;
                 if (HasArgumentViewCallback)
                 {
-                    return executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(
-                        InvokeArgumentViewCallback(
-                            executionContext,
-                            new CallbackArgumentsView(args, isMethodCall)
-                        )
+                    result = InvokeArgumentViewCallback(
+                        executionContext,
+                        new CallbackArgumentsView(args, isMethodCall)
                     );
+                    executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(ref result);
+                    return result;
                 }
 
-                return executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(
-                    ClrCallback(executionContext, new CallbackArguments(args, isMethodCall))
-                );
+                result = ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+                executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(ref result);
+                return result;
             }
         }
 
@@ -363,11 +363,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 1, arg, isMethodCall);
-            CallArguments1 buffer = new(arg);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 1),
-                isMethodCall
-            );
+            CallArguments1 buffer = default;
+            CallArguments1.Init(ref buffer, arg);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -391,11 +389,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 1, arg, isMethodCall);
-            CallArguments1 buffer = new(arg);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 1),
-                isMethodCall
-            );
+            CallArguments1 buffer = default;
+            CallArguments1.Init(ref buffer, arg);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -410,11 +406,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 2, arg1, isMethodCall);
-            CallArguments2 buffer = new(arg1, arg2);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 2),
-                isMethodCall
-            );
+            CallArguments2 buffer = default;
+            CallArguments2.Init(ref buffer, arg1, arg2);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -439,11 +433,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 2, arg1, isMethodCall);
-            CallArguments2 buffer = new(arg1, arg2);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 2),
-                isMethodCall
-            );
+            CallArguments2 buffer = default;
+            CallArguments2.Init(ref buffer, arg1, arg2);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -459,11 +451,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 3, arg1, isMethodCall);
-            CallArguments3 buffer = new(arg1, arg2, arg3);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 3),
-                isMethodCall
-            );
+            CallArguments3 buffer = default;
+            CallArguments3.Init(ref buffer, arg1, arg2, arg3);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -490,11 +480,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 3, arg1, isMethodCall);
-            CallArguments3 buffer = new(arg1, arg2, arg3);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 3),
-                isMethodCall
-            );
+            CallArguments3 buffer = default;
+            CallArguments3.Init(ref buffer, arg1, arg2, arg3);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -511,11 +499,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 4, arg1, isMethodCall);
-            CallArguments4 buffer = new(arg1, arg2, arg3, arg4);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 4),
-                isMethodCall
-            );
+            CallArguments4 buffer = default;
+            CallArguments4.Init(ref buffer, arg1, arg2, arg3, arg4);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -544,11 +530,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 4, arg1, isMethodCall);
-            CallArguments4 buffer = new(arg1, arg2, arg3, arg4);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 4),
-                isMethodCall
-            );
+            CallArguments4 buffer = default;
+            CallArguments4.Init(ref buffer, arg1, arg2, arg3, arg4);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -566,11 +550,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 5, arg1, isMethodCall);
-            CallArguments5 buffer = new(arg1, arg2, arg3, arg4, arg5);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 5),
-                isMethodCall
-            );
+            CallArguments5 buffer = default;
+            CallArguments5.Init(ref buffer, arg1, arg2, arg3, arg4, arg5);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -601,11 +583,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 5, arg1, isMethodCall);
-            CallArguments5 buffer = new(arg1, arg2, arg3, arg4, arg5);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 5),
-                isMethodCall
-            );
+            CallArguments5 buffer = default;
+            CallArguments5.Init(ref buffer, arg1, arg2, arg3, arg4, arg5);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -624,11 +604,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 6, arg1, isMethodCall);
-            CallArguments6 buffer = new(arg1, arg2, arg3, arg4, arg5, arg6);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 6),
-                isMethodCall
-            );
+            CallArguments6 buffer = default;
+            CallArguments6.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -661,11 +639,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 6, arg1, isMethodCall);
-            CallArguments6 buffer = new(arg1, arg2, arg3, arg4, arg5, arg6);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 6),
-                isMethodCall
-            );
+            CallArguments6 buffer = default;
+            CallArguments6.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -685,11 +661,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 7, arg1, isMethodCall);
-            CallArguments7 buffer = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 7),
-                isMethodCall
-            );
+            CallArguments7 buffer = default;
+            CallArguments7.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -724,11 +698,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 7, arg1, isMethodCall);
-            CallArguments7 buffer = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            CallbackArgumentsView view = new CallbackArgumentsView(
-                MemoryMarshal.CreateReadOnlySpan(ref buffer._arg0, 7),
-                isMethodCall
-            );
+            CallArguments7 buffer = default;
+            CallArguments7.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
             return _argumentViewNoContextCallback(in view);
         }
 
