@@ -89,7 +89,8 @@ output digests matched.
 - `./scripts/test/quick.sh --no-build` — 16,367 passed, 0 failed, 0 skipped.
 - Focused `./scripts/test/quick.sh --no-build -c CoroutineModule` — 451 passed;
   `-c TableIteratorsModule` — 21 passed; `-c CoreLibArgumentView` — 12 passed.
-- Full Lua fixture comparisons (2,631 fixtures, unchanged manifest):
+- Full Lua fixture comparisons before the follow-up coverage commit
+  (2,631 fixtures, 2,077-snippet manifest):
   - Lua 5.1 — 1,154 match / 0 mismatch / 170 both-error; ratchet passed
     (0 new/changed/missing; 2 removed stale entries).
   - Lua 5.2 — 953 match / 0 mismatch / 131 both-error; ratchet passed
@@ -106,8 +107,9 @@ output digests matched.
 - `python3 tools/DocumentationAudit/documentation_audit.py --write-log
   docs/audits/documentation_audit.log` — 235 undocumented declarations
   unchanged; line numbers refreshed for existing entries after removal.
-- New paired fixtures compared against reference Lua 5.1–5.5 — 2/2 match on
-  each version, 0 mismatch.
+- New paired fixtures from the follow-up commit compared against reference Lua
+  5.1–5.5 with the final 2,079-snippet manifest — 2/2 match on each version,
+  0 mismatch (final fixture directory: 2,633 `.lua` files).
 - `python3 tools/test_lua_fixture_metadata.py` — 3 tests passed.
 - `bash scripts/packaging/build-unity-package.sh` — passed; unchanged four-DLL
   runtime payload (`Unsafe`, `Infrastructure`, `Interpreter`, `ZString`) and
