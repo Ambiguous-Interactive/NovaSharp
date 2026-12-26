@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798246145447,
+  "lastUpdate": 1798256382206,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -16990,6 +16990,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 211.624,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a44707170e1981abb470d29f9d33f62bd05c156f",
+          "message": "chore: retire legacy CoreLib callback shims (#501)\n\n## Summary\n\nCompletes the retired built-in CoreLib callback cleanup from #500 and\nadvances the Phase A5 registration simplicity in #108. No Lua-visible\nbehavior, bytecode format, facade API, or Unity payload dependency\nchanges.\n\n- Delete all 100 retired `(ScriptExecutionContext, CallbackArguments)`\nCoreLib callback shims from `BasicModule`, `CoroutineModule`,\n`DebugModule`, `IoModule`, `MathModule`, `StringModule`, and\n`TableIteratorsModule`; surviving argument-view methods keep their\n`[Preserve]`, module, compatibility, and XML documentation metadata.\n- Remove dead `ModuleArgumentValidation.RequireArguments` and the\n`ModuleRegister.SelectPreferredBuiltInModuleMethods` pairing/reflection\npass now that each built-in Lua entry has one argument-view callback.\n- Remove the now-constant `allowBorrowedResult`/`allowBorrowedTuple`\nswitches in coroutine resume and table `next`.\n- Retarget direct module tests at the argument-view callbacks, remove\nobsolete legacy-overload contract tests (no-arg debug hook behavior\nremains covered by existing Lua fixtures), and strengthen the\nUnity-linker rooting test to assert every built-in module method avoids\n`CallbackArguments`, every `[NovaSharpModuleMethod]` uses an\nargument-view signature, and every reflection-discovered callback/init\nholds `PreserveAttribute`.\n- Add paired C# and Lua fixture coverage for nested `next` traversal\nstability and repeated `coroutine.resume` result survival; corpus grows\nfrom 2,077 to 2,079 snippets and both new fixtures match reference Lua\n5.1–5.5.\n\n## Evidence\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,367 passed, 0 failed, 0\nskipped.\n- Lua 5.1–5.5 fixture comparisons — all match; both-error ratchet 0\nnew/changed/missing (2 stale removed);\nLua 5.4 local 5.4.4 retains the two known devcontainer reference\nartifacts documented in prior sessions.\n- Corpus extraction: 2,079 snippets (two new paired fixtures); fixture\nmetadata validation passes (3 tests); new fixtures match reference Lua\n5.1–5.5 (2/2 each).\n- Unity package build passes with the unchanged four-DLL runtime payload\n(`Unsafe`, `Infrastructure`, `Interpreter`, `ZString`); interpreter DLL\nshrinks 840,192 → 828,928 bytes (-11,264 B).\n- Deterministic callgrind instruction deltas vs `fe3a1ff3` (equal output\ndigests):\n  `ExecIncr` −1.463% / total −1.443%, `OneResultCall` −0.982% / −1.011%,\n`CoroutineResume` −1.128% / −1.168%, `TableGetSet` −0.478% / −0.476%;\nall gates pass, led by deleting the registration pairing pass (−75,179\ninstructions).\n- `bash ./scripts/dev/pre-commit.sh` passes.\n\nFixes #500.\nRefs #108, #445, #294.",
+          "timestamp": "2026-12-25T19:33:22-08:00",
+          "tree_id": "a45d6039f8d56aa2ddc612e463b915e1898f5b6b",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/a44707170e1981abb470d29f9d33f62bd05c156f"
+        },
+        "date": 1798256381839,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 125.707,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 132.342,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 129.127,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 146.774,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 156.809,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 154.963,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 166.418,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 174.194,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 172.993,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 177.272,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 184.02,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 185.12,
             "unit": "ns",
             "extra": ""
           }
