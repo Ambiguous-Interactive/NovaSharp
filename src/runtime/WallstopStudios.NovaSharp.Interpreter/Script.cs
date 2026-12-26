@@ -2822,6 +2822,16 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return _mainProcessor.CallLibraryFunction(function, first, second);
             }
 
+            return CallLibraryCallbackChained(function, first, second);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryCallbackChained(
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second
+        )
+        {
             LuaValue closure = LuaValue.NewClosure(
                 LibraryCallbackDispatchers.GetValue(this, static script =>
                     script.CreateMetamethodDispatcher("library callback", resultCount: 1)
@@ -2848,6 +2858,17 @@ namespace WallstopStudios.NovaSharp.Interpreter
                 return _mainProcessor.CallLibraryFunction(function, first, second, third);
             }
 
+            return CallLibraryCallbackChained(function, first, second, third);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryCallbackChained(
+            in LuaValue function,
+            in LuaValue first,
+            in LuaValue second,
+            in LuaValue third
+        )
+        {
             LuaValue closure = LuaValue.NewClosure(
                 LibraryCallbackDispatchers.GetValue(this, static script =>
                     script.CreateMetamethodDispatcher("library callback", resultCount: 1)
@@ -2866,6 +2887,80 @@ namespace WallstopStudios.NovaSharp.Interpreter
             this.CheckScriptOwnership(function);
             this.CheckScriptOwnership(first);
             this.CheckScriptOwnership(second);
+        }
+
+        /// <summary>
+        /// Validates that the arguments handed to a classic-library callback belong to this script.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ValidateLibraryCallOwnership(in LuaValue function, in LuaValue arg)
+        {
+            this.CheckScriptOwnership(function);
+            this.CheckScriptOwnership(arg);
+        }
+
+        /// <summary>
+        /// Validates that the arguments handed to a classic-library callback belong to this script.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ValidateLibraryCallOwnership(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2
+        )
+        {
+            this.CheckScriptOwnership(function);
+            this.CheckScriptOwnership(arg1);
+            this.CheckScriptOwnership(arg2);
+        }
+
+        /// <summary>
+        /// Validates that the arguments handed to a classic-library callback belong to this script.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ValidateLibraryCallOwnership(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3
+        )
+        {
+            this.CheckScriptOwnership(function);
+            this.CheckScriptOwnership(arg1);
+            this.CheckScriptOwnership(arg2);
+            this.CheckScriptOwnership(arg3);
+        }
+
+        /// <summary>
+        /// Validates that the arguments handed to a classic-library callback belong to this script.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ValidateLibraryCallOwnership(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4
+        )
+        {
+            this.CheckScriptOwnership(function);
+            this.CheckScriptOwnership(arg1);
+            this.CheckScriptOwnership(arg2);
+            this.CheckScriptOwnership(arg3);
+            this.CheckScriptOwnership(arg4);
+        }
+
+        /// <summary>
+        /// Validates that the arguments handed to a classic-library callback belong to this script.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ValidateLibraryCallOwnership(
+            in LuaValue function,
+            ReadOnlySpan<LuaValue> args
+        )
+        {
+            this.CheckScriptOwnership(function);
+            this.CheckScriptOwnership(args);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -3038,15 +3133,17 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// </summary>
         internal LuaValue CallLibraryValues(in LuaValue function, in LuaValue arg)
         {
-            if (function.Type != DataType.Function)
+            if (function.Type == DataType.Function)
             {
-                return CallLibraryValuesNonLuaFunction(function, arg);
+                ValidateLibraryCallOwnership(function, arg);
+                return _mainProcessor.CallLibraryFunction(
+                    function,
+                    arg,
+                    reuseInstructionBudget: false
+                );
             }
 
-            using (_mainProcessor.ActiveProcessor.EnterLibraryCallBoundary())
-            {
-                return CallValues(function, arg);
-            }
+            return CallLibraryValuesNonLuaFunction(function, arg);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -3068,6 +3165,25 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// </summary>
         internal LuaValue CallLibraryValues(in LuaValue function, ReadOnlySpan<LuaValue> args)
         {
+            if (function.Type == DataType.Function)
+            {
+                ValidateLibraryCallOwnership(function, args);
+                return _mainProcessor.CallLibraryFunction(
+                    function,
+                    args,
+                    reuseInstructionBudget: false
+                );
+            }
+
+            return CallLibraryValuesCallable(function, args);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryValuesCallable(
+            in LuaValue function,
+            ReadOnlySpan<LuaValue> args
+        )
+        {
             if (!CallableResolvesToLuaFunction(function))
             {
                 return CallValues(function, args);
@@ -3088,6 +3204,27 @@ namespace WallstopStudios.NovaSharp.Interpreter
             in LuaValue arg2
         )
         {
+            if (function.Type == DataType.Function)
+            {
+                ValidateLibraryCallOwnership(function, arg1, arg2);
+                return _mainProcessor.CallLibraryFunction(
+                    function,
+                    arg1,
+                    arg2,
+                    reuseInstructionBudget: false
+                );
+            }
+
+            return CallLibraryValuesCallable(function, arg1, arg2);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryValuesCallable(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2
+        )
+        {
             if (!CallableResolvesToLuaFunction(function))
             {
                 return CallValues(function, arg1, arg2);
@@ -3103,6 +3240,29 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// Calls a three-argument function from a classic-library callback.
         /// </summary>
         internal LuaValue CallLibraryValues(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3
+        )
+        {
+            if (function.Type == DataType.Function)
+            {
+                ValidateLibraryCallOwnership(function, arg1, arg2, arg3);
+                return _mainProcessor.CallLibraryFunction(
+                    function,
+                    arg1,
+                    arg2,
+                    arg3,
+                    reuseInstructionBudget: false
+                );
+            }
+
+            return CallLibraryValuesCallable(function, arg1, arg2, arg3);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryValuesCallable(
             in LuaValue function,
             in LuaValue arg1,
             in LuaValue arg2,

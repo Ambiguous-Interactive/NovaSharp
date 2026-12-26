@@ -1364,6 +1364,52 @@ return add(2, 3)"
 
         [Test]
         [AllLuaVersions]
+        public async Task LibraryCallbackViewAndBoundaryPathsMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            const string expected =
+                "1,2,3,4,5,6|3,2,1|1a2b3c|3|a1,b2,c3|1a2b|2|Ab2C|x:9|"
+                + "x:9|    y|z    |tail:7|[alpha=7]|false:true|false:true";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(string.Join("\n", plainOutput))
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task ValueReferenceLibraryCallbackPathsMatchAcrossDispatchModes(
             LuaCompatibilityVersion version
         )

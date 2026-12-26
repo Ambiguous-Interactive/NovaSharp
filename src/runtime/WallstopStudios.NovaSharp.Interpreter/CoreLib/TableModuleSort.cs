@@ -171,10 +171,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 in LuaValue right
             )
             {
-                return sequence
-                    .Script.CallLibraryCallback(_comparator, left, right)
-                    .ToScalar()
-                    .CastToBool();
+                return IsTruthy(sequence.Script.CallLibraryCallback(_comparator, left, right));
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private static bool IsTruthy(LuaValue value)
+            {
+                return value.ToScalar().CastToBool();
             }
 
             private LuaValue Get(in TableSequence sequence, int index)

@@ -490,20 +490,62 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Invokes a Lua function with one argument from a standard library callback.
+        /// </summary>
+        internal LuaValue CallLibraryFunction(
+            in LuaValue function,
+            in LuaValue first,
+            bool reuseInstructionBudget = true
+        )
+        {
+            CallArguments1 args = new(first);
+            ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 1);
+            return CallCore(
+                function,
+                span,
+                flags: reuseInstructionBudget
+                    ? CallCoreFlags.LibraryCall
+                    : CallCoreFlags.LibraryBoundary
+            );
+        }
+
+        /// <summary>
+        /// Invokes a Lua function with caller-owned arguments from a standard library callback.
+        /// </summary>
+        internal LuaValue CallLibraryFunction(
+            in LuaValue function,
+            ReadOnlySpan<LuaValue> args,
+            bool reuseInstructionBudget = true
+        )
+        {
+            return CallCore(
+                function,
+                args,
+                flags: reuseInstructionBudget
+                    ? CallCoreFlags.LibraryCall
+                    : CallCoreFlags.LibraryBoundary
+            );
+        }
+
+        /// <summary>
         /// Invokes a Lua function with two arguments from a standard library callback.
         /// </summary>
         internal LuaValue CallLibraryFunction(
             in LuaValue function,
             in LuaValue first,
-            in LuaValue second
+            in LuaValue second,
+            bool reuseInstructionBudget = true
         )
         {
             CallArguments2 args = new(first, second);
             ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 2);
-            using (ActiveProcessor.EnterLibraryCallBoundary())
-            {
-                return CallCore(function, span, reuseInstructionBudget: true);
-            }
+            return CallCore(
+                function,
+                span,
+                flags: reuseInstructionBudget
+                    ? CallCoreFlags.LibraryCall
+                    : CallCoreFlags.LibraryBoundary
+            );
         }
 
         /// <summary>
@@ -513,15 +555,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             in LuaValue function,
             in LuaValue first,
             in LuaValue second,
-            in LuaValue third
+            in LuaValue third,
+            bool reuseInstructionBudget = true
         )
         {
             CallArguments3 args = new(first, second, third);
             ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 3);
-            using (ActiveProcessor.EnterLibraryCallBoundary())
-            {
-                return CallCore(function, span, reuseInstructionBudget: true);
-            }
+            return CallCore(
+                function,
+                span,
+                flags: reuseInstructionBudget
+                    ? CallCoreFlags.LibraryCall
+                    : CallCoreFlags.LibraryBoundary
+            );
         }
 
         /// <summary>
@@ -532,15 +578,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             in LuaValue first,
             in LuaValue second,
             in LuaValue third,
-            in LuaValue fourth
+            in LuaValue fourth,
+            bool reuseInstructionBudget = true
         )
         {
             CallArguments4 args = new(first, second, third, fourth);
             ReadOnlySpan<LuaValue> span = MemoryMarshal.CreateReadOnlySpan(ref args._arg0, 4);
-            using (ActiveProcessor.EnterLibraryCallBoundary())
-            {
-                return CallCore(function, span, reuseInstructionBudget: true);
-            }
+            return CallCore(
+                function,
+                span,
+                flags: reuseInstructionBudget
+                    ? CallCoreFlags.LibraryCall
+                    : CallCoreFlags.LibraryBoundary
+            );
         }
 
         /// <summary>
@@ -603,17 +653,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        /// <summary>
+        /// Entry options passed to <see cref="CallCore"/> without adding a fifth argument to the
+        /// hot call frame. <see cref="LibraryBoundary"/> matches the frame flag bit directly so
+        /// entry flags can be formed with one mask on the common path.
+        /// </summary>
+        private enum CallCoreFlags
+        {
+            None = 0,
+            LibraryBoundary = (int)CallStackItemFlags.LibraryCallEntryBit,
+            ReuseInstructionBudget = 16,
+            LibraryCall = LibraryBoundary | ReuseInstructionBudget,
+        }
+
         private LuaValue CallCore(
             LuaValue function,
             ReadOnlySpan<LuaValue> args,
             SourceRef callingSource = null,
-            bool reuseInstructionBudget = false
+            CallCoreFlags flags = CallCoreFlags.None
         )
         {
             Processor active = ActiveProcessor;
             if (active != this)
             {
-                return active.CallCore(function, args, callingSource, reuseInstructionBudget);
+                return active.CallCore(function, args, callingSource, flags);
             }
 
             bool isOutermostEntry = EnterSynchronousEntry();
@@ -636,17 +699,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     try
                     {
-                        int entrypoint = PushClrToScriptStackFrame(
-                            CallStackItemFlagsPresets.CallEntryPoint,
-                            function,
-                            args
-                        );
+                        CallStackItemFlags entryFlags =
+                            CallStackItemFlagsPresets.CallEntryPoint
+                            | ((CallStackItemFlags)flags & CallStackItemFlags.LibraryCallEntryBit);
+
+                        int entrypoint = PushClrToScriptStackFrame(entryFlags, function, args);
                         if (callingSource != null)
                         {
                             _executionStack.Peek().CallingSourceRef = callingSource;
                         }
                         return CopyBorrowedTupleIfNeeded(
-                            ProcessingLoop(entrypoint, reuseInstructionBudget)
+                            ProcessingLoop(
+                                entrypoint,
+                                (flags & CallCoreFlags.ReuseInstructionBudget) != 0
+                            )
                         );
                     }
                     finally
@@ -662,7 +728,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 catch (CoroutineSelfCloseException selfCloseException)
                     when (selfCloseException.AbortResume
                         && callingSource == null
-                        && !reuseInstructionBudget
+                        && (flags & CallCoreFlags.ReuseInstructionBudget) == 0
                     )
                 {
                     _pendingResumeAbort = selfCloseException;

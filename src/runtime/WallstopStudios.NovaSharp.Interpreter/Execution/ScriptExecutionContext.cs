@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
     using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
+    using System.Runtime.CompilerServices;
     using System.Runtime.ExceptionServices;
     using System.Threading;
     using global::NovaSharp;
@@ -240,7 +241,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             /// Invokes the specified callback with the stored fixed arguments.
             /// </summary>
             internal LuaValue InvokeCallback(
-                ScriptExecutionContext context,
+                in ScriptExecutionContext context,
                 CallbackFunction callback
             )
             {
@@ -249,12 +250,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 {
                     return _count switch
                     {
-                        1 => callback.InvokeArgumentViewFixed(context, _arg0),
-                        2 => callback.InvokeArgumentViewFixed(context, _arg0, _arg1),
-                        3 => callback.InvokeArgumentViewFixed(context, _arg0, _arg1, _arg2),
-                        4 => callback.InvokeArgumentViewFixed(context, _arg0, _arg1, _arg2, _arg3),
+                        1 => callback.InvokeArgumentViewFixed(in context, _arg0),
+                        2 => callback.InvokeArgumentViewFixed(in context, _arg0, _arg1),
+                        3 => callback.InvokeArgumentViewFixed(in context, _arg0, _arg1, _arg2),
+                        4 => callback.InvokeArgumentViewFixed(
+                            in context,
+                            _arg0,
+                            _arg1,
+                            _arg2,
+                            _arg3
+                        ),
                         5 => callback.InvokeArgumentViewFixed(
-                            context,
+                            in context,
                             _arg0,
                             _arg1,
                             _arg2,
@@ -262,7 +269,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                             _arg4
                         ),
                         6 => callback.InvokeArgumentViewFixed(
-                            context,
+                            in context,
                             _arg0,
                             _arg1,
                             _arg2,
@@ -271,7 +278,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                             _arg5
                         ),
                         7 => callback.InvokeArgumentViewFixed(
-                            context,
+                            in context,
                             _arg0,
                             _arg1,
                             _arg2,
@@ -683,7 +690,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction && func.Callback.HasArgumentViewCallback)
             {
                 ReleaseDeferredValueStackSlots();
-                return CompleteDirectClrCall(func.Callback.InvokeArgumentViewFixed(this));
+                return CompleteDirectClrCall(func.Callback.InvokeArgumentViewFixed(in this));
             }
 
             if (func.Type == DataType.ClrFunction)
@@ -712,7 +719,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg);
@@ -736,7 +743,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg1, arg2);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg1, arg2);
@@ -761,7 +768,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg1, arg2, arg3);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg1, arg2, arg3);
@@ -793,7 +800,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg1, arg2, arg3, arg4);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg1, arg2, arg3, arg4);
@@ -827,7 +834,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg1, arg2, arg3, arg4, arg5);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg1, arg2, arg3, arg4, arg5);
@@ -863,7 +870,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg1, arg2, arg3, arg4, arg5, arg6);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg1, arg2, arg3, arg4, arg5, arg6);
@@ -901,7 +908,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments callArgs = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-                return CompleteDirectClrCall(callArgs.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(callArgs.InvokeCallback(in this, func.Callback));
             }
 
             return CallNonFunction(func, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
@@ -920,7 +927,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             {
                 ReleaseDeferredValueStackSlots();
                 LuaValue ret = func.Callback.HasArgumentViewCallback
-                    ? func.Callback.InvokeArgumentViewSpan(this, args)
+                    ? func.Callback.InvokeArgumentViewSpan(in this, args)
                     : func.Callback.InvokeLegacySpan(this, args);
                 return CompleteDirectClrCall(ret);
             }
@@ -1181,7 +1188,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments args = new(arg1, arg2, arg3, arg4, arg5, arg6);
-                return CompleteDirectClrCall(args.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(args.InvokeCallback(in this, func.Callback));
             }
 
             return Script.CallDirectLuaFunction(func, arg1, arg2, arg3, arg4, arg5, arg6);
@@ -1201,7 +1208,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (func.Type == DataType.ClrFunction)
             {
                 FixedCallArguments args = new(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-                return CompleteDirectClrCall(args.InvokeCallback(this, func.Callback));
+                return CompleteDirectClrCall(args.InvokeCallback(in this, func.Callback));
             }
 
             return Script.CallDirectLuaFunction(func, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
@@ -1212,21 +1219,85 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </summary>
         internal LuaValue CallLibrary(LuaValue func, LuaValue[] args)
         {
-            if (Script.CallableResolvesToLuaFunction(func))
+            if (func.Type == DataType.Function)
             {
-                using (ActiveProcessor.EnterLibraryCallBoundary())
-                {
-                    return Script.CallValues(func, args);
-                }
+                Script.ValidateLibraryCallOwnership(func, args);
+                return ActiveProcessor.CallLibraryFunction(
+                    func,
+                    args,
+                    reuseInstructionBudget: false
+                );
             }
 
-            return Call(func, args);
+            return CallLibraryCallable(func, args);
         }
 
         /// <summary>
         /// Calls a Lua function from a classic-library callback using a span of arguments.
         /// </summary>
         internal LuaValue CallLibrary(in LuaValue func, ReadOnlySpan<LuaValue> args)
+        {
+            if (func.Type == DataType.Function)
+            {
+                Script.ValidateLibraryCallOwnership(in func, args);
+                return ActiveProcessor.CallLibraryFunction(
+                    func,
+                    args,
+                    reuseInstructionBudget: false
+                );
+            }
+
+            return CallLibraryCallable(func, args);
+        }
+
+        /// <summary>
+        /// Calls a Lua function from a classic-library callback with two arguments.
+        /// </summary>
+        internal LuaValue CallLibrary(LuaValue func, LuaValue arg1, LuaValue arg2)
+        {
+            if (func.Type == DataType.Function)
+            {
+                Script.ValidateLibraryCallOwnership(func, arg1, arg2);
+                return ActiveProcessor.CallLibraryFunction(
+                    func,
+                    arg1,
+                    arg2,
+                    reuseInstructionBudget: false
+                );
+            }
+
+            return CallLibraryCallable(func, arg1, arg2);
+        }
+
+        /// <summary>
+        /// Calls a Lua function from a classic-library callback with four arguments.
+        /// </summary>
+        internal LuaValue CallLibrary(
+            LuaValue func,
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3,
+            LuaValue arg4
+        )
+        {
+            if (func.Type == DataType.Function)
+            {
+                Script.ValidateLibraryCallOwnership(func, arg1, arg2, arg3, arg4);
+                return ActiveProcessor.CallLibraryFunction(
+                    func,
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    reuseInstructionBudget: false
+                );
+            }
+
+            return CallLibraryCallable(func, arg1, arg2, arg3, arg4);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryCallable(in LuaValue func, LuaValue[] args)
         {
             if (Script.CallableResolvesToLuaFunction(func))
             {
@@ -1239,10 +1310,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             return Call(func, args);
         }
 
-        /// <summary>
-        /// Calls a Lua function from a classic-library callback with two arguments.
-        /// </summary>
-        internal LuaValue CallLibrary(LuaValue func, LuaValue arg1, LuaValue arg2)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryCallable(in LuaValue func, ReadOnlySpan<LuaValue> args)
+        {
+            if (Script.CallableResolvesToLuaFunction(func))
+            {
+                using (ActiveProcessor.EnterLibraryCallBoundary())
+                {
+                    return Script.CallValues(func, args);
+                }
+            }
+
+            return Call(func, args);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryCallable(LuaValue func, LuaValue arg1, LuaValue arg2)
         {
             if (Script.CallableResolvesToLuaFunction(func))
             {
@@ -1255,10 +1338,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             return Call(func, arg1, arg2);
         }
 
-        /// <summary>
-        /// Calls a Lua function from a classic-library callback with four arguments.
-        /// </summary>
-        internal LuaValue CallLibrary(
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue CallLibraryCallable(
             LuaValue func,
             LuaValue arg1,
             LuaValue arg2,
@@ -1767,7 +1848,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             }
 
             return callback.HasArgumentViewCallback
-                ? callback.InvokeArgumentViewFixed(this, value)
+                ? callback.InvokeArgumentViewFixed(in this, value)
                 : callback.InvokeLegacyFixed(this, value);
         }
 

@@ -284,7 +284,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     {
                         context.ReleaseDeferredValueStackSlots();
                         LuaValue ownerResult = ownerErrorHandler.HasArgumentViewCallback
-                            ? ownerErrorHandler.InvokeArgumentViewFixed(context, args[0])
+                            ? ownerErrorHandler.InvokeArgumentViewFixed(in context, args[0])
                             : ownerErrorHandler.InvokeLegacyFixed(context, args[0]);
                         if (ownerResult.Type == DataType.YieldRequest)
                         {

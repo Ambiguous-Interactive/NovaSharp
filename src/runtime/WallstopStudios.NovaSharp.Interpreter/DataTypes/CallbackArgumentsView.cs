@@ -12,24 +12,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// </summary>
     internal readonly ref struct CallbackArgumentsView
     {
-        private const int SourceSpan = 0;
-        private const int SourceList = 1;
-        private const int SourceCallbackArguments = 2;
+        private const byte SourceSpan = 0;
+        private const byte SourceList = 1;
+        private const byte SourceCallbackArguments = 2;
 
         private readonly ReadOnlySpan<LuaValue> _span;
-        private readonly IList<LuaValue> _list;
-        private readonly CallbackArguments _callbackArguments;
-        private readonly int _source;
+        private readonly object _backing;
         private readonly int _offset;
         private readonly int _storedCount;
         private readonly int _count;
+        private readonly byte _source;
         private readonly bool _lastIsTuple;
         private readonly bool _isMethodCall;
 
         internal CallbackArgumentsView(bool isMethodCall)
         {
-            this = default;
+            _span = default;
+            _backing = null;
+            _offset = 0;
+            _storedCount = 0;
+            _count = 0;
             _source = SourceSpan;
+            _lastIsTuple = false;
             _isMethodCall = isMethodCall;
         }
 
@@ -39,15 +43,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public CallbackArgumentsView(ReadOnlySpan<LuaValue> args, bool isMethodCall)
         {
-            this = default;
             _span = args;
-            _source = SourceSpan;
+            _backing = null;
+            _offset = 0;
             _storedCount = args.Length;
+            _source = SourceSpan;
             _isMethodCall = isMethodCall;
 
             if (args.Length <= 0)
             {
                 _count = 0;
+                _lastIsTuple = false;
             }
             else
             {
@@ -55,6 +61,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (lastType is not (DataType.Tuple or DataType.Void))
                 {
                     _count = args.Length;
+                    _lastIsTuple = false;
                 }
                 else
                 {
@@ -132,11 +139,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             _span = span;
-            _list = args;
-            _callbackArguments = null;
-            _source = hasSpan ? SourceSpan : SourceList;
+            _backing = hasSpan ? null : args;
             _offset = hasSpan ? 0 : offset;
             _storedCount = hasSpan ? count : offset + count;
+            _source = hasSpan ? SourceSpan : SourceList;
             _isMethodCall = isMethodCall;
 
             int visibleStoredCount = _storedCount - _offset;
@@ -147,7 +153,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
             else
             {
-                LuaValue last = hasSpan ? _span[count - 1] : _list[offset + count - 1];
+                LuaValue last = hasSpan
+                    ? _span[count - 1]
+                    : ((IList<LuaValue>)_backing)[offset + count - 1];
                 _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
             }
         }
@@ -172,29 +180,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 throw new ArgumentNullException(nameof(args));
             }
 
-            this = default;
-            _callbackArguments = args;
-            _source = SourceCallbackArguments;
+            _span = default;
+            _backing = args;
+            _offset = 0;
             _storedCount = args.Count;
             _count = args.Count;
+            _source = SourceCallbackArguments;
+            _lastIsTuple = false;
             _isMethodCall = args.IsMethodCall;
         }
 
         private CallbackArgumentsView(
             ReadOnlySpan<LuaValue> span,
             IList<LuaValue> list,
-            int source,
+            byte source,
             int offset,
             int storedCount,
             bool isMethodCall
         )
         {
             _span = span;
-            _list = list;
-            _callbackArguments = null;
-            _source = source;
+            _backing = source == SourceSpan ? null : list;
             _offset = offset;
             _storedCount = storedCount;
+            _source = source;
             _isMethodCall = isMethodCall;
 
             int visibleStoredCount = storedCount - offset;
@@ -206,7 +215,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             else
             {
                 LuaValue last =
-                    source == SourceSpan ? _span[storedCount - 1] : _list[storedCount - 1];
+                    source == SourceSpan
+                        ? _span[storedCount - 1]
+                        : ((IList<LuaValue>)_backing)[storedCount - 1];
                 _count = ComputeExpandedCount(last, visibleStoredCount, out _lastIsTuple);
             }
         }
@@ -313,7 +324,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (_source == SourceCallbackArguments)
             {
-                return _callbackArguments.TryRawGet(index, translateVoids, out value);
+                return ((CallbackArguments)_backing).TryRawGet(index, translateVoids, out value);
             }
 
             int visibleStoredCount = _storedCount - _offset;
@@ -445,12 +456,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (_source == SourceCallbackArguments)
             {
-                return new CallbackArgumentsView(_callbackArguments.SkipMethodCall());
+                return new CallbackArgumentsView(((CallbackArguments)_backing).SkipMethodCall());
             }
 
             return new CallbackArgumentsView(
                 _span,
-                _list,
+                (IList<LuaValue>)_backing,
                 _source,
                 Math.Min(_offset + 1, _storedCount),
                 _storedCount,
@@ -466,7 +477,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             if (_source == SourceCallbackArguments)
             {
-                return _callbackArguments.TryGetSpan(out span);
+                return ((CallbackArguments)_backing).TryGetSpan(out span);
             }
 
             if (_lastIsTuple || _source != SourceSpan)
@@ -555,7 +566,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (_source == SourceList)
             {
-                return _list[index];
+                return ((IList<LuaValue>)_backing)[index];
             }
 
             throw new InvalidOperationException("Unsupported callback argument source.");

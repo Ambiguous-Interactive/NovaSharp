@@ -2146,8 +2146,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         if (callback.HasArgumentViewCallback)
                         {
                             result = passError
-                                ? callback.InvokeArgumentViewFixed(context, scalar, error)
-                                : callback.InvokeArgumentViewFixed(context, scalar);
+                                ? callback.InvokeArgumentViewFixed(in context, scalar, error)
+                                : callback.InvokeArgumentViewFixed(in context, scalar);
                         }
                         else
                         {
@@ -3941,6 +3941,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 );
             }
 
+            return InternalExecTailCallNonClr(argsCount, instructionPtr, thisCall, debugText);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int InternalExecTailCallNonClr(
+            int argsCount,
+            int instructionPtr,
+            bool thisCall,
+            string debugText
+        )
+        {
+            ref readonly LuaValue fn = ref _valueStack.PeekReference(argsCount);
             if (fn.Type == DataType.Function)
             {
                 CallStackItemFlags flags = thisCall ? CallStackItemFlags.MethodCall : default;
@@ -4569,7 +4581,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ScriptExecutionContext continuationContext = new(this, continuation, callingSourceRef);
             ReleaseDeferredValueStackSlots();
             ret = continuation.HasArgumentViewCallback
-                ? continuation.InvokeArgumentViewFixed(continuationContext, ret)
+                ? continuation.InvokeArgumentViewFixed(in continuationContext, ret)
                 : continuation.InvokeLegacyFixed(continuationContext, ret);
             if (ret.Type == DataType.TailCallRequest)
             {
@@ -5572,7 +5584,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             context.ReleaseDeferredValueStackSlots();
             return callback.HasArgumentViewCallback
-                ? callback.InvokeArgumentViewFixed(context, value)
+                ? callback.InvokeArgumentViewFixed(in context, value)
                 : callback.InvokeLegacyFixed(context, value);
         }
 
