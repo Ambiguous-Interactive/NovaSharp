@@ -3762,6 +3762,63 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ValueSlot[] scope = frame.LocalScope;
             SymbolRef[] symbols = instruction.SymbolList;
+            if (symbols.Length == 2)
+            {
+                SymbolRef firstSymbol = symbols[0];
+                SymbolRef secondSymbol = symbols[1];
+                if (
+                    firstSymbol.NameValue != WellKnownSymbols.VARARGS
+                    && secondSymbol.NameValue != WellKnownSymbols.VARARGS
+                )
+                {
+                    int firstSlot = firstSymbol.IndexValue;
+                    int secondSlot = secondSymbol.IndexValue;
+#if DEBUG
+                    System.Diagnostics.Debug.Assert(!firstSymbol.IsToBeClosed);
+                    System.Diagnostics.Debug.Assert(!secondSymbol.IsToBeClosed);
+                    System.Diagnostics.Debug.Assert(
+                        frame.ToBeClosedIndices == null
+                            || (
+                                !frame.ToBeClosedIndices.Contains(firstSlot)
+                                && !frame.ToBeClosedIndices.Contains(secondSlot)
+                            )
+                    );
+#endif
+                    if (numargs == 2)
+                    {
+                        ref readonly LuaValue lastArgument = ref _valueStack.PeekReference();
+                        ref readonly LuaValue firstArgument = ref _valueStack.PeekReference(1);
+                        if (
+                            firstArgument.Type != DataType.Tuple
+                            && firstArgument.Type != DataType.Void
+                            && lastArgument.Type != DataType.Tuple
+                            && lastArgument.Type != DataType.Void
+                        )
+                        {
+                            scope[firstSlot].Assign(in firstArgument);
+                            scope[secondSlot].Assign(in lastArgument);
+                            return;
+                        }
+                    }
+                    else if (numargs == 1)
+                    {
+                        ref readonly LuaValue argument = ref _valueStack.PeekReference();
+                        if (argument.Type != DataType.Tuple && argument.Type != DataType.Void)
+                        {
+                            scope[firstSlot].Assign(in argument);
+                            scope[secondSlot].Assign(LuaValue.Nil);
+                            return;
+                        }
+                    }
+                    else if (numargs == 0)
+                    {
+                        scope[firstSlot].Assign(LuaValue.Nil);
+                        scope[secondSlot].Assign(LuaValue.Nil);
+                        return;
+                    }
+                }
+            }
+
             // The varargs symbol, when present, is the last parameter. Parameters before it are
             // fixed and map one-to-one onto the leading arguments.
             int lastIndex = symbols.Length - 1;
@@ -7850,7 +7907,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         /// <remarks>
         /// Only the thread executing this processor rents and returns frames, and it holds the
-        /// spare-frame cache for its whole outermost entry (see <see cref="AcquireCallFrameCache"/>),
+        /// spare-frame cache for its whole outermost entry (see <see cref="EnterProcessor"/>),
         /// so the cache needs no per-call atomics or locks.
         /// </remarks>
         /// <returns>A call frame the caller must push and eventually return.</returns>
@@ -7965,20 +8022,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private void AcquireCallFrameCacheForRecycle()
         {
-            int previous = Interlocked.CompareExchange(
-                ref _callFrameCacheState,
-                CallFrameCacheExecuting,
-                CallFrameCacheIdle
+            long desired = ExecutionStateExecuting | EncodeExecutionOwner(GetThreadId());
+            long previous = Interlocked.CompareExchange(
+                ref _executionState,
+                desired,
+                ExecutionStateIdle
             );
 
-            if (previous != CallFrameCacheIdle)
+            if (previous != ExecutionStateIdle)
             {
                 throw new InvalidOperationException(
                     "coroutine is still finishing execution and cannot be recycled yet"
                 );
             }
-
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, GetThreadId());
         }
 
         /// <summary>
@@ -7987,8 +8043,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private void ReleaseCallFrameCacheForRecycle()
         {
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, -1);
-            Interlocked.Exchange(ref _callFrameCacheState, CallFrameCacheIdle);
+            Interlocked.Exchange(ref _executionState, ExecutionStateIdle);
             if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
             {
                 TrimRetainedCallFrames();
@@ -7996,58 +8051,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Claims the spare-frame cache for an outermost entry. A trimmer holds an idle cache only
-        /// for one drain, so a racing entry waits that drain out.
-        /// </summary>
-        private void AcquireCallFrameCache(int threadId)
-        {
-            int previous = Interlocked.CompareExchange(
-                ref _callFrameCacheState,
-                CallFrameCacheExecuting,
-                CallFrameCacheIdle
-            );
-
-            // Executing means an unsupported concurrent entry with thread checks disabled; the
-            // cache is already held for execution, so do not wait on it.
-            if (previous == CallFrameCacheTrimming)
-            {
-                AcquireCallFrameCacheWhileTrimming();
-            }
-
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, threadId);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private void AcquireCallFrameCacheWhileTrimming()
-        {
-            SpinWait spinner = default;
-            while (true)
-            {
-                spinner.SpinOnce();
-                int previous = Interlocked.CompareExchange(
-                    ref _callFrameCacheState,
-                    CallFrameCacheExecuting,
-                    CallFrameCacheIdle
-                );
-
-                if (previous != CallFrameCacheTrimming)
-                {
-                    return;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Releases the spare-frame cache when the outermost entry leaves, then honors a trim that
-        /// another thread requested while this processor was executing.
+        /// Releases the spare-frame cache and thread ownership when the outermost entry leaves,
+        /// then honors a trim that another thread requested while this processor was executing.
         /// </summary>
         private void ReleaseCallFrameCache()
         {
-            Volatile.Write(ref _callFrameCacheOwnerThreadId, -1);
-
             // The full fence pairs with the one in TrimRetainedCallFrames: either the trimmer
             // observes the idle cache and drains it, or this read observes its request.
-            Interlocked.Exchange(ref _callFrameCacheState, CallFrameCacheIdle);
+            Interlocked.Exchange(ref _executionState, ExecutionStateIdle);
             if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
             {
                 TrimRetainedCallFrames();
@@ -8079,9 +8090,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal void TrimRetainedCallFrames()
         {
+            long state = Volatile.Read(ref _executionState);
             if (
-                Volatile.Read(ref _callFrameCacheState) == CallFrameCacheExecuting
-                && Volatile.Read(ref _callFrameCacheOwnerThreadId) == GetThreadId()
+                (state & ExecutionCacheStateMask) == ExecutionStateExecuting
+                && DecodeExecutionOwner(state) == GetThreadId()
             )
             {
                 DrainHeldCallFrameCache();
@@ -8100,10 +8112,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     {
                         claimed =
                             Interlocked.CompareExchange(
-                                ref _callFrameCacheState,
-                                CallFrameCacheTrimming,
-                                CallFrameCacheIdle
-                            ) == CallFrameCacheIdle;
+                                ref _executionState,
+                                ExecutionStateTrimming,
+                                ExecutionStateIdle
+                            ) == ExecutionStateIdle;
                     }
 
                     if (claimed)
@@ -8116,14 +8128,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 {
                     if (claimed)
                     {
-                        Volatile.Write(ref _callFrameCacheState, CallFrameCacheIdle);
+                        Volatile.Write(ref _executionState, ExecutionStateIdle);
                     }
                 }
 
                 // Another thread holds the cache. Leave a request for it; the full fence pairs
                 // with ReleaseCallFrameCache so a holder that just went idle is not missed.
                 Interlocked.Exchange(ref _callFrameCacheTrimRequested, 1);
-                if (Volatile.Read(ref _callFrameCacheState) != CallFrameCacheIdle)
+                if (Volatile.Read(ref _executionState) != ExecutionStateIdle)
                 {
                     return;
                 }
@@ -8135,7 +8147,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         private void DetachCallFrameCache(out CallStackItem[] retained, out int count)
         {
-            int previous = CallFrameCacheTrimming;
+            long previous = ExecutionStateTrimming;
             try
             {
                 SpinWait spinner = default;
@@ -8146,13 +8158,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     finally
                     {
                         previous = Interlocked.CompareExchange(
-                            ref _callFrameCacheState,
-                            CallFrameCacheTrimming,
-                            CallFrameCacheIdle
+                            ref _executionState,
+                            ExecutionStateTrimming,
+                            ExecutionStateIdle
                         );
                     }
 
-                    if (previous != CallFrameCacheTrimming)
+                    if (previous != ExecutionStateTrimming)
                     {
                         break;
                     }
@@ -8187,9 +8199,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                if (previous == CallFrameCacheIdle)
+                if (previous == ExecutionStateIdle)
                 {
-                    Volatile.Write(ref _callFrameCacheState, CallFrameCacheIdle);
+                    Volatile.Write(ref _executionState, ExecutionStateIdle);
                 }
             }
         }

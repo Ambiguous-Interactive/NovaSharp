@@ -69,6 +69,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
         }
 
         [global::TUnit.Core.Test]
+        public async Task TrimmingWaitClaimReportsSuccessfulOwnership()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54);
+            Processor processor = script.GetMainProcessorForTests();
+            using DeferredActionScope cleanup = DeferredActionScope.Run(() =>
+                processor.SetThreadOwnershipStateForTests(-1, executionNesting: 0)
+            );
+
+            bool claimed = processor.ClaimStateFromIdleForTests(Environment.CurrentManagedThreadId);
+
+            await Assert.That(claimed).IsTrue().ConfigureAwait(false);
+            await Assert.That(processor.IsOwnedByCurrentThread()).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task NestedEntryKeepsThreadOwnershipUntilOutermostLeave(
             LuaCompatibilityVersion version

@@ -45,9 +45,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal const int MaxSynchronousEntryDepth = 32;
         private const int ErrorHandlerCallbackReserve = 1;
         private const int MaxRetainedCallFrames = 32;
-        private const int CallFrameCacheIdle = 0;
         private const int CallFrameCacheExecuting = 1;
         private const int CallFrameCacheTrimming = 2;
+        private const int ExecutionCacheStateShift = 32;
+        private const long ExecutionCacheStateMask = unchecked((long)0xFFFFFFFF00000000UL);
+        private const long ExecutionOwnerMask = 0xFFFFFFFFL;
+        private const long ExecutionStateIdle = 0L;
+        private const long ExecutionStateExecuting =
+            (long)CallFrameCacheExecuting << ExecutionCacheStateShift;
+        private const long ExecutionStateTrimming =
+            (long)CallFrameCacheTrimming << ExecutionCacheStateShift;
         private const int ContextIdentityBlockBits = 12;
         private const long ContextIdentityBlockSize = 1L << ContextIdentityBlockBits;
         private const long ContextIdentityBlockMask = ContextIdentityBlockSize - 1;
@@ -61,13 +68,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         // starts as the sentinel that triggers the first lazy reservation.
         private long _nextContextIdentity = ContextIdentityBlockMask;
 
-        // Spare frames are touched only by the holder of _callFrameCacheState: the thread
-        // executing this processor (claimed once per outermost entry) or a trimmer that claimed
-        // an idle processor. Rent and return are therefore plain array operations.
+        // Spare frames are touched only by the holder of the execution state's cache claim: the
+        // thread executing this processor (claimed once per outermost entry) or a trimmer that
+        // claimed an idle processor. Rent and return are therefore plain array operations.
+        // Thread ownership and cache state share one atomic word so an outermost entry claims
+        // both with a single compare-exchange and releases both with one exchange: the high
+        // bits hold the cache state and the low bits hold the owner token (0 means unowned).
         private CallStackItem[] _retainedCallFrames;
         private int _retainedCallFrameCount;
-        private int _callFrameCacheState;
-        private int _callFrameCacheOwnerThreadId = -1;
+        private long _executionState;
         private int _callFrameCacheTrimRequested;
         private List<Processor> _coroutinesStack;
 
@@ -437,11 +446,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Invokes the specified function with four arguments.
         /// </summary>
         public LuaValue Call(
-            LuaValue function,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4
         )
         {
             CallArguments4 args = default;
@@ -453,12 +462,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Invokes the specified function with five arguments.
         /// </summary>
         public LuaValue Call(
-            LuaValue function,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4,
+            in LuaValue arg5
         )
         {
             CallArguments5 args = default;
@@ -470,13 +479,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Invokes the specified function with six arguments.
         /// </summary>
         public LuaValue Call(
-            LuaValue function,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            LuaValue arg6
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4,
+            in LuaValue arg5,
+            in LuaValue arg6
         )
         {
             CallArguments6 args = default;
@@ -488,14 +497,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Invokes the specified function with seven arguments.
         /// </summary>
         public LuaValue Call(
-            LuaValue function,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3,
-            LuaValue arg4,
-            LuaValue arg5,
-            LuaValue arg6,
-            LuaValue arg7
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3,
+            in LuaValue arg4,
+            in LuaValue arg5,
+            in LuaValue arg6,
+            in LuaValue arg7
         )
         {
             CallArguments7 args = default;
@@ -925,6 +934,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int PushAdjustedArgumentsGeneral(ReadOnlySpan<LuaValue> args)
         {
             int count = args.Length;
+            if (count == 2)
+            {
+                DataType firstType = args[0].Type;
+                DataType secondType = args[1].Type;
+                if (
+                    firstType != DataType.Tuple
+                    && firstType != DataType.Void
+                    && secondType != DataType.Tuple
+                )
+                {
+                    if (secondType == DataType.Void)
+                    {
+                        Span<LuaValue> oneArgPairSlots = _valueStack.AppendUninitialized(1);
+                        oneArgPairSlots[0] = args[0];
+                        return 1;
+                    }
+
+                    Span<LuaValue> pairSlots = _valueStack.AppendUninitialized(2);
+                    pairSlots[0] = args[0];
+                    pairSlots[1] = args[1];
+                    return 2;
+                }
+            }
+
             for (int i = 0; i < count - 1; i++)
             {
                 _valueStack.Push(args[i].ToScalar());
@@ -967,7 +1000,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return PushAdjustedTrailingValue(in tuple[tupleLength - 1], pushedCount);
         }
 
-        private int _owningThreadId = -1;
         private int _executionNesting;
         private int _callFrameCacheHolds;
 
@@ -1061,7 +1093,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (_callFrameCacheHolds == 0)
                 {
                     ReleaseCallFrameCache();
-                    Volatile.Write(ref _owningThreadId, -1);
                 }
             }
         }
@@ -1077,7 +1108,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal bool IsOwnedByCurrentThread()
         {
-            int owner = Volatile.Read(ref _owningThreadId);
+            int owner = DecodeExecutionOwner(Volatile.Read(ref _executionState));
             return owner != -1 && owner == GetThreadId();
         }
 
@@ -1087,6 +1118,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private static int GetThreadId()
         {
             return Environment.CurrentManagedThreadId;
+        }
+
+        private static long EncodeExecutionOwner(int threadId)
+        {
+            return threadId < 0 ? 0L : (uint)threadId + 1u;
+        }
+
+        private static int DecodeExecutionOwner(long executionState)
+        {
+            uint ownerToken = (uint)executionState;
+            return ownerToken == 0u ? -1 : (int)(ownerToken - 1u);
         }
 
         /// <summary>
@@ -1102,28 +1144,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private void EnterProcessor(ref bool entered)
         {
             int threadId = GetThreadId();
+            long ownerToken = EncodeExecutionOwner(threadId);
+            long desired = ExecutionStateExecuting | ownerToken;
             int previousOwner = -1;
 
             try { }
             finally
             {
-                if (_script.Options.CheckThreadAccess)
+                bool reentrant = false;
+                if (_callFrameCacheHolds > 0)
                 {
-                    // Atomically claim ownership from the unowned state (-1 -> threadId).
-                    previousOwner = Interlocked.CompareExchange(ref _owningThreadId, threadId, -1);
-                }
-                else
-                {
-                    _owningThreadId = threadId;
+                    long currentState = Volatile.Read(ref _executionState);
+                    reentrant =
+                        (currentState & ExecutionOwnerMask) == ownerToken
+                        && (currentState & ExecutionCacheStateMask) == ExecutionStateExecuting;
                 }
 
-                if (previousOwner == -1 || previousOwner == threadId)
+                if (reentrant)
                 {
-                    if (_callFrameCacheHolds == 0)
-                    {
-                        AcquireCallFrameCache(threadId);
-                    }
-
                     _callFrameCacheHolds += 1;
                     _executionNesting += 1;
                     if (_parent != null)
@@ -1132,6 +1170,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
 
                     entered = true;
+                }
+                else
+                {
+                    long priorState = Interlocked.CompareExchange(
+                        ref _executionState,
+                        desired,
+                        ExecutionStateIdle
+                    );
+                    if (priorState == ExecutionStateIdle)
+                    {
+                        _callFrameCacheHolds += 1;
+                        _executionNesting += 1;
+                        if (_parent != null)
+                        {
+                            _parent._coroutinesStack.Add(this);
+                        }
+
+                        entered = true;
+                    }
+                    else
+                    {
+                        previousOwner = EnterProcessorNonIdle(
+                            ownerToken,
+                            desired,
+                            priorState,
+                            ref entered
+                        );
+                    }
                 }
             }
 
@@ -1144,6 +1210,108 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     threadId
                 );
                 throw new InvalidOperationException(msg);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int EnterProcessorNonIdle(
+            long ownerToken,
+            long desired,
+            long priorState,
+            ref bool entered
+        )
+        {
+            int previousOwner = -1;
+            try { }
+            finally
+            {
+                bool allowed = false;
+                if (_script.Options.CheckThreadAccess)
+                {
+                    long state = priorState;
+                    if ((state & ExecutionCacheStateMask) == ExecutionStateTrimming)
+                    {
+                        state = ClaimExecutionStateWhileTrimming(desired);
+                    }
+
+                    if (
+                        (state & ExecutionOwnerMask) == ownerToken
+                        && (state & ExecutionCacheStateMask) == ExecutionStateExecuting
+                    )
+                    {
+                        allowed = true;
+                    }
+                    else
+                    {
+                        previousOwner = DecodeExecutionOwner(state);
+                    }
+                }
+                else
+                {
+                    ClaimExecutionStateWithoutThreadChecks(ownerToken);
+                    allowed = true;
+                }
+
+                if (allowed)
+                {
+                    _callFrameCacheHolds += 1;
+                    _executionNesting += 1;
+                    if (_parent != null)
+                    {
+                        _parent._coroutinesStack.Add(this);
+                    }
+
+                    entered = true;
+                }
+            }
+
+            return previousOwner;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private long ClaimExecutionStateWhileTrimming(long desired)
+        {
+            SpinWait spinner = default;
+            while (true)
+            {
+                spinner.SpinOnce();
+                long priorState = Interlocked.CompareExchange(
+                    ref _executionState,
+                    desired,
+                    ExecutionStateIdle
+                );
+                if (priorState == ExecutionStateIdle)
+                {
+                    return desired;
+                }
+
+                if ((priorState & ExecutionCacheStateMask) != ExecutionStateTrimming)
+                {
+                    return priorState;
+                }
+            }
+        }
+
+        private void ClaimExecutionStateWithoutThreadChecks(long ownerToken)
+        {
+            long desired = ExecutionStateExecuting | ownerToken;
+            SpinWait spinner = default;
+            while (true)
+            {
+                long priorState = Volatile.Read(ref _executionState);
+                if ((priorState & ExecutionCacheStateMask) == ExecutionStateTrimming)
+                {
+                    spinner.SpinOnce();
+                    continue;
+                }
+
+                if (
+                    Interlocked.CompareExchange(ref _executionState, desired, priorState)
+                    == priorState
+                )
+                {
+                    return;
+                }
             }
         }
 

@@ -78,6 +78,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Reserves contiguous slots at the top of the stack for the caller to initialize.
+        /// </summary>
+        /// <remarks>
+        /// Capacity and ceiling checks run before the head advances, so a failed reservation leaves
+        /// the stack unchanged. The returned span aliases the backing storage and is invalidated by
+        /// any later operation that can resize it.
+        /// </remarks>
+        /// <param name="count">Number of slots to reserve.</param>
+        /// <returns>A writable span covering the reserved slots.</returns>
+        internal Span<T> AppendUninitialized(int count)
+        {
+            if (count <= 0)
+            {
+                return Span<T>.Empty;
+            }
+
+            int head = _headIdx;
+            int required = head + count;
+            if (required > _storage.Length)
+            {
+                EnsureCapacity(required);
+            }
+
+            _headIdx = required;
+            return new Span<T>(_storage, head, count);
+        }
+
+        /// <summary>
         /// Advances the head by a raw amount (used when the caller knows the slots are already initialized).
         /// </summary>
         /// <remarks>

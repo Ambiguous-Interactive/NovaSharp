@@ -70,9 +70,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         internal void SetThreadOwnershipStateForTests(int owningThreadId, int executionNesting)
         {
-            _owningThreadId = owningThreadId;
+            long ownerToken = EncodeExecutionOwner(owningThreadId);
+            _executionState =
+                ownerToken == 0 || executionNesting <= 0
+                    ? ExecutionStateIdle
+                    : ExecutionStateExecuting | ownerToken;
             _executionNesting = executionNesting;
             _callFrameCacheHolds = executionNesting;
+        }
+
+        /// <summary>
+        /// Runs the trimming-wait claim helper against an idle state and reports whether the
+        /// successful compare-exchange returned the claimed state to the caller.
+        /// </summary>
+        internal bool ClaimStateFromIdleForTests(int owningThreadId)
+        {
+            long desired = ExecutionStateExecuting | EncodeExecutionOwner(owningThreadId);
+            long claimed = ClaimExecutionStateWhileTrimming(desired);
+            return claimed == desired && _executionState == desired;
         }
 
         /// <summary>
