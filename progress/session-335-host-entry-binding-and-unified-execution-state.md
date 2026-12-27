@@ -97,8 +97,9 @@ Same-run comparison benchmark (`ClrToLuaInterop`, `TwoArgAdd`, 1,000,000 calls,
 | LuaCSharp | 109.0 ns | 0 B |
 | NLua | 181.7 ns | 144 B |
 
-NovaSharp is ranked first on the interop comparison measurement, at 0 B
-allocated per call and 0.62× NLua's mean on the same run.
+NovaSharp is within 3.5% of LuaCSharp's mean (112.8 ns versus 109.0 ns) and
+0.62× NLua's mean on the same run, while allocating 0 B per call versus 144 B
+for NLua.
 
 Same-host `scratch/StackProbe` with tiering and PGO disabled shows the
 synchronous re-entry stack cost unchanged while the shared 32-entry ceiling and

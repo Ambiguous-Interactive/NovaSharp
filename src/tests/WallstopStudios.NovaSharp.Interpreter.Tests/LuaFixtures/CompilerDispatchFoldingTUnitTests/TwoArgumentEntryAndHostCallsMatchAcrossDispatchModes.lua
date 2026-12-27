@@ -52,7 +52,7 @@ add("methodMissing", object:combine(3))
 add("recursive", recursive(5, 0))
 
 local co = coroutine.create(function(a, b)
-    local x, y = coroutine.yield(a + b, a * b)
+    local x = coroutine.yield(a + b, a * b)
     return x .. ":" .. b
 end)
 local ok1, y1, y2 = coroutine.resume(co, 3, 4)
