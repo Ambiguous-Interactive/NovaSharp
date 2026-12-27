@@ -31,7 +31,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Gets the single script intrinsically owning a value, including nested tuple members.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static Script GetOwnerScript(this LuaValue value)
+        internal static Script GetOwnerScript(this in LuaValue value)
         {
             if (value.Type != DataType.Tuple)
             {

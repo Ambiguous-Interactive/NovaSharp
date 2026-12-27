@@ -1812,6 +1812,163 @@ return add(2, 3)"
                 .ConfigureAwait(false);
         }
 
+        [Test]
+        [AllLuaVersions]
+        public async Task HostEntryAndResultWrappingMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            const string expected =
+                "arities=42,42,9|none=nil|multi=first|multiAll=first:2:3|tail=465|"
+                + "varargs=15|coro=true:14:6|true:15:done|dead|pcall=false:true";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    EnableScriptCaching = false,
+                }
+            );
+            LuaFunction arity = engine
+                .Compile(
+                    "return function(a, b, c) "
+                        + "if a == nil then return 0 end "
+                        + "if b == nil then return a end "
+                        + "if c == nil then return a + b end "
+                        + "return a + b + c end"
+                )
+                .Run()
+                .AsFunction();
+            LuaValue zero = LuaValue.FromInteger(0);
+            LuaValue one = LuaValue.FromInteger(41);
+            LuaValue two = LuaValue.FromInteger(6);
+            LuaValue three = LuaValue.FromInteger(9);
+            LuaValue spanResult = arity.Call(
+                new[] { LuaValue.FromInteger(4), LuaValue.FromInteger(5), LuaValue.FromInteger(6) }
+            );
+
+            await Assert.That(arity.Call().AsInteger()).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(arity.Call(one).AsInteger()).IsEqualTo(41).ConfigureAwait(false);
+            await Assert
+                .That(arity.Call(LuaValue.FromInteger(2), LuaValue.FromInteger(4)).AsInteger())
+                .IsEqualTo(6)
+                .ConfigureAwait(false);
+            await Assert
+                .That(
+                    arity
+                        .Call(
+                            LuaValue.FromInteger(2),
+                            LuaValue.FromInteger(3),
+                            LuaValue.FromInteger(4)
+                        )
+                        .AsInteger()
+                )
+                .IsEqualTo(9)
+                .ConfigureAwait(false);
+            await Assert.That(spanResult.AsInteger()).IsEqualTo(15).ConfigureAwait(false);
+            await Assert.That(engine.Call(arity).AsInteger()).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(engine.Call(arity, one).AsInteger())
+                .IsEqualTo(41)
+                .ConfigureAwait(false);
+            await Assert
+                .That(
+                    engine.Call(arity, LuaValue.FromInteger(2), LuaValue.FromInteger(4)).AsInteger()
+                )
+                .IsEqualTo(6)
+                .ConfigureAwait(false);
+            await Assert
+                .That(
+                    engine
+                        .Call(
+                            arity,
+                            LuaValue.FromInteger(2),
+                            LuaValue.FromInteger(3),
+                            LuaValue.FromInteger(4)
+                        )
+                        .AsInteger()
+                )
+                .IsEqualTo(9)
+                .ConfigureAwait(false);
+            await Assert
+                .That(
+                    engine
+                        .Call(
+                            arity,
+                            new[]
+                            {
+                                LuaValue.FromInteger(4),
+                                LuaValue.FromInteger(5),
+                                LuaValue.FromInteger(6),
+                            }
+                        )
+                        .AsInteger()
+                )
+                .IsEqualTo(15)
+                .ConfigureAwait(false);
+
+            LuaFunction fail = engine
+                .Compile("return function() error('facade-host-entry', 0) end")
+                .Run()
+                .AsFunction();
+            Assert.Throws<LuaRuntimeException>(() => fail.Call());
+            Assert.Throws<LuaRuntimeException>(() => fail.Call(zero));
+            Assert.Throws<LuaRuntimeException>(() => fail.Call(zero, zero));
+            Assert.Throws<LuaRuntimeException>(() => fail.Call(zero, zero, zero));
+            Assert.Throws<LuaRuntimeException>(() => fail.Call(new LuaValue[] { zero }));
+            Assert.Throws<LuaRuntimeException>(() => engine.Call(fail));
+            Assert.Throws<LuaRuntimeException>(() => engine.Call(fail, zero));
+            Assert.Throws<LuaRuntimeException>(() => engine.Call(fail, zero, zero));
+            Assert.Throws<LuaRuntimeException>(() => engine.Call(fail, zero, zero, zero));
+            Assert.Throws<LuaRuntimeException>(() => engine.Call(fail, new LuaValue[] { zero }));
+
+            LuaFunction coroutineBody = engine
+                .Compile("return function(a) local b = coroutine.yield(a + 1) return b * 2 end")
+                .Run()
+                .AsFunction();
+            LuaCoroutine coroutine = engine.CreateCoroutine(coroutineBody);
+            LuaValue yielded = coroutine.Resume(LuaValue.FromInteger(10));
+            LuaValue finished = coroutine.Resume(LuaValue.FromInteger(5));
+
+            await Assert.That(yielded.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
+            await Assert.That(finished.AsInteger()).IsEqualTo(10).ConfigureAwait(false);
+        }
+
         private sealed class SteppingDebugger : IDebugger
         {
             public HashSet<int> Visited { get; } = new();

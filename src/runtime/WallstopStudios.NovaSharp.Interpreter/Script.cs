@@ -3357,7 +3357,11 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// <summary>
         /// Calls a two-argument function whose ownership was already validated by the facade.
         /// </summary>
-        internal LuaValue CallValuesValidated(LuaValue function, LuaValue arg1, LuaValue arg2)
+        internal LuaValue CallValuesValidated(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2
+        )
         {
             if (function.Type != DataType.Function)
             {
@@ -3391,10 +3395,10 @@ namespace WallstopStudios.NovaSharp.Interpreter
         /// Calls a three-argument function whose ownership was already validated by the facade.
         /// </summary>
         internal LuaValue CallValuesValidated(
-            LuaValue function,
-            LuaValue arg1,
-            LuaValue arg2,
-            LuaValue arg3
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3
         )
         {
             if (function.Type != DataType.Function)
