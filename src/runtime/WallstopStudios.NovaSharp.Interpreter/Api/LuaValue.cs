@@ -485,9 +485,10 @@ namespace NovaSharp
         /// <summary>
         /// Creates a value equal to the specified boolean.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static LuaValue NewBoolean(bool v)
         {
-            return new LuaValue(DataType.Boolean, LuaNumber.FromInteger(v ? 1L : 0L));
+            return v ? True : False;
         }
 
         /// <summary>
@@ -1359,8 +1360,8 @@ namespace NovaSharp
         {
             Nil = default;
             Void = new LuaValue(DataType.Void);
-            True = NewBoolean(true);
-            False = NewBoolean(false);
+            True = new LuaValue(DataType.Boolean, LuaNumber.FromInteger(1L));
+            False = new LuaValue(DataType.Boolean, LuaNumber.FromInteger(0L));
             EmptyString = NewString(string.Empty);
             EmptyTuple = new LuaValue(DataType.Tuple, Array.Empty<LuaValue>());
         }

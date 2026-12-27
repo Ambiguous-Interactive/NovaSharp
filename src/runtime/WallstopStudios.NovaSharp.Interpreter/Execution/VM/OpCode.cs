@@ -91,6 +91,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         ShiftLeft = 63,
         ShiftRight = 64,
         FloorDiv = 65,
+        AddLiteral = 67, // Adds the top operand to the inline numeric literal in Value
+        SubLiteral = 68, // Subtracts the inline numeric literal in Value from the top operand
+        MulLiteral = 69, // Multiplies the top operand by the inline numeric literal in Value
+        DivLiteral = 70, // Divides the top operand by the inline numeric literal in Value
+        ModLiteral = 71, // Modulus of the top operand and the inline numeric literal in Value
+        FloorDivLiteral = 72, // Floor-divides the top operand by the inline numeric literal in Value
+        PowerLiteral = 73, // Raises the top operand to the inline numeric literal in Value
+        EqLiteral = 74, // Compares the top operand for equality with the inline numeric literal in Value
+        LessLiteral = 75, // Compares the top operand as less than the inline numeric literal in Value
+        LessEqLiteral = 76, // Compares the top operand as less than or equal to the inline numeric literal in Value
 
         // Meta
         Invalid = 58, // Crashes the executor with an unrecoverable NotImplementedException. This MUST remain the final entry in the enum declaration

@@ -153,7 +153,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
             sb.Append(opCodeStr);
-            sb.Append(' ', 10 - opCodeStr.Length);
+            int padding = 10 - opCodeStr.Length;
+            sb.Append(' ', padding > 0 ? padding : 1);
 
             if (
                 (OpCode == OpCode.Meta)

@@ -2694,6 +2694,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task NumericResultsPreserveSubtypes(LuaCompatibilityVersion version)
+        {
+            Script script = CreateScript(version);
+            LuaValue result = LuaFixtureHelper
+                .ForCallingTest<MathModuleTUnitTests>()
+                .RunFixture(script);
+
+            await Assert.That(result.String).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
         #endregion
 
         private static Script CreateScript()

@@ -445,7 +445,70 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         public InstructionRef EmitOperator(OpCode opcode)
         {
             InstructionRef instruction = AppendInstruction(opcode);
+            EmitOperatorCoercion(opcode);
+            return instruction;
+        }
 
+        /// <summary>
+        /// Emits a binary operator whose right operand is a numeric literal, combining the literal
+        /// load and the operator into one instruction. The left operand has already been evaluated
+        /// onto the value stack.
+        /// </summary>
+        /// <param name="opcode">Operator opcode performed with the literal operand.</param>
+        /// <param name="value">Numeric literal operand.</param>
+        public InstructionRef EmitBinaryLiteral(OpCode opcode, LuaValue value)
+        {
+            OpCode fusedOpcode;
+            switch (opcode)
+            {
+                case OpCode.Add:
+                    fusedOpcode = OpCode.AddLiteral;
+                    break;
+                case OpCode.Sub:
+                    fusedOpcode = OpCode.SubLiteral;
+                    break;
+                case OpCode.Mul:
+                    fusedOpcode = OpCode.MulLiteral;
+                    break;
+                case OpCode.Div:
+                    fusedOpcode = OpCode.DivLiteral;
+                    break;
+                case OpCode.Mod:
+                    fusedOpcode = OpCode.ModLiteral;
+                    break;
+                case OpCode.FloorDiv:
+                    fusedOpcode = OpCode.FloorDivLiteral;
+                    break;
+                case OpCode.Power:
+                    fusedOpcode = OpCode.PowerLiteral;
+                    break;
+                case OpCode.Eq:
+                    fusedOpcode = OpCode.EqLiteral;
+                    break;
+                case OpCode.Less:
+                    fusedOpcode = OpCode.LessLiteral;
+                    break;
+                case OpCode.LessEq:
+                    fusedOpcode = OpCode.LessEqLiteral;
+                    break;
+                default:
+                    throw new InternalErrorException(
+                        "Unsupported binary literal operator {0}",
+                        (int)opcode
+                    );
+            }
+
+            InstructionRef instruction = AppendInstruction(
+                fusedOpcode,
+                value: value,
+                hasValue: true
+            );
+            EmitOperatorCoercion(opcode);
+            return instruction;
+        }
+
+        private void EmitOperatorCoercion(OpCode opcode)
+        {
             if (opcode == OpCode.LessEq)
             {
                 AppendInstruction(OpCode.CNot);
@@ -455,8 +518,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 AppendInstruction(OpCode.ToBool);
             }
-
-            return instruction;
         }
 
         [Conditional("EmitDebug_OPS")]

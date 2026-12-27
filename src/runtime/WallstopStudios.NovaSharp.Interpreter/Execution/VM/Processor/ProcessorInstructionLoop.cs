@@ -593,6 +593,86 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case OpCode.Literal:
                         _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
                         break;
+                    case OpCode.AddLiteral:
+                        instructionPtr = ExecBinaryLiteralAdd(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.SubLiteral:
+                        instructionPtr = ExecBinaryLiteralSub(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.MulLiteral:
+                        instructionPtr = ExecBinaryLiteralMul(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.DivLiteral:
+                        instructionPtr = ExecBinaryLiteralDiv(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.ModLiteral:
+                        instructionPtr = ExecBinaryLiteralMod(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.FloorDivLiteral:
+                        instructionPtr = ExecBinaryLiteralFloorDiv(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.PowerLiteral:
+                        instructionPtr = ExecBinaryLiteralPower(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.EqLiteral:
+                        instructionPtr = ExecBinaryLiteralEq(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.LessLiteral:
+                        instructionPtr = ExecBinaryLiteralLess(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.LessEqLiteral:
+                        instructionPtr = ExecBinaryLiteralLessEq(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.Add:
                         instructionPtr = ExecAdd(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -1238,6 +1318,86 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.Literal:
                         _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
+                        break;
+                    case OpCode.AddLiteral:
+                        instructionPtr = ExecBinaryLiteralAdd(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.SubLiteral:
+                        instructionPtr = ExecBinaryLiteralSub(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.MulLiteral:
+                        instructionPtr = ExecBinaryLiteralMul(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.DivLiteral:
+                        instructionPtr = ExecBinaryLiteralDiv(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.ModLiteral:
+                        instructionPtr = ExecBinaryLiteralMod(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.FloorDivLiteral:
+                        instructionPtr = ExecBinaryLiteralFloorDiv(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.PowerLiteral:
+                        instructionPtr = ExecBinaryLiteralPower(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.EqLiteral:
+                        instructionPtr = ExecBinaryLiteralEq(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.LessLiteral:
+                        instructionPtr = ExecBinaryLiteralLess(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
+                    case OpCode.LessEqLiteral:
+                        instructionPtr = ExecBinaryLiteralLessEq(in i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
                         break;
                     case OpCode.Add:
                         instructionPtr = ExecAdd(i, instructionPtr);
@@ -3231,7 +3391,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 scope[firstClearedSlot] = default;
             }
-            else
+            else if (clearToInclusive > firstClearedSlot)
             {
                 for (int slot = firstClearedSlot; slot <= clearToInclusive; slot++)
                 {
@@ -5709,39 +5869,328 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralAdd(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left = LuaValue.NewInteger(
+                        unchecked(left.IntegerPayload + right.IntegerPayload)
+                    );
+                }
+                else
+                {
+                    left = LuaValue.NewFloat(left.Number + right.Number);
+                }
+
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecAddSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralSub(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left = LuaValue.NewInteger(
+                        unchecked(left.IntegerPayload - right.IntegerPayload)
+                    );
+                }
+                else
+                {
+                    left = LuaValue.NewFloat(left.Number - right.Number);
+                }
+
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecSubSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralMul(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left = LuaValue.NewInteger(
+                        unchecked(left.IntegerPayload * right.IntegerPayload)
+                    );
+                }
+                else
+                {
+                    left = LuaValue.NewFloat(left.Number * right.Number);
+                }
+
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecMulSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralDiv(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                left = LuaValue.NewFloat(left.Number / right.Number);
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecDivSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralPower(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                left = LuaValue.NewFloat(Math.Pow(left.Number, right.Number));
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecPowerSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralMod(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+            {
+                long divisor = right.IntegerPayload;
+                if (divisor == 0)
+                {
+                    _valueStack.RemoveLastDeferred(1);
+                    throw LuaIntegerHelper.ModuloByZero();
+                }
+
+                left = LuaValue.NewInteger(LuaIntegerHelper.Modulo(left.IntegerPayload, divisor));
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecModSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralFloorDiv(in Instruction i, int instructionPtr)
+        {
+            ref LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+            {
+                long divisor = right.IntegerPayload;
+                if (divisor == 0)
+                {
+                    _valueStack.RemoveLastDeferred(1);
+                    throw LuaIntegerHelper.FloorDivideByZero();
+                }
+
+                left = LuaValue.NewInteger(
+                    LuaIntegerHelper.FloorDivide(left.IntegerPayload, divisor)
+                );
+                return instructionPtr;
+            }
+
+            _valueStack.Push(right);
+            return ExecFloorDivSlow(instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralEq(in Instruction i, int instructionPtr)
+        {
+            ref readonly LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                bool equal;
+                if (left.IsInteger && right.IsInteger)
+                {
+                    equal = !_script.Options.IsFloatOnlyArithmetic
+                        ? left.IntegerPayload == right.IntegerPayload
+                        : left.Number == right.Number;
+                }
+                else if (left.IsFloat && right.IsFloat)
+                {
+                    equal = left.Number == right.Number;
+                }
+                else if (_script.Options.IsFloatOnlyArithmetic)
+                {
+                    equal = left.Number == right.Number;
+                }
+                else
+                {
+                    equal = LuaNumber.Equal(left.LuaNumber, right.LuaNumber);
+                }
+
+                return StoreFusedComparisonResult(equal, instructionPtr, OpCode.ToBool);
+            }
+
+            _valueStack.Push(right);
+            return ExecEq(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralLess(in Instruction i, int instructionPtr)
+        {
+            ref readonly LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                bool less;
+                if (left.IsInteger && right.IsInteger)
+                {
+                    if (!_script.Options.IsFloatOnlyArithmetic)
+                    {
+                        less = left.IntegerPayload < right.IntegerPayload;
+                    }
+                    else
+                    {
+                        less = left.Number < right.Number;
+                    }
+                }
+                else if (left.IsFloat && right.IsFloat)
+                {
+                    less = left.Number < right.Number;
+                }
+                else if (_script.Options.IsFloatOnlyArithmetic)
+                {
+                    less = left.Number < right.Number;
+                }
+                else
+                {
+                    less = LuaNumber.LessThan(left.LuaNumber, right.LuaNumber);
+                }
+
+                return StoreFusedComparisonResult(less, instructionPtr, OpCode.ToBool);
+            }
+
+            _valueStack.Push(right);
+            return ExecLess(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralLessEq(in Instruction i, int instructionPtr)
+        {
+            ref readonly LuaValue left = ref _valueStack.PeekReference();
+            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
+            {
+                bool lessOrEqual;
+                if (left.IsInteger && right.IsInteger)
+                {
+                    if (!_script.Options.IsFloatOnlyArithmetic)
+                    {
+                        lessOrEqual = left.IntegerPayload <= right.IntegerPayload;
+                    }
+                    else
+                    {
+                        lessOrEqual = left.Number <= right.Number;
+                    }
+                }
+                else if (left.IsFloat && right.IsFloat)
+                {
+                    lessOrEqual = left.Number <= right.Number;
+                }
+                else if (_script.Options.IsFloatOnlyArithmetic)
+                {
+                    lessOrEqual = left.Number <= right.Number;
+                }
+                else
+                {
+                    lessOrEqual = LuaNumber.LessThanOrEqual(left.LuaNumber, right.LuaNumber);
+                }
+
+                return StoreFusedComparisonResult(lessOrEqual, instructionPtr, OpCode.CNot);
+            }
+
+            _valueStack.Push(right);
+            return ExecLessEq(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int StoreFusedComparisonResult(bool result, int instructionPtr, OpCode coercion)
+        {
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+            )
+            {
+                InstructionStore code = _code;
+                if (
+                    (uint)instructionPtr < (uint)code.Count
+                    && code.GetExecutable(instructionPtr).OpCode == coercion
+                )
+                {
+                    int afterCoercion = instructionPtr + 1;
+                    if ((uint)afterCoercion < (uint)code.Count)
+                    {
+                        ref readonly Instruction next = ref code.GetExecutable(afterCoercion);
+                        if (next.OpCode == OpCode.Jf)
+                        {
+                            _valueStack.RemoveLastDeferred(1);
+                            return result ? afterCoercion + 1 : next.NumVal;
+                        }
+                    }
+
+                    _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+                    return afterCoercion;
+                }
+            }
+
+            if (coercion == OpCode.CNot)
+            {
+                _valueStack.PeekReference() = LuaValue.False;
+                _valueStack.Push(LuaValue.NewBoolean(result));
+                return instructionPtr;
+            }
+
+            _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+            return instructionPtr;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecAdd(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-
             if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
             {
-                long sum = unchecked(left.IntegerPayload + right.IntegerPayload);
-                left = LuaValue.NewInteger(sum);
+                left = LuaValue.NewInteger(unchecked(left.IntegerPayload + right.IntegerPayload));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
-            return ExecAddNumberSlow(instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecAddNumberSlow(int instructionPtr)
-        {
-            ref LuaValue right = ref _valueStack.PeekReference(0);
-            ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                if (ln.IsInteger && rn.IsInteger)
-                {
-                    // One float operand selects the floating arithmetic path.
-                    ln = ln.ForArithmeticProfile(_script.Options.CompatibilityVersion);
-                }
-
-                left = LuaValue.NewNumber(LuaNumber.Add(ln, rn));
+                // One float operand (or the Lua 5.1/5.2 float-only profile) produces a float
+                // result; the integer payloads convert exactly like LuaNumber.Add.
+                left = LuaValue.NewFloat(left.Number + right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -5778,33 +6227,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-
             if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
             {
-                long difference = unchecked(left.IntegerPayload - right.IntegerPayload);
-                left = LuaValue.NewInteger(difference);
+                left = LuaValue.NewInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
-            return ExecSubNumberSlow(instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecSubNumberSlow(int instructionPtr)
-        {
-            ref LuaValue right = ref _valueStack.PeekReference(0);
-            ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                if (ln.IsInteger && rn.IsInteger)
-                {
-                    ln = ln.ForArithmeticProfile(_script.Options.CompatibilityVersion);
-                }
-
-                left = LuaValue.NewNumber(LuaNumber.Subtract(ln, rn));
+                left = LuaValue.NewFloat(left.Number - right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -5841,33 +6273,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-
             if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
             {
-                long product = unchecked(left.IntegerPayload * right.IntegerPayload);
-                left = LuaValue.NewInteger(product);
+                left = LuaValue.NewInteger(unchecked(left.IntegerPayload * right.IntegerPayload));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
-            return ExecMulNumberSlow(instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecMulNumberSlow(int instructionPtr)
-        {
-            ref LuaValue right = ref _valueStack.PeekReference(0);
-            ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                if (ln.IsInteger && rn.IsInteger)
-                {
-                    ln = ln.ForArithmeticProfile(_script.Options.CompatibilityVersion);
-                }
-
-                left = LuaValue.NewNumber(LuaNumber.Multiply(ln, rn));
+                left = LuaValue.NewFloat(left.Number * right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -5981,15 +6396,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                if (ln.IsInteger && rn.IsInteger)
-                {
-                    ln = ln.ForArithmeticProfile(_script.Options.CompatibilityVersion);
-                }
-
-                // Regular division always returns float per Lua spec
-                left = LuaValue.NewNumber(LuaNumber.Divide(ln, rn));
+                // Regular division always returns float per Lua spec.
+                left = LuaValue.NewFloat(left.Number / right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6105,15 +6513,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                if (ln.IsInteger && rn.IsInteger)
-                {
-                    ln = ln.ForArithmeticProfile(_script.Options.CompatibilityVersion);
-                }
-
-                // Power always returns float per Lua spec
-                left = LuaValue.NewNumber(LuaNumber.Power(ln, rn));
+                // Power always returns float per Lua spec.
+                left = LuaValue.NewFloat(Math.Pow(left.Number, right.Number));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6445,27 +6846,61 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return ExecEqSlow(instructionPtr);
             }
 
+            if (leftType == DataType.Number && rightType == DataType.Number)
+            {
+                bool equal;
+                if (left.IsInteger && right.IsInteger)
+                {
+                    equal = !_script.Options.IsFloatOnlyArithmetic
+                        ? left.IntegerPayload == right.IntegerPayload
+                        : left.Number == right.Number;
+                }
+                else if (left.IsFloat && right.IsFloat)
+                {
+                    equal = left.Number == right.Number;
+                }
+                else if (_script.Options.IsFloatOnlyArithmetic)
+                {
+                    equal = left.Number == right.Number;
+                }
+                else
+                {
+                    equal = LuaNumber.Equal(left.LuaNumber, right.LuaNumber);
+                }
+
+                return StoreComparisonResult(equal, instructionPtr, OpCode.ToBool);
+            }
+
             // Raw identity is conclusive before __eq. Compare the referenced Lua payload, never
             // the LuaValue wrapper: LuaValue is an inline value and has no wrapper identity.
             if (right.HasSameReferenceIdentity(left))
             {
-                return CompleteComparison(true, instructionPtr);
+                return StoreComparisonResult(true, instructionPtr, OpCode.ToBool);
             }
 
-            if (leftType == rightType && leftType != DataType.Table)
+            if (leftType == rightType)
             {
-                if (
-                    leftType == DataType.Number
-                    || leftType == DataType.String
-                    || leftType == DataType.Boolean
-                    || leftType == DataType.Nil
-                    || leftType == DataType.Void
-                )
+                if (leftType == DataType.String)
                 {
-                    return CompleteComparison(
-                        right.Equals(left, _script.CompatibilityVersion),
-                        instructionPtr
+                    return StoreComparisonResult(
+                        left.String == right.String,
+                        instructionPtr,
+                        OpCode.ToBool
                     );
+                }
+
+                if (leftType == DataType.Boolean)
+                {
+                    return StoreComparisonResult(
+                        left.Boolean == right.Boolean,
+                        instructionPtr,
+                        OpCode.ToBool
+                    );
+                }
+
+                if (leftType == DataType.Nil)
+                {
+                    return StoreComparisonResult(true, instructionPtr, OpCode.ToBool);
                 }
             }
 
@@ -6475,21 +6910,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && rightType != DataType.UserData
             )
             {
-                return CompleteComparison(
+                return StoreComparisonResult(
                     (leftType == DataType.Nil && rightType == DataType.Void)
                         || (leftType == DataType.Void && rightType == DataType.Nil),
-                    instructionPtr
+                    instructionPtr,
+                    OpCode.ToBool
                 );
             }
 
             return ExecEqSlow(instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int CompleteComparison(bool result, int instructionPtr)
-        {
-            _valueStack.RemoveLastDeferred(2);
-            return PushComparisonResult(result, instructionPtr, OpCode.ToBool);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -6586,19 +7015,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-            if (
-                left.Type is not (DataType.Tuple or DataType.Void)
-                && right.Type is not (DataType.Tuple or DataType.Void)
-                && TryCompareBuiltInLessThan(
-                    in left,
-                    in right,
-                    _script.Options.IsFloatOnlyArithmetic,
-                    out bool less
-                )
-            )
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                _valueStack.RemoveLastDeferred(2);
-                return PushComparisonResult(less, instructionPtr, OpCode.ToBool);
+                bool less;
+                if (left.IsInteger && right.IsInteger)
+                {
+                    if (!_script.Options.IsFloatOnlyArithmetic)
+                    {
+                        less = left.IntegerPayload < right.IntegerPayload;
+                    }
+                    else
+                    {
+                        less = left.Number < right.Number;
+                    }
+                }
+                else if (left.IsFloat && right.IsFloat)
+                {
+                    less = left.Number < right.Number;
+                }
+                else if (_script.Options.IsFloatOnlyArithmetic)
+                {
+                    less = left.Number < right.Number;
+                }
+                else
+                {
+                    less = LuaNumber.LessThan(left.LuaNumber, right.LuaNumber);
+                }
+
+                return StoreComparisonResult(less, instructionPtr, OpCode.ToBool);
+            }
+
+            if (left.Type == DataType.String && right.Type == DataType.String)
+            {
+                return StoreComparisonResult(
+                    LuaStringOrdering.Compare(left.String, right.String) < 0,
+                    instructionPtr,
+                    OpCode.ToBool
+                );
             }
 
             return ExecLessSlow(instructionPtr);
@@ -6660,19 +7113,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-            if (
-                left.Type is not (DataType.Tuple or DataType.Void)
-                && right.Type is not (DataType.Tuple or DataType.Void)
-                && TryCompareBuiltInLessThanOrEqual(
-                    in left,
-                    in right,
-                    _script.Options.IsFloatOnlyArithmetic,
-                    out bool lessOrEqual
-                )
-            )
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                _valueStack.RemoveLastDeferred(2);
-                return PushComparisonResult(lessOrEqual, instructionPtr, OpCode.CNot);
+                bool lessOrEqual;
+                if (left.IsInteger && right.IsInteger)
+                {
+                    if (!_script.Options.IsFloatOnlyArithmetic)
+                    {
+                        lessOrEqual = left.IntegerPayload <= right.IntegerPayload;
+                    }
+                    else
+                    {
+                        lessOrEqual = left.Number <= right.Number;
+                    }
+                }
+                else if (left.IsFloat && right.IsFloat)
+                {
+                    lessOrEqual = left.Number <= right.Number;
+                }
+                else if (_script.Options.IsFloatOnlyArithmetic)
+                {
+                    lessOrEqual = left.Number <= right.Number;
+                }
+                else
+                {
+                    lessOrEqual = LuaNumber.LessThanOrEqual(left.LuaNumber, right.LuaNumber);
+                }
+
+                return StoreComparisonResult(lessOrEqual, instructionPtr, OpCode.CNot);
+            }
+
+            if (left.Type == DataType.String && right.Type == DataType.String)
+            {
+                return StoreComparisonResult(
+                    LuaStringOrdering.Compare(left.String, right.String) <= 0,
+                    instructionPtr,
+                    OpCode.CNot
+                );
             }
 
             return ExecLessEqSlow(instructionPtr);
@@ -6733,6 +7210,44 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Applies a built-in comparison result to the two operands still at the top of the
+        /// stack, optionally folding the compiler-emitted coercion instruction.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int StoreComparisonResult(bool result, int instructionPtr, OpCode coercion)
+        {
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+            )
+            {
+                InstructionStore code = _code;
+                if (
+                    (uint)instructionPtr < (uint)code.Count
+                    && code.GetExecutable(instructionPtr).OpCode == coercion
+                )
+                {
+                    _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+                    _valueStack.RemoveLastDeferred(1);
+                    return instructionPtr + 1;
+                }
+            }
+
+            if (coercion == OpCode.CNot)
+            {
+                // CNot pops the false marker and leaves the built-in result unnegated.
+                _valueStack.PeekReference(1) = LuaValue.False;
+                _valueStack.PeekReference(0) = LuaValue.NewBoolean(result);
+                return instructionPtr;
+            }
+
+            _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+            _valueStack.RemoveLastDeferred(1);
+            return instructionPtr;
+        }
+
+        /// <summary>
         /// Pushes the result of a comparison decided without a metamethod.
         /// </summary>
         /// <remarks>
@@ -6750,7 +7265,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int PushComparisonResult(bool result, int instructionPtr, OpCode coercion)
         {
-            if (_debug.DebuggerAttached == null)
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+            )
             {
                 InstructionStore code = _code;
                 if (

@@ -502,6 +502,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
 
                 if (_exp2 != null)
                 {
+                    if (TryGetFusedNumericLiteral(out LuaValue literal))
+                    {
+                        bc.EmitBinaryLiteral(OperatorToOpCode(_operator), literal);
+                        if (_operator == Operator.NotEqual)
+                        {
+                            bc.EmitOperator(OpCode.Not);
+                        }
+
+                        return;
+                    }
+
                     _exp2.Compile(bc);
                 }
 
@@ -517,6 +528,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
             {
                 bc.EmitOperator(OpCode.Not);
             }
+        }
+
+        private bool TryGetFusedNumericLiteral(out LuaValue literal)
+        {
+            literal = default;
+
+            if (
+                _operator
+                is Operator.Or
+                    or Operator.And
+                    or Operator.StrConcat
+                    or Operator.Greater
+                    or Operator.GreaterOrEqual
+                    or Operator.BitAnd
+                    or Operator.BitOr
+                    or Operator.BitXor
+                    or Operator.ShiftLeft
+                    or Operator.ShiftRight
+            )
+            {
+                return false;
+            }
+
+            if (UnwrapAdjustments(_exp1) is LiteralExpression)
+            {
+                return false;
+            }
+
+            if (_exp2 is LiteralExpression right && right.Value.Type == DataType.Number)
+            {
+                literal = right.Value;
+                return true;
+            }
+
+            return false;
         }
 
         private static bool CanReverseComparisonLoads(Expression left, Expression right)

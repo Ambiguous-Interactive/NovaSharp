@@ -430,6 +430,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         }
 
                         break;
+                    case OpCode.AddLiteral:
+                    case OpCode.SubLiteral:
+                    case OpCode.MulLiteral:
+                    case OpCode.DivLiteral:
+                    case OpCode.ModLiteral:
+                    case OpCode.FloorDivLiteral:
+                    case OpCode.PowerLiteral:
+                    case OpCode.EqLiteral:
+                    case OpCode.LessLiteral:
+                    case OpCode.LessEqLiteral:
+                        if (!pending[i]._hasValue)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: fused literal operator requires a value"
+                            );
+                        }
+
+                        break;
                     case OpCode.Local:
                     case OpCode.StoreLcl:
                     case OpCode.ForLoop:
