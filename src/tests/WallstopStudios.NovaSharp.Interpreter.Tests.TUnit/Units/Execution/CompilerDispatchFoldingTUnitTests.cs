@@ -2103,6 +2103,110 @@ return add(2, 3)"
                 .ConfigureAwait(false);
         }
 
+        [Test]
+        [AllLuaVersions]
+        public async Task LiteralOperatorFoldingPreservesSemantics(LuaCompatibilityVersion version)
+        {
+            const string expected = "ok";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task NumericLiteralOperatorsCompileToFusedOpcodes(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.LoadString(
+                @"local x = 10
+return x + 2, x - 2, x * 2, x / 2, x % 3, x ^ 2, x < 2, x <= 2, x == 2, x ~= 2"
+            );
+            InstructionStore code = script.GetByteCodeForTests().Code;
+            OpCode[] expected =
+            {
+                OpCode.AddLiteral,
+                OpCode.SubLiteral,
+                OpCode.MulLiteral,
+                OpCode.DivLiteral,
+                OpCode.ModLiteral,
+                OpCode.PowerLiteral,
+                OpCode.LessLiteral,
+                OpCode.LessEqLiteral,
+                OpCode.EqLiteral,
+            };
+            foreach (OpCode opCode in expected)
+            {
+                bool found = false;
+                for (int index = 0; index < code.Count; index++)
+                {
+                    if (code[index].OpCode == opCode)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+
+                await Assert
+                    .That(found)
+                    .IsTrue()
+                    .Because($"{opCode} should be emitted for a numeric literal operand")
+                    .ConfigureAwait(false);
+            }
+
+            if (version >= LuaCompatibilityVersion.Lua53)
+            {
+                Script floorScript = new(version, CoreModulePresets.Complete);
+                floorScript.LoadString("local x = 10\nreturn x // 2");
+                InstructionStore floorCode = floorScript.GetByteCodeForTests().Code;
+                bool foundFloorDiv = false;
+                for (int index = 0; index < floorCode.Count; index++)
+                {
+                    if (floorCode[index].OpCode == OpCode.FloorDivLiteral)
+                    {
+                        foundFloorDiv = true;
+                        break;
+                    }
+                }
+
+                await Assert.That(foundFloorDiv).IsTrue().ConfigureAwait(false);
+            }
+        }
+
         private sealed class SteppingDebugger : IDebugger
         {
             public HashSet<int> Visited { get; } = new();

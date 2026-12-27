@@ -106,25 +106,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             LuaValue arg = args.AsType(0, funcName, DataType.Number, false);
-            return LuaValue.NewNumber(func(arg.Number));
+            return LuaValue.NewFloat(func(arg.Number));
         }
 
         private static LuaValue Exec2(
-            in CallbackArgumentsView args,
-            string funcName,
-            Func<double, double, double> func
-        )
-        {
-            LuaValue arg = args.AsType(0, funcName, DataType.Number, false);
-            LuaValue arg2 = args.AsType(1, funcName, DataType.Number, false);
-            return LuaValue.NewNumber(func(arg.Number, arg2.Number));
-        }
-
-        /// <summary>
-        /// Two-argument executor that always returns a float result.
-        /// Used for operations like exponentiation that always produce floats per Lua spec.
-        /// </summary>
-        private static LuaValue Exec2Float(
             in CallbackArgumentsView args,
             string funcName,
             Func<double, double, double> func
@@ -145,7 +130,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue arg = args.AsType(0, funcName, DataType.Number, false);
             LuaValue arg2 = args.AsType(1, funcName, DataType.Number, true);
 
-            return LuaValue.NewNumber(func(arg.Number, arg2.IsNil ? defVal : arg2.Number));
+            return LuaValue.NewFloat(func(arg.Number, arg2.IsNil ? defVal : arg2.Number));
         }
 
         /// <summary>
@@ -331,7 +316,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return LuaValue.NewInteger(n);
             }
 
-            return LuaValue.NewNumber(Math.Abs(arg.Number));
+            return LuaValue.NewFloat(Math.Abs(arg.Number));
         }
 
         /// <summary>
@@ -566,19 +551,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue arg1 = args.AsType(0, "fmod", DataType.Number, false);
             LuaValue arg2 = args.AsType(1, "fmod", DataType.Number, false);
 
-            double divisor = arg2.Number;
-
             // Lua 5.3+ throws error when divisor is zero
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 executionContext.Script.CompatibilityVersion
             );
-            if (version >= LuaCompatibilityVersion.Lua53 && divisor == 0.0)
+            if (version >= LuaCompatibilityVersion.Lua53)
             {
-                throw new ScriptRuntimeException("bad argument #2 to 'fmod' (zero)");
+                if (arg1.IsInteger && arg2.IsInteger)
+                {
+                    long integerDivisor = arg2.IntegerPayload;
+                    if (integerDivisor == 0)
+                    {
+                        throw new ScriptRuntimeException("bad argument #2 to 'fmod' (zero)");
+                    }
+
+                    if (integerDivisor == -1)
+                    {
+                        return LuaValue.NewInteger(0);
+                    }
+
+                    return LuaValue.NewInteger(arg1.IntegerPayload % integerDivisor);
+                }
+
+                double divisor = arg2.Number;
+                if (divisor == 0.0)
+                {
+                    throw new ScriptRuntimeException("bad argument #2 to 'fmod' (zero)");
+                }
+
+                return LuaValue.NewFloat(arg1.Number % divisor);
             }
 
-            // Use % operator (C's fmod) - sign matches dividend, truncates toward zero
-            return LuaValue.NewNumber(arg1.Number % divisor);
+            // Use % operator (C's fmod) - sign matches dividend, truncates toward zero.
+            return LuaValue.NewFloat(arg1.Number % arg2.Number);
         }
 
         /// <summary>
@@ -711,17 +716,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             if (version <= LuaCompatibilityVersion.Lua51)
             {
-                return LuaValue.NewNumber(Math.Log(arg.Number));
+                return LuaValue.NewFloat(Math.Log(arg.Number));
             }
 
             // Lua 5.2+: optional base parameter (default: e for natural log)
             LuaValue baseArg = args.AsType(1, "log", DataType.Number, true);
             if (baseArg.IsNil)
             {
-                return LuaValue.NewNumber(Math.Log(arg.Number));
+                return LuaValue.NewFloat(Math.Log(arg.Number));
             }
 
-            return LuaValue.NewNumber(Math.Log(arg.Number, baseArg.Number));
+            return LuaValue.NewFloat(Math.Log(arg.Number, baseArg.Number));
         }
 
         /// <summary>
@@ -873,7 +878,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private static LuaValue Pow(in CallbackArgumentsView args)
         {
             // Exponentiation always returns float per Lua spec (§3.4.1)
-            return Exec2Float(args, "pow", PowOp);
+            return Exec2(args, "pow", PowOp);
         }
 
         /// <summary>
@@ -941,7 +946,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             // No arguments: return float in [0, 1)
             if (m.IsNil && n.IsNil)
             {
-                return LuaValue.NewNumber(r.NextDouble());
+                return LuaValue.NewFloat(r.NextDouble());
             }
 
             // One argument
@@ -1000,7 +1005,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 {
                     if (effectiveVersion >= LuaCompatibilityVersion.Lua54)
                     {
-                        return LuaValue.NewNumber(r.NextInt64());
+                        return LuaValue.NewInteger(r.NextInt64());
                     }
 
                     throw new ScriptRuntimeException(
@@ -1024,10 +1029,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 if (effectiveVersion < LuaCompatibilityVersion.Lua53 && mVal < 1)
                 {
                     // Return a garbage result similar to what reference Lua would produce
-                    return LuaValue.NewNumber(r.NextLong(mVal, 1));
+                    return LuaValue.NewInteger(r.NextLong(mVal, 1));
                 }
 
-                return LuaValue.NewNumber(r.NextLong(1, mVal));
+                return LuaValue.NewInteger(r.NextLong(1, mVal));
             }
 
             // Two arguments: math.random(m, n) returns integer in [m, n]
@@ -1087,10 +1092,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 // Return a garbage result similar to what reference Lua would produce
                 // when the interval arithmetic overflows.
-                return LuaValue.NewNumber(r.NextLong(nValue, mValue));
+                return LuaValue.NewInteger(r.NextLong(nValue, mValue));
             }
 
-            return LuaValue.NewNumber(r.NextLong(mValue, nValue));
+            return LuaValue.NewInteger(r.NextLong(mValue, nValue));
         }
 
         /// <summary>
@@ -1206,8 +1211,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             // Return the two seed components (Lua 5.4 behavior)
             return LuaValue.NewTuple(
-                LuaValue.NewNumber(result.seedX),
-                LuaValue.NewNumber(result.seedY)
+                LuaValue.NewInteger(result.seedX),
+                LuaValue.NewInteger(result.seedY)
             );
         }
 

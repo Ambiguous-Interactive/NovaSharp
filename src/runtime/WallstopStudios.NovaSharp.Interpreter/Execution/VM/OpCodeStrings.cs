@@ -149,6 +149,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "FloorDiv",
             // Index 67: ForPrep (66)
             "ForPrep",
+            // Index 68: AddLiteral (67)
+            "AddLiteral",
+            // Index 69: SubLiteral (68)
+            "SubLiteral",
+            // Index 70: MulLiteral (69)
+            "MulLiteral",
+            // Index 71: DivLiteral (70)
+            "DivLiteral",
+            // Index 72: ModLiteral (71)
+            "ModLiteral",
+            // Index 73: FloorDivLiteral (72)
+            "FloorDivLiteral",
+            // Index 74: PowerLiteral (73)
+            "PowerLiteral",
+            // Index 75: EqLiteral (74)
+            "EqLiteral",
+            // Index 76: LessLiteral (75)
+            "LessLiteral",
+            // Index 77: LessEqLiteral (76)
+            "LessEqLiteral",
         };
 
         private static readonly string[] UpperNames =
@@ -289,6 +309,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "FLOORDIV",
             // Index 67: ForPrep (66)
             "FORPREP",
+            // Index 68: AddLiteral (67)
+            "ADDLITERAL",
+            // Index 69: SubLiteral (68)
+            "SUBLITERAL",
+            // Index 70: MulLiteral (69)
+            "MULLITERAL",
+            // Index 71: DivLiteral (70)
+            "DIVLITERAL",
+            // Index 72: ModLiteral (71)
+            "MODLITERAL",
+            // Index 73: FloorDivLiteral (72)
+            "FLOORDIVLITERAL",
+            // Index 74: PowerLiteral (73)
+            "POWERLITERAL",
+            // Index 75: EqLiteral (74)
+            "EQLITERAL",
+            // Index 76: LessLiteral (75)
+            "LESSLITERAL",
+            // Index 77: LessEqLiteral (76)
+            "LESSEQLITERAL",
         };
 
         /// <summary>

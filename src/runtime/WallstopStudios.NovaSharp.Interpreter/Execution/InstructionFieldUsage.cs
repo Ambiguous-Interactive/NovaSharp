@@ -71,6 +71,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                 case OpCode.ShiftRight:
                 case OpCode.FloorDiv:
                     return default;
+                case OpCode.AddLiteral:
+                case OpCode.SubLiteral:
+                case OpCode.MulLiteral:
+                case OpCode.DivLiteral:
+                case OpCode.ModLiteral:
+                case OpCode.FloorDivLiteral:
+                case OpCode.PowerLiteral:
+                case OpCode.EqLiteral:
+                case OpCode.LessLiteral:
+                case OpCode.LessEqLiteral:
+                    return InstructionFieldUsage.Value;
                 case OpCode.TblInitN:
                     return InstructionFieldUsage.NumVal;
                 case OpCode.Pop:
