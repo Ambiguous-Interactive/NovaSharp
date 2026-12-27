@@ -1992,6 +1992,117 @@ return add(2, 3)"
             await Assert.That(voidFirstTuple.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
         }
 
+        [Test]
+        [AllLuaVersions]
+        public async Task TwoArgumentEntryAndHostCallsMatchAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            const string expected =
+                "zero=nil:nil;one=1:nil;two=1:2;nil=nil:2;extra=1:2;tuple=1:4;"
+                + "tupleFirst=4:2;voidFirst=nil:2;vararg=a:b:2;varargTuple=a:4:2;"
+                + "method=13;methodMissing=13;recursive=15;"
+                + "coro=true:7:12|true:done:4";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+
+            using LuaEngine engine = LuaEngine.Create(
+                new LuaEngineOptions
+                {
+                    Version = LuaVersionData.ToFacadeVersion(version),
+                    EnableScriptCaching = false,
+                }
+            );
+            LuaFunction pair = engine
+                .Compile("return function(a, b) " + "return tostring(a) .. ':' .. tostring(b) end")
+                .Run()
+                .AsFunction();
+            LuaValue one = LuaValue.FromInteger(1);
+            LuaValue two = LuaValue.FromInteger(2);
+
+            await Assert
+                .That(pair.Call(LuaValue.FromInteger(1), LuaValue.FromInteger(2)).String)
+                .IsEqualTo("1:2")
+                .ConfigureAwait(false);
+            await Assert.That(pair.Call(one).String).IsEqualTo("1:nil").ConfigureAwait(false);
+            await Assert.That(pair.Call().String).IsEqualTo("nil:nil").ConfigureAwait(false);
+            await Assert
+                .That(pair.Call(new[] { one, two }).String)
+                .IsEqualTo("1:2")
+                .ConfigureAwait(false);
+
+            Script host = new(version, CoreModulePresets.Complete);
+            LuaValue hostPair = host.LoadFunction(
+                "function(a, b) return tostring(a) .. ':' .. tostring(b) end",
+                funcFriendlyName: "host_pair"
+            );
+            await Assert
+                .That(host.CallValues(hostPair, one, two).String)
+                .IsEqualTo("1:2")
+                .ConfigureAwait(false);
+            await Assert
+                .That(host.CallValues(hostPair, one, LuaValue.Void).String)
+                .IsEqualTo("1:nil")
+                .ConfigureAwait(false);
+            await Assert
+                .That(host.CallValues(hostPair, LuaValue.Void, two).String)
+                .IsEqualTo("nil:2")
+                .ConfigureAwait(false);
+            await Assert
+                .That(
+                    host.CallValues(
+                        hostPair,
+                        one,
+                        LuaValue.NewTuple(two, LuaValue.FromInteger(3))
+                    ).String
+                )
+                .IsEqualTo("1:2")
+                .ConfigureAwait(false);
+            await Assert
+                .That(
+                    host.CallValues(
+                        hostPair,
+                        LuaValue.NewTuple(one, LuaValue.FromInteger(9)),
+                        two
+                    ).String
+                )
+                .IsEqualTo("1:2")
+                .ConfigureAwait(false);
+        }
+
         private sealed class SteppingDebugger : IDebugger
         {
             public HashSet<int> Visited { get; } = new();
