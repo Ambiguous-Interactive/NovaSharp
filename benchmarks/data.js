@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798342499154,
+  "lastUpdate": 1798356354752,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -17662,6 +17662,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 108.32,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "28ff2dc47ba2454b73ac5cc7c34039362939ddd9",
+          "message": "perf: lazily materialize coroutine processors and frame caches (#508)\n\n## Summary\n\n- Lazily materialize coroutine processors and VM stacks on first use,\ndefer the entry closure off the value stack until first resume, and keep\nspare call-frame storage allocated with the newly materialized processor\n(never inside the VM call/return path). `CoroutineCreate` drops from 888\nto 144 B/op (−83.8%) while `CoroutineResume` stays at 0 B/op and\ncreate-plus-first-resume total allocation is unchanged.\n- Preserve lifecycle behavior across state queries,\nclose/close-not-started, resume/yield, recycle, `coroutine.wrap`,\nauto-yield, debugger, and concurrent first-entry hosts. Review hardening\npublishes processors with `Volatile.Read`/`Interlocked.CompareExchange`,\npreserves the creating parent processor, releases deferred entry\nclosures on failed first resume/close/recycle, reports deferred\nmemory-statistics overhead separately from the conservative sandbox\ncharge, and guards CLR-callback diagnostics with consistent\n`InvalidOperationException`s.\n- No Lua-visible behavior, bytecode format, public facade API, or\nfour-DLL Unity runtime payload changes.\n- Add the all-version fixture\n`CoroutineLifecycleTUnitTests/DeferredMaterializationPreservesLifecycle.lua`\nand C# coverage across plain, sandbox-instrumented, and\nstepping-debugger dispatch modes, plus deterministic\nfailed-resume/recycle closure-release and callback-diagnostic\nregressions.\n- Tighten the coroutine creation allocation gates to 256 B/op and update\n`docs/quality/allocation-gates.md`, `PLAN.md`, and session 334 progress\nevidence.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh --no-build` — 16,402 passed, 0 failed, 0\nskipped.\n- Focused suites: `CoroutineLifecycle` (134, including\n`DeferredMaterializationPreservesLifecycle` × 5 versions,\n`FailedFirstResumeReleasesDeferredEntryClosure`,\n`RecycleReleasesDeferredEntryClosure`,\n`CallbackCoroutineDiagnosticAccessUsesInvalidOperation`),\n`ProcessorCoreLifecycle` (49), `AllocationBaseline` (8),\n`VmStackCeiling` (35), and\n`CoroutineCreationDoesNotPreallocateValueStorage` (1) — all passed.\n- Full Lua fixture comparisons (2,639 fixtures per version), final code:\n- Lua 5.1 — 1,162 match / 0 mismatch / 170 both-error; enforced ratchet\npassed.\n  - Lua 5.2 — 961 / 0 / 131; enforced ratchet passed.\n  - Lua 5.3 — 1,152 / 0 / 245; enforced ratchet passed.\n- Lua 5.4 (local 5.4.4 vs CI 5.4.7) — 1,282 match / 2 known devcontainer\nreference artifacts\n(`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`,\n`ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`)\n/ 255 both-error; ratchet passed, monitor mode passed.\n  - Lua 5.5 — 1,336 / 0 / 267; enforced ratchet passed.\n  - New fixture matched reference Lua 5.1–5.5 directly.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,079\nsnippets, no generated manifest diff.\n- `bash scripts/packaging/build-unity-package.sh` — passed; four-DLL\nruntime payload unchanged.\n- `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean (9\nallowlisted patterns).\n- Deterministic callgrind gates (`artifacts/instruction-deltas-s334.md`,\nbaseline `6daa2fb9`, four baseline runs + one candidate profile per\nscenario, equal outputs): `ExecIncr` +0.000% quiet (+0.036% total),\n`OneResultCall` +0.000% (+0.014%), `CoroutineResume` +0.196% (+0.216%),\n`TableGetSet` +0.000% (+0.013%); all gates passed.\n- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown\nlinks, documentation/naming/spelling audits, fixture catalog, branding,\nnamespace alignment, tooling consistency, PLAN hygiene, VM hot-path\nallocation lint, suppression/test lint, LLM skill index, Liquid checks).\n- Unity Mono/IL2CPP execution measurements remain blocked on #294 (no\nUnity runner or license here); no synchronous re-entry stack behavior\nchanged in this slice.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` — Release solution build, 0\nwarnings, 0 errors.\n- Additional analyzer/build/test commands: `bash\n./scripts/dev/pre-commit.sh`, `./scripts/test/quick.sh --no-build`,\n`bash scripts/packaging/build-unity-package.sh`, and `python3\nscripts/lint/check-vm-hotpath-allocations.py` all passed.\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/quality/allocation-gates.md`) and\nsession 334 progress/PLAN entries.\n- [x] Updated `scripts/README.md` and subfolder READMEs — N/A, no helper\nscripts added or modified.\n- [x] Listed exact local verification commands and results above.\n- [x] PR CI is green, or any failing/pending check is named with current\ndiagnosis — pending on the review-hardening commit; will confirm before\nmerge.\n- [x] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran — first-commit CI was green and Lua comparisons\nclean; final commit pending.\n\nRefs #108 and #445.",
+          "timestamp": "2026-12-26T23:20:19-08:00",
+          "tree_id": "7ed997b957f2bba3b5f723ccf882aa6ad3e6bbfc",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/28ff2dc47ba2454b73ac5cc7c34039362939ddd9"
+        },
+        "date": 1798356354340,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 97.615,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 106.031,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 107.822,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 115.446,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 126.69,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 124.372,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 165.637,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 145.049,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 145.273,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 149.835,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 161.478,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 156.987,
             "unit": "ns",
             "extra": ""
           }
