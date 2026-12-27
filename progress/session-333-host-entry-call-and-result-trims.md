@@ -52,7 +52,8 @@ changed.
   and C# test `HostEntryAndResultWrappingMatchAcrossDispatchModes` covering
   0–3 argument calls, tail calls, varargs, empty/multi-return rows, coroutine
   yield/resume values, `pcall` errors, direct facade `LuaFunction.Call` and
-  `LuaEngine.Call` overloads, span calls, and failure wrapping across plain,
+  `LuaEngine.Call` overloads, span calls, no-value/multi-return scalarization,
+  `Void`-first tuple normalization, and failure wrapping across plain,
   sandbox-instrumented, and stepping-debugger dispatch modes.
 
 ## Rejected probes

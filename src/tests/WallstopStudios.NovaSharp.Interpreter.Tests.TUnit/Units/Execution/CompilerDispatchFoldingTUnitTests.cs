@@ -1967,6 +1967,29 @@ return add(2, 3)"
 
             await Assert.That(yielded.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
             await Assert.That(finished.AsInteger()).IsEqualTo(10).ConfigureAwait(false);
+
+            LuaFunction noValue = engine.Compile("return function() end").Run().AsFunction();
+            LuaFunction multiValue = engine
+                .Compile("return function() return 'first', 2, 3 end")
+                .Run()
+                .AsFunction();
+            await Assert.That(noValue.Call().Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
+            await Assert
+                .That(engine.Call(noValue).Type)
+                .IsEqualTo(DataType.Nil)
+                .ConfigureAwait(false);
+            await Assert.That(multiValue.Call().String).IsEqualTo("first").ConfigureAwait(false);
+            await Assert
+                .That(engine.Call(multiValue).String)
+                .IsEqualTo("first")
+                .ConfigureAwait(false);
+
+            Script wrappingScript = new(version, CoreModulePresets.Complete);
+            LuaValue voidFirstTuple = LuaValue.WrapResult(
+                wrappingScript,
+                LuaValue.NewTuple(LuaValue.Void, LuaValue.FromInteger(1))
+            );
+            await Assert.That(voidFirstTuple.Type).IsEqualTo(DataType.Nil).ConfigureAwait(false);
         }
 
         private sealed class SteppingDebugger : IDebugger

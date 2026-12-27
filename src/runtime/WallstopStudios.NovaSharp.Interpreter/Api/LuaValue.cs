@@ -2120,6 +2120,11 @@ namespace NovaSharp
             }
 
             LuaValue scalar = value.ToScalar();
+            if (scalar.Type == DataType.Void)
+            {
+                return Nil;
+            }
+
             return Wrap(script, in scalar);
         }
 
