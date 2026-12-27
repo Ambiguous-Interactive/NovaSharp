@@ -1,15 +1,20 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading.Tasks;
     using global::NovaSharp;
     using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Debugging;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     internal sealed class CoroutineLifecycleTUnitTests
@@ -483,9 +488,151 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DeferredMaterializationPreservesLifecycle(LuaCompatibilityVersion version)
+        {
+            const string expected =
+                "neverStatus=suspended|once=true:42|yield=true:10:true:10|"
+                + "wrap=wrapped-1:wrapped-2|dead=false:dead";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CoroutineLifecycleTUnitTests>();
+
+            Script plain = CreateScript(version);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = CreateScript(version);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = CreateScript(version);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new CoroutineSteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task FailedFirstResumeReleasesDeferredEntryClosure()
+        {
+            ScriptOptions options = new()
+            {
+                MaxVmValueStackSize = 64,
+                CompatibilityVersion = LuaCompatibilityVersion.Lua54,
+            };
+            Script script = new(CoreModulePresets.Complete, options);
+            LuaValue function = script.LoadFunction(
+                "function() return 1 end",
+                funcFriendlyName: "entry"
+            );
+            LuaValue coroutineValue = script.CreateCoroutineValue(function);
+            Processor processor = coroutineValue.Coroutine.GetProcessorForTests();
+            LuaValue[] overflowingArgs = new LuaValue[128];
+
+            Assert.Throws<ScriptRuntimeException>(() =>
+                coroutineValue.Coroutine.Resume(overflowingArgs)
+            );
+
+            await Assert
+                .That(coroutineValue.Coroutine.State)
+                .IsEqualTo(CoroutineState.Dead)
+                .ConfigureAwait(false);
+            await Assert.That(processor.InitialClosureForTests).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task RecycleReleasesDeferredEntryClosure()
+        {
+            Script script = CreateScript(LuaCompatibilityVersion.Lua54);
+            LuaValue coroutineValue = script.CreateCoroutineValue(
+                script.LoadFunction("function() return 1 end", funcFriendlyName: "entry")
+            );
+            Processor processor = coroutineValue.Coroutine.GetProcessorForTests();
+            coroutineValue.Coroutine.ForceStateForTests(CoroutineState.Dead);
+
+            await Assert.That(processor.InitialClosureForTests).IsNotNull().ConfigureAwait(false);
+
+            LuaValue recycled = script.RecycleCoroutine(
+                coroutineValue.Coroutine,
+                script.LoadFunction("function() return 1 end", funcFriendlyName: "replacement")
+            );
+
+            await Assert
+                .That(recycled.Coroutine.State)
+                .IsEqualTo(CoroutineState.NotStarted)
+                .ConfigureAwait(false);
+            await Assert.That(processor.InitialClosureForTests).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task CallbackCoroutineDiagnosticAccessUsesInvalidOperation()
+        {
+            Script script = CreateScript(LuaCompatibilityVersion.Lua54);
+            LuaValue callbackCoroutine = script.CreateCoroutineValue(
+                LuaValue.NewCallback((_, _) => LuaValue.Nil, "callback")
+            );
+
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                _ = callbackCoroutine.Coroutine.AutoYieldCounter;
+            });
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                _ = callbackCoroutine.Coroutine.GetStackTrace(0);
+            });
+            await Task.CompletedTask.ConfigureAwait(false);
+        }
+
         private static Script CreateScript(LuaCompatibilityVersion version)
         {
             return new Script(version, CoreModulePresets.Complete);
+        }
+
+        private sealed class CoroutineSteppingDebugger : IDebugger
+        {
+            public void SetSourceCode(SourceCode sourceCode) { }
+
+            public void SetByteCode(string[] byteCode) { }
+
+            public DebuggerCaps GetDebuggerCaps() => DebuggerCaps.CanDebugByteCode;
+
+            public void SetDebugService(DebugService debugService) { }
+
+            public bool IsPauseRequested() => true;
+
+            public DebuggerAction GetAction(int instructionPointer, SourceRef sourceRef) =>
+                new() { Action = DebuggerAction.ActionType.ByteCodeStepIn };
+
+            public void SignalExecutionEnded() { }
+
+            public void Update(WatchType watchType, IEnumerable<WatchItem> watchItems) { }
+
+            public IReadOnlyList<DynamicExpression> GetWatchItems() =>
+                Array.Empty<DynamicExpression>();
+
+            public bool SignalRuntimeException(ScriptRuntimeException ex) => false;
+
+            public void RefreshBreakpoints(IEnumerable<SourceRef> refs) { }
         }
     }
 }

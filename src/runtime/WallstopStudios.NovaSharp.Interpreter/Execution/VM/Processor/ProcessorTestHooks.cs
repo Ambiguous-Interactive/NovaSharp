@@ -21,6 +21,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Exposes the deferred entry closure for lifecycle assertions.
+        /// </summary>
+        internal Closure InitialClosureForTests
+        {
+            get { return _initialClosure; }
+        }
+
+        /// <summary>
         /// Exposes the value stack for assertions.
         /// </summary>
         internal FastStack<LuaValue> GetValueStackForTests()

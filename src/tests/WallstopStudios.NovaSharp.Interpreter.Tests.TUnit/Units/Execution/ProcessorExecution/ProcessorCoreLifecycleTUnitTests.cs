@@ -347,14 +347,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
                 .IsTrue();
             await Assert.That(coroutineProcessor.State).IsEqualTo(CoroutineState.NotStarted);
 
-            // A fresh coroutine only holds its entry closure; the value stack grows on demand
-            // instead of reserving the old 512-slot seed.
+            // A fresh coroutine stores its entry closure outside the stacks, so both stay empty
+            // and allocate no backing storage with the old 512-slot seed gone.
             FastStack<LuaValue> valueStack = coroutineProcessor.GetValueStackForTests();
-            await Assert.That(valueStack.Count).IsEqualTo(1);
-            await Assert.That(valueStack.Capacity).IsLessThan(64);
-            await Assert
-                .That(coroutineProcessor.GetExecutionStackForTests().Capacity)
-                .IsLessThan(64);
+            await Assert.That(valueStack.Count).IsEqualTo(0);
+            await Assert.That(valueStack.Capacity).IsEqualTo(0);
+            await Assert.That(coroutineProcessor.GetExecutionStackForTests().Capacity).IsEqualTo(0);
         }
 
         [global::TUnit.Core.Test]

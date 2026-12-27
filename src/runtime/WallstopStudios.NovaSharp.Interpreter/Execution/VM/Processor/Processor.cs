@@ -75,6 +75,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private readonly Script _script;
         private readonly Processor _parent;
         private CoroutineState _state;
+
+        // Kept off the value stack until the first resume so never-started coroutines own no
+        // value-storage array.
+        private Closure _initialClosure;
         private bool _canYield = true;
         private bool _resumeYieldWithSingleResult;
         private bool _discardResumeResult;

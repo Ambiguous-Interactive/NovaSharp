@@ -40,15 +40,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>A coroutine handle.</returns>
         public LuaValue CreateCoroutine(Closure closure)
         {
-            // create a processor instance
+            return LuaValue.NewCoroutine(new Coroutine(this, closure));
+        }
+
+        /// <summary>
+        /// Creates the execution processor for a lazily materialized coroutine.
+        /// </summary>
+        internal Processor CreateCoroutineProcessor(Closure closure)
+        {
             Processor p = new(this);
-
-            // Put the closure as first value on the stack, for future reference
-            // Use FromClosure to avoid allocation when the closure already has a cached LuaValue
-            p._valueStack.Push(LuaValue.FromClosure(closure));
-
-            // Return the coroutine handle
-            return LuaValue.NewCoroutine(new Coroutine(p));
+            p._initialClosure = closure;
+            return p;
         }
 
         /// <summary>
@@ -67,6 +69,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 // Clear the used parts of the stacks to prep for reuse
+                _initialClosure = null;
                 _valueStack.ClearUsed();
                 _executionStack.ClearUsed();
                 ClearBorrowedTupleBuffers();
@@ -77,9 +80,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // Create a new processor instance, recycling this one
                 Processor p = new(mainProcessor, this);
 
-                // Put the closure as first value on the stack, for future reference
-                // Use FromClosure to avoid allocation when the closure already has a cached LuaValue
-                p._valueStack.Push(LuaValue.FromClosure(closure));
+                // Keep the entry closure until the first resume. Deferring the value-stack slot until
+                // then lets a created-but-never-resumed coroutine hold no value storage.
+                p._initialClosure = closure;
 
                 // Return the coroutine handle
                 return LuaValue.NewCoroutine(new Coroutine(p));
@@ -436,6 +439,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return LuaValue.NewTuple(copiedValues);
         }
 
+        private int PushNotStartedStackFrame(ReadOnlySpan<LuaValue> args)
+        {
+            int valueStackBaseline = _valueStack.Count;
+            try
+            {
+                _valueStack.Push(LuaValue.FromClosure(_initialClosure));
+                return PushClrToScriptStackFrame(CallStackItemFlagsPresets.ResumeEntryPoint, args);
+            }
+            catch (ScriptRuntimeException)
+            {
+                _valueStack.CropAtCount(valueStackBaseline);
+                _valueStack.ClearDeadRange();
+                throw;
+            }
+            finally
+            {
+                // Successful setup keeps the closure in the attached frame; failed setup marks
+                // the coroutine dead, so either way this deferred field must release it.
+                _initialClosure = null;
+            }
+        }
+
         private LuaValue ResumeCoroutineCore(ReadOnlySpan<LuaValue> args, LuaValue[] tupleBacking)
         {
             EnterSynchronousEntry();
@@ -463,10 +488,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (_state == CoroutineState.NotStarted)
                 {
-                    entrypoint = PushClrToScriptStackFrame(
-                        CallStackItemFlagsPresets.ResumeEntryPoint,
-                        args
-                    );
+                    entrypoint = PushNotStartedStackFrame(args);
                 }
                 else if (_state == CoroutineState.Suspended)
                 {
@@ -763,6 +785,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (_state == CoroutineState.Dead)
                 {
+                    _initialClosure = null;
                     if (_lastCloseFailed && _executionStack.Count > 0)
                     {
                         return CloseDeferredCoroutineFrames();
@@ -774,6 +797,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (_state == CoroutineState.NotStarted)
                 {
                     _state = CoroutineState.Dead;
+                    _initialClosure = null;
                     _lastCloseError = LuaValue.Nil;
                     _lastCloseFailed = false;
                     return LuaValue.True;

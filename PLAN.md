@@ -28,7 +28,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    io, interop, PGO-safe hot-handler, coroutine-resume, startup presizing, context-identity sharding,
    script-call entry stack, dispatch-fetch bounds, local/loop frame-cache, re-entry frame-local,
    generic call-dispatch, library callback, value-reference, re-entry frame, remaining CoreLib
-   argument-view registration, retired legacy callback shim cleanup, by-reference execution-context callback contract, dispatch/format frame trims, packed callback argument views, by-reference fixed-arity callback contexts, library boundary callback frame trims, argument-carrier/table-sequence stack frames, shared plain-dispatch return/yield/boolean frame trims, and host-entry call/result/synchronous-entry boundary trims (`progress/`).
+   argument-view registration, retired legacy callback shim cleanup, by-reference execution-context callback contract, dispatch/format frame trims, packed callback argument views, by-reference fixed-arity callback contexts, library boundary callback frame trims, argument-carrier/table-sequence stack frames, shared plain-dispatch return/yield/boolean frame trims, host-entry call/result/synchronous-entry boundary trims, and lazy coroutine processor/frame-cache materialization (`progress/`).
    Next: complete Unity Mono/IL2CPP re-entry stack measurements ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445))
    and close the remaining call-frame, script-construction, and coroutine lifecycle gates in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
