@@ -34,8 +34,9 @@ dependency changed.
   `Processor` stores `_initialClosure` instead of pushing it into
   `_valueStack` during creation, so a never-resumed coroutine owns no
   value-storage array. `PushNotStartedStackFrame` pushes the closure and builds
-  the entry frame on first resume, rolling the value stack back if setup throws;
-  `CloseCoroutine` clears the closure for a never-started close.
+  the entry frame on first resume, rolling the value stack back and releasing
+  the closure if setup throws; `CloseCoroutine` and `RecycleCoroutine` release
+  the closure on their dead/never-started paths.
 - **Spare call frames allocate on the first returned frame.** Processors no
   longer allocate the 32-slot `CallStackItem[]` in their constructors or recycle
   constructors. `ReturnCallFrame` reports the first returning frame through a
@@ -60,7 +61,7 @@ Lua 5.4, Release):
 
 | Scenario | Before (`6daa2fb9`) | After | Delta |
 | --- | ---: | ---: | ---: |
-| `CoroutineCreate` | 888 B/op | **136 B/op** | **−84.7%** |
+| `CoroutineCreate` | 888 B/op | **144 B/op** | **−83.8%** |
 | `CoroutineResume` | 0 B/op | 0 B/op | unchanged |
 | `CoroutineResumeMultiValue` | 96 B/op | 96 B/op | unchanged |
 | `OneResultCall` | 0 B/op | 0 B/op | unchanged |
@@ -72,21 +73,41 @@ memory-statistics reference; the processor and stacks move to the first resume,
 so the total create-and-first-resume allocation is unchanged while never-resumed
 handles retain no VM storage.
 
+## Review hardening
+
+- An independent adversarial review and the PR reviewers flagged that failed
+  first-resume setup and recycling could retain the deferred entry closure, that
+  the processor publication fast path needed an acquire read, and that the
+  lazy handle should preserve its original parent processor rather than assuming
+  the script main processor. The code now clears `_initialClosure` in a
+  `PushNotStartedStackFrame` `finally` and on recycle, reads `_processor` via
+  `Volatile.Read`, stores the creating parent processor on the handle, reports
+  deferred memory-statistics overhead separately from the conservative sandbox
+  allocation charge, and guards CLR-callback diagnostic access with consistent
+  `InvalidOperationException`s. Added GC-backed regression tests for failed
+  first-resume and recycle closure release plus callback diagnostic access.
+
 ## Rejected probe
 
 - Allocating `_retainedCallFrames` lazily in `AcquireCallFrameCache` added
   +0.979% quiet instructions to `CoroutineResume` (the check runs on every
   outermost entry, including every resume). Moving the lazy allocation to the
-  first returned frame kept the hot resume path unchanged; the final
-  deterministic gate passed below.
+  first returned frame removed that regression. The remaining +0.197% quiet in
+  `CoroutineResume` is the acquire read and state null checks on each resume and
+  yield; it is accepted against the −83.8% creation reduction and remains below
+  the 0.5% gate.
 
 ## Validation
 
 - `./scripts/build/quick.sh --all` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh` — 16,399 passed, 0 failed, 0 skipped.
-- Focused suites: `DeferredMaterializationPreservesLifecycle` (5),
-  `ProcessorCoreLifecycle` (49), `AllocationBaseline` (8), and
-  `CoroutineCreationDoesNotPreallocateValueStorage` (1) — all passed.
+- `./scripts/test/quick.sh --no-build` — 16,402 passed, 0 failed, 0 skipped.
+- Focused suites: `CoroutineLifecycle` (134, including
+  `FailedFirstResumeReleasesDeferredEntryClosure`,
+  `RecycleReleasesDeferredEntryClosure`,
+  `CallbackCoroutineDiagnosticAccessUsesInvalidOperation`, and
+  `DeferredMaterializationPreservesLifecycle` × 5 versions),
+  `ProcessorCoreLifecycle` (49), `AllocationBaseline` (8), `VmStackCeiling`
+  (35), and `CoroutineCreationDoesNotPreallocateValueStorage` (1) — all passed.
 - Full Lua fixture comparisons (2,639 fixtures per version):
   - Lua 5.1 — 1,162 match / 0 mismatch / 170 both-error; enforced ratchet
     passed.
@@ -112,10 +133,10 @@ handles retain no VM storage.
 
   | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Gate |
   | --- | ---: | ---: | ---: | ---: | ---: | --- |
-  | `ExecIncr` | 6,705,205 | 6,705,434 | +0.003% | −0.013% | +0.348% | **PASS** |
-  | `OneResultCall` | 9,584,154 | 9,584,168 | +0.000% | −0.009% | +0.042% | **PASS** |
-  | `CoroutineResume` | 8,381,902 | 8,398,348 | +0.196% | +0.187% | −0.059% | **PASS** |
-  | `TableGetSet` | 20,793,252 | 20,793,266 | +0.000% | +0.002% | +0.294% | **PASS** |
+  | `ExecIncr` | 6,704,349 | 6,704,363 | +0.000% | −0.012% | +0.045% | **PASS** |
+  | `OneResultCall` | 9,586,159 | 9,586,173 | +0.000% | +0.000% | +0.048% | **PASS** |
+  | `CoroutineResume` | 8,381,885 | 8,398,369 | +0.197% | +0.232% | +0.459% | **PASS** |
+  | `TableGetSet` | 20,793,035 | 20,793,049 | +0.000% | −0.002% | −0.401% | **PASS** |
 - `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown links,
   documentation/naming/spelling audits, fixture catalog, branding, namespace
   alignment, tooling consistency, PLAN hygiene, VM hot-path allocation lint,

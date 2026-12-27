@@ -17,10 +17,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// </summary>
     internal class Coroutine : RefIdObject, IScriptPrivateResource
     {
-        // Estimated base memory overhead for a Coroutine (object header, fields, Processor reference).
-        // Conservative estimate: object header (16-24 bytes) + fields + Processor with stacks.
-        // Processor contains value stack, execution stack, and various state.
+        // Estimated retained overhead for a materialized coroutine: the handle plus its Processor
+        // object before stack buffers. A handle that has not materialized a processor retains only
+        // its object and weak-statistics entry.
         private const int BaseCoroutineOverhead = 512;
+        private const int DeferredCoroutineOverhead = 128;
 
         /// <summary>
         /// Possible types of coroutine
@@ -60,6 +61,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         public CoroutineType Type { get; private set; }
 
         private readonly CallbackFunction _clrCallback;
+        private readonly Processor _parentProcessor;
         private Processor _processor;
         private Closure _initialClosure;
 
@@ -91,6 +93,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         internal Coroutine(Processor parentProcessor, Closure closure)
         {
             Type = CoroutineType.Coroutine;
+            _parentProcessor = parentProcessor;
             _initialClosure = closure;
             OwnerScript = parentProcessor.GetScript();
             OwnerScript?.RegisterCoroutineForMemoryStatistics(this);
@@ -100,8 +103,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private Processor EnsureProcessor()
         {
-            Processor processor = _processor;
+            Processor processor = Volatile.Read(ref _processor);
             return processor ?? MaterializeProcessor();
+        }
+
+        private Processor EnsureCoroutineProcessor()
+        {
+            Processor processor = Volatile.Read(ref _processor);
+            if (processor != null)
+            {
+                return processor;
+            }
+
+            if (Type != CoroutineType.Coroutine)
+            {
+                throw new InvalidOperationException(
+                    "This operation requires a Lua coroutine processor."
+                );
+            }
+
+            return MaterializeProcessor();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -121,7 +142,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 throw ScriptRuntimeException.CannotResumeNotSuspended(CoroutineState.Dead);
             }
 
-            Processor processor = OwnerScript.MainProcessor.CreateCoroutineProcessor(closure);
+            Processor parent = _parentProcessor ?? OwnerScript.MainProcessor;
+            Processor processor = parent.CreateCoroutineProcessor(closure);
             processor.AssociatedCoroutine = this;
             Processor winner = Interlocked.CompareExchange(ref _processor, processor, null);
             if (winner != null)
@@ -996,7 +1018,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
                 else
                 {
-                    Processor processor = _processor;
+                    Processor processor = Volatile.Read(ref _processor);
                     return processor != null ? processor.State : CoroutineState.NotStarted;
                 }
             }
@@ -1010,7 +1032,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns></returns>
         public WatchItem[] GetStackTrace(int skip, SourceRef entrySourceRef = null)
         {
-            Processor processor = EnsureProcessor();
+            Processor processor = EnsureCoroutineProcessor();
             if (State != CoroutineState.Running)
             {
                 entrySourceRef = processor.GetCoroutineSuspendedLocation();
@@ -1062,8 +1084,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </value>
         public long AutoYieldCounter
         {
-            get { return EnsureProcessor().AutoYieldCounter; }
-            set { EnsureProcessor().AutoYieldCounter = value; }
+            get { return EnsureCoroutineProcessor().AutoYieldCounter; }
+            set { EnsureCoroutineProcessor().AutoYieldCounter = value; }
         }
 
         /// <summary>
@@ -1086,7 +1108,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal Processor GetProcessorForTests()
         {
-            Processor processor = _processor;
+            Processor processor = Volatile.Read(ref _processor);
             if (processor != null)
             {
                 return processor;
@@ -1108,9 +1130,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal void TrimRetainedCallFramesForMemoryStatistics()
         {
-            if (Type == CoroutineType.Coroutine && _processor != null)
+            Processor processor = Volatile.Read(ref _processor);
+            if (Type == CoroutineType.Coroutine && processor != null)
             {
-                _processor.TrimRetainedCallFrames();
+                processor.TrimRetainedCallFrames();
             }
         }
 
@@ -1124,8 +1147,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return 0L;
             }
 
-            long bytes = BaseCoroutineOverhead;
-            Processor processor = _processor;
+            Processor processor = Volatile.Read(ref _processor);
+            long bytes = processor != null ? BaseCoroutineOverhead : DeferredCoroutineOverhead;
             if (processor != null)
             {
                 bytes += processor.GetEstimatedRetainedStackBytesForMemoryStatistics();
@@ -1139,7 +1162,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal void ForceStateForTests(CoroutineState state)
         {
-            Processor processor = _processor;
+            Processor processor = Volatile.Read(ref _processor);
             if (processor != null)
             {
                 processor.ForceStateForTests(state);
@@ -1165,6 +1188,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             AllocationTracker tracker = script?.AllocationTracker;
             if (tracker != null)
             {
+                // Charge the conservative materialized overhead at creation so sandbox memory
+                // limits remain bounded before the processor materializes on first use.
                 tracker.RecordAllocation(BaseCoroutineOverhead);
                 tracker.RecordCoroutineCreated();
             }

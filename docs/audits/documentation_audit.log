@@ -147,8 +147,8 @@ Found 251 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Closure.cs
   - line 459: missing XML docs for `CallValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Coroutine.cs
-  - line 259: missing XML docs for `ResumeValues()`
-  - line 510: missing XML docs for `ResumeValues()`
+  - line 281: missing XML docs for `ResumeValues()`
+  - line 532: missing XML docs for `ResumeValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
@@ -188,10 +188,10 @@ Found 251 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
   - line 644: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
-  - line 247: missing XML docs for `EnterProtectedClrCall()`
-  - line 252: missing XML docs for `LeaveProtectedClrCall()`
-  - line 1035: missing XML docs for `class CoroutineSelfCloseException`
-  - line 1037: missing XML docs for `CloseError`
+  - line 248: missing XML docs for `EnterProtectedClrCall()`
+  - line 253: missing XML docs for `LeaveProtectedClrCall()`
+  - line 1038: missing XML docs for `class CoroutineSelfCloseException`
+  - line 1040: missing XML docs for `CloseError`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorInstructionLoop.cs
   - line 59: missing XML docs for `Options`
   - line 60: missing XML docs for `Limit`

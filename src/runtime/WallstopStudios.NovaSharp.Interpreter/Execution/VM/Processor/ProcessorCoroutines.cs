@@ -69,6 +69,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 // Clear the used parts of the stacks to prep for reuse
+                _initialClosure = null;
                 _valueStack.ClearUsed();
                 _executionStack.ClearUsed();
                 ClearBorrowedTupleBuffers();
@@ -444,18 +445,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             try
             {
                 _valueStack.Push(LuaValue.FromClosure(_initialClosure));
-                int entrypoint = PushClrToScriptStackFrame(
-                    CallStackItemFlagsPresets.ResumeEntryPoint,
-                    args
-                );
-                _initialClosure = null;
-                return entrypoint;
+                return PushClrToScriptStackFrame(CallStackItemFlagsPresets.ResumeEntryPoint, args);
             }
             catch (ScriptRuntimeException)
             {
                 _valueStack.CropAtCount(valueStackBaseline);
                 _valueStack.ClearDeadRange();
                 throw;
+            }
+            finally
+            {
+                // Successful setup keeps the closure in the attached frame; failed setup marks
+                // the coroutine dead, so either way this deferred field must release it.
+                _initialClosure = null;
             }
         }
 
@@ -783,6 +785,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (_state == CoroutineState.Dead)
                 {
+                    _initialClosure = null;
                     if (_lastCloseFailed && _executionStack.Count > 0)
                     {
                         return CloseDeferredCoroutineFrames();
