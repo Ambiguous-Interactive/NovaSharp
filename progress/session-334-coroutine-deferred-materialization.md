@@ -84,8 +84,9 @@ handles retain no VM storage.
   `Volatile.Read`, stores the creating parent processor on the handle, reports
   deferred memory-statistics overhead separately from the conservative sandbox
   allocation charge, and guards CLR-callback diagnostic access with consistent
-  `InvalidOperationException`s. Added GC-backed regression tests for failed
-  first-resume and recycle closure release plus callback diagnostic access.
+  `InvalidOperationException`s. Added deterministic `InitialClosureForTests`
+  regression tests for failed first-resume and recycle closure release plus
+  callback diagnostic access.
 
 ## Rejected probe
 
