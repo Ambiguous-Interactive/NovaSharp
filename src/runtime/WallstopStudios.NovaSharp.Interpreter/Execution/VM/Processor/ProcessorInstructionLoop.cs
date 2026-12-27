@@ -901,20 +901,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         );
                         break;
                     case OpCode.ToBool:
-                        {
-                            ref LuaValue toBoolValue = ref _valueStack.PeekReference();
-                            if (toBoolValue.Type is DataType.Tuple or DataType.Void)
-                            {
-                                ExecuteToBoolSlow();
-                            }
-                            else
-                            {
-                                _valueStack.ReplaceTop(
-                                    LuaValue.FromBoolean(LuaValue.CastToBool(in toBoolValue))
-                                );
-                            }
-                        }
-
+                        ExecuteToBool();
                         break;
                     case OpCode.Args:
                         if (currentFrame == null)
@@ -1087,23 +1074,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             yield_to_calling_coroutine:
+            return HandleYieldFromPlainDispatch();
 
+            return_to_native_code:
+            return PopPlainDispatchReturnValue();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue HandleYieldFromPlainDispatch()
+        {
             LuaValue yieldRequest = _valueStack.Pop().ToScalar();
 
             if (_canYield)
             {
                 return yieldRequest;
             }
-            else if (State == CoroutineState.Main)
+
+            if (State == CoroutineState.Main)
             {
                 throw ScriptRuntimeException.CannotYieldMain();
             }
-            else
-            {
-                throw ScriptRuntimeException.CannotYield();
-            }
 
-            return_to_native_code:
+            throw ScriptRuntimeException.CannotYield();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue PopPlainDispatchReturnValue()
+        {
             return _valueStack.Pop();
         }
 
@@ -1549,20 +1546,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         );
                         break;
                     case OpCode.ToBool:
-                        {
-                            ref LuaValue toBoolValue = ref _valueStack.PeekReference();
-                            if (toBoolValue.Type is DataType.Tuple or DataType.Void)
-                            {
-                                ExecuteToBoolSlow();
-                            }
-                            else
-                            {
-                                _valueStack.ReplaceTop(
-                                    LuaValue.FromBoolean(LuaValue.CastToBool(in toBoolValue))
-                                );
-                            }
-                        }
-
+                        ExecuteToBool();
                         break;
                     case OpCode.Args:
                         ExecArgs(i, _executionStack.Peek());
@@ -2032,6 +2016,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void ExecLeave(in Instruction i, int instructionPtr)
         {
             CallStackItem stackframe = _executionStack.Peek();
@@ -2044,6 +2029,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ClearBlockData(i, instructionPtr);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void ExecExit(in Instruction i, int instructionPtr)
         {
             CallStackItem stackframe = _executionStack.Peek();
@@ -3294,7 +3280,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void ExecNot(in Instruction i)
         {
             ref LuaValue value = ref _valueStack.PeekReference(0);
@@ -3333,6 +3319,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             LuaValue value = _valueStack.Pop().ToScalar();
             _valueStack.Push(value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecuteToBool()
+        {
+            ref LuaValue value = ref _valueStack.PeekReference();
+            if (value.Type is DataType.Tuple or DataType.Void)
+            {
+                ExecuteToBoolSlow();
+                return;
+            }
+
+            _valueStack.ReplaceTop(LuaValue.FromBoolean(LuaValue.CastToBool(in value)));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -5038,31 +5037,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return false;
             }
 
-            if (i.NumVal != 0)
+            if (i.NumVal == 0)
             {
-                ref LuaValue returnValue = ref _valueStack.PeekReference();
-                if (
-                    returnValue.Type
-                    is DataType.Tuple
-                        or DataType.YieldRequest
-                        or DataType.TailCallRequest
-                )
-                {
-                    return false;
-                }
-
-                int valueReturnPoint = csi.ReturnAddress;
-                _executionStack.Pop();
-                if (csi.BasePointer >= 0)
-                {
-                    _valueStack.CropAtCountKeepingTop(csi.BasePointer);
-                }
-
-                ReturnCallFrame(csi);
-                returnPoint = valueReturnPoint;
-                return true;
+                return TryFastReturnVoid(csi, out returnPoint);
             }
 
+            ref LuaValue returnValue = ref _valueStack.PeekReference();
+            if (
+                returnValue.Type
+                is DataType.Tuple
+                    or DataType.YieldRequest
+                    or DataType.TailCallRequest
+            )
+            {
+                return false;
+            }
+
+            int valueReturnPoint = csi.ReturnAddress;
+            _executionStack.Pop();
+            if (csi.BasePointer >= 0)
+            {
+                _valueStack.CropAtCountKeepingTop(csi.BasePointer);
+            }
+
+            ReturnCallFrame(csi);
+            returnPoint = valueReturnPoint;
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryFastReturnVoid(CallStackItem csi, out int returnPoint)
+        {
             int retpoint = csi.ReturnAddress;
             _executionStack.Pop();
             if (csi.BasePointer >= 0)
@@ -7900,38 +7905,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (Volatile.Read(ref _callFrameCacheTrimRequested) != 0)
             {
-                DrainHeldCallFrameCache();
-                if (resetCallbackOnly)
-                {
-                    frame.ResetCallbackFrame();
-                }
-                else
-                {
-                    frame.Reset();
-                }
-
-                CallStackItemPool.ReturnAlreadyReset(frame);
+                ReturnCallFrameWithTrim(frame, resetCallbackOnly);
                 return;
             }
 
             CallStackItem[] retained = _retainedCallFrames;
-            int count = _retainedCallFrameCount;
-            if (retained != null && count < retained.Length)
+            if (retained != null && _retainedCallFrameCount < retained.Length)
             {
-                if (resetCallbackOnly)
-                {
-                    frame.ResetCallbackFrame();
-                }
-                else
-                {
-                    frame.Reset();
-                }
-
-                retained[count] = frame;
-                _retainedCallFrameCount = count + 1;
+                ResetCallFrameForReturn(frame, resetCallbackOnly);
+                StoreRetainedCallFrame(frame);
                 return;
             }
 
+            ResetCallFrameForReturn(frame, resetCallbackOnly);
+            CallStackItemPool.ReturnAlreadyReset(frame);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ReturnCallFrameWithTrim(CallStackItem frame, bool resetCallbackOnly)
+        {
+            DrainHeldCallFrameCache();
+            ResetCallFrameForReturn(frame, resetCallbackOnly);
+            CallStackItemPool.ReturnAlreadyReset(frame);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ResetCallFrameForReturn(CallStackItem frame, bool resetCallbackOnly)
+        {
             if (resetCallbackOnly)
             {
                 frame.ResetCallbackFrame();
@@ -7940,8 +7940,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 frame.Reset();
             }
+        }
 
-            CallStackItemPool.ReturnAlreadyReset(frame);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void StoreRetainedCallFrame(CallStackItem frame)
+        {
+            CallStackItem[] retained = _retainedCallFrames;
+            int count = _retainedCallFrameCount;
+            retained[count] = frame;
+            _retainedCallFrameCount = count + 1;
         }
 
         /// <summary>
