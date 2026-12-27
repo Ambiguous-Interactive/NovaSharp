@@ -7916,13 +7916,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             CallStackItem[] retained = _retainedCallFrames;
-            if (retained == null)
-            {
-                RetainFirstCallFrame(frame, resetCallbackOnly);
-                return;
-            }
-
-            if (_retainedCallFrameCount < retained.Length)
+            if (retained != null && _retainedCallFrameCount < retained.Length)
             {
                 ResetCallFrameForReturn(frame, resetCallbackOnly);
                 StoreRetainedCallFrame(frame);
@@ -7931,20 +7925,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             ResetCallFrameForReturn(frame, resetCallbackOnly);
             CallStackItemPool.ReturnAlreadyReset(frame);
-        }
-
-        /// <summary>
-        /// Allocates the spare-frame array on the first returned call frame so created coroutines
-        /// that never run do not retain it.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private void RetainFirstCallFrame(CallStackItem frame, bool resetCallbackOnly)
-        {
-            CallStackItem[] retained = new CallStackItem[MaxRetainedCallFrames];
-            ResetCallFrameForReturn(frame, resetCallbackOnly);
-            retained[0] = frame;
-            _retainedCallFrames = retained;
-            _retainedCallFrameCount = 1;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

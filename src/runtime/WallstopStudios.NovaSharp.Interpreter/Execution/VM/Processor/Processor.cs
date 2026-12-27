@@ -128,6 +128,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 VmStackDefaults.ExecutionStackInitialCapacity,
                 script.Options.MaxVmCallStackSize
             );
+            _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _coroutinesStack = new List<Processor>();
 
             _debug = new DebugContext();
@@ -155,6 +156,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 VmStackDefaults.ExecutionStackInitialCapacity,
                 parentProcessor._executionStack.MaxCapacity
             );
+            _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
             _code = parentProcessor._code;
@@ -177,6 +179,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 out _retainedCallFrames,
                 out _retainedCallFrameCount
             );
+            _retainedCallFrames ??= new CallStackItem[MaxRetainedCallFrames];
 
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;

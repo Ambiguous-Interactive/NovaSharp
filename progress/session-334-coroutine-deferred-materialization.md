@@ -37,12 +37,12 @@ dependency changed.
   the entry frame on first resume, rolling the value stack back and releasing
   the closure if setup throws; `CloseCoroutine` and `RecycleCoroutine` release
   the closure on their dead/never-started paths.
-- **Spare call frames allocate on the first returned frame.** Processors no
-  longer allocate the 32-slot `CallStackItem[]` in their constructors or recycle
-  constructors. `ReturnCallFrame` reports the first returning frame through a
-  non-inlined `RetainFirstCallFrame` helper, leaving never-executed processors
-  and never-resumed coroutines without spare-frame storage. Memory statistics,
-  trim, drain, and recycle paths already handled a null cache.
+- **Spare call-frame storage follows processor materialization.** The 32-slot
+  `CallStackItem[]` remains owned by Processor constructors, but a lazy
+  coroutine handle constructs no processor at creation, so never-resumed
+  coroutines still retain no spare-frame array. Because the array is allocated
+  when `CreateCoroutineProcessor` materializes the processor before entering the
+  VM loop, Lua opcode and return paths stay allocation-free.
 - **Coverage.** Added the all-version fixture
   `CoroutineLifecycleTUnitTests/DeferredMaterializationPreservesLifecycle.lua`
   and C# test `DeferredMaterializationPreservesLifecycle` covering never-started
@@ -86,17 +86,22 @@ handles retain no VM storage.
   allocation charge, and guards CLR-callback diagnostic access with consistent
   `InvalidOperationException`s. Added deterministic `InitialClosureForTests`
   regression tests for failed first-resume and recycle closure release plus
-  callback diagnostic access.
+  callback diagnostic access. A follow-up review correctly rejected allocating
+  the spare-frame array on the first returned Lua frame; the final design
+  allocates it with the freshly materialized processor before the VM loop,
+  keeping the Lua call/return path allocation-free.
 
 ## Rejected probe
 
 - Allocating `_retainedCallFrames` lazily in `AcquireCallFrameCache` added
   +0.979% quiet instructions to `CoroutineResume` (the check runs on every
-  outermost entry, including every resume). Moving the lazy allocation to the
-  first returned frame removed that regression. The remaining +0.197% quiet in
-  `CoroutineResume` is the acquire read and state null checks on each resume and
-  yield; it is accepted against the −83.8% creation reduction and remains below
-  the 0.5% gate.
+  outermost entry, including every resume). Allocating it on the first returned
+  frame removed that regression but put a one-time allocation inside the Lua
+  return path; the final design keeps the array in processor construction,
+  which now runs only when a lazy coroutine materializes, before the VM loop.
+  The remaining +0.196% quiet in `CoroutineResume` is the acquire read and state
+  null checks on each resume and yield; it is accepted against the −83.8%
+  creation reduction and remains below the 0.5% gate.
 
 ## Validation
 
@@ -134,10 +139,10 @@ handles retain no VM storage.
 
   | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Gate |
   | --- | ---: | ---: | ---: | ---: | ---: | --- |
-  | `ExecIncr` | 6,704,349 | 6,704,363 | +0.000% | −0.012% | +0.045% | **PASS** |
-  | `OneResultCall` | 9,586,159 | 9,586,173 | +0.000% | +0.000% | +0.048% | **PASS** |
-  | `CoroutineResume` | 8,381,885 | 8,398,369 | +0.197% | +0.232% | +0.459% | **PASS** |
-  | `TableGetSet` | 20,793,035 | 20,793,049 | +0.000% | −0.002% | −0.401% | **PASS** |
+  | `ExecIncr` | 6,705,205 | 6,705,205 | +0.000% | +0.036% | +0.260% | **PASS** |
+  | `OneResultCall` | 9,584,672 | 9,584,672 | +0.000% | +0.014% | +0.021% | **PASS** |
+  | `CoroutineResume` | 8,381,885 | 8,398,321 | +0.196% | +0.216% | +0.399% | **PASS** |
+  | `TableGetSet` | 20,793,252 | 20,793,252 | +0.000% | +0.013% | +0.481% | **PASS** |
 - `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown links,
   documentation/naming/spelling audits, fixture catalog, branding, namespace
   alignment, tooling consistency, PLAN hygiene, VM hot-path allocation lint,

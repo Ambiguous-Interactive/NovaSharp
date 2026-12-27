@@ -95,11 +95,11 @@ VM stack reservations; session 242 removed the per-step resume-argument and
 status tuple arrays. A multi-value yield still owns one result tuple for
 concurrency safety: coroutine creation measured 592 B/op in session 242 and
 888 B/op at `6daa2fb9`, warmed single-value resume 0 B/op, and the three-value
-round trip 120 B/op. Session 334 defers the per-coroutine processor and entry
-closure until first resume or close and allocates the spare call-frame array on
-the first returned call frame, leaving creation at the coroutine handle plus its
-weak memory-statistics reference (about 120–150 B/op, 144 B/op measured on
-Linux x64, budget 256 B/op); warmed single-value resume remains 0 B/op.
+round trip 120 B/op. Session 334 defers the per-coroutine processor (including
+its spare-frame storage) and entry closure until first resume or close, leaving
+creation at the coroutine handle plus its weak memory-statistics reference
+(about 120–150 B/op, 144 B/op measured on Linux x64, budget 256 B/op); warmed
+single-value resume remains 0 B/op.
 
 | Scenario                    | Operation                                        |   Budget (B/op) | Notes                                                                                                              |
 | --------------------------- | ------------------------------------------------ | --------------: | ------------------------------------------------------------------------------------------------------------------ |
