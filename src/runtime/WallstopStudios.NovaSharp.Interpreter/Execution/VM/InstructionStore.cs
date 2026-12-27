@@ -225,6 +225,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Gets a read-only reference to an executable instruction whose index was already validated.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ref readonly Instruction GetExecutableUnchecked(int index)
+        {
+            return ref ResolveStorage(index);
+        }
+
+        /// <summary>
         /// Gets a read-only reference to the instruction at the specified index.
         /// </summary>
         internal ref readonly Instruction this[int index]

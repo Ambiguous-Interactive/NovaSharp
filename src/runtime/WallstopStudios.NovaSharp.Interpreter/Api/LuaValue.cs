@@ -2086,7 +2086,7 @@ namespace NovaSharp
         /// <summary>
         /// Validates that a value can cross the public facade boundary for the specified script.
         /// </summary>
-        internal static LuaValue Wrap(Script script, LuaValue value)
+        internal static LuaValue Wrap(Script script, in LuaValue value)
         {
             Script intrinsicOwner = value.GetOwnerScript();
             if (
@@ -2106,10 +2106,26 @@ namespace NovaSharp
         /// <summary>
         /// Scalarizes a public facade result and normalizes no-value returns to nil.
         /// </summary>
-        internal static LuaValue WrapResult(Script script, LuaValue value)
+        internal static LuaValue WrapResult(Script script, in LuaValue value)
         {
+            DataType type = value.Type;
+            if (type == DataType.Void)
+            {
+                return Nil;
+            }
+
+            if (type != DataType.Tuple)
+            {
+                return Wrap(script, in value);
+            }
+
             LuaValue scalar = value.ToScalar();
-            return Wrap(script, scalar.Type == DataType.Void ? Nil : scalar);
+            if (scalar.Type == DataType.Void)
+            {
+                return Nil;
+            }
+
+            return Wrap(script, in scalar);
         }
 
         /// <summary>

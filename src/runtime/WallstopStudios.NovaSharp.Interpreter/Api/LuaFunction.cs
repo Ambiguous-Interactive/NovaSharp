@@ -63,13 +63,11 @@ namespace NovaSharp
             _script.ThrowIfDisposed();
             try
             {
+                arg0.ValidateAfterOwnerChecked(_script);
+                arg1.ValidateAfterOwnerChecked(_script);
                 return LuaValue.WrapResult(
                     _script,
-                    _script.CallValuesValidated(
-                        _function,
-                        arg0.ToDynValueAfterOwnerChecked(_script),
-                        arg1.ToDynValueAfterOwnerChecked(_script)
-                    )
+                    _script.CallValuesValidated(_function, in arg0, in arg1)
                 );
             }
             catch (InterpreterException exception)
@@ -86,14 +84,12 @@ namespace NovaSharp
             _script.ThrowIfDisposed();
             try
             {
+                arg0.ValidateAfterOwnerChecked(_script);
+                arg1.ValidateAfterOwnerChecked(_script);
+                arg2.ValidateAfterOwnerChecked(_script);
                 return LuaValue.WrapResult(
                     _script,
-                    _script.CallValuesValidated(
-                        _function,
-                        arg0.ToDynValueAfterOwnerChecked(_script),
-                        arg1.ToDynValueAfterOwnerChecked(_script),
-                        arg2.ToDynValueAfterOwnerChecked(_script)
-                    )
+                    _script.CallValuesValidated(_function, in arg0, in arg1, in arg2)
                 );
             }
             catch (InterpreterException exception)

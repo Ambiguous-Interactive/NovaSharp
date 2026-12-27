@@ -226,12 +226,9 @@ namespace NovaSharp
 
             try
             {
-                return WrapResult(
-                    _script.CallValuesValidated(
-                        function.ToDynValue(_script),
-                        arg0.ToDynValueAfterOwnerChecked(_script)
-                    )
-                );
+                LuaValue functionValue = function.ToDynValue(_script);
+                arg0.ValidateAfterOwnerChecked(_script);
+                return WrapResult(_script.CallValuesValidated(in functionValue, in arg0));
             }
             catch (InterpreterException exception)
             {
@@ -252,13 +249,10 @@ namespace NovaSharp
 
             try
             {
-                return WrapResult(
-                    _script.CallValuesValidated(
-                        function.ToDynValue(_script),
-                        arg0.ToDynValueAfterOwnerChecked(_script),
-                        arg1.ToDynValueAfterOwnerChecked(_script)
-                    )
-                );
+                LuaValue functionValue = function.ToDynValue(_script);
+                arg0.ValidateAfterOwnerChecked(_script);
+                arg1.ValidateAfterOwnerChecked(_script);
+                return WrapResult(_script.CallValuesValidated(in functionValue, in arg0, in arg1));
             }
             catch (InterpreterException exception)
             {
@@ -279,13 +273,12 @@ namespace NovaSharp
 
             try
             {
+                LuaValue functionValue = function.ToDynValue(_script);
+                arg0.ValidateAfterOwnerChecked(_script);
+                arg1.ValidateAfterOwnerChecked(_script);
+                arg2.ValidateAfterOwnerChecked(_script);
                 return WrapResult(
-                    _script.CallValuesValidated(
-                        function.ToDynValue(_script),
-                        arg0.ToDynValueAfterOwnerChecked(_script),
-                        arg1.ToDynValueAfterOwnerChecked(_script),
-                        arg2.ToDynValueAfterOwnerChecked(_script)
-                    )
+                    _script.CallValuesValidated(in functionValue, in arg0, in arg1, in arg2)
                 );
             }
             catch (InterpreterException exception)
@@ -492,19 +485,19 @@ namespace NovaSharp
         /// <summary>
         /// Wraps a VM value as an engine-owned facade value.
         /// </summary>
-        internal LuaValue Wrap(LuaValue value)
+        internal LuaValue Wrap(in LuaValue value)
         {
             ThrowIfDisposed();
-            return LuaValue.Wrap(_script, value);
+            return LuaValue.Wrap(_script, in value);
         }
 
         /// <summary>
         /// Wraps the first scalar VM result as an engine-owned facade value.
         /// </summary>
-        internal LuaValue WrapResult(LuaValue value)
+        internal LuaValue WrapResult(in LuaValue value)
         {
             ThrowIfDisposed();
-            return LuaValue.WrapResult(_script, value);
+            return LuaValue.WrapResult(_script, in value);
         }
 
         /// <summary>

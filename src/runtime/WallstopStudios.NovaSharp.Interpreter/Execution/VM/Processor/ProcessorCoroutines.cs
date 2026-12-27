@@ -547,29 +547,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
-                try
+                if (entered)
                 {
-                    if (entered)
-                    {
-                        // A suspended or dead coroutine is not covered by the main processor's
-                        // execution boundary, and either state can outlive the host call. Release
-                        // the temporaries its calls cropped before it can sit idle.
-                        if (_state != CoroutineState.Running)
-                        {
-                            _valueStack.ClearDeadRange();
-                        }
-
-                        if (_state == CoroutineState.Dead)
-                        {
-                            // Finished coroutine handles can stay reachable in game code; return spare
-                            // frames to the shared pool instead of retaining them on a dead processor.
-                            DrainHeldCallFrameCache();
-                        }
-
-                        LeaveProcessor();
-                    }
+                    LeaveProcessor(leaveSynchronousEntry: true);
                 }
-                finally
+                else
                 {
                     LeaveSynchronousEntry();
                 }

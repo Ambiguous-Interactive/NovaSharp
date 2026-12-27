@@ -366,14 +366,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 finally
                 {
-                    try
+                    if (entered)
                     {
-                        if (entered)
-                        {
-                            LeaveProcessor();
-                        }
+                        LeaveProcessor(leaveSynchronousEntry: true);
                     }
-                    finally
+                    else
                     {
                         LeaveSynchronousEntry();
                     }
@@ -410,7 +407,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Invokes the specified function with two arguments.
         /// </summary>
-        public LuaValue Call(LuaValue function, LuaValue arg1, LuaValue arg2)
+        public LuaValue Call(in LuaValue function, in LuaValue arg1, in LuaValue arg2)
         {
             CallArguments2 args = default;
             CallArguments2.Init(ref args, arg1, arg2);
@@ -420,7 +417,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Invokes the specified function with three arguments.
         /// </summary>
-        public LuaValue Call(LuaValue function, LuaValue arg1, LuaValue arg2, LuaValue arg3)
+        public LuaValue Call(
+            in LuaValue function,
+            in LuaValue arg1,
+            in LuaValue arg2,
+            in LuaValue arg3
+        )
         {
             CallArguments3 args = default;
             CallArguments3.Init(ref args, arg1, arg2, arg3);
@@ -632,6 +634,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.CStackOverflow();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void LeaveSynchronousEntry()
         {
             SynchronousEntryDepth--;
@@ -679,7 +682,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         private LuaValue CallCore(
-            LuaValue function,
+            in LuaValue function,
             ReadOnlySpan<LuaValue> args,
             SourceRef callingSource = null,
             CallCoreFlags flags = CallCoreFlags.None
@@ -688,7 +691,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             Processor active = ActiveProcessor;
             if (active != this)
             {
-                return active.CallCore(function, args, callingSource, flags);
+                return active.CallCore(in function, args, callingSource, flags);
             }
 
             bool isOutermostEntry = EnterSynchronousEntry();
@@ -715,7 +718,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             CallStackItemFlagsPresets.CallEntryPoint
                             | ((CallStackItemFlags)flags & CallStackItemFlags.LibraryCallEntryBit);
 
-                        int entrypoint = PushClrToScriptStackFrame(entryFlags, function, args);
+                        int entrypoint = PushClrToScriptStackFrame(entryFlags, in function, args);
                         if (callingSource != null)
                         {
                             _executionStack.Peek().CallingSourceRef = callingSource;
@@ -748,14 +751,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 finally
                 {
-                    try
+                    if (entered)
                     {
-                        if (entered)
-                        {
-                            LeaveProcessor();
-                        }
+                        LeaveProcessor(leaveSynchronousEntry: true);
                     }
-                    finally
+                    else
                     {
                         LeaveSynchronousEntry();
                     }
@@ -791,27 +791,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>The instruction pointer to start executing.</returns>
         private int PushClrToScriptStackFrame(
             CallStackItemFlags Flags,
-            LuaValue function,
+            in LuaValue function,
             ReadOnlySpan<LuaValue> args
         )
         {
-            return PushClrToScriptStackFrameCore(Flags, hasFunction: true, function, args);
+            return PushClrToScriptStackFrameCore(Flags, in function, args);
         }
 
         /// <summary>
         /// Pushes a CLR-to-script frame when the function is already at the top of the value stack.
         /// </summary>
         private int PushClrToScriptStackFrame(CallStackItemFlags Flags, ReadOnlySpan<LuaValue> args)
-        {
-            return PushClrToScriptStackFrameCore(Flags, hasFunction: false, LuaValue.Nil, args);
-        }
-
-        private int PushClrToScriptStackFrameCore(
-            CallStackItemFlags Flags,
-            bool hasFunction,
-            LuaValue function,
-            ReadOnlySpan<LuaValue> args
-        )
         {
             // This entry setup runs outside the instruction loop's unwind, so a stack overflow thrown here
             // must leave the value stack pristine: a CLR pcall/xpcall target can catch the error, after which
@@ -821,29 +811,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int valueStackBaseline = _valueStack.Count;
             try
             {
-                if (!hasFunction)
-                {
-                    function = _valueStack.Peek();
-                }
-                else
-                {
-                    _valueStack.Push(function); // func val
-                }
-
+                LuaValue function = _valueStack.Peek();
                 int argCount = PushAdjustedArguments(args);
-
-                CallStackItem frame = RentCallFrame();
-                frame.BasePointer = _valueStack.Count - argCount - 1;
-                frame.ArgumentCount = argCount;
-                frame.DebugEntryPoint = function.Function.EntryPointByteCodeLocation;
-                frame.ReturnAddress = -1;
-                frame.ClosureScope = function.Function.ClosureContext;
-                frame.Function = function;
-                frame.CallingSourceRef = SourceRef.GetClrLocation();
-                frame.Flags = Flags | ConsumeCallEntryOrigin();
-                _executionStack.Push(frame);
-
-                return function.Function.EntryPointByteCodeLocation;
+                return AttachClrToScriptStackFrame(Flags, in function, argCount);
             }
             catch (ScriptRuntimeException)
             {
@@ -851,6 +821,49 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.ClearDeadRange();
                 throw;
             }
+        }
+
+        private int PushClrToScriptStackFrameCore(
+            CallStackItemFlags Flags,
+            in LuaValue function,
+            ReadOnlySpan<LuaValue> args
+        )
+        {
+            int valueStackBaseline = _valueStack.Count;
+            try
+            {
+                _valueStack.Push(function); // func val
+                int argCount = PushAdjustedArguments(args);
+                return AttachClrToScriptStackFrame(Flags, in function, argCount);
+            }
+            catch (ScriptRuntimeException)
+            {
+                _valueStack.CropAtCount(valueStackBaseline);
+                _valueStack.ClearDeadRange();
+                throw;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int AttachClrToScriptStackFrame(
+            CallStackItemFlags Flags,
+            in LuaValue function,
+            int argCount
+        )
+        {
+            Closure closure = function.Function;
+            int entryPoint = closure.EntryPointByteCodeLocation;
+            CallStackItem frame = RentCallFrame();
+            frame.BasePointer = _valueStack.Count - argCount - 1;
+            frame.ArgumentCount = argCount;
+            frame.DebugEntryPoint = entryPoint;
+            frame.ReturnAddress = -1;
+            frame.ClosureScope = closure.ClosureContext;
+            frame.Function = function;
+            frame.CallingSourceRef = SourceRef.GetClrLocation();
+            frame.Flags = Flags | ConsumeCallEntryOrigin();
+            _executionStack.Push(frame);
+            return entryPoint;
         }
 
         private void PushChunkEntryPointStackFrame(
@@ -971,7 +984,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <summary>
         /// Unwinds processor bookkeeping and signals debugger listeners when execution ends.
         /// </summary>
-        private void LeaveProcessor()
+        private void LeaveProcessor(bool leaveSynchronousEntry)
         {
             _executionNesting -= 1;
             bool outermostLeave = _executionNesting == 0;
@@ -996,6 +1009,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
             finally
             {
+                if (leaveSynchronousEntry)
+                {
+                    LeaveSynchronousEntry();
+                }
+
                 if (outermostLeave && _parent == null)
                 {
                     // The VM crops dead temporaries on every call return without clearing them.
@@ -1014,6 +1032,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     // crop tail before control returns to that host caller.
                     _valueStack.ClearDeadRange();
                 }
+                else if (
+                    leaveSynchronousEntry
+                    && _parent != null
+                    && _state != CoroutineState.Running
+                )
+                {
+                    // A suspended or dead coroutine is not covered by the main processor's
+                    // execution boundary, and either state can outlive the host call. Release
+                    // the temporaries its calls cropped before it can sit idle.
+                    _valueStack.ClearDeadRange();
+                    if (_state == CoroutineState.Dead)
+                    {
+                        // Finished coroutine handles can stay reachable in game code; return spare
+                        // frames to the shared pool instead of retaining them on a dead processor.
+                        DrainHeldCallFrameCache();
+                    }
+                }
 
                 // A host debugger can re-enter from SignalExecutionEnded after _executionNesting
                 // reached zero, so the cache and thread ownership follow their own entry count
@@ -1025,6 +1060,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     Volatile.Write(ref _owningThreadId, -1);
                 }
             }
+        }
+
+        private void LeaveProcessor()
+        {
+            LeaveProcessor(leaveSynchronousEntry: false);
         }
 
         /// <summary>

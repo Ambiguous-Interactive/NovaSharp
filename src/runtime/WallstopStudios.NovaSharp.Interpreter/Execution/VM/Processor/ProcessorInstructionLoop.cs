@@ -4809,15 +4809,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool IsTailCallReturnSite(int instructionPtr)
         {
             InstructionStore code = _code;
-            if (instructionPtr < 0 || instructionPtr >= code.Count)
+            if ((uint)instructionPtr >= (uint)code.Count)
             {
                 return false;
             }
 
-            Instruction next = code.GetExecutable(instructionPtr);
+            ref readonly Instruction next = ref code.GetExecutableUnchecked(instructionPtr);
             return next.OpCode == OpCode.Ret && next.NumVal == 1;
         }
 
@@ -7811,14 +7812,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// Throws <see cref="SandboxViolationException"/> if the limit is exceeded and
         /// the callback does not allow continuation.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void CheckSandboxCallStackDepth()
         {
             SandboxOptions sandbox = _script.Options.Sandbox;
-            if (!sandbox.HasCallStackDepthLimit)
+            if (sandbox.HasCallStackDepthLimit)
             {
-                return;
+                CheckSandboxCallStackDepthSlow(sandbox);
             }
+        }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CheckSandboxCallStackDepthSlow(SandboxOptions sandbox)
+        {
             int currentDepth = _executionStack.Count;
             int maxDepth = sandbox.MaxCallStackDepth;
 
