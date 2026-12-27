@@ -6135,7 +6135,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int StoreFusedComparisonResult(bool result, int instructionPtr, OpCode coercion)
         {
-            if (_debug.DebuggerAttached == null)
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+            )
             {
                 InstructionStore code = _code;
                 if (
@@ -6144,11 +6148,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 )
                 {
                     int afterCoercion = instructionPtr + 1;
-                    if (
-                        !HasActiveSandboxInstructionBudget
-                        && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
-                        && (uint)afterCoercion < (uint)code.Count
-                    )
+                    if ((uint)afterCoercion < (uint)code.Count)
                     {
                         ref readonly Instruction next = ref code.GetExecutable(afterCoercion);
                         if (next.OpCode == OpCode.Jf)
@@ -7216,7 +7216,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int StoreComparisonResult(bool result, int instructionPtr, OpCode coercion)
         {
-            if (_debug.DebuggerAttached == null)
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+            )
             {
                 InstructionStore code = _code;
                 if (
@@ -7261,7 +7265,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int PushComparisonResult(bool result, int instructionPtr, OpCode coercion)
         {
-            if (_debug.DebuggerAttached == null)
+            if (
+                _debug.DebuggerAttached == null
+                && !HasActiveSandboxInstructionBudget
+                && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+            )
             {
                 InstructionStore code = _code;
                 if (

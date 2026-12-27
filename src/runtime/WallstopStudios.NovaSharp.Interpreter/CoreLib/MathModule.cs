@@ -548,6 +548,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 in executionContext,
                 nameof(executionContext)
             );
+            LuaValue originalArg1 = args[0];
+            LuaValue originalArg2 = args[1];
             LuaValue arg1 = args.AsType(0, "fmod", DataType.Number, false);
             LuaValue arg2 = args.AsType(1, "fmod", DataType.Number, false);
 
@@ -557,7 +559,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             );
             if (version >= LuaCompatibilityVersion.Lua53)
             {
-                if (arg1.IsInteger && arg2.IsInteger)
+                if (
+                    originalArg1.Type == DataType.Number
+                    && originalArg1.IsInteger
+                    && originalArg2.Type == DataType.Number
+                    && originalArg2.IsInteger
+                )
                 {
                     long integerDivisor = arg2.IntegerPayload;
                     if (integerDivisor == 0)

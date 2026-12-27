@@ -6,7 +6,7 @@ local function kind(value)
     if hasTypes then
         return math.type(value)
     end
-    return "number"
+    return type(value)
 end
 local function expectFloat(name, value)
     local expected = hasTypes and "float" or "number"
@@ -31,6 +31,7 @@ expectInteger("absInteger", math.abs(-2))
 expectFloat("fmodFloat", math.fmod(4.0, 2.0))
 expectFloat("fmodFraction", math.fmod(5.5, 2.0))
 expectInteger("fmodInteger", math.fmod(4, 2))
+expectFloat("fmodNumericString", math.fmod(4, "2"))
 expectInteger("floor", math.floor(3.5))
 expectInteger("ceil", math.ceil(3.5))
 expectInteger("maxInteger", math.max(2, 3))

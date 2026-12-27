@@ -98,6 +98,18 @@ hot path.
 - `python3 scripts/benchmarks/count-instructions.py` profile diffs recorded in
   `/tmp/opencode/profile-fib*` and `/tmp/opencode/profile-num*`.
 
+## Review hardening
+
+- Gated comparison-coercion and fused-`Jf` folding on the absence of an active
+  sandbox instruction budget and coroutine auto-yield in `StoreComparisonResult`,
+  `StoreFusedComparisonResult`, and `PushComparisonResult`, so instrumentation
+  and instruction accounting still charge the compiler-emitted coercion/jump.
+- `math.fmod` now checks the original, pre-coercion argument subtypes before
+  choosing the integer remainder path, so numeric-string arguments keep
+  reference Lua's floating-point remainder. The subtype fixture now asserts
+  `math.fmod(4, "2")` returns a float and uses `type(value)` on Lua 5.1/5.2 so
+  missing/nil results fail.
+
 ## Residual
 
 - The literal superinstruction changes bytecode only for new compilations;
