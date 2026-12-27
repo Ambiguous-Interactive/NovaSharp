@@ -5659,6 +5659,14 @@ namespace WallstopStudios.NovaSharp.Interpreter
         }
 
         /// <summary>
+        /// Gets the root processor that owns coroutine materialization and script execution.
+        /// </summary>
+        internal Processor MainProcessor
+        {
+            get { return _mainProcessor; }
+        }
+
+        /// <summary>
         /// Exposes the main processor for unit tests that need to inspect VM state.
         /// </summary>
         internal Processor GetMainProcessorForTests()

@@ -75,6 +75,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private readonly Script _script;
         private readonly Processor _parent;
         private CoroutineState _state;
+
+        // Kept off the value stack until the first resume so never-started coroutines own no
+        // value-storage array.
+        private Closure _initialClosure;
         private bool _canYield = true;
         private bool _resumeYieldWithSingleResult;
         private bool _discardResumeResult;
@@ -124,7 +128,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 VmStackDefaults.ExecutionStackInitialCapacity,
                 script.Options.MaxVmCallStackSize
             );
-            _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _coroutinesStack = new List<Processor>();
 
             _debug = new DebugContext();
@@ -152,7 +155,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 VmStackDefaults.ExecutionStackInitialCapacity,
                 parentProcessor._executionStack.MaxCapacity
             );
-            _retainedCallFrames = new CallStackItem[MaxRetainedCallFrames];
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;
             _code = parentProcessor._code;
@@ -175,7 +177,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 out _retainedCallFrames,
                 out _retainedCallFrameCount
             );
-            _retainedCallFrames ??= new CallStackItem[MaxRetainedCallFrames];
 
             _debug = parentProcessor._debug;
             _rootChunk = parentProcessor._rootChunk;

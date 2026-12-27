@@ -3119,13 +3119,13 @@ return first, second
 
             await Assert
                 .That(bytesPerCoroutine)
-                .IsLessThan(2048L)
+                .IsLessThan(256L)
                 .Because(
                     string.Create(
                         CultureInfo.InvariantCulture,
                         $"coroutine creation allocated {bytesPerCoroutine} B/op; "
                     )
-                        + "value and call stacks must start empty instead of reserving 512 value slots"
+                        + "creation must only allocate the coroutine handle and defer its processor and stacks until first use"
                 )
                 .ConfigureAwait(false);
         }

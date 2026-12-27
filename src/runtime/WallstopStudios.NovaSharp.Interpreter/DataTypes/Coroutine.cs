@@ -2,6 +2,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+    using System.Threading;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Debugging;
@@ -58,7 +60,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         public CoroutineType Type { get; private set; }
 
         private readonly CallbackFunction _clrCallback;
-        private readonly Processor _processor;
+        private Processor _processor;
+        private Closure _initialClosure;
 
         internal Coroutine(CallbackFunction function)
         {
@@ -83,6 +86,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Creates a coroutine handle that defers processor and stack allocation until first use.
+        /// </summary>
+        internal Coroutine(Processor parentProcessor, Closure closure)
+        {
+            Type = CoroutineType.Coroutine;
+            _initialClosure = closure;
+            OwnerScript = parentProcessor.GetScript();
+            OwnerScript?.RegisterCoroutineForMemoryStatistics(this);
+            TrackAllocation(OwnerScript);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private Processor EnsureProcessor()
+        {
+            Processor processor = _processor;
+            return processor ?? MaterializeProcessor();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private Processor MaterializeProcessor()
+        {
+            // Two host threads can race the first entry when CheckThreadAccess is disabled or
+            // before ownership is claimed; publish exactly one processor with a lock-free exchange.
+            Closure closure = Volatile.Read(ref _initialClosure);
+            if (closure == null)
+            {
+                Processor existing = Volatile.Read(ref _processor);
+                if (existing != null)
+                {
+                    return existing;
+                }
+
+                throw ScriptRuntimeException.CannotResumeNotSuspended(CoroutineState.Dead);
+            }
+
+            Processor processor = OwnerScript.MainProcessor.CreateCoroutineProcessor(closure);
+            processor.AssociatedCoroutine = this;
+            Processor winner = Interlocked.CompareExchange(ref _processor, processor, null);
+            if (winner != null)
+            {
+                return winner;
+            }
+
+            Volatile.Write(ref _initialClosure, null);
+            return processor;
+        }
+
+        /// <summary>
         /// Marks a CLR callback coroutine as completed so future resumes throw meaningful errors.
         /// </summary>
         internal void MarkClrCallbackAsDead()
@@ -100,7 +151,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal LuaValue Recycle(Processor mainProcessor, Closure closure)
         {
-            LuaValue recycled = _processor.RecycleCoroutine(mainProcessor, closure);
+            LuaValue recycled = EnsureProcessor().RecycleCoroutine(mainProcessor, closure);
             Type = CoroutineType.Recycled;
             return recycled;
         }
@@ -215,7 +266,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             this.CheckScriptOwnership(args);
-            return _processor.ResumeCoroutine(args);
+            return EnsureProcessor().ResumeCoroutine(args);
         }
 
         /// <summary>
@@ -235,7 +286,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             this.CheckScriptOwnership(arg);
-            return _processor.ResumeCoroutine(arg);
+            return EnsureProcessor().ResumeCoroutine(arg);
         }
 
         /// <summary>
@@ -257,7 +308,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             this.CheckScriptOwnership(arg1);
             this.CheckScriptOwnership(arg2);
-            return _processor.ResumeCoroutine(arg1, arg2);
+            return EnsureProcessor().ResumeCoroutine(arg1, arg2);
         }
 
         /// <summary>
@@ -281,7 +332,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(arg1);
             this.CheckScriptOwnership(arg2);
             this.CheckScriptOwnership(arg3);
-            return _processor.ResumeCoroutine(arg1, arg2, arg3);
+            return EnsureProcessor().ResumeCoroutine(arg1, arg2, arg3);
         }
 
         /// <summary>
@@ -307,7 +358,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(arg2);
             this.CheckScriptOwnership(arg3);
             this.CheckScriptOwnership(arg4);
-            return _processor.ResumeCoroutine(arg1, arg2, arg3, arg4);
+            return EnsureProcessor().ResumeCoroutine(arg1, arg2, arg3, arg4);
         }
 
         /// <summary>
@@ -341,7 +392,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(arg3);
             this.CheckScriptOwnership(arg4);
             this.CheckScriptOwnership(arg5);
-            return _processor.ResumeCoroutine(arg1, arg2, arg3, arg4, arg5);
+            return EnsureProcessor().ResumeCoroutine(arg1, arg2, arg3, arg4, arg5);
         }
 
         /// <summary>
@@ -378,7 +429,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(arg4);
             this.CheckScriptOwnership(arg5);
             this.CheckScriptOwnership(arg6);
-            return _processor.ResumeCoroutine(arg1, arg2, arg3, arg4, arg5, arg6);
+            return EnsureProcessor().ResumeCoroutine(arg1, arg2, arg3, arg4, arg5, arg6);
         }
 
         /// <summary>
@@ -418,7 +469,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(arg5);
             this.CheckScriptOwnership(arg6);
             this.CheckScriptOwnership(arg7);
-            return _processor.ResumeCoroutine(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            return EnsureProcessor().ResumeCoroutine(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
         }
 
         /// <summary>
@@ -471,7 +522,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (Type == CoroutineType.Coroutine)
             {
-                return _processor.ResumeCoroutine(args);
+                return EnsureProcessor().ResumeCoroutine(args);
             }
             else if (Type == CoroutineType.ClrCallback)
             {
@@ -945,7 +996,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
                 else
                 {
-                    return _processor.State;
+                    Processor processor = _processor;
+                    return processor != null ? processor.State : CoroutineState.NotStarted;
                 }
             }
         }
@@ -958,12 +1010,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns></returns>
         public WatchItem[] GetStackTrace(int skip, SourceRef entrySourceRef = null)
         {
+            Processor processor = EnsureProcessor();
             if (State != CoroutineState.Running)
             {
-                entrySourceRef = _processor.GetCoroutineSuspendedLocation();
+                entrySourceRef = processor.GetCoroutineSuspendedLocation();
             }
 
-            List<WatchItem> stack = _processor.GetDebuggerCallStack(entrySourceRef);
+            List<WatchItem> stack = processor.GetDebuggerCallStack(entrySourceRef);
 
             if (skip <= 0)
             {
@@ -1009,8 +1062,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </value>
         public long AutoYieldCounter
         {
-            get { return _processor.AutoYieldCounter; }
-            set { _processor.AutoYieldCounter = value; }
+            get { return EnsureProcessor().AutoYieldCounter; }
+            set { EnsureProcessor().AutoYieldCounter = value; }
         }
 
         /// <summary>
@@ -1024,7 +1077,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return LuaValue.True;
             }
 
-            return _processor.CloseCoroutine();
+            return EnsureProcessor().CloseCoroutine();
         }
 
         /// <summary>
@@ -1033,14 +1086,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal Processor GetProcessorForTests()
         {
-            if (_processor == null)
+            Processor processor = _processor;
+            if (processor != null)
+            {
+                return processor;
+            }
+
+            if (Type != CoroutineType.Coroutine)
             {
                 throw new InvalidOperationException(
                     "Cannot retrieve a processor from CLR callback coroutines."
                 );
             }
 
-            return _processor;
+            return EnsureProcessor();
         }
 
         /// <summary>
@@ -1060,13 +1119,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal long GetEstimatedRetainedBytesForMemoryStatistics()
         {
-            if (Type != CoroutineType.Coroutine || _processor == null)
+            if (Type != CoroutineType.Coroutine)
             {
                 return 0L;
             }
 
-            return BaseCoroutineOverhead
-                + _processor.GetEstimatedRetainedStackBytesForMemoryStatistics();
+            long bytes = BaseCoroutineOverhead;
+            Processor processor = _processor;
+            if (processor != null)
+            {
+                bytes += processor.GetEstimatedRetainedStackBytesForMemoryStatistics();
+            }
+
+            return bytes;
         }
 
         /// <summary>
@@ -1074,14 +1139,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal void ForceStateForTests(CoroutineState state)
         {
-            if (_processor == null)
+            Processor processor = _processor;
+            if (processor != null)
+            {
+                processor.ForceStateForTests(state);
+                return;
+            }
+
+            if (Type != CoroutineType.Coroutine)
             {
                 throw new InvalidOperationException(
                     "Cannot override state on CLR callback coroutines."
                 );
             }
 
-            _processor.ForceStateForTests(state);
+            EnsureProcessor().ForceStateForTests(state);
         }
 
         /// <summary>

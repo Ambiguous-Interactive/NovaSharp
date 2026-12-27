@@ -40,15 +40,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <returns>A coroutine handle.</returns>
         public LuaValue CreateCoroutine(Closure closure)
         {
-            // create a processor instance
+            return LuaValue.NewCoroutine(new Coroutine(this, closure));
+        }
+
+        /// <summary>
+        /// Creates the execution processor for a lazily materialized coroutine.
+        /// </summary>
+        internal Processor CreateCoroutineProcessor(Closure closure)
+        {
             Processor p = new(this);
-
-            // Put the closure as first value on the stack, for future reference
-            // Use FromClosure to avoid allocation when the closure already has a cached LuaValue
-            p._valueStack.Push(LuaValue.FromClosure(closure));
-
-            // Return the coroutine handle
-            return LuaValue.NewCoroutine(new Coroutine(p));
+            p._initialClosure = closure;
+            return p;
         }
 
         /// <summary>
@@ -77,9 +79,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 // Create a new processor instance, recycling this one
                 Processor p = new(mainProcessor, this);
 
-                // Put the closure as first value on the stack, for future reference
-                // Use FromClosure to avoid allocation when the closure already has a cached LuaValue
-                p._valueStack.Push(LuaValue.FromClosure(closure));
+                // Keep the entry closure until the first resume. Deferring the value-stack slot until
+                // then lets a created-but-never-resumed coroutine hold no value storage.
+                p._initialClosure = closure;
 
                 // Return the coroutine handle
                 return LuaValue.NewCoroutine(new Coroutine(p));
@@ -436,6 +438,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return LuaValue.NewTuple(copiedValues);
         }
 
+        private int PushNotStartedStackFrame(ReadOnlySpan<LuaValue> args)
+        {
+            int valueStackBaseline = _valueStack.Count;
+            try
+            {
+                _valueStack.Push(LuaValue.FromClosure(_initialClosure));
+                int entrypoint = PushClrToScriptStackFrame(
+                    CallStackItemFlagsPresets.ResumeEntryPoint,
+                    args
+                );
+                _initialClosure = null;
+                return entrypoint;
+            }
+            catch (ScriptRuntimeException)
+            {
+                _valueStack.CropAtCount(valueStackBaseline);
+                _valueStack.ClearDeadRange();
+                throw;
+            }
+        }
+
         private LuaValue ResumeCoroutineCore(ReadOnlySpan<LuaValue> args, LuaValue[] tupleBacking)
         {
             EnterSynchronousEntry();
@@ -463,10 +486,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                 if (_state == CoroutineState.NotStarted)
                 {
-                    entrypoint = PushClrToScriptStackFrame(
-                        CallStackItemFlagsPresets.ResumeEntryPoint,
-                        args
-                    );
+                    entrypoint = PushNotStartedStackFrame(args);
                 }
                 else if (_state == CoroutineState.Suspended)
                 {
@@ -774,6 +794,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (_state == CoroutineState.NotStarted)
                 {
                     _state = CoroutineState.Dead;
+                    _initialClosure = null;
                     _lastCloseError = LuaValue.Nil;
                     _lastCloseFailed = false;
                     return LuaValue.True;
