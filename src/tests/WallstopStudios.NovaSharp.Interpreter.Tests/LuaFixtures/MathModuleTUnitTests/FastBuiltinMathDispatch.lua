@@ -96,7 +96,7 @@ assert(math.sin(1) == 101)
 assert(math.cos(1) == 201)
 assert(math.sqrt(4) == 304)
 assert(sin(1) == originalSin(1))
-assert(sqrt(4) == originalSqrt(4))
+assert(sqrt(4) == 2)
 math.sin = originalSin
 math.cos = originalCos
 math.sqrt = originalSqrt

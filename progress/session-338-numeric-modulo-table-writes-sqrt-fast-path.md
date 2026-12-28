@@ -89,6 +89,13 @@ plus one candidate profile per scenario, output digests equal):
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — regenerated
   (2,079 snippets; manifest unchanged).
 - `python3 tools/test_lua_fixture_metadata.py` — 3 passed.
+- Local Lua comparison corpus: 5.1 (1,169 match / 0 mismatch), 5.2 (968 / 0),
+  5.3 (1,159 / 0), and 5.5 (1,343 / 0) enforced clean; 5.4 local reference
+  shows only the two pre-existing devcontainer artifacts
+  (`TableLibraryIndexedAccessTUnitTests/OperationsUseVersionedIndexingAndLength.lua`
+  and
+  `ValueSlotSemanticsTUnitTests/GenericForClosingValueFollowsLexicalExitOrder.lua`),
+  with PR CI 5.4 green.
 - `python3 scripts/lint/check-vm-hotpath-allocations.py` — clean (9 allowlisted
   patterns).
 - `python3 scripts/lint/check-suppressions.py` — clean (199 suppressions).
