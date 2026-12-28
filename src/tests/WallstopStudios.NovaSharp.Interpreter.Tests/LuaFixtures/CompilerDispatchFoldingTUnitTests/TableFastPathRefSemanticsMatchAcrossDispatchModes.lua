@@ -75,4 +75,75 @@ rec(nested.child.value)
 nested.child = { value = 9 }
 rec(nested.child.value)
 
+-- Integer-keyed writes respect __newindex on missing keys and bypass it on
+-- existing keys without changing table storage semantics.
+local integerMetaCalls = {}
+local integerFallback = setmetatable({ [1] = 1 }, {
+    __newindex = function(target, key, value)
+        integerMetaCalls[#integerMetaCalls + 1] = tostring(key) .. ":" .. tostring(value)
+        rawset(target, key, value)
+    end,
+})
+integerFallback[1] = 2
+integerFallback[2] = 3
+integerFallback[2] = 4
+integerFallback[3] = nil
+rec(integerFallback[1])
+rec(integerFallback[2])
+rec(integerFallback[3])
+rec(table.concat(integerMetaCalls, ","))
+
+local dynamicMetaCalls = {}
+local dynamicFallback = setmetatable({}, {
+    __newindex = function(_, key, value)
+        dynamicMetaCalls[#dynamicMetaCalls + 1] = tostring(key) .. ":" .. tostring(value)
+    end,
+})
+local dynamicKey = 2
+dynamicFallback[dynamicKey] = 3
+rec(table.concat(dynamicMetaCalls, ","))
+
+local dynamicRaw = {}
+dynamicKey = 1
+dynamicRaw[dynamicKey] = 10
+dynamicKey = 2
+dynamicRaw[dynamicKey] = 20
+dynamicKey = 3
+dynamicRaw[dynamicKey] = 30
+rec(#dynamicRaw)
+dynamicKey = 2
+dynamicRaw[dynamicKey] = nil
+rec(dynamicRaw[2])
+dynamicKey = 2
+dynamicRaw[dynamicKey] = 22
+rec(dynamicRaw[2])
+rec(#dynamicRaw)
+dynamicKey = 4
+dynamicRaw[dynamicKey] = 40
+rec(#dynamicRaw)
+
+local sparse = {}
+for i = 1, 5 do
+    sparse[i] = i * 2
+end
+sparse[3] = nil
+sparse[7] = 14
+local sparseKeys = {}
+for key, value in pairs(sparse) do
+    sparseKeys[#sparseKeys + 1] = tostring(key) .. "=" .. tostring(value)
+end
+table.sort(sparseKeys)
+rec(table.concat(sparseKeys, ","))
+sparse[2] = "text"
+sparse[4] = 4.5
+rec(sparse[2])
+rec(sparse[4])
+rec(sparse[5])
+local compact = { 1, 2, 3 }
+rec(#compact)
+compact[4] = 4
+rec(#compact)
+compact[4] = nil
+rec(#compact)
+
 return table.concat(out, "|")

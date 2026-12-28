@@ -459,10 +459,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <param name="value">The value.</param>
         public void Set(int key, LuaValue value)
         {
-            this.CheckScriptOwnership(value);
-
             if (key <= 0)
             {
+                this.CheckScriptOwnership(value);
                 // Non-positive integers are not part of the array key space; route them exactly like
                 // the equivalent Lua key so host and script writes address the same entry.
                 LuaValue nonPositiveKey = LuaValue.FromNumber(key);
@@ -471,6 +470,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
+            SetIntegerValue(key, in value);
+        }
+
+        /// <summary>
+        /// Writes a positive-integer-keyed value directly into table storage. This is the VM's
+        /// raw-write path for tables without a metatable, so it performs ownership validation and
+        /// maintains derived length and sandbox bookkeeping without a <c>__newindex</c> probe.
+        /// </summary>
+        /// <param name="key">The positive integer key.</param>
+        /// <param name="value">The value to store.</param>
+        internal void SetIntegerValue(int key, in LuaValue value)
+        {
+            this.CheckScriptOwnership(value);
             bool hadPrevious = _storage.SetInt(key, value, out LuaValue previousInt);
             OnEntryWritten(hadPrevious, previousInt, value, true, key, -1);
         }
