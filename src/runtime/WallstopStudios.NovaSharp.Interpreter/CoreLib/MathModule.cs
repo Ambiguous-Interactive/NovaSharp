@@ -105,8 +105,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Func<double, double> func
         )
         {
-            LuaValue arg = args.AsType(0, funcName, DataType.Number, false);
-            return LuaValue.NewFloat(func(arg.Number));
+            return LuaValue.NewFloat(func(args.GetNumber(0, funcName)));
         }
 
         private static LuaValue Exec2(
@@ -115,9 +114,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Func<double, double, double> func
         )
         {
-            LuaValue arg = args.AsType(0, funcName, DataType.Number, false);
-            LuaValue arg2 = args.AsType(1, funcName, DataType.Number, false);
-            return LuaValue.NewFloat(func(arg.Number, arg2.Number));
+            double first = args.GetNumber(0, funcName);
+            double second = args.GetNumber(1, funcName);
+            return LuaValue.NewFloat(func(first, second));
         }
 
         private static LuaValue Exec2N(
@@ -127,10 +126,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             Func<double, double, double> func
         )
         {
-            LuaValue arg = args.AsType(0, funcName, DataType.Number, false);
-            LuaValue arg2 = args.AsType(1, funcName, DataType.Number, true);
-
-            return LuaValue.NewFloat(func(arg.Number, arg2.IsNil ? defVal : arg2.Number));
+            double first = args.GetNumber(0, funcName);
+            double second = args.GetOptionalNumber(1, funcName, defVal);
+            return LuaValue.NewFloat(func(first, second));
         }
 
         /// <summary>
@@ -432,7 +430,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "cos")]
         private static LuaValue Cos(in CallbackArgumentsView args)
         {
-            return Exec1(args, "cos", d => Math.Cos(d));
+            return LuaValue.NewFloat(Math.Cos(args.GetNumber(0, "cos")));
         }
 
         /// <summary>
@@ -1232,7 +1230,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "sin")]
         private static LuaValue Sin(in CallbackArgumentsView args)
         {
-            return Exec1(args, "sin", d => Math.Sin(d));
+            return LuaValue.NewFloat(Math.Sin(args.GetNumber(0, "sin")));
         }
 
         /// <summary>

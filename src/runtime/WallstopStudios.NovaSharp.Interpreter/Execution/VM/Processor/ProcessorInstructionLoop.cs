@@ -528,10 +528,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             switchToInstrumented = false;
             ReadOnlySpan<Instruction> flatSpan = code.GetExecutionSpan();
             // The top frame is cached for the hot local/loop/argument handlers so they avoid a
-            // bounds-checked execution-stack peek per operand. Every Lua entry passes through
-            // Meta/BeginFn, returns clear the cache, and resumed/partial loop entries refresh
-            // lazily before use.
-            CallStackItem currentFrame = null;
+            // bounds-checked execution-stack peek per operand. Entry sets it on Meta/BeginFn,
+            // returns refresh it to the caller frame, and host/re-entered entries start with the
+            // already-pushed entry frame on top.
+            CallStackItem currentFrame = _executionStack.Peek();
 
             while (true)
             {
@@ -984,53 +984,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecuteToBool();
                         break;
                     case OpCode.Args:
-                        if (currentFrame == null)
-                        {
-                            currentFrame = _executionStack.Peek();
-                        }
-
                         ExecArgs(i, currentFrame);
                         break;
                     case OpCode.Ret:
                         {
-                            if (currentFrame == null)
-                            {
-                                currentFrame = _executionStack.Peek();
-                            }
-
                             CallStackItem returnFrame = currentFrame;
                             if (TryFastReturn(i, out int fastReturnPoint, returnFrame))
                             {
-                                currentFrame = null;
                                 if (fastReturnPoint < 0)
                                 {
+                                    currentFrame = null;
                                     goto return_to_native_code;
                                 }
 
+                                currentFrame = _executionStack.Peek();
                                 instructionPtr = fastReturnPoint;
                                 continue;
                             }
 
                             instructionPtr = ExecRet(i, instructionPtr, returnFrame);
-                            currentFrame = null;
-                        }
-                        if (instructionPtr == YieldSpecialTrap)
-                        {
-                            goto yield_to_calling_coroutine;
-                        }
+                            if (instructionPtr == YieldSpecialTrap)
+                            {
+                                currentFrame =
+                                    _executionStack.Count > 0 ? _executionStack.Peek() : null;
+                                goto yield_to_calling_coroutine;
+                            }
 
-                        if (instructionPtr < 0 && instructionPtr != YieldSpecialTrap)
-                        {
-                            goto return_to_native_code;
+                            if (instructionPtr < 0)
+                            {
+                                currentFrame = null;
+                                goto return_to_native_code;
+                            }
+
+                            currentFrame = _executionStack.Peek();
                         }
 
                         break;
                     case OpCode.ForLoop:
-                        if (currentFrame == null)
-                        {
-                            currentFrame = _executionStack.Peek();
-                        }
-
                         instructionPtr = ExecForLoop(i, instructionPtr, currentFrame);
                         break;
                     case OpCode.ForPrep:
@@ -1060,33 +1050,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.Local:
                         {
-                            if (currentFrame == null)
-                            {
-                                currentFrame = _executionStack.Peek();
-                            }
-
                             ValueSlot[] scope = currentFrame.LocalScope;
                             int index = i.Symbol.IndexValue;
                             _valueStack.Push(scope[index].Value);
                         }
                         break;
                     case OpCode.UpValue:
-                        ExecLoadUpvalue(i);
+                        ExecLoadUpvalue(i, currentFrame);
                         break;
                     case OpCode.StoreUpv:
-                        if (currentFrame == null)
-                        {
-                            currentFrame = _executionStack.Peek();
-                        }
-
                         ExecStoreUpv(i, currentFrame);
                         break;
                     case OpCode.StoreLcl:
-                        if (currentFrame == null)
-                        {
-                            currentFrame = _executionStack.Peek();
-                        }
-
                         ExecStoreLcl(i, currentFrame);
                         break;
                     case OpCode.TblInitN:
@@ -1772,7 +1747,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         _valueStack.Push(scope[index].Value);
                         break;
                     case OpCode.UpValue:
-                        ExecLoadUpvalue(i);
+                        ExecLoadUpvalue(i, _executionStack.Peek());
                         break;
                     case OpCode.StoreUpv:
                         ExecStoreUpv(i, _executionStack.Peek());
@@ -3875,7 +3850,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (symbols.Length == 1)
             {
                 SymbolRef symbol = symbols[0];
-                if (symbol.NameValue != WellKnownSymbols.VARARGS)
+                if (!symbol.IsVarArgs)
                 {
                     int slot = symbol.IndexValue;
                     if (numargs == 1)
@@ -3926,10 +3901,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 SymbolRef firstSymbol = symbols[0];
                 SymbolRef secondSymbol = symbols[1];
-                if (
-                    firstSymbol.NameValue != WellKnownSymbols.VARARGS
-                    && secondSymbol.NameValue != WellKnownSymbols.VARARGS
-                )
+                if (!firstSymbol.IsVarArgs && !secondSymbol.IsVarArgs)
                 {
                     int firstSlot = firstSymbol.IndexValue;
                     int secondSlot = secondSymbol.IndexValue;
@@ -3982,8 +3954,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             // The varargs symbol, when present, is the last parameter. Parameters before it are
             // fixed and map one-to-one onto the leading arguments.
             int lastIndex = symbols.Length - 1;
-            bool hasVarargs =
-                lastIndex >= 0 && symbols[lastIndex].NameValue == WellKnownSymbols.VARARGS;
+            bool hasVarargs = lastIndex >= 0 && symbols[lastIndex].IsVarArgs;
             int fixedCount = hasVarargs ? lastIndex : symbols.Length;
 
             // Function parameters are plain names at every Args emitter (FunctionDefinitionExpression,
@@ -4053,8 +4024,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             SymbolRef[] symbols = instruction.SymbolList;
             ValueSlot[] scope = frame.LocalScope;
             int lastIndex = symbols.Length - 1;
-            bool hasVarargs =
-                lastIndex >= 0 && symbols[lastIndex].NameValue == WellKnownSymbols.VARARGS;
+            bool hasVarargs = lastIndex >= 0 && symbols[lastIndex].IsVarArgs;
             int fixedCount = hasVarargs ? lastIndex : symbols.Length;
 
             // unpacks last tuple arguments to simplify a lot of code down under
@@ -4150,8 +4120,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (fn.Type == DataType.ClrFunction)
             {
                 CheckSandboxCallStackDepth();
+                CallbackFunction callback = fn.Callback;
+                if (
+                    !thisCall
+                    && callback.FastBuiltin != FastBuiltinKind.None
+                    && TryInvokeFastBuiltinCallback(callback, argsCount)
+                )
+                {
+                    return instructionPtr;
+                }
+
                 return InternalExecTailCallClrFast(
-                    fn.Callback,
+                    callback,
                     argsCount,
                     instructionPtr,
                     GetCurrentSourceRef(instructionPtr - 1),
@@ -4213,8 +4193,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (fn.Type == DataType.ClrFunction)
                 {
                     CheckSandboxCallStackDepth();
+                    CallbackFunction callback = fn.Callback;
+                    if (
+                        callback.FastBuiltin != FastBuiltinKind.None
+                        && TryInvokeFastBuiltinCallback(callback, argsCount)
+                    )
+                    {
+                        return instructionPtr;
+                    }
+
                     return InternalExecCallClrFast(
-                        fn.Callback,
+                        callback,
                         argsCount,
                         instructionPtr,
                         callingSourceRef
@@ -4255,6 +4244,55 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             );
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void InvokeNoContextArgumentViewCallback(
+            CallbackFunction callback,
+            int argsCount,
+            bool isMethodCall,
+            ref LuaValue result
+        )
+        {
+            int offset = _valueStack.Count - argsCount;
+            if (_valueStack.TryGetSpan(offset, argsCount, out ReadOnlySpan<LuaValue> span))
+            {
+                callback.InvokeArgumentViewNoContextSpan(_script, span, isMethodCall, ref result);
+                return;
+            }
+
+            callback.InvokeArgumentViewStack(
+                _script,
+                _valueStack,
+                offset,
+                argsCount,
+                isMethodCall,
+                ref result
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryInvokeFastBuiltinCallback(CallbackFunction callback, int argsCount)
+        {
+            FastBuiltinKind fastBuiltin = callback.FastBuiltin;
+            if (argsCount != 1 || _debug.DebuggerAttached != null)
+            {
+                return false;
+            }
+
+            ref readonly LuaValue argument = ref _valueStack.PeekReference();
+            if (argument.Type != DataType.Number || !callback.IsOwnedBy(_script))
+            {
+                return false;
+            }
+
+            double value = argument.Number;
+            double computed =
+                fastBuiltin == FastBuiltinKind.Sin ? Math.Sin(value) : Math.Cos(value);
+            ref LuaValue resultSlot = ref _valueStack.PeekReference(1);
+            resultSlot = LuaValue.NewFloat(computed);
+            _valueStack.RemoveLast(1);
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private int InternalExecCallClrFast(
             CallbackFunction callback,
@@ -4264,6 +4302,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         )
         {
             ReleaseDeferredValueStackSlots();
+            LuaValue ret = default;
             CallStackItem frame = RentCallFrame();
             frame.ClrFunction = callback;
             frame.ReturnAddress = instructionPtr;
@@ -4272,15 +4311,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.ArgumentCount = argsCount;
             _executionStack.Push(frame);
 
-            LuaValue ret = default;
             try
             {
                 if (callback.HasArgumentViewNoContextCallback)
                 {
-                    callback.InvokeArgumentViewStack(
-                        _script,
-                        _valueStack,
-                        _valueStack.Count - argsCount,
+                    InvokeNoContextArgumentViewCallback(
+                        callback,
                         argsCount,
                         isMethodCall: false,
                         ref ret
@@ -4394,6 +4430,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         )
         {
             ReleaseDeferredValueStackSlots();
+            LuaValue ret = default;
             CallStackItem frame = RentCallFrame();
             frame.ClrFunction = callback;
             frame.ReturnAddress = instructionPtr;
@@ -4407,19 +4444,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             _executionStack.Push(frame);
 
-            LuaValue ret = default;
             try
             {
                 if (callback.HasArgumentViewNoContextCallback)
                 {
-                    callback.InvokeArgumentViewStack(
-                        _script,
-                        _valueStack,
-                        _valueStack.Count - argsCount,
-                        argsCount,
-                        isMethodCall: thisCall,
-                        ref ret
-                    );
+                    InvokeNoContextArgumentViewCallback(callback, argsCount, thisCall, ref ret);
                 }
                 else if (callback.HasArgumentViewCallback)
                 {
@@ -4665,14 +4694,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (callback.HasArgumentViewNoContextCallback)
                 {
-                    callback.InvokeArgumentViewStack(
-                        _script,
-                        _valueStack,
-                        _valueStack.Count - argsCount,
-                        argsCount,
-                        isMethodCall: thisCall,
-                        ref ret
-                    );
+                    InvokeNoContextArgumentViewCallback(callback, argsCount, thisCall, ref ret);
                 }
                 else
                 {
@@ -5890,7 +5912,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralAddSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralAddSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecAddSlow(instructionPtr);
         }
 
@@ -5915,7 +5943,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralSubSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralSubSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecSubSlow(instructionPtr);
         }
 
@@ -5940,7 +5974,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralMulSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralMulSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecMulSlow(instructionPtr);
         }
 
@@ -5955,7 +5995,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralDivSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralDivSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecDivSlow(instructionPtr);
         }
 
@@ -5970,7 +6016,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralPowerSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralPowerSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecPowerSlow(instructionPtr);
         }
 
@@ -5992,7 +6044,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralModSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralModSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecModSlow(instructionPtr);
         }
 
@@ -6016,7 +6074,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return instructionPtr;
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralFloorDivSlow(i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralFloorDivSlow(int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecFloorDivSlow(instructionPtr);
         }
 
@@ -6050,7 +6114,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return StoreFusedComparisonResult(equal, instructionPtr, OpCode.ToBool);
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralEqSlow(in i, i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralEqSlow(in Instruction i, int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecEq(in i, instructionPtr);
         }
 
@@ -6089,7 +6159,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return StoreFusedComparisonResult(less, instructionPtr, OpCode.ToBool);
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralLessSlow(in i, i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralLessSlow(in Instruction i, int valueIndex, int instructionPtr)
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecLess(in i, instructionPtr);
         }
 
@@ -6128,7 +6204,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return StoreFusedComparisonResult(lessOrEqual, instructionPtr, OpCode.CNot);
             }
 
-            _valueStack.Push(right);
+            return ExecBinaryLiteralLessEqSlow(in i, i.ValueIndex, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecBinaryLiteralLessEqSlow(
+            in Instruction i,
+            int valueIndex,
+            int instructionPtr
+        )
+        {
+            _valueStack.Push(_code.GetValueAt(valueIndex));
             return ExecLessEq(in i, instructionPtr);
         }
 
@@ -6142,24 +6228,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             )
             {
                 InstructionStore code = _code;
-                if (
-                    (uint)instructionPtr < (uint)code.Count
-                    && code.GetExecutable(instructionPtr).OpCode == coercion
+                Instruction[] flat = code.FlatExecutable;
+                if (flat != null)
+                {
+                    int count = code.Count;
+                    if (
+                        (uint)instructionPtr < (uint)count
+                        && flat[instructionPtr].OpCode == coercion
+                    )
+                    {
+                        int afterCoercion = instructionPtr + 1;
+                        if ((uint)afterCoercion < (uint)count)
+                        {
+                            ref readonly Instruction next = ref flat[afterCoercion];
+                            if (next.OpCode == OpCode.Jf)
+                            {
+                                _valueStack.RemoveLastDeferred(1);
+                                return result ? afterCoercion + 1 : next.NumVal;
+                            }
+                        }
+
+                        _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+                        return afterCoercion;
+                    }
+                }
+                else if (
+                    TryStoreFusedComparisonResultPaged(
+                        result,
+                        instructionPtr,
+                        coercion,
+                        out int pagedResult
+                    )
                 )
                 {
-                    int afterCoercion = instructionPtr + 1;
-                    if ((uint)afterCoercion < (uint)code.Count)
-                    {
-                        ref readonly Instruction next = ref code.GetExecutable(afterCoercion);
-                        if (next.OpCode == OpCode.Jf)
-                        {
-                            _valueStack.RemoveLastDeferred(1);
-                            return result ? afterCoercion + 1 : next.NumVal;
-                        }
-                    }
-
-                    _valueStack.PeekReference() = LuaValue.NewBoolean(result);
-                    return afterCoercion;
+                    return pagedResult;
                 }
             }
 
@@ -6172,6 +6274,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             _valueStack.PeekReference() = LuaValue.NewBoolean(result);
             return instructionPtr;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryStoreFusedComparisonResultPaged(
+            bool result,
+            int instructionPtr,
+            OpCode coercion,
+            out int nextInstructionPtr
+        )
+        {
+            InstructionStore code = _code;
+            int count = code.Count;
+            if (
+                (uint)instructionPtr < (uint)count
+                && code.GetExecutable(instructionPtr).OpCode == coercion
+            )
+            {
+                int afterCoercion = instructionPtr + 1;
+                if ((uint)afterCoercion < (uint)count)
+                {
+                    ref readonly Instruction next = ref code.GetExecutable(afterCoercion);
+                    if (next.OpCode == OpCode.Jf)
+                    {
+                        _valueStack.RemoveLastDeferred(1);
+                        nextInstructionPtr = result ? afterCoercion + 1 : next.NumVal;
+                        return true;
+                    }
+                }
+
+                _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+                nextInstructionPtr = afterCoercion;
+                return true;
+            }
+
+            nextInstructionPtr = 0;
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -7220,18 +7358,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _debug.DebuggerAttached == null
                 && !HasActiveSandboxInstructionBudget
                 && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+                && HasComparisonCoercion(instructionPtr, coercion)
             )
             {
-                InstructionStore code = _code;
-                if (
-                    (uint)instructionPtr < (uint)code.Count
-                    && code.GetExecutable(instructionPtr).OpCode == coercion
-                )
-                {
-                    _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
-                    _valueStack.RemoveLastDeferred(1);
-                    return instructionPtr + 1;
-                }
+                _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+                _valueStack.RemoveLastDeferred(1);
+                return instructionPtr + 1;
             }
 
             if (coercion == OpCode.CNot)
@@ -7269,17 +7401,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _debug.DebuggerAttached == null
                 && !HasActiveSandboxInstructionBudget
                 && !(AutoYieldCounter > 0 && _canYield && State != CoroutineState.Main)
+                && HasComparisonCoercion(instructionPtr, coercion)
             )
             {
-                InstructionStore code = _code;
-                if (
-                    (uint)instructionPtr < (uint)code.Count
-                    && code.GetExecutable(instructionPtr).OpCode == coercion
-                )
-                {
-                    _valueStack.Push(LuaValue.NewBoolean(result));
-                    return instructionPtr + 1;
-                }
+                _valueStack.Push(LuaValue.NewBoolean(result));
+                return instructionPtr + 1;
             }
 
             if (coercion == OpCode.CNot)
@@ -7290,6 +7416,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             _valueStack.Push(LuaValue.NewBoolean(result));
             return instructionPtr;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool HasComparisonCoercion(int instructionPtr, OpCode coercion)
+        {
+            InstructionStore code = _code;
+            Instruction[] flat = code.FlatExecutable;
+            if (flat != null)
+            {
+                return (uint)instructionPtr < (uint)code.Count
+                    && flat[instructionPtr].OpCode == coercion;
+            }
+
+            return HasComparisonCoercionPaged(instructionPtr, coercion);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool HasComparisonCoercionPaged(int instructionPtr, OpCode coercion)
+        {
+            InstructionStore code = _code;
+            return (uint)instructionPtr < (uint)code.Count
+                && code.GetExecutable(instructionPtr).OpCode == coercion;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -7557,9 +7705,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// callbacks.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void ExecLoadUpvalue(in Instruction i)
+        private void ExecLoadUpvalue(in Instruction i, CallStackItem frame)
         {
-            _valueStack.Push(_executionStack.Peek().ClosureScope[i.Symbol.IndexValue]);
+            _valueStack.Push(frame.ClosureScope[i.Symbol.IndexValue]);
         }
 
         /// <summary>
@@ -8000,11 +8148,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue baseSlot = ref _valueStack.PeekReference();
             if (baseSlot.Type == DataType.Table)
             {
+                Table table = baseSlot.Table;
+                int instructionIndex = instructionPtr - 1;
+                if (
+                    _code.TryGetNamedIndexCached(
+                        instructionIndex,
+                        i.ValueIndex,
+                        table,
+                        out LuaValue cached
+                    )
+                )
+                {
+                    baseSlot = cached;
+                    return instructionPtr;
+                }
+
                 ref readonly LuaValue idx = ref _code.GetValueReferenceAt(i.ValueIndex);
                 int stringKeyHash = i.NumVal2;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    Table table = baseSlot.Table;
                     if (
                         table.TryRawGetNonNilStringHashedInto(
                             idx.String,
@@ -8013,6 +8175,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         )
                     )
                     {
+                        _code.StoreNamedIndexCached(
+                            instructionIndex,
+                            i.ValueIndex,
+                            table,
+                            baseSlot
+                        );
                         return instructionPtr;
                     }
 
@@ -8159,11 +8327,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue baseSlot = ref _valueStack.PeekReference();
             if (baseSlot.Type == DataType.Table)
             {
+                Table table = baseSlot.Table;
+                int instructionIndex = instructionPtr - 1;
+                if (
+                    _code.TryGetNamedIndexCached(
+                        instructionIndex,
+                        i.ValueIndex,
+                        table,
+                        out LuaValue cached
+                    )
+                )
+                {
+                    baseSlot = cached;
+                    return instructionPtr;
+                }
+
                 ref readonly LuaValue idx = ref _code.GetValueReferenceAt(i.ValueIndex);
                 int stringKeyHash = i.NumVal2;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    Table table = baseSlot.Table;
                     if (
                         table.TryRawGetNonNilStringHashedInto(
                             idx.String,
@@ -8172,6 +8354,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         )
                     )
                     {
+                        _code.StoreNamedIndexCached(
+                            instructionIndex,
+                            i.ValueIndex,
+                            table,
+                            baseSlot
+                        );
                         return instructionPtr;
                     }
 

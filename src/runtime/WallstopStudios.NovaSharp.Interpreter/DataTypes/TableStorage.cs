@@ -81,11 +81,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private int _nodeCount;
         private int _deadCount;
         private bool _hasSequenceReservation;
+        private long _version;
 
         /// <summary>
         /// Gets the number of live entries, counting entries whose value is nil.
         /// </summary>
         public int Count => _arrayCount + _nodeCount - _deadCount;
+
+        /// <summary>
+        /// Gets a monotonically increasing token bumped whenever a stored value changes.
+        /// Inline caches compare this token before reusing a cached read value.
+        /// </summary>
+        internal long Version => _version;
 
         /// <summary>
         /// Gets the number of slots in the array part.
@@ -149,6 +156,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _nodeCount = 0;
             _deadCount = 0;
             _hasSequenceReservation = false;
+            unchecked
+            {
+                _version++;
+            }
         }
 
         /// <summary>
@@ -353,6 +364,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     MarkArraySlotOccupied(slot);
                     _arrayCount++;
                 }
+                unchecked
+                {
+                    _version++;
+                }
 
                 return replaced;
             }
@@ -368,11 +383,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 previous = _nodes[node].value;
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
             InsertNew(HashInt(key), LuaValue.FromNumber(key), value, key);
             previous = LuaValue.Nil;
+            unchecked
+            {
+                _version++;
+            }
+
             return false;
         }
 
@@ -405,6 +430,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
 
                 array[slot] = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -431,6 +461,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                 previousWasNaN = entry.IsNaNNumber();
                 entry = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -452,6 +487,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                 previousWasNaN = previous.IsNaNNumber();
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -472,6 +512,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
 
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -515,6 +560,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
 
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -538,6 +588,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
 
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -556,11 +611,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 previous = _nodes[node].value;
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
             InsertNew(HashString(key), LuaValue.NewString(key), value, 0);
             previous = LuaValue.Nil;
+            unchecked
+            {
+                _version++;
+            }
+
             return false;
         }
 
@@ -576,11 +641,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 previous = _nodes[node].value;
                 _nodes[node].value = value;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
             InsertNew(HashValue(key), key, value, 0);
             previous = LuaValue.Nil;
+            unchecked
+            {
+                _version++;
+            }
+
             return false;
         }
 
@@ -605,6 +680,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 array[slot] = LuaValue.Nil;
                 ClearArraySlotOccupied(slot);
                 _arrayCount--;
+                unchecked
+                {
+                    _version++;
+                }
+
                 return true;
             }
 
@@ -675,6 +755,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             if (reclaimed || _deadCount > 0)
             {
                 Rehash(0, hasPendingEntry: false);
+                unchecked
+                {
+                    _version++;
+                }
             }
         }
 
@@ -922,6 +1006,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             nodes[node].hash = -1;
             nodes[node].next = -1;
             _deadCount++;
+            unchecked
+            {
+                _version++;
+            }
+
             return true;
         }
 

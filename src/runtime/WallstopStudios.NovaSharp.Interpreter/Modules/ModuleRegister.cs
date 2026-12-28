@@ -96,7 +96,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 Func<ScriptExecutionContext, CallbackArguments, LuaValue> legacyCallback,
                 ScriptFunctionCallbackView argumentViewCallback,
                 ScriptFunctionCallbackViewNoContext argumentViewNoContextCallback,
-                Action<Table, Table> init
+                Action<Table, Table> init,
+                FastBuiltinKind fastBuiltin = FastBuiltinKind.None
             )
             {
                 Kind = kind;
@@ -107,6 +108,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 ArgumentViewCallback = argumentViewCallback;
                 ArgumentViewNoContextCallback = argumentViewNoContextCallback;
                 Init = init;
+                FastBuiltin = fastBuiltin;
             }
 
             /// <summary>
@@ -148,6 +150,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
             /// Gets the cached module init delegate, when applicable.
             /// </summary>
             public Action<Table, Table> Init { get; }
+
+            /// <summary>
+            /// Gets the VM fast built-in operation kind, when applicable.
+            /// </summary>
+            public FastBuiltinKind FastBuiltin { get; }
         }
 
         private sealed class ModuleFieldRegistration
@@ -505,7 +512,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                             LuaValue.NewCallbackView(
                                 ownerScript,
                                 action.ArgumentViewNoContextCallback,
-                                name
+                                name,
+                                action.FastBuiltin
                             )
                         );
                     }
@@ -599,6 +607,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                     ScriptFunctionCallbackView viewFunc = null;
                     ScriptFunctionCallbackViewNoContext viewNoContextFunc = null;
                     Func<ScriptExecutionContext, CallbackArguments, LuaValue> func = null;
+                    FastBuiltinKind fastBuiltin = FastBuiltinKind.None;
 
                     if (
                         signatureKind
@@ -606,6 +615,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                     )
                     {
                         viewNoContextFunc = CreateArgumentViewNoContextCallback(mi);
+                        fastBuiltin = GetFastBuiltinKind(mi);
                     }
                     else if (signatureKind == CallbackFunction.CallbackSignatureKind.ArgumentView)
                     {
@@ -627,7 +637,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                             func,
                             viewFunc,
                             viewNoContextFunc,
-                            null
+                            null,
+                            fastBuiltin
                         )
                     );
                     continue;
@@ -735,6 +746,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
 #endif
 
             return (ScriptFunctionCallbackView)viewDeleg;
+        }
+
+        private static FastBuiltinKind GetFastBuiltinKind(MethodInfo mi)
+        {
+            if (mi.DeclaringType == typeof(MathModule))
+            {
+                if (mi.Name == "Sin")
+                {
+                    return FastBuiltinKind.Sin;
+                }
+
+                if (mi.Name == "Cos")
+                {
+                    return FastBuiltinKind.Cos;
+                }
+            }
+
+            return FastBuiltinKind.None;
         }
 
         private static ScriptFunctionCallbackViewNoContext CreateArgumentViewNoContextCallback(

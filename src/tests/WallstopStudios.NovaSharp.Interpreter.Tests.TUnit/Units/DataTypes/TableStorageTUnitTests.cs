@@ -745,5 +745,83 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             await Assert.That(table.Count).IsEqualTo(Count).ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StorageVersionChangesOnEveryWriteRoute(LuaCompatibilityVersion version)
+        {
+            Table table = new(new Script(version));
+            long versionToken = table.Version;
+
+            _ = table.RawGet("missing");
+            _ = table.Get("missing");
+            _ = table.TryRawGet(1, out _);
+            await Assert.That(table.Version).IsEqualTo(versionToken).ConfigureAwait(false);
+
+            table.Set("name", LuaValue.NewString("one"));
+            long afterString = table.Version;
+            await Assert.That(afterString).IsNotEqualTo(versionToken).ConfigureAwait(false);
+
+            table.Set(1, LuaValue.NewNumber(1));
+            long afterInt = table.Version;
+            await Assert.That(afterInt).IsNotEqualTo(afterString).ConfigureAwait(false);
+
+            table.Set(1, LuaValue.NewNumber(2));
+            long afterIntOverwrite = table.Version;
+            await Assert.That(afterIntOverwrite).IsNotEqualTo(afterInt).ConfigureAwait(false);
+
+            table.SetValue(LuaValue.NewNumber(2.5), LuaValue.NewNumber(3));
+            long afterValue = table.Version;
+            await Assert.That(afterValue).IsNotEqualTo(afterIntOverwrite).ConfigureAwait(false);
+
+            table.Set(0, LuaValue.NewString("zero"));
+            long afterNonPositive = table.Version;
+            await Assert.That(afterNonPositive).IsNotEqualTo(afterValue).ConfigureAwait(false);
+
+            await Assert
+                .That(
+                    table.TrySetExistingValue(LuaValue.NewString("name"), LuaValue.NewString("two"))
+                )
+                .IsTrue()
+                .ConfigureAwait(false);
+            long afterTrySet = table.Version;
+            await Assert.That(afterTrySet).IsNotEqualTo(afterNonPositive).ConfigureAwait(false);
+
+            await Assert
+                .That(table.TrySetExistingIntegerValue(1, LuaValue.NewNumber(2)))
+                .IsTrue()
+                .ConfigureAwait(false);
+            long afterTrySetInt = table.Version;
+            await Assert.That(afterTrySetInt).IsNotEqualTo(afterTrySet).ConfigureAwait(false);
+
+            table.Append(LuaValue.NewNumber(5));
+            long afterAppend = table.Version;
+            await Assert.That(afterAppend).IsNotEqualTo(afterTrySetInt).ConfigureAwait(false);
+
+            table.Set("name", LuaValue.Nil);
+            long afterNilWrite = table.Version;
+            await Assert.That(afterNilWrite).IsNotEqualTo(afterAppend).ConfigureAwait(false);
+
+            table.Set("name", LuaValue.NewString("three"));
+            long afterRestore = table.Version;
+            await Assert.That(afterRestore).IsNotEqualTo(afterNilWrite).ConfigureAwait(false);
+
+            table.Set("dead", LuaValue.Nil);
+            long afterDead = table.Version;
+            table.CollectDeadKeys();
+            await Assert.That(table.Version).IsNotEqualTo(afterDead).ConfigureAwait(false);
+            long afterCollect = table.Version;
+
+            await Assert.That(table.Remove("name")).IsTrue().ConfigureAwait(false);
+            long afterRemoveString = table.Version;
+            await Assert.That(afterRemoveString).IsNotEqualTo(afterCollect).ConfigureAwait(false);
+
+            await Assert.That(table.Remove(1)).IsTrue().ConfigureAwait(false);
+            long afterRemoveInt = table.Version;
+            await Assert.That(afterRemoveInt).IsNotEqualTo(afterRemoveString).ConfigureAwait(false);
+
+            table.Clear();
+            await Assert.That(table.Version).IsNotEqualTo(afterRemoveInt).ConfigureAwait(false);
+        }
     }
 }

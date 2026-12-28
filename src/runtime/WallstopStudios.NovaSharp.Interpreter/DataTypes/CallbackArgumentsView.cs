@@ -369,6 +369,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Gets a numeric argument without copying the value when the argument view is backed by a
+        /// contiguous scalar span and already holds a number. Falls back to normal type validation
+        /// and numeric coercion for strings, missing values, and other backing stores.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal double GetNumber(int argNum, string funcName)
+        {
+            if (_source == SourceSpan && !_lastIsTuple && (uint)argNum < (uint)_count)
+            {
+                int spanIndex = _offset + argNum;
+                if ((uint)spanIndex < (uint)_span.Length)
+                {
+                    ref readonly LuaValue value = ref _span[spanIndex];
+                    if (value.Type == DataType.Number)
+                    {
+                        return value.Number;
+                    }
+                }
+            }
+
+            return AsType(argNum, funcName, DataType.Number, false).Number;
+        }
+
+        /// <summary>
+        /// Gets an optional numeric argument with a default for nil or missing values, preserving
+        /// exact validation and coercion semantics on the slow path.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal double GetOptionalNumber(int argNum, string funcName, double defaultValue)
+        {
+            if (_source == SourceSpan && !_lastIsTuple && (uint)argNum < (uint)_count)
+            {
+                int spanIndex = _offset + argNum;
+                if ((uint)spanIndex < (uint)_span.Length)
+                {
+                    ref readonly LuaValue value = ref _span[spanIndex];
+                    if (value.Type == DataType.Number)
+                    {
+                        return value.Number;
+                    }
+
+                    if (value.IsNil)
+                    {
+                        return defaultValue;
+                    }
+                }
+            }
+
+            LuaValue resolved = AsType(argNum, funcName, DataType.Number, true);
+            return resolved.IsNil ? defaultValue : resolved.Number;
+        }
+
+        /// <summary>
         /// Gets the specified argument as the requested type, coercing numbers to strings with
         /// the running script's number format. Reference Lua's <c>luaL_checklstring</c> coercion
         /// is version-sensitive: Lua 5.1/5.2 render <c>42</c> where 5.3+ render <c>42.0</c>, so

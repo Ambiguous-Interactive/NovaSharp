@@ -17,6 +17,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     {
         private readonly ScriptFunctionCallbackView _argumentViewCallback;
         private readonly ScriptFunctionCallbackViewNoContext _argumentViewNoContextCallback;
+        private readonly FastBuiltinKind _fastBuiltin;
         private SharedState _sharedState;
         private Func<ScriptExecutionContext, CallbackArguments, LuaValue> _clrCallback;
         private ConditionalWeakTable<Script, CallbackFunction> _scriptBindings;
@@ -94,7 +95,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             Script ownerScript,
             ScriptFunctionCallbackViewNoContext callBack,
             string name,
-            SharedState sharedState = null
+            SharedState sharedState = null,
+            FastBuiltinKind fastBuiltin = FastBuiltinKind.None
         )
         {
             if (callBack == null)
@@ -103,6 +105,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             _argumentViewNoContextCallback = callBack;
+            _fastBuiltin = fastBuiltin;
             Name = name;
             OwnerScript = ownerScript;
             _sharedState = sharedState;
@@ -162,6 +165,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return new CallbackFunction(ownerScript, callBack, name);
         }
 
+        internal static CallbackFunction FromArgumentView(
+            Script ownerScript,
+            ScriptFunctionCallbackViewNoContext callBack,
+            string name,
+            FastBuiltinKind fastBuiltin
+        )
+        {
+            return new CallbackFunction(ownerScript, callBack, name, null, fastBuiltin);
+        }
+
         /// <summary>
         /// Returns this callback bound to the specified script without mutating a shared callback.
         /// </summary>
@@ -213,7 +226,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     ownerScript,
                     _argumentViewNoContextCallback,
                     Name,
-                    sharedState
+                    sharedState,
+                    _fastBuiltin
                 );
             }
 
@@ -228,6 +242,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         internal bool HasArgumentViewNoContextCallback
         {
             get { return _argumentViewNoContextCallback != null; }
+        }
+
+        /// <summary>
+        /// Gets the fast built-in operation kind, or <see cref="FastBuiltinKind.None"/> for a
+        /// regular callback.
+        /// </summary>
+        internal FastBuiltinKind FastBuiltin => _fastBuiltin;
+
+        /// <summary>
+        /// Gets whether this callback belongs to <paramref name="script"/> or is shared across
+        /// scripts.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool IsOwnedBy(Script script)
+        {
+            Script owner = OwnerScript;
+            return owner == null || ReferenceEquals(owner, script);
         }
 
         /// <summary>
@@ -857,6 +888,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
             result = InvokeArgumentViewCallback(executionContext, in view);
+        }
+
+        /// <summary>
+        /// Invokes a contextless argument-view callback over contiguous stack-backed arguments
+        /// without the generic stack validation and argument-view conversion path.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void InvokeArgumentViewNoContextSpan(
+            Script script,
+            ReadOnlySpan<LuaValue> span,
+            bool isMethodCall,
+            ref LuaValue result
+        )
+        {
+            CheckOwnershipForInvocation(script);
+            if (isMethodCall)
+            {
+                isMethodCall = NormalizeMethodCall(
+                    script.Options.ColonOperatorClrCallbackBehaviour,
+                    span.Length,
+                    span.Length > 0 ? span[0] : LuaValue.Nil,
+                    isMethodCall: true
+                );
+            }
+
+            result = _argumentViewNoContextCallback(new CallbackArgumentsView(span, isMethodCall));
         }
 
         /// <summary>

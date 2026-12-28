@@ -23,12 +23,12 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    ([#271](https://github.com/Ambiguous-Interactive/NovaSharp/issues/271)).
 1. Advance Phase A5 call paths in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Keep the completed stack-only CoreLib callback registrations and hot call/return/yield paths free of exception-driven control flow.
-   Sessions 283–336 closed dispatch, fetch, helper, arithmetic, comparison/bitwise,
+   Sessions 283–337 closed dispatch, fetch, helper, arithmetic, comparison/bitwise,
    table read/write, named-index, call-path, callback-view, host-entry/frame, yield reuse, re-entry,
    io, interop, PGO-safe hot-handler, coroutine-resume, startup presizing, context-identity sharding,
    script-call entry stack, dispatch-fetch bounds, local/loop frame-cache, re-entry frame-local,
    generic call-dispatch, library callback, value-reference, re-entry frame, remaining CoreLib
-   argument-view registration, retired legacy callback shim cleanup, by-reference execution-context callback contract, dispatch/format frame trims, packed callback argument views, by-reference fixed-arity callback contexts, library boundary callback frame trims, argument-carrier/table-sequence stack frames, shared plain-dispatch return/yield/boolean frame trims, host-entry call/result/synchronous-entry boundary trims, lazy coroutine processor/frame-cache materialization, two-argument entry binding, unified host-entry ownership/cache state, numeric literal-operator superinstructions, and math result subtypes (`progress/`).
+   argument-view registration, retired legacy callback shim cleanup, by-reference execution-context callback contract, dispatch/format frame trims, packed callback argument views, by-reference fixed-arity callback contexts, library boundary callback frame trims, argument-carrier/table-sequence stack frames, shared plain-dispatch return/yield/boolean frame trims, host-entry call/result/synchronous-entry boundary trims, lazy coroutine processor/frame-cache materialization, two-argument entry binding, unified host-entry ownership/cache state, numeric literal-operator superinstructions, math result subtypes, flat literal-operand storage, comparison-folding fetch trims, table-field inline caches, and contextless math fast builtins (`progress/`).
    Next: complete Unity Mono/IL2CPP re-entry stack measurements ([#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445))
    and close the remaining call-frame, script-construction, and coroutine lifecycle gates in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
@@ -60,8 +60,8 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    instrumentation tax, document fuel as basic-block-granular with tests that trip
    within `limit + K`, and close the applicable
    [sandbox threat-model](docs/security/sandbox-threat-model.md) controls.
-1. A4.5: evaluate table-field inline caches, specialized arithmetic, fast builtins,
-   and safe global-import caching independently against the scoreboard.
+1. A4.5: evaluate safe global-import caching against the scoreboard and keep the
+   landed table-field inline caches and fast builtins within their regression gates.
 1. A6/A7: close the cold-load compile gap ([#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)).
    Session 281 measured the gate as gen0-bound on the surviving chunk, not the
    transient AST, and recorded the survivor targets in
