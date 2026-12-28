@@ -101,6 +101,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         EqLiteral = 74, // Compares the top operand for equality with the inline numeric literal in Value
         LessLiteral = 75, // Compares the top operand as less than the inline numeric literal in Value
         LessEqLiteral = 76, // Compares the top operand as less than or equal to the inline numeric literal in Value
+        StoreLclPop = 77, // Stores the top/selected value into a local and removes the source slot
 
         // Meta
         Invalid = 58, // Crashes the executor with an unrecoverable NotImplementedException. This MUST remain the final entry in the enum declaration

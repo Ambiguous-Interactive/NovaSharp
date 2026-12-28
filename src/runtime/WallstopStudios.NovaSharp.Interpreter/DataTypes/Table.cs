@@ -93,6 +93,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Gets a token bumped whenever the table's hash-node layout or live-node set changes.
+        /// </summary>
+        internal long StructureVersion
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get { return _storage.StructureVersion; }
+        }
+
+        /// <summary>
         /// Removes all items from the Table.
         /// </summary>
         public void Clear()
@@ -725,6 +734,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return false;
         }
 
+        /// <summary>
+        /// Completes a string-key update of an existing non-nil entry. Plain field overwrites
+        /// with no constructor-array or nil-entry bookkeeping and no allocation tracker are a
+        /// no-op beyond the storage version bump already performed by the store.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void CompleteExistingStringWrite(in LuaValue previous, in LuaValue value)
+        {
+            if (
+                value.IsNil
+                || _constructorArrayLength != 0
+                || _containsNilEntries
+                || (_owner != null && _owner.AllocationTracker != null)
+            )
+            {
+                OnEntryWritten(true, previous, value, false, 0, -1);
+            }
+        }
+
         private static bool NeedsOwnershipCheck(LuaValue value)
         {
             DataType type = value.Type;
@@ -911,13 +939,110 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Writes a stored non-nil string-keyed value directly into <paramref name="value"/>,
-        /// leaving the destination untouched on a miss or present-nil entry.
+        /// Writes a stored non-nil string-keyed value directly into <paramref name="value"/> and
+        /// returns the node index so a named-field cache can reuse the lookup. The destination is
+        /// left untouched on a miss or present-nil entry.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryRawGetNonNilStringHashedInto(string key, int hash, ref LuaValue value)
+        internal bool TryRawGetNonNilStringHashedNode(
+            string key,
+            int hash,
+            ref LuaValue value,
+            out int node
+        )
         {
-            return key != null && _storage.TryGetNonNilStringHashedInto(key, hash, ref value);
+            if (key != null)
+            {
+                return _storage.TryGetNonNilStringHashedNode(key, hash, ref value, out node);
+            }
+
+            node = -1;
+            return false;
+        }
+
+        /// <summary>
+        /// Finds the live hash-node index for a string key.
+        /// </summary>
+        internal bool TryFindStringNode(string key, out int node)
+        {
+            if (key == null)
+            {
+                node = -1;
+                return false;
+            }
+
+            return _storage.TryFindStringNode(key, out node);
+        }
+
+        /// <summary>
+        /// Reads the current non-nil value at a cached node index after the caller validated the
+        /// table's <see cref="StructureVersion"/>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetCachedNodeNonNilValue(int node, out LuaValue value)
+        {
+            return _storage.TryGetNodeNonNilValue(node, out value);
+        }
+
+        /// <summary>
+        /// Updates the value at a cached string node index while preserving ownership, length,
+        /// mutation-version, and nil-entry bookkeeping.
+        /// </summary>
+        internal bool TrySetExistingStringNode(int node, in LuaValue value)
+        {
+            if (!_storage.TryGetNodeNonNilValue(node, out LuaValue previous))
+            {
+                return false;
+            }
+
+            if (NeedsOwnershipCheck(value))
+            {
+                this.CheckScriptOwnership(value);
+            }
+
+            _storage.SetNodeValue(node, in value);
+            CompleteExistingStringWrite(in previous, in value);
+            return true;
+        }
+
+        /// <summary>
+        /// Updates an existing string entry using its precomputed hash and returns the node index
+        /// for subsequent cached writes.
+        /// </summary>
+        internal bool TrySetExistingStringHashedNode(
+            string key,
+            int hash,
+            in LuaValue value,
+            out int node
+        )
+        {
+            bool valueNeedsOwnershipCheck = NeedsOwnershipCheck(value);
+            if (valueNeedsOwnershipCheck)
+            {
+                if (!HasExistingStringEntry(key, hash))
+                {
+                    node = -1;
+                    return false;
+                }
+
+                this.CheckScriptOwnership(value);
+            }
+
+            if (
+                !_storage.TrySetStringNodeExistingHashed(
+                    key,
+                    hash,
+                    in value,
+                    out node,
+                    out LuaValue previous
+                )
+            )
+            {
+                return false;
+            }
+
+            CompleteExistingStringWrite(in previous, in value);
+            return true;
         }
 
         /// <summary>

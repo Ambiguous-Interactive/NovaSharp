@@ -305,6 +305,10 @@ version shipped with its own SDK with roll-forward disabled so the baseline and
 candidate execute on their intended runtimes, and advances the baseline branch
 to the current `main` commit only after a passing scheduled run so a regression
 cannot be skipped by later commits or an SDK/runtime-induced change can hide.
+A manual dispatch on `main` may advance the accepted baseline with an explicit
+`baseline_ref` and `accept_baseline=true` after reviewing the uploaded delta
+report; this is the audited recovery path when the accepted branch has gone
+stale, without weakening the scheduled regression gate.
 
 ## Output
 

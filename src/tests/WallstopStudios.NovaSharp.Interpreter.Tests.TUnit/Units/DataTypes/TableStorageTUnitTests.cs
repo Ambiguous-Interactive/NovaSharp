@@ -823,5 +823,46 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             table.Clear();
             await Assert.That(table.Version).IsNotEqualTo(afterRemoveInt).ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task StructureVersionChangesOnlyWhenNodeLayoutChanges(
+            LuaCompatibilityVersion version
+        )
+        {
+            Table table = new(new Script(version));
+            table.Set("name", LuaValue.NewString("one"));
+            long initial = table.StructureVersion;
+
+            table.Set("name", LuaValue.NewString("two"));
+            await Assert.That(table.StructureVersion).IsEqualTo(initial).ConfigureAwait(false);
+
+            table.Set(1, LuaValue.NewNumber(1));
+            await Assert.That(table.StructureVersion).IsEqualTo(initial).ConfigureAwait(false);
+
+            table.Remove("name");
+            long afterRemove = table.StructureVersion;
+            await Assert.That(afterRemove).IsNotEqualTo(initial).ConfigureAwait(false);
+
+            table.Set("name", LuaValue.NewString("three"));
+            await Assert.That(table.StructureVersion).IsEqualTo(afterRemove).ConfigureAwait(false);
+
+            for (int i = 0; i < 64; i++)
+            {
+                table.Set(
+                    "field_" + i.ToString(CultureInfo.InvariantCulture),
+                    LuaValue.NewInteger(i)
+                );
+            }
+
+            long afterRehash = table.StructureVersion;
+            await Assert.That(afterRehash).IsNotEqualTo(afterRemove).ConfigureAwait(false);
+
+            table.Clear();
+            await Assert
+                .That(table.StructureVersion)
+                .IsNotEqualTo(afterRehash)
+                .ConfigureAwait(false);
+        }
     }
 }

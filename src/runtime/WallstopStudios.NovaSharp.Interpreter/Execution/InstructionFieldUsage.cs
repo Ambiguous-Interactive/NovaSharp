@@ -126,6 +126,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                         | InstructionFieldUsage.NumVal2
                         | InstructionFieldUsage.Name;
                 case OpCode.StoreLcl:
+                case OpCode.StoreLclPop:
                 case OpCode.StoreUpv:
                     return InstructionFieldUsage.Symbol
                         | InstructionFieldUsage.NumVal

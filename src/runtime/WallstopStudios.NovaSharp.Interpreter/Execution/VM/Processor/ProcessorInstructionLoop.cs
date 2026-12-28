@@ -591,7 +591,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecSwap(i);
                         break;
                     case OpCode.Literal:
-                        _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
+                        if (i.HasValue)
+                        {
+                            code.GetValueReferenceAt(i.ValueIndex)
+                                .CopyTo(ref _valueStack.AppendReference());
+                        }
+                        else
+                        {
+                            _valueStack.Push(LuaValue.Nil);
+                        }
+
                         break;
                     case OpCode.AddLiteral:
                         instructionPtr = ExecBinaryLiteralAdd(in i, instructionPtr);
@@ -1052,7 +1061,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         {
                             ValueSlot[] scope = currentFrame.LocalScope;
                             int index = i.Symbol.IndexValue;
-                            _valueStack.Push(scope[index].Value);
+                            scope[index].CopyValueTo(ref _valueStack.AppendReference());
                         }
                         break;
                     case OpCode.UpValue:
@@ -1063,6 +1072,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         break;
                     case OpCode.StoreLcl:
                         ExecStoreLcl(i, currentFrame);
+                        break;
+                    case OpCode.StoreLclPop:
+                        ExecStoreLcl(i, currentFrame);
+                        _valueStack.RemoveLastDeferred(1);
                         break;
                     case OpCode.TblInitN:
                         ExecTblInitN(i);
@@ -1109,6 +1122,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSetN:
+                        instructionPtr = i.HasValue
+                            ? ExecIndexSetNamed(i, instructionPtr)
+                            : ExecIndexSet(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexSetL:
                         instructionPtr = ExecIndexSet(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -1292,7 +1314,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecSwap(i);
                         break;
                     case OpCode.Literal:
-                        _valueStack.Push(i.HasValue ? code.GetValueAt(i.ValueIndex) : LuaValue.Nil);
+                        if (i.HasValue)
+                        {
+                            code.GetValueReferenceAt(i.ValueIndex)
+                                .CopyTo(ref _valueStack.AppendReference());
+                        }
+                        else
+                        {
+                            _valueStack.Push(LuaValue.Nil);
+                        }
+
                         break;
                     case OpCode.AddLiteral:
                         instructionPtr = ExecBinaryLiteralAdd(in i, instructionPtr);
@@ -1755,6 +1786,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case OpCode.StoreLcl:
                         ExecStoreLcl(i, _executionStack.Peek());
                         break;
+                    case OpCode.StoreLclPop:
+                        ExecStoreLcl(i, _executionStack.Peek());
+                        _valueStack.RemoveLastDeferred(1);
+                        break;
                     case OpCode.TblInitN:
                         ExecTblInitN(i);
                         break;
@@ -1800,6 +1835,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSetN:
+                        instructionPtr = i.HasValue
+                            ? ExecIndexSetNamed(i, instructionPtr)
+                            : ExecIndexSet(i, instructionPtr);
+                        if (instructionPtr == YieldSpecialTrap)
+                        {
+                            goto yield_to_calling_coroutine;
+                        }
+
+                        break;
                     case OpCode.IndexSetL:
                         instructionPtr = ExecIndexSet(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
@@ -7713,7 +7757,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ExecLoadUpvalue(in Instruction i, CallStackItem frame)
         {
-            _valueStack.Push(frame.ClosureScope[i.Symbol.IndexValue]);
+            frame
+                .ClosureScope.GetSlot(i.Symbol.IndexValue)
+                .CopyValueTo(ref _valueStack.AppendReference());
         }
 
         /// <summary>
@@ -7884,18 +7930,57 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexSetBasicNamed(in Instruction i, int instructionPtr)
         {
             // stack: vals.. - base
-            LuaValue originalIdx = _code.GetValueAt(i.ValueIndex);
-            LuaValue idx = originalIdx.ToScalar();
+            ref readonly LuaValue originalIdx = ref _code.GetValueReferenceAt(i.ValueIndex);
             LuaValue obj = _valueStack.Peek().ToScalar();
-            int stringKeyHash =
-                originalIdx.Type == DataType.String
-                    ? TableStorage.ComputeStringHash(originalIdx.String)
-                    : -1;
 
             if (obj.Type == DataType.Table)
             {
+                Table table = obj.Table;
                 LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 1), i.NumVal2);
-                if (obj.Table.TrySetExistingValue(idx, value, stringKeyHash))
+                if (originalIdx.Type == DataType.String)
+                {
+                    string key = originalIdx.String;
+                    int instructionIndex = instructionPtr - 1;
+                    NamedIndexCache cache = _namedIndexCache;
+                    if (
+                        cache != null
+                        && cache.TryGetNode(
+                            instructionIndex,
+                            i.ValueIndex,
+                            table,
+                            out int cachedNode
+                        )
+                        && table.TrySetExistingStringNode(cachedNode, in value)
+                    )
+                    {
+                        _valueStack.RemoveLastDeferred();
+                        return instructionPtr;
+                    }
+
+                    int stringKeyHash = TableStorage.ComputeStringHash(key);
+                    if (
+                        table.TrySetExistingStringHashedNode(
+                            key,
+                            stringKeyHash,
+                            in value,
+                            out int nodeIndex
+                        )
+                    )
+                    {
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, nodeIndex);
+                        _valueStack.RemoveLastDeferred();
+                        return instructionPtr;
+                    }
+
+                    return ExecIndexSetBasicSlow(
+                        in i,
+                        instructionPtr,
+                        stringKeyHash,
+                        skipTableLookup: true
+                    );
+                }
+
+                if (table.TrySetExistingValue(originalIdx.ToScalar(), value, -1))
                 {
                     _valueStack.RemoveLastDeferred();
                     return instructionPtr;
@@ -7904,15 +7989,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 return ExecIndexSetBasicSlow(
                     in i,
                     instructionPtr,
-                    stringKeyHash,
+                    stringKeyHash: -1,
                     skipTableLookup: true
                 );
             }
 
+            int stringKeyHash2 =
+                originalIdx.Type == DataType.String
+                    ? TableStorage.ComputeStringHash(originalIdx.String)
+                    : -1;
             return ExecIndexSetBasicSlow(
                 in i,
                 instructionPtr,
-                stringKeyHash,
+                stringKeyHash2,
                 skipTableLookup: false
             );
         }
@@ -7939,6 +8028,99 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 isNameIndex: false,
                 isMultiIndex: false,
                 skipTableLookup,
+                instructionPtr
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetNamed(in Instruction i, int instructionPtr)
+        {
+            // stack: vals.. - base
+            ref readonly LuaValue originalIdx = ref _code.GetValueReferenceAt(i.ValueIndex);
+            LuaValue obj = _valueStack.Pop().ToScalar();
+            LuaValue value = GetStoreValue(i);
+
+            if (originalIdx.Type == DataType.String)
+            {
+                string key = originalIdx.String;
+                if (obj.Type == DataType.Table)
+                {
+                    Table table = obj.Table;
+                    int instructionIndex = instructionPtr - 1;
+                    NamedIndexCache cache = _namedIndexCache;
+                    if (
+                        cache != null
+                        && cache.TryGetNode(
+                            instructionIndex,
+                            i.ValueIndex,
+                            table,
+                            out int cachedNode
+                        )
+                        && table.TrySetExistingStringNode(cachedNode, in value)
+                    )
+                    {
+                        return instructionPtr;
+                    }
+
+                    int stringKeyHash = TableStorage.ComputeStringHash(key);
+                    if (
+                        table.TrySetExistingStringHashedNode(
+                            key,
+                            stringKeyHash,
+                            in value,
+                            out int nodeIndex
+                        )
+                    )
+                    {
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, nodeIndex);
+                        return instructionPtr;
+                    }
+
+                    return ExecIndexSetSlow(
+                        in i,
+                        originalIdx,
+                        originalIdx,
+                        obj,
+                        value,
+                        stringKeyHash,
+                        isNameIndex: true,
+                        isMultiIndex: false,
+                        skipTableLookup: true,
+                        instructionPtr
+                    );
+                }
+
+                int nonTableHash = TableStorage.ComputeStringHash(key);
+                return ExecIndexSetSlow(
+                    in i,
+                    originalIdx,
+                    originalIdx,
+                    obj,
+                    value,
+                    nonTableHash,
+                    isNameIndex: true,
+                    isMultiIndex: false,
+                    skipTableLookup: false,
+                    instructionPtr
+                );
+            }
+
+            LuaValue idx = originalIdx.ToScalar();
+            if (obj.Type == DataType.Table && obj.Table.TrySetExistingValue(idx, value, -1))
+            {
+                return instructionPtr;
+            }
+
+            return ExecIndexSetSlow(
+                in i,
+                originalIdx,
+                idx,
+                obj,
+                value,
+                stringKeyHash: -1,
+                isNameIndex: true,
+                isMultiIndex: false,
+                skipTableLookup: obj.Type == DataType.Table,
                 instructionPtr
             );
         }
@@ -8164,7 +8346,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int instructionIndex,
             int valueIndex,
             Table table,
-            in LuaValue value
+            int nodeIndex
         )
         {
             NamedIndexCache cache = _namedIndexCache;
@@ -8174,7 +8356,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _namedIndexCache = cache;
             }
 
-            cache.Store(instructionIndex, valueIndex, table, in value);
+            cache.Store(instructionIndex, valueIndex, table, nodeIndex);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -8201,14 +8383,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
                     if (
-                        table.TryRawGetNonNilStringHashedInto(
+                        table.TryRawGetNonNilStringHashedNode(
                             idx.String,
                             stringKeyHash,
-                            ref baseSlot
+                            ref baseSlot,
+                            out int nodeIndex
                         )
                     )
                     {
-                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, baseSlot);
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, nodeIndex);
                         return instructionPtr;
                     }
 
@@ -8372,14 +8555,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
                     if (
-                        table.TryRawGetNonNilStringHashedInto(
+                        table.TryRawGetNonNilStringHashedNode(
                             idx.String,
                             stringKeyHash,
-                            ref baseSlot
+                            ref baseSlot,
+                            out int nodeIndex
                         )
                     )
                     {
-                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, baseSlot);
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, nodeIndex);
                         return instructionPtr;
                     }
 

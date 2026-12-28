@@ -2,14 +2,14 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 254 undocumented public/internal type declarations.
+Found 255 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
 - src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs
   - line 1131: missing XML docs for `IsBindableObjectType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaValue.cs
-  - line 913: missing XML docs for `NewCallbackView()`
+  - line 948: missing XML docs for `NewCallbackView()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`
@@ -177,6 +177,8 @@ Found 254 undocumented public/internal type declarations.
   - line 184: missing XML docs for `AsSpan()`
   - line 205: missing XML docs for `Init()`
   - line 226: missing XML docs for `AsSpan()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/ByteCode.cs
+  - line 854: missing XML docs for `EmitStore()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
   - line 45: missing XML docs for `IsIteratorMetamethodDispatcher`
   - line 49: missing XML docs for `IsHiddenFromDebugger`
@@ -212,8 +214,8 @@ Found 254 undocumented public/internal type declarations.
   - line 126: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 135: missing XML docs for `Dispose()`
   - line 144: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3787: missing XML docs for `Count`
-  - line 7225: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3831: missing XML docs for `Count`
+  - line 7269: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`

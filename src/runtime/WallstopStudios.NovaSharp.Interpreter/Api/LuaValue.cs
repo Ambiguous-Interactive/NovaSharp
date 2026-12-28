@@ -26,13 +26,48 @@ namespace NovaSharp
     /// their integer/float subtype are stored inline, keeping the struct at 24 bytes on 64-bit
     /// targets.
     /// </remarks>
-    [StructLayout(LayoutKind.Auto)]
+    [StructLayout(LayoutKind.Sequential)]
     public readonly struct LuaValue : IEquatable<LuaValue>
     {
+        // The sequential field order is mirrored by MutableLayout for CopyTo; keep both layouts
+        // in the same order and field types so the field-level copy matches the runtime layout on
+        // every target (including 32-bit Mono/IL2CPP).
         private readonly long _numberBits;
         private readonly object _object;
         private readonly DataType _type;
         private readonly bool _isInteger;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MutableLayout
+        {
+            public long numberBits;
+            public object objectValue;
+            public DataType type;
+            public bool isInteger;
+        }
+
+        /// <summary>
+        /// Copies this value into an existing slot, writing the scalar payload and type fields
+        /// directly and emitting a GC write barrier only when the source carries a reference.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void CopyTo(ref LuaValue destination)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(
+                ref Unsafe.AsRef(in destination)
+            );
+            target.numberBits = _numberBits;
+            target.type = _type;
+            target.isInteger = _isInteger;
+            if (_object == null)
+            {
+                target.objectValue = null;
+            }
+            else
+            {
+                target.objectValue = _object;
+            }
+        }
 
         private LuaValue(DataType type)
         {
@@ -1660,7 +1695,7 @@ namespace NovaSharp
                 case DataType.Thread:
                     if (Coroutine != null)
                     {
-                        hash.AddInt(Coroutine.ReferenceId);
+                        hash.AddInt((int)Coroutine.ReferenceId);
                     }
                     return hash.ToHashCode();
                 default:

@@ -21,9 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         private sealed class SampleRefObject : RefIdObject { }
 
         /// <summary>
-        /// This test must run in isolation because RefIdObject uses a non-thread-safe
-        /// counter that can produce non-monotonic IDs when other tests create RefIdObjects
-        /// concurrently. See the class documentation for RefIdObject.
+        /// This test samples a monotonic sequence of reference IDs.
         /// </summary>
         [Test]
         [NotInParallel]
@@ -53,6 +51,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .That(objects[MonotonicSampleCount - 1].ReferenceId)
                 .IsGreaterThan(objects[0].ReferenceId)
                 .ConfigureAwait(false);
+        }
+
+        [Test]
+        public async Task ConcurrentAllocationKeepsReferenceIdsUnique()
+        {
+            const int Count = 4000;
+            long[] ids = new long[Count];
+            Parallel.For(0, Count, index => ids[index] = new SampleRefObject().ReferenceId);
+            Array.Sort(ids);
+            int duplicates = 0;
+            for (int index = 1; index < ids.Length; index++)
+            {
+                if (ids[index] == ids[index - 1])
+                {
+                    duplicates++;
+                }
+            }
+
+            await Assert.That(duplicates).IsEqualTo(0).ConfigureAwait(false);
         }
 
         [Test]

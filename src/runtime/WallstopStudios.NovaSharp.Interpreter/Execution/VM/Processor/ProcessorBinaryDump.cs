@@ -453,6 +453,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     case OpCode.ForLoop:
                         ValidateRequiredSymbol(instruction, SymbolRefType.Local);
                         break;
+                    case OpCode.StoreLclPop:
+                        ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                        if (instruction.NumVal != 0 || instruction.NumVal2 != 0)
+                        {
+                            throw new ArgumentException(
+                                "Invalid NovaSharp chunk: invalid StoreLclPop stack operand"
+                            );
+                        }
+
+                        break;
                     case OpCode.UpValue:
                     case OpCode.StoreUpv:
                         ValidateRequiredSymbol(instruction, SymbolRefType.UpValue);

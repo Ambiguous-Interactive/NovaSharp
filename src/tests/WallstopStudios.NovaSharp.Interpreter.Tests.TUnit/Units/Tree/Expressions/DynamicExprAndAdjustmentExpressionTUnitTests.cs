@@ -70,19 +70,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
         }
 
         [global::TUnit.Core.Test]
-        public async Task CompileEmitsScalarInstruction()
+        public async Task CompileEmitsScalarInstructionOnlyForMultiValueOperands()
         {
             Script script = new();
             ScriptLoadingContext context = new(script);
-            StubExpression inner = new(context, LuaValue.NewNumber(3));
-            AdjustmentExpression expression = new(context, inner);
-            ByteCode byteCode = new(script);
+            StubExpression scalarInner = new(context, LuaValue.NewNumber(3));
+            AdjustmentExpression scalarExpression = new(context, scalarInner);
+            ByteCode scalarByteCode = new(script);
 
-            expression.Compile(byteCode);
+            scalarExpression.Compile(scalarByteCode);
 
-            await Assert.That(inner.CompileCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(scalarInner.CompileCount).IsEqualTo(1).ConfigureAwait(false);
             await Assert
-                .That(byteCode.Code[^1].OpCode)
+                .That(scalarByteCode.Code[^1].OpCode)
+                .IsEqualTo(OpCode.Nop)
+                .ConfigureAwait(false);
+
+            StubExpression multiInner = new(context, LuaValue.NewNumber(3), isMultiValue: true);
+            AdjustmentExpression multiExpression = new(context, multiInner);
+            ByteCode multiByteCode = new(script);
+
+            multiExpression.Compile(multiByteCode);
+
+            await Assert.That(multiInner.CompileCount).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(multiByteCode.Code[^1].OpCode)
                 .IsEqualTo(OpCode.Scalar)
                 .ConfigureAwait(false);
         }
@@ -92,17 +104,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Tree.Expressio
     {
         private readonly LuaValue _value;
         private readonly SymbolRef _dynamic;
+        private readonly bool _isMultiValue;
 
         internal StubExpression(
             ScriptLoadingContext context,
             LuaValue value,
-            SymbolRef dynamicRef = null
+            SymbolRef dynamicRef = null,
+            bool isMultiValue = false
         )
             : base(context)
         {
             _value = value;
             _dynamic = dynamicRef;
+            _isMultiValue = isMultiValue;
         }
+
+        internal override bool IsMultiValue => _isMultiValue;
 
         internal int CompileCount { get; private set; }
 

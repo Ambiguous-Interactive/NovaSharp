@@ -17,12 +17,19 @@
       "wallstopstudios.novasharp.interpreter": {
         "type": "Project",
         "dependencies": {
+          "System.Runtime.CompilerServices.Unsafe": "[6.0.0, )",
           "WallstopStudios.NovaSharp.Interpreter.Infrastructure": "[3.0.0, )",
           "ZString": "[2.6.0, )"
         }
       },
       "wallstopstudios.novasharp.interpreter.infrastructure": {
         "type": "Project"
+      },
+      "System.Runtime.CompilerServices.Unsafe": {
+        "type": "CentralTransitive",
+        "requested": "[6.0.0, )",
+        "resolved": "6.0.0",
+        "contentHash": "/iUeP3tq1S0XdNNoMz5C9twLSrM/TH+qElHkXWaPvuNOt+99G75NrV0OS2EqHx5wMN7popYjpc8oTjC1y16DLg=="
       },
       "ZString": {
         "type": "CentralTransitive",

@@ -849,7 +849,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int valueStackBaseline = _valueStack.Count;
             try
             {
-                _valueStack.Push(function); // func val
+                function.CopyTo(ref _valueStack.AppendReference()); // func val
                 int argCount = PushAdjustedArguments(args);
                 return AttachClrToScriptStackFrame(Flags, in function, argCount);
             }
@@ -951,13 +951,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     if (secondType == DataType.Void)
                     {
                         Span<LuaValue> oneArgPairSlots = _valueStack.AppendUninitialized(1);
-                        oneArgPairSlots[0] = args[0];
+                        args[0].CopyTo(ref oneArgPairSlots[0]);
                         return 1;
                     }
 
                     Span<LuaValue> pairSlots = _valueStack.AppendUninitialized(2);
-                    pairSlots[0] = args[0];
-                    pairSlots[1] = args[1];
+                    args[0].CopyTo(ref pairSlots[0]);
+                    args[1].CopyTo(ref pairSlots[1]);
                     return 2;
                 }
             }
@@ -980,7 +980,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (type != DataType.Tuple)
             {
-                _valueStack.Push(value);
+                value.CopyTo(ref _valueStack.AppendReference());
                 return pushedCount + 1;
             }
 

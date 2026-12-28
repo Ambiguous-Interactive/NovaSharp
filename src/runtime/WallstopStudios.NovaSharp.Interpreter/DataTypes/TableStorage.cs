@@ -82,6 +82,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private int _deadCount;
         private bool _hasSequenceReservation;
         private long _version;
+        private long _structureVersion;
 
         /// <summary>
         /// Gets the number of live entries, counting entries whose value is nil.
@@ -93,6 +94,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Inline caches compare this token before reusing a cached read value.
         /// </summary>
         internal long Version => _version;
+
+        /// <summary>
+        /// Gets a token bumped whenever the node array layout or live-node set changes.
+        /// Named-field caches keep a node index and compare this token before reading it.
+        /// </summary>
+        internal long StructureVersion => _structureVersion;
 
         /// <summary>
         /// Gets the number of slots in the array part.
@@ -159,6 +166,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             unchecked
             {
                 _version++;
+                _structureVersion++;
             }
         }
 
@@ -298,12 +306,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Writes a stored non-nil string value directly into <paramref name="value"/>,
-        /// leaving the destination untouched on a miss or present-nil entry.
+        /// Writes a stored non-nil string value directly into <paramref name="value"/> and returns
+        /// the node index so a named-field cache can reuse the lookup. The destination is left
+        /// untouched on a miss or present-nil entry.
         /// </summary>
-        public bool TryGetNonNilStringHashedInto(string key, int hash, ref LuaValue value)
+        public bool TryGetNonNilStringHashedNode(
+            string key,
+            int hash,
+            ref LuaValue value,
+            out int node
+        )
         {
-            int node = FindStringHashed(key, hash);
+            node = FindStringHashed(key, hash);
             if (node >= 0)
             {
                 ref readonly LuaValue candidate = ref _nodes[node].value;
@@ -315,6 +329,86 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Finds the live node index for a string key, or returns <c>false</c> when the key is
+        /// absent.
+        /// </summary>
+        internal bool TryFindStringNode(string key, out int node)
+        {
+            node = FindString(key);
+            return node >= 0;
+        }
+
+        /// <summary>
+        /// Reads the current non-nil value stored at a cached node index. Callers validate the
+        /// table's <see cref="StructureVersion"/> before calling so the index addresses the same
+        /// node.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetNodeNonNilValue(int node, out LuaValue value)
+        {
+            Node[] nodes = _nodes;
+            if (nodes != null && (uint)node < (uint)_nodeCount)
+            {
+                ref readonly Node candidate = ref nodes[node];
+                if (candidate.hash >= 0 && !candidate.value.IsNil)
+                {
+                    value = candidate.value;
+                    return true;
+                }
+            }
+
+            value = default;
+            return false;
+        }
+
+        /// <summary>
+        /// Updates an existing non-nil node index found through a cached string key and returns
+        /// the node index for future cache hits.
+        /// </summary>
+        internal bool TrySetStringNodeExistingHashed(
+            string key,
+            int hash,
+            in LuaValue value,
+            out int node,
+            out LuaValue previous
+        )
+        {
+            node = FindStringHashed(key, hash);
+            if (node >= 0)
+            {
+                ref Node candidate = ref _nodes[node];
+                previous = candidate.value;
+                if (!previous.IsNil)
+                {
+                    candidate.value = value;
+                    unchecked
+                    {
+                        _version++;
+                    }
+
+                    return true;
+                }
+            }
+
+            previous = LuaValue.Nil;
+            return false;
+        }
+
+        /// <summary>
+        /// Updates the value at a cached node index. Callers validate the structure version first.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void SetNodeValue(int node, in LuaValue value)
+        {
+            ref Node candidate = ref _nodes[node];
+            candidate.value = value;
+            unchecked
+            {
+                _version++;
+            }
         }
 
         /// <summary>
@@ -1009,6 +1103,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             unchecked
             {
                 _version++;
+                _structureVersion++;
             }
 
             return true;
@@ -1179,6 +1274,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private void Resize(int arrayCapacity, int hashEntries)
         {
+            unchecked
+            {
+                _structureVersion++;
+            }
+
             LuaValue[] oldArray = _array;
             uint[] oldArrayOccupancy = _arrayOccupancy;
             Node[] oldNodes = _nodes;

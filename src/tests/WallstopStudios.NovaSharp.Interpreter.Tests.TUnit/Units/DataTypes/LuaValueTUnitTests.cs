@@ -54,6 +54,65 @@ internal sealed class LuaValueTUnitTests
     }
 
     /// <summary>
+    /// Verifies direct slot copies preserve every value representation, including reference
+    /// payloads, and release the previous reference for collection.
+    /// </summary>
+    [Test]
+    public async Task CopyToPreservesValuesAndReleasesReplacedReferences()
+    {
+        Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+        Table original = new(script);
+        LuaValue destination = LuaValue.NewTable(original);
+        LuaValue[] sources =
+        {
+            LuaValue.Nil,
+            LuaValue.Void,
+            LuaValue.True,
+            LuaValue.False,
+            LuaValue.NewInteger(-7),
+            LuaValue.NewFloat(-0.0),
+            LuaValue.NewFloat(double.NaN),
+            LuaValue.NewString("text"),
+        };
+
+        foreach (LuaValue source in sources)
+        {
+            source.CopyTo(ref destination);
+            await Assert.That(destination.Type).IsEqualTo(source.Type).ConfigureAwait(false);
+            await Assert
+                .That(destination.LuaNumber.RawBits)
+                .IsEqualTo(source.LuaNumber.RawBits)
+                .ConfigureAwait(false);
+            await Assert.That(destination.String).IsEqualTo(source.String).ConfigureAwait(false);
+        }
+
+        LuaValue releasedDestination = ReleaseOriginalTableThroughCopy(
+            script,
+            out WeakReference weakOriginal
+        );
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        await Assert.That(weakOriginal.IsAlive).IsFalse().ConfigureAwait(false);
+        GC.KeepAlive(releasedDestination);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static LuaValue ReleaseOriginalTableThroughCopy(
+        Script script,
+        out WeakReference weakOriginal
+    )
+    {
+        Table original = new(script);
+        LuaValue destination = LuaValue.NewTable(original);
+        weakOriginal = new WeakReference(original);
+
+        LuaValue replacement = LuaValue.NewString("replacement");
+        replacement.CopyTo(ref destination);
+        return destination;
+    }
+
+    /// <summary>
     /// Guards the A1d layout budget. A 32-bit runtime stores references in four bytes and
     /// naturally reports a smaller value, so the assertion is an upper bound.
     /// </summary>

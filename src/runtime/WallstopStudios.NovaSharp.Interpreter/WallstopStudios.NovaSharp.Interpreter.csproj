@@ -25,6 +25,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
+        <PackageReference Include="System.Runtime.CompilerServices.Unsafe" />
         <PackageReference Include="ZString" />
     </ItemGroup>
 

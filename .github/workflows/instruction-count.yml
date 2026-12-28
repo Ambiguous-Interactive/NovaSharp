@@ -9,6 +9,11 @@ on:
         description: 'Git ref to build as saved baseline arm A (empty runs a null arm)'
         required: false
         default: ''
+      accept_baseline:
+        description: 'Advance instruction-count-baseline to the dispatched main commit after a passing run'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -218,7 +223,11 @@ jobs:
           python3 scripts/benchmarks/instruction-deltas.py "${args[@]}"
 
       - name: Record accepted main baseline
-        if: success() && github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
+          steps.resolve_baseline.outputs.mode == 'baseline'))
         shell: bash
         run: |
           set -euo pipefail
