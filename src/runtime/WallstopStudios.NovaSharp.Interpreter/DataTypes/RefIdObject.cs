@@ -1,18 +1,26 @@
 namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System.Globalization;
+    using System.Runtime.CompilerServices;
+    using System.Threading;
     using Cysharp.Text;
 
     /// <summary>
     /// A base class for many NovaSharp objects.
-    /// Helds a ReferenceID property which gets a different value for every object instance, for debugging
-    /// purposes. Note that the ID is not assigned in a thread safe manner for speed reason, so the IDs
-    /// are guaranteed to be unique only if everything is running on one thread at a time.
+    /// Holds a ReferenceId property which gets a different value for every object instance, for
+    /// debugging and identity-cache purposes. IDs are allocated atomically so concurrent object
+    /// construction cannot assign the same identity.
     /// </summary>
     internal class RefIdObject
     {
         private static long RefIdCounter;
-        private readonly long _refId = ++RefIdCounter;
+        private readonly long _refId = NextReferenceId();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static long NextReferenceId()
+        {
+            return Interlocked.Increment(ref RefIdCounter);
+        }
 
         /// <summary>
         /// Gets the reference identifier.

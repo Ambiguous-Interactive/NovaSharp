@@ -86,15 +86,19 @@ internal sealed class LuaValueTUnitTests
             await Assert.That(destination.String).IsEqualTo(source.String).ConfigureAwait(false);
         }
 
-        ReleaseOriginalTableThroughCopy(script, out WeakReference weakOriginal);
+        LuaValue releasedDestination = ReleaseOriginalTableThroughCopy(
+            script,
+            out WeakReference weakOriginal
+        );
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
         await Assert.That(weakOriginal.IsAlive).IsFalse().ConfigureAwait(false);
+        GC.KeepAlive(releasedDestination);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReleaseOriginalTableThroughCopy(
+    private static LuaValue ReleaseOriginalTableThroughCopy(
         Script script,
         out WeakReference weakOriginal
     )
@@ -105,7 +109,7 @@ internal sealed class LuaValueTUnitTests
 
         LuaValue replacement = LuaValue.NewString("replacement");
         replacement.CopyTo(ref destination);
-        GC.KeepAlive(destination);
+        return destination;
     }
 
     /// <summary>

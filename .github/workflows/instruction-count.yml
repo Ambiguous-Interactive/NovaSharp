@@ -226,7 +226,8 @@ jobs:
         if: >-
           success() && github.ref == 'refs/heads/main' &&
           (github.event_name == 'schedule' ||
-          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline))
+          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
+          steps.resolve_baseline.outputs.mode == 'baseline'))
         shell: bash
         run: |
           set -euo pipefail

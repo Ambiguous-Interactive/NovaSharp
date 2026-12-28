@@ -22,6 +22,7 @@ local first, count = vararg(10, 20, 30)
 assert(first == 10 and count == 1)
 
 local x = 1
+assert(x == 1)
 x = (multi())
 assert(x == 1)
 

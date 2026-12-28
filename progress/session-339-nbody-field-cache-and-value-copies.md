@@ -99,7 +99,7 @@ callgrind gate and JIT method sums above are the regression evidence.
 
 - `./scripts/build/quick.sh` — 0 warnings, 0 errors.
 - `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --no-build` — 16,493 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 16,494 passed, 0 failed, 0 skipped.
 - Focused: `CompilerDispatchFolding`, `ByteCodeTUnitTests`,
   `ProcessorBinaryDump`, `LuaValueTUnitTests`, `TableStorage`, `TableTUnitTests`,
   `NamedIndexCache`, `DeferredValueStackClear`, `RuntimeDependencySurface`,
@@ -126,6 +126,10 @@ callgrind gate and JIT method sums above are the regression evidence.
   /tmp/opencode/ic-arms-s339-final --work-dir /tmp/opencode/ic-profiles-s339-final
   --output artifacts/instruction-deltas-s339.md --runs 4 --candidate-runs 1
   --enforce` — all four scenarios IMPROVEMENT, all gates PASS.
+
+## Review hardening
+
+- Addressed reviewer findings: `RefIdObject` identity allocation now uses `Interlocked.Increment` with updated thread-safety documentation on `RefIdObject`'s reference ID contract, and a concurrent-uniqueness test covers it; manual `accept_baseline` workflow dispatch now requires an explicit `baseline_ref` comparison (`mode == 'baseline'`) before advancing the accepted baseline; the `LuaValue` copy test keeps the destination alive through collection; the named-cache test chooses a non-colliding table slot instead of assuming reference-id spacing; and the new fixture no longer triggers a luacheck overwritten-value warning.
 
 ## Residual
 

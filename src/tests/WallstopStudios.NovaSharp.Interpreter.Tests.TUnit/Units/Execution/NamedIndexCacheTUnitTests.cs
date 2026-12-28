@@ -21,10 +21,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             NamedIndexCache cache = new();
             Table first = new(script);
             first.Set("field", LuaValue.NewString("one"));
-            Table second = new(script);
-            second.Set("field", LuaValue.NewString("two"));
             int firstNode = NodeOf(first, "field");
-            int secondNode = NodeOf(second, "field");
 
             cache.Store(5, 0, first, firstNode);
             await Assert
@@ -33,6 +30,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .ConfigureAwait(false);
             await Assert.That(hit.String).IsEqualTo("one").ConfigureAwait(false);
             await Assert.That(cache.TryGet(5, 1, first, out _)).IsFalse().ConfigureAwait(false);
+
+            // Choose a second table whose direct-mapped slot differs from first so the assertion
+            // does not depend on process-wide ReferenceId spacing.
+            int firstSlot = CacheSlot(5, 0, first);
+            Table second;
+            do
+            {
+                second = new Table(script);
+                second.Set("field", LuaValue.NewString("two"));
+            } while (CacheSlot(5, 0, second) == firstSlot);
+            int secondNode = NodeOf(second, "field");
             await Assert.That(cache.TryGet(5, 0, second, out _)).IsFalse().ConfigureAwait(false);
 
             // One instruction site serves several tables in loops such as NBody.
@@ -177,6 +185,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
 
             await Assert.That(table.Remove("field")).IsTrue().ConfigureAwait(false);
             await Assert.That(cache.TryGetNode(9, 0, table, out _)).IsFalse().ConfigureAwait(false);
+        }
+
+        private static int CacheSlot(int instructionIndex, int valueIndex, Table table)
+        {
+            uint hash =
+                ((uint)instructionIndex * 397u)
+                ^ ((uint)valueIndex * 17u)
+                ^ ((uint)table.ReferenceId * 31u);
+            return (int)(hash & 511u);
         }
 
         private static int NodeOf(Table table, string key)
