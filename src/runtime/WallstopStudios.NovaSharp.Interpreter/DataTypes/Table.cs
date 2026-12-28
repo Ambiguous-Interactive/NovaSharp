@@ -746,7 +746,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 value.IsNil
                 || _constructorArrayLength != 0
                 || _containsNilEntries
-                || _owner?.AllocationTracker != null
+                || (_owner != null && _owner.AllocationTracker != null)
             )
             {
                 OnEntryWritten(true, previous, value, false, 0, -1);
