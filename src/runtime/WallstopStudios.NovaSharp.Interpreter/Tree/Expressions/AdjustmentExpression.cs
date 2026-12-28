@@ -26,8 +26,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         /// <inheritdoc />
         public override void Compile(Execution.VM.ByteCode bc)
         {
-            Operand.Compile(bc);
-            bc.EmitScalar();
+            // Parentheses force single-value semantics only when the operand can itself produce
+            // multiple values (calls and varargs). Scalar expressions already leave one value, so
+            // skipping the redundant SCALAR instruction preserves exact stack behavior and keeps
+            // parenthesized arithmetic such as `((a + b) * c)` out of the scalar handler.
+            Operand.CompileScalar(bc);
         }
 
         /// <inheritdoc />

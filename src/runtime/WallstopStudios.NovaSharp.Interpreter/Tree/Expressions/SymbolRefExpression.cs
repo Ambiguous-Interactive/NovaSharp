@@ -162,6 +162,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         /// <param name="tupleidx">Tuple index when assignment consumes multi-return values.</param>
         public void CompileAssignment(Execution.VM.ByteCode bc, int stackofs, int tupleidx)
         {
+            ValidateAssignmentAllowed(bc);
+            bc.EmitStore(_ref, stackofs, tupleidx);
+        }
+
+        /// <summary>
+        /// Emits a fused local store-and-pop when this symbol is a mutable local.
+        /// </summary>
+        internal bool TryCompileLocalAssignmentAndPop(
+            Execution.VM.ByteCode bc,
+            int stackofs,
+            int tupleidx
+        )
+        {
+            if (_ref == null || _ref.Type != SymbolRefType.Local)
+            {
+                return false;
+            }
+
+            ValidateAssignmentAllowed(bc);
+            bc.EmitStoreLocalAndPop(_ref, stackofs, tupleidx);
+            return true;
+        }
+
+        private void ValidateAssignmentAllowed(Execution.VM.ByteCode bc)
+        {
             if (!_allowsConstAssignment && _ref.IsImmutable)
             {
                 Token nameToken = new(
@@ -185,8 +210,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
                     DoNotDecorateMessage = true,
                 };
             }
-
-            bc.EmitStore(_ref, stackofs, tupleidx);
         }
 
         /// <summary>

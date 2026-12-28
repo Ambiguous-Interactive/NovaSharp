@@ -78,6 +78,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataStructs
         }
 
         /// <summary>
+        /// Reserves the next stack slot and returns a reference to it for in-place writes.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ref T AppendReference()
+        {
+            int index = _headIdx;
+            if ((uint)index < (uint)_storage.Length)
+            {
+                _headIdx = index + 1;
+                return ref _storage[index];
+            }
+
+            return ref AppendReferenceSlow();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private ref T AppendReferenceSlow()
+        {
+            EnsureCapacity(_headIdx + 1);
+            int index = _headIdx++;
+            return ref _storage[index];
+        }
+
+        /// <summary>
         /// Reserves contiguous slots at the top of the stack for the caller to initialize.
         /// </summary>
         /// <remarks>

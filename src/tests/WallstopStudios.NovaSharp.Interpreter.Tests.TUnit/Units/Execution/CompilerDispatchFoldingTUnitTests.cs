@@ -59,6 +59,77 @@ return x"
 
         [Test]
         [AllLuaVersions]
+        public async Task SingleLocalAssignmentsEmitFusedStorePop(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.LoadString(
+                @"local x = 1
+x = x + 1
+local a, b = 2, 3
+return x, a, b"
+            );
+
+            InstructionStore code = script.GetByteCodeForTests().Code;
+            int fusedStores = 0;
+            for (int index = 0; index < code.Count; index++)
+            {
+                if (code[index].OpCode == OpCode.StoreLclPop)
+                {
+                    fusedStores++;
+                    await Assert
+                        .That(index + 1 < code.Count ? code[index + 1].OpCode : OpCode.Invalid)
+                        .IsNotEqualTo(OpCode.Pop)
+                        .ConfigureAwait(false);
+                }
+            }
+
+            await Assert.That(fusedStores).IsGreaterThanOrEqualTo(2).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
+        public async Task ParenthesizedScalarAndLocalStore(LuaCompatibilityVersion version)
+        {
+            const string expected = "ok";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task IfWithoutElseHasNoFallthroughJump(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);

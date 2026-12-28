@@ -189,11 +189,6 @@
           "System.Collections.Immutable": "8.0.0"
         }
       },
-      "System.Runtime.CompilerServices.Unsafe": {
-        "type": "Transitive",
-        "resolved": "6.0.0",
-        "contentHash": "/iUeP3tq1S0XdNNoMz5C9twLSrM/TH+qElHkXWaPvuNOt+99G75NrV0OS2EqHx5wMN7popYjpc8oTjC1y16DLg=="
-      },
       "System.Text.Encodings.Web": {
         "type": "Transitive",
         "resolved": "6.0.1",
@@ -244,6 +239,7 @@
       "wallstopstudios.novasharp.interpreter": {
         "type": "Project",
         "dependencies": {
+          "System.Runtime.CompilerServices.Unsafe": "[6.0.0, )",
           "WallstopStudios.NovaSharp.Interpreter.Infrastructure": "[3.0.0, )",
           "ZString": "[2.6.0, )"
         }
@@ -268,6 +264,12 @@
         "requested": "[3.11.0, )",
         "resolved": "3.3.4",
         "contentHash": "AxkxcPR+rheX0SmvpLVIGLhOUXAKG56a64kV9VQZ4y9gR9ZmPXnqZvHJnmwLSwzrEP6junUF11vuc+aqo5r68g=="
+      },
+      "System.Runtime.CompilerServices.Unsafe": {
+        "type": "CentralTransitive",
+        "requested": "[6.0.0, )",
+        "resolved": "6.0.0",
+        "contentHash": "/iUeP3tq1S0XdNNoMz5C9twLSrM/TH+qElHkXWaPvuNOt+99G75NrV0OS2EqHx5wMN7popYjpc8oTjC1y16DLg=="
       },
       "ZString": {
         "type": "CentralTransitive",

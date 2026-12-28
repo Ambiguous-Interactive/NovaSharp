@@ -443,6 +443,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task EmitStoreLocalAndPopRejectsNonTopStackOperands()
+        {
+            ByteCode byteCode = new(new Script());
+            SymbolRef symbol = SymbolRef.Local("localValue", 0);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                byteCode.EmitStoreLocalAndPop(symbol, stackofs: 1, tupleidx: 0)
+            );
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                byteCode.EmitStoreLocalAndPop(symbol, stackofs: 0, tupleidx: 1)
+            );
+            await Assert.That(byteCode.Code.Count).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]

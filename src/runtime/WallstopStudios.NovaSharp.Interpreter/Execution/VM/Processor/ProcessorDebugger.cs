@@ -476,12 +476,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             for (int i = 0; i < coroutinesStack.Count; i++)
             {
                 Processor coroutineProcessor = coroutinesStack[i];
-                int referenceId = coroutineProcessor.AssociatedCoroutine.ReferenceId;
+                long referenceId = coroutineProcessor.AssociatedCoroutine.ReferenceId;
 
                 threads.Add(
                     new WatchItem()
                     {
-                        Address = referenceId,
+                        Address = (int)referenceId,
                         Name = ZString.Concat("coroutine #", referenceId),
                     }
                 );

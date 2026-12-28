@@ -162,6 +162,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
 
                 int valuesOnStack = _rValues.Count;
 
+                if (
+                    targets.Count == 1
+                    && valuesOnStack == 1
+                    && targetStackSlots == 0
+                    && targets[0].DirectVariable is SymbolRefExpression singleTarget
+                    && singleTarget.TryCompileLocalAssignmentAndPop(bc, 0, 0)
+                )
+                {
+                    return;
+                }
+
                 for (int i = targets.Count - 1; i >= 0; i--)
                 {
                     AssignmentTarget target = targets[i];

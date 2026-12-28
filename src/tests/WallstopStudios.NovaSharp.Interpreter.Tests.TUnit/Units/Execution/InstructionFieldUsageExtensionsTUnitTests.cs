@@ -59,6 +59,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             )
         )]
         [global::TUnit.Core.Arguments(
+            (int)OpCode.StoreLclPop,
+            (int)(
+                InstructionFieldUsage.Symbol
+                | InstructionFieldUsage.NumVal
+                | InstructionFieldUsage.NumVal2
+            )
+        )]
+        [global::TUnit.Core.Arguments(
             (int)OpCode.Index,
             (int)(InstructionFieldUsage.Value | InstructionFieldUsage.Name)
         )]

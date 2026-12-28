@@ -11,8 +11,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     /// </summary>
     internal class RefIdObject
     {
-        private static int RefIdCounter;
-        private readonly int _refId = ++RefIdCounter;
+        private static long RefIdCounter;
+        private readonly long _refId = ++RefIdCounter;
 
         /// <summary>
         /// Gets the reference identifier.
@@ -20,7 +20,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <value>
         /// The reference identifier.
         /// </value>
-        public int ReferenceId
+        public long ReferenceId
         {
             get { return _refId; }
         }

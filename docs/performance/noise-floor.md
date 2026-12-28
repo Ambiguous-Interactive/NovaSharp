@@ -104,7 +104,9 @@ documentation commit cannot hide an earlier regression. A missing branch runs a
 marked bootstrap null arm and creates the branch only after that run passes;
 query/fetch errors fail closed, and manual dispatch can build a specific
 `baseline_ref` or run a marked null arm without advancing the accepted
-baseline.
+baseline. A manual dispatch on `main` may pass `accept_baseline=true` together
+with the reviewed `baseline_ref` comparison to advance the accepted baseline when
+the durable branch has gone stale.
 
 With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 

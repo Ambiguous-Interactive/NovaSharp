@@ -68,11 +68,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
             _isActive = true;
             if (_capturedCell == null)
             {
-                _inlineValue = value;
+                value.CopyTo(ref _inlineValue);
             }
             else
             {
                 _capturedCell.SetValue(in value);
+            }
+        }
+
+        /// <summary>
+        /// Copies the current slot value into an existing destination without an intermediate
+        /// struct return.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void CopyValueTo(ref LuaValue destination)
+        {
+            if (_capturedCell == null)
+            {
+                _inlineValue.CopyTo(ref destination);
+            }
+            else
+            {
+                _capturedCell.CopyValueTo(ref destination);
             }
         }
 
@@ -122,7 +139,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void SetValue(in LuaValue value)
         {
-            _value = value;
+            value.CopyTo(ref _value);
+        }
+
+        /// <summary>
+        /// Copies the cell value directly into an existing destination slot.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void CopyValueTo(ref LuaValue destination)
+        {
+            _value.CopyTo(ref destination);
         }
     }
 }

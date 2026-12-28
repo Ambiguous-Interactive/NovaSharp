@@ -18,13 +18,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
     /// Every assembly the interpreter references ships inside the UPM package, so an unused or
     /// heavyweight reference silently grows the Unity payload and can collide with assemblies
     /// the host project already provides. The runtime is expected to reference only the BCL
-    /// facade, its own infrastructure assembly, and ZString.
+    /// facade, its own infrastructure assembly, ZString, and the Unsafe helper that already ships
+    /// with ZString in the UPM payload.
     /// </remarks>
     internal sealed class RuntimeDependencySurfaceTUnitTests
     {
         private static readonly HashSet<string> AllowedReferences = new(StringComparer.Ordinal)
         {
             "netstandard",
+            "System.Runtime.CompilerServices.Unsafe",
             "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
             "ZString",
         };
@@ -48,6 +50,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
             StringComparer.Ordinal
         )
         {
+            "System.Runtime.CompilerServices.Unsafe",
             "ZString",
         };
 

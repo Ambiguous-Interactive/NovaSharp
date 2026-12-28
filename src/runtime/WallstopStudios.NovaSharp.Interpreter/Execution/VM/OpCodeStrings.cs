@@ -169,6 +169,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "LessLiteral",
             // Index 77: LessEqLiteral (76)
             "LessEqLiteral",
+            // Index 78: StoreLclPop (77)
+            "StoreLclPop",
         };
 
         private static readonly string[] UpperNames =
@@ -329,6 +331,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             "LESSLITERAL",
             // Index 77: LessEqLiteral (76)
             "LESSEQLITERAL",
+            // Index 78: StoreLclPop (77)
+            "STORELCLPOP",
         };
 
         /// <summary>

@@ -43,7 +43,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
             List<WatchItem> threads = coroutineProcessor.RefreshDebuggerThreadsForTests();
 
             await Assert.That(threads.Count).IsEqualTo(1);
-            await Assert.That(threads[0].Address).IsEqualTo(coroutine.ReferenceId);
+            await Assert.That(threads[0].Address).IsEqualTo((int)coroutine.ReferenceId);
             await Assert
                 .That(threads[0].Name)
                 .IsEqualTo(

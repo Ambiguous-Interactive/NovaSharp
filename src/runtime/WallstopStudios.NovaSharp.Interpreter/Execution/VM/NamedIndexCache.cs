@@ -6,72 +6,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
     /// <summary>
-    /// Per-processor direct-mapped cache for repeated non-nil named table-field reads.
-    /// Table identity and reference payloads are held weakly so cached entries never extend
-    /// Lua object lifetimes; scalar values are stored inline. Destroyed entries are
-    /// invalidated by the table's mutation version.
+    /// Per-processor direct-mapped cache for repeated non-nil named table-field reads and writes.
+    /// Entries retain only the monotonic table identity, instruction literal tag, structure
+    /// version, and live node index, so they never reference Lua tables or values and cannot
+    /// extend object lifetimes. Values are read from the table node on every hit, keeping value
+    /// updates visible without invalidating the entry.
     /// </summary>
     internal sealed class NamedIndexCache
     {
-        private const int CacheSize = 64;
+        private const int CacheSize = 512;
         private const int CacheMask = CacheSize - 1;
-        private const int WeakReferenceOverheadBytes = 32;
 
         private struct Entry
         {
-            public LuaValue inlineValue;
-            public WeakReference valueReference;
-            public WeakReference tableReference;
-            public long tableVersion;
+            public long tableId;
+            public long structureVersion;
             public int instructionIndex;
             public int valueIndex;
-            public DataType valueType;
+            public int nodeIndex;
         }
 
         private Entry[] _entries;
 
         /// <summary>
         /// Tries to read a cached non-nil named-index lookup for the supplied table and
-        /// instruction. Entries are invalidated by the table's mutation version.
+        /// instruction. Values are read live from the cached table node.
         /// </summary>
         internal bool TryGet(int instructionIndex, int valueIndex, Table table, out LuaValue value)
         {
             Entry[] entries = _entries;
             if (entries != null)
             {
-                ref Entry entry = ref entries[instructionIndex & CacheMask];
+                ref Entry entry = ref entries[Slot(instructionIndex, valueIndex, table)];
                 if (
                     entry.instructionIndex == instructionIndex
                     && entry.valueIndex == valueIndex
-                    && entry.tableVersion == table.Version
+                    && entry.tableId == table.ReferenceId
+                    && entry.structureVersion == table.StructureVersion
+                    && table.TryGetCachedNodeNonNilValue(entry.nodeIndex, out value)
                 )
                 {
-                    WeakReference tableReference = entry.tableReference;
-                    if (tableReference != null && ReferenceEquals(tableReference.Target, table))
-                    {
-                        DataType valueType = entry.valueType;
-                        if (
-                            valueType == DataType.Number
-                            || valueType == DataType.Boolean
-                            || valueType == DataType.Nil
-                            || valueType == DataType.Void
-                        )
-                        {
-                            value = entry.inlineValue;
-                            return true;
-                        }
-
-                        WeakReference valueReference = entry.valueReference;
-                        if (valueReference != null)
-                        {
-                            object payload = valueReference.Target;
-                            if (payload != null)
-                            {
-                                value = LuaValue.FromReferencePayload(valueType, payload);
-                                return true;
-                            }
-                        }
-                    }
+                    return true;
                 }
             }
 
@@ -80,11 +55,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Stores a named-index lookup result in the direct-mapped cache. This is the cold
-        /// slow path after a miss: the entry array and lazy weak-reference holders allocate once
-        /// per touched slot, while steady-state cache hits are allocation-free.
+        /// Tries to resolve a cached live node for a named-index write. The caller must validate
+        /// the node value through the table before assuming an existing non-nil entry.
         /// </summary>
-        internal void Store(int instructionIndex, int valueIndex, Table table, in LuaValue value)
+        internal bool TryGetNode(
+            int instructionIndex,
+            int valueIndex,
+            Table table,
+            out int nodeIndex
+        )
+        {
+            Entry[] entries = _entries;
+            if (entries != null)
+            {
+                ref Entry entry = ref entries[Slot(instructionIndex, valueIndex, table)];
+                if (
+                    entry.instructionIndex == instructionIndex
+                    && entry.valueIndex == valueIndex
+                    && entry.tableId == table.ReferenceId
+                    && entry.structureVersion == table.StructureVersion
+                )
+                {
+                    nodeIndex = entry.nodeIndex;
+                    return true;
+                }
+            }
+
+            nodeIndex = -1;
+            return false;
+        }
+
+        /// <summary>
+        /// Stores a named-index node result in the direct-mapped cache. This is the cold path
+        /// after a miss: the entry array allocates once per cache, while steady-state cache hits
+        /// stay allocation-free.
+        /// </summary>
+        internal void Store(int instructionIndex, int valueIndex, Table table, int nodeIndex)
         {
             Entry[] entries = _entries;
             if (entries == null)
@@ -93,43 +99,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _entries = entries;
             }
 
-            ref Entry entry = ref entries[instructionIndex & CacheMask];
-            DataType valueType = value.Type;
-            WeakReference tableReference = entry.tableReference;
-            if (tableReference == null)
-            {
-                entry.tableReference = new WeakReference(table);
-            }
-            else
-            {
-                tableReference.Target = table;
-            }
-
-            entry.tableVersion = table.Version;
+            ref Entry entry = ref entries[Slot(instructionIndex, valueIndex, table)];
+            entry.tableId = table.ReferenceId;
+            entry.structureVersion = table.StructureVersion;
             entry.instructionIndex = instructionIndex;
             entry.valueIndex = valueIndex;
-            entry.valueType = valueType;
-            if (
-                valueType == DataType.Number
-                || valueType == DataType.Boolean
-                || valueType == DataType.Nil
-                || valueType == DataType.Void
-            )
-            {
-                entry.inlineValue = value;
-                return;
-            }
-
-            entry.inlineValue = default;
-            object payload = value.ReferencePayload;
-            WeakReference weakReference = entry.valueReference;
-            if (weakReference == null)
-            {
-                entry.valueReference = new WeakReference(payload);
-                return;
-            }
-
-            weakReference.Target = payload;
+            entry.nodeIndex = nodeIndex;
         }
 
         /// <summary>
@@ -145,7 +120,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Estimates retained cache bytes, including lazily allocated weak-reference holders.
+        /// Estimates retained cache bytes.
         /// </summary>
         internal long EstimatedBytes
         {
@@ -157,29 +132,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return 0L;
                 }
 
-                int entryBytes =
-                    InstructionStore.ValueSizeBytes
-                    + (2 * IntPtr.Size)
-                    + sizeof(long)
-                    + (3 * sizeof(int));
+                int entryBytes = (2 * sizeof(long)) + (3 * sizeof(int));
                 int entryAlignment = IntPtr.Size;
                 int alignedEntryBytes = (entryBytes + entryAlignment - 1) & ~(entryAlignment - 1);
-                long bytes = (long)entries.Length * alignedEntryBytes;
-                for (int i = 0; i < entries.Length; i++)
-                {
-                    if (entries[i].tableReference != null)
-                    {
-                        bytes += WeakReferenceOverheadBytes;
-                    }
-
-                    if (entries[i].valueReference != null)
-                    {
-                        bytes += WeakReferenceOverheadBytes;
-                    }
-                }
-
-                return bytes;
+                return (long)entries.Length * alignedEntryBytes;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int Slot(int instructionIndex, int valueIndex, Table table)
+        {
+            uint hash =
+                ((uint)instructionIndex * 397u)
+                ^ ((uint)valueIndex * 17u)
+                ^ ((uint)table.ReferenceId * 31u);
+            return (int)(hash & CacheMask);
         }
     }
 }

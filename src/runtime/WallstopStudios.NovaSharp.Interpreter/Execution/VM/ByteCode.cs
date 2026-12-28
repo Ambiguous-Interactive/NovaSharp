@@ -830,6 +830,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// <param name="stackofs">Stack offset where the tuple starts.</param>
         /// <param name="tupleidx">Index inside the tuple.</param>
         /// <returns>Number of instructions emitted.</returns>
+        /// <summary>
+        /// Emits a local store that consumes the single top stack value in the same instruction.
+        /// </summary>
+        /// <param name="sym">Local symbol receiving the value.</param>
+        /// <param name="stackofs">Source stack offset; must be zero for the fused form.</param>
+        /// <param name="tupleidx">Tuple element selector; must be zero for the fused form.</param>
+        /// <returns>The number of stack slots consumed by the instruction.</returns>
+        public int EmitStoreLocalAndPop(SymbolRef sym, int stackofs, int tupleidx)
+        {
+            if (stackofs != 0 || tupleidx != 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(stackofs),
+                    "StoreLclPop only supports the top single-value stack slot."
+                );
+            }
+
+            AppendInstruction(OpCode.StoreLclPop, numVal: stackofs, numVal2: tupleidx, symbol: sym);
+            return 1;
+        }
+
         public int EmitStore(SymbolRef sym, int stackofs, int tupleidx)
         {
             switch (sym.Type)
