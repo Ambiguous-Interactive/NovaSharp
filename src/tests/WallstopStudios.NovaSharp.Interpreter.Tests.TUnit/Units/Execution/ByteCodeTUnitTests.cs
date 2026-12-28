@@ -1156,6 +1156,134 @@ return answer
             await Assert.That(growthStore[33].NumVal).IsEqualTo(501).ConfigureAwait(false);
         }
 
+        [global::TUnit.Core.Test]
+        public async Task FlatLiteralStorageCompactsAndBoundsPostExecutionSlack()
+        {
+            const int initialCount = 5;
+            InstructionStore store = new();
+            for (int i = 0; i < initialCount; i++)
+            {
+                store.AddValue(LuaValue.NewNumber(i));
+            }
+
+            store.PrepareForExecution();
+            for (int i = 0; i < initialCount; i++)
+            {
+                await Assert.That(store.GetValueAt(i).Number).IsEqualTo(i).ConfigureAwait(false);
+                await Assert
+                    .That(store.GetValueReferenceAt(i).Number)
+                    .IsEqualTo(i)
+                    .ConfigureAwait(false);
+            }
+
+            await Assert
+                .That(store.GetEstimatedRetainedBytes())
+                .IsEqualTo((long)initialCount * InstructionStore.ValueSizeBytes)
+                .ConfigureAwait(false);
+
+            for (int i = initialCount; i < 41; i++)
+            {
+                store.AddValue(LuaValue.NewNumber(i));
+            }
+
+            for (int i = 0; i < 41; i++)
+            {
+                await Assert.That(store.GetValueAt(i).Number).IsEqualTo(i).ConfigureAwait(false);
+                await Assert
+                    .That(store.GetValueReferenceAt(i).Number)
+                    .IsEqualTo(i)
+                    .ConfigureAwait(false);
+            }
+
+            store.PrepareForExecution();
+            for (int i = 0; i < 41; i++)
+            {
+                await Assert.That(store.GetValueAt(i).Number).IsEqualTo(i).ConfigureAwait(false);
+            }
+
+            long compactedBytes = store.GetEstimatedRetainedBytes();
+            int compactedCapacity = (int)(compactedBytes / InstructionStore.ValueSizeBytes);
+            int slack = compactedCapacity - 41;
+            int slackLimit = Math.Max(
+                InstructionStore.PageSize,
+                41 / InstructionStore.FlatGrowthSlackDivisor
+            );
+            await Assert.That(slack).IsGreaterThanOrEqualTo(0).ConfigureAwait(false);
+            await Assert.That(slack).IsLessThanOrEqualTo(slackLimit).ConfigureAwait(false);
+
+            int nextIndex = 41;
+            if (slack > 0)
+            {
+                store.AddValue(LuaValue.NewNumber(999));
+                await Assert.That(store.GetValueAt(41).Number).IsEqualTo(999).ConfigureAwait(false);
+                await Assert
+                    .That(store.GetEstimatedRetainedBytes())
+                    .IsEqualTo(compactedBytes)
+                    .ConfigureAwait(false);
+                store.PrepareForExecution();
+                await Assert
+                    .That(store.GetEstimatedRetainedBytes())
+                    .IsEqualTo(compactedBytes)
+                    .ConfigureAwait(false);
+                nextIndex = 42;
+            }
+
+            int overflowCount = InstructionStore.PageSize + 2;
+            for (int i = 0; i < overflowCount; i++)
+            {
+                store.AddValue(LuaValue.NewNumber(2000 + i));
+            }
+
+            int totalCount = nextIndex + overflowCount;
+            for (int i = 0; i < 41; i++)
+            {
+                await Assert.That(store.GetValueAt(i).Number).IsEqualTo(i).ConfigureAwait(false);
+            }
+
+            if (slack > 0)
+            {
+                await Assert.That(store.GetValueAt(41).Number).IsEqualTo(999).ConfigureAwait(false);
+            }
+
+            for (int i = 0; i < overflowCount; i++)
+            {
+                await Assert
+                    .That(store.GetValueAt(nextIndex + i).Number)
+                    .IsEqualTo(2000 + i)
+                    .ConfigureAwait(false);
+            }
+
+            store.PrepareForExecution();
+            await Assert.That(store.GetValueAt(0).Number).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(store.GetValueAt(totalCount - 1).Number)
+                .IsEqualTo(2000 + overflowCount - 1)
+                .ConfigureAwait(false);
+
+            InstructionStore pagedStore = new();
+            pagedStore.DisableExecutionCompactionForTests = true;
+            for (int i = 0; i < 12; i++)
+            {
+                pagedStore.AddValue(LuaValue.NewNumber(i));
+            }
+
+            pagedStore.PrepareForExecution();
+            for (int i = 0; i < 12; i++)
+            {
+                await Assert
+                    .That(pagedStore.GetValueAt(i).Number)
+                    .IsEqualTo(i)
+                    .ConfigureAwait(false);
+                await Assert
+                    .That(pagedStore.GetValueReferenceAt(i).Number)
+                    .IsEqualTo(i)
+                    .ConfigureAwait(false);
+            }
+
+            pagedStore.AddValue(LuaValue.NewNumber(77));
+            await Assert.That(pagedStore.GetValueAt(12).Number).IsEqualTo(77).ConfigureAwait(false);
+        }
+
         private static void AppendInstructionForTests(
             InstructionStore store,
             OpCode opCode,

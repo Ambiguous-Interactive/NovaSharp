@@ -374,5 +374,58 @@ return 'done'"
                 await Assert.That(valueStack[i].IsNil).IsTrue().ConfigureAwait(false);
             }
         }
+
+        [Test]
+        [NotInParallel]
+        [AllLuaVersions]
+        public async Task HostCallbackReleasesNamedIndexCacheReferences(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            WeakReference weakValue = null;
+            WeakReference weakField = null;
+            script.Globals["host_create"] = LuaValue.NewCallback(
+                (_, _) =>
+                {
+                    LuaValue created = CreateTrackedTableWithValue(
+                        script,
+                        out WeakReference tableWeak,
+                        out WeakReference fieldWeak
+                    );
+                    weakValue = tableWeak;
+                    weakField = fieldWeak;
+                    return created;
+                }
+            );
+            script.Globals["host_check"] = LuaValue.NewCallback(
+                (_, _) =>
+                    LuaValue.FromBoolean(
+                        CheckCollected(weakValue).Boolean && CheckCollected(weakField).Boolean
+                    )
+            );
+
+            LuaValue result = LuaFixtureHelper
+                .ForCallingTest<DeferredValueStackClearTUnitTests>()
+                .RunFixture(script);
+
+            await Assert.That(result.Boolean).IsTrue().ConfigureAwait(false);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static LuaValue CreateTrackedTableWithValue(
+            Script script,
+            out WeakReference weakTable,
+            out WeakReference weakField
+        )
+        {
+            Table field = new(script);
+            field.Set("data", LuaValue.FromBoolean(true));
+            Table table = new(script);
+            table.Set("value", LuaValue.NewTable(field));
+            weakTable = new WeakReference(table);
+            weakField = new WeakReference(field);
+            return LuaValue.NewTable(table);
+        }
     }
 }

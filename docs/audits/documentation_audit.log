@@ -2,12 +2,14 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 251 undocumented public/internal type declarations.
+Found 254 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
 - src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs
   - line 1131: missing XML docs for `IsBindableObjectType()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaValue.cs
+  - line 913: missing XML docs for `NewCallbackView()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`
@@ -142,8 +144,9 @@ Found 251 undocumented public/internal type declarations.
   - line 281: missing XML docs for `GetStatistics()`
   - line 286: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/CallbackFunction.cs
-  - line 24: missing XML docs for `class SharedState`
-  - line 26: missing XML docs for `AdditionalData`
+  - line 25: missing XML docs for `class SharedState`
+  - line 27: missing XML docs for `AdditionalData`
+  - line 168: missing XML docs for `FromArgumentView()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Closure.cs
   - line 459: missing XML docs for `CallValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/Coroutine.cs
@@ -151,6 +154,8 @@ Found 251 undocumented public/internal type declarations.
   - line 532: missing XML docs for `ResumeValues()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/DataType.cs
   - line 127: missing XML docs for `GetSharedMetatableType()`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/SymbolRef.cs
+  - line 78: missing XML docs for `IsVarArgs`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs
@@ -186,7 +191,7 @@ Found 251 undocumented public/internal type declarations.
   - line 291: missing XML docs for `GetStatistics()`
   - line 321: missing XML docs for `Trim()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/Processor.cs
-  - line 656: missing XML docs for `IsOutermostSynchronousEntry`
+  - line 660: missing XML docs for `IsOutermostSynchronousEntry`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/Processor/ProcessorCoroutines.cs
   - line 248: missing XML docs for `EnterProtectedClrCall()`
   - line 253: missing XML docs for `LeaveProtectedClrCall()`
@@ -207,8 +212,8 @@ Found 251 undocumented public/internal type declarations.
   - line 126: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 135: missing XML docs for `Dispose()`
   - line 144: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3812: missing XML docs for `Count`
-  - line 7081: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3787: missing XML docs for `Count`
+  - line 7219: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`

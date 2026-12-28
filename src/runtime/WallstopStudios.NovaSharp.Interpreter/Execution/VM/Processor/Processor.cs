@@ -24,6 +24,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         // every instruction dispatch.
         private readonly InstructionStore _code;
 
+        // Populated lazily on the first named-index cache miss; owned by this processor so
+        // sibling coroutine processors never share cache storage.
+        private NamedIndexCache _namedIndexCache;
+
         private readonly FastStack<LuaValue> _valueStack;
         private readonly FastStack<CallStackItem> _executionStack;
 

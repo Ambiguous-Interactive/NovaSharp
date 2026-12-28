@@ -59,6 +59,14 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Rebuilds a reference-backed value for an inline-cache hit.
+        /// </summary>
+        internal static LuaValue FromReferencePayload(DataType type, object reference)
+        {
+            return new LuaValue(type, reference);
+        }
+
+        /// <summary>
         /// Gets the type of the value.
         /// </summary>
         internal DataType Type
@@ -899,6 +907,19 @@ namespace NovaSharp
             return new LuaValue(
                 DataType.ClrFunction,
                 CallbackFunction.FromArgumentView(ownerScript, callBack, name)
+            );
+        }
+
+        internal static LuaValue NewCallbackView(
+            Script ownerScript,
+            ScriptFunctionCallbackViewNoContext callBack,
+            string name,
+            FastBuiltinKind fastBuiltin
+        )
+        {
+            return new LuaValue(
+                DataType.ClrFunction,
+                CallbackFunction.FromArgumentView(ownerScript, callBack, name, fastBuiltin)
             );
         }
 

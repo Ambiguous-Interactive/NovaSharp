@@ -84,6 +84,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Gets a monotonically increasing token bumped whenever a stored value changes.
+        /// </summary>
+        internal long Version
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get { return _storage.Version; }
+        }
+
+        /// <summary>
         /// Removes all items from the Table.
         /// </summary>
         public void Clear()

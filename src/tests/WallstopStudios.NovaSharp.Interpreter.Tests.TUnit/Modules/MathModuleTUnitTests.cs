@@ -1,6 +1,7 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 {
     using System;
+    using System.Collections.Generic;
     using System.Globalization;
     using System.Threading.Tasks;
     using global::NovaSharp;
@@ -11,6 +12,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Errors;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Sandboxing;
+    using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.ProcessorExecution;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
@@ -2704,6 +2707,70 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 .RunFixture(script);
 
             await Assert.That(result.String).IsEqualTo("ok").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FastBuiltinMathDispatch(LuaCompatibilityVersion version)
+        {
+            const string expected = "ok";
+            LuaFixtureHelper fixtures = LuaFixtureHelper.ForCallingTest<MathModuleTUnitTests>();
+
+            Script plain = CreateScript(version);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = CreateScript(version);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = CreateScript(version);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new ProcessorDebuggerTestHelpers.StubDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task FastBuiltinRegistrationTargetsSinAndCosOnly(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            Table math = script.Globals.Get("math").Table;
+
+            await Assert
+                .That(math.Get("sin").Callback.FastBuiltin)
+                .IsEqualTo(FastBuiltinKind.Sin)
+                .ConfigureAwait(false);
+            await Assert
+                .That(math.Get("cos").Callback.FastBuiltin)
+                .IsEqualTo(FastBuiltinKind.Cos)
+                .ConfigureAwait(false);
+            await Assert
+                .That(math.Get("tan").Callback.FastBuiltin)
+                .IsEqualTo(FastBuiltinKind.None)
+                .ConfigureAwait(false);
         }
 
         #endregion

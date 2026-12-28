@@ -107,5 +107,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(restored.Name).IsEqualTo("baz").ConfigureAwait(false);
             await Assert.That(restored.Environment).IsNull().ConfigureAwait(false);
         }
+
+        [global::TUnit.Core.Test]
+        public async Task VarArgsFlagSurvivesSerializationAndNameUpdates()
+        {
+            SymbolRef localVarArgs = SymbolRef.Local(WellKnownSymbols.VARARGS, 1);
+            SymbolRef upValueVarArgs = SymbolRef.UpValue(WellKnownSymbols.VARARGS, 2);
+            SymbolRef globalVarArgs = SymbolRef.Global(
+                WellKnownSymbols.VARARGS,
+                SymbolRef.DefaultEnv
+            );
+            SymbolRef regular = SymbolRef.Local("value", 3);
+
+            await Assert.That(localVarArgs.IsVarArgs).IsTrue().ConfigureAwait(false);
+            await Assert.That(upValueVarArgs.IsVarArgs).IsTrue().ConfigureAwait(false);
+            await Assert.That(globalVarArgs.IsVarArgs).IsTrue().ConfigureAwait(false);
+            await Assert.That(regular.IsVarArgs).IsFalse().ConfigureAwait(false);
+
+            using MemoryStream stream = new();
+            using BinaryWriter writer = new(stream);
+            localVarArgs.WriteBinary(writer);
+            localVarArgs.WriteBinaryEnv(writer, new Dictionary<SymbolRef, int>());
+            writer.Flush();
+            stream.Position = 0;
+
+            using BinaryReader reader = new(stream);
+            SymbolRef restored = SymbolRef.ReadBinary(reader);
+            await Assert.That(restored.IsVarArgs).IsTrue().ConfigureAwait(false);
+
+            regular.NameValue = WellKnownSymbols.VARARGS;
+            await Assert.That(regular.IsVarArgs).IsTrue().ConfigureAwait(false);
+            regular.NameValue = "renamed";
+            await Assert.That(regular.IsVarArgs).IsFalse().ConfigureAwait(false);
+        }
     }
 }

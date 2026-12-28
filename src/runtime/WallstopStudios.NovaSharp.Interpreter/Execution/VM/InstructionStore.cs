@@ -77,6 +77,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private InstructionValue[][] _valuePages;
         private int _valuePageCount;
         private int _valueCount;
+        private InstructionValue[] _valueFlat;
+        private InstructionValue[] _valueFlatPrefix;
 
         /// <summary>
         /// Gets the contiguous execution view when the store is flat, or an empty span when the
@@ -112,6 +114,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal Instruction[] Flat => _flat ?? _flatPrefix;
 
         /// <summary>
+        /// Gets the contiguous execution array only when it covers the entire stream, or
+        /// <c>null</c> for segmented or paged execution. Unlike <see cref="Flat"/>, this never
+        /// exposes a prefix that omits appended instructions.
+        /// </summary>
+        internal Instruction[] FlatExecutable => _flat;
+
+        /// <summary>
         /// Disables compaction for a test so execution exercises the paged fallback path.
         /// </summary>
         internal bool DisableExecutionCompactionForTests { get; set; }
@@ -131,7 +140,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void PrepareForExecution()
         {
-            if (Volatile.Read(ref _flat) != null || Volatile.Read(ref _pagedOnly))
+            if (
+                Volatile.Read(ref _pagedOnly)
+                || (Volatile.Read(ref _flat) != null && Volatile.Read(ref _valueFlat) != null)
+            )
             {
                 return;
             }
@@ -143,7 +155,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             lock (_executionLock)
             {
-                if (_flat != null || _pagedOnly)
+                if (_pagedOnly)
                 {
                     return;
                 }
@@ -154,53 +166,89 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return;
                 }
 
-                Instruction[] prefix = _flatPrefix;
                 try
                 {
-                    if (prefix == null)
+                    if (_flat == null)
                     {
-                        Instruction[] flat =
-                            _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
-
-                        for (int index = 0; index < _count; index++)
+                        Instruction[] prefix = _flatPrefix;
+                        if (prefix == null)
                         {
-                            flat[index] = _pages[index >> PageShift][index & PageMask];
+                            Instruction[] flat =
+                                _count == 0 ? Array.Empty<Instruction>() : new Instruction[_count];
+
+                            for (int index = 0; index < _count; index++)
+                            {
+                                flat[index] = _pages[index >> PageShift][index & PageMask];
+                            }
+
+                            Volatile.Write(ref _flat, flat);
+                            _pages = null;
+                            _pageCount = 0;
+                        }
+                        else if (FailFlatGrowthForTests)
+                        {
+                            Volatile.Write(ref _pagedOnly, true);
+                            return;
+                        }
+                        else if (_count == prefix.Length)
+                        {
+                            Volatile.Write(ref _flat, prefix);
+                            _flatPrefix = null;
+                        }
+                        else
+                        {
+                            int slack = Math.Max(PageSize, _count / FlatGrowthSlackDivisor);
+                            Instruction[] recompacted = new Instruction[_count + slack];
+                            Array.Copy(prefix, recompacted, prefix.Length);
+                            int tailLength = _count - prefix.Length;
+                            for (int index = 0; index < tailLength; index++)
+                            {
+                                recompacted[prefix.Length + index] = _pages[index >> PageShift][
+                                    index & PageMask
+                                ];
+                            }
+
+                            Volatile.Write(ref _flat, recompacted);
+                            _flatPrefix = null;
+                            _pages = null;
+                            _pageCount = 0;
+                        }
+                    }
+
+                    if (_valueFlat == null)
+                    {
+                        InstructionValue[] valuePrefix = _valueFlatPrefix;
+                        InstructionValue[] values;
+                        if (valuePrefix == null)
+                        {
+                            values =
+                                _valueCount == 0
+                                    ? Array.Empty<InstructionValue>()
+                                    : new InstructionValue[_valueCount];
+                            for (int index = 0; index < _valueCount; index++)
+                            {
+                                values[index] = _valuePages[index >> PageShift][index & PageMask];
+                            }
+                        }
+                        else
+                        {
+                            int slack = Math.Max(PageSize, _valueCount / FlatGrowthSlackDivisor);
+                            values = new InstructionValue[_valueCount + slack];
+                            Array.Copy(valuePrefix, values, valuePrefix.Length);
+                            int tailLength = _valueCount - valuePrefix.Length;
+                            for (int index = 0; index < tailLength; index++)
+                            {
+                                values[valuePrefix.Length + index] = _valuePages[
+                                    index >> PageShift
+                                ][index & PageMask];
+                            }
                         }
 
-                        Volatile.Write(ref _flat, flat);
-                        _pages = null;
-                        _pageCount = 0;
-                        return;
+                        Volatile.Write(ref _valueFlat, values);
+                        _valueFlatPrefix = null;
+                        _valuePages = null;
+                        _valuePageCount = 0;
                     }
-
-                    if (FailFlatGrowthForTests)
-                    {
-                        Volatile.Write(ref _pagedOnly, true);
-                        return;
-                    }
-
-                    if (_count == prefix.Length)
-                    {
-                        Volatile.Write(ref _flat, prefix);
-                        _flatPrefix = null;
-                        return;
-                    }
-
-                    int slack = Math.Max(PageSize, _count / FlatGrowthSlackDivisor);
-                    Instruction[] recompacted = new Instruction[_count + slack];
-                    Array.Copy(prefix, recompacted, prefix.Length);
-                    int tailLength = _count - prefix.Length;
-                    for (int index = 0; index < tailLength; index++)
-                    {
-                        recompacted[prefix.Length + index] = _pages[index >> PageShift][
-                            index & PageMask
-                        ];
-                    }
-
-                    Volatile.Write(ref _flat, recompacted);
-                    _flatPrefix = null;
-                    _pages = null;
-                    _pageCount = 0;
                 }
                 catch (OutOfMemoryException)
                 {
@@ -366,14 +414,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         internal int AddValue(LuaValue value)
         {
             int index = _valueCount;
-            int page = index >> PageShift;
+            InstructionValue[] flat = _valueFlat;
+            if (flat != null)
+            {
+                if ((uint)index < (uint)flat.Length)
+                {
+                    flat[index]._value = value;
+                    _valueCount = index + 1;
+                    return index;
+                }
 
+                // Keep the executed literal array as an immutable prefix without copying it,
+                // then append later literals into a fresh relative-indexed page set.
+                Volatile.Write(ref _valueFlatPrefix, flat);
+                Volatile.Write(ref _valueFlat, null);
+                _valuePages = null;
+                _valuePageCount = 0;
+            }
+
+            InstructionValue[] valuePrefix = _valueFlatPrefix;
+            int page =
+                valuePrefix == null
+                    ? index >> PageShift
+                    : (index - valuePrefix.Length) >> PageShift;
             if (page >= _valuePageCount)
             {
                 EnsureValuePage(page);
             }
 
-            _valuePages[page][index & PageMask]._value = value;
+            int slot =
+                valuePrefix == null ? index & PageMask : (index - valuePrefix.Length) & PageMask;
+            _valuePages[page][slot]._value = value;
             _valueCount = index + 1;
             return index;
         }
@@ -400,7 +471,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal LuaValue GetValueAt(int valueIndex)
         {
-            return _valuePages[valueIndex >> PageShift][valueIndex & PageMask]._value;
+            InstructionValue[] flat = _valueFlat;
+            if (flat != null)
+            {
+                return flat[valueIndex]._value;
+            }
+
+            return GetPagedValue(valueIndex);
         }
 
         /// <summary>
@@ -413,6 +490,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal ref readonly LuaValue GetValueReferenceAt(int valueIndex)
         {
+            InstructionValue[] flat = _valueFlat;
+            if (flat != null)
+            {
+                return ref flat[valueIndex]._value;
+            }
+
+            return ref GetPagedValueReference(valueIndex);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private LuaValue GetPagedValue(int valueIndex)
+        {
+            return GetPagedValueReference(valueIndex);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private ref readonly LuaValue GetPagedValueReference(int valueIndex)
+        {
+            InstructionValue[] prefix = _valueFlatPrefix;
+            if (prefix != null)
+            {
+                if ((uint)valueIndex < (uint)prefix.Length)
+                {
+                    return ref prefix[valueIndex]._value;
+                }
+
+                valueIndex -= prefix.Length;
+            }
+
             return ref _valuePages[valueIndex >> PageShift][valueIndex & PageMask]._value;
         }
 
@@ -458,11 +564,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 bytes += (long)_pages.Length * IntPtr.Size;
             }
 
+            InstructionValue[] flatValues = _valueFlat;
+            if (flatValues != null)
+            {
+                bytes += (long)flatValues.Length * ValueSizeBytes;
+            }
+
+            InstructionValue[] valuePrefix = _valueFlatPrefix;
+            if (valuePrefix != null)
+            {
+                bytes += (long)valuePrefix.Length * ValueSizeBytes;
+            }
+
             bytes += (long)_valuePageCount * PageSize * ValueSizeBytes;
             if (_valuePages != null)
             {
                 bytes += (long)_valuePages.Length * IntPtr.Size;
             }
+
             return bytes;
         }
 

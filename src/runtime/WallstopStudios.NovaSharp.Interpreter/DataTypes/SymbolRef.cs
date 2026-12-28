@@ -45,6 +45,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         internal int _indexValue;
         internal string _nameValue;
         internal SymbolRefAttributes _symbolAttributes;
+        internal bool _isVarArgs;
 
         internal SymbolRefType SymbolType
         {
@@ -67,8 +68,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         internal string NameValue
         {
             get => _nameValue;
-            set => _nameValue = value;
+            set
+            {
+                _nameValue = value;
+                _isVarArgs = value == WellKnownSymbols.VARARGS;
+            }
         }
+
+        internal bool IsVarArgs => _isVarArgs;
 
         internal SymbolRefAttributes SymbolAttributes
         {
@@ -156,6 +163,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _symbolType = SymbolRefType.Global,
                 _environmentRef = envSymbol,
                 _nameValue = name,
+                _isVarArgs = name == WellKnownSymbols.VARARGS,
                 _symbolAttributes = default,
             };
         }
@@ -178,6 +186,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _indexValue = index,
                 _symbolType = SymbolRefType.Local,
                 _nameValue = name,
+                _isVarArgs = name == WellKnownSymbols.VARARGS,
                 _symbolAttributes = attributes,
             };
         }
@@ -200,6 +209,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _indexValue = index,
                 _symbolType = SymbolRefType.UpValue,
                 _nameValue = name,
+                _isVarArgs = name == WellKnownSymbols.VARARGS,
                 _symbolAttributes = attributes,
             };
         }
@@ -297,6 +307,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _symbolType = symbolType,
                 _indexValue = indexValue,
                 _nameValue = nameValue,
+                _isVarArgs = nameValue == WellKnownSymbols.VARARGS,
                 _symbolAttributes = (SymbolRefAttributes)rawAttributes,
             };
             return that;

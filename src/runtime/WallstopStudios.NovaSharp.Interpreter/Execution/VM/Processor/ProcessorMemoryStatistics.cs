@@ -20,10 +20,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 IntPtr.Size
                 + ((long)_valueStack.Capacity * PoolElementSize<LuaValue>.EstimatedBytes);
             long executionStackBytes = IntPtr.Size + ((long)_executionStack.Capacity * 128L);
+            NamedIndexCache namedIndexCache = _namedIndexCache;
+            long namedIndexCacheBytes =
+                namedIndexCache != null ? namedIndexCache.EstimatedBytes : 0L;
             return valueStackBytes
                 + executionStackBytes
                 + GetEstimatedRetainedCallFrameBytes()
-                + GetEstimatedBorrowedTupleBytes();
+                + GetEstimatedBorrowedTupleBytes()
+                + namedIndexCacheBytes;
         }
 
         /// <summary>
