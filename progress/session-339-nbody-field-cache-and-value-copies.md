@@ -71,10 +71,10 @@ equal output digests):
 
 | Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Null-arm spread | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `ExecIncr` | 6,611,052 | 6,478,988 | −1.998% | −2.000% | +0.236% | 0.0016% | **IMPROVEMENT** |
-| `OneResultCall` | 9,242,971 | 9,185,337 | −0.624% | −0.615% | +0.988% | 0.0000% | **IMPROVEMENT** |
-| `CoroutineResume` | 8,228,220 | 8,051,912 | −2.143% | −2.142% | +0.795% | 0.0015% | **IMPROVEMENT** |
-| `TableGetSet` | 19,995,847 | 19,719,167 | −1.384% | −1.395% | −0.083% | 0.0005% | **IMPROVEMENT** |
+| `ExecIncr` | 6,609,548 | 6,477,655 | −1.995% | −1.963% | +0.621% | 0.0015% | **IMPROVEMENT** |
+| `OneResultCall` | 9,242,971 | 9,185,445 | −0.622% | −0.599% | +1.138% | 0.0019% | **IMPROVEMENT** |
+| `CoroutineResume` | 8,227,473 | 8,051,165 | −2.143% | −2.156% | +0.402% | 0.0026% | **IMPROVEMENT** |
+| `TableGetSet` | 19,995,939 | 19,719,205 | −1.384% | −1.389% | +0.597% | 0.0011% | **IMPROVEMENT** |
 
 Callgrind JIT method self-instruction sums on the comparison probes (baseline
 `13fa536a` vs candidate, output digests equal):
