@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798440092690,
+  "lastUpdate": 1798501011135,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -18142,6 +18142,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 156.68,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b214399bf1243a0200c64bc959dca46b7e19d19e",
+          "message": "perf: add named-field node cache, direct value copies, and fused local stores (#513)\n\n## Summary\n\n- Replace the weak-reference named-field cache with a\nstructure-versioned node cache that serves reads and existing-entry\nwrites for named fields without retaining tables or values and without\nrehashing strings on cache hits. `TableStorage` tracks structural\nchanges separately from value mutation; cached writes preserve\nownership, mutation version, length, nil-entry, and allocation tracker\nbookkeeping.\n- Copy `LuaValue` scalar/reference fields directly on hot VM and\nCLR-to-Lua host-entry paths (`Local`, `Literal`, `UpValue`, `ValueSlot`,\n`UpvalueCell`, and host argument pushes), emitting the GC write barrier\nonly for reference payloads and keeping the public 24-byte struct\nlayout. `System.Runtime.CompilerServices.Unsafe` is an explicit runtime\npackage reference already present in the four-DLL UPM payload.\n- Fold redundant compiler/VM work: parenthesized scalar expressions no\nlonger emit `Scalar` unless the operand is multi-value, and single\nmutable local assignments emit the new `StoreLclPop` opcode\n(read/write/field-usage validation covered) to combine store and\ndiscard.\n- Fix the stale instruction-count baseline deadlock: refresh the\naccepted baseline and add an audited `workflow_dispatch`\n`accept_baseline` recovery path with documentation.\n\n## Testing\n\n- `./scripts/build/quick.sh` — 0 warnings, 0 errors (Linux devcontainer,\n.NET 10 rolled forward).\n- `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0\nerrors.\n- `./scripts/test/quick.sh --no-build` — 16,493 passed, 0 failed, 0\nskipped.\n- Focused classes: `CompilerDispatchFolding`, `ByteCodeTUnitTests`,\n`ProcessorBinaryDump`, `LuaValueTUnitTests`, `TableStorage`,\n`TableTUnitTests`, `NamedIndexCache`, `DeferredValueStackClear`,\n`RuntimeDependencySurface`, `InstructionFieldUsageExtensions`,\n`AdjustmentExpression` — passed.\n- New fixture `ParenthesizedScalarAndLocalStore.lua` verified under\nreference `lua5.1`–`lua5.5`; corpus extractor regenerated (2,079\nsnippets), fixture metadata tests 3 passed.\n- Lua comparison corpus: 5.1 (1,170 match / 0 mismatch), 5.2 (969 / 0),\n5.3 (1,160 / 0), 5.5 (1,344 / 0) enforce clean; 5.4 has only the two\nknown devcontainer reference artifacts. A first 5.2 run hit a transient\nreference-Lua timeout in the stack-overflow fixture; isolated rerun\nclean.\n- Deterministic callgrind gates vs base `13fa536a` (equal outputs, all\ngates PASS): `ExecIncr` −1.998%, `OneResultCall` −0.624%,\n`CoroutineResume` −2.143%, `TableGetSet` −1.384%; native deltas +0.236%\n/ +0.988% / +0.795% / −0.083%.\n- Callgrind JIT method self-instructions: `NBody` 40,228,220 →\n29,558,940 (**−26.52%**), `SpectralNorm` 112,650,079 → 108,154,446\n(**−3.99%**). Pinned A/B probe showed `NBody` −33%/−38% and\n`SpectralNorm` −8%/−15% (ambient host load was elevated; deterministic\ncounts are the gate).\n- `bash scripts/packaging/build-unity-package.sh` — passed; four-DLL\nruntime payload unchanged.\n- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, markdown\nlinks, audits, actionlint/yamllint, hot-path allocation lint,\nsuppression check, plan hygiene).\n- `python3 scripts/benchmarks/instruction-deltas.py --arms\n/tmp/opencode/ic-arms-s339-final --work-dir\n/tmp/opencode/ic-profiles-s339-final --output\nartifacts/instruction-deltas-s339.md --runs 4 --candidate-runs 1\n--enforce` — all four scenarios IMPROVEMENT.\n- `not run`: Unity Mono/IL2CPP player measurements remain blocked on\n#294; PR CI will cover Windows/macOS/Lua matrix lanes.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`\n- Additional:\n  - `./scripts/build/quick.sh` (analyzers enabled)\n  - `bash scripts/packaging/build-unity-package.sh`\n  - `bash ./scripts/dev/pre-commit.sh`\n\n## Residual risk\n\n- Unity Mono/IL2CPP runtime measurements remain blocked on #294. The\ndirect `Unsafe` package reference was already part of the UPM runtime\npayload via ZString, so the four-DLL payload is unchanged and the\ndependency-surface tests allow it explicitly.\n- Remaining A5/A4.5 gates (call-frame/script-construction/coroutine\nlifecycle and safe global-import caching) stay tracked in #108/#445.",
+          "timestamp": "2026-12-28T15:31:21-08:00",
+          "tree_id": "6b851de12069a177c72d11d318f06521e00868e4",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/b214399bf1243a0200c64bc959dca46b7e19d19e"
+        },
+        "date": 1798501010802,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 115.28,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 122.865,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 122.48,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 125.376,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 151.104,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 136.947,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 147.133,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 160.897,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 150.472,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 167.662,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 176.938,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 180.184,
             "unit": "ns",
             "extra": ""
           }
