@@ -761,6 +761,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Modules
                 {
                     return FastBuiltinKind.Cos;
                 }
+
+                if (mi.Name == "Sqrt")
+                {
+                    return FastBuiltinKind.Sqrt;
+                }
             }
 
             return FastBuiltinKind.None;

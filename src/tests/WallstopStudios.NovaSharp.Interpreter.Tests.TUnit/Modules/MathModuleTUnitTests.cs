@@ -2752,7 +2752,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
-        public async Task FastBuiltinRegistrationTargetsSinAndCosOnly(
+        public async Task FastBuiltinRegistrationTargetsSinCosAndSqrtOnly(
             LuaCompatibilityVersion version
         )
         {
@@ -2766,6 +2766,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert
                 .That(math.Get("cos").Callback.FastBuiltin)
                 .IsEqualTo(FastBuiltinKind.Cos)
+                .ConfigureAwait(false);
+            await Assert
+                .That(math.Get("sqrt").Callback.FastBuiltin)
+                .IsEqualTo(FastBuiltinKind.Sqrt)
                 .ConfigureAwait(false);
             await Assert
                 .That(math.Get("tan").Callback.FastBuiltin)

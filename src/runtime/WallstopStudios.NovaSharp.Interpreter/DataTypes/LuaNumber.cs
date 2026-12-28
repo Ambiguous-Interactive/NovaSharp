@@ -838,7 +838,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 return FromInteger(LuaIntegerHelper.FloorDivide(a._integer, b._integer));
             }
-            return FromFloat(Math.Floor(a.ToDouble / b.ToDouble));
+            return FromFloat(FloorDivideDouble(a.ToDouble, b.ToDouble));
         }
 
         /// <summary>
@@ -882,21 +882,58 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return FromInteger(LuaIntegerHelper.Modulo(a._integer, b._integer));
             }
 
-            double dividend = a.ToDouble;
-            double floatDivisor = b.ToDouble;
-            if (floatOnly)
+            return FromFloat(ModuloDoubleCore(a.ToDouble, b.ToDouble, resolved));
+        }
+
+        /// <summary>
+        /// Computes the floating-point Lua remainder for the supplied compatibility profile.
+        /// </summary>
+        /// <param name="dividend">The dividend.</param>
+        /// <param name="divisor">The divisor.</param>
+        /// <param name="version">The active Lua compatibility version.</param>
+        /// <returns>The remainder as a double.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static double ModuloDouble(
+            double dividend,
+            double divisor,
+            LuaCompatibilityVersion version
+        )
+        {
+            return ModuloDoubleCore(dividend, divisor, LuaVersionDefaults.Resolve(version));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static double ModuloDoubleCore(
+            double dividend,
+            double divisor,
+            LuaCompatibilityVersion resolved
+        )
+        {
+            if (UsesFloatOnlyProfile(resolved))
             {
-                return FromFloat(dividend - Math.Floor(dividend / floatDivisor) * floatDivisor);
+                return dividend - Math.Floor(dividend / divisor) * divisor;
             }
 
-            double floatRemainder = dividend % floatDivisor;
+            double floatRemainder = dividend % divisor;
             // Lua 5.3 tests the sign of a product that can underflow.
             bool adjust =
                 resolved == LuaCompatibilityVersion.Lua53
-                    ? floatRemainder * floatDivisor < 0.0
-                    : (floatRemainder > 0.0 && floatDivisor < 0.0)
-                        || (floatRemainder < 0.0 && floatDivisor > 0.0);
-            return FromFloat(adjust ? floatRemainder + floatDivisor : floatRemainder);
+                    ? floatRemainder * divisor < 0.0
+                    : (floatRemainder > 0.0 && divisor < 0.0)
+                        || (floatRemainder < 0.0 && divisor > 0.0);
+            return adjust ? floatRemainder + divisor : floatRemainder;
+        }
+
+        /// <summary>
+        /// Computes Lua floor division for floating-point operands.
+        /// </summary>
+        /// <param name="dividend">The dividend.</param>
+        /// <param name="divisor">The divisor.</param>
+        /// <returns>The floored quotient as a double.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static double FloorDivideDouble(double dividend, double divisor)
+        {
+            return Math.Floor(dividend / divisor);
         }
 
         /// <summary>

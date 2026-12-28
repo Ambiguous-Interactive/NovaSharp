@@ -255,6 +255,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [global::TUnit.Core.Test]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua54)]
+        [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua55)]
+        public async Task IntegerSetRejectsForeignValueWithoutMutation(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script scriptA = new(version);
+            Script scriptB = new(version);
+            Table table = new(scriptA);
+            LuaValue foreignValue = LuaValue.NewTable(scriptB);
+
+            ScriptRuntimeException exception = Assert.Throws<ScriptRuntimeException>(() =>
+                table.Set(1, foreignValue)
+            );
+
+            await Assert
+                .That(exception.Message)
+                .Contains("resources owned by different scripts")
+                .ConfigureAwait(false);
+            await Assert.That(table.RawGet(1).IsNil).IsTrue().ConfigureAwait(false);
+            await Assert.That(table.Count).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task MetaTableRejectsTableOwnedByDifferentScript()
         {
             Script owner = new();

@@ -9,5 +9,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         None = 0,
         Sin = 1,
         Cos = 2,
+        Sqrt = 3,
     }
 }

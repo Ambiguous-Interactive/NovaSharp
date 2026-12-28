@@ -4285,8 +4285,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             double value = argument.Number;
-            double computed =
-                fastBuiltin == FastBuiltinKind.Sin ? Math.Sin(value) : Math.Cos(value);
+            double computed;
+            switch (fastBuiltin)
+            {
+                case FastBuiltinKind.Sin:
+                    computed = Math.Sin(value);
+                    break;
+                case FastBuiltinKind.Cos:
+                    computed = Math.Cos(value);
+                    break;
+                case FastBuiltinKind.Sqrt:
+                    computed = Math.Sqrt(value);
+                    break;
+                default:
+                    return false;
+            }
+
             ref LuaValue resultSlot = ref _valueStack.PeekReference(1);
             resultSlot = LuaValue.NewFloat(computed);
             _valueStack.RemoveLast(1);
@@ -6031,16 +6045,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue left = ref _valueStack.PeekReference();
             ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
-            if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                long divisor = right.IntegerPayload;
-                if (divisor == 0)
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    _valueStack.RemoveLastDeferred(1);
-                    throw LuaIntegerHelper.ModuloByZero();
+                    long divisor = right.IntegerPayload;
+                    if (divisor == 0)
+                    {
+                        _valueStack.RemoveLastDeferred(1);
+                        throw LuaIntegerHelper.ModuloByZero();
+                    }
+
+                    left = LuaValue.NewInteger(
+                        LuaIntegerHelper.Modulo(left.IntegerPayload, divisor)
+                    );
+                    return instructionPtr;
                 }
 
-                left = LuaValue.NewInteger(LuaIntegerHelper.Modulo(left.IntegerPayload, divisor));
+                left = LuaValue.NewFloat(
+                    LuaNumber.ModuloDouble(
+                        left.Number,
+                        right.Number,
+                        _script.Options.CompatibilityVersion
+                    )
+                );
                 return instructionPtr;
             }
 
@@ -6059,18 +6087,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue left = ref _valueStack.PeekReference();
             ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
-            if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+            if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                long divisor = right.IntegerPayload;
-                if (divisor == 0)
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    _valueStack.RemoveLastDeferred(1);
-                    throw LuaIntegerHelper.FloorDivideByZero();
+                    long divisor = right.IntegerPayload;
+                    if (divisor == 0)
+                    {
+                        _valueStack.RemoveLastDeferred(1);
+                        throw LuaIntegerHelper.FloorDivideByZero();
+                    }
+
+                    left = LuaValue.NewInteger(
+                        LuaIntegerHelper.FloorDivide(left.IntegerPayload, divisor)
+                    );
+                    return instructionPtr;
                 }
 
-                left = LuaValue.NewInteger(
-                    LuaIntegerHelper.FloorDivide(left.IntegerPayload, divisor)
-                );
+                left = LuaValue.NewFloat(LuaNumber.FloorDivideDouble(left.Number, right.Number));
                 return instructionPtr;
             }
 
@@ -6458,42 +6492,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
 
-            if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
-            {
-                long dividend = left.IntegerPayload;
-                long divisor = right.IntegerPayload;
-                if (divisor == 0)
-                {
-                    // Integer modulo by zero throws while computing the result, so both operands
-                    // must be consumed before the throw.
-                    _valueStack.RemoveLastDeferred(2);
-                    throw LuaIntegerHelper.ModuloByZero();
-                }
-
-                left = LuaValue.NewInteger(LuaIntegerHelper.Modulo(dividend, divisor));
-                _valueStack.RemoveLastDeferred(1);
-                return instructionPtr;
-            }
-
-            return ExecModNumberSlow(instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecModNumberSlow(int instructionPtr)
-        {
-            ref LuaValue right = ref _valueStack.PeekReference(0);
-            ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                LuaCompatibilityVersion version = _script.Options.CompatibilityVersion;
-                if (ln.IsInteger && rn.IsInteger)
+                if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    ln = ln.ForArithmeticProfile(version);
+                    long dividend = left.IntegerPayload;
+                    long divisor = right.IntegerPayload;
+                    if (divisor == 0)
+                    {
+                        // Integer modulo by zero throws while computing the result, so both operands
+                        // must be consumed before the throw.
+                        _valueStack.RemoveLastDeferred(2);
+                        throw LuaIntegerHelper.ModuloByZero();
+                    }
+
+                    left = LuaValue.NewInteger(LuaIntegerHelper.Modulo(dividend, divisor));
+                    _valueStack.RemoveLastDeferred(1);
+                    return instructionPtr;
                 }
 
-                left = LuaValue.NewNumber(LuaNumber.Modulo(ln, rn, version));
+                left = LuaValue.NewFloat(
+                    LuaNumber.ModuloDouble(
+                        left.Number,
+                        right.Number,
+                        _script.Options.CompatibilityVersion
+                    )
+                );
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6574,44 +6598,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
 
-            if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
-            {
-                long dividend = left.IntegerPayload;
-                long divisor = right.IntegerPayload;
-                if (divisor == 0)
-                {
-                    // Integer floor division by zero throws while computing the result, so both
-                    // operands must be consumed before the throw.
-                    _valueStack.RemoveLastDeferred(2);
-                    throw LuaIntegerHelper.FloorDivideByZero();
-                }
-
-                left = LuaValue.NewInteger(LuaIntegerHelper.FloorDivide(dividend, divisor));
-                _valueStack.RemoveLastDeferred(1);
-                return instructionPtr;
-            }
-
-            return ExecFloorDivNumberSlow(instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecFloorDivNumberSlow(int instructionPtr)
-        {
-            ref LuaValue right = ref _valueStack.PeekReference(0);
-            ref LuaValue left = ref _valueStack.PeekReference(1);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                LuaNumber ln = left.LuaNumber;
-                LuaNumber rn = right.LuaNumber;
-                if (ln.IsInteger && rn.IsInteger)
+                if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    ln = ln.ForArithmeticProfile(_script.Options.CompatibilityVersion);
+                    long dividend = left.IntegerPayload;
+                    long divisor = right.IntegerPayload;
+                    if (divisor == 0)
+                    {
+                        // Integer floor division by zero throws while computing the result, so both
+                        // operands must be consumed before the throw.
+                        _valueStack.RemoveLastDeferred(2);
+                        throw LuaIntegerHelper.FloorDivideByZero();
+                    }
+
+                    left = LuaValue.NewInteger(LuaIntegerHelper.FloorDivide(dividend, divisor));
+                    _valueStack.RemoveLastDeferred(1);
+                    return instructionPtr;
                 }
 
-                // LuaNumber.FloorDivide handles Lua 5.3+ semantics:
-                // - Integer // integer with div-by-zero throws error
-                // - Float // float with div-by-zero returns inf/-inf
-                left = LuaValue.NewNumber(LuaNumber.FloorDivide(ln, rn));
+                left = LuaValue.NewFloat(LuaNumber.FloorDivideDouble(left.Number, right.Number));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -7793,8 +7799,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ref readonly LuaValue value = ref _valueStack.PeekReference(i.NumVal + 2);
                         if (value.Type is not (DataType.Tuple or DataType.Void))
                         {
-                            if (obj.Table.TrySetExistingIntegerValue((int)integerKey, in value))
+                            Table table = obj.Table;
+                            if (table.TrySetExistingIntegerValue((int)integerKey, in value))
                             {
+                                _valueStack.RemoveLastDeferred(2);
+                                return instructionPtr;
+                            }
+
+                            if (table.MetaTable == null)
+                            {
+                                table.SetIntegerValue((int)integerKey, in value);
                                 _valueStack.RemoveLastDeferred(2);
                                 return instructionPtr;
                             }
