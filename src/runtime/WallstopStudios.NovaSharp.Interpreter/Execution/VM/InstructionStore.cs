@@ -6,7 +6,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using System.Runtime.CompilerServices;
     using System.Threading;
     using global::NovaSharp;
-    using DataTypes;
     using Debugging;
 
     /// <summary>
@@ -80,21 +79,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int _valueCount;
         private InstructionValue[] _valueFlat;
         private InstructionValue[] _valueFlatPrefix;
-        private NamedIndexCacheEntry[] _namedIndexCache;
-
-        private const int NamedIndexCacheSize = 64;
-        private const int NamedIndexCacheMask = NamedIndexCacheSize - 1;
-
-        private struct NamedIndexCacheEntry
-        {
-            public LuaValue inlineValue;
-            public WeakReference valueReference;
-            public WeakReference tableReference;
-            public long tableVersion;
-            public int instructionIndex;
-            public int valueIndex;
-            public DataType valueType;
-        }
 
         /// <summary>
         /// Gets the contiguous execution view when the store is flat, or an empty span when the
@@ -135,135 +119,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// exposes a prefix that omits appended instructions.
         /// </summary>
         internal Instruction[] FlatExecutable => _flat;
-
-        /// <summary>
-        /// Tries to read a cached non-nil named-index lookup for the supplied table and
-        /// instruction. Entries are invalidated by the table's mutation version; table identity
-        /// and the cached value are held weakly so the cache never extends Lua object lifetimes.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal bool TryGetNamedIndexCached(
-            int instructionIndex,
-            int valueIndex,
-            Table table,
-            out LuaValue value
-        )
-        {
-            NamedIndexCacheEntry[] cache = _namedIndexCache;
-            if (cache != null)
-            {
-                ref NamedIndexCacheEntry entry = ref cache[instructionIndex & NamedIndexCacheMask];
-                if (
-                    entry.instructionIndex == instructionIndex
-                    && entry.valueIndex == valueIndex
-                    && entry.tableVersion == table.Version
-                    && ReferenceEquals(entry.tableReference?.Target, table)
-                )
-                {
-                    DataType valueType = entry.valueType;
-                    if (
-                        valueType == DataType.Number
-                        || valueType == DataType.Boolean
-                        || valueType == DataType.Nil
-                        || valueType == DataType.Void
-                    )
-                    {
-                        value = entry.inlineValue;
-                        return true;
-                    }
-
-                    object payload = entry.valueReference?.Target;
-                    if (payload != null)
-                    {
-                        value = LuaValue.FromReferencePayload(valueType, payload);
-                        return true;
-                    }
-                }
-            }
-
-            value = default;
-            return false;
-        }
-
-        /// <summary>
-        /// Stores a named-index lookup result in the direct-mapped inline cache. Inline scalar
-        /// values are copied directly; reference payloads and table identity are retained
-        /// through reused <see cref="WeakReference"/> instances so dropped Lua objects remain
-        /// collectible.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal void StoreNamedIndexCached(
-            int instructionIndex,
-            int valueIndex,
-            Table table,
-            in LuaValue value
-        )
-        {
-            NamedIndexCacheEntry[] cache = _namedIndexCache;
-            if (cache == null)
-            {
-                cache = EnsureNamedIndexCache();
-            }
-
-            ref NamedIndexCacheEntry entry = ref cache[instructionIndex & NamedIndexCacheMask];
-            DataType valueType = value.Type;
-            WeakReference tableReference = entry.tableReference;
-            if (tableReference == null)
-            {
-                entry.tableReference = new WeakReference(table);
-            }
-            else
-            {
-                tableReference.Target = table;
-            }
-
-            entry.tableVersion = table.Version;
-            entry.instructionIndex = instructionIndex;
-            entry.valueIndex = valueIndex;
-            entry.valueType = valueType;
-            if (
-                valueType == DataType.Number
-                || valueType == DataType.Boolean
-                || valueType == DataType.Nil
-                || valueType == DataType.Void
-            )
-            {
-                entry.inlineValue = value;
-                return;
-            }
-
-            entry.inlineValue = default;
-            object payload = value.ReferencePayload;
-            WeakReference weakReference = entry.valueReference;
-            if (weakReference == null)
-            {
-                entry.valueReference = new WeakReference(payload);
-                return;
-            }
-
-            weakReference.Target = payload;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private NamedIndexCacheEntry[] EnsureNamedIndexCache()
-        {
-            NamedIndexCacheEntry[] cache = new NamedIndexCacheEntry[NamedIndexCacheSize];
-            _namedIndexCache = cache;
-            return cache;
-        }
-
-        /// <summary>
-        /// Clears the named-index inline cache.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void ClearNamedIndexCache()
-        {
-            NamedIndexCacheEntry[] cache = _namedIndexCache;
-            if (cache != null)
-            {
-                Array.Clear(cache, 0, cache.Length);
-            }
-        }
 
         /// <summary>
         /// Disables compaction for a test so execution exercises the paged fallback path.
@@ -725,30 +580,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (_valuePages != null)
             {
                 bytes += (long)_valuePages.Length * IntPtr.Size;
-            }
-
-            NamedIndexCacheEntry[] namedIndexCache = _namedIndexCache;
-            if (namedIndexCache != null)
-            {
-                int entryBytes =
-                    ValueSizeBytes + (2 * IntPtr.Size) + sizeof(long) + (3 * sizeof(int));
-                int entryAlignment = IntPtr.Size;
-                int alignedEntryBytes = (entryBytes + entryAlignment - 1) & ~(entryAlignment - 1);
-                bytes += (long)namedIndexCache.Length * alignedEntryBytes;
-                // Each cached reference pair allocates two WeakReference holders lazily.
-                const int WeakReferenceOverheadBytes = 32;
-                for (int i = 0; i < namedIndexCache.Length; i++)
-                {
-                    if (namedIndexCache[i].tableReference != null)
-                    {
-                        bytes += WeakReferenceOverheadBytes;
-                    }
-
-                    if (namedIndexCache[i].valueReference != null)
-                    {
-                        bytes += WeakReferenceOverheadBytes;
-                    }
-                }
             }
 
             return bytes;

@@ -28,15 +28,17 @@ dependency constraints.
   `ExecArgs` single/two-parameter fast paths test a flag instead of comparing
   the symbol string on every call.
 - **Table-field inline caches.** `TableStorage` maintains a 64-bit mutation
-  version bumped on every write/removal/clear/compaction route. `InstructionStore`
-  holds a lazy 64-entry direct-mapped inline cache keyed by instruction index,
-  literal value index, table identity (weak reference), and table version for
-  successful non-nil named field reads. Scalar values are stored inline;
-  reference payloads are retained through weak references so the cache never
-  extends Lua object lifetimes or requires callback-boundary clearing. Memory
-  estimates include the cache array and lazy weak-reference holders. The
-  inline cache methods stay out of line to keep JIT compilation cost within the
-  native instruction budget.
+  version bumped on every write/removal/clear/compaction route. Each `Processor`
+  owns a lazy 64-entry direct-mapped `NamedIndexCache` (so sibling coroutine
+  processors never share cache storage) keyed by instruction index, literal
+  value index, weak table identity, and table version for successful non-nil
+  named field reads. Scalar values are stored inline; reference payloads are
+  retained through weak references so the cache never extends Lua object
+  lifetimes or requires callback-boundary clearing. The entry array and weak
+  holders allocate only on a cold cache miss (explicit slow-path allowance);
+  steady-state cache hits are allocation-free. Processor memory statistics
+  include retained cache bytes. The cache lookup/store methods stay out of line
+  to keep JIT compilation cost within the native instruction budget.
 - **Contextless argument-view span fast path.** `CallbackFunction` and the VM
   invoke contextless argument-view callbacks directly over the value stack span
   when contiguous, avoiding generic stack validation and argument-view
@@ -59,8 +61,8 @@ digests equal):
 
 | Scenario | Baseline hot-method Ir | Candidate hot-method Ir | Delta |
 | --- | ---: | ---: | ---: |
-| `FibonacciRecursive` (`fib(22)`, 4 runs) | 233,248,424 | 227,747,370 | **−2.358%** |
-| `NumericLoops` (4 runs) | 23,615,378 | 16,355,003 | **−30.744%** |
+| `FibonacciRecursive` (`fib(22)`, 4 runs) | 233,248,424 | 227,747,744 | **−2.358%** |
+| `NumericLoops` (4 runs) | 23,615,378 | 16,354,682 | **−30.746%** |
 
 Pinned wall-clock comparison against the same-run NLua oracle
 (`DOTNET_TieredCompilation=1`, 2 CPUs, `Process.TotalProcessorTime`, best of
@@ -80,16 +82,16 @@ Both probes kept `FibonacciRecursive` inside the PLAN 2–3x NLua gate and
 `CallbackArgumentsView.TryRawGet`, `LuaValue.CheckType`, and `MathModule.Sin`/
 `Cos` gone from the hot list) and cut the named-index path from baseline
 `ExecIndexBasicNamed`/`ExecIndexNamed` plus `FindStringHashed` (4.68M combined)
-to 3.62M with the weak inline cache.
+to 3.63M with the weak inline cache.
 
 ## Validation
 
 - `./scripts/build/quick.sh` — 0 warnings, 0 errors.
-- `./scripts/test/quick.sh --full` — 16,462 passed, 0 failed, 0 skipped.
+- `./scripts/test/quick.sh --full` — 16,463 passed, 0 failed, 0 skipped.
 - Focused: `MathModule` (694), `CompilerDispatchFolding` (233),
-  `ByteCodeTUnitTests` (136), `SymbolRefTUnitTests` (6),
-  `TableStorageTUnitTests` (81), `DeferredValueStackClearTUnitTests` (28) —
-  all passed.
+  `ByteCodeTUnitTests` (134), `NamedIndexCacheTUnitTests` (3),
+  `SymbolRefTUnitTests` (6), `TableStorageTUnitTests` (81),
+  `DeferredValueStackClearTUnitTests` (28) — passed.
 - New and extended fixtures print `ok` under reference `lua5.1`–`lua5.5`.
 - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — corpus
   regenerated (2,079 snippets; manifest unchanged).
@@ -106,10 +108,10 @@ to 3.62M with the weak inline cache.
 
 | Scenario | Baseline median | Candidate median | Delta | Native delta | Gate |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `ExecIncr` | 6,687,525 | 6,608,868 | −1.176% | +1.038% | **IMPROVEMENT** |
-| `OneResultCall` | 9,395,553 | 9,242,892 | −1.625% | +0.796% | **IMPROVEMENT** |
-| `CoroutineResume` | 8,367,538 | 8,227,360 | −1.675% | +0.762% | **IMPROVEMENT** |
-| `TableGetSet` | 20,136,435 | 19,943,985 | −0.956% | +0.328% | **IMPROVEMENT** |
+| `ExecIncr` | 6,687,525 | 6,608,868 | −1.176% | +0.840% | **IMPROVEMENT** |
+| `OneResultCall` | 9,396,785 | 9,244,125 | −1.625% | +0.165% | **IMPROVEMENT** |
+| `CoroutineResume` | 8,367,466 | 8,227,323 | −1.675% | +1.009% | **IMPROVEMENT** |
+| `TableGetSet` | 20,136,435 | 19,943,985 | −0.956% | +0.182% | **IMPROVEMENT** |
 
 All four scenarios passed the instruction-count, total-delta, and native gates.
 `bash scripts/dev/pre-commit.sh` passed.
@@ -121,6 +123,11 @@ All four scenarios passed the instruction-count, total-delta, and native gates.
   boundary-clearing requirement), made the mutation version 64-bit, and kept
   the cache lookup/store methods out of line to stay inside the JIT compile
   native-instruction gate.
+- Addressed review findings by moving the cache from the script-shared
+  `InstructionStore` into a per-`Processor` `NamedIndexCache` (removing
+  concurrent sibling-coroutine races), replacing null-conditional expressions
+  with explicit null checks, and documenting the cold-miss cache allocation as
+  an explicit slow-path allowance while warm hits stay allocation-free.
 - Restored comparison-folding flat bounds checks to the emitted instruction
   count instead of retained array capacity.
 - Replaced attribute-reflection fast-builtin discovery with a direct

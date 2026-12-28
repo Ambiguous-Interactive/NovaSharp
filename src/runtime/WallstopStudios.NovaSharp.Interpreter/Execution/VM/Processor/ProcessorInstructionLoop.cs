@@ -8141,6 +8141,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: false);
         }
 
+        /// <summary>
+        /// Stores a named-index cache hit. The cache object, entry array, and weak-reference
+        /// holders allocate on this cold miss path; steady-state cache hits stay allocation-free.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void StoreNamedIndexCache(
+            int instructionIndex,
+            int valueIndex,
+            Table table,
+            in LuaValue value
+        )
+        {
+            NamedIndexCache cache = _namedIndexCache;
+            if (cache == null)
+            {
+                cache = new NamedIndexCache();
+                _namedIndexCache = cache;
+            }
+
+            cache.Store(instructionIndex, valueIndex, table, in value);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecIndexBasicNamed(in Instruction i, int instructionPtr)
         {
@@ -8150,13 +8172,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 Table table = baseSlot.Table;
                 int instructionIndex = instructionPtr - 1;
+                NamedIndexCache cache = _namedIndexCache;
                 if (
-                    _code.TryGetNamedIndexCached(
-                        instructionIndex,
-                        i.ValueIndex,
-                        table,
-                        out LuaValue cached
-                    )
+                    cache != null
+                    && cache.TryGet(instructionIndex, i.ValueIndex, table, out LuaValue cached)
                 )
                 {
                     baseSlot = cached;
@@ -8175,12 +8194,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         )
                     )
                     {
-                        _code.StoreNamedIndexCached(
-                            instructionIndex,
-                            i.ValueIndex,
-                            table,
-                            baseSlot
-                        );
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, baseSlot);
                         return instructionPtr;
                     }
 
@@ -8329,13 +8343,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 Table table = baseSlot.Table;
                 int instructionIndex = instructionPtr - 1;
+                NamedIndexCache cache = _namedIndexCache;
                 if (
-                    _code.TryGetNamedIndexCached(
-                        instructionIndex,
-                        i.ValueIndex,
-                        table,
-                        out LuaValue cached
-                    )
+                    cache != null
+                    && cache.TryGet(instructionIndex, i.ValueIndex, table, out LuaValue cached)
                 )
                 {
                     baseSlot = cached;
@@ -8354,12 +8365,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         )
                     )
                     {
-                        _code.StoreNamedIndexCached(
-                            instructionIndex,
-                            i.ValueIndex,
-                            table,
-                            baseSlot
-                        );
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, baseSlot);
                         return instructionPtr;
                     }
 
