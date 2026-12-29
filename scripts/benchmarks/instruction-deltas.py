@@ -37,6 +37,7 @@ SCENARIOS = (
     "OneResultCall",
     "CoroutineResume",
     "TableGetSet",
+    "TableIntFillIter",
     "NBody",
     "SpectralNorm",
     "FibonacciRecursive",

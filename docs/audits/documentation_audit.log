@@ -9,7 +9,7 @@ Found 255 undocumented public/internal type declarations.
 - src/interop/WallstopStudios.NovaSharp.Interop.Generator/LuaInteropSourceGenerator.cs
   - line 1131: missing XML docs for `IsBindableObjectType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Api/LuaValue.cs
-  - line 1007: missing XML docs for `NewCallbackView()`
+  - line 1035: missing XML docs for `NewCallbackView()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Compatibility/Attributes.cs
   - line 9: missing XML docs for `class ComVisibleAttribute`
   - line 14: missing XML docs for `class GuidAttribute`
@@ -214,8 +214,8 @@ Found 255 undocumented public/internal type declarations.
   - line 126: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 135: missing XML docs for `Dispose()`
   - line 144: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3864: missing XML docs for `Count`
-  - line 7736: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3875: missing XML docs for `Count`
+  - line 7769: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`

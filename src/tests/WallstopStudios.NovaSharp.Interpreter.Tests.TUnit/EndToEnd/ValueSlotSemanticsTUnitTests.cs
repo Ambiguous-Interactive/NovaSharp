@@ -1,12 +1,15 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
 {
+    using System.Collections.Generic;
     using System.Threading.Tasks;
     using global::NovaSharp;
+    using global::TUnit.Assertions;
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.LuaFixtures;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     /// <summary>
@@ -16,6 +19,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.EndToEnd
     /// </summary>
     internal sealed class ValueSlotSemanticsTUnitTests
     {
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task LoopControlReferencesAndCapturedLocalsMatchReference(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<ValueSlotSemanticsTUnitTests>();
+            const string Expected = "20|30|30|1|2|3|5|3|1|true|true|true|4.5|1|a|2|b|2|4";
+            Script script = new(version, CoreModulePresets.Complete);
+            List<string> output = new();
+            script.Options.DebugPrint = output.Add;
+
+            LuaValue result = fixtures.RunFixture(script);
+
+            await Assert.That(result.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert.That(string.Join("\n", output)).IsEqualTo(Expected).ConfigureAwait(false);
+        }
+
         [global::TUnit.Core.Test]
         [AllLuaVersions]
         public async Task ReassigningLocalDoesNotRewriteStoredValue(LuaCompatibilityVersion version)

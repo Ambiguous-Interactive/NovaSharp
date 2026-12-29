@@ -3028,10 +3028,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             ValueSlot[] scope = _executionStack.Peek().LocalScope;
             SymbolRef[] variables = i.SymbolList;
-            scope[variables[0].IndexValue] = new ValueSlot(control);
+            scope[variables[0].IndexValue].AssignFresh(control);
             for (int idx = 1; idx < variables.Length; idx++)
             {
-                scope[variables[idx].IndexValue] = new ValueSlot(SelectResult(results, idx));
+                scope[variables[idx].IndexValue].AssignFresh(SelectResult(results, idx));
             }
 
             return instructionPtr;
@@ -3381,7 +3381,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 "ForPrep must install integer index/step payloads for integer numeric-for loops."
             );
 
-            if (limitSlot.IsInteger)
+            bool integerLoop = limitSlot.IsInteger;
+            long nextInteger = 0;
+            double nextFloat = 0.0;
+            if (integerLoop)
             {
                 long remaining = limitSlot.IntegerPayload - 1;
                 if (remaining == 0)
@@ -3390,9 +3393,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
 
                 limitSlot.OverwriteInteger(remaining);
-                indexSlot.OverwriteInteger(
-                    unchecked(indexSlot.IntegerPayload + stepSlot.IntegerPayload)
-                );
+                nextInteger = unchecked(indexSlot.IntegerPayload + stepSlot.IntegerPayload);
+                indexSlot.OverwriteInteger(nextInteger);
             }
             else
             {
@@ -3404,6 +3406,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return instructionPtr;
                 }
 
+                nextFloat = next;
                 indexSlot.OverwriteFloat(next);
             }
 
@@ -3429,7 +3432,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-            scope[controlSlot] = new ValueSlot(indexSlot);
+            if (integerLoop)
+            {
+                scope[controlSlot].AssignFreshInteger(nextInteger);
+            }
+            else
+            {
+                scope[controlSlot].AssignFreshNumber(nextFloat);
+            }
+
             return loopTop + 2;
         }
 
@@ -3929,6 +3940,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     )
                     {
                         frame.LocalScope[symbol.IndexValue].Assign(singleArgument);
+                        return;
+                    }
+                }
+            }
+            else if (symbols.Length == 2 && numargs == 2)
+            {
+                SymbolRef firstSymbol = symbols[0];
+                SymbolRef secondSymbol = symbols[1];
+                if (!firstSymbol.IsVarArgs && !secondSymbol.IsVarArgs)
+                {
+                    ref readonly LuaValue lastArgument = ref _valueStack.PeekReference();
+                    ref readonly LuaValue firstArgument = ref _valueStack.PeekReference(1);
+                    if (
+                        firstArgument.Type != DataType.Tuple
+                        && firstArgument.Type != DataType.Void
+                        && lastArgument.Type != DataType.Tuple
+                        && lastArgument.Type != DataType.Void
+                    )
+                    {
+                        ValueSlot[] scope = frame.LocalScope;
+                        scope[firstSymbol.IndexValue].Assign(in firstArgument);
+                        scope[secondSymbol.IndexValue].Assign(in lastArgument);
                         return;
                     }
                 }
@@ -8577,7 +8610,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             CallStackItem frame
         )
         {
-            LuaValue baseValue = frame.LocalScope[i.Symbol.IndexValue].Value;
+            ref readonly LuaValue baseValue = ref ValueSlot.GetValueReference(
+                ref frame.LocalScope[i.Symbol.IndexValue]
+            );
             if (baseValue.Type == DataType.Table && i.NumVal2 == 0)
             {
                 ref readonly LuaValue stackValue = ref _valueStack.PeekReference(i.NumVal);
@@ -8920,8 +8955,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         private int ExecIndexLocal(in Instruction i, int instructionPtr, CallStackItem frame)
         {
             ValueSlot[] scope = frame.LocalScope;
-            LuaValue baseValue = scope[i.Symbol.IndexValue].Value;
-            LuaValue indexValue = scope[i.NumVal - 1].Value;
+            ref readonly LuaValue baseValue = ref ValueSlot.GetValueReference(
+                ref scope[i.Symbol.IndexValue]
+            );
+            ref readonly LuaValue indexValue = ref ValueSlot.GetValueReference(
+                ref scope[i.NumVal - 1]
+            );
             if (baseValue.Type == DataType.Table && indexValue.IsInteger)
             {
                 long integerKey = indexValue.IntegerPayload;
@@ -9211,7 +9250,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecIndexLocalNamed(in Instruction i, int instructionPtr, CallStackItem frame)
         {
-            LuaValue baseValue = frame.LocalScope[i.Symbol.IndexValue].Value;
+            ref readonly LuaValue baseValue = ref ValueSlot.GetValueReference(
+                ref frame.LocalScope[i.Symbol.IndexValue]
+            );
             if (baseValue.Type == DataType.Table)
             {
                 Table table = baseValue.TableUnchecked;

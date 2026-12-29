@@ -30,12 +30,12 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   sum; the per-method counts still attribute each hot path to
   `RunPlainDispatchLoop`, the arithmetic and frame helpers, and the workload
   specific table, math, coroutine, or interop helpers they call. The
-  `NBody`, `SpectralNorm`, `FibonacciRecursive`, `TableChurn`, and `ClrInterop`
-  scenarios extend the gate to the comparison suite math, recursive-call,
-  table-churn, and host-boundary workloads; when the accepted
-  baseline predates a scenario, the new scenarios run a marked null-arm
-  stability check while the shared scenarios remain gated, and the accepted
-  baseline advances after the passing run.
+  `TableIntFillIter`, `NBody`, `SpectralNorm`, `FibonacciRecursive`, `TableChurn`,
+  and `ClrInterop` scenarios extend the gate to the comparison suite
+  table-fill/read, math, recursive-call, table-churn, and host-boundary workloads;
+  when the accepted baseline predates a scenario, the new scenarios run a marked
+  null-arm stability check while the shared scenarios remain gated, and the
+  accepted baseline advances after the passing run.
 - Excluded noisy methods are not silently ignored: excluded methods whose
   combined baseline instruction range exceeds 1% of baseline instructions fail
   the run as `NOISY`. Baseline total spread above the 0.5% regression-scale limit
@@ -73,9 +73,10 @@ python3 scripts/benchmarks/instruction-deltas.py \
 
 The four-run quiet sum was identical across baseline runs for the original four
 scenarios. The leave-one-out null-arm spread, which re-selects quiet methods
-without the held-out run, was at most 0.0014% everywhere. The later `NBody`,
-`SpectralNorm`, `FibonacciRecursive`, and `ClrInterop` scenarios use the same
-four-run gate; the table below records the original capture.
+without the held-out run, was at most 0.0014% everywhere. The later
+`TableIntFillIter`, `NBody`, `SpectralNorm`, `FibonacciRecursive`, and
+`ClrInterop` scenarios use the same four-run gate; the table below records the
+original capture.
 
 | Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs |
 | ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |
