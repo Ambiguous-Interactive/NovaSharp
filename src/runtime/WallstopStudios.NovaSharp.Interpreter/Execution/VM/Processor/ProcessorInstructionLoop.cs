@@ -1084,8 +1084,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecTblInitI(i);
                         break;
                     case OpCode.Index:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexBasicNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null ? ExecIndexLocal(in i, instructionPtr, currentFrame)
+                            : i.HasValue ? ExecIndexBasicNamed(i, instructionPtr)
                             : ExecIndexBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1094,8 +1095,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexN:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null
+                                ? ExecIndexLocalNamed(in i, instructionPtr, currentFrame)
+                            : i.HasValue ? ExecIndexNamed(i, instructionPtr)
                             : ExecIndex(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1122,8 +1125,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSetN:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexSetNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null
+                                ? ExecIndexSetLocalNamed(in i, instructionPtr, currentFrame)
+                            : i.HasValue ? ExecIndexSetNamed(i, instructionPtr)
                             : ExecIndexSet(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1797,8 +1802,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ExecTblInitI(i);
                         break;
                     case OpCode.Index:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexBasicNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null
+                                ? ExecIndexLocal(in i, instructionPtr, _executionStack.Peek())
+                            : i.HasValue ? ExecIndexBasicNamed(i, instructionPtr)
                             : ExecIndexBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1807,8 +1814,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexN:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null
+                                ? ExecIndexLocalNamed(in i, instructionPtr, _executionStack.Peek())
+                            : i.HasValue ? ExecIndexNamed(i, instructionPtr)
                             : ExecIndex(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1835,8 +1844,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSetN:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexSetNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null
+                                ? ExecIndexSetLocalNamed(
+                                    in i,
+                                    instructionPtr,
+                                    _executionStack.Peek()
+                                )
+                            : i.HasValue ? ExecIndexSetNamed(i, instructionPtr)
                             : ExecIndexSet(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -8026,6 +8041,52 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetLocalNamed(
+            in Instruction i,
+            int instructionPtr,
+            CallStackItem frame
+        )
+        {
+            LuaValue baseValue = frame.LocalScope[i.Symbol.IndexValue].Value;
+            if (baseValue.Type == DataType.Table && i.NumVal2 == 0)
+            {
+                ref readonly LuaValue stackValue = ref _valueStack.PeekReference(i.NumVal);
+                if (stackValue.Type is not (DataType.Tuple or DataType.Void))
+                {
+                    Table table = baseValue.TableUnchecked;
+                    int instructionIndex = instructionPtr - 1;
+                    NamedIndexCache cache = _namedIndexCache;
+                    if (
+                        cache != null
+                        && cache.TryGetNode(
+                            instructionIndex,
+                            i.ValueIndex,
+                            table,
+                            out int cachedNode
+                        )
+                        && table.TrySetExistingStringNode(cachedNode, in stackValue)
+                    )
+                    {
+                        return instructionPtr;
+                    }
+                }
+            }
+
+            return ExecIndexSetLocalNamedSlow(in i, instructionPtr, baseValue);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetLocalNamedSlow(
+            in Instruction i,
+            int instructionPtr,
+            LuaValue baseValue
+        )
+        {
+            baseValue.CopyTo(ref _valueStack.AppendReference());
+            return ExecIndexSetNamed(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecIndexSetNamed(in Instruction i, int instructionPtr)
         {
             // stack: vals.. - base
@@ -8326,6 +8387,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.LoopInNewIndex();
         }
 
+        private int ExecIndexLocal(in Instruction i, int instructionPtr, CallStackItem frame)
+        {
+            ValueSlot[] scope = frame.LocalScope;
+            LuaValue baseValue = scope[i.Symbol.IndexValue].Value;
+            LuaValue indexValue = scope[i.NumVal - 1].Value;
+            if (baseValue.Type == DataType.Table && indexValue.IsInteger)
+            {
+                long integerKey = indexValue.IntegerPayload;
+                if (integerKey >= 1 && integerKey <= int.MaxValue)
+                {
+                    LuaValue value = default;
+                    if (baseValue.TableUnchecked.TryRawGetNonNilInt((int)integerKey, ref value))
+                    {
+                        value.CopyTo(ref _valueStack.AppendReference());
+                        return instructionPtr;
+                    }
+                }
+            }
+
+            return ExecIndexLocalSlow(in i, instructionPtr, baseValue, indexValue);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexLocalSlow(
+            in Instruction i,
+            int instructionPtr,
+            LuaValue baseValue,
+            LuaValue indexValue
+        )
+        {
+            baseValue.CopyTo(ref _valueStack.AppendReference());
+            indexValue.CopyTo(ref _valueStack.AppendReference());
+            return ExecIndexBasicSlow(in i, instructionPtr, skipTableLookup: false);
+        }
+
         private int ExecIndexBasic(in Instruction i, int instructionPtr)
         {
             // stack: base - index
@@ -8580,6 +8676,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 skipTableLookup: !isMultiIndex && obj.Type == DataType.Table,
                 instructionPtr
             );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexLocalNamed(in Instruction i, int instructionPtr, CallStackItem frame)
+        {
+            LuaValue baseValue = frame.LocalScope[i.Symbol.IndexValue].Value;
+            if (baseValue.Type == DataType.Table)
+            {
+                Table table = baseValue.TableUnchecked;
+                int instructionIndex = instructionPtr - 1;
+                NamedIndexCache cache = _namedIndexCache;
+                if (
+                    cache != null
+                    && cache.TryGet(instructionIndex, i.ValueIndex, table, out LuaValue cached)
+                )
+                {
+                    cached.CopyTo(ref _valueStack.AppendReference());
+                    return instructionPtr;
+                }
+            }
+
+            return ExecIndexLocalNamedSlow(in i, instructionPtr, baseValue);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexLocalNamedSlow(
+            in Instruction i,
+            int instructionPtr,
+            LuaValue baseValue
+        )
+        {
+            baseValue.CopyTo(ref _valueStack.AppendReference());
+            return ExecIndexNamed(in i, instructionPtr);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

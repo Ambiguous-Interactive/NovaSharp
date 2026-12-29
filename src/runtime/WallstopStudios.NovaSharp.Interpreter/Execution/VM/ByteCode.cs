@@ -959,6 +959,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return EmitIndexCore(index, hasIndex: true, isNameIndex, isExpList, baseName);
         }
 
+        /// <summary>
+        /// Emits a named-field read whose base table is a local slot rather than a stack operand.
+        /// </summary>
+        /// <param name="baseSymbol">Local symbol holding the table.</param>
+        /// <param name="name">Literal string field name.</param>
+        /// <param name="baseName">Optional base variable description for error messages.</param>
+        public InstructionRef EmitIndexLocalNamed(
+            SymbolRef baseSymbol,
+            LuaValue name,
+            string baseName
+        )
+        {
+            return AppendInstruction(
+                OpCode.IndexN,
+                name: baseName,
+                symbol: baseSymbol,
+                value: name,
+                hasValue: true
+            );
+        }
+
+        /// <summary>
+        /// Emits a table read whose base and index operands are both local slots.
+        /// </summary>
+        /// <param name="baseSymbol">Local symbol holding the table.</param>
+        /// <param name="indexSymbol">Local symbol holding the index.</param>
+        /// <param name="baseName">Optional base variable description for error messages.</param>
+        public InstructionRef EmitIndexLocalIndex(
+            SymbolRef baseSymbol,
+            SymbolRef indexSymbol,
+            string baseName
+        )
+        {
+            return AppendInstruction(
+                OpCode.Index,
+                numVal: indexSymbol.IndexValue + 1,
+                name: baseName,
+                symbol: baseSymbol
+            );
+        }
+
         private InstructionRef EmitIndexCore(
             LuaValue index,
             bool hasIndex,
@@ -1035,6 +1076,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 isNameIndex,
                 isExpList,
                 baseName
+            );
+        }
+
+        /// <summary>
+        /// Emits a named-field write whose base table is a local slot rather than a stack operand.
+        /// </summary>
+        /// <param name="baseSymbol">Local symbol holding the table.</param>
+        /// <param name="fieldName">Literal string field name.</param>
+        /// <param name="stackofs">Stack offset containing the value being assigned.</param>
+        /// <param name="tupleidx">Index within a multi-value source.</param>
+        /// <param name="baseName">Optional base variable description for error messages.</param>
+        public InstructionRef EmitIndexSetLocalNamed(
+            SymbolRef baseSymbol,
+            LuaValue fieldName,
+            int stackofs,
+            int tupleidx,
+            string baseName
+        )
+        {
+            return AppendInstruction(
+                OpCode.IndexSetN,
+                numVal: stackofs,
+                numVal2: tupleidx,
+                name: baseName,
+                symbol: baseSymbol,
+                value: fieldName,
+                hasValue: true
             );
         }
 

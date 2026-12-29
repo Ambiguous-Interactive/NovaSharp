@@ -132,8 +132,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
                         | InstructionFieldUsage.NumVal
                         | InstructionFieldUsage.NumVal2;
                 case OpCode.Index:
-                case OpCode.IndexL:
+                    return InstructionFieldUsage.Value
+                        | InstructionFieldUsage.Name
+                        | InstructionFieldUsage.Symbol
+                        | InstructionFieldUsage.NumVal;
                 case OpCode.IndexN:
+                    return InstructionFieldUsage.Value
+                        | InstructionFieldUsage.Name
+                        | InstructionFieldUsage.Symbol;
+                case OpCode.IndexL:
                 case OpCode.Literal:
                     return InstructionFieldUsage.Value | InstructionFieldUsage.Name;
                 case OpCode.Args:

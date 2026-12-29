@@ -185,6 +185,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                         continue;
                     }
 
+                    if (
+                        target.IsNameIndex
+                        && target.BaseStackSlot < 0
+                        && target.BaseOperand.Kind == AssignmentOperandKind.Symbol
+                        && target.BaseOperand.Symbol.Type == SymbolRefType.Local
+                    )
+                    {
+                        bc.EmitIndexSetLocalNamed(
+                            target.BaseOperand.Symbol,
+                            target.IndexOperand.Literal,
+                            stackofs,
+                            tupleidx,
+                            target.BaseName
+                        );
+                        continue;
+                    }
+
                     bool baseOnStack =
                         target.BaseOperand.Kind == AssignmentOperandKind.Stack
                         || target.BaseStackSlot >= 0;

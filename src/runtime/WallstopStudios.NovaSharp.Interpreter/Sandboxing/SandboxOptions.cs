@@ -93,7 +93,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// fusion is disabled so every pair remains one instruction. One build covers up to 34
         /// operands and a longer chain continues in another build. A pair that reaches a
         /// <c>__concat</c> metamethod is charged pairwise at that point, while a scalar suffix of
-        /// the same chain can still fuse after the metamethod result is on the stack.
+        /// the same chain can still fuse after the metamethod result is on the stack. A table read
+        /// whose base and index expressions are direct locals is charged as one instruction rather
+        /// than separate local loads plus the index.
         /// </remarks>
         public long MaxInstructions
         {
