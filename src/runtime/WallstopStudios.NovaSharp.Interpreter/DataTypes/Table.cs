@@ -28,7 +28,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private readonly bool _roundsNumericKeys;
 
         // Saturating count of present nil entries. A saturated count stays non-zero until the next
-        // clear/collect, keeping the pessimistic path safe instead of under-counting.
+        // clear/collect, keeping the pessimistic path safe instead of under-counting. The ushort
+        // replaces the previous bool fields without growing the table object layout.
         private ushort _nilEntryCount;
         private long _trackedBytes;
 
@@ -447,7 +448,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     {
                         if (numericKey == _cachedLength)
                         {
-                            _cachedLength = numericKey - 1;
+                            // The new border is valid only when the preceding slot is
+                            // non-nil; otherwise a stored hole would make it invalid.
+                            if (
+                                numericKey == 1
+                                || (
+                                    _storage.TryGetInt(
+                                        numericKey - 1,
+                                        out LuaValue previousBorderValue
+                                    ) && previousBorderValue.IsNotNil()
+                                )
+                            )
+                            {
+                                _cachedLength = numericKey - 1;
+                            }
+                            else
+                            {
+                                _cachedLength = -1;
+                            }
                         }
                         else if (numericKey < _cachedLength)
                         {

@@ -847,6 +847,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
                 hole[3] = 33
                 line('holerefill', #hole, table.concat(hole, ','))
 
+                local spaced = { 1, 2, 3, 4, 5, 6, nil, 8 }
+                local spacedLength = #spaced
+                line('spaced', spacedLength == 6 or spacedLength == 8, spaced[7] == nil, spaced[8])
+                spaced[8] = nil
+                line('spacedtail', #spaced, spaced[7] == nil, spaced[8] == nil)
+
                 local map = { first = 1, second = 2, third = 3 }
                 map.second = nil
                 map.second = 22
@@ -864,7 +870,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             );
 
             const string expected =
-                "churn:16:120:4:986|tailnil:4:true:a,b,c,d|tailrefill:5:a,b,c,d,z|middle:6:a,b,m,c,d,z|removed:b:5:a,m,c,d,z|trim:4:1,2,3,4|refill:8:1,2,3,4,50,60,70,80|border:true:true:6|holerefill:6:1,2,33,4,5,6|map:first=1,second=22,third=3";
+                "churn:16:120:4:986|tailnil:4:true:a,b,c,d|tailrefill:5:a,b,c,d,z|middle:6:a,b,m,c,d,z|removed:b:5:a,m,c,d,z|trim:4:1,2,3,4|refill:8:1,2,3,4,50,60,70,80|border:true:true:6|holerefill:6:1,2,33,4,5,6|spaced:true:true:8|spacedtail:6:true:true|map:first=1,second=22,third=3";
             await Assert
                 .That(result.String)
                 .IsEqualTo(expected)
@@ -899,6 +905,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             await Assert.That(table.Length).IsEqualTo(5).ConfigureAwait(false);
             await Assert.That(table.RawGet(2).Number).IsEqualTo(20).ConfigureAwait(false);
             await Assert.That(table.RawGet(5).Number).IsEqualTo(50).ConfigureAwait(false);
+
+            LuaValue constructed = script.DoString(
+                @"
+                local t = { 1, 2, 3, 4, 5, 6, nil, 8 }
+                print((#t == 6 or #t == 8), t[7] == nil, t[8])
+                return t
+                "
+            );
+            Table spaced = constructed.Table;
+            long initialBorder = spaced.Length;
+            await Assert
+                .That(initialBorder == 6 || initialBorder == 8)
+                .IsTrue()
+                .ConfigureAwait(false);
+            spaced.Set(8, LuaValue.Nil);
+            await Assert.That(spaced.Length).IsEqualTo(6).ConfigureAwait(false);
         }
 
         #region Data-Driven Edge Case Tests

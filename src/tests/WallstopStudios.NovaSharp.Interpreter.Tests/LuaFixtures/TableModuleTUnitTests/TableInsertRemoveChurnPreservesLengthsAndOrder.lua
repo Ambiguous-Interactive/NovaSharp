@@ -56,6 +56,12 @@ local lines = {}
                 hole[3] = 33
                 line('holerefill', #hole, table.concat(hole, ','))
 
+                local spaced = { 1, 2, 3, 4, 5, 6, nil, 8 }
+                local spacedLength = #spaced
+                line('spaced', spacedLength == 6 or spacedLength == 8, spaced[7] == nil, spaced[8])
+                spaced[8] = nil
+                line('spacedtail', #spaced, spaced[7] == nil, spaced[8] == nil)
+
                 local map = { first = 1, second = 2, third = 3 }
                 map.second = nil
                 map.second = 22
