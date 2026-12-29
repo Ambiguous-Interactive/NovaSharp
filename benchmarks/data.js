@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798551573295,
+  "lastUpdate": 1798558230300,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -18910,6 +18910,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 165.484,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "54db6ccc27c9e7463656831a4014e5be0730fe57",
+          "message": "perf: streamline four-argument calls and boolean/void results (#523)\n\n## Summary\n\nContinues the call-heavy NLua gap work in #108. Hosted `TowerOfHanoi`\nwas 2.36x NLua. Callgrind showed four-argument recursive calls paying\nboth the slow argument dispatcher and the general four-parameter binder,\nwhile comparison results and void returns used temporary `LuaValue`\nstruct copies/write-barrier helpers.\n\n- Split exact four-argument scalar binding into a compact\n`ExecArgsFixedFour` helper reached through the existing slow-dispatcher\ncall site, with remaining fallback logic in `ExecArgsDispatchSlowCore`.\nThe hot fused dispatch frame stays unchanged, avoiding JIT-growth\nregressions in `FibonacciRecursive`/`SpectralNorm`.\n- Add `LuaValue.CopyBooleanTo` and `CopyVoidTo` direct-layout helpers\nand use them in comparison result stores and `TryFastReturnVoid`,\navoiding temporary `LuaValue` struct copies/write-barrier helpers.\n- Add the deterministic `TowerOfHanoi` scenario to the perf runner and\ninstruction-count harness (now eleven scenarios, with recursive leaf\nmoves counted into the checked `16000` result), and update harness docs.\n- Add cross-version fixture/C# coverage for exact four-argument calls,\nmissing/extra arguments, multi-return expansion, varargs fallback,\nrecursive void returns, and boolean comparison stores across plain,\nsandboxed, and debugger dispatch modes.\n\n## Deterministic instruction-count A/B\n\nLocal callgrind against `f2705601` (baseline runner built from `main`\nwith the same `TowerOfHanoi` scenario, A=4 runs, B=1 run, equal output\ndigests):\n\n| Scenario | Quiet delta | Total delta | Native delta | Gate |\n| --- | ---: | ---: | ---: | --- |\n| `ExecIncr` | −0.000% | −0.066% | −0.459% | **PASS** |\n| `OneResultCall` | +0.000% | +0.001% | +0.017% | **PASS** |\n| `CoroutineResume` | −0.004% | −0.056% | −0.459% | **PASS** |\n| `TableGetSet` | +0.000% | +0.015% | +0.478% | **PASS** |\n| `TableIntFillIter` | +0.000% | −0.019% | −0.479% | **PASS** |\n| `TowerOfHanoi` | **−3.262%** | −3.260% | −0.140% | **IMPROVEMENT** |\n| `NBody` | −0.008% | −0.026% | −0.056% | **PASS** |\n| `SpectralNorm` | −0.000% | −0.000% | −0.241% | **PASS** |\n| `FibonacciRecursive` | −0.107% | −0.104% | +0.024% | **PASS** |\n| `TableChurn` | −0.002% | +0.002% | +0.023% | **PASS** |\n| `ClrInterop` | +0.000% | −0.008% | −0.216% | **PASS** |\n\n## Validation\n\n- New fixture matched `lua5.1`–`lua5.5` and NovaSharp CLI `-v 5.1`–`5.5`\nbyte-for-byte\n(`1:2:3:4|1:2:3:nil|100|10|12342|true|false|true|false|true|false|7|true|lt|le|other`).\n- `./scripts/test/quick.sh --full` — 16,542 passed, 0 failed, 0 skipped.\n- `./scripts/build/quick.sh --all` — full solution Release build passed\n(0 warnings, 0 errors).\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `instruction-deltas.py --self-test`, `count-instructions.py\n--self-test`, and `ab-arms.py --self-test` — passed.\n- `bash ./scripts/dev/pre-commit.sh` and pre-push checks passed.\n\n## Residual\n\nHosted `TowerOfHanoi` and other table/call-heavy rows still trail NLua;\nUnity Mono/IL2CPP/WebGL evidence remains blocked on #294.",
+          "timestamp": "2026-12-29T07:25:03-08:00",
+          "tree_id": "62efe04c517a0968cf4c209fc2a34d9809294d23",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/54db6ccc27c9e7463656831a4014e5be0730fe57"
+        },
+        "date": 1798558229758,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 66.372,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 73.148,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 71.333,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 69.842,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 78.231,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 80.777,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 80.03,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 90.72,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 85.431,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 92.267,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 100.617,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 97.937,
             "unit": "ns",
             "extra": ""
           }
